@@ -290,7 +290,8 @@ def parse_settings(ap: argparse.ArgumentParser, cli: list[str], server_argv=(), 
         for flag in ("--batch", "--slots"):
             if flag in file_words or flag in cli_words:
                 raise ValueError(f"parallel and engine {flag} both set: use parallel")
-        (cli_words if a_cli.parallel else file_words).extend(["--batch", str(a.parallel)])
+        explicit = "--parallel" in cli
+        (cli_words if explicit or not a.config else file_words).extend(["--batch", str(a.parallel)])
     if not a.kv_pool:   # every slot's KV its own, fixed at start at the whole --max-context
         (cli_words if a_cli.kv_pool is False else file_words).extend(["--kv-pool", "off"])
     return a, file_argv + cli, file_words, cli_words
@@ -549,8 +550,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--model", help="the .basalt model file: the engine, tokenizer, sampling and vision come from it")
     ap.add_argument("--engine-bin", help=argparse.SUPPRESS)      # set by `basalt serve`
     ap.add_argument("--alias", help="the model name the API reports (default: the name stored in the model file)")
-    ap.add_argument("--parallel", type=parallel_count, metavar="N",
-                    help=f"requests served at once, 1..{PARALLEL_MAX} (default 1: one at a time); more requests wait "
+    ap.add_argument("--parallel", type=parallel_count, metavar="N", default=32,
+                    help=f"requests served at once, 1..{PARALLEL_MAX} (default 32); more requests wait "
                          "their turn. Every slot can reach the whole --max-context: a model with a KV pool backs the "
                          "slots' cells from it as their conversations grow (the start log states its size), any other, "
                          "or any with --no-kv-pool, gives each slot the whole context's cache")
