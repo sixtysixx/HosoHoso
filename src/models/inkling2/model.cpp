@@ -2034,11 +2034,12 @@ bool InklingModel::give_room(uint64_t bytes) noexcept {
     room_ += (int64_t) bytes;
     if (wedged()) return false;
     if (wide_out_.empty()) return true;
+    sync_room();
     const int64_t before = card_copies();
     bool back = false;
     try {   // the copies' vectors keep the capacity the copies had, so their return allocates nothing
-        promote_pairs(wide_out_, 0);
-        back = restored(wide_out_, [&](size_t pair) { return copy_[pair] != nullptr; }, !wedged());
+        promote_pairs(wide_out_, held_free(kCardSpare));
+        back = !wedged();
     } catch (...) {
         back = false;
     }

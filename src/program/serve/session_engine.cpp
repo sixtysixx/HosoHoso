@@ -601,6 +601,15 @@ public:
         basalt::model::ModelSession& s = *sessions_[(size_t) b];
         basalt::model::Result r = s.kv_back(positions);
         if (r.status != basalt::model::Status::Refused) return r;
+        // first release any uncached, inactive slot that still holds backed cells (e.g. after a cancelled prefill)
+        for (int i = 0; i < (int) sessions_.size(); ++i) {
+            if (i == b) continue;
+            const bool busy = i < (int) bs.size() && (bs[(size_t) i].active || bs[(size_t) i].cached || bs[(size_t) i].partial);
+            const bool solo_live = i == 0 && (solo_busy || solo_out != nullptr || (live_ok && !live.empty()));
+            if (!busy && !solo_live) sessions_[(size_t) i]->kv_trim(0);
+        }
+        r = s.kv_back(positions);
+        if (r.status != basalt::model::Status::Refused) return r;
         bool noted = false;
         for (const auto& idle : pool_idle(b, solo)) {
             if (!noted)

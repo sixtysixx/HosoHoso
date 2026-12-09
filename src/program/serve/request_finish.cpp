@@ -154,6 +154,7 @@ Flow Request::complete() {
             basalt::log::info("basalt batch", "slot %d takes %lld tokens (copied in %.1f ms)", runtime_.admit_slot,
                          (long long) runtime_.live.size(), std::chrono::duration<double, std::milli>(Clock::now() - tc0).count());
         }
+        if (!cont && in_slot) runtime_.slot_session(runtime_.admit_slot).kv_trim(0);
         if (!ram_out)   // (after ERR the server reads no BADM)
             std::printf("BADM %d %d\n", runtime_.admit_slot, cont ? (batch_first ? 2 : 1) : 0);   // 2: no token yet
         std::fflush(stdout);
@@ -176,6 +177,7 @@ Flow Request::complete() {
                 runtime_.err.clear();
                 sb.cached = false;
             }
+            if (!sb.cached) runtime_.slot_session(slot_b).kv_trim(0);
         }
     }
     if (in_slot) {   // the solo session and its bookkeeping again

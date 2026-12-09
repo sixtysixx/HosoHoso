@@ -324,6 +324,7 @@ void Runtime::end_slot(int b, const char* fin) {
     sl.cached = o.prompt_cache > 0;
     sl.idle_busy = busy_now();
     sl.guard.reset();
+    if (!sl.cached) slot_session(b).kv_trim(0);
 }
 
 // One window of every ready active slot.  A model that does not batch decodes them one session at a time: the slot's drafts

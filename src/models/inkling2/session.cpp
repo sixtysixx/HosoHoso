@@ -1057,6 +1057,7 @@ public:
         // only once no copy is left: the reserve is the copies' target, not a floor the caches stop at)
         const int64_t before = m_.card_copies();
         const auto make_room = [&] {   // false: a demote failed (the model is wedged then)
+            m_.sync_room();
             if (give_back(grow + keep_free, [&] { return m_.room(); }, [&] { return m_.promoted(); },
                           [&](uint64_t b, uint64_t& freed) { return feed_heat() && m_.demote(b, freed); }))
                 return true;
