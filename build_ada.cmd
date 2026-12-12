@@ -1,13 +1,38 @@
 @echo off
+rem Build Basalt-Ada for this machine: Windows x64, CUDA 13.5, sm_89.
+rem
+rem   build_ada.cmd            configure build-ada (BASALT_MODELS defaults to inkling2)
+rem   build_ada.cmd build      build what was configured
+rem   build_ada.cmd clean      remove build-ada
+rem
+rem Override the model set with:  set BASALT_MODELS=all   (or "inkling2;qwen4exp")
+rem Extra arguments are passed to the first cmake configure.
 setlocal
 call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat" >nul
-if errorlevel 1 exit /b 1
+if errorlevel 1 (
+  echo build_ada: vcvars64.bat not found - install Visual Studio 2022+ with the C++ workload
+  exit /b 1
+)
 set "CUDA_PATH=C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.5"
 set "CUDAToolkit_ROOT=%CUDA_PATH%"
 set "PATH=C:\Program Files\CMake\bin;%LOCALAPPDATA%\Microsoft\WinGet\Links;%USERPROFILE%\.bun\bin;%CUDA_PATH%\bin\x64;%CUDA_PATH%\bin;%PATH%"
 cd /d "%~dp0"
+
+if /I "%~1"=="clean" (
+  if exist build-ada rmdir /s /q build-ada
+  exit /b 0
+)
 if /I "%~1"=="build" (
-  cmake --build build-ada -j 24
+  if not exist build-ada\CMakeCache.txt (
+    echo build_ada: build-ada is not configured - run build_ada.cmd first
+    exit /b 1
+  )
+  cmake --build build-ada -j %NUMBER_OF_PROCESSORS%
   exit /b %errorlevel%
 )
-cmake -S . -B build-ada -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=89 "-DBASALT_MODELS=inkling2;qwen4exp" %*
+if not defined BASALT_MODELS set "BASALT_MODELS=inkling2"
+
+cmake -S . -B build-ada -G Ninja ^
+  -DCMAKE_BUILD_TYPE=Release ^
+  -DCMAKE_CUDA_ARCHITECTURES=89 ^
+  "-DBASALT_MODELS=%BASALT_MODELS%" %*

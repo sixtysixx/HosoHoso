@@ -1,0 +1,32 @@
+{
+  "corpus_bytes": 561891,
+  "corpus_shingles": 85825,
+  "ifeval": {
+    "status": "ok",
+    "prompts": 541,
+    "overlapping_shingles": 0,
+    "examples": []
+  },
+  "ifbench": {
+    "status": "ok",
+    "prompts": 300,
+    "overlapping_shingles": 0,
+    "examples": []
+  },
+  "mmlu_pro_1000": {
+    "status": "ok",
+    "prompts": 1000,
+    "overlapping_shingles": 0,
+    "examples": []
+  },
+  "arc_agi_2": {
+    "status": "ok",
+    "prompts": 479,
+    "overlapping_shingles": 0,
+    "examples": []
+  },
+  "terminal_bench_2_1": {
+    "status": "blocked",
+    "reason": "no local prompt set (TB2.1 not runnable locally)"
+  }
+}

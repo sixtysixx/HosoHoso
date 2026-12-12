@@ -1,0 +1,87 @@
+"""HTTP sampler for a Basalt-Ada OpenAI-compatible server.
+
+One locked sampler for every baseline and compressed evaluation run: the
+server applies the model's chat template, this module only fixes the request.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+import urllib.error
+import urllib.request
+
+DEFAULT_MAX_NEW_TOKENS = 1024
+ARC_MAX_NEW_TOKENS = 4096
+REASONING_EFFORT = "high"
+TEMPERATURE = 1.0
+
+
+class SamplerError(RuntimeError):
+    pass
+
+
+def chat(
+    messages: list[dict[str, str]],
+    *,
+    base_url: str = "http://127.0.0.1:8099",
+    model: str = "inkling-abliterated-baseline",
+    max_tokens: int = DEFAULT_MAX_NEW_TOKENS,
+    temperature: float = TEMPERATURE,
+    reasoning_effort: str = REASONING_EFFORT,
+    seed: int | None = None,
+    timeout: float = 1800.0,
+    retries: int = 4,
+) -> dict:
+    body: dict = {
+        "model": model,
+        "messages": messages,
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+        "reasoning_effort": reasoning_effort,
+    }
+    if seed is not None:
+        body["seed"] = seed
+    data = json.dumps(body).encode("utf-8")
+    last: Exception | None = None
+    for attempt in range(retries):
+        req = urllib.request.Request(
+            base_url.rstrip("/") + "/v1/chat/completions",
+            data=data,
+            headers={"Content-Type": "application/json"},
+        )
+        started = time.time()
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            choice = (payload.get("choices") or [{}])[0]
+            message = choice.get("message") or {}
+            return {
+                "content": message.get("content") or "",
+                "reasoning": message.get("reasoning_content") or "",
+                "finish_reason": choice.get("finish_reason"),
+                "usage": payload.get("usage") or {},
+                "seconds": time.time() - started,
+            }
+        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError) as exc:
+            last = exc
+            time.sleep(min(2 ** attempt, 20))
+    raise SamplerError(f"request failed after {retries} attempts: {last}")
+
+
+def generate(
+    prompt: str,
+    *,
+    system: str | None = None,
+    **kwargs,
+) -> dict:
+    messages: list[dict[str, str]] = []
+    if system:
+        messages.append({"role": "system", "content": system})
+    messages.append({"role": "user", "content": prompt})
+    return chat(messages, **kwargs)
+
+
+def health(base_url: str = "http://127.0.0.1:8099", timeout: float = 10.0) -> dict:
+    with urllib.request.urlopen(base_url.rstrip("/") + "/health", timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))

@@ -17,3 +17,14 @@ __pycache__/
 .arive/
 basalt_config.json
 basalt_config.totals.json
+
+# local compression run (artifacts, benchmark results, third_party clones)
+/artifacts/
+/results/
+/third_party/
+/configs/*.totals.json
+
+# model artifacts that can land outside /models/
+*.gguf
+*.basalt
+*.imatrix
