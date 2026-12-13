@@ -1,7 +1,7 @@
 """Run the benchmark suite in order for one model tag.
 
-    python scripts/run_benchmarks.py --tag baseline --model inkling-abliterated-baseline
-    python scripts/run_benchmarks.py --tag iq4xs_screen --model inkling-iq4xs --limit 100
+    python scripts/run_benchmarks.py --tag qwen4 --model Qwen4-35B-A3B
+    python scripts/run_benchmarks.py --tag qwen4_screen --model Qwen4-35B-A3B --screen
 
 Each benchmark runs in its own process (IFEval and IFBench both ship an
 `evaluation_lib`), and a failure is recorded without stopping the rest.
@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PYTHON = Path("C:/Users/sixxx/Documents/development/inkling2mini-lora/.venv/Scripts/python.exe")
+PYTHON = Path(sys.executable)
 
 BENCHES = ("ifeval", "ifbench", "mmlu_pro", "arc_agi_2")
 SCREEN_LIMITS = {"ifeval": 100, "ifbench": 100, "mmlu_pro": 200, "arc_agi_2": 40}
@@ -45,6 +45,7 @@ def main() -> int:
         status[bench] = "ok" if proc.returncode == 0 else f"exit {proc.returncode}"
         print(f"[run] {bench} -> {status[bench]}", flush=True)
 
+    (ROOT / "results").mkdir(parents=True, exist_ok=True)
     out = ROOT / "results" / f"{args.tag}_status.json"
     out.write_text(json.dumps(status, indent=2), encoding="utf-8")
     print(json.dumps(status, indent=2))

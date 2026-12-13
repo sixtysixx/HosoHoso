@@ -18,8 +18,7 @@ __pycache__/
 basalt_config.json
 basalt_config.totals.json
 
-# local compression run (artifacts, benchmark results, third_party clones)
-/artifacts/
+# local benchmark results and cloned graders
 /results/
 /third_party/
 /configs/*.totals.json
@@ -27,4 +26,3 @@ basalt_config.totals.json
 # model artifacts that can land outside /models/
 *.gguf
 *.basalt
-*.imatrix

@@ -23,7 +23,7 @@ CONFIG_PATHS = ("model", "tokenizer", "image-dir")       # relative to the confi
 # a model entry's own, and what it may also inherit from the top-level "engine"; other server options are the server's
 ENTRY_OPTIONS = frozenset({"model", "alias"})
 MODEL_OPTIONS = frozenset({
-    "gpu", "gpu-mode", "gpu-share", "vision", "vision-exe", "media-cache", "max-running", "kv-pool", "idle-sleep", "idle-unload", "min-free-vram-mib", "fit-max-tokens",
+    "gpu", "gpu-mode", "gpu-share", "vision", "vision-exe", "media-cache", "max-running", "max-queued", "kv-pool", "idle-sleep", "idle-unload", "min-free-vram-mib", "fit-max-tokens",
     "grammar", "reasoning-effort", "reasoning-budget-tokens", "thinking-loop-tokens", "thinking-max-codeblocks", "answer-room", "temperature", "top-p", "top-k", "min-p",
     "presence-penalty", "frequency-penalty", "repetition-penalty", "penalty-last-n", "seed", "video-max-tokens"})
 GRAMMAR_DEFAULT = True                      # the `grammar` option when neither the file nor the command line sets it
@@ -572,6 +572,17 @@ def running_count(text: str) -> int:
     return n
 
 
+def queued_count(text: str) -> int:
+    """argparse type: a whole number >= 0 of waiting requests."""
+    try:
+        n = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected a whole number >= 0, not {text!r}") from None
+    if n < 0:
+        raise argparse.ArgumentTypeError(f"expected a whole number >= 0, not {n}")
+    return n
+
+
 def budget_count(text: str) -> int:
     """argparse type: a token count, a whole number >= 0 (0: none)."""
     try:
@@ -632,6 +643,9 @@ def build_parser() -> argparse.ArgumentParser:
                          "conversation of the whole --max-context that the pool always holds. The batch windows are sized "
                          "for N at start, so more costs more memory. With --no-kv-pool: the slots, each with the whole "
                          "context's cache. A model of one slot refuses it")
+    ap.add_argument("--max-queued", type=queued_count, metavar="N", default=None,
+                    help="maximum requests waiting in the queue behind the active slot(s) before refusing with 409 "
+                         "(default: unlimited)")
     ap.add_argument("--kv-pool", action=argparse.BooleanOptionalAction, default=True,
                     help="back every slot's KV cells from one pool as its conversation grows (on by default, for a model "
                          "that has one); --no-kv-pool gives each slot its own KV for the whole --max-context, fixed at "

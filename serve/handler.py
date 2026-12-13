@@ -165,6 +165,7 @@ def make_handler(target: Service | Router):
         turn = None                                         # this request's router turn
         sse_open = False                                    # the stream's headers went out
         live = None                                         # this request's entry in router.live (answer now)
+        reserved_svc = None                                 # primary service holding an in-flight stream slot
 
         # a request's session identity, the headers a load balancer names its flows by (tinyllb's order), then the
         # request body's own field; the slot the engine runs a conversation in follows it.  The grok build CLI names
@@ -334,6 +335,9 @@ def make_handler(target: Service | Router):
             """Wait for this request's model to be loaded and its turn to come, which may take a swap. A stream gets
             its headers and keep-alives while it waits; a client that leaves gives its place up (ClientGone)."""
             live = self.live
+            if live is not None:
+                self.svc.reserve_stream()
+                self.reserved_svc = self.svc
             prefix = ""
             if live is not None and not live.session and self.svc in router.pools:
                 if messages is None:
@@ -924,6 +928,9 @@ def make_handler(target: Service | Router):
         def _end_request(self) -> None:
             if getattr(self, "svc", None) is not None:
                 self.svc.monitor.finish()
+            if self.reserved_svc is not None:
+                self.reserved_svc.release_stream()
+                self.reserved_svc = None
             if self.turn is not None:
                 router.leave(self.turn)
                 self.turn = None

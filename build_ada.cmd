@@ -1,7 +1,7 @@
 @echo off
 rem Build Basalt-Ada for this machine: Windows x64, CUDA 13.5, sm_89.
 rem
-rem   build_ada.cmd            configure build-ada (BASALT_MODELS defaults to inkling2)
+rem   build_ada.cmd            configure build-ada (BASALT_MODELS defaults to qwen4exp)
 rem   build_ada.cmd build      build what was configured
 rem   build_ada.cmd clean      remove build-ada
 rem
@@ -27,10 +27,11 @@ if /I "%~1"=="build" (
     echo build_ada: build-ada is not configured - run build_ada.cmd first
     exit /b 1
   )
-  cmake --build build-ada -j %NUMBER_OF_PROCESSORS%
+  if not defined BUILD_JOBS set "BUILD_JOBS=8"
+  cmake --build build-ada -j %BUILD_JOBS%
   exit /b %errorlevel%
 )
-if not defined BASALT_MODELS set "BASALT_MODELS=inkling2"
+if not defined BASALT_MODELS set "BASALT_MODELS=qwen4exp"
 
 cmake -S . -B build-ada -G Ninja ^
   -DCMAKE_BUILD_TYPE=Release ^

@@ -372,5 +372,71 @@ class MaxRunningOption(unittest.TestCase):
             self.assertEqual(cli_engine[:2], ["--max-running", "2"])
 
 
+class MaxQueuedLimit(Slots):
+    """max_queued=3 with single-slot serialization: up to 4 streams queue and take turns; 5th gets 409."""
+    N = 0
+
+    def test_option_parse_and_config(self):
+        import tempfile
+        a, _, _, _ = model_settings(build_parser(), ["--mock-engine", "--max-queued", "3"])[0]
+        self.assertEqual(a.max_queued, 3)
+        for bad in ("-1", "abc"):
+            with self.assertRaises(SystemExit):
+                model_settings(build_parser(), ["--mock-engine", "--max-queued", bad])
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "c.json"
+            p.write_text(json.dumps({"models": [{"model": "m", "max-queued": 3}]}))
+            a, _, _, _ = model_settings(build_parser(), ["--config", str(p)])[0]
+            self.assertEqual(a.max_queued, 3)
+
+    def test_four_streams_queue_serially_fifth_rejected(self):
+        import urllib.error
+        tok = ByteTokenizer()
+        active_now = [0]
+        peak_active = [0]
+        gate = threading.Lock()
+
+        class SerialGateEngine(MockEngine):
+            def generate(self, *args, **kwargs):
+                with gate:
+                    active_now[0] += 1
+                    peak_active[0] = max(peak_active[0], active_now[0])
+                try:
+                    yield from super().generate(*args, **kwargs)
+                finally:
+                    with gate:
+                        active_now[0] -= 1
+
+        self.engine = SerialGateEngine(tok, ["t</think>\n\nok"], batch=0, delay_s=0.06)
+        self.svc = Service(self.engine, tok, ChatTemplate.from_file(TEMPLATE))
+        self.svc.max_queued = 3
+        self.httpd = serve(self.svc, port=0)
+        self.port = self.httpd.server_address[1]
+        self.addCleanup(self.httpd.server_close)
+        self.addCleanup(self.httpd.shutdown)
+
+        body = {"model": "basalt", "messages": [{"role": "user", "content": "hi"}], "max_tokens": 64}
+        results = {}
+        workers = [CheckedThread(lambda: self.post("/v1/chat/completions", body)["choices"][0]["message"]["content"],
+                                 i, results) for i in range(4)]
+        for w in workers:
+            w.start()
+        deadline = time.monotonic() + 3.0
+        while time.monotonic() < deadline:
+            with self.svc.status_lock:
+                if self.svc.in_flight == 4:
+                    break
+            time.sleep(0.005)
+        self.assertEqual(self.svc.in_flight, 4)
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            self.post("/v1/chat/completions", body)
+        self.assertEqual(ctx.exception.code, 409)
+        ctx.exception.close()
+        for w in workers:
+            w.join(timeout=10)
+        self.assertEqual(peak_active[0], 1, "requests must run one at a time")
+        self.assertEqual(results, {0: "ok", 1: "ok", 2: "ok", 3: "ok"})
+        self.assertEqual(self.svc.in_flight, 0)
+
 if __name__ == "__main__":
     unittest.main()

@@ -293,6 +293,8 @@ class Service:
         self.force_call_on_reopen = False                # tools offered, no call or answer yet, and the model opens a second thinking block: close it and force a call
         self.anthropic_think_unasked = True               # "anthropic_thinking": "on_request" -> False
         self._stop_ids = None
+        self.max_queued: int | None = None
+        self.in_flight = 0
 
     def share_model_state(self, primary: Service) -> None:
         """Share request bookkeeping across replicas of one model."""
@@ -302,6 +304,21 @@ class Service:
         self.monitor = primary.monitor
         self.request_ctx = primary.request_ctx
 
+
+    def reserve_stream(self) -> None:
+        """Claim an active/queued stream slot before waiting for a turn; raises ModelBusy when max_queued is full."""
+        with self.status_lock:
+            if self.max_queued is not None:
+                slots = getattr(self.engine, "batch", 0) or 1
+                cap = slots + self.max_queued
+                if self.in_flight >= cap:
+                    raise ModelBusy(f"queue is full (max {cap} active/queued streams); try again shortly")
+            self.in_flight += 1
+
+    def release_stream(self) -> None:
+        """Release a previously reserved stream slot."""
+        with self.status_lock:
+            self.in_flight = max(0, self.in_flight - 1)
     def loaded(self) -> bool:
         return not hasattr(self.engine, "alive") or self.engine.alive()
 
