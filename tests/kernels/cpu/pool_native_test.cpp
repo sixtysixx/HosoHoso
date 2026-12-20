@@ -8,13 +8,13 @@
 // experts (more than the pool's buffers too), 1 to 8 tokens per expert, at several active worker counts, with a
 // pause longer than the workers' spin in the middle, and fails on the first differing word or untouched output.
 // `--bench` prints the time and rate of one layer of 15 experts.
-#include "swaggifier/models/qwen4exp/geometry.hpp"
-#include "swaggifier/ggml/ggml.h"
-#include "swaggifier/kernels/cpu/expert.hpp"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/kernels/cpu/native_expert.hpp"
-#include "swaggifier/kernels/cpu/pool.hpp"
-#include "swaggifier/kernels/cpu/swiglu.hpp"
+#include "hosohoso/models/qwen4exp/geometry.hpp"
+#include "hosohoso/ggml/ggml.h"
+#include "hosohoso/kernels/cpu/expert.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/kernels/cpu/native_expert.hpp"
+#include "hosohoso/kernels/cpu/pool.hpp"
+#include "hosohoso/kernels/cpu/swiglu.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -27,7 +27,7 @@
 #include <thread>
 #include <vector>
 
-namespace cpu = swaggifier::kernels::cpu;
+namespace cpu = hosohoso::kernels::cpu;
 
 namespace {
 

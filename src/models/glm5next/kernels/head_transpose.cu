@@ -6,7 +6,7 @@
 // window pays one permutation. Four floats a thread where the width allows it; the copy is bandwidth, not work.
 #include "models/glm5next/kernels/head_transpose.hpp"
 
-namespace swaggifier::models::glm5next {
+namespace hosohoso::models::glm5next {
 namespace {
 
 __global__ void head_major_kernel(const float4* __restrict__ x, float4* __restrict__ xt, int n_tok, int n_head,
@@ -45,4 +45,4 @@ void head_store(const float* src, float* y, int n_tok, int n_head, int head, int
                                                                 width / 4);
 }
 
-}  // namespace swaggifier::models::glm5next
+}  // namespace hosohoso::models::glm5next

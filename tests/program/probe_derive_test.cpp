@@ -1,10 +1,10 @@
 // tests/program/probe_derive_test.cpp - the worker pick, the balance share and the suggestion lines.
-#include "swaggifier/program/probe_derive.hpp"
+#include "hosohoso/program/probe_derive.hpp"
 
 #include <cmath>
 #include <cstdio>
 
-using namespace swaggifier::program;
+using namespace hosohoso::program;
 
 static int g_fail = 0;
 #define CHECK(c)                                                              \

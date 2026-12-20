@@ -1,13 +1,13 @@
-// Unit test for swaggifier-probe's report: parsing the rates block, the k-suffix depth parser and the layout.
-#include "swaggifier/program/engine_session.hpp"
-#include "swaggifier/program/probe_report.hpp"
+// Unit test for hosohoso-probe's report: parsing the rates block, the k-suffix depth parser and the layout.
+#include "hosohoso/program/engine_session.hpp"
+#include "hosohoso/program/probe_report.hpp"
 
 #include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <vector>
 
-using namespace swaggifier::program;
+using namespace hosohoso::program;
 
 static int failures = 0;
 #define CHECK(c)                                                                  \
@@ -70,7 +70,7 @@ int main() {
 
     // layout
     ReportInput in;
-    in.command_line = "swaggifier-probe";
+    in.command_line = "hosohoso-probe";
     in.rates = r;
     in.experts_line = "experts 5090 9460 / 5060 Ti 5704 / RAM rest";
     in.kv = "int8";
@@ -92,7 +92,7 @@ int main() {
 
     // the config line names the cards as given, not as the engine sees them
     {
-        const std::vector<std::string> a = {"--model", "m.swaggifier", "--gpu", "0", "--kv", "int8"};
+        const std::vector<std::string> a = {"--model", "m.hosohoso", "--gpu", "0", "--kv", "int8"};
         CHECK(format_config(a, "1") == "--gpu 1 --kv int8");
         CHECK(format_config(a, "all") == "--gpu all --kv int8");
         CHECK(format_config({"--gpu", "0,1", "--spec", "8"}, "0,1") == "--gpu 0,1 --spec 8");

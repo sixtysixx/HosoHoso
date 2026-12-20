@@ -1,10 +1,10 @@
 #pragma once
-#include "swaggifier/models/qwen4exp/kernels/dec_moe.hpp"
-#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "hosohoso/models/qwen4exp/kernels/dec_moe.hpp"
+#include "hosohoso/models/qwen4exp/kernels/verify_kernels.hpp"
 #include <algorithm>
 #include <cstdint>
 
-namespace swaggifier::models::qwen4exp::generate {
+namespace hosohoso::models::qwen4exp::generate {
 
 /// Batch window row count for an auto-sized expert cache: every slot's whole draft window when every expert fits beside
 /// it, else the widest step that keeps every expert resident. When experts already spill at the minimum floor, keeps up
@@ -13,7 +13,7 @@ namespace swaggifier::models::qwen4exp::generate {
 template<class WindowBytes>
 inline int auto_window_rows(int batch, int spec, int64_t k_routed, bool batch_windows, bool multi_gpu, bool peers,
                             int64_t avail_bytes, int64_t expert_total_bytes, WindowBytes&& window_b) {
-    using namespace swaggifier::kernels;
+    using namespace hosohoso::kernels;
     const int want = verify_window_rows(batch, spec);
     const int min_floor = std::min(want, std::max({spec, std::min(batch, kVerifyHostMaxT), 2}));
     for (int r = want; r > min_floor; r -= kVerifySegMaxT)
@@ -32,4 +32,4 @@ inline int auto_window_rows(int batch, int spec, int64_t k_routed, bool batch_wi
     return min_floor;
 }
 
-}  // namespace swaggifier::models::qwen4exp::generate
+}  // namespace hosohoso::models::qwen4exp::generate

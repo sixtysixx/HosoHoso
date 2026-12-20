@@ -2,18 +2,18 @@
 
 #include "common.hpp"
 #include "layout.hpp"
-#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
-#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/models/qwen4exp/geometry.hpp"
-#include "swaggifier/models/qwen4exp/decode/layer.hpp"
-#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
-#include "swaggifier/models/qwen4exp/prefill/gemm.hpp"
-#include "swaggifier/prefill/moe_mmq.hpp"
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/prefill/peer_share.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/models/qwen4exp/prefill/prefill.hpp"
+#include "hosohoso/models/qwen4exp/decode/mtp.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/models/qwen4exp/geometry.hpp"
+#include "hosohoso/models/qwen4exp/decode/layer.hpp"
+#include "hosohoso/models/qwen4exp/decode/native_head.hpp"
+#include "hosohoso/models/qwen4exp/prefill/gemm.hpp"
+#include "hosohoso/prefill/moe_mmq.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/prefill/peer_share.hpp"
+#include "hosohoso/log.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -21,7 +21,7 @@
 #include <vector>
 #include <memory>
 
-namespace swaggifier::prefill {
+namespace hosohoso::prefill {
 using namespace detail;
 
 // multi-GPU: the peer GPU's share of a routed-only prompt chunk's experts, on the shared transport (prefill::PeerShare).
@@ -48,7 +48,7 @@ struct PeerStage {
     // a failed call here would let a buffer be reused early and corrupt weights silently: stop instead
     static void must(cudaError_t e, const char* what) {
         if (e != cudaSuccess) {
-            swaggifier::log::error("swaggifier", "prefill peer stage: %s: %s", what, cudaGetErrorString(e));
+            hosohoso::log::error("hosohoso", "prefill peer stage: %s: %s", what, cudaGetErrorString(e));
             std::exit(1);
         }
     }
@@ -120,4 +120,4 @@ struct PeerStage {
     ~PeerStage() { release(); }
 };
 
-}  // namespace swaggifier::prefill
+}  // namespace hosohoso::prefill

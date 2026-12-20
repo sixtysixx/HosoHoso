@@ -2,15 +2,15 @@
 // random inputs at the real geometry against a double-precision host reference, independence from the window
 // width and position, the shared RMS norm at this model's epsilon, a microbench, and (with --fixture DIR) real
 // layers chained through the single-pass shift against the per-layer fixtures.
-#include "swaggifier/kernels/elementwise.hpp"
-#include "swaggifier/models/deepseek41/kernels.hpp"
+#include "hosohoso/kernels/elementwise.hpp"
+#include "hosohoso/models/deepseek41/kernels.hpp"
 #include "test_util.hpp"
 
 #include <algorithm>
 #include <cstring>
 
 using namespace dstest;
-using namespace swaggifier::models::deepseek41;
+using namespace hosohoso::models::deepseek41;
 
 namespace {
 
@@ -225,7 +225,7 @@ int main(int argc, char** argv) {
         auto g = randn(D, 15, 1.f, 1.f);
         auto xr = randn((size_t) 3 * D, 16, 2.f);
         Dev<float> dx(xr), dg(g);
-        swaggifier::kernels::rms_norm_weighted(dx.p, dg.p, 3, D, 1e-20f, nullptr);
+        hosohoso::kernels::rms_norm_weighted(dx.p, dg.p, 3, D, 1e-20f, nullptr);
         auto got = dx.down();
         std::vector<double> ref(3 * (size_t) D);
         for (int r = 0; r < 3; ++r) {

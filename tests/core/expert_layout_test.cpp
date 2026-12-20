@@ -1,4 +1,4 @@
-// tests/core/expert_layout_test.cpp - the expert layout text (a .swaggifier's `experts.layout` section), without a model
+// tests/core/expert_layout_test.cpp - the expert layout text (a .hosohoso's `experts.layout` section), without a model
 // or a GPU.
 //
 //   1. The layouts of real models (tests/data/native_experts: Q2_0, IQ2_XS, IQ3_XXS, IQ3_S, IQ1_M, a second IQ2_XS)
@@ -7,17 +7,17 @@
 //      the formats are refused; columns past the fifth are ignored before v7.
 //   3. v7's sixth column, the up rows' type: a mixed layer's offsets and sizes, a missing column and a mix that
 //      cannot share a layer refused.
-#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/kernels/cpu/native_expert.hpp"
-#include "swaggifier/platform/compiler.hpp"
+#include "hosohoso/kernels/cpu/exl3_cpu.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/kernels/cpu/native_expert.hpp"
+#include "hosohoso/platform/compiler.hpp"
 
 #include <cstdio>
 #include <fstream>
 #include <sstream>
 #include <string>
 
-using swaggifier::kernels::cpu::ExpertLayout;
+using hosohoso::kernels::cpu::ExpertLayout;
 
 namespace {
 int g_fail = 0;
@@ -28,7 +28,7 @@ void check(bool ok, const std::string& what) {
 
 bool load(const std::string& text, int64_t n_layers, int64_t n_expert, std::string& err) {
     err.clear();
-    return swaggifier::kernels::cpu::expert_layout_load_text(text, n_layers, n_expert, err, 2560, 640);
+    return hosohoso::kernels::cpu::expert_layout_load_text(text, n_layers, n_expert, err, 2560, 640);
 }
 
 std::string read_file(const std::string& path) {
@@ -46,7 +46,7 @@ void real_layouts(const std::string& data) {
         const bool ok = load(text, 48, 512, err);
         check(ok, std::string(name) + ": loads" + (ok ? "" : ": " + err));
         if (!ok) continue;
-        const ExpertLayout& L = swaggifier::kernels::cpu::expert_layout();
+        const ExpertLayout& L = hosohoso::kernels::cpu::expert_layout();
         std::istringstream in(text);
         std::string line;
         long long hdr_n = -1, hdr_total = -1;
@@ -87,9 +87,9 @@ std::string layout(int version, int64_t blob, const std::string& extra_column, i
 }
 
 void refusals() {
-    swaggifier::kernels::cpu::NativeFmt f;
+    hosohoso::kernels::cpu::NativeFmt f;
     std::string err;
-    if (!swaggifier::kernels::cpu::native_fmt(12, 7, 2560, 640, f, err)) {
+    if (!hosohoso::kernels::cpu::native_fmt(12, 7, 2560, 640, f, err)) {
         check(false, "Q4_K/Q5_1 native format: " + err);
         return;
     }
@@ -99,15 +99,15 @@ void refusals() {
           "columns past the fifth are ignored" + (err.empty() ? "" : ": " + err));
     check(!load(layout(9, blob, ""), 2, 512, err) && err.find("v9") != std::string::npos, "v9 is refused");
     // NVFP4: the blob carries a 16-byte FP32 scale tail after down, counted in the blob size
-    swaggifier::kernels::cpu::NativeFmt nv;
-    check(swaggifier::kernels::cpu::native_fmt(40, 40, 2560, 640, nv, err) && nv.tail == 16 &&
+    hosohoso::kernels::cpu::NativeFmt nv;
+    check(hosohoso::kernels::cpu::native_fmt(40, 40, 2560, 640, nv, err) && nv.tail == 16 &&
               nv.bytes == 2 * 640 * (2560 / 64 * 36) + 2560 * (640 / 64 * 36) + 16,
           "NVFP4 blob is 2,764,816 B with its scale tail" + (err.empty() ? "" : ": " + err));
     check(load(layout(6, (int64_t) nv.bytes, "", 2, "40 40"), 2, 512, err),
           "a v6 NVFP4 layout loads" + (err.empty() ? "" : ": " + err));
     check(!load(layout(6, (int64_t) nv.bytes - 16, "", 2, "40 40"), 2, 512, err),
           "an NVFP4 blob without its tail is refused");
-    check(!swaggifier::kernels::cpu::native_fmt(40, 7, 2560, 640, nv, err), "NVFP4 gate/up with a Q5_1 down is refused");
+    check(!hosohoso::kernels::cpu::native_fmt(40, 7, 2560, 640, nv, err), "NVFP4 gate/up with a Q5_1 down is refused");
     check(!load(std::string(), 2, 512, err), "an empty layout is refused");
     check(!load(layout(5, blob, "").substr(0, layout(5, blob, "").rfind("1 12 7")), 2, 512, err),
           "a missing layer is refused");
@@ -117,7 +117,7 @@ void refusals() {
 
 // ---- 3. v7: gate and up of their own types
 void mixed() {
-    namespace c = swaggifier::kernels::cpu;
+    namespace c = hosohoso::kernels::cpu;
     std::string err;
     c::NativeFmt m, s, x;
     const bool ok = c::native_fmt(22, 42, 2560, 640, m, err, 0.f, 16) && c::native_fmt(22, 42, 2560, 640, s, err) &&
@@ -141,10 +141,10 @@ void mixed() {
 
 // ---- 4. v8: per-expert types and sizes (STQ-Trellis mixed bitrates)
 void per_expert() {
-    namespace c = swaggifier::kernels::cpu;
+    namespace c = hosohoso::kernels::cpu;
     std::string err;
     const int t40 = c::kStqPairTypeBase + (40 - 24) / 2;   // n = 40 (2.5 bpw)
-    if constexpr (!swaggifier::platform::kX86) {
+    if constexpr (!hosohoso::platform::kX86) {
         c::NativeFmt f40;
         check(!c::native_fmt(t40, t40, 2560, 640, f40, err),
               "PAIR1 native_fmt is refused on non-x86 builds");

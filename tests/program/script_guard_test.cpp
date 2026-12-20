@@ -1,6 +1,6 @@
 // tests/program/script_guard_test.cpp - unit tests for Unicode script classification and ScriptGuard.
-#include "swaggifier/program/grammar/guard.hpp"
-#include "swaggifier/program/script_guard.hpp"
+#include "hosohoso/program/grammar/guard.hpp"
+#include "hosohoso/program/script_guard.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -19,7 +19,7 @@ void check(bool cond, const char* msg) {
     }
 }
 
-using namespace swaggifier::program;
+using namespace hosohoso::program;
 
 void test_defaults() {
     CommonOptions o;

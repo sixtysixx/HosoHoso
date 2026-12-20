@@ -4,7 +4,7 @@ dist
 models
 **/__pycache__
 **/*.pyc
-*.swaggifier
-**/*.swaggifier
+*.hosohoso
+**/*.hosohoso
 **/*.tar.gz
 **/*.zip

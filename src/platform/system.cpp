@@ -1,8 +1,8 @@
-// src/platform/system.cpp - see include/swaggifier/platform/system.hpp.
-#include "swaggifier/platform/system.hpp"
+// src/platform/system.cpp - see include/hosohoso/platform/system.hpp.
+#include "hosohoso/platform/system.hpp"
 
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/process.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/process.hpp"
 
 #include <cctype>
 #include <cerrno>
@@ -14,7 +14,7 @@
 #include <string>
 
 #if defined(_WIN32)
-#include "swaggifier/platform/win.hpp"
+#include "hosohoso/platform/win.hpp"
 #include <fcntl.h>   // _O_BINARY
 #include <io.h>      // _fileno, _setmode
 #include <psapi.h>   // K32GetProcessMemoryInfo
@@ -28,7 +28,7 @@
 extern "C" { extern char** environ; }
 #endif
 
-namespace swaggifier::platform {
+namespace hosohoso::platform {
 
 std::optional<std::string> capture_output(const std::vector<std::string>& argv, bool include_stderr) {
     if (argv.empty()) return std::nullopt;
@@ -316,4 +316,4 @@ ThreadWaits threads_in_disk_wait() {
 
 #endif
 
-}  // namespace swaggifier::platform
+}  // namespace hosohoso::platform

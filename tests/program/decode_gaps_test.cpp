@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-using namespace swaggifier::program::serve;
+using namespace hosohoso::program::serve;
 
 static int g_fail = 0;
 #define CHECK(c)                                                                         \
@@ -197,7 +197,7 @@ void lines_and_limits() {
     const std::vector<std::string> l = h.take_lines();
     CHECK(l.size() == 1);
     CHECK(l.empty() ||
-          l[0] == "swaggifier gap: warning: slot=0 cause=window_gpu gap_ms=200.0 bar_ms=50 site=decode_window "
+          l[0] == "hosohoso gap: warning: slot=0 cause=window_gpu gap_ms=200.0 bar_ms=50 site=decode_window "
                   "window_ms=120.0 round_ms=0.0 emit_ms=10.0 kv_ms=0.0 idle_ms=0.0 command_ms=0.0 gpu_wait_ms=85.0 "
                   "cpu_offload_ms=30.0 host_ms=7.0 launch_ms=3.0 side_gpu_wait_ms=12.0 side_cpu_ms=4.0 "
                   "t=1000 suppressed=0\n");
@@ -243,14 +243,14 @@ void all_and_cap() {
     CHECK(h.take_lines().size() == (size_t) GapWarnings::kHourCap - 2);   // the budget is 1000 lines an hour
     CHECK(h.on_window(rec(0, 100, tp(5000))));   // still within the hour: one capped line, then silence
     const std::vector<std::string> l = h.take_lines();
-    CHECK(l.size() == 1 && !l.empty() && l[0] == "swaggifier gap: warning: gap warnings capped for this hour\n");
+    CHECK(l.size() == 1 && !l.empty() && l[0] == "hosohoso gap: warning: gap warnings capped for this hour\n");
     CHECK(h.on_window(rec(0, 100, tp(6000))));   // dropped by the cap, counted for the hour's turn
     CHECK(h.take_lines().empty());
     CHECK(h.counts(GapCause::other) == GapWarnings::kHourCap + 2);   // but counting goes on
     CHECK(h.on_window(rec(0, 100, tp(GapWarnings::kHourMs))));   // the hour turns: first the dropped count, then its line
     const std::vector<std::string> l2 = h.take_lines();
     CHECK(l2.size() == 2);
-    CHECK(l2.size() == 2 && l2[0] == "swaggifier gap: warning: gap warnings: 1 lines suppressed in the last hour\n");
+    CHECK(l2.size() == 2 && l2[0] == "hosohoso gap: warning: gap warnings: 1 lines suppressed in the last hour\n");
     CHECK(l2.size() == 2 && l2[1].find("slot=0 ") != std::string::npos && l2[1].find("t=3600000 ") != std::string::npos);
     CHECK(h.on_window(rec(0, 100, tp(2 * GapWarnings::kHourMs))));   // an hour that never hit the cap: no report
     const std::vector<std::string> l3 = h.take_lines();
@@ -271,7 +271,7 @@ void request_summaries() {
     CHECK(h.on_window(k));
     CHECK(!h.on_window(rec(0, 20, tp(200))));   // under the bar: not in the request tally
     CHECK(h.take_request_summary(0) ==
-          "swaggifier gap: warning: summary slot=0 over_bar=2 gap_max_ms=100.0 window_gpu=0 cpu_offload=0 kv=1 "
+          "hosohoso gap: warning: summary slot=0 over_bar=2 gap_max_ms=100.0 window_gpu=0 cpu_offload=0 kv=1 "
           "emit=0 idle=0 command=0 other=1\n");
     CHECK(h.take_request_summary(0).empty());   // taking it resets the tally: it prints once
     CHECK(h.take_request_summary(1).empty());   // per slot
@@ -283,24 +283,24 @@ void request_summaries() {
 }
 
 void parts_difference() {
-    swaggifier::core::WindowParts before{};
+    hosohoso::core::WindowParts before{};
     before.gpu_wait_ms = 100;
     before.cpu_offload_ms = 40;
     before.host_ms = 60;
     before.launch_ms = 20;
     before.side_gpu_wait_ms = 10;
     before.side_cpu_ms = 8;
-    const swaggifier::core::WindowParts d1 = parts_diff(swaggifier::core::WindowParts{}, before);   // a smaller total: reset
+    const hosohoso::core::WindowParts d1 = parts_diff(hosohoso::core::WindowParts{}, before);   // a smaller total: reset
     CHECK(d1.gpu_wait_ms == 0 && d1.cpu_offload_ms == 0 && d1.host_ms == 0 && d1.launch_ms == 0 &&
           d1.side_gpu_wait_ms == 0 && d1.side_cpu_ms == 0);
-    swaggifier::core::WindowParts now = before;
+    hosohoso::core::WindowParts now = before;
     now.gpu_wait_ms = 130;
     now.cpu_offload_ms = 10;   // below before: the model reset it, the window starts from the newer value
     now.host_ms = 75;
     now.launch_ms = 5;         // below before too
     now.side_gpu_wait_ms = 25;
     now.side_cpu_ms = 3;       // below before: reset like the others
-    const swaggifier::core::WindowParts d2 = parts_diff(now, before);
+    const hosohoso::core::WindowParts d2 = parts_diff(now, before);
     CHECK(d2.gpu_wait_ms == 30 && d2.cpu_offload_ms == 10 && d2.host_ms == 15 && d2.launch_ms == 5 &&
           d2.side_gpu_wait_ms == 15 && d2.side_cpu_ms == 3);
 }

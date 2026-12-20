@@ -32,5 +32,5 @@
   "draft_len_struct": 6.2,
   "draft_len_prose": 1.4,
   "engine_args": "--gpu 0 --max-context 63233 --kv int8",
-  "notes": "Swaggifier v0.6.0 (111b050), Docker build. NAS with other apps running, GPU free. Pack Inkling-2-Mini-NVFP4-MX8."
+  "notes": "HosoHoso v0.6.0 (111b050), Docker build. NAS with other apps running, GPU free. Pack Inkling-2-Mini-NVFP4-MX8."
 }

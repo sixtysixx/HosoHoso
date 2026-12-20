@@ -1,5 +1,5 @@
 // tests/kernels/q8_gemm_test.cpp - parity, invariance, and microbench for prefill::q8 (2-CTA TMA block-32 Q8_0 GEMM).
-#include "swaggifier/prefill/q8_gemm.hpp"
+#include "hosohoso/prefill/q8_gemm.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -13,13 +13,13 @@
 #include <random>
 #include <vector>
 
-#include "swaggifier/prefill/moe_mmq.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/kernels/window_gemm.hpp"
+#include "hosohoso/prefill/moe_mmq.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/kernels/window_gemm.hpp"
 
 namespace {
 
-using namespace swaggifier::prefill;
+using namespace hosohoso::prefill;
 struct alignas(2) block_q8_0 { uint16_t d; int8_t qs[32]; };
 static_assert(sizeof(block_q8_0) == 34);
 
@@ -101,7 +101,7 @@ struct GpuWeight {
         ck(cudaMalloc(&d_raw, blocks.size() * sizeof(block_q8_0)), "malloc raw");
         ck(cudaMemcpy(d_raw, blocks.data(), blocks.size() * sizeof(block_q8_0), cudaMemcpyHostToDevice), "cpy raw");
         ck(cudaMalloc(&planes, (size_t)(r * (c / 32) * 34)), "malloc planes");
-        swaggifier::kernels::wgemm::q8_planes(d_raw, r, c, planes, nullptr);
+        hosohoso::kernels::wgemm::q8_planes(d_raw, r, c, planes, nullptr);
         ck(cudaFree(d_raw), "free raw");
         ck(cudaMalloc(&scales_t, q8::scale_plane_bytes(r, c)), "malloc scales_t");
         const uint16_t* row_sc = reinterpret_cast<const uint16_t*>(static_cast<const uint8_t*>(planes) + r * c);
@@ -282,7 +282,7 @@ void test_invariance_and_segmented(std::mt19937& rng) {
 // bitwise the one-column launch's (native_i8row_mmvq's one-column path is the gemv kernel), for windows up to the
 // column cap.
 void test_i8row_window_invariance(std::mt19937& rng) {
-    namespace bk = swaggifier::kernels;
+    namespace bk = hosohoso::kernels;
     cudaStream_t st = nullptr;
     ck(cudaStreamCreate(&st), "stream");
     std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
@@ -330,7 +330,7 @@ void test_i8row_window_invariance(std::mt19937& rng) {
 }
 
 void test_q8_planes_mmvq_parity(std::mt19937& rng) {
-    namespace bk = swaggifier::kernels;
+    namespace bk = hosohoso::kernels;
     cudaStream_t st = nullptr;
     ck(cudaStreamCreate(&st), "stream");
     std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
@@ -491,7 +491,7 @@ void run_bench(std::mt19937& rng) {
         gw.init(wb, s.rows, s.cols);
 
         void* d_raw = nullptr;
-        const size_t pad = swaggifier::prefill::mmq::read_past_bytes(8, s.cols);
+        const size_t pad = hosohoso::prefill::mmq::read_past_bytes(8, s.cols);
         ck(cudaMalloc(&d_raw, wb.size() * sizeof(block_q8_0) + pad), "raw");
         ck(cudaMemset(d_raw, 0, wb.size() * sizeof(block_q8_0) + pad), "zero raw");
         ck(cudaMemcpy(d_raw, wb.data(), wb.size() * sizeof(block_q8_0), cudaMemcpyHostToDevice), "cpy raw");
@@ -502,18 +502,18 @@ void run_bench(std::mt19937& rng) {
         ck(cudaMalloc(&d_x, x.size() * sizeof(float)), "x");
         ck(cudaMemcpy(d_x, x.data(), x.size() * sizeof(float), cudaMemcpyHostToDevice), "cpy x");
         ck(cudaMalloc(&d_act, q8::act_bytes(s.ntok, s.cols)), "act");
-        ck(cudaMalloc(&d_q81, swaggifier::prefill::mmq::q8_bytes(s.ntok, s.cols)), "q81");
+        ck(cudaMalloc(&d_q81, hosohoso::prefill::mmq::q8_bytes(s.ntok, s.cols)), "q81");
         ck(cudaMalloc(&d_y, (size_t) (s.ntok * s.rows) * sizeof(float)), "y");
         ck(cudaMalloc(&d_bounds, 2 * sizeof(int32_t)), "bounds");
         ck(cudaMalloc(&d_ids, (size_t) s.ntok * sizeof(int32_t)), "ids");
         const int32_t hb[2] = {0, (int32_t) s.ntok};
         ck(cudaMemcpy(d_bounds, hb, sizeof(hb), cudaMemcpyHostToDevice), "cpy bounds");
-        swaggifier::prefill::mmq::iota(d_ids, s.ntok, nullptr);
+        hosohoso::prefill::mmq::iota(d_ids, s.ntok, nullptr);
 
         q8::quantize(d_x, s.ntok, s.cols, s.cols, d_act, nullptr);
-        swaggifier::prefill::mmq::quantize(d_x, nullptr, d_q81, 8, s.cols, s.cols, s.ntok, nullptr);
-        swaggifier::prefill::mmq::Context mmq_ctx;
-        swaggifier::prefill::mmq::Product prod{};
+        hosohoso::prefill::mmq::quantize(d_x, nullptr, d_q81, 8, s.cols, s.cols, s.ntok, nullptr);
+        hosohoso::prefill::mmq::Context mmq_ctx;
+        hosohoso::prefill::mmq::Product prod{};
         prod.w = d_raw;
         prod.type = 8;
         prod.w_rows = s.rows;
@@ -587,7 +587,7 @@ void run_bench(std::mt19937& rng) {
 
 // Decode-window projections through Q8_0 planes (native_q8_planes_mmvq) at the batch round's row counts.
 void run_bench_planes(std::mt19937& rng) {
-    namespace bk = swaggifier::kernels;
+    namespace bk = hosohoso::kernels;
     struct Sh { const char* name; int M, K; };
     const Sh shs[] = {{"w.proj [8664x2304]", 8664, 2304}, {"w.out [2304x3072]", 2304, 3072}, {"lm_head [200064x2304]", 200064, 2304},
                       {"shared gate [512x2048]", 512, 2048}, {"shared down [2048x512]", 2048, 512}};

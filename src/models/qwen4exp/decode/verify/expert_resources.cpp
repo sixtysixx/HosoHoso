@@ -1,26 +1,26 @@
-#include "swaggifier/kernels/moe_ffn.hpp"
-#include "swaggifier/core/device_copy.hpp"
+#include "hosohoso/kernels/moe_ffn.hpp"
+#include "hosohoso/core/device_copy.hpp"
 #include "common.hpp"
 #include "expert_plan.hpp"
-#include "swaggifier/core/load_progress.hpp"
-#include "swaggifier/models/qwen4exp/decode/verify.hpp"
-#include "swaggifier/core/diag.hpp"
-#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
-#include "swaggifier/models/qwen4exp/decode/gdn_head_split.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/platform/compiler.hpp"
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/kernels/iq_kernels.hpp"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/models/qwen4exp/geometry.hpp"
-#include "swaggifier/kernels/cpu/pool.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/core/progress.hpp"
-#include "swaggifier/core/route_report.hpp"
-#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
-#include "swaggifier/models/qwen4exp/kernels/loop_adapter.hpp"
-#include "swaggifier/models/qwen4exp/kernels/dec_moe.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/core/load_progress.hpp"
+#include "hosohoso/models/qwen4exp/decode/verify.hpp"
+#include "hosohoso/core/diag.hpp"
+#include "hosohoso/models/qwen4exp/decode/native_head.hpp"
+#include "hosohoso/models/qwen4exp/decode/gdn_head_split.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/platform/compiler.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/models/qwen4exp/geometry.hpp"
+#include "hosohoso/kernels/cpu/pool.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/core/progress.hpp"
+#include "hosohoso/core/route_report.hpp"
+#include "hosohoso/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "hosohoso/models/qwen4exp/kernels/loop_adapter.hpp"
+#include "hosohoso/models/qwen4exp/kernels/dec_moe.hpp"
+#include "hosohoso/log.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -28,16 +28,16 @@
 #include <utility>
 #include <vector>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 
 int Verifier::tile_type(int64_t l) const {
     if (g_ == nullptr || g_->dense() || l < 0) return 0;
-    const auto& lay = swaggifier::kernels::cpu::expert_layout();
+    const auto& lay = hosohoso::kernels::cpu::expert_layout();
     if (!lay.native || (size_t) l >= lay.fmt.size() || lay.has_per_expert(l)) return 0;
     const auto& f = lay.fmt[(size_t) l];
     if (f.n_embd != 2048 || f.n_ff != 512 || f.up_type != f.gu_type || f.d_type != f.gu_type) return 0;
-    const swaggifier::kernels::NativeExpertLayout L = swaggifier::kernels::native_expert_layout(f.gu_type, f.d_type, f.n_embd, f.n_ff, 0.0f, f.up_type);
-    if (f.gu_type == 40 && L.bytes == swaggifier::kernels::moe::tail_offset(2048, 512) + 16) return ar_on() ? 40 : 0;
+    const hosohoso::kernels::NativeExpertLayout L = hosohoso::kernels::native_expert_layout(f.gu_type, f.d_type, f.n_embd, f.n_ff, 0.0f, f.up_type);
+    if (f.gu_type == 40 && L.bytes == hosohoso::kernels::moe::tail_offset(2048, 512) + 16) return ar_on() ? 40 : 0;
     if (f.gu_type == 46 && L.bytes == lay.blob_bytes(l)) return 46;
     return 0;
 }
@@ -52,9 +52,9 @@ bool Verifier::link_stamps(std::vector<unsigned long long>& out) {
 }
 
 bool Verifier::dm_init(std::string& err) {
-    using namespace swaggifier::kernels;
+    using namespace hosohoso::kernels;
     const ModelGeometry& g = *g_;
-    const auto& lay = swaggifier::kernels::cpu::expert_layout();
+    const auto& lay = hosohoso::kernels::cpu::expert_layout();
     const char* why = nullptr;
     bool fine = false;   // the planner is off because nothing needs it
     // the peer card's kernel holds kVerifyDmMaxT rows; CUDA0's own planners kDmCap entries
@@ -81,11 +81,11 @@ bool Verifier::dm_init(std::string& err) {
         else if (split && !peers && f.n_ff != 640) why = "an expert format the kernels do not cover";
     }
     if (why != nullptr) {
-        if (fine) swaggifier::log::info("swaggifier verify", "the device-planned MoE tail is not needed: %s", why);
-        else if (all_resident_ && lay.native) swaggifier::log::info("swaggifier verify", "the device-planned MoE tail is off: %s (every expert is resident)", why);
-        else swaggifier::log::warn("swaggifier verify", "the device-planned MoE tail is off: %s", why);
-        if (route_tail_skip_ > 0) swaggifier::log::info("swaggifier verify", "route-tail-skip is off: it needs the device-planned MoE tail");
-        if (route_prior_ > 0.0f) swaggifier::log::info("swaggifier verify", "route-prior is off: it needs the device-planned MoE tail");
+        if (fine) hosohoso::log::info("hosohoso verify", "the device-planned MoE tail is not needed: %s", why);
+        else if (all_resident_ && lay.native) hosohoso::log::info("hosohoso verify", "the device-planned MoE tail is off: %s (every expert is resident)", why);
+        else hosohoso::log::warn("hosohoso verify", "the device-planned MoE tail is off: %s", why);
+        if (route_tail_skip_ > 0) hosohoso::log::info("hosohoso verify", "route-tail-skip is off: it needs the device-planned MoE tail");
+        if (route_prior_ > 0.0f) hosohoso::log::info("hosohoso verify", "route-prior is off: it needs the device-planned MoE tail");
         route_tail_skip_ = 0;
         route_prior_ = 0.0f;
         return true;
@@ -94,7 +94,7 @@ bool Verifier::dm_init(std::string& err) {
     dm_ = d;
     dm_rows_ = std::min(max_t_, rows);
     const int64_t LE = g.n_layers * g.n_expert, N = g.n_embd, T = dm_rows_, K = ss_->k;
-    d->rings = (int) (swaggifier::kernels::loop_adapter().loaded() ? n_steps_ : (le_ - lb_));
+    d->rings = (int) (hosohoso::kernels::loop_adapter().loaded() ? n_steps_ : (le_ - lb_));
     d->x_stride = (size_t) (T * N);
     d->xq_stride = (size_t) (T * (N / 32) * 36);
     bool ok = cudaMalloc((void**) &d->res0, (size_t) LE * 4) == cudaSuccess &&
@@ -123,11 +123,11 @@ bool Verifier::dm_init(std::string& err) {
     d->vram = -1;
     if (ok && hits_.slot_off != nullptr && hits_.n_slots > 0)
         ok = cudaMalloc((void**) &d->slot_off, (size_t) hits_.n_slots * 8) == cudaSuccess &&
-             swaggifier::core::device_copy(d->slot_off, hits_.slot_off, (size_t) hits_.n_slots * 8, cudaMemcpyHostToDevice) == cudaSuccess;
+             hosohoso::core::device_copy(d->slot_off, hits_.slot_off, (size_t) hits_.n_slots * 8, cudaMemcpyHostToDevice) == cudaSuccess;
     if (ok)
         ok = cudaMalloc((void**) &d->ptab0, (size_t) LE * 8) == cudaSuccess &&
              cudaMemset(d->ptab0, 0, (size_t) LE * 8) == cudaSuccess &&
-             swaggifier::kernels::dec_moe_table_load(cs_);   // dm_sync's table puts on the window's stream
+             hosohoso::kernels::dec_moe_table_load(cs_);   // dm_sync's table puts on the window's stream
     if (ok && diagnostics().wait_stats)
         ok = cudaMalloc((void**) &d->wstat, kDmStatWords * 8) == cudaSuccess &&
              cudaMemset(d->wstat, 0, kDmStatWords * 8) == cudaSuccess;
@@ -145,8 +145,8 @@ bool Verifier::dm_init(std::string& err) {
     }
     // the warm-ups' predictors, quantized once: every layer's router in int8 for the peer's, in 4-bit for the CPU pool's
     // the CPU warm-up is for layers with q8 activation rows
-    const bool float_rows = std::any_of(lay.fmt.begin(), lay.fmt.end(), [](const swaggifier::kernels::cpu::NativeFmt& f) {
-        return f.gu_act == swaggifier::kernels::cpu::kNativeActF32;
+    const bool float_rows = std::any_of(lay.fmt.begin(), lay.fmt.end(), [](const hosohoso::kernels::cpu::NativeFmt& f) {
+        return f.gu_act == hosohoso::kernels::cpu::kNativeActF32;
     });
     const bool cpu_warm = warm_pool_ != nullptr && warm_src_ != nullptr && K <= 16 && !float_rows;
     std::vector<int8_t> rq_h;
@@ -169,20 +169,20 @@ bool Verifier::dm_init(std::string& err) {
         }
         d->pblocks = dec_moe_peer_blocks(d->pq2);
         ok = d->pblocks > 0 && cudaStreamCreateWithFlags(&d->ps, cudaStreamNonBlocking) == cudaSuccess &&
-             swaggifier::kernels::dec_moe_table_load(d->ps) &&
+             hosohoso::kernels::dec_moe_table_load(d->ps) &&
              cudaMalloc((void**) &d->ptab, (size_t) LE * 8) == cudaSuccess &&
              cudaMemset(d->ptab, 0, (size_t) LE * 8) == cudaSuccess &&
              cudaMalloc((void**) &d->lay, ls.size() * sizeof(NativeExpertLayout)) == cudaSuccess &&
-             swaggifier::core::device_copy(d->lay, ls.data(), ls.size() * sizeof(NativeExpertLayout), cudaMemcpyHostToDevice) == cudaSuccess &&
+             hosohoso::core::device_copy(d->lay, ls.data(), ls.size() * sizeof(NativeExpertLayout), cudaMemcpyHostToDevice) == cudaSuccess &&
              cudaMalloc(&d->pscr, dec_moe_peer_scratch_bytes((int) N, (int) lay.fmt[0].n_ff)) == cudaSuccess &&
              cudaMemset(d->pscr, 0, dec_moe_peer_scratch_bytes((int) N, (int) lay.fmt[0].n_ff)) == cudaSuccess &&
              cudaMalloc((void**) &d->parr, 64) == cudaSuccess;
         d->tag = true;
-        for (size_t i = 0; i < d->rows_words; ++i) ((volatile uint32_t*) d->h_rows)[i] = swaggifier::kernels::dec_moe_tag_word();
+        for (size_t i = 0; i < d->rows_words; ++i) ((volatile uint32_t*) d->h_rows)[i] = hosohoso::kernels::dec_moe_tag_word();
         if (!ok) { err = "verify: device-planned MoE peer buffers"; return false; }
         d->shadow1.assign((size_t) LE, INT32_MIN);
         if (!router_ok || !warm_router(rq_h, rs_h, &d->rq, &d->rs))
-            swaggifier::log::warn("swaggifier verify", "the peer's L2 warm-up is off (a router the predictor does not cover)");
+            hosohoso::log::warn("hosohoso verify", "the peer's L2 warm-up is off (a router the predictor does not cover)");
         // further peers: a window, ring and doorbell each; cards that hold several peers split their blocks
         std::vector<int> devs = {d->pdev};
         for (PeerExperts* xpe : xpeers_)
@@ -192,7 +192,7 @@ bool Verifier::dm_init(std::string& err) {
         for (PeerExperts* xpe : xpeers_) {
             if (xpe == nullptr || !xpe->valid()) continue;
             if ((int) d->xp.size() == kDmMaxX) {
-                swaggifier::log::warn("swaggifier verify", "the device plan serves %d further peers; the others' experts run on the CPU",
+                hosohoso::log::warn("hosohoso verify", "the device plan serves %d further peers; the others' experts run on the CPU",
                                   kDmMaxX);
                 break;
             }
@@ -211,11 +211,11 @@ bool Verifier::dm_init(std::string& err) {
                 const OnDevice onx(x.dev);
                 x.pblocks = std::max(1, dec_moe_peer_blocks(d->pq2) / sharing(x.dev));
                 ok = ok && cudaStreamCreateWithFlags(&x.ps, cudaStreamNonBlocking) == cudaSuccess &&
-                     swaggifier::kernels::dec_moe_table_load(x.ps) &&
+                     hosohoso::kernels::dec_moe_table_load(x.ps) &&
                      cudaMalloc((void**) &x.ptab, (size_t) LE * 8) == cudaSuccess &&
                      cudaMemset(x.ptab, 0, (size_t) LE * 8) == cudaSuccess &&
                      cudaMalloc((void**) &x.lay, ls.size() * sizeof(NativeExpertLayout)) == cudaSuccess &&
-                     swaggifier::core::device_copy(x.lay, ls.data(), ls.size() * sizeof(NativeExpertLayout), cudaMemcpyHostToDevice) == cudaSuccess &&
+                     hosohoso::core::device_copy(x.lay, ls.data(), ls.size() * sizeof(NativeExpertLayout), cudaMemcpyHostToDevice) == cudaSuccess &&
                      cudaMalloc(&x.pscr, dec_moe_peer_scratch_bytes((int) N, (int) lay.fmt[0].n_ff)) == cudaSuccess &&
                      cudaMemset(x.pscr, 0, dec_moe_peer_scratch_bytes((int) N, (int) lay.fmt[0].n_ff)) == cudaSuccess &&
                      cudaMalloc((void**) &x.parr, 64) == cudaSuccess;
@@ -249,10 +249,10 @@ bool Verifier::dm_init(std::string& err) {
         for (const DecMoe::XPeer& x : d->xp) served += ", then " + std::to_string(x.pblocks) + " on CUDA" + std::to_string(x.dev);
         served += ")";
     }
-    swaggifier::log::info("swaggifier verify", "the MoE tail planned on the device%s%s", served.c_str(),
+    hosohoso::log::info("hosohoso verify", "the MoE tail planned on the device%s%s", served.c_str(),
                  all_resident_ ? ", for the windows with experts out of VRAM" : "");
     if (d->warm != nullptr)
-        swaggifier::log::info("swaggifier verify", "the CPU pool warms its likeliest next-layer expert between doorbells");
+        hosohoso::log::info("hosohoso verify", "the CPU pool warms its likeliest next-layer expert between doorbells");
     return true;
 }
 
@@ -299,11 +299,11 @@ std::vector<std::string> Verifier::route_report() const {
     if (dm_ == nullptr || dm_->route_counts == nullptr) return {};
     const OnDevice on(device_);
     unsigned long long c[8] = {};
-    if (swaggifier::core::device_copy(c, dm_->route_counts, sizeof c, cudaMemcpyDeviceToHost) != cudaSuccess) {
+    if (hosohoso::core::device_copy(c, dm_->route_counts, sizeof c, cudaMemcpyDeviceToHost) != cudaSuccess) {
         cudaGetLastError();
         return {};
     }
-    return ::swaggifier::core::route_report(c, route_tail_skip_, route_prior_);
+    return ::hosohoso::core::route_report(c, route_tail_skip_, route_prior_);
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

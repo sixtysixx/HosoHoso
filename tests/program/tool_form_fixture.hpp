@@ -1,10 +1,10 @@
 // A tool form for the grammar tests: <tool_call> blocks with <function=..> and <parameter=..> elements.
 #pragma once
 
-#include "swaggifier/program/grammar/tool_form.hpp"
+#include "hosohoso/program/grammar/tool_form.hpp"
 
 inline void set_test_tool_form() {
-    swaggifier::program::grammar::ToolForm f;
+    hosohoso::program::grammar::ToolForm f;
     f.call_open = "<tool_call>\n";
     f.call_close = "\n</tool_call>";
     f.fn_open = "<function=";
@@ -15,5 +15,5 @@ inline void set_test_tool_form() {
     f.param_close = "\n</parameter>\n";
     f.text_end = "</parameter>";
     f.trigger = "<tool_call>";
-    swaggifier::program::grammar::set_tool_form(f);
+    hosohoso::program::grammar::set_tool_form(f);
 }

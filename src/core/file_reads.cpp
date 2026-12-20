@@ -1,14 +1,14 @@
 // src/core/file_reads.cpp - expert blobs read from the pack into RAM places, off the caller's thread.
-#include "swaggifier/core/file_reads.hpp"
+#include "hosohoso/core/file_reads.hpp"
 
-#include "swaggifier/log.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/memory.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/memory.hpp"
 
 #include <algorithm>
 #include <cstring>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 namespace {
 
 constexpr uint32_t kPiece = 1u << 20;    // one unbuffered read
@@ -44,7 +44,7 @@ bool FileReads::open(const std::string& path, int fd, std::string& err) {
             return false;
         }
     } else {
-        swaggifier::log::warn("swaggifier", "file experts read through the file cache: %s", why.c_str());
+        hosohoso::log::warn("hosohoso", "file experts read through the file cache: %s", why.c_str());
     }
     try {
         thread_ = std::thread([this] { run(); });
@@ -167,4 +167,4 @@ bool FileReads::read_direct(const std::vector<Blob>& blobs) {
     return ok;
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

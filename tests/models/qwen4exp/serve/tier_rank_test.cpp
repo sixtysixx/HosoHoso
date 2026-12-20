@@ -8,10 +8,10 @@
 #include <random>
 
 namespace {
-using swaggifier::models::qwen4exp::serve::Swap;
-using swaggifier::models::qwen4exp::serve::SwapRankInput;
-using swaggifier::models::qwen4exp::serve::SwapRanker;
-using swaggifier::models::qwen4exp::serve::SwapRankSnapshot;
+using hosohoso::models::qwen4exp::serve::Swap;
+using hosohoso::models::qwen4exp::serve::SwapRankInput;
+using hosohoso::models::qwen4exp::serve::SwapRanker;
+using hosohoso::models::qwen4exp::serve::SwapRankSnapshot;
 
 constexpr int kLayers = 40, kExperts = 256;   // Qwen4-35B-A3B
 

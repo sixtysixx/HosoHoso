@@ -1,16 +1,16 @@
 // tests/prefill/share_rates_test.cpp - the layer's share rates from two cards' rates and the geometry (host only).
-#include "swaggifier/prefill/peer_share.hpp"
+#include "hosohoso/prefill/peer_share.hpp"
 
 #include <algorithm>
 #include <cstdio>
 #include <vector>
 
-using swaggifier::prefill::kMmqMacsPerSmCycle;
-using swaggifier::prefill::share_rates;
-using swaggifier::prefill::peer_plan;
-using swaggifier::prefill::peer_take;
-using swaggifier::prefill::SharePlan;
-using swaggifier::prefill::ShareRates;
+using hosohoso::prefill::kMmqMacsPerSmCycle;
+using hosohoso::prefill::share_rates;
+using hosohoso::prefill::peer_plan;
+using hosohoso::prefill::peer_take;
+using hosohoso::prefill::SharePlan;
+using hosohoso::prefill::ShareRates;
 
 static int g_fail = 0;
 #define CHECK(c)                                                          \

@@ -9,8 +9,8 @@
 // tensor cores with fp32 accumulation, and the sink joins the denominator at the end. A key at or after the chunk's first
 // position comes from the chunk's own buffer (a full layer's cache, a sliding-window layer's stage), an earlier one from
 // the cache (a window ring or the full cache).
-#include "swaggifier/kernels/kv_fp4.cuh"
-#include "swaggifier/models/inkling2/prompt_kernels.hpp"
+#include "hosohoso/kernels/kv_fp4.cuh"
+#include "hosohoso/models/inkling2/prompt_kernels.hpp"
 #include "attn_mma.cuh"
 
 #include <cuda_fp16.h>
@@ -21,7 +21,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace swaggifier::models::inkling2 {
+namespace hosohoso::models::inkling2 {
 namespace {
 
 constexpr int kPos = 64;                  // positions a block
@@ -670,4 +670,4 @@ void attention_prompt(const AttnPromptArgs& a, int rows, float* out, void* strea
     check("attention_prompt");
 }
 
-}  // namespace swaggifier::models::inkling2
+}  // namespace hosohoso::models::inkling2

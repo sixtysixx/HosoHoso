@@ -23,12 +23,12 @@
 #include <thread>
 #include <vector>
 
-#include "swaggifier/kernels/elementwise.hpp"
-#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "hosohoso/kernels/elementwise.hpp"
+#include "hosohoso/models/qwen4exp/kernels/verify_kernels.hpp"
 
 namespace {
 
-using namespace swaggifier::kernels;
+using namespace hosohoso::kernels;
 
 constexpr int kKeyDim = 128;       // the model's indexer key dimension
 constexpr int kRows = 4;           // pooled rows a window's commit can complete

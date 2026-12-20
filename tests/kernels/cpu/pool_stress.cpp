@@ -14,11 +14,11 @@
 //
 // More workers than cores makes the OS deschedule workers in the middle of a batch, the case the claim protocol must
 // survive without any wait for the workers to park.
-#include "swaggifier/ggml/ggml.h"
-#include "swaggifier/kernels/cpu/pool.hpp"
-#include "swaggifier/kernels/cpu/expert.hpp"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/kernels/cpu/native_expert.hpp"
+#include "hosohoso/ggml/ggml.h"
+#include "hosohoso/kernels/cpu/pool.hpp"
+#include "hosohoso/kernels/cpu/expert.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/kernels/cpu/native_expert.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -31,7 +31,7 @@
 #include <thread>
 #include <vector>
 
-namespace cpu = swaggifier::kernels::cpu;
+namespace cpu = hosohoso::kernels::cpu;
 
 constexpr int kWidth = 2560, kFF = 640;
 

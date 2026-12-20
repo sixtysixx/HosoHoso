@@ -128,6 +128,8 @@ class MuseGlimmer(Dialect):
         "supports_system_role": True,
         "supports_preserve_reasoning": True,
     }
+    image_pad = PATCH                       # the chat template writes <|patch|> for each image row
+    image_start = ""                        # Muse has no vision_start token; every pad is an image row
 
     def template(self, source: str):
         return frontend.ChatTemplate(source)

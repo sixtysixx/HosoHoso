@@ -1,7 +1,7 @@
 // src/program/model_registry.cpp - matching a pack against the registered model shapes, and the quant rules (see model_registry.hpp).
-#include "swaggifier/program/model_registry.hpp"
+#include "hosohoso/program/model_registry.hpp"
 
-#include "swaggifier/artifact/gguf_reader.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -9,7 +9,7 @@
 #include <map>
 #include <sstream>
 
-namespace swaggifier::program {
+namespace hosohoso::program {
 
 namespace {
 
@@ -165,4 +165,4 @@ PackIdentity identify_pack(const core::ModelFile& file) {
     return identify_pack_meta(file.meta(), layout);
 }
 
-}  // namespace swaggifier::program
+}  // namespace hosohoso::program

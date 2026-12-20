@@ -1,7 +1,7 @@
 #pragma once
 
-namespace swaggifier::program::cli {
+namespace hosohoso::program::cli {
 
 int serve_subcommand(int argc, char** argv);
 
-}  // namespace swaggifier::program::cli
+}  // namespace hosohoso::program::cli

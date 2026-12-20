@@ -3,23 +3,23 @@
 #include "common.hpp"
 #include "staging.hpp"
 #include "peer.hpp"
-#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
-#include "swaggifier/models/qwen4exp/prefill/kernels.hpp"
-#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
-#include "swaggifier/models/qwen4exp/decode/layout.hpp"
-#include "swaggifier/kernels/cpu/pool.hpp"
-#include "swaggifier/models/qwen4exp/geometry.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_stream.hpp"
-#include "swaggifier/prefill/moe_mmq.hpp"
-#include "swaggifier/core/peer_experts.hpp"
+#include "hosohoso/models/qwen4exp/prefill/prefill.hpp"
+#include "hosohoso/models/qwen4exp/prefill/kernels.hpp"
+#include "hosohoso/models/qwen4exp/decode/mtp.hpp"
+#include "hosohoso/models/qwen4exp/decode/layout.hpp"
+#include "hosohoso/kernels/cpu/pool.hpp"
+#include "hosohoso/models/qwen4exp/geometry.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_stream.hpp"
+#include "hosohoso/prefill/moe_mmq.hpp"
+#include "hosohoso/core/peer_experts.hpp"
 #include <algorithm>
 #include <atomic>
 #include <vector>
 #include <memory>
 #include <future>
 
-namespace swaggifier::prefill {
+namespace hosohoso::prefill {
 using namespace detail;
 
 struct Prefill::Impl {
@@ -157,7 +157,7 @@ struct Prefill::Impl {
     uint64_t region_bytes = 0;
     PrefillStats* stats = nullptr;
     // KV streaming: one layer's whole K/V, staged from the host copy per layer and chunk (identity layout)
-    swaggifier::kernels::KvHostPools stage;
+    hosohoso::kernels::KvHostPools stage;
     int32_t* ident_table = nullptr;
     // layer split: the device, and the hand-off to the next stage (two pinned chunk buffers, used in turn)
     int device = -1;
@@ -184,4 +184,4 @@ struct Prefill::Impl {
     } warm;
 };
 
-}  // namespace swaggifier::prefill
+}  // namespace hosohoso::prefill

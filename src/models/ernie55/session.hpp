@@ -6,8 +6,8 @@
 #include <memory>
 #include <string>
 
-namespace swaggifier::models::ernie55 {
+namespace hosohoso::models::ernie55 {
 
 std::unique_ptr<model::ModelSession> make_session(ErnieModel& model, std::string& err);
 
-}  // namespace swaggifier::models::ernie55
+}  // namespace hosohoso::models::ernie55

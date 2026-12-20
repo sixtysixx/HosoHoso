@@ -6,13 +6,13 @@
 #include <limits>
 #include <thread>
 
-using swaggifier::prefill::detail::kPleWarmHandleBytes;
-using swaggifier::prefill::detail::kPleWarmHeadroomBytes;
-using swaggifier::prefill::detail::kPleWarmWorkspaceBytes;
-using swaggifier::prefill::detail::ple_warm_fits;
-using swaggifier::prefill::detail::ple_warm_plan;
-using swaggifier::prefill::detail::PleWarmGate;
-using swaggifier::prefill::detail::PleWarmPlan;
+using hosohoso::prefill::detail::kPleWarmHandleBytes;
+using hosohoso::prefill::detail::kPleWarmHeadroomBytes;
+using hosohoso::prefill::detail::kPleWarmWorkspaceBytes;
+using hosohoso::prefill::detail::ple_warm_fits;
+using hosohoso::prefill::detail::ple_warm_plan;
+using hosohoso::prefill::detail::PleWarmGate;
+using hosohoso::prefill::detail::PleWarmPlan;
 
 int main() {
     int failures = 0;

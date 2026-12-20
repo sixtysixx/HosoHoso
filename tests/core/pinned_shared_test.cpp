@@ -1,7 +1,7 @@
 // Selftest for the optional MAP_SHARED backing of PinnedArena.
-#include "swaggifier/core/pinned.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/system.hpp"
+#include "hosohoso/core/pinned.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/system.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -10,8 +10,8 @@
 
 int main() {
     // the arena file is made by the arena itself: a path that does not exist yet is the fresh case
-    const std::string path_str = swaggifier::platform::temp_dir() + "/swaggifier-shared-arena-" +
-                                 std::to_string(swaggifier::platform::process_id());
+    const std::string path_str = hosohoso::platform::temp_dir() + "/hosohoso-shared-arena-" +
+                                 std::to_string(hosohoso::platform::process_id());
     const char* path = path_str.c_str();
     std::remove(path);
 
@@ -20,14 +20,14 @@ int main() {
     const uint64_t arena_hash = 0x0123456789abcdefull;
     const std::vector<uint64_t> no_bounds;
     {
-        swaggifier::core::PinnedArena first(bytes, no_bounds, path, arena_hash);
+        hosohoso::core::PinnedArena first(bytes, no_bounds, path, arena_hash);
         if (!first.valid()) {
             std::fprintf(stderr, "first shared arena failed: %s\n", first.note.c_str());
             fail = 1;
         } else {
             first.data()[123] = 0x5a;
 
-            swaggifier::core::PinnedArena second(bytes, no_bounds, path, arena_hash);
+            hosohoso::core::PinnedArena second(bytes, no_bounds, path, arena_hash);
             if (!second.valid()) {
                 std::fprintf(stderr, "second shared arena failed: %s\n", second.note.c_str());
                 fail = 1;
@@ -36,13 +36,13 @@ int main() {
                 fail = 1;
             }
 
-            swaggifier::core::PinnedArena wrong_hash(bytes, no_bounds, path, arena_hash + 1);
+            hosohoso::core::PinnedArena wrong_hash(bytes, no_bounds, path, arena_hash + 1);
             if (wrong_hash.valid() || wrong_hash.note.find("model hash") == std::string::npos) {
                 std::fprintf(stderr, "hash mismatch was not refused: %s\n", wrong_hash.note.c_str());
                 fail = 1;
             }
 
-            swaggifier::core::PinnedArena wrong_size(bytes * 2, no_bounds, path, arena_hash);
+            hosohoso::core::PinnedArena wrong_size(bytes * 2, no_bounds, path, arena_hash);
             if (wrong_size.valid() || wrong_size.note.find("expected") == std::string::npos) {
                 std::fprintf(stderr, "size mismatch was not refused: %s\n", wrong_size.note.c_str());
                 fail = 1;

@@ -1,5 +1,5 @@
-// include/swaggifier/protocol.hpp: protocol lines written from several threads each arrive whole on stdout.
-#include "swaggifier/protocol.hpp"
+// include/hosohoso/protocol.hpp: protocol lines written from several threads each arrive whole on stdout.
+#include "hosohoso/protocol.hpp"
 
 #include <cstdio>
 #include <string>
@@ -15,9 +15,9 @@ int main() {
                 if (t % 2 == 0) {
                     std::string bt = "BT " + std::to_string(t);
                     for (int e = 0; e < 8; ++e) bt += " " + std::to_string(2570 + i + e);
-                    swaggifier::protocol::emit_text(bt + "\n");
+                    hosohoso::protocol::emit_text(bt + "\n");
                 } else {
-                    swaggifier::protocol::emit("PL %d %d %.0f %.1f\n", i, kLines, 12.0, 3.5);
+                    hosohoso::protocol::emit("PL %d %d %.0f %.1f\n", i, kLines, 12.0, 3.5);
                 }
             }
         });

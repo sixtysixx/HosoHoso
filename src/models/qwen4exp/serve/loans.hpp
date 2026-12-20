@@ -1,27 +1,27 @@
-// swaggifier/program/serve/loans.hpp - the prompt path's chunk sizes and the expert-cache slots it borrows.
+// hosohoso/program/serve/loans.hpp - the prompt path's chunk sizes and the expert-cache slots it borrows.
 //
 // The prompt path lends the tail of the expert cache to its own buffers, so a chunk is sized by what the cache can
 // spare: `bytes_needed` for a chunk of T tokens, rounded up to whole blobs, against the slots left.  The cache, the
 // geometry and the session arrive as arguments; nothing here reads or holds engine state.
 #pragma once
 
-#include "swaggifier/models/qwen4exp/shared_names.hpp"
+#include "hosohoso/models/qwen4exp/shared_names.hpp"
 #include <cstdint>
 #include <utility>
 #include <vector>
 
-#include "swaggifier/core/expert_cache.hpp"   // ExpertCache
-#include "swaggifier/models/qwen4exp/decode/layout.hpp"         // ModelGeometry
-#include "swaggifier/models/qwen4exp/decode/session.hpp"        // SessionState
+#include "hosohoso/core/expert_cache.hpp"   // ExpertCache
+#include "hosohoso/models/qwen4exp/decode/layout.hpp"         // ModelGeometry
+#include "hosohoso/models/qwen4exp/decode/session.hpp"        // SessionState
 
-namespace swaggifier::models::qwen4exp::serve {
+namespace hosohoso::models::qwen4exp::serve {
 
 /// How many of `xc`'s slots `need` bytes take, measured from the end (sized slots) or in whole blobs.
-int64_t cache_slots_for(const swaggifier::core::ExpertCache& xc, uint64_t need);
+int64_t cache_slots_for(const hosohoso::core::ExpertCache& xc, uint64_t need);
 
 /// The slots a prompt chunk of `cells` tokens needs from `xc`'s tail.
-int64_t lend_slots(const swaggifier::core::ExpertCache& xc, const swaggifier::core::ModelGeometry& g,
-                   const swaggifier::core::SessionState& ss, int64_t cells);
+int64_t lend_slots(const hosohoso::core::ExpertCache& xc, const hosohoso::core::ModelGeometry& g,
+                   const hosohoso::core::SessionState& ss, int64_t cells);
 
 /// One card's chunk request rounded up to the 256-token grid the prompt path works on, capped at `max_chunk`.
 int64_t request_chunk(int64_t tokens, int64_t max_chunk);
@@ -35,7 +35,7 @@ std::vector<int64_t> chunk_list(int64_t tokens, int64_t chunk, int64_t head);
 
 /// The largest chunk the lend can fund (with `prefill_auto`, the largest on the 256-token grid under the caps),
 /// written to `chunk`; returns the slots it needs, 0 when nothing fits.
-int64_t plan_lend(int64_t& chunk, const swaggifier::core::ExpertCache& xc, const swaggifier::core::ModelGeometry& g,
-                  const swaggifier::core::SessionState& ss, bool prefill_auto, int64_t auto_ceiling, int auto_lend_pct);
+int64_t plan_lend(int64_t& chunk, const hosohoso::core::ExpertCache& xc, const hosohoso::core::ModelGeometry& g,
+                  const hosohoso::core::SessionState& ss, bool prefill_auto, int64_t auto_ceiling, int auto_lend_pct);
 
-}  // namespace swaggifier::models::qwen4exp::serve
+}  // namespace hosohoso::models::qwen4exp::serve

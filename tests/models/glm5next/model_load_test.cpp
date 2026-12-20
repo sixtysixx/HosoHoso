@@ -4,7 +4,7 @@
 // the test generates it, or it SKIPs - and, needing a device, it skips without an sm_120 card.
 #include "models/glm5next/model.hpp"
 
-#include "swaggifier/core/loader.hpp"
+#include "hosohoso/core/loader.hpp"
 
 #include <cuda_runtime.h>
 
@@ -36,7 +36,7 @@ bool file_exists(const std::string& p) {
 std::string fixture() {
     if (const char* e = std::getenv("GLM5NEXT_TINY_PACK"); e && *e && file_exists(e)) return e;
 #ifdef GLM_SRC_DIR
-    const std::string out = "/tmp/glm5next_tiny_test.swaggifier";
+    const std::string out = "/tmp/glm5next_tiny_test.hosohoso";
     const std::string cmd = "python3 '" GLM_SRC_DIR "/tools/convert/glm5next_tiny_pack.py' '" + out + "' >/dev/null 2>&1";
     if (std::system(cmd.c_str()) == 0 && file_exists(out)) return out;
 #endif
@@ -67,10 +67,10 @@ int main() {
         return 77;
     }
 
-    swaggifier::models::glm5next::GlmModel model;
-    swaggifier::core::LoadPlan reads;
-    std::vector<std::unique_ptr<swaggifier::model::ModelSession>> sessions;
-    swaggifier::model::LoadRequest req;
+    hosohoso::models::glm5next::GlmModel model;
+    hosohoso::core::LoadPlan reads;
+    std::vector<std::unique_ptr<hosohoso::model::ModelSession>> sessions;
+    hosohoso::model::LoadRequest req;
     req.paths = {path};
 
     const auto r = model.plan(req, reads, sessions);

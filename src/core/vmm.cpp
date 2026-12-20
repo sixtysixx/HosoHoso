@@ -1,13 +1,13 @@
 // src/core/vmm.cpp - the driver's virtual memory functions through the runtime's entry points (no link against the
 // driver library).  Read the header first.
-#include "swaggifier/core/vmm.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/core/vmm.hpp"
+#include "hosohoso/log.hpp"
 
 #include <cuda_runtime.h>
 #include <cuda.h>
 #include <algorithm>
 
-namespace swaggifier::core::vmm {
+namespace hosohoso::core::vmm {
 namespace {
 struct Fns {
     CUresult (CUDAAPI* device_get)(CUdevice*, int) = nullptr;
@@ -129,7 +129,7 @@ uint8_t* alloc_host(uint64_t bytes, uint64_t& mapped) {
     size_t n = (bytes + g - 1) / g * g;
     CUdeviceptr p = 0;
     const auto refused = [&](const char* op, CUresult error, uint64_t off) {
-        swaggifier::log::warn("swaggifier memory", "host VMM %s at %.2f of %.2f GiB on CUDA%d failed: %s (%d)",
+        hosohoso::log::warn("hosohoso memory", "host VMM %s at %.2f of %.2f GiB on CUDA%d failed: %s (%d)",
                           op, off / 1073741824.0, n / 1073741824.0, dev, error_name(error), (int) error);
     };
     CUresult error = v.reserve(&p, n, 0, 0, 0);
@@ -184,7 +184,7 @@ bool release_range(uint8_t* va, uint64_t bytes) {
     if (!v.ok) return false;
     const CUresult r = v.address_free(reinterpret_cast<CUdeviceptr>(va), (size_t) bytes);
     if (r == CUDA_SUCCESS) return true;
-    swaggifier::log::error("swaggifier memory", "cuMemAddressFree failed: %s (%d) for %llu B",
+    hosohoso::log::error("hosohoso memory", "cuMemAddressFree failed: %s (%d) for %llu B",
                        error_name(r), (int) r, (unsigned long long) bytes);
     return false;
 }
@@ -203,7 +203,7 @@ unsigned long long map(uint8_t* va, uint64_t bytes, bool* out_of_memory) {
     }
     if (const CUresult r = v.map(p, (size_t) bytes, 0, h, 0); r != CUDA_SUCCESS) {
         if (out_of_memory) *out_of_memory = r == CUDA_ERROR_OUT_OF_MEMORY;
-        swaggifier::log::warn("swaggifier memory", "cuMemMap failed: %s (%d) for %llu B", error_name(r), (int) r,
+        hosohoso::log::warn("hosohoso memory", "cuMemMap failed: %s (%d) for %llu B", error_name(r), (int) r,
                           (unsigned long long) bytes);
         v.release(h);
         return 0;
@@ -214,7 +214,7 @@ unsigned long long map(uint8_t* va, uint64_t bytes, bool* out_of_memory) {
     access.flags = CU_MEM_ACCESS_FLAGS_PROT_READWRITE;
     if (const CUresult r = v.set_access(p, (size_t) bytes, &access, 1); r != CUDA_SUCCESS) {
         if (out_of_memory) *out_of_memory = r == CUDA_ERROR_OUT_OF_MEMORY;
-        swaggifier::log::warn("swaggifier memory", "cuMemSetAccess failed: %s (%d) for %llu B", error_name(r), (int) r,
+        hosohoso::log::warn("hosohoso memory", "cuMemSetAccess failed: %s (%d) for %llu B", error_name(r), (int) r,
                           (unsigned long long) bytes);
         v.unmap(p, (size_t) bytes);
         v.release(h);
@@ -228,13 +228,13 @@ bool unmap(uint8_t* va, uint64_t bytes, unsigned long long handle) {
     if (!v.ok || va == nullptr || bytes == 0 || handle == 0) return false;
     const CUresult ru = v.unmap(reinterpret_cast<CUdeviceptr>(va), (size_t) bytes);
     if (ru != CUDA_SUCCESS) {
-        swaggifier::log::warn("swaggifier memory", "cuMemUnmap failed: %s (%d) for %llu B", error_name(ru), (int) ru,
+        hosohoso::log::warn("hosohoso memory", "cuMemUnmap failed: %s (%d) for %llu B", error_name(ru), (int) ru,
                           (unsigned long long) bytes);
         return false;
     }
     const CUresult rr = v.release((CUmemGenericAllocationHandle) handle);
     if (rr != CUDA_SUCCESS) {
-        swaggifier::log::warn("swaggifier memory", "cuMemRelease failed: %s (%d) after unmapping %llu B", error_name(rr),
+        hosohoso::log::warn("hosohoso memory", "cuMemRelease failed: %s (%d) after unmapping %llu B", error_name(rr),
                           (int) rr, (unsigned long long) bytes);
     }
     return true;
@@ -268,7 +268,7 @@ bool unmap_only(uint8_t* va, uint64_t bytes) {
     if (!v.ok) return false;
     const CUresult r = v.unmap(reinterpret_cast<CUdeviceptr>(va), (size_t) bytes);
     if (r == CUDA_SUCCESS) return true;
-    swaggifier::log::error("swaggifier memory", "cuMemUnmap failed: %s (%d) for %llu B",
+    hosohoso::log::error("hosohoso memory", "cuMemUnmap failed: %s (%d) for %llu B",
                        error_name(r), (int) r, (unsigned long long) bytes);
     return false;
 }
@@ -279,8 +279,8 @@ bool release(unsigned long long handle) {
     if (!v.ok) return false;
     const CUresult r = v.release((CUmemGenericAllocationHandle) handle);
     if (r == CUDA_SUCCESS) return true;
-    swaggifier::log::error("swaggifier memory", "cuMemRelease failed: %s (%d)", error_name(r), (int) r);
+    hosohoso::log::error("hosohoso memory", "cuMemRelease failed: %s (%d)", error_name(r), (int) r);
     return false;
 }
 
-}  // namespace swaggifier::core::vmm
+}  // namespace hosohoso::core::vmm

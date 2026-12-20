@@ -1,16 +1,16 @@
-// src/models/deepseek41/pack.hpp - the DeepSeek-V4.1 .swaggifier pack as the loader sees it: geometry, the tensor
+// src/models/deepseek41/pack.hpp - the DeepSeek-V4.1 .hosohoso pack as the loader sees it: geometry, the tensor
 // table, the experts layout and the Engram hash constants, all from the pack's meta section.
 #pragma once
 
-#include "swaggifier/core/model_file.hpp"
-#include "swaggifier/models/deepseek41/kernels.hpp"
+#include "hosohoso/core/model_file.hpp"
+#include "hosohoso/models/deepseek41/kernels.hpp"
 
 #include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::deepseek41 {
+namespace hosohoso::models::deepseek41 {
 
 struct Geometry {
     int n_layers = 0, n_embd = 0, n_vocab = 0;
@@ -92,4 +92,4 @@ struct Pack {
 /// Opens the pack and fills `p`. False with `err` when it is not a DeepSeek-V4.1 pack or is malformed.
 bool open_pack(const std::string& path, Pack& p, std::string& err);
 
-}  // namespace swaggifier::models::deepseek41
+}  // namespace hosohoso::models::deepseek41

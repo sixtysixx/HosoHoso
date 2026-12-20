@@ -1,6 +1,6 @@
-#include "swaggifier/platform/direct_file.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/mapped_file.hpp"
+#include "hosohoso/platform/direct_file.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/mapped_file.hpp"
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -14,12 +14,12 @@
 #include <thread>
 #include <vector>
 #if defined(_WIN32)
-#include "swaggifier/platform/win.hpp"
+#include "hosohoso/platform/win.hpp"
 #else
 #include <unistd.h>
 #endif
-using swaggifier::platform::DirectFile;
-using swaggifier::platform::Completion;
+using hosohoso::platform::DirectFile;
+using hosohoso::platform::Completion;
 
 static void check(bool ok, const char* why) { if (!ok) throw std::runtime_error(why); }
 struct FileCloser { void operator()(std::FILE* f) const { std::fclose(f); } };
@@ -34,8 +34,8 @@ static void call_ok(bool ok, const std::string& error, const char* what) {
 /// the test needs. The build directory is where CMake points it, since a temporary directory is not always
 /// writable for a test run from a build tree.
 static std::string temp_path() {
-#if defined(SWAGGIFIER_TEST_TMPDIR)
-    const std::string base = SWAGGIFIER_TEST_TMPDIR;
+#if defined(HOSOHOSO_TEST_TMPDIR)
+    const std::string base = HOSOHOSO_TEST_TMPDIR;
 #elif defined(_WIN32)
     char dir[MAX_PATH];
     const DWORD n = GetTempPathA((DWORD) sizeof dir, dir);
@@ -49,7 +49,7 @@ static std::string temp_path() {
     const unsigned long owner = (unsigned long) getpid();
 #endif
     static std::atomic<unsigned> seq{0};
-    return base + "/swaggifier-direct-test-" + std::to_string(owner) + "-" + std::to_string(seq++) + ".bin";
+    return base + "/hosohoso-direct-test-" + std::to_string(owner) + "-" + std::to_string(seq++) + ".bin";
 }
 
 /// A test file of `page_count` alignment-sized pages and an aligned buffer with spare pages for reads that start
@@ -82,7 +82,7 @@ struct Fixture {
 /// Two opens of one file with a bounded issuing pool: reads stay positional, stay on the open that queued them,
 /// and a close leaves neither an in-flight read nor a completion behind.
 static void test_bounded_opens() {
-    using namespace swaggifier::platform;
+    using namespace hosohoso::platform;
     const uint32_t page = DirectFile::alignment();
     constexpr unsigned pages = 12;
     Fixture fx(pages, 0);
@@ -148,7 +148,7 @@ static void test_bounded_opens() {
           "reopened read returned incorrect data");
     second.close();
     check(!second.submit(0, fx.at(0), page, 0, error), "closed file accepted a read that cannot complete");
-    check(!second.open("swaggifier-direct-test-no-such-file.bin", error, 1) && !second.is_open(),
+    check(!second.open("hosohoso-direct-test-no-such-file.bin", error, 1) && !second.is_open(),
           "open of a missing file accepted");
     check(!second.open(fx.name, error, -1) && !second.is_open(), "negative worker count accepted");
     check(!second.open(fx.name, error, 257) && !second.is_open(), "excessive worker count accepted");
@@ -157,7 +157,7 @@ static void test_bounded_opens() {
 /// A file the process also maps and reads through a cached descriptor, read with either open: every read completes
 /// once with the file's bytes, including the short last page and reads past the end.
 static void test_mapped_elsewhere() {
-    using namespace swaggifier::platform;
+    using namespace hosohoso::platform;
     const uint32_t page = DirectFile::alignment();
     constexpr unsigned pages = 40, tail = 123, past_end = 4;
     Fixture fx(pages + 1, 0);
@@ -229,7 +229,7 @@ static void test_mapped_elsewhere() {
 
 /// The same descriptor serves concurrent positional reads without mixing offsets, including a short final sector.
 static void test_unbuffered_descriptor() {
-    namespace fp = swaggifier::platform;
+    namespace fp = hosohoso::platform;
     const size_t page = 4096, pages = 64;
     Fixture fx((unsigned) pages, 'x');
     std::string expected(page * pages + 17, 'z');
@@ -378,7 +378,7 @@ static void test_wait_bounds_and_wakes(unsigned max) {
 static void test_buffered_fallback_on_tmpfs() {
     const uint32_t page = DirectFile::alignment();
     constexpr unsigned pages = 4, tail = 29;
-    const std::string path = "/dev/shm/swaggifier-direct-tmpfs-test-" + std::to_string((unsigned long) getpid()) + ".bin";
+    const std::string path = "/dev/shm/hosohoso-direct-tmpfs-test-" + std::to_string((unsigned long) getpid()) + ".bin";
     {
         std::ofstream out(path, std::ios::binary | std::ios::trunc);
         if (!out) return;   // /dev/shm unavailable or read-only in this environment
@@ -403,9 +403,9 @@ static void test_buffered_fallback_on_tmpfs() {
     } cleanup{path, DirectFile::alloc_aligned((size_t) (pages + 2) * page)};
     check(cleanup.mem != nullptr, "tmpfs fallback buffer allocation");
     // Only assert bypasses_cache() == false when this mount actually rejects O_DIRECT.
-    const int probe = swaggifier::platform::open_unbuffered(path);
+    const int probe = hosohoso::platform::open_unbuffered(path);
     const bool rejects_direct = probe < 0;
-    if (probe >= 0) swaggifier::platform::close_fd(probe);
+    if (probe >= 0) hosohoso::platform::close_fd(probe);
 
     DirectFile f;
     std::string error;

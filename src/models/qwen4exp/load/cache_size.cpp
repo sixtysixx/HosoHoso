@@ -1,19 +1,19 @@
-#include "swaggifier/core/gpu_mem_info.hpp"
-#include "swaggifier/core/vmm.hpp"
-#include "swaggifier/kernels/sampler.hpp"
-#include "swaggifier/program/image_loan.hpp"
+#include "hosohoso/core/gpu_mem_info.hpp"
+#include "hosohoso/core/vmm.hpp"
+#include "hosohoso/kernels/sampler.hpp"
+#include "hosohoso/program/image_loan.hpp"
 #include "models/qwen4exp/cli/kv_batch.hpp"
-#include "swaggifier/core/ram_load.hpp"
-#include "swaggifier/platform/memory.hpp"
-#include "swaggifier/models/qwen4exp/shared_names.hpp"
-#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "hosohoso/core/ram_load.hpp"
+#include "hosohoso/platform/memory.hpp"
+#include "hosohoso/models/qwen4exp/shared_names.hpp"
+#include "hosohoso/models/qwen4exp/kernels/verify_kernels.hpp"
 #include "window_rows.hpp"
 #include "context.hpp"
 #include "pin_plan.hpp"
 #include <chrono>
 #include <thread>
 
-namespace swaggifier::models::qwen4exp::generate {
+namespace hosohoso::models::qwen4exp::generate {
 
 int cache_size(Context& context) {
     auto& o = *context.o;
@@ -39,11 +39,11 @@ int cache_size(Context& context) {
     if (g.dense()) {
         // A dense model has no expert cache, and so none of what lives in its tail (elastic KV, the prompt path's and the image
         // encoder's loans): they have VRAM of their own.  Only the hyper-connection copies are made before the late allocations.
-        if (!swaggifier::core::Verifier::prepare_hc8(wt, g, *context.reads, err)) {
-            swaggifier::log::error("swaggifier generate", "%s", err.c_str());
+        if (!hosohoso::core::Verifier::prepare_hc8(wt, g, *context.reads, err)) {
+            hosohoso::log::error("hosohoso generate", "%s", err.c_str());
             return 1;
         }
-        swaggifier::core::ExpertCache no_cache;
+        hosohoso::core::ExpertCache no_cache;
         const int64_t no_tail = 0;
         context.peer_prompt_bytes = []() -> uint64_t { return 0; };
         context.xcache = &no_cache;
@@ -53,15 +53,15 @@ int cache_size(Context& context) {
     // ---- R4's slot storage.  Allocated AFTER the weights and the session, so `cudaMemGetInfo` inside `open`
     // sees the memory this process actually has left rather than the card's idle figure - and refuses with both
     // numbers if the slots do not fit, instead of handing back a cache smaller than it was asked for.
-    if (!swaggifier::core::Verifier::prepare_hc8(wt, g, *context.reads, err)) {   // before the cache sizes itself
-        swaggifier::log::error("swaggifier generate", "%s", err.c_str());
+    if (!hosohoso::core::Verifier::prepare_hc8(wt, g, *context.reads, err)) {   // before the cache sizes itself
+        hosohoso::log::error("hosohoso generate", "%s", err.c_str());
         return 1;
     }
     // what the peer's prompt buffers take on its card: they are allocated after its tier is filled, so the tier leaves them
     // free.  A peer takes the rows of the routed-only chunks up to kPeerSlowRows (kPeerNoFp4Rows for an NVFP4 pack on a
     // card without FP4 tensor cores), no streamed chunk.
     auto peer_prompt_bytes = [&]() -> uint64_t {
-        return o.serve && o.peer_device >= 1 ? swaggifier::prefill::Prefill::peer_bytes(o.prefill_chunk, o.peer_device) : 0;
+        return o.serve && o.peer_device >= 1 ? hosohoso::prefill::Prefill::peer_bytes(o.prefill_chunk, o.peer_device) : 0;
     };
     // the GDN mixer split is priced once, before either card sizes its experts: its peer reserve displaces experts
     // only when the cards cannot hold them all
@@ -70,32 +70,32 @@ int cache_size(Context& context) {
         int d0 = 0, count = 0;
         size_t f0 = 0, t0 = 0, f1 = 0, t1 = 0;
         cudaGetDevice(&d0);
-        swaggifier::core::gpu_mem_info(&f0, &t0);
+        hosohoso::core::gpu_mem_info(&f0, &t0);
         if (cudaGetDeviceCount(&count) == cudaSuccess && o.peer_device < count && cudaSetDevice(o.peer_device) == cudaSuccess) {
-            swaggifier::core::gpu_mem_info(&f1, &t1);
+            hosohoso::core::gpu_mem_info(&f1, &t1);
             (void) cudaSetDevice(d0);
         }
         (void) cudaGetLastError();
-        const int max_t = swaggifier::kernels::verify_window_rows(o.batch, o.spec);
+        const int max_t = hosohoso::kernels::verify_window_rows(o.batch, o.spec);
         const int64_t hs = native_head.loaded()
-            ? swaggifier::core::Verifier::hs_peer_bytes(native_head.row_bytes(), native_head.type(), n_vocab, g.n_embd, max_t,
+            ? hosohoso::core::Verifier::hs_peer_bytes(native_head.row_bytes(), native_head.type(), n_vocab, g.n_embd, max_t,
                                                     d0, o.peer_device) : 0;
         const int64_t peer_room = (int64_t) f1 - (((int64_t) std::max(o.peer_reserve_mib, 128) << 20) +
-                                                  (int64_t) swaggifier::core::PeerExperts::device_overhead_bytes(g.n_embd, g.n_ff) + hs +
+                                                  (int64_t) hosohoso::core::PeerExperts::device_overhead_bytes(g.n_embd, g.n_ff) + hs +
                                                   (int64_t) peer_prompt_bytes());
         // CUDA0's cache: its free memory less the reserve and what loads after the cache
         const int64_t cache0 = std::max<int64_t>(0, (int64_t) f0 - (((int64_t) o.vram_reserve_mib + 1024) << 20));
         const int64_t outside = std::max<int64_t>(0, (int64_t) expert_total_bytes - cache0 - std::max<int64_t>(peer_room, 0));
         peer_room_bytes = std::max<int64_t>(peer_room, 0);
-        const int64_t split = swaggifier::core::Verifier::gs_peer_bytes(wt, g, d0, o.peer_device);
-        swaggifier::core::Verifier::gs_decide(wt, g, d0, o.peer_device, max_t, std::min(split, outside));
+        const int64_t split = hosohoso::core::Verifier::gs_peer_bytes(wt, g, d0, o.peer_device);
+        hosohoso::core::Verifier::gs_decide(wt, g, d0, o.peer_device, max_t, std::min(split, outside));
     }
-    swaggifier::core::ExpertCache xcache;
+    hosohoso::core::ExpertCache xcache;
     // the sessions' unbacked KV, what their cells beyond the floor would take: the KV's part of the cache's elastic tail
     uint64_t kv_unbacked = 0;
     if (kv_floor > 0) {
-        auto add = [&](const swaggifier::core::SessionState& s) {
-            kv_unbacked += swaggifier::core::session_kv_bytes_for(s, s.max_cells) - swaggifier::core::session_kv_bytes_for(s, kv_floor);
+        auto add = [&](const hosohoso::core::SessionState& s) {
+            kv_unbacked += hosohoso::core::session_kv_bytes_for(s, s.max_cells) - hosohoso::core::session_kv_bytes_for(s, kv_floor);
         };
         add(ss);
         if (!bslot_ss.empty())
@@ -104,22 +104,22 @@ int cache_size(Context& context) {
     }
     // THE HEAD BEFORE THE CACHE: the native head and the logits are allocated above, before the expert arena
     // Profiled slots are padded; sizing and allocation must charge the same stride.
-    const uint64_t max_cache_blob = swaggifier::kernels::cpu::expert_layout().max_blob;
+    const uint64_t max_cache_blob = hosohoso::kernels::cpu::expert_layout().max_blob;
     const uint64_t cache_slot_bytes = profile.empty() ? max_cache_blob : (max_cache_blob + 255) / 256 * 256;
     const bool auto_cache = o.expert_cache < 0;
     if (o.expert_cache < 0) {
         // the prompt path's cuBLAS handle is made now, so the free figure below already has its device memory out
-        if (o.serve && o.prefill_chunk > 0 && !swaggifier::prefill::Gemm::prepare_handle(err)) return fatal_start_error(err);
-        if (o.serve) swaggifier::core::Verifier::prepare_device();   // and the verify windows' kernel tables on this card
+        if (o.serve && o.prefill_chunk > 0 && !hosohoso::prefill::Gemm::prepare_handle(err)) return fatal_start_error(err);
+        if (o.serve) hosohoso::core::Verifier::prepare_device();   // and the verify windows' kernel tables on this card
         size_t free_b = 0, total_b = 0;
-        swaggifier::core::gpu_mem_info(&free_b, &total_b);
+        hosohoso::core::gpu_mem_info(&free_b, &total_b);
         // The batched prompt path's chunk buffers are allocated later, so they are reserved here - an over-subscribed
         // allocation can page to system memory and crawl.  With borrowing - the default with a profile - the prompt
         // path lends cache slots instead (`pf_borrow`, hoisted above so both cache-size branches read the same one).
         const int64_t prefill_mib = (o.prefill_chunk > 0 && !pf_borrow) ? 160 + (o.prefill_chunk * 680) / 1024 : 0;
         // the draft layer's head and logits, and the block drafter's head buffers, are allocated when they bind, after
         // this
-        const swaggifier::core::NativeHead& draft_head = multi_gpu ? mtp_head : native_head;
+        const hosohoso::core::NativeHead& draft_head = multi_gpu ? mtp_head : native_head;
         const int64_t draft_bind =
             ((!o.mtp.empty() && draft_head.loaded())
                  ? (int64_t) mtp.bind_bytes(draft_head.row_bytes(), draft_head.type(), n_vocab) : 0) +
@@ -135,7 +135,7 @@ int cache_size(Context& context) {
         const bool slot_windows = !bslot_ss.empty() && cli::kv_has_batch_kernels(o.kv, (int) o.kv_resident);
         // the verify window's arena as init lays it out for windows of `rows` rows
         const auto arena_b = [&](int rows) -> int64_t {
-            return o.serve ? (int64_t) swaggifier::core::Verifier::arena_bytes(wt, g, ss, native_head.loaded() ? &native_head : nullptr,
+            return o.serve ? (int64_t) hosohoso::core::Verifier::arena_bytes(wt, g, ss, native_head.loaded() ? &native_head : nullptr,
                                                                            rows)
                            : 0;
         };
@@ -143,7 +143,7 @@ int cache_size(Context& context) {
         const auto window_b = [&](int rows) -> int64_t {
             if (!o.serve) return 0;
             const int slots = slot_windows ? (int) bslot_ss[0].size() : 0;
-            return arena_b(rows) + (int64_t) swaggifier::core::Verifier::slots_arena_bytes(g, ss, slots, rows);
+            return arena_b(rows) + (int64_t) hosohoso::core::Verifier::slots_arena_bytes(g, ss, slots, rows);
         };
         if (o.serve) {
             late_b += (int64_t) serve::kStartRuntimeBytes;
@@ -153,7 +153,7 @@ int cache_size(Context& context) {
                 // the home session's set (Verifier::warm_graphs) and the first slot's (QfnEngine::warm_solo_graphs)
                 late_b += (int64_t) serve::kSoloGraphBytes * (slot0_is_solo ? 2 : 1);
                 // the sampler's sorted rows, which the first request with a long list takes
-                if (kv_floor <= 0) first_b += (int64_t) swaggifier::kernels::sampler_wide_bytes((int) n_vocab);
+                if (kv_floor <= 0) first_b += (int64_t) hosohoso::kernels::sampler_wide_bytes((int) n_vocab);
             }
             if (*context.mtp_on) late_b += (int64_t) serve::kDraftGraphBytes;   // MtpDrafter::prewarm
         }
@@ -162,17 +162,17 @@ int cache_size(Context& context) {
         if (o.peer_device >= 1) {
             int d0 = 0;
             cudaGetDevice(&d0);
-            late_b += swaggifier::core::Verifier::gs_cuda0_bytes(wt, g, d0, o.peer_device);
+            late_b += hosohoso::core::Verifier::gs_cuda0_bytes(wt, g, d0, o.peer_device);
         }
         // the deferred checkpoint copy's spare device buffer (one running state, its head included) is allocated after the
         // cache (the first card's running state, on a layer split too)
         if (o.serve && o.prompt_cache > 0) {
-            late_b += (int64_t) (swaggifier::core::conversation_checkpoint_bytes(ss, g) + swaggifier::core::kRunningHeadBytes);
+            late_b += (int64_t) (hosohoso::core::conversation_checkpoint_bytes(ss, g) + hosohoso::core::kRunningHeadBytes);
         }
         // the batch windows' rows: every slot's whole draft window when every expert still fits beside them, else the
         // most rows that leave them all resident, else up to the device-planned MoE tail's cap on partial-resident cards
         {
-            const int want = swaggifier::kernels::verify_window_rows(o.batch, o.spec);
+            const int want = hosohoso::kernels::verify_window_rows(o.batch, o.spec);
             const int64_t fixed = reserve_b + ((int64_t) prefill_mib << 20) + draft_bind + late_b + first_b;
             const bool peers = o.peer_device >= 1 || !o.peer_devices.empty();
             const int rows = auto_window_rows(o.batch, o.spec, K, batch_windows, multi_gpu, peers,
@@ -193,12 +193,12 @@ int cache_size(Context& context) {
             if (batch_windows && kv_floor <= 0) {
                 if (slot_windows) first_b += counts * kGraphBytesPerCount - o.window_graph_bytes;
                 if (*context.df_on) {
-                    const uint64_t gran = std::max<uint64_t>(swaggifier::core::vmm::granularity(), 1);
+                    const uint64_t gran = std::max<uint64_t>(hosohoso::core::vmm::granularity(), 1);
                     first_b += (int64_t) ((context.dflash2->ring_set_bytes() + gran - 1) / gran * gran) * (o.batch - 1);
                 }
             }
             if (rows < want)
-                swaggifier::log::info("swaggifier generate", "batch windows: %d rows (%d would leave experts out of VRAM)", rows, want);
+                hosohoso::log::info("hosohoso generate", "batch windows: %d rows (%d would leave experts out of VRAM)", rows, want);
         }
         const int64_t base_b = reserve_b + ((int64_t) prefill_mib << 20) + draft_bind + late_b + first_b;
         // page-locked host memory takes device memory per GiB mapped: a 1 GiB probe gives the rate, applied to what a
@@ -211,17 +211,17 @@ int cache_size(Context& context) {
             pf.cache_room = (uint64_t) std::max<int64_t>((int64_t) free_b - base_b, 0);
             pf.profile_blobs.reserve(profile.size());
             for (const auto& pr : profile)
-                pf.profile_blobs.push_back((int64_t) swaggifier::kernels::cpu::expert_layout().blob_bytes(pr.first));
+                pf.profile_blobs.push_back((int64_t) hosohoso::kernels::cpu::expert_layout().blob_bytes(pr.first));
             pf.prompt_lends = o.prefill_chunk > 0 && pf_borrow;
             pf.lend_auto = o.prefill_auto;
             pf.kv_tail_bytes = kv_unbacked;
             pf.peer_exclusive = o.peer_exclusive;
             pf.peer_room = (uint64_t) peer_room_bytes;
             pf.resident_budget = o.resident_budget;
-            swaggifier::platform::HostMemory hm;
-            pf.ram_known = swaggifier::platform::host_available_memory(hm);
+            hosohoso::platform::HostMemory hm;
+            pf.ram_known = hosohoso::platform::host_available_memory(hm);
             pf.pinnable = hm.pinnable;
-            pf.ram_reserve = swaggifier::core::plan_reserve(swaggifier::platform::ram_reserve());
+            pf.ram_reserve = hosohoso::core::plan_reserve(hosohoso::platform::ram_reserve());
             if (o.prompt_cache > 0) {
                 uint64_t bytes = 0;
                 std::vector<uint64_t> parts;
@@ -232,8 +232,8 @@ int cache_size(Context& context) {
                 const uint64_t limit = (uint64_t) o.checkpoint_pool_mib << 20;
                 pf.checkpoints = checkpoint_blocks(bytes, parts, limit, o.prompt_cache, 0).pinned;
                 pf.checkpoint_topup = checkpoint_topup(pf.checkpoints,
-                                                       swaggifier::core::conversation_checkpoint_bytes(ss, g) +
-                                                           swaggifier::core::kRunningHeadBytes,
+                                                       hosohoso::core::conversation_checkpoint_bytes(ss, g) +
+                                                           hosohoso::core::kRunningHeadBytes,
                                                        limit, o.prompt_cache, o.batch);
             }
             const uint64_t pinned = pinned_after_cache(pf).total();
@@ -242,9 +242,9 @@ int cache_size(Context& context) {
                 const size_t pb = (size_t) 1 << 30;
                 cudaDeviceSynchronize();
                 size_t f0 = 0, f1 = 0, t0 = 0;
-                swaggifier::core::gpu_mem_info(&f0, &t0);
+                hosohoso::core::gpu_mem_info(&f0, &t0);
                 if (cudaHostAlloc(&probe, pb, cudaHostAllocMapped | cudaHostAllocPortable) == cudaSuccess) {
-                    swaggifier::core::gpu_mem_info(&f1, &t0);
+                    hosohoso::core::gpu_mem_info(&f1, &t0);
                     cudaFreeHost(probe);
                     const double per_gib = f0 > f1 ? (double) (f0 - f1) : 0.0;
                     late_b += (int64_t) (per_gib * (double) pinned / (double) pb);
@@ -259,7 +259,7 @@ int cache_size(Context& context) {
         int64_t slots = ((int64_t) free_b - reserve) / blob;
         if (!profile.empty()) slots = std::min<int64_t>(slots, (int64_t) profile.size());
         o.expert_cache = (int) std::max<int64_t>(slots, 0);
-        swaggifier::log::info("swaggifier generate", "expert cache auto: %.2f GiB free, %d MiB reserved (+%lld MiB for the "
+        hosohoso::log::info("hosohoso generate", "expert cache auto: %.2f GiB free, %d MiB reserved (+%lld MiB for the "
                              "draft head, +%lld MiB for what the start loads after, +%lld MiB for the first requests) -> "
                              "%d slots",
                      (double) free_b / 1073741824.0, o.vram_reserve_mib, (long long) (draft_bind >> 20),
@@ -271,7 +271,7 @@ int cache_size(Context& context) {
             if (!profile.empty()) without = std::min<int64_t>(without, (int64_t) profile.size());
             const bool swaps = !profile.empty() && o.expert_cache < (int64_t) profile.size() && without >= (int64_t) profile.size();
             if (without > 0 && (swaps || o.expert_cache * 2 < without))
-                swaggifier::log::warn("swaggifier", "the %d batch slots' sessions (the first is the solo one) take %.1f GiB of CUDA0 beyond it, leaving an "
+                hosohoso::log::warn("hosohoso", "the %d batch slots' sessions (the first is the solo one) take %.1f GiB of CUDA0 beyond it, leaving an "
                                      "expert cache of %d slots (%.1f GiB) where %lld would fit without them%s. Lower "
                                      "--max-context or --max-running",
                              o.batch, (double) slot_kv_cuda0 / 1073741824.0, o.expert_cache,
@@ -286,7 +286,7 @@ int cache_size(Context& context) {
         // makes room.  A card the default reserve leaves that much is sized as before.
         constexpr int kSmallReserveMib = 300;
         const int64_t min_slots = (o.prefill_chunk > 0 && pf_borrow)
-            ? ((int64_t) swaggifier::prefill::Prefill::bytes_needed(g, ss, 256) + blob - 1) / blob + 128 : 1;
+            ? ((int64_t) hosohoso::prefill::Prefill::bytes_needed(g, ss, 256) + blob - 1) / blob + 128 : 1;
         if (o.expert_cache < min_slots && !o.vram_reserve_given && o.vram_reserve_mib > kSmallReserveMib) {
             // the largest reserve (in MiB) that still leaves min_slots
             const int64_t fit_mib = ((int64_t) free_b - draft_bind - late_b - min_slots * blob) / (1 << 20) - prefill_mib;
@@ -294,7 +294,7 @@ int cache_size(Context& context) {
                 const int r = (int) std::min<int64_t>(fit_mib, o.vram_reserve_mib);
                 int64_t s2 = ((int64_t) free_b - (((int64_t) (r + prefill_mib) << 20) + draft_bind + late_b)) / blob;
                 if (!profile.empty()) s2 = std::min<int64_t>(s2, (int64_t) profile.size());
-                swaggifier::log::warn("swaggifier generate", "expert cache auto: the %d MiB reserve leaves too few slots on "
+                hosohoso::log::warn("hosohoso generate", "expert cache auto: the %d MiB reserve leaves too few slots on "
                                      "this card (a working cache needs %lld): a %d MiB reserve instead -> %lld slots",
                              o.vram_reserve_mib, (long long) min_slots, r, (long long) s2);
                 o.vram_reserve_mib = r;
@@ -308,13 +308,13 @@ int cache_size(Context& context) {
             const int64_t need_b = ((at_reserve + prefill_mib) << 20) + draft_bind + late_b + min_slots * blob;
             const int64_t short_mib = std::max<int64_t>(1, (need_b - (int64_t) free_b + (1 << 20) - 1) >> 20);
             const int64_t session_mib =
-                (int64_t) (swaggifier::core::session_bytes(g, o.max_context, K, 0, g.n_layers) >> 20);
+                (int64_t) (hosohoso::core::session_bytes(g, o.max_context, K, 0, g.n_layers) >> 20);
             const std::string reserve_tip =
                 o.vram_reserve_given && o.vram_reserve_mib > kSmallReserveMib
                     ? ", a smaller --vram-reserve-mib (" + std::to_string(o.vram_reserve_mib) + " now; " +
                           std::to_string(kSmallReserveMib) + " is enough on a small card)"
                     : std::string();
-            swaggifier::log::error("swaggifier generate", "no VRAM is left for the expert cache: it needs at least %lld slots "
+            hosohoso::log::error("hosohoso generate", "no VRAM is left for the expert cache: it needs at least %lld slots "
                                  "(%lld MiB), about %lld MiB more than this card has free. To make room: a smaller "
                                  "--max-context (the session, mostly its KV cache, takes %lld MiB at %lld tokens), "
                                  "--kv q4_0, a smaller draft vocabulary (the draft head takes "
@@ -330,13 +330,13 @@ int cache_size(Context& context) {
         // fails with "device buffers ... do not fit" (with borrowing - the default with a profile - the path lends
         // slots instead and `prefill_mib` is 0, so only the reserve is checked)
         size_t free_b = 0, total_b = 0;
-        swaggifier::core::gpu_mem_info(&free_b, &total_b);
+        hosohoso::core::gpu_mem_info(&free_b, &total_b);
         const int64_t prefill_mib = (o.prefill_chunk > 0 && !pf_borrow) ? 160 + (o.prefill_chunk * 680) / 1024 : 0;
         const int64_t reserve = ((int64_t) o.vram_reserve_mib + prefill_mib) << 20;
         const int64_t fit = std::max<int64_t>(((int64_t) free_b - reserve) / (int64_t) cache_slot_bytes, 0);
         if (o.expert_cache > fit) {
             // a WARNING that names the knob: the user asked for this size, and gets fewer slots
-            swaggifier::log::warn("swaggifier generate", "layer split: --expert-cache %d leaves no room for the "
+            hosohoso::log::warn("hosohoso generate", "layer split: --expert-cache %d leaves no room for the "
                                  "prompt path's buffers (%lld MiB) and the %d MiB reserve on CUDA0: %lld slots instead "
                                  "(a smaller --vram-reserve-mib leaves more of them)", o.expert_cache,
                          (long long) prefill_mib, o.vram_reserve_mib, (long long) fit);
@@ -348,20 +348,20 @@ int cache_size(Context& context) {
     std::vector<int64_t> sized_slots;
     if (o.expert_cache > 0 && !profile.empty()) {
         size_t free_b = 0, total_b = 0;
-        swaggifier::core::gpu_mem_info(&free_b, &total_b);
-        const auto& lay = swaggifier::kernels::cpu::expert_layout();
+        hosohoso::core::gpu_mem_info(&free_b, &total_b);
+        const auto& lay = hosohoso::kernels::cpu::expert_layout();
         const uint64_t budget = (uint64_t) o.expert_cache * cache_slot_bytes;   // what the uniform sizing granted
         const size_t free_room = free_b > ((size_t) o.vram_reserve_mib << 20) ? free_b - ((size_t) o.vram_reserve_mib << 20) : 0;
         std::vector<int64_t> blobs;
         blobs.reserve(profile.size());
         for (const auto& pr : profile) blobs.push_back((int64_t) lay.blob_bytes(pr.first));
-        const int64_t n_sized = swaggifier::core::blobs_within(blobs, std::min<uint64_t>(budget, (uint64_t) free_room));
+        const int64_t n_sized = hosohoso::core::blobs_within(blobs, std::min<uint64_t>(budget, (uint64_t) free_room));
         // An exact count is never trimmed to the room: it is honoured, or the start stops. (A count above the
         // profile's size is clamped to it.)
         const int64_t asked = std::min<int64_t>(o.expert_cache, (int64_t) profile.size());
         if (!auto_cache && n_sized < asked) {
-            return fatal_start_error(swaggifier::core::exact_slots_refusal(
-                o.expert_cache, swaggifier::core::blobs_within(blobs, (uint64_t) free_room), "", free_b, o.vram_reserve_mib));
+            return fatal_start_error(hosohoso::core::exact_slots_refusal(
+                o.expert_cache, hosohoso::core::blobs_within(blobs, (uint64_t) free_room), "", free_b, o.vram_reserve_mib));
         }
         sized_slots.assign(blobs.begin(), blobs.begin() + n_sized);
         o.expert_cache = (int) sized_slots.size();
@@ -373,7 +373,7 @@ int cache_size(Context& context) {
                         : multi_gpu ? "a layer split has a cache per GPU"
                         : o.vram_segment_mib < 64 ? "--vram-segment-mib is below 64" : nullptr;
         if (why != nullptr) {
-            swaggifier::log::warn("swaggifier generate", "--vram-elastic is off: %s", why);
+            hosohoso::log::warn("hosohoso generate", "--vram-elastic is off: %s", why);
             o.vram_elastic = false;
         } else {
             xcache.set_segment_bytes(o.vram_segment_mib << 20);
@@ -383,9 +383,9 @@ int cache_size(Context& context) {
     // with the reserve and the window graphs' headroom a grow keeps free (what loads after the cache may take them)
     if (kv_floor > 0) {
         const bool windows = !bslot_ss.empty() && cli::kv_has_batch_kernels(o.kv, (int) o.kv_resident);
-        xcache.set_elastic_tail(swaggifier::program::kv_tail_bytes(
+        xcache.set_elastic_tail(hosohoso::program::kv_tail_bytes(
             (int64_t) kv_unbacked, (int64_t) o.vram_reserve_mib << 20, windows ? (int64_t) serve::kGraphHeadroom : 0,
-            (int64_t) std::max<uint64_t>(swaggifier::core::vmm::granularity(), 1)));
+            (int64_t) std::max<uint64_t>(hosohoso::core::vmm::granularity(), 1)));
     }
     if (o.expert_cache > 0) {
         // keep the first `keep_bytes` of the cache (the profile's hottest experts first); false when nothing is left
@@ -421,7 +421,7 @@ int cache_size(Context& context) {
             bool ok = false;
             {
                 ok = sized_slots.empty()
-                    ? xcache.open(o.expert_cache, g.n_layers, g.n_expert, (int64_t) swaggifier::kernels::cpu::expert_layout().max_blob, err)
+                    ? xcache.open(o.expert_cache, g.n_layers, g.n_expert, (int64_t) hosohoso::kernels::cpu::expert_layout().max_blob, err)
                     : xcache.open_sized(sized_slots, g.n_layers, g.n_expert, err);
             }
             if (!ok) {
@@ -431,7 +431,7 @@ int cache_size(Context& context) {
                 char commit[96] = "";
                 if (auto_cache && failed < 8 && shrink_to(cache_bytes() / 4 * 3)) {
                     ++failed;
-                    swaggifier::log::warn("swaggifier generate", "%s%s; trying a smaller expert cache: %d slots", err.c_str(),
+                    hosohoso::log::warn("hosohoso generate", "%s%s; trying a smaller expert cache: %d slots", err.c_str(),
                                  commit, o.expert_cache);
                     continue;
                 }
@@ -441,13 +441,13 @@ int cache_size(Context& context) {
             cudaMemset(xcache.device_slot(0), 0, (size_t) xcache.bytes());
             cudaDeviceSynchronize();
             size_t free_b = 0, total_b = 0;
-            swaggifier::core::gpu_mem_info(&free_b, &total_b);
+            hosohoso::core::gpu_mem_info(&free_b, &total_b);
             const int64_t want = (int64_t) o.vram_reserve_mib << 20;
             // Give free-memory accounting time to settle before giving back resident expert slots.
             for (int settle = 0; settle < 3 && (int64_t) free_b < want - (64ll << 20); ++settle) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(150));
                 size_t fb2 = 0, tb2 = 0;
-                swaggifier::core::gpu_mem_info(&fb2, &tb2);
+                hosohoso::core::gpu_mem_info(&fb2, &tb2);
                 if (fb2 > free_b) free_b = fb2;
                 else if (settle > 0) break;
             }
@@ -458,7 +458,7 @@ int cache_size(Context& context) {
             if (free_b < ((size_t) 16 << 20))
                 give = std::max<int64_t>(give, ++zero_reads <= 2 ? 1ll << 30 : xcache.bytes() / 4);
             const int64_t keep_bytes = xcache.bytes() - give;
-            swaggifier::log::warn("swaggifier generate", "only %lld MiB free once the slots are written (reserve %d MiB); "
+            hosohoso::log::warn("hosohoso generate", "only %lld MiB free once the slots are written (reserve %d MiB); "
                                  "shrinking the expert cache", (long long) (free_b >> 20), o.vram_reserve_mib);
             xcache.close();
             cudaDeviceSynchronize();
@@ -466,33 +466,33 @@ int cache_size(Context& context) {
             if (!shrink_to(keep_bytes)) break;
         }
         if (failed > 0 && o.expert_cache > 0)
-            swaggifier::log::warn("swaggifier generate", "expert cache: %d slots (%.2f GiB) after %d smaller tries - a bigger "
+            hosohoso::log::warn("hosohoso generate", "expert cache: %d slots (%.2f GiB) after %d smaller tries - a bigger "
                                  "page file lets it use more of the free VRAM",
                          o.expert_cache, (double) xcache.bytes() / 1073741824.0, failed);
     }
     // the slots wholly or partly under the KV's part of the elastic tail: the ones a full context takes back (the rest
     // of the tail pays for the reserve and headroom only when VRAM is short, so its experts are planned as held)
-    const int64_t tail_gran = (int64_t) std::max<uint64_t>(swaggifier::core::vmm::granularity(), 1);
+    const int64_t tail_gran = (int64_t) std::max<uint64_t>(hosohoso::core::vmm::granularity(), 1);
     const int64_t kv_part = std::min<int64_t>(xcache.elastic_bytes(), (int64_t) kv_unbacked / tail_gran * tail_gran);
     const int64_t kv_tail_slots = xcache.valid() && kv_part > 0
         ? xcache.full_slots() - xcache.slots_within(xcache.full_bytes() - kv_part) : 0;
     if (kv_tail_slots > 0)
-        swaggifier::log::info("swaggifier generate", "elastic KV: %lld cells backed per session, the other %.2f GiB of KV are "
+        hosohoso::log::info("hosohoso generate", "elastic KV: %lld cells backed per session, the other %.2f GiB of KV are "
                              "the expert cache's last %lld slots until a request needs them",
                      (long long) kv_floor, (double) kv_unbacked / 1073741824.0, (long long) kv_tail_slots);
     if (o.expert_cache > 0) {
-        swaggifier::log::info("swaggifier generate", "expert cache %lld slots, %.2f GiB of VRAM; policy is",
+        hosohoso::log::info("hosohoso generate", "expert cache %lld slots, %.2f GiB of VRAM; policy is",
                      (long long) xcache.slots(), xcache.gib());
         xcache.set_per_layer_admission(false);
         // A GPU expert and the CPU's compute the same quantized expert with different float order, so a near-tie can
         // flip against a cache-off run; neither output is more correct than the other.  (native_expert_parity,
         // expert_parity and the grouped kernels' tests check the kernels themselves.)
-        swaggifier::log::info("swaggifier generate", "the GPU computes the experts in the cache; it rounds differently from the CPU,\n"
+        hosohoso::log::info("hosohoso generate", "the GPU computes the experts in the cache; it rounds differently from the CPU,\n"
                      "                 so a reply can differ slightly from a run without the cache (same quality).");
         if (profile.empty()) {
-            swaggifier::log::raw("                 compulsory-miss (fills with whatever the run routes first).\n");
+            hosohoso::log::raw("                 compulsory-miss (fills with whatever the run routes first).\n");
         } else {
-            swaggifier::log::raw("                 PROFILE, ranked by routing frequency, no eviction.\n");
+            hosohoso::log::raw("                 PROFILE, ranked by routing frequency, no eviction.\n");
         }
     }
 

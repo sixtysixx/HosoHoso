@@ -31,16 +31,16 @@
 // reference rounds to bf16 at every step; a draft only changes the speed (the target verifies every row).
 #pragma once
 
-#include "swaggifier/core/checkpoint_regions.hpp"
-#include "swaggifier/core/conversation_cache.hpp"
-#include "swaggifier/core/elastic_array.hpp"
-#include "swaggifier/core/loader.hpp"
-#include "swaggifier/model/adapter.hpp"
-#include "swaggifier/models/inkling2/dspark_kernels.hpp"
-#include "swaggifier/models/inkling2/kernels.hpp"
-#include "swaggifier/kernels/gqa_attn.hpp"
-#include "swaggifier/kernels/window_gemm.hpp"
-#include "swaggifier/program/options.hpp"
+#include "hosohoso/core/checkpoint_regions.hpp"
+#include "hosohoso/core/conversation_cache.hpp"
+#include "hosohoso/core/elastic_array.hpp"
+#include "hosohoso/core/loader.hpp"
+#include "hosohoso/model/adapter.hpp"
+#include "hosohoso/models/inkling2/dspark_kernels.hpp"
+#include "hosohoso/models/inkling2/kernels.hpp"
+#include "hosohoso/kernels/gqa_attn.hpp"
+#include "hosohoso/kernels/window_gemm.hpp"
+#include "hosohoso/program/options.hpp"
 #include "models/inkling2/pack.hpp"
 
 #include <cuda_runtime.h>
@@ -52,11 +52,11 @@
 #include <string>
 #include <vector>
 
-namespace swaggifier::prefill::mmq {
+namespace hosohoso::prefill::mmq {
 class Context;
 }
 
-namespace swaggifier::models::inkling2 {
+namespace hosohoso::models::inkling2 {
 
 class Dflash2Weights;
 class Dflash2Hook;
@@ -113,7 +113,7 @@ public:
         int32_t *pos3 = nullptr, *ring_bounds = nullptr, *pos3b = nullptr;
         void *act = nullptr, *act_a = nullptr, *act_h = nullptr;
         float *x = nullptr, *q = nullptr, *qr = nullptr, *attn = nullptr, *h = nullptr, *att_scr = nullptr;
-        swaggifier::kernels::wgemm::Workspace ws;
+        hosohoso::kernels::wgemm::Workspace ws;
         float *approx = nullptr, *ctx_h = nullptr, *ctx_f = nullptr;
         void *hq = nullptr, *lat_q = nullptr, *h_eff_q = nullptr, *head_scr = nullptr;
     };
@@ -184,7 +184,7 @@ public:
     /// The context of `rows` rows from the tap's rows row0.. (a batch window's segment starts past row 0).
     void commit(const int32_t* pos_d, int rows, void* stream, int row0 = 0);
     /// Batched commit for prompt chunks: runs dspark_mix once and projects k_ctx / v_ctx through MMQ.
-    void commit_prompt(const int32_t* pos_d, int rows, swaggifier::prefill::mmq::Context& mmq, const PromptScratch& s, void* stream);
+    void commit_prompt(const int32_t* pos_d, int rows, hosohoso::prefill::mmq::Context& mmq, const PromptScratch& s, void* stream);
     /// The host's record of the same rows (outside a captured forward).
     void note(int64_t pos0, int rows);
     model::Result draft_begin(int32_t anchor, int64_t pos, int n, void* stream, const DsDrawMeta* draw = nullptr);
@@ -226,7 +226,7 @@ private:
     friend class DsparkBatch;
     struct Cache {
         uint16_t *k = nullptr, *v = nullptr;   ///< fp16 [cap][kv heads][head width], position p at cell p % cap
-        swaggifier::kernels::KvInt8 q8;            ///< or the int8 cache (`q8.k` set; `k`, `v` null)
+        hosohoso::kernels::KvInt8 q8;            ///< or the int8 cache (`q8.k` set; `k`, `v` null)
         int64_t cap = 0;
         bool ring = false;
     };
@@ -262,7 +262,7 @@ private:
     // block
     float *x_ = nullptr, *q_ = nullptr, *qr_ = nullptr, *attn_ = nullptr, *h_ = nullptr, *att_scr_ = nullptr;
     void *act_a_ = nullptr, *act_h_ = nullptr;   ///< the window gemm's bf16 rows: a product's input, SwiGLU's output
-    swaggifier::kernels::wgemm::Workspace ws_;
+    hosohoso::kernels::wgemm::Workspace ws_;
     int32_t* pos3b_ = nullptr;
     int64_t att_cells_ = 0;
     // head
@@ -307,7 +307,7 @@ public:
     ~DsparkBatch();
     bool init(const DsparkWeights* w, int max_sessions, int max_rows, int tap_rows, float* tap, int64_t context, std::string& err);
     bool on() const { return w_ != nullptr || df2_ != nullptr; }
-    void commit(DsparkHook* const* hooks, int n_seg, const swaggifier::kernels::WindowSegs* at_d, const int32_t* pos_d, int rows,
+    void commit(DsparkHook* const* hooks, int n_seg, const hosohoso::kernels::WindowSegs* at_d, const int32_t* pos_d, int rows,
                 void* stream);
     model::Result draft(DsparkHook* const* hooks, const int32_t* anchors, const int64_t* pos, const int* n, int count,
                         void* stream);
@@ -332,7 +332,7 @@ private:
     float *x_ = nullptr, *h_ = nullptr, *q_ = nullptr, *kb_ = nullptr, *vb_ = nullptr, *qr_ = nullptr, *attn_ = nullptr;
     float* att_scr_ = nullptr;
     void *act_a_ = nullptr, *act_h_ = nullptr;
-    swaggifier::kernels::wgemm::Workspace ws_;
+    hosohoso::kernels::wgemm::Workspace ws_;
     // head batch scratch [max_sessions]
     float *hd_ = nullptr, *approx_ = nullptr, *ctx_h_ = nullptr, *ctx_f_ = nullptr, *state_ = nullptr, *latent_ = nullptr;
     float *frc_ = nullptr, *conf_d_ = nullptr, *conf_h_ = nullptr;
@@ -350,4 +350,4 @@ bool dspark_parse_flag(const std::string& a, model::FlagArgs& args, program::Com
 /// is dropped with a warning.
 void dspark_finish_flags(program::CommonOptions& o);
 
-}  // namespace swaggifier::models::inkling2
+}  // namespace hosohoso::models::inkling2

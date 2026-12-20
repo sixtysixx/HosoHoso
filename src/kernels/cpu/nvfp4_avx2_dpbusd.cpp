@@ -3,11 +3,11 @@
 // and `vpmaddwd` that compute exactly those four-wise sums.  Only called behind cpu_avxvnni_ok() on a CPU without
 // AVX-VNNI-INT8 (which takes the one-instruction `vpdpbssd` build instead).
 
-#include "swaggifier/kernels/cpu/nvfp4_avx2.hpp"
+#include "hosohoso/kernels/cpu/nvfp4_avx2.hpp"
 
 #define GGML_COMMON_DECL_CPP
 #define GGML_COMMON_IMPL_CPP
-#include "swaggifier/ggml/ggml_common.h"
+#include "hosohoso/ggml/ggml_common.h"
 
 #include <immintrin.h>
 
@@ -15,7 +15,7 @@
 #include <cmath>
 #include <cstring>
 
-#define SWAGGIFIER_NVFP4_VNNI_INT8 0
-#define SWAGGIFIER_NVFP4_VNNI 1
-#define SWAGGIFIER_NVFP4_EXPORT(name) name##_dpbusd
+#define HOSOHOSO_NVFP4_VNNI_INT8 0
+#define HOSOHOSO_NVFP4_VNNI 1
+#define HOSOHOSO_NVFP4_EXPORT(name) name##_dpbusd
 #include "nvfp4_avx2_rows.inc"

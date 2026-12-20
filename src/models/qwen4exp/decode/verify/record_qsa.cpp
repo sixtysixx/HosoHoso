@@ -1,31 +1,31 @@
 #include "common.hpp"
-#include "swaggifier/core/diag.hpp"
+#include "hosohoso/core/diag.hpp"
 #include "record.hpp"
 #include "expert_plan.hpp"
-#include "swaggifier/models/qwen4exp/kernels/dense_tc.hpp"
-#include "swaggifier/models/qwen4exp/decode/verify.hpp"
-#include "swaggifier/kernels/bf16_gemv.hpp"
-#include "swaggifier/kernels/elementwise.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_q4.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_k8v5.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_q8.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/models/qwen4exp/kernels/native_qsa.hpp"
-#include "swaggifier/models/qwen4exp/kernels/native_qsa_indexer.hpp"
-#include "swaggifier/models/qwen4exp/kernels/native_rope.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa_decode_attn.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa_dec_attn.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa_dec_fused.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa_mid.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa_select.hpp"
+#include "hosohoso/models/qwen4exp/kernels/dense_tc.hpp"
+#include "hosohoso/models/qwen4exp/decode/verify.hpp"
+#include "hosohoso/kernels/bf16_gemv.hpp"
+#include "hosohoso/kernels/elementwise.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_q4.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_k8v5.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_q8.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/models/qwen4exp/kernels/native_qsa.hpp"
+#include "hosohoso/models/qwen4exp/kernels/native_qsa_indexer.hpp"
+#include "hosohoso/models/qwen4exp/kernels/native_rope.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa_decode_attn.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa_dec_attn.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa_dec_fused.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa_mid.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa_select.hpp"
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 using namespace verify_detail;
 
 bool Verifier::WindowRecorder::qsa(int64_t l, const LayerView& v, bool read_q8) {
-    using namespace swaggifier::kernels;
+    using namespace hosohoso::kernels;
     const int n = T;
     float* xm = v_.mixed_;
     // ======================= QSA =======================
@@ -116,7 +116,7 @@ bool Verifier::WindowRecorder::qsa(int64_t l, const LayerView& v, bool read_q8) 
         };
         // --exp qsa_kv_after_q=1: K and V start after the query projection. Their GEMMs cannot share an SM with its
         // tiles; queued beside it they may hold back the selection's small kernels. The same bits.
-        static const bool kv_after_q = swaggifier::core::exp_flag("qsa_kv_after_q", 0) != 0;
+        static const bool kv_after_q = hosohoso::core::exp_flag("qsa_kv_after_q", 0) != 0;
         if (kv_after_q) {
             launch_wq();
             cudaEventRecord(v_.qev_[0], cs);
@@ -375,4 +375,4 @@ bool Verifier::WindowRecorder::qsa(int64_t l, const LayerView& v, bool read_q8) 
     return true;
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

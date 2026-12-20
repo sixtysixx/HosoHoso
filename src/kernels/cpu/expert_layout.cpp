@@ -1,16 +1,16 @@
 // src/kernels/cpu/expert_layout.cpp - the per-layer expert table.  See the header.
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/kernels/cpu/neon.hpp"
-#include "swaggifier/platform/cpu.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/kernels/cpu/neon.hpp"
+#include "hosohoso/platform/cpu.hpp"
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
-#include "swaggifier/platform/compiler.hpp"
+#include "hosohoso/platform/compiler.hpp"
 #include <sstream>
 
-namespace swaggifier::kernels::cpu {
+namespace hosohoso::kernels::cpu {
 namespace {
 ExpertLayout g_layout;
 }
@@ -349,4 +349,4 @@ bool expert_layout_load_text(const std::string& text, int64_t n_layers, int64_t 
     return true;
 }
 
-}  // namespace swaggifier::kernels::cpu
+}  // namespace hosohoso::kernels::cpu

@@ -1,20 +1,20 @@
-// src/platform/dynlib.cpp - see include/swaggifier/platform/dynlib.hpp.
-#include "swaggifier/platform/dynlib.hpp"
+// src/platform/dynlib.cpp - see include/hosohoso/platform/dynlib.hpp.
+#include "hosohoso/platform/dynlib.hpp"
 
 #include <algorithm>
 #include <string>
 #include <vector>
 
-#include "swaggifier/platform/file.hpp"
+#include "hosohoso/platform/file.hpp"
 
 #if defined(_WIN32)
-#include "swaggifier/platform/win.hpp"
+#include "hosohoso/platform/win.hpp"
 #else
 #include <dlfcn.h>
 #include <link.h>
 #endif
 
-namespace swaggifier::platform {
+namespace hosohoso::platform {
 
 #if defined(_WIN32)
 namespace {
@@ -142,4 +142,4 @@ void* DynLib::address(const char* name) const { return h_ == nullptr ? nullptr :
 void DynLib::reset() { h_ = nullptr; }   // never dlclosed, as before: the management library stays loaded
 #endif
 
-}  // namespace swaggifier::platform
+}  // namespace hosohoso::platform

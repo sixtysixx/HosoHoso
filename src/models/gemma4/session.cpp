@@ -6,23 +6,23 @@
 // per row. The positions and tokens are read on the card, and the full layers' launch bound (a power of two of keys)
 // only sizes their grid. A batch window (docs/architecture/batching.md) is the same forward over several sessions' rows, each
 // segment's attention reading and writing its own session's caches.
-#include "swaggifier/core/conversation_cache.hpp"
-#include "swaggifier/core/device_copy.hpp"
-#include "swaggifier/core/graph.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/core/window_sync.hpp"
-#include "swaggifier/kernels/expert_plan.hpp"
-#include "swaggifier/kernels/iq_kernels.hpp"
-#include "swaggifier/kernels/logprobs.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/kernels/router.hpp"
-#include "swaggifier/kernels/row_norm.hpp"
-#include "swaggifier/kernels/sampler.hpp"
-#include "swaggifier/kernels/window_gemm.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/model/batch_driver.hpp"
-#include "swaggifier/models/gemma4/kernels.hpp"
-#include "swaggifier/program/expert_spill.hpp"
+#include "hosohoso/core/conversation_cache.hpp"
+#include "hosohoso/core/device_copy.hpp"
+#include "hosohoso/core/graph.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/core/window_sync.hpp"
+#include "hosohoso/kernels/expert_plan.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"
+#include "hosohoso/kernels/logprobs.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/kernels/router.hpp"
+#include "hosohoso/kernels/row_norm.hpp"
+#include "hosohoso/kernels/sampler.hpp"
+#include "hosohoso/kernels/window_gemm.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/model/batch_driver.hpp"
+#include "hosohoso/models/gemma4/kernels.hpp"
+#include "hosohoso/program/expert_spill.hpp"
 #include "models/gemma4/experts.hpp"
 #include "models/gemma4/model.hpp"
 #include "models/gemma4/prompt.hpp"
@@ -41,11 +41,11 @@
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::gemma4 {
+namespace hosohoso::models::gemma4 {
 namespace {
 
-namespace bk = swaggifier::kernels;
-namespace wg = swaggifier::kernels::wgemm;
+namespace bk = hosohoso::kernels;
+namespace wg = hosohoso::kernels::wgemm;
 
 constexpr int kStage = 4;   // pinned staging slots for a call's tokens and positions
 // with the KV pool: the device memory a slot's own graphs take while it runs, counted in the pool's budget
@@ -1184,4 +1184,4 @@ std::unique_ptr<model::ModelSession> make_session(Gemma4Model& model, std::strin
     return s;
 }
 
-}  // namespace swaggifier::models::gemma4
+}  // namespace hosohoso::models::gemma4

@@ -6,12 +6,12 @@
 // sub-chunk are staged in a larger ring than the decode ring, which still receives the rows decode will read.
 #include "models/deepseek41/attn_batch.hpp"
 
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/models/deepseek41/attn_index.hpp"
-#include "swaggifier/models/deepseek41/prefill_attn.hpp"
-#include "swaggifier/models/deepseek41/prefill_index.hpp"
-#include "swaggifier/prefill/moe_mmq.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/models/deepseek41/attn_index.hpp"
+#include "hosohoso/models/deepseek41/prefill_attn.hpp"
+#include "hosohoso/models/deepseek41/prefill_index.hpp"
+#include "hosohoso/prefill/moe_mmq.hpp"
 #include "models/deepseek41/attn_dense.hpp"
 #include "models/deepseek41/model.hpp"
 
@@ -19,7 +19,7 @@
 
 #include <algorithm>
 
-namespace swaggifier::models::deepseek41 {
+namespace hosohoso::models::deepseek41 {
 namespace {
 
 int kv_source(int il) {
@@ -47,7 +47,7 @@ struct Sizes {
     size_t xq, kvraw, qr, q, attn, oa, ident, stage, mws, cws, iws, fixed;
 };
 Sizes sizes(CacheFormat f) {
-    namespace mmq = swaggifier::prefill::mmq;
+    namespace mmq = hosohoso::prefill::mmq;
     const size_t S = kSub;
     Sizes z;
     z.xq = std::max({mmq::q8_bytes((int64_t) S, kAttnEmbd), mmq::q8_bytes((int64_t) S, kAttnQRank),
@@ -84,7 +84,7 @@ public:
     }
 
     bool init(std::string& err) {
-        namespace mmq = swaggifier::prefill::mmq;
+        namespace mmq = hosohoso::prefill::mmq;
         const size_t C = (size_t) cap_, S = kSub;
         const Sizes z = sizes(c_.format);
         bool ok = alloc(&xq_, z.xq) && alloc(&kvraw_, z.kvraw) && alloc(&qr_, z.qr) && alloc(&q_, z.q) &&
@@ -197,7 +197,7 @@ private:
 
     // y[S][rows] = x . W^T for one dense matrix (x already quantized for its type)
     void gemm(const DevTensor* w, int rows, int cols, const void* xq, int S, float* dst, void* stream) {
-        namespace mmq = swaggifier::prefill::mmq;
+        namespace mmq = hosohoso::prefill::mmq;
         mmq::Product p;
         p.w = w->ptr;
         p.type = w->type;
@@ -216,7 +216,7 @@ private:
     }
 
     bool dense_in(int il, int s0, int S, const float* x, void* stream, std::string& err) {
-        namespace mmq = swaggifier::prefill::mmq;
+        namespace mmq = hosohoso::prefill::mmq;
         auto Tn = [&](const char* n) { return m_.tensor(il, n); };
         const DevTensor *wkv = Tn("attn_kv.weight"), *qa = Tn("attn_q_a.weight"), *qan = Tn("attn_q_a_norm.weight"),
                         *qb = Tn("attn_q_b.weight");
@@ -237,7 +237,7 @@ private:
     }
 
     bool dense_out(int il, int S, float* out, void* stream, std::string& err) {
-        namespace mmq = swaggifier::prefill::mmq;
+        namespace mmq = hosohoso::prefill::mmq;
         const DevTensor *oa = m_.tensor(il, "attn_output_a.weight"), *ob = m_.tensor(il, "attn_output_b.weight");
         if (!oa || !ob) {
             err = "deepseek41: layer " + std::to_string(il) + " lacks attention tensors";
@@ -406,7 +406,7 @@ private:
     bool pos_live_ = false;
     int32_t *d_pos_ = nullptr, *d_start_ = nullptr, *d_n_ = nullptr, *d_lim_[2] = {nullptr, nullptr}, *ids_ = nullptr,
             *idn_ = nullptr, *cand_ = nullptr, *cand_n_ = nullptr, *ident_ = nullptr, *wo_ids_ = nullptr, *bounds_ = nullptr;
-    swaggifier::prefill::mmq::Context ctx_;
+    hosohoso::prefill::mmq::Context ctx_;
 };
 
 }  // namespace
@@ -425,4 +425,4 @@ std::unique_ptr<AttnBatch> make_attn_batch(const DsModel& model, const AttnCache
     return p;
 }
 
-}  // namespace swaggifier::models::deepseek41
+}  // namespace hosohoso::models::deepseek41

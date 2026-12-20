@@ -1,12 +1,12 @@
 // tests/models/qwen35/moe_parity_test.cpp - a qwen35moe pack's routed experts: the tensor-core W4A16 kernels (decode) against the
 // grouped products (prompt chunks: the FP4 block-scaled path the engine runs, and the MMQ path it replaced), on the first
 // layer's real experts with the same routing, and a double-precision host reference.  Usage:
-//   qwen35_moe_parity_test PACK.swaggifier [rows]     (skipped, exit 77, without a pack)
-#include "swaggifier/core/model_file.hpp"
-#include "swaggifier/kernels/expert_plan.hpp"
-#include "swaggifier/kernels/moe_ffn.hpp"
-#include "swaggifier/prefill/moe_fp4.hpp"
-#include "swaggifier/prefill/moe_mmq.hpp"
+//   qwen35_moe_parity_test PACK.hosohoso [rows]     (skipped, exit 77, without a pack)
+#include "hosohoso/core/model_file.hpp"
+#include "hosohoso/kernels/expert_plan.hpp"
+#include "hosohoso/kernels/moe_ffn.hpp"
+#include "hosohoso/prefill/moe_fp4.hpp"
+#include "hosohoso/prefill/moe_mmq.hpp"
 
 #include <cuda_runtime.h>
 
@@ -21,20 +21,20 @@
 #include <string>
 #include <vector>
 
-namespace moe = swaggifier::kernels::moe;
-namespace mmq = swaggifier::prefill::mmq;
-namespace fp4 = swaggifier::prefill::fp4;
+namespace moe = hosohoso::kernels::moe;
+namespace mmq = hosohoso::prefill::mmq;
+namespace fp4 = hosohoso::prefill::fp4;
 
 #define CK(x) do { cudaError_t e_ = (x); if (e_ != cudaSuccess) { std::printf("CUDA error %s at %s:%d\n", cudaGetErrorString(e_), __FILE__, __LINE__); return 1; } } while (0)
 
 int main(int argc, char** argv) {
     if (argc < 2) return 77;
     const int H = 2048, F = 512, E = 256, K = 8, N = argc > 2 ? std::atoi(argv[2]) : 256, kType = 40;
-    swaggifier::core::ModelFile file;
-    swaggifier::core::ModelSources srcs;
+    hosohoso::core::ModelFile file;
+    hosohoso::core::ModelSources srcs;
     std::string err;
     if (!file.open(argv[1], err)) { std::printf("open: %s\n", err.c_str()); return 77; }
-    swaggifier::core::model_sources(file, srcs);
+    hosohoso::core::model_sources(file, srcs);
     const size_t blob = moe::blob_bytes(H, F), layer = blob * E;
     std::vector<uint8_t> host(layer);
     {
@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
         std::vector<unsigned long long> blobs(E);
         for (int e = 0; e < E; ++e) blobs[(size_t) e] = (unsigned long long) (uintptr_t) (dev + (size_t) e * blob);
         CK(cudaMemcpy(dblobs, blobs.data(), blobs.size() * 8, cudaMemcpyHostToDevice));
-        swaggifier::kernels::moe_plan(didx, N, K, E, dblobs, dptr, dstart, dng, ddst, dtok, nullptr);
+        hosohoso::kernels::moe_plan(didx, N, K, E, dblobs, dptr, dstart, dng, ddst, dtok, nullptr);
         const moe::TilePlan tp{dptr, dstart, dng, ddst, dtok, P};
         moe::gate_up_tile(ex, tp, dx, N, dxh, dhw, nullptr);
         moe::down_tile(ex, tp, dhw, dy_old, nullptr);

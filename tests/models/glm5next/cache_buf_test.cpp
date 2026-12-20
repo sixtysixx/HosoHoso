@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-using namespace swaggifier::models::glm5next;
+using namespace hosohoso::models::glm5next;
 
 namespace {
 
@@ -36,7 +36,7 @@ bool file_exists(const std::string& p) {
 std::string fixture() {
     if (const char* e = std::getenv("GLM5NEXT_TINY_PACK"); e && *e && file_exists(e)) return e;
 #ifdef GLM_SRC_DIR
-    const std::string out = "/tmp/glm5next_tiny_test.swaggifier";
+    const std::string out = "/tmp/glm5next_tiny_test.hosohoso";
     const std::string cmd = "python3 '" GLM_SRC_DIR "/tools/convert/glm5next_tiny_pack.py' '" + out + "' >/dev/null 2>&1";
     if (std::system(cmd.c_str()) == 0 && file_exists(out)) return out;
 #endif

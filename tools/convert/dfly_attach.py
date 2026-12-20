@@ -1,4 +1,4 @@
-"""--dfly FILE --into PACK.swaggifier: the DFly2 drafter joins a hy4flash pack as the `dfly` section.
+"""--dfly FILE --into PACK.hosohoso: the DFly2 drafter joins a hy4flash pack as the `dfly` section.
 
 FILE is a safetensors file holding the drafter's tensors (`model.dfly_layers.*`, 87 BF16 tensors, 1.69 GB): the last shard of
 tencent/Hy4-flash, or the side file extracted from the checkpoint. It is stored whole; meta.dfly2 records where each tensor

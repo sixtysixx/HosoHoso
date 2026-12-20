@@ -1,4 +1,4 @@
-// src/kernels/cuda/gdn_prompt.cu - the prompt path's GDN (include/swaggifier/kernels/gdn_prompt.hpp): gates, conv, and the
+// src/kernels/cuda/gdn_prompt.cu - the prompt path's GDN (include/hosohoso/kernels/gdn_prompt.hpp): gates, conv, and the
 // gated delta rule in chunks of 16 tokens on the tensor cores.
 // Per chunk and key head, gdn_prepare_kernel convolves q/k and builds the L2-normalized BF16 q/k packet, and per value
 // head the within-chunk solve (I + L)^-1 diag(beta), the decayed q.k products and the cumulative decays;
@@ -6,8 +6,8 @@
 // Q S (TF32 / BF16 MMA), the residual through the solve, the output, and S = decay S + K^T diag(suffix) Delta.
 // Adapted from Infernix (Ian Ranson and contributors), src/ops/linear_attention/gated_delta_net/chunked/,
 // Apache-2.0: see THIRD_PARTY_LICENSES.
-#include "swaggifier/kernels/gdn_prompt.hpp"
-#include "swaggifier/prefill/i8_rows.cuh"
+#include "hosohoso/kernels/gdn_prompt.hpp"
+#include "hosohoso/prefill/i8_rows.cuh"
 
 #include <cuda_bf16.h>
 #include <cuda_fp8.h>
@@ -17,9 +17,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 constexpr int S = 128, HK = 16;
@@ -630,7 +630,7 @@ __global__ void gdn_conv_hist_kernel(float* __restrict__ hist, const In* __restr
 void check(const char* what) {
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "%s: %s", what, cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "%s: %s", what, cudaGetErrorString(e));
         std::abort();
     }
 }
@@ -667,7 +667,7 @@ template <class In, int HV, int DV> void launch_chunk(float* state, const float*
     if (!attr[dev].load(std::memory_order_acquire)) {
         if (cudaFuncSetAttribute(gdn_chunk_kernel<In, HV, DV>, cudaFuncAttributeMaxDynamicSharedMemorySize,
                                  (int) sizeof(ChunkShared<In, DV>)) != cudaSuccess) {
-            swaggifier::log::error("swaggifier", "gdn_recurrence: shared-memory opt-in failed");
+            hosohoso::log::error("hosohoso", "gdn_recurrence: shared-memory opt-in failed");
             std::abort();
         }
         attr[dev].store(true, std::memory_order_release);
@@ -713,7 +713,7 @@ void recurrence_impl(float* state, float* history, const In* qkv, const float* c
         static std::atomic<int> sms[64];
         int dev = 0;
         cudaGetDevice(&dev);
-        if (dev < 0 || dev >= 64) { swaggifier::log::error("swaggifier", "gdn_recurrence: device %d out of range", dev); std::abort(); }
+        if (dev < 0 || dev >= 64) { hosohoso::log::error("hosohoso", "gdn_recurrence: device %d out of range", dev); std::abort(); }
         int n = sms[dev].load(std::memory_order_relaxed);
         if (!n) {
             cudaDeviceGetAttribute(&n, cudaDevAttrMultiProcessorCount, dev);
@@ -776,4 +776,4 @@ void gdn_prompt_warm() {
     (void) cudaFuncGetAttributes(&a, gdn_gates_kernel<32>);
     (void) cudaGetLastError();
 }
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

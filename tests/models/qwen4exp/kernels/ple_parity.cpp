@@ -9,10 +9,10 @@
 //   C. THE BLOCK against ggml's own graph, captured in two binary files (`--in` / `--out`).  The capture
 //      records EVERY intermediate (key, value, gate, gated, normalized, conv_out, result), so a mismatch can be
 //      attributed to a stage instead of guessed at.
-#include "swaggifier/models/qwen4exp/kernels/ple.hpp"
-#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
-#include "swaggifier/kernels/f16_bits.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
+#include "hosohoso/models/qwen4exp/kernels/ple.hpp"
+#include "hosohoso/models/qwen4exp/kernels/ngram.hpp"
+#include "hosohoso/kernels/f16_bits.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
 #include "ple_oracle_vectors.inc"
 
 #include <cuda_runtime.h>
@@ -27,8 +27,8 @@
 #include <stdexcept>
 #include <vector>
 
-namespace k = swaggifier::kernels;
-namespace o = swaggifier::kernels::ple_oracle;
+namespace k = hosohoso::kernels;
+namespace o = hosohoso::kernels::ple_oracle;
 
 namespace {
 
@@ -234,7 +234,7 @@ int history_advance_regression() {
 int main(int argc, char** argv) {
     bool selftest = false;
     bool check_fixtures = false;
-    std::string dense = "dense.bin";   // the dense section of a .swaggifier, extracted to a file
+    std::string dense = "dense.bin";   // the dense section of a .hosohoso, extracted to a file
     // --gguf: the shard that holds the PLE table
     std::string gguf = "../../Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf";
     std::string in_bin = "ple_in.bin", out_bin = "ple_out.bin";

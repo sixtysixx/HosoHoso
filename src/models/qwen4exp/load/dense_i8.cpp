@@ -1,16 +1,16 @@
 // src/models/qwen4exp/load/dense_i8.cpp - see dense_i8.hpp.
 #include "dense_i8.hpp"
 
-#include "swaggifier/core/loader.hpp"
-#include "swaggifier/core/weights.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/models/qwen4exp/decode/native_dense.hpp"
+#include "hosohoso/core/loader.hpp"
+#include "hosohoso/core/weights.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/models/qwen4exp/decode/native_dense.hpp"
 
-namespace swaggifier::models::qwen4exp {
+namespace hosohoso::models::qwen4exp {
 
-bool DenseI8::place(const swaggifier::core::ModelFile& mf, swaggifier::core::WeightTable& wt, uint8_t* block, int64_t lb, int64_t le,
-                    bool outside, int dev, void* q8_1, swaggifier::core::LoadPlan& reads, std::string& err) const {
-    const swaggifier::core::FileRange r = mf.range(section_);
+bool DenseI8::place(const hosohoso::core::ModelFile& mf, hosohoso::core::WeightTable& wt, uint8_t* block, int64_t lb, int64_t le,
+                    bool outside, int dev, void* q8_1, hosohoso::core::LoadPlan& reads, std::string& err) const {
+    const hosohoso::core::FileRange r = mf.range(section_);
     if (r.empty()) {
         err = "dense_i8: the pack has no " + section_ + " section";
         return false;
@@ -18,7 +18,7 @@ bool DenseI8::place(const swaggifier::core::ModelFile& mf, swaggifier::core::Wei
     const int file = reads.file(r.path);
     for (const Placed& p : place_plan(lb, le, outside)) {
         const Tensor& t = *p.t;
-        const swaggifier::core::WeightRef* ref = wt.find(t.name);
+        const hosohoso::core::WeightRef* ref = wt.find(t.name);
         if (ref == nullptr) {
             err = "dense_i8: " + t.name + " is in the dense index but not in the weight table";
             return false;
@@ -30,22 +30,22 @@ bool DenseI8::place(const swaggifier::core::ModelFile& mf, swaggifier::core::Wei
         }
         uint8_t* codes = block + p.at;
         uint8_t* scales = codes + t.codes_bytes();
-        swaggifier::core::LoadItem c;
+        hosohoso::core::LoadItem c;
         c.file = file;
         c.off = r.offset + t.offset;
         c.bytes = t.in * t.out;
         c.dev = codes;
         c.device = dev;
         reads.add(c);
-        swaggifier::core::LoadItem sc = c;
+        hosohoso::core::LoadItem sc = c;
         sc.off = r.offset + t.scales_offset;
         sc.bytes = t.out * 4;
         sc.dev = scales;
         reads.add(sc);
         wt.set_i8(t.name, codes, scales);
         // decode reads the same copy as a native matrix of the int8-row form, the scales right after the codes
-        if (q8_1 != nullptr && swaggifier::core::NativeDense::projection_name(t.name) &&
-            !wt.set_native(t.name, codes, swaggifier::kernels::kNativeI8Row, q8_1)) {
+        if (q8_1 != nullptr && hosohoso::core::NativeDense::projection_name(t.name) &&
+            !wt.set_native(t.name, codes, hosohoso::kernels::kNativeI8Row, q8_1)) {
             err = "dense_i8: " + t.name + " also has GGUF blocks loaded";
             return false;
         }
@@ -53,4 +53,4 @@ bool DenseI8::place(const swaggifier::core::ModelFile& mf, swaggifier::core::Wei
     return true;
 }
 
-}  // namespace swaggifier::models::qwen4exp
+}  // namespace hosohoso::models::qwen4exp

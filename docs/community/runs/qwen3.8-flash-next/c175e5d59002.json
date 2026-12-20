@@ -18,5 +18,5 @@
   "prefill_16k_tps": 3226.5,
   "prefill_64k_tps": 3511.3,
   "decode_tps": 187.3,
-  "notes": "Swift GSQ-RCO IQ3_S GGUF converted to .swaggifier (--sections-from a verified pack); single RTX PRO 4000 Blackwell, weights on SATA SSD"
+  "notes": "Swift GSQ-RCO IQ3_S GGUF converted to .hosohoso (--sections-from a verified pack); single RTX PRO 4000 Blackwell, weights on SATA SSD"
 }

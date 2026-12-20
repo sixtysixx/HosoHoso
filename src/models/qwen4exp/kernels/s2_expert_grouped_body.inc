@@ -3,7 +3,7 @@
 namespace S2_NS {
 namespace {
 
-// THE BLOB'S OWN GEOMETRY, from `include/swaggifier/kernels/cpu/expert.hpp`.  Restated as literals because that
+// THE BLOB'S OWN GEOMETRY, from `include/hosohoso/kernels/cpu/expert.hpp`.  Restated as literals because that
 // header is the CPU path's and this file must not silently follow it if the two ever disagree: the sizes below
 // are what the CPU kernel's indexing computes, and `moe_hit_parity` compares the two end to end.
 constexpr int H = S2_SHAPE.embd;
@@ -339,7 +339,7 @@ constexpr int THREADS = 256;
 void check(const char* who, void* stream) {
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "%s launch: %s", who, cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "%s launch: %s", who, cudaGetErrorString(e));
         std::exit(1);
     }
     // Deliberately NOT synchronising for a non-null stream: this is called once per layer from a captured
@@ -504,7 +504,7 @@ __global__ void add_hits_kernel(float* __restrict__ parts, const float* __restri
 
 void moe_hit_select(const int32_t* ids, const int32_t* res_row, int k, int n_expert, int32_t* slot, int32_t* dst,
                     int32_t* count, void* stream) {
-    if (k < 1 || k > 32) { swaggifier::log::error("swaggifier", "moe_hit_select: k must be 1..32"); std::exit(1); }
+    if (k < 1 || k > 32) { hosohoso::log::error("hosohoso", "moe_hit_select: k must be 1..32"); std::exit(1); }
     hit_select_kernel<<<1, 32, 0, (cudaStream_t) stream>>>(ids, res_row, k, n_expert, slot, dst, count);
     check("moe_hit_select", stream);
 }
@@ -885,7 +885,7 @@ void moe_group_resident(const int32_t* ids, int n, int k_per_tok, const uint8_t*
                         unsigned long long* grp_ptr, int32_t* grp_start, int32_t* counts, int32_t* ent_dst,
                         int32_t* ent_tok, void* stream,
                         const unsigned long long* ptr_table, uint32_t* hit_counts) {
-    if (n < 1 || n > 128) { swaggifier::log::error("swaggifier", "moe_group_resident: n must be 1..128"); std::exit(1); }
+    if (n < 1 || n > 128) { hosohoso::log::error("hosohoso", "moe_group_resident: n must be 1..128"); std::exit(1); }
     group_resident_kernel<<<1, 128, 0, (cudaStream_t) stream>>>(ids, n, k_per_tok, base, (long long) blob, grp_ptr,
                                                                grp_start, counts, ent_dst, ent_tok, ptr_table, hit_counts);
     check("moe_group_resident", stream);

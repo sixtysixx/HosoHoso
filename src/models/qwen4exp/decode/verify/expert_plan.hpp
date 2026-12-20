@@ -2,14 +2,14 @@
 
 #include "common.hpp"
 #include "cpu_warm.hpp"
-#include "swaggifier/models/qwen4exp/decode/verify.hpp"
-#include "swaggifier/platform/compiler.hpp"
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/kernels/iq_kernels.hpp"
-#include "swaggifier/models/qwen4exp/kernels/dec_moe.hpp"
+#include "hosohoso/models/qwen4exp/decode/verify.hpp"
+#include "hosohoso/platform/compiler.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"
+#include "hosohoso/models/qwen4exp/kernels/dec_moe.hpp"
 #include <vector>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 
 // the MoE tail (dec_moe.hpp): planned on CUDA0 from device residency tables, the peer card served from mapped rings
 // by one persistent kernel per window, the CPU pool by the host loop (only its own entries).
@@ -19,7 +19,7 @@ struct DecMoe {
     int32_t* res1 = nullptr;                 ///< CUDA0: the same for the peer's slots
     std::vector<int32_t> shadow0, shadow1;   ///< what res0 / res1 hold
     CpuWarm* warm = nullptr;                 ///< the CPU tier's warm-up (null: off)
-    swaggifier::kernels::DmPlan* plan = nullptr;
+    hosohoso::kernels::DmPlan* plan = nullptr;
     unsigned int* ctr = nullptr;
     unsigned long long* slot_off = nullptr;  ///< CUDA0's per-slot offsets (null: slot * blob)
     int vram = -1;   // the VRAM share's kernels (dec_moe_vram's kind; -1 grouped)
@@ -39,7 +39,7 @@ struct DecMoe {
     int64_t wstat_windows = 0, wstat_t = 0;
     // mapped: per ring header, FFN input and q8_1 rows; [0] the peer's ring, [16] its done ring, [32] its abort
     // record (kDmDiagWords); the peer's rows
-    swaggifier::kernels::DmRing* h_ring = nullptr; swaggifier::kernels::DmRing* m_ring = nullptr;
+    hosohoso::kernels::DmRing* h_ring = nullptr; hosohoso::kernels::DmRing* m_ring = nullptr;
     float* h_x = nullptr; float* m_x = nullptr;
     uint8_t* h_xq = nullptr; uint8_t* m_xq = nullptr;
     uint32_t* h_w = nullptr; uint32_t* m_w = nullptr;
@@ -53,7 +53,7 @@ struct DecMoe {
     int pdev = -1;
     cudaStream_t ps = nullptr;
     unsigned long long* ptab = nullptr;      ///< [n_layers * n_expert] blob address or 0
-    swaggifier::kernels::NativeExpertLayout* lay = nullptr;
+    hosohoso::kernels::NativeExpertLayout* lay = nullptr;
     void* pscr = nullptr;
     unsigned int* parr = nullptr;
     int pblocks = 0;
@@ -71,13 +71,13 @@ struct DecMoe {
         int32_t* res = nullptr;                  ///< CUDA0: [n_layers * n_expert] its slot or -1
         std::vector<int32_t> shadow;             ///< what res holds
         unsigned long long* ptab = nullptr;      ///< its card: blob address or 0
-        swaggifier::kernels::NativeExpertLayout* lay = nullptr;
+        hosohoso::kernels::NativeExpertLayout* lay = nullptr;
         void* pscr = nullptr;
         unsigned int* parr = nullptr;
         int pblocks = 0;
         int8_t* rq = nullptr;
         float* rs = nullptr;
-        swaggifier::kernels::DmRing* h_ring = nullptr; swaggifier::kernels::DmRing* m_ring = nullptr;
+        hosohoso::kernels::DmRing* h_ring = nullptr; hosohoso::kernels::DmRing* m_ring = nullptr;
         uint32_t* h_w = nullptr; uint32_t* m_w = nullptr;
         bool live = false;
     };
@@ -91,4 +91,4 @@ struct DecMoe {
     std::vector<uint32_t> put_i;             ///< dm_sync: the peer entries that changed
 };
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

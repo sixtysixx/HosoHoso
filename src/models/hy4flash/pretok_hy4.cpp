@@ -11,7 +11,7 @@
 
 #include <functional>
 
-namespace swaggifier::models::hy4flash {
+namespace hosohoso::models::hy4flash {
 
 using program::tokenizer::cpt_flag_table;
 using program::tokenizer::decode_cp;
@@ -146,4 +146,4 @@ void pretok_hy4(const char* text, size_t size, std::vector<size_t>& ends) {
     for (auto [a, b] : pieces) ends.push_back(t.off[b]);
 }
 
-}  // namespace swaggifier::models::hy4flash
+}  // namespace hosohoso::models::hy4flash

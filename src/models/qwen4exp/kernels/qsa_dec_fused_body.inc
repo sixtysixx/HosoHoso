@@ -1,5 +1,5 @@
 // qsa_dec_fused_body.inc - the code of qsa_dec_fused.cu, included once per shape: Q4_NS names the namespace of the copy and Q4_SHAPE the
-// shape its constants come from (include/swaggifier/models/qwen4exp/shape.hpp).
+// shape its constants come from (include/hosohoso/models/qwen4exp/shape.hpp).
 namespace Q4_NS {
 namespace {
 
@@ -398,7 +398,7 @@ RopeArgs rope_args(const RopeScaling& scaling) {
 void check(const char* what) {
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "%s: %s", what, cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "%s: %s", what, cudaGetErrorString(e));
         std::exit(1);
     }
 }
@@ -414,7 +414,7 @@ void qsa_dec_kv_post(const QsaDecKvPost& a, int n, const QsaShapes& s, const Rop
     if (n <= 0) return;
     if (!Q4_NS::qsa_dec_fused_supported(s) || rope_scaling_invalid(scaling) != nullptr ||
         (a.idx_raw != nullptr && a.part != 1 && a.pooled_stride < s.idx_dim)) {
-        swaggifier::log::error("swaggifier", "qsa_dec_kv_post: unsupported geometry, scaling or pooled row stride");
+        hosohoso::log::error("hosohoso", "qsa_dec_kv_post: unsupported geometry, scaling or pooled row stride");
         std::exit(1);
     }
     const RopeArgs ra = rope_args(scaling);
@@ -432,7 +432,7 @@ void qsa_dec_kv_post_seg(const QsaDecKvPost& a, const QsaSegTable& t, int n, con
                          const RopeScaling& scaling, bool int8, void* stream) {
     if (n <= 0) return;
     if (!Q4_NS::qsa_dec_fused_supported(s) || rope_scaling_invalid(scaling) != nullptr || t.n_seg <= 0 || t.n_seg > n) {
-        swaggifier::log::error("swaggifier", "qsa_dec_kv_post_seg: unsupported geometry, scaling or table");
+        hosohoso::log::error("hosohoso", "qsa_dec_kv_post_seg: unsupported geometry, scaling or table");
         std::exit(1);
     }
     const RopeArgs ra = rope_args(scaling);
@@ -456,7 +456,7 @@ void qsa_dec_kv_post_seg(const QsaDecKvPost& a, const QsaSegTable& t, int n, con
 void qsa_dec_q_post(const QsaDecQPost& a, int n, const QsaShapes& s, const RopeScaling& scaling, void* stream) {
     if (n <= 0) return;
     if (!Q4_NS::qsa_dec_fused_supported(s) || rope_scaling_invalid(scaling) != nullptr) {
-        swaggifier::log::error("swaggifier", "qsa_dec_q_post: unsupported geometry or scaling");
+        hosohoso::log::error("hosohoso", "qsa_dec_q_post: unsupported geometry or scaling");
         std::exit(1);
     }
     const RopeArgs ra = rope_args(scaling);

@@ -13,7 +13,7 @@ static int g_fail = 0;
         if (!(c)) { std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); ++g_fail; } \
     } while (0)
 
-using swaggifier::program::serve::trace_reply_line;
+using hosohoso::program::serve::trace_reply_line;
 
 int main() {
     CHECK(trace_reply_line(0, false, "", "", false).empty());   // nothing outstanding: nothing to say
@@ -22,8 +22,8 @@ int main() {
     CHECK(trace_reply_line(2, false, "", "", false) == "TRACE ERR a dump is being written");
     CHECK(trace_reply_line(3, false, "", "", false) == "TRACE ERR the flight recorder is off (--trace-ring)");
     CHECK(trace_reply_line(1, false, "", "", false).empty());   // the dump is still being written: no line yet
-    CHECK(trace_reply_line(1, true, "/d/swaggifier-trace-1-2-3-command.json", "", false) ==
-          "TRACE path=/d/swaggifier-trace-1-2-3-command.json");
+    CHECK(trace_reply_line(1, true, "/d/hosohoso-trace-1-2-3-command.json", "", false) ==
+          "TRACE path=/d/hosohoso-trace-1-2-3-command.json");
     CHECK(trace_reply_line(1, true, "", "cannot open /d for writing", false) ==
           "TRACE ERR cannot open /d for writing");
     CHECK(trace_reply_line(1, false, "", "", true) == "TRACE ERR the dump did not finish");

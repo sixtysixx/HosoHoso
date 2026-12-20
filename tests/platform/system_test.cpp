@@ -1,16 +1,16 @@
-// tests/platform/system_test.cpp - the host-system questions in swaggifier/platform/system.hpp, the DynLib loader and the
+// tests/platform/system_test.cpp - the host-system questions in hosohoso/platform/system.hpp, the DynLib loader and the
 // memory-accounting paths. CPU only. Each answer is checked for being usable; none depends on a particular machine.
-#include "swaggifier/platform/dynlib.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/memory.hpp"
-#include "swaggifier/platform/system.hpp"
+#include "hosohoso/platform/dynlib.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/memory.hpp"
+#include "hosohoso/platform/system.hpp"
 
 #include <cstdio>
 #include <fstream>
 #include <string>
 
 #if defined(_WIN32)
-#include "swaggifier/platform/win.hpp"
+#include "hosohoso/platform/win.hpp"
 #endif
 
 namespace {
@@ -22,7 +22,7 @@ void check(bool ok, const std::string& what) {
 }  // namespace
 
 int main() {
-    using namespace swaggifier::platform;
+    using namespace hosohoso::platform;
     check(process_id() > 0, "process_id is positive");
 
     // the root is two path components above the executable: what is left of the path is "/<dir>/<name>"
@@ -70,7 +70,7 @@ int main() {
     const DynLib nvml = DynLib::open_nvml();
     if (nvml) {
         check(nvml.sym<void*>("nvmlInit_v2") != nullptr, "the management library, when present, exports nvmlInit_v2");
-        check(nvml.sym<void*>("swaggifier_no_such_symbol") == nullptr, "and a missing symbol is null");
+        check(nvml.sym<void*>("hosohoso_no_such_symbol") == nullptr, "and a missing symbol is null");
     } else {
         std::printf("system: no GPU management library here; the loader returned empty\n");
     }
@@ -78,7 +78,7 @@ int main() {
     check(!moved, "an empty DynLib is false");
 
     // application libraries: a name nobody ships loads nothing; the C runtime's own does load, and names its file
-    check(!DynLib::open_app(DynLib::versioned_name("swaggifier_no_such_library", 99)), "open_app: a missing library is empty");
+    check(!DynLib::open_app(DynLib::versioned_name("hosohoso_no_such_library", 99)), "open_app: a missing library is empty");
 #if defined(_WIN32)
     check(DynLib::versioned_name("avformat", 62) == "avformat-62.dll", "versioned_name follows the platform's spelling");
     const DynLib crt = DynLib::open_app("ucrtbase.dll");

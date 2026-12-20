@@ -13,7 +13,7 @@ sys.path.insert(0, str(HERE.parents[1]))
 import config_v1_to_v2 as migrate  # noqa: E402
 from serve.config import ENTRY_OPTIONS, MODEL_OPTIONS, build_parser, load_config_file  # noqa: E402
 
-OLD = {"server": {"model": "m.swaggifier", "alias": "Name", "gpu": "auto", "vision": "dynamic", "host": "0.0.0.0", "port": 8080,
+OLD = {"server": {"model": "m.hosohoso", "alias": "Name", "gpu": "auto", "vision": "dynamic", "host": "0.0.0.0", "port": 8080,
                   "slot-full-context": True, "idle-sleep": 300},
        "engine": {"max-context": 262144, "kv": "int8", "vram-reserve-mib": 500, "pool-workers": 8,
                   "conversation-cache-disk-mib": 32768}}
@@ -30,7 +30,7 @@ class Migration(unittest.TestCase):
         self.assertEqual(migrate.migrated(OLD), {
             "version": 2,
             "engine": {"conversation-cache-disk-mib": 32768, "idle-sleep": 300, "pool-workers": 8, "vram-reserve-mib": 500},
-            "models": [{"alias": "Name", "gpu": "auto", "kv": "int8", "max-context": 262144, "model": "m.swaggifier",
+            "models": [{"alias": "Name", "gpu": "auto", "kv": "int8", "max-context": 262144, "model": "m.hosohoso",
                         "slot-full-context": True, "vision": "dynamic"}],
             "server": {"host": "0.0.0.0", "port": 8080}})
 
@@ -45,7 +45,7 @@ class Migration(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             src = Path(d) / "marked.json"
             src.write_text(json.dumps(marked))
-            with self.assertRaisesRegex(ValueError, "Swaggifier requires v2 config"):
+            with self.assertRaisesRegex(ValueError, "HosoHoso requires v2 config"):
                 load_config_file(str(src), build_parser())
         self.assertEqual(migrate.migrated(marked), migrate.migrated(OLD))
 
@@ -69,7 +69,7 @@ class Migration(unittest.TestCase):
             cfg = load_config_file(str(new), build_parser())
             self.assertEqual(len(cfg.models), 1)
             self.assertIn("--max-context", cfg.models[0].own_words)
-            with self.assertRaisesRegex(ValueError, "Swaggifier requires v2 config"):
+            with self.assertRaisesRegex(ValueError, "HosoHoso requires v2 config"):
                 load_config_file(str(src), build_parser())
 
     def test_an_output_file_must_be_new(self):
@@ -99,7 +99,7 @@ class Migration(unittest.TestCase):
     def test_migrates_media_cache_as_a_model_option(self):
         for enabled in (False, True):
             for section in ("server", "engine"):
-                old = {"server": {"model": "m.swaggifier"}, "engine": {}}
+                old = {"server": {"model": "m.hosohoso"}, "engine": {}}
                 old[section]["media-cache"] = enabled
                 new = migrate.migrated(old)
                 self.assertEqual(new["models"][0]["media-cache"], enabled)
@@ -109,7 +109,7 @@ class Migration(unittest.TestCase):
     def test_migrates_gpu_reasoning_and_video_keys(self):
         old = {
             "server": {
-                "model": "m.swaggifier",
+                "model": "m.hosohoso",
                 "host": "127.0.0.1",
                 "gpu": "0,1",
                 "gpu-mode": "peer",

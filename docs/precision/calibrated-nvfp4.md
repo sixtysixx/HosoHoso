@@ -39,7 +39,7 @@ same rule in torch on the GPU.
 2. Convert with the statistics:
 
    ```
-   python3 tools/convert/convert.py --checkpoint CHECKPOINT_DIR --out MODEL.swaggifier --expert-stats stats.npz --expert-device cuda
+   python3 tools/convert/convert.py --checkpoint CHECKPOINT_DIR --out MODEL.hosohoso --expert-stats stats.npz --expert-device cuda
    ```
 
    - The statistics file decides the rule. A file with only `x2`, `h2` and `n` gives weighted scales. One that also holds

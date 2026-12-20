@@ -1,12 +1,12 @@
-// src/model/peer_hooks.cpp - see include/swaggifier/model/peer_hooks.hpp.
-#include "swaggifier/model/peer_hooks.hpp"
+// src/model/peer_hooks.cpp - see include/hosohoso/model/peer_hooks.hpp.
+#include "hosohoso/model/peer_hooks.hpp"
 
-#include "swaggifier/core/tier_policy.hpp"
+#include "hosohoso/core/tier_policy.hpp"
 
 #include <algorithm>
 #include <cstdio>
 
-namespace swaggifier::model {
+namespace hosohoso::model {
 
 PeerPlacement deal_peers(const GpuCards& c, const PeerSpec& s, const std::vector<uint64_t>& room, std::string& error) {
     PeerPlacement p;
@@ -89,4 +89,4 @@ std::string peer_part(const PeerPlacement& p, size_t card, int stage_layers) {
     return part;
 }
 
-}  // namespace swaggifier::model
+}  // namespace hosohoso::model

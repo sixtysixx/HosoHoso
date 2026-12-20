@@ -1,12 +1,12 @@
-// src/core/staged_copy.cpp - see include/swaggifier/core/staged_copy.hpp.
-#include "swaggifier/core/staged_copy.hpp"
+// src/core/staged_copy.cpp - see include/hosohoso/core/staged_copy.hpp.
+#include "hosohoso/core/staged_copy.hpp"
 
-#include "swaggifier/core/host_plan.hpp"
-#include "swaggifier/core/on_device.hpp"
+#include "hosohoso/core/host_plan.hpp"
+#include "hosohoso/core/on_device.hpp"
 
 #include <algorithm>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 
 StagedCopy::~StagedCopy() { release(); }
 
@@ -207,4 +207,4 @@ bool StagedCopy::wait(std::string& err) {
     return true;
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

@@ -1,12 +1,12 @@
 // src/program/script_guard.cpp - Unicode script classification and leakage guard for --serve.
-#include "swaggifier/program/script_guard.hpp"
+#include "hosohoso/program/script_guard.hpp"
 
 #include <limits>
 
-#include "swaggifier/program/grammar/grammar.hpp"
-#include "swaggifier/program/json_scan.hpp"
+#include "hosohoso/program/grammar/grammar.hpp"
+#include "hosohoso/program/json_scan.hpp"
 
-namespace swaggifier::program {
+namespace hosohoso::program {
 
 namespace {
 
@@ -153,4 +153,4 @@ void ScriptGuard::begin(CommonOptions::ScriptFilter mode, const ScriptVocab* sv,
     on = banned_mask != 0;
 }
 
-}  // namespace swaggifier::program
+}  // namespace hosohoso::program

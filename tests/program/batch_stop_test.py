@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A batch slot stopped by its client holds what the client saw (`--serve` with two slots, `--spec 1 --prompt-cache 1`).
 
-    batch_stop_test.py ENGINE MODEL.swaggifier [ENGINE ARGS...]
+    batch_stop_test.py ENGINE MODEL.hosohoso [ENGINE ARGS...]
 
 A client that stops a reply at a token (a thinking budget) continues the conversation with the tokens it kept and a
 close of its own. The engine answers a BSTOP before the next window feeds a token, like the solo loop does, so the slot
@@ -95,7 +95,7 @@ def main() -> int:
     prompt = [int(t) for t in (fixtures / "conv.ids").read_text().splitlines()[0].split(",") if t.strip()][:200]
 
     failures = 0
-    with tempfile.TemporaryDirectory(prefix="swaggifier_batch_stop_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="hosohoso_batch_stop_") as tmp:
         eng = Engine([args.engine, "--model", args.model, "--serve", "--max-running", "2", "--spec", "1",
                       "--prompt-cache", "1", "--max-context", "4096", *extra], Path(tmp) / "engine.log")
         try:

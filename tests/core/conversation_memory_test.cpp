@@ -1,4 +1,4 @@
-#include "swaggifier/core/conversation_memory.hpp"
+#include "hosohoso/core/conversation_memory.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -6,7 +6,7 @@
 #include <sstream>
 
 
-using namespace swaggifier::core;
+using namespace hosohoso::core;
 namespace {
 int checks = 0;
 void check(bool ok, const char* label) {

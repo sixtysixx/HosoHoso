@@ -3,9 +3,9 @@
 // GPU parity tests compare against.  No kernel runs here.
 #pragma once
 
-#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
-#include "swaggifier/kernels/cpu/native_expert.hpp"
-#include "swaggifier/kernels/f16_bits.hpp"
+#include "hosohoso/kernels/cpu/exl3_cpu.hpp"
+#include "hosohoso/kernels/cpu/native_expert.hpp"
+#include "hosohoso/kernels/f16_bits.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -17,8 +17,8 @@
 
 namespace exl3_reference {
 
-namespace cpu = swaggifier::kernels::cpu;
-namespace k = swaggifier::kernels;
+namespace cpu = hosohoso::kernels::cpu;
+namespace k = hosohoso::kernels;
 
 constexpr int NT = 3;
 constexpr int H = 2560, FF = 640;

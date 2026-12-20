@@ -1,9 +1,9 @@
 // src/models/nemochonk/kernels/kernels.cu - NemoChonk CUDA kernels implementation
-#include "swaggifier/models/nemochonk/kernels.hpp"
+#include "hosohoso/models/nemochonk/kernels.hpp"
 
 #include <cmath>
 
-namespace swaggifier::models::nemochonk::kernels {
+namespace hosohoso::models::nemochonk::kernels {
 
 __global__ void dsa_indexer_kernel(DsaIndexerParams p) {
     int idx = blockDim.x * blockIdx.x + threadIdx.x;
@@ -87,4 +87,4 @@ cudaError_t launch_moe_accumulate(const MoeParams& p, cudaStream_t stream) {
     return cudaGetLastError();
 }
 
-}  // namespace swaggifier::models::nemochonk::kernels
+}  // namespace hosohoso::models::nemochonk::kernels

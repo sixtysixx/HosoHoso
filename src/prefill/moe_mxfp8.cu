@@ -1,5 +1,5 @@
-// src/prefill/moe_mxfp8.cu - see include/swaggifier/prefill/moe_mxfp8.hpp.
-#include "swaggifier/prefill/moe_mxfp8.hpp"
+// src/prefill/moe_mxfp8.cu - see include/hosohoso/prefill/moe_mxfp8.hpp.
+#include "hosohoso/prefill/moe_mxfp8.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_fp8.h>
@@ -8,9 +8,9 @@
 #include <atomic>
 #include <cstdlib>
 
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::prefill::mxfp8 {
+namespace hosohoso::prefill::mxfp8 {
 namespace {
 
 constexpr int kTileTokens = 64;
@@ -31,14 +31,14 @@ constexpr int kSmemBytes = kNS * (kAStage + kBStage);   // 70656 B (< 99 KiB)
 void ck(const char* what) {
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "prefill mxfp8: %s: %s", what, cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "prefill mxfp8: %s: %s", what, cudaGetErrorString(e));
         std::exit(1);
     }
 }
 
 size_t scale_off(int64_t rows, int64_t cols) { return ((size_t) rows * (size_t) cols + 15) & ~(size_t) 15; }
 
-#if SWAGGIFIER_CUDA_CC >= 89
+#if HOSOHOSO_CUDA_CC >= 89
 __device__ __forceinline__ unsigned smem_addr(const void* p) { return (unsigned) __cvta_generic_to_shared(p); }
 __device__ __forceinline__ void ldsm4(unsigned& r0, unsigned& r1, unsigned& r2, unsigned& r3, unsigned addr) {
     asm volatile("ldmatrix.sync.aligned.m8n8.x4.shared.b16 {%0,%1,%2,%3}, [%4];\n"
@@ -54,7 +54,7 @@ __device__ __forceinline__ void cp_commit() { asm volatile("cp.async.commit_grou
 template <int N> __device__ __forceinline__ void cp_wait() { asm volatile("cp.async.wait_group %0;\n" ::"n"(N)); }
 __device__ __forceinline__ int swa(int rr, int lb) { return rr * kBK + (lb ^ ((rr & 7) << 4)); }
 
-#if SWAGGIFIER_CUDA_CC >= 100
+#if HOSOHOSO_CUDA_CC >= 100
 template <int KS>
 __device__ __forceinline__ void mma_mxfp8(float* c, const unsigned* a, unsigned b0, unsigned b1, unsigned sfa,
                                           unsigned sfb) {
@@ -258,7 +258,7 @@ __global__ __launch_bounds__(kThreads, 1) void gemm_kernel(const GemmArgs a) {
     const int group = lane >> 2, tig = lane & 3;
     const int a_row = (lane & 7) + (((lane >> 3) & 1) << 3);
     const int a_col = ((lane >> 4) & 1) * 16;
-#if SWAGGIFIER_CUDA_CC >= 100
+#if HOSOHOSO_CUDA_CC >= 100
     const int sfa_row = ((lane & 1) << 3) | group;
 #endif
 
@@ -291,7 +291,7 @@ __global__ __launch_bounds__(kThreads, 1) void gemm_kernel(const GemmArgs a) {
             const uint8_t* bs = smem + kNS * kAStage + st * kBStage;
             const uint32_t* asc = reinterpret_cast<const uint32_t*>(as + kACodeBytes);
 
-#if SWAGGIFIER_CUDA_CC >= 100
+#if HOSOHOSO_CUDA_CC >= 100
             unsigned sfa[4];
 #pragma unroll
             for (int mt = 0; mt < 4; ++mt) sfa[mt] = asc[warp_m * 64 + mt * 16 + sfa_row];
@@ -452,7 +452,7 @@ size_t act_bytes(int64_t rows, int64_t cols) { return scale_off(rows, cols) + (s
 
 void plan_blocks(const int32_t* bounds, int n, int32_t* blk_off, void* stream) {
     if (n <= 0 || n > 1024) {
-        swaggifier::log::error("swaggifier", "prefill mxfp8: plan_blocks n=%d", n);
+        hosohoso::log::error("hosohoso", "prefill mxfp8: plan_blocks n=%d", n);
         std::exit(1);
     }
     int p2 = 1;
@@ -464,7 +464,7 @@ void plan_blocks(const int32_t* bounds, int n, int32_t* blk_off, void* stream) {
 void quantize_tokens(const float* x, int64_t rows, int64_t cols, int64_t ld, void* act, void* stream) {
     if (rows <= 0) return;
     if (cols % 128 != 0) {
-        swaggifier::log::error("swaggifier", "prefill mxfp8: quantize_tokens cols %lld", (long long) cols);
+        hosohoso::log::error("hosohoso", "prefill mxfp8: quantize_tokens cols %lld", (long long) cols);
         std::exit(1);
     }
     const int gpr = (int) (cols >> 7);
@@ -479,7 +479,7 @@ void quantize_tokens(const float* x, int64_t rows, int64_t cols, int64_t ld, voi
 void quantize_f16(const uint16_t* x, int64_t rows, int64_t cols, int64_t ld, void* act, void* stream) {
     if (rows <= 0) return;
     if (cols % 128 != 0) {
-        swaggifier::log::error("swaggifier", "prefill mxfp8: quantize_f16 cols %lld", (long long) cols);
+        hosohoso::log::error("hosohoso", "prefill mxfp8: quantize_f16 cols %lld", (long long) cols);
         std::exit(1);
     }
     const int gpr = (int) (cols >> 7);
@@ -495,7 +495,7 @@ void quantize_range(const float* x, int64_t cols, int64_t ld, void* act, int64_t
                     const int32_t* end, int64_t max_rows, void* stream) {
     if (max_rows <= 0) return;
     if (cols % 128 != 0) {
-        swaggifier::log::error("swaggifier", "prefill mxfp8: quantize_range cols %lld", (long long) cols);
+        hosohoso::log::error("hosohoso", "prefill mxfp8: quantize_range cols %lld", (long long) cols);
         std::exit(1);
     }
     const int gpr = (int) (cols >> 7);
@@ -516,7 +516,7 @@ __global__ void write_table_kernel(const BlobTable t, unsigned long long* __rest
 void write_table(const BlobTable& t, unsigned long long* dst, void* stream) {
     if (t.n <= 0) return;
     if (t.n > kTableMax) {
-        swaggifier::log::error("swaggifier", "prefill mxfp8: write_table n=%d", t.n);
+        hosohoso::log::error("hosohoso", "prefill mxfp8: write_table n=%d", t.n);
         std::exit(1);
     }
     write_table_kernel<<<1, kTableMax, 0, (cudaStream_t) stream>>>(t, dst);
@@ -526,7 +526,7 @@ void write_table(const BlobTable& t, unsigned long long* dst, void* stream) {
 void run(const Product& p, void* stream) {
     if (p.blocks <= 0 || p.n <= 0) return;
     if (p.w_rows % kBR != 0 || p.w_cols % kBK != 0 || p.n > 1024) {
-        swaggifier::log::error("swaggifier", "prefill mxfp8: bad shape [%lld x %lld] n=%d",
+        hosohoso::log::error("hosohoso", "prefill mxfp8: bad shape [%lld x %lld] n=%d",
                            (long long) p.w_rows, (long long) p.w_cols, p.n);
         std::exit(1);
     }
@@ -536,7 +536,7 @@ void run(const Product& p, void* stream) {
     if (!raised[dev].load(std::memory_order_acquire)) {
         auto opt = [](auto fn) {
             if (cudaFuncSetAttribute(fn, cudaFuncAttributeMaxDynamicSharedMemorySize, kSmemBytes) != cudaSuccess) {
-                swaggifier::log::error("swaggifier", "prefill mxfp8: shared-memory opt-in failed");
+                hosohoso::log::error("hosohoso", "prefill mxfp8: shared-memory opt-in failed");
                 std::exit(1);
             }
         };
@@ -579,30 +579,30 @@ void run(const Product& p, void* stream) {
 
 size_t act_bytes(int64_t rows, int64_t cols) { return scale_off(rows, cols) + (size_t) rows * (size_t) (cols >> 5); }
 void plan_blocks(const int32_t*, int, int32_t*, void*) {
-    swaggifier::log::error("swaggifier", "prefill mxfp8 requires sm_120+ block-scaled MMA");
+    hosohoso::log::error("hosohoso", "prefill mxfp8 requires sm_120+ block-scaled MMA");
     std::exit(1);
 }
 void quantize_tokens(const float*, int64_t, int64_t, int64_t, void*, void*) {
-    swaggifier::log::error("swaggifier", "prefill mxfp8 requires sm_120+ block-scaled MMA");
+    hosohoso::log::error("hosohoso", "prefill mxfp8 requires sm_120+ block-scaled MMA");
     std::exit(1);
 }
 void quantize_f16(const uint16_t*, int64_t, int64_t, int64_t, void*, void*) {
-    swaggifier::log::error("swaggifier", "prefill mxfp8 requires sm_120+ block-scaled MMA");
+    hosohoso::log::error("hosohoso", "prefill mxfp8 requires sm_120+ block-scaled MMA");
     std::exit(1);
 }
 void quantize_range(const float*, int64_t, int64_t, void*, int64_t, const int32_t*, const int32_t*, int64_t, void*) {
-    swaggifier::log::error("swaggifier", "prefill mxfp8 requires sm_120+ block-scaled MMA");
+    hosohoso::log::error("hosohoso", "prefill mxfp8 requires sm_120+ block-scaled MMA");
     std::exit(1);
 }
 void write_table(const BlobTable&, unsigned long long*, void*) {
-    swaggifier::log::error("swaggifier", "prefill mxfp8 requires sm_120+ block-scaled MMA");
+    hosohoso::log::error("hosohoso", "prefill mxfp8 requires sm_120+ block-scaled MMA");
     std::exit(1);
 }
 void run(const Product& p, void* stream) {
     (void) p; (void) stream;
-    swaggifier::log::error("swaggifier", "prefill mxfp8 requires sm_120+ block-scaled MMA");
+    hosohoso::log::error("hosohoso", "prefill mxfp8 requires sm_120+ block-scaled MMA");
     std::exit(1);
 }
-#endif  // SWAGGIFIER_CUDA_CC >= 89
+#endif  // HOSOHOSO_CUDA_CC >= 89
 
-}  // namespace swaggifier::prefill::mxfp8
+}  // namespace hosohoso::prefill::mxfp8

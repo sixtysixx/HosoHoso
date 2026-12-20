@@ -84,7 +84,7 @@ tensors = dict(tokens=np.concatenate(tokens), roles=np.concatenate(roles), conv_
 sha = hashlib.sha256()
 for fn in sorted(os.listdir(MODEL_DIR)):
     if fn.endswith(".safetensors.index.json"): sha.update(open(os.path.join(MODEL_DIR, fn), "rb").read())
-meta = dict(format="swaggifier-quality-v2-reference", vllm_version=vllm.__version__, model=args.model_name or os.path.basename(os.path.normpath(MODEL_DIR)) + " (BF16)",
+meta = dict(format="hosohoso-quality-v2-reference", vllm_version=vllm.__version__, model=args.model_name or os.path.basename(os.path.normpath(MODEL_DIR)) + " (BF16)",
             model_dir=MODEL_DIR, model_index_sha256=args.model_sha or sha.hexdigest(),
             settings=json.dumps(dict(dtype="bfloat16", cpu_offload_gb=args.offload_gb, max_model_len=args.max_model_len, prompt_logprobs=CAP, cum_stop=CUM_STOP, cap=CAP,
                                      max_num_batched_tokens=4096, thinking="off", generation="greedy temperature 0",

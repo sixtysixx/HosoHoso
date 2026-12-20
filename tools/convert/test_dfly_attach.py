@@ -38,7 +38,7 @@ class DflyAttachTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.t = Path(self.tmp.name)
-        self.pack = self.t / "p.swaggifier"
+        self.pack = self.t / "p.hosohoso"
         w = ModelWriter(str(self.pack))
         w.add_bytes("dense", b"d" * 100)
         w.add_bytes("meta", json.dumps({"arch": "hy4flash", "hf_config": CONFIG, "sources": []}).encode())

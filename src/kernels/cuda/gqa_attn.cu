@@ -1,8 +1,8 @@
-// src/kernels/cuda/gqa_attn.cu - see include/swaggifier/kernels/gqa_attn.hpp.
-#include "swaggifier/kernels/gqa_attn.hpp"
-#include "swaggifier/kernels/kv_cells.cuh"
-#include "swaggifier/kernels/kv_fp4.cuh"
-#include "swaggifier/kernels/pdl.hpp"
+// src/kernels/cuda/gqa_attn.cu - see include/hosohoso/kernels/gqa_attn.hpp.
+#include "hosohoso/kernels/gqa_attn.hpp"
+#include "hosohoso/kernels/kv_cells.cuh"
+#include "hosohoso/kernels/kv_fp4.cuh"
+#include "hosohoso/kernels/pdl.hpp"
 
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
@@ -13,9 +13,9 @@
 #include <cmath>
 #include <cstdlib>
 #include <type_traits>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 constexpr int GMAX = kGqaMaxGroup;    // query heads per KV head
@@ -27,7 +27,7 @@ constexpr float kNeg = -1e30f;
 
 void check(const char* what) {
     const cudaError_t e = cudaGetLastError();
-    if (e != cudaSuccess) { swaggifier::log::error("swaggifier", "%s: %s", what, cudaGetErrorString(e)); std::exit(1); }
+    if (e != cudaSuccess) { hosohoso::log::error("hosohoso", "%s: %s", what, cudaGetErrorString(e)); std::exit(1); }
 }
 
 __device__ __forceinline__ float warp_sum(float v) {
@@ -1004,7 +1004,7 @@ __global__ void __launch_bounds__(PNW * 32) prompt_f16_kernel(const float* __res
 
 // ---------------------------------------------------------------- prompt, int8 cache
 // Adapted from Infernix (Ian Ranson and contributors), Apache-2.0: see THIRD_PARTY_LICENSES.  The structure follows
-// Infernix's fast int8 prompt kernel (src/ops/softmax_attention/dense/causal_cache/int8/fast_tiled_mma.cuh); Swaggifier's
+// Infernix's fast int8 prompt kernel (src/ops/softmax_attention/dense/causal_cache/int8/fast_tiled_mma.cuh); HosoHoso's
 // cache is unrotated and unpaged, so the queries are rounded to int8 per 64 dims directly and a key tile is gathered
 // cell by cell.
 //
@@ -1523,7 +1523,7 @@ int opt_in_device() {
     int dev = 0;
     cudaGetDevice(&dev);
     if (dev < 0 || dev >= 64) {
-        swaggifier::log::error("swaggifier", "gqa_prompt_attn: device %d out of range", dev);
+        hosohoso::log::error("hosohoso", "gqa_prompt_attn: device %d out of range", dev);
         std::exit(1);
     }
     return dev;
@@ -1537,7 +1537,7 @@ void launch_prompt_i8(const IO* q, int n_head, int n_kv, int pos0, int T, IO* ou
     if (!raised[dev].load(std::memory_order_acquire)) {
         if (cudaFuncSetAttribute(prompt_i8_kernel<W, Split, IO>, cudaFuncAttributeMaxDynamicSharedMemorySize, i8_smem<W>()) !=
             cudaSuccess) {
-            swaggifier::log::error("swaggifier", "gqa_prompt_attn: shared-memory opt-in failed");
+            hosohoso::log::error("hosohoso", "gqa_prompt_attn: shared-memory opt-in failed");
             std::exit(1);
         }
         raised[dev].store(true, std::memory_order_release);
@@ -1559,7 +1559,7 @@ void launch_prompt_k8v5(const IO* q, KvInt8 q8, int n_head, int n_kv, int64_t po
     if (!raised[dev].load(std::memory_order_acquire)) {
         if (cudaFuncSetAttribute(prompt_k8v5_kernel<IO>, cudaFuncAttributeMaxDynamicSharedMemorySize,
                                  (int) sizeof(PromptSmem16)) != cudaSuccess) {
-            swaggifier::log::error("swaggifier", "gqa_prompt_attn: shared-memory opt-in failed");
+            hosohoso::log::error("hosohoso", "gqa_prompt_attn: shared-memory opt-in failed");
             std::exit(1);
         }
         raised[dev].store(true, std::memory_order_release);
@@ -1707,7 +1707,7 @@ void gqa_decode_attn(const float* q, const uint16_t* k_cache, const uint16_t* v_
                      const int32_t* pos_dev, KvInt8 q8, const float* gate_q, uint16_t* gated16, KvFar far_kv,
                      const uint32_t* tree_mask) {
     if (T < 1 || T > kGqaMaxWindow || n_kv < 1 || n_head % n_kv || n_head / n_kv > GMAX || pos0 + T > max_cells) {
-        swaggifier::log::error("swaggifier", "gqa_decode_attn: invalid arguments");
+        hosohoso::log::error("hosohoso", "gqa_decode_attn: invalid arguments");
         std::exit(1);
     }
     Range r;
@@ -1723,7 +1723,7 @@ void gqa_decode_attn(const float* q, const uint16_t* k_cache, const uint16_t* v_
 void gqa_decode_attn_segs(const float* q, int n_head, int n_kv, const GqaSeg* segs, int n_seg, float* scratch,
                           int64_t max_cells, float* out, void* stream, const float* gate_q, uint16_t* gated16) {
     if (n_seg < 1 || n_seg > kMaxSegs || n_kv < 1 || n_head % n_kv || n_head / n_kv > GMAX) {
-        swaggifier::log::error("swaggifier", "gqa_decode_attn_segs: invalid arguments");
+        hosohoso::log::error("hosohoso", "gqa_decode_attn_segs: invalid arguments");
         std::exit(1);
     }
     DecSegs d;
@@ -1731,7 +1731,7 @@ void gqa_decode_attn_segs(const float* q, int n_head, int n_kv, const GqaSeg* se
     for (int k = 0; k < n_seg; ++k) {
         const GqaSeg& g = segs[k];
         if (g.T < 1 || g.pos0 + g.T > max_cells || d.row0[k] + g.T > kGqaMaxWindow) {
-            swaggifier::log::error("swaggifier", "gqa_decode_attn_segs: invalid segment");
+            hosohoso::log::error("hosohoso", "gqa_decode_attn_segs: invalid segment");
             std::exit(1);
         }
         d.row0[k + 1] = d.row0[k] + g.T;
@@ -1768,7 +1768,7 @@ void gqa_decode_attn_segs_dev(const float* q, int n_head, int n_kv, int rows, in
                               float* out, void* stream, const float* gate_q, uint16_t* gated16, int ntl) {
     if (rows < 1 || rows > kGqaMaxWindow || total_tiles < 1 || !meta || !kv || kv_stride < 1 || n_kv < 1 ||
         n_head % n_kv || n_head / n_kv > GMAX || max_cells < 1 || (ntl != 1 && ntl != 2)) {
-        swaggifier::log::error("swaggifier", "gqa_decode_attn_segs_dev: invalid arguments");
+        hosohoso::log::error("hosohoso", "gqa_decode_attn_segs_dev: invalid arguments");
         std::exit(1);
     }
     const int n_chunks = (int) ((max_cells + CHUNK - 1) / CHUNK);
@@ -1783,7 +1783,7 @@ void gqa_decode_attn_segs_dev(const float* q, int n_head, int n_kv, int rows, in
                         : i8       ? ensure_decode_dyn_smem<256, true, false, DevDecSegs>(smem2)
                                    : ensure_decode_dyn_smem<256, false, false, DevDecSegs>(smem2);
         if (!ok) {
-            swaggifier::log::error("swaggifier", "gqa_decode_attn_segs_dev: NTL=2 dynamic shared-memory opt-in failed");
+            hosohoso::log::error("hosohoso", "gqa_decode_attn_segs_dev: NTL=2 dynamic shared-memory opt-in failed");
             std::exit(1);
         }
     }
@@ -1812,7 +1812,7 @@ void gqa_window_attn(const float* q, const uint16_t* k_cache, const uint16_t* v_
     if (T < 1 || T > kGqaMaxWindow || n_kv < 1 || n_head % n_kv || n_head / n_kv > GMAX || window <= 0 ||
         (head_dim != 128 && head_dim != 256) || pos0 < 0 || cap <= 0 || hi < pos0 + T || min_pos < 0 || min_pos > pos0 ||
         q8.fp4) {
-        swaggifier::log::error("swaggifier", "gqa_window_attn: invalid arguments");
+        hosohoso::log::error("hosohoso", "gqa_window_attn: invalid arguments");
         std::exit(1);
     }
     Range r;
@@ -1828,7 +1828,7 @@ void gqa_window_attn(const float* q, const uint16_t* k_cache, const uint16_t* v_
     const int used = (int) ((hi + CHUNK - 1) / CHUNK) - r.base;
     const int n_chunks = (int) ((scratch_cells + CHUNK - 1) / CHUNK) + 1;
     if (used > n_chunks) {
-        swaggifier::log::error("swaggifier", "gqa_window_attn: the window passes its scratch");
+        hosohoso::log::error("hosohoso", "gqa_window_attn: the window passes its scratch");
         std::exit(1);
     }
     if (head_dim == 128) launch_window<128>(q, k_cache, v_cache, n_head, n_kv, r, T, scratch, n_chunks, out, (cudaStream_t) stream, q8);
@@ -1839,7 +1839,7 @@ void gqa_window_attn_segs(const float* q, int n_head, int n_kv, int head_dim, co
                           float* scratch, int64_t scratch_cells, float* out, void* stream, bool wide, uint16_t* out16) {
     if (n_seg < 1 || n_seg > kMaxSegs || n_kv < 1 || n_head % n_kv || n_head / n_kv > GMAX ||
         (head_dim != 128 && head_dim != 256)) {
-        swaggifier::log::error("swaggifier", "gqa_window_attn_segs: invalid arguments");
+        hosohoso::log::error("hosohoso", "gqa_window_attn_segs: invalid arguments");
         std::exit(1);
     }
     const int n_chunks = (int) ((scratch_cells + CHUNK - 1) / CHUNK) + 1;
@@ -1849,7 +1849,7 @@ void gqa_window_attn_segs(const float* q, int n_head, int n_kv, int head_dim, co
         const GqaWindowSeg& g = segs[k];
         if (g.T < 1 || g.window <= 0 || g.pos0 < 0 || g.cap <= 0 || g.hi < g.pos0 + g.T || g.min_pos < 0 ||
             g.min_pos > g.pos0 || g.q8.fp4 || (g.q8.k != nullptr) != (segs[0].q8.k != nullptr)) {
-            swaggifier::log::error("swaggifier", "gqa_window_attn_segs: invalid segment");
+            hosohoso::log::error("hosohoso", "gqa_window_attn_segs: invalid segment");
             std::exit(1);
         }
         d.row0[k + 1] = d.row0[k] + g.T;
@@ -1870,7 +1870,7 @@ void gqa_window_attn_segs(const float* q, int n_head, int n_kv, int head_dim, co
         r.base = (int) (lo / CHUNK);
         const int used = g.pos_dev ? n_chunks : (int) ((g.hi + CHUNK - 1) / CHUNK) - r.base;
         if (used > n_chunks) {
-            swaggifier::log::error("swaggifier", "gqa_window_attn_segs: the window passes its scratch");
+            hosohoso::log::error("hosohoso", "gqa_window_attn_segs: the window passes its scratch");
             std::exit(1);
         }
     }
@@ -1899,7 +1899,7 @@ void gqa_prompt_attn_bf16(const uint16_t* q, int n_head, int n_kv, int64_t pos0,
                           KvInt8 q8, float* split_scratch, size_t split_floats, KvFar far_kv) {
     if (T <= 0) return;
     if (!q8.k || q8.fp4 || n_kv < 1 || n_head % n_kv || pos0 + T > INT32_MAX) {
-        swaggifier::log::error("swaggifier", "gqa_prompt_attn_bf16: an int8 cache and a supported head layout");
+        hosohoso::log::error("hosohoso", "gqa_prompt_attn_bf16: an int8 cache and a supported head layout");
         std::exit(1);
     }
     const cudaStream_t st = (cudaStream_t) stream;
@@ -1921,7 +1921,7 @@ void gqa_prompt_attn(const float* q, const uint16_t* k_cache, const uint16_t* v_
                      KvFar far_kv) {
     if (T <= 0) return;
     if (n_kv < 1 || n_head % n_kv || (!q8.k && PROWS % (n_head / n_kv)) || pos0 + T > INT32_MAX || q8.fp4) {
-        swaggifier::log::error("swaggifier", "gqa_prompt_attn: unsupported head layout or cell count (an NVFP4 cache: kv4_to_int8 first)");
+        hosohoso::log::error("hosohoso", "gqa_prompt_attn: unsupported head layout or cell count (an NVFP4 cache: kv4_to_int8 first)");
         std::exit(1);
     }
     const cudaStream_t st = (cudaStream_t) stream;
@@ -1938,7 +1938,7 @@ void gqa_prompt_attn(const float* q, const uint16_t* k_cache, const uint16_t* v_
         if (!raised[dev].load(std::memory_order_acquire)) {
             if (cudaFuncSetAttribute(prompt_f16_kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sizeof(PromptSmem16)) !=
                 cudaSuccess) {
-                swaggifier::log::error("swaggifier", "gqa_prompt_attn: shared-memory opt-in failed");
+                hosohoso::log::error("hosohoso", "gqa_prompt_attn: shared-memory opt-in failed");
                 std::exit(1);
             }
             raised[dev].store(true, std::memory_order_release);
@@ -1958,4 +1958,4 @@ void kv8_rotate_rows(uint16_t* x, int64_t rows, void* stream) {
     rotate_rows(reinterpret_cast<__nv_bfloat16*>(x), rows, (cudaStream_t) stream);
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

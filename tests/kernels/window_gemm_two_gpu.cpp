@@ -2,8 +2,8 @@
 // call a decode window of Qwen3.8-27B layers makes (NVFP4 planes: the GDN and attention groups, their AddBf16 outputs, the
 // SwiGLU pair with its bf16 rows, the down product), at T = 1..16, gives the main card's bits.  The same calls planned by
 // the second card's own SM count are reported (they may round differently).  Exit 77 without two GPUs.
-#include "swaggifier/kernels/nvfp4_planes.hpp"
-#include "swaggifier/kernels/window_gemm.hpp"
+#include "hosohoso/kernels/nvfp4_planes.hpp"
+#include "hosohoso/kernels/window_gemm.hpp"
 
 #include <cuda_runtime.h>
 
@@ -14,8 +14,8 @@
 #include <random>
 #include <vector>
 
-namespace wg = swaggifier::kernels::wgemm;
-namespace np = swaggifier::kernels::nvfp4p;
+namespace wg = hosohoso::kernels::wgemm;
+namespace np = hosohoso::kernels::nvfp4p;
 
 namespace {
 

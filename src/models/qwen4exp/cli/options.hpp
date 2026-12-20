@@ -1,19 +1,19 @@
 #pragma once
 
-#include "swaggifier/models/qwen4exp/shared_names.hpp"
+#include "hosohoso/models/qwen4exp/shared_names.hpp"
 #include <optional>
 #include <string>
 #include <vector>
 
-namespace swaggifier::core { struct Json; }
-namespace swaggifier::models::qwen4exp { struct Options; }
-namespace swaggifier::kernels { struct RopeScaling; struct SamplerParams; }
+namespace hosohoso::core { struct Json; }
+namespace hosohoso::models::qwen4exp { struct Options; }
+namespace hosohoso::kernels { struct RopeScaling; struct SamplerParams; }
 
-namespace swaggifier::models::qwen4exp::cli {
+namespace hosohoso::models::qwen4exp::cli {
 
 // The name of the engine's expert profile for a model (data/profiles/<key>.prof): "<architecture>-<block_count>x
 // <expert_count>" from meta.gguf_kv; empty when the metadata does not say.
-std::string profile_key(const swaggifier::core::Json& meta);
+std::string profile_key(const hosohoso::core::Json& meta);
 
 // The file names under data/profiles the engine ships for the pack `key` names; empty for any other pack.
 std::vector<std::string> shipped_profiles(const std::string& key);
@@ -31,6 +31,6 @@ bool normalize_speculation_options(Options& o);
 
 // Check CLI ranges and conflicts before allocating weights; seed the RoPE type for model resolution.
 std::optional<int> validate_generation_options(const Options& o, bool multi_gpu);
-swaggifier::kernels::SamplerParams sampling_options(const Options& o);
+hosohoso::kernels::SamplerParams sampling_options(const Options& o);
 
-}  // namespace swaggifier::models::qwen4exp::cli
+}  // namespace hosohoso::models::qwen4exp::cli

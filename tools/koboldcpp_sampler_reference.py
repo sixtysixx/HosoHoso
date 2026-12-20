@@ -1,6 +1,6 @@
 """Numeric parity of the sampler chain against koboldcpp's sampling, distribution against distribution.
 
-`swaggifier::kernels` gained tfs, typical, top_a, xtc, the dynamic temperature and smoothing with koboldcpp's semantics
+`hosohoso::kernels` gained tfs, typical, top_a, xtc, the dynamic temperature and smoothing with koboldcpp's semantics
 (`kcpp_src/gpttype_adapter.cpp`: `sample_top_a`, `sample_tail_free`, `sampler_typical`, `sample_xtc`,
 `sample_entropy`, `sample_temperature`, applied in `SampleLogits`'s order). This runs the same chain, written here
 from those functions' definitions, on fixed logit rows and requires the engine's final distribution

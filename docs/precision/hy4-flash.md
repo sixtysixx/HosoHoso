@@ -47,7 +47,7 @@ A decode row's arithmetic does not depend on how many rows share its window.
 
 ## Attention caches
 
-- **`--kv fp16` (default):** the rows as fp16, as Swaggifier's other models keep theirs and as llama.cpp's BF16 reference run kept
+- **`--kv fp16` (default):** the rows as fp16, as HosoHoso's other models keep theirs and as llama.cpp's BF16 reference run kept
   its cache. The values fit fp16 with room: the latent is at most sqrt(512) x 0.652 = 14.8 and the rope values at most 89 over
   all 42 layers' weights, and fp16 has 3 more mantissa bits than BF16.
 - **`--kv fp8`:** vLLM's `fp8_ds_mla` row of 656 bytes for the sparse layers. Bytes 0 to 511 are E4M3 codes of the 512 latent
@@ -156,7 +156,7 @@ alone moves more: the same 50 chunks with the BF16 head score 0.21549 at 133 cop
 What the flags do: [quality](quality.md#lossy-routing-flags). Here k is 16, so `--route-tail-skip` takes R 1 to 15 (bare 15), and
 `--route-prior` adds LAMBDA to the sigmoid score plus its bias, which the top 16 is taken from (bare 0.01).
 
-Two cards (400 W + 180 W), the default placement, the BF16 head. Speed: `swaggifier-bench -t conv,struct,prose
+Two cards (400 W + 180 W), the default placement, the BF16 head. Speed: `hosohoso-bench -t conv,struct,prose
 --seed 1`, one cold run each (off twice, before and after the rest); ms a window is the step time. CPU and bus picks: the run's `TIER final` line. Quality: the gate at 50
 chunks against the bf16-epsilon BF16 base (12,750 rows).
 

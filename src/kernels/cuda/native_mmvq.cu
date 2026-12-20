@@ -23,14 +23,14 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/kernels/bf16_bits.hpp"
-#include "swaggifier/kernels/bf16_gemv.hpp"
-#include "swaggifier/kernels/dp4a.hpp"
-#include "swaggifier/kernels/packed_byte.hpp"
-#include "swaggifier/kernels/q8_1_finite.hpp"
-#include "swaggifier/kernels/iq_kernels.hpp"
-#include "swaggifier/kernels/pdl.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/kernels/bf16_bits.hpp"
+#include "hosohoso/kernels/bf16_gemv.hpp"
+#include "hosohoso/kernels/dp4a.hpp"
+#include "hosohoso/kernels/packed_byte.hpp"
+#include "hosohoso/kernels/q8_1_finite.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"
+#include "hosohoso/kernels/pdl.hpp"
 #include "native_mmvq_wide.hpp"
 
 #include <cuda_fp16.h>
@@ -44,7 +44,7 @@
 #include <type_traits>
 #include <string>
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 constexpr int QK = 256;
@@ -3173,4 +3173,4 @@ void native_mmvq(int ggml_type, const void* weights, const void* x_q8_1, float* 
 }
 
 
-} // namespace swaggifier::kernels
+} // namespace hosohoso::kernels

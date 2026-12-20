@@ -1,5 +1,5 @@
-// src/vision/video.cpp - see swaggifier/vision/video.hpp.
-#include "swaggifier/vision/video.hpp"
+// src/vision/video.cpp - see hosohoso/vision/video.hpp.
+#include "hosohoso/vision/video.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -14,9 +14,9 @@
 #include <mutex>
 #include <thread>
 
-#include "swaggifier/vision/ffmpeg_api.hpp"
+#include "hosohoso/vision/ffmpeg_api.hpp"
 
-namespace swaggifier::vision {
+namespace hosohoso::vision {
 
 namespace {
 // What NVDEC takes for frames of `px` pixels: its surfaces (the reference frames and the output pool, about 40 frames
@@ -622,4 +622,4 @@ bool read_video_once(const std::string& path, const VideoOptions& o, Video& out,
 
 }  // namespace
 
-}  // namespace swaggifier::vision
+}  // namespace hosohoso::vision

@@ -1,19 +1,19 @@
-# swaggifier-probe
+# hosohoso-probe
 
-`bin/swaggifier-probe` starts the engine (as `swaggifier-bench` does), measures the machine's rates and the cold speed on three fixtures, and
+`bin/hosohoso-probe` starts the engine (as `hosohoso-bench` does), measures the machine's rates and the cold speed on three fixtures, and
 prints suggested values. It is manual: it changes and saves nothing.
 
 ```
-swaggifier-probe --model PACK.swaggifier -- ENGINE FLAGS...
+hosohoso-probe --model PACK.hosohoso -- ENGINE FLAGS...
 ```
 
 | Option                                         | Meaning                                                                                                                           |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `--model FILE`                                 | the model file                                                                                                                    |
-| `--engine BIN`, `--fixtures DIR`, `--logs DIR` | as for `swaggifier-bench`                                                                                                             |
+| `--engine BIN`, `--fixtures DIR`, `--logs DIR` | as for `hosohoso-bench`                                                                                                             |
 | `--gpu A,B` or `all`                           | the cards, as for the server; default GPU 0                                                                                       |
 | `--gpu-mode MODE`, `--gpu-share A,B`           | what two or more cards do together (`peer`, `split`) and their shares, as for the server ([GPUs](configuration/gpus.md))          |
-| `-- ARGS`                                      | engine flags, as for `swaggifier-bench`; the report prints the flags it used. `--expert-profile-save FILE` is compared, never written |
+| `-- ARGS`                                      | engine flags, as for `hosohoso-bench`; the report prints the flags it used. `--expert-profile-save FILE` is compared, never written |
 
 ## What it does
 

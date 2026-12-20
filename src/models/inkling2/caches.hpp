@@ -3,12 +3,12 @@
 // convolutions' inputs.
 #pragma once
 
-#include "swaggifier/models/inkling2/kernels.hpp"
+#include "hosohoso/models/inkling2/kernels.hpp"
 
 #include <algorithm>
 #include <cstdint>
 
-namespace swaggifier::models::inkling2 {
+namespace hosohoso::models::inkling2 {
 
 /// The cells of a visit's cache for `context` positions: a sliding-window visit's ring holds its window (the whole context
 /// when that is shorter) and a window's rows past it, a full visit a cell per position.
@@ -27,4 +27,4 @@ struct VisitCache {
     float* m_ring = nullptr;             ///< the experts' sum's [kConvRing][n_embd]
 };
 
-}  // namespace swaggifier::models::inkling2
+}  // namespace hosohoso::models::inkling2

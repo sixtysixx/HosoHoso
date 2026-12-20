@@ -1,6 +1,6 @@
 # Qwen3.8-27B
 
-A dense model. Runs with the same command as any model: `swaggifier serve PACK`. What it supports next to the others: [models](index.md). Rounding and quality: [precision](../precision/qwen38-27b.md).
+A dense model. Runs with the same command as any model: `bin/hosohoso serve PACK`. What it supports next to the others: [models](index.md). Rounding and quality: [precision](../precision/qwen38-27b.md).
 
 ## Pack
 
@@ -16,14 +16,14 @@ DFlash 2 block drafter ([z-lab/Qwen3.8-27B-DFlash2](https://huggingface.co/z-lab
 - The BF16 token embedding stays in page-locked RAM (2.4 GiB); everything else sits on the main card (16.0 GiB with
   the block drafter, 14.0 GiB without a drafter).
 
-Download it from [Hugging Face](https://huggingface.co/jesdga/Qwen3.8-27B-Basalt) (`hf download jesdga/Qwen3.8-27B-Swaggifier Qwen3.8-27B-QUASAR-NVFP4.swaggifier --local-dir models`),
+Download it from [Hugging Face](https://huggingface.co/jesdga/Qwen3.8-27B-Basalt) (`hf download jesdga/Qwen3.8-27B-HosoHoso Qwen3.8-27B-QUASAR-NVFP4.hosohoso --local-dir models`),
 or build the same file yourself: [model file](../model-file/qwen38-27b.md). NVIDIA's NVFP4 checkpoint converts with the
 same command; how each compares against BF16: [precision](../precision/qwen38-27b.md#quality-against-bf16).
 
 ## Architecture
 
 The `qwen35` architecture (Qwen3.5, 3.6 and 3.8 dense): 64 layers, 3 gated delta-net layers to 1 gated attention layer, a dense
-SwiGLU FFN in each, interleaved M-RoPE for pictures. It runs on Swaggifier's shared dense stack (`src/dense`), which reads every
+SwiGLU FFN in each, interleaved M-RoPE for pictures. It runs on HosoHoso's shared dense stack (`src/dense`), which reads every
 width from the pack; the GDN and attention kernels are shared with Flash-Next.
 
 ## Memory
@@ -190,7 +190,7 @@ for Flash-Next ([video](../running.md#video)); frames decode on the CPU.
 
 ## Speed
 
-`swaggifier-bench` on an RTX 5090 at 400 W, `--kv fp16` unless stated, the pack with the block drafter, cold first runs (one card except the last three rows):
+`hosohoso-bench` on an RTX 5090 at 400 W, `--kv fp16` unless stated, the pack with the block drafter, cold first runs (one card except the last three rows):
 
 |                                                                                                                                                                                | Result                                                                                                                     |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |

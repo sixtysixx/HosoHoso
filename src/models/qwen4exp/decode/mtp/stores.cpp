@@ -1,25 +1,25 @@
-#include "swaggifier/core/device_copy.hpp"
+#include "hosohoso/core/device_copy.hpp"
 #include "common.hpp"
 
 #include <cstring>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 
 using namespace mtp_detail;
 
 int MtpDrafter::kv_layout(KvArr* out) const {
-    const swaggifier::kernels::QsaShapes s = shapes_of(*g_);
+    const hosohoso::kernels::QsaShapes s = shapes_of(*g_);
     const uint64_t rows = (uint64_t) s.n_head_kv * (uint64_t) s.page_size;
     const uint64_t hd = (uint64_t) s.head_dim;
     if (st_.kv_hybrid) return 0;
     if (st_.kv_q4) {
-        const uint64_t q4 = rows * swaggifier::kernels::kv_q4_bytes_per_head((int) s.head_dim);
+        const uint64_t q4 = rows * hosohoso::kernels::kv_q4_bytes_per_head((int) s.head_dim);
         out[0] = {st_.k_q4, q4};
         out[1] = {st_.v_q4, q4};
         return 2;
     }
     if (st_.kv_int8) {
-        const uint64_t sc = rows * (hd / swaggifier::kernels::KV_Q8_GROUP) * 2;
+        const uint64_t sc = rows * (hd / hosohoso::kernels::KV_Q8_GROUP) * 2;
         out[0] = {st_.k_q, rows * hd};
         out[1] = {st_.v_q, rows * hd};
         out[2] = {st_.k_scale, sc};
@@ -175,7 +175,7 @@ bool MtpDrafter::save_store(int id, int64_t cells, ConversationKv& out, std::str
                         // bytes [at - off, at - off + m) of the run's pages, which sit `store_ps_` apart in the store
                         for (size_t done = 0; done < m;) {
                             const size_t rel = at - off + done, pg = rel / pb, in = rel % pb, w = std::min<size_t>(pb - in, m - done);
-                            if (swaggifier::core::device_copy(q + done, store_at((int) id, i, p % ring + (int64_t) pg) + in, w,
+                            if (hosohoso::core::device_copy(q + done, store_at((int) id, i, p % ring + (int64_t) pg) + in, w,
                                                           cudaMemcpyDeviceToHost) != cudaSuccess) return false;
                             done += w;
                         }
@@ -237,10 +237,10 @@ bool MtpDrafter::store_source(int id, int64_t cells, ConversationKvSource& out, 
 bool MtpDrafter::ring_to_host(std::string& err) {
     if (st_.kv_mode != 2 || n_stores_ == 0) return true;
     const OnDevice on_device(device_);
-    const swaggifier::kernels::QsaShapes s = shapes_of(*g_);
+    const hosohoso::kernels::QsaShapes s = shapes_of(*g_);
     const size_t c = (size_t) cur_;
     const int64_t n1 = std::min<int64_t>(store_pages_[c], (store_hi_[c] + s.page_size - 1) / s.page_size);
-    swaggifier::kernels::kv_ring_save(qsa_attn_pools(st_), st_.host, qsa_kv_format(st_),
+    hosohoso::kernels::kv_ring_save(qsa_attn_pools(st_), st_.host, qsa_kv_format(st_),
                                   std::max<int64_t>(0, n1 - store_ring_[c]), n1, st_.n_slots, s, cs_);
     if (cudaStreamSynchronize(cs_) != cudaSuccess) { err = "mtp: saving the draft ring failed"; return false; }
     return true;
@@ -248,7 +248,7 @@ bool MtpDrafter::ring_to_host(std::string& err) {
 
 QsaState& MtpDrafter::kv_state_rw() {
     std::string e;
-    if (!use_main(e)) swaggifier::log::error("swaggifier mtp", "%s", e.c_str());
+    if (!use_main(e)) hosohoso::log::error("hosohoso mtp", "%s", e.c_str());
     return st_;
 }
 

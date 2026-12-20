@@ -2,7 +2,7 @@
 #include "prompt_parts.hpp"
 #include "request.hpp"
 
-namespace swaggifier::program::serve {
+namespace hosohoso::program::serve {
 
 Flow Request::read_prompt() {
     yielded_at = -1;   // BYIELD: the read stopped here and its slot holds it
@@ -108,4 +108,4 @@ Flow Request::read_prompt() {
     return Flow::proceed;
 }
 
-}  // namespace swaggifier::program::serve
+}  // namespace hosohoso::program::serve

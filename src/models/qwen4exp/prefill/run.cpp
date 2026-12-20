@@ -1,16 +1,16 @@
 #include "run.hpp"
-#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
-#include "swaggifier/models/qwen4exp/prefill/kernels.hpp"
-#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
-#include "swaggifier/core/progress.hpp"
-#include "swaggifier/models/qwen4exp/decode/layout.hpp"
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/core/diag.hpp"
-#include "swaggifier/models/qwen4exp/kernels/loop_adapter.hpp"
+#include "hosohoso/models/qwen4exp/prefill/prefill.hpp"
+#include "hosohoso/models/qwen4exp/prefill/kernels.hpp"
+#include "hosohoso/models/qwen4exp/decode/mtp.hpp"
+#include "hosohoso/core/progress.hpp"
+#include "hosohoso/models/qwen4exp/decode/layout.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/core/diag.hpp"
+#include "hosohoso/models/qwen4exp/kernels/loop_adapter.hpp"
 #include <algorithm>
 #include <string>
 
-namespace swaggifier::prefill {
+namespace hosohoso::prefill {
 using namespace detail;
 
 bool Prefill::run_impl(const int64_t* tokens, int64_t n, int64_t pos0, std::string& err) {
@@ -36,12 +36,12 @@ bool Prefill::Run::execute() {
     // cuBLAS's PLE products load a kernel on their first launch at a new row count: the sub-batch sizes this prompt reaches
     // that the start did not warm (a chunk's short last sub-batch) are warmed on a thread beside the first chunk
     if (ple_batch) {
-        const int64_t hd = swaggifier::kernels::ple_hc_dim();
+        const int64_t hd = hosohoso::kernels::ple_hc_dim();
         const int64_t sb_max = (int64_t) (m.region_bytes / ((uint64_t) (3 * hd + N + 4) * 4 + (uint64_t) N * 2 + 4096));
         for (int64_t c0 = 0; c0 < n; c0 += chunk_len(c0)) {
             const int64_t cl = chunk_len(c0), sb = std::min(cl, sb_max);
             for (const int64_t rows : {sb, cl % sb})
-                if (rows > 0 && rows != 4096 && rows != 16384 && rows != 32768) swaggifier::prefill::Gemm::warm_ple_products(rows);
+                if (rows > 0 && rows != 4096 && rows != 16384 && rows != 32768) hosohoso::prefill::Gemm::warm_ple_products(rows);
         }
     }
     for (int64_t c0 = 0; c0 < n; c0 += chunk_len(c0)) {
@@ -69,8 +69,8 @@ bool Prefill::Run::finish() {
         err = std::string("prefill: expert copy stream: ") + cudaGetErrorString(cst);
         return false;
     }
-    static const bool tp_check = swaggifier::core::exp_flag("qsa_two_pass_check", 0) != 0 &&
-                                 swaggifier::core::exp_flag("qsa_select_3x", 0) == 0;
+    static const bool tp_check = hosohoso::core::exp_flag("qsa_two_pass_check", 0) != 0 &&
+                                 hosohoso::core::exp_flag("qsa_select_3x", 0) == 0;
     if (tp_check) log_two_pass_counts(m.cs);
     owner.stats_.ms_total += ms_since(t_start);
     return true;
@@ -82,7 +82,7 @@ bool Prefill::Run::Chunk::execute() {
     if (!inputs()) return false;
     if (!start_stream()) return false;
     m.ahead_layer[0] = m.ahead_layer[1] = m.guess_layer = -1;
-    const auto& la = swaggifier::kernels::loop_adapter();
+    const auto& la = hosohoso::kernels::loop_adapter();
     if (!la.loaded()) {
         for (int64_t l = LB; l < LE; ++l) {
             if (owner.should_stop && owner.should_stop()) { err = "cancelled"; return false; }
@@ -117,7 +117,7 @@ bool Prefill::Run::Chunk::execute() {
             }
             if (st.pass == la.num_passes() - 1 && la.loopcd_omega() != 0.0f) {
                 const float* m_ref = la.loopcd_ref_penult() ? m.loop_mprev : m.loop_m0;
-                swaggifier::kernels::loop_cd_hidden(m.R, m_ref, m.R, HC, N, T, la.loopcd_omega(), true,
+                hosohoso::kernels::loop_cd_hidden(m.R, m_ref, m.R, HC, N, T, la.loopcd_omega(), true,
                                                 la.loopcd_outlier_thresh(), EPS, m.cs);
             }
             if (st.pass + 1 < la.num_passes()) {
@@ -130,13 +130,13 @@ bool Prefill::Run::Chunk::execute() {
                 const int64_t rk = la.rank();
                 float* rms_a = m.loop_rms;
                 float* rms_s = m.loop_rms + (size_t) T * HC;
-                swaggifier::kernels::loop_entry_prep_bf16(m.loop_anchor, m.loop_mprev, la.d_entry_norm_a,
+                hosohoso::kernels::loop_entry_prep_bf16(m.loop_anchor, m.loop_mprev, la.d_entry_norm_a,
                                                       la.d_entry_norm_s, m.loop_cat16, rms_a, rms_s, HC, N, T, EPS,
                                                       m.cs);
                 m.gemm.bf16(m.loop_cat16, la.d_entry_a, m.loop_mid, T, rk, 2 * D);
-                swaggifier::kernels::loop_f32_to_bf16(m.loop_mid, m.loop_mid16, T * rk, m.cs);
+                hosohoso::kernels::loop_f32_to_bf16(m.loop_mid, m.loop_mid16, T * rk, m.cs);
                 m.gemm.bf16(m.loop_mid16, la.d_entry_b, m.loop_delta, T, D, rk);
-                swaggifier::kernels::loop_entry_finish(m.loop_anchor, m.loop_mprev, la.d_entry_norm_s, rms_a, rms_s,
+                hosohoso::kernels::loop_entry_finish(m.loop_anchor, m.loop_mprev, la.d_entry_norm_s, rms_a, rms_s,
                                                    m.loop_delta, la.d_entry_gs_tanh[(size_t) next_pass],
                                                    la.d_entry_gm_eff[(size_t) next_pass], m.R, HC, N, T,
                                                    la.delta_rms_match(), EPS, m.cs);
@@ -148,4 +148,4 @@ bool Prefill::Run::Chunk::execute() {
     return true;
 }
 
-}  // namespace swaggifier::prefill
+}  // namespace hosohoso::prefill

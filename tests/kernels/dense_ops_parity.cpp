@@ -1,13 +1,13 @@
-// tests/kernels/dense_ops_parity.cpp - the dense stack's element-wise kernels (swaggifier/kernels/dense_ops.hpp) and the block
+// tests/kernels/dense_ops_parity.cpp - the dense stack's element-wise kernels (hosohoso/kernels/dense_ops.hpp) and the block
 // drafters' windowed attention (gqa_window_attn) against CPU references in double precision, at the Qwen3.8-27B widths
 // (5120 hidden, 17408 FFN) and its DFlash 2 drafter's (32 x 128 query heads, 8 KV heads, a 2048-cell window, groups of
 // 16 channels, 16 candidates of rank 256), and Inkling 2's DSpark window (24 x 128 query heads, 8 KV heads, a block's
 // shared 1,024-position window).  Prints max abs / rel error per kernel.  Exit 77 without a GPU.
-#include "swaggifier/kernels/dense_ops.hpp"
-#include "swaggifier/kernels/f16_bits.hpp"
-#include "swaggifier/kernels/gdn_prompt.hpp"
-#include "swaggifier/kernels/gqa_attn.hpp"
-#include "swaggifier/kernels/logprobs.hpp"
+#include "hosohoso/kernels/dense_ops.hpp"
+#include "hosohoso/kernels/f16_bits.hpp"
+#include "hosohoso/kernels/gdn_prompt.hpp"
+#include "hosohoso/kernels/gqa_attn.hpp"
+#include "hosohoso/kernels/logprobs.hpp"
 
 #include <cuda_runtime.h>
 
@@ -77,7 +77,7 @@ int main() {
         for (auto& v : w) v += 1.0f;
         float *dx = up(x), *dw = up(w), *dy = nullptr;
         cudaMalloc(&dy, (size_t) T * 2 * H * 4);
-        swaggifier::kernels::rms_norm_rows(dx, dw, dy, T, H, 1e-6f, S, 2 * H);
+        hosohoso::kernels::rms_norm_rows(dx, dw, dy, T, H, 1e-6f, S, 2 * H);
         auto y = down(dy, (size_t) T * 2 * H);
         std::vector<float> got;
         std::vector<double> want;
@@ -97,7 +97,7 @@ int main() {
         std::vector<float> sg = {0.37f}, su = {1.9f};
         float *dg = up(g), *du = up(u), *dsg = up(sg), *dsu = up(su), *dh = nullptr;
         cudaMalloc(&dh, (size_t) T * FF * 4);
-        swaggifier::kernels::swiglu_scaled(dg, du, dsg, dsu, dh, T, FF, FF, S);
+        hosohoso::kernels::swiglu_scaled(dg, du, dsg, dsu, dh, T, FF, FF, S);
         auto h = down(dh, (size_t) T * FF);
         std::vector<double> want(h.size());
         for (size_t i = 0; i < h.size(); ++i) {
@@ -124,7 +124,7 @@ int main() {
         }
         float *dg = up(g), *du = up(u), *dh = nullptr;
         cudaMalloc(&dh, (size_t) T * FF * 4);
-        swaggifier::kernels::swiglu_clamped(dg, du, limit, dh, T, FF, FF, S);
+        hosohoso::kernels::swiglu_clamped(dg, du, limit, dh, T, FF, FF, S);
         auto h = down(dh, (size_t) T * FF);
         std::vector<double> want(h.size());
         for (size_t i = 0; i < h.size(); ++i) {
@@ -145,7 +145,7 @@ int main() {
         float* dgs = up(gs);
         float* dus = up(us);
         cudaMemset(dh, 0, (size_t) T * FF * 4);
-        swaggifier::kernels::swiglu_clamped(dgs, dus, limit, dh, T, W, FF, S);
+        hosohoso::kernels::swiglu_clamped(dgs, dus, limit, dh, T, W, FF, S);
         auto hs = down(dh, (size_t) T * FF);
         std::vector<float> got;
         std::vector<double> want_s;
@@ -168,7 +168,7 @@ int main() {
         uint16_t* dw = up(w);
         float* dy = nullptr;
         cudaMalloc(&dy, (size_t) T * N * 4);
-        swaggifier::kernels::bf16_rows_dot(dx, dw, dy, T, N, H, S);
+        hosohoso::kernels::bf16_rows_dot(dx, dw, dy, T, N, H, S);
         auto y = down(dy, (size_t) T * N);
         std::vector<double> want(y.size());
         for (int t = 0; t < T; ++t)
@@ -196,9 +196,9 @@ int main() {
             cudaMalloc(&dg0, (size_t) Tc * HV * 4);
             cudaMalloc(&db0, (size_t) Tc * HV * 4);
             cudaMalloc(&dab, (size_t) Tc * N * 4);
-            swaggifier::kernels::gdn_gating_proj(dx, dw, ddt, dsa, dg, db, Tc, HV, H, S);
-            swaggifier::kernels::bf16_rows_dot(dx, dw, dab, Tc, N, H, S);
-            swaggifier::kernels::gdn_gates(dab, ddt, dsa, dg0, db0, Tc, S);
+            hosohoso::kernels::gdn_gating_proj(dx, dw, ddt, dsa, dg, db, Tc, HV, H, S);
+            hosohoso::kernels::bf16_rows_dot(dx, dw, dab, Tc, N, H, S);
+            hosohoso::kernels::gdn_gates(dab, ddt, dsa, dg0, db0, Tc, S);
             auto g = down(dg, (size_t) Tc * HV), b = down(db, (size_t) Tc * HV), g0 = down(dg0, (size_t) Tc * HV),
                  b0 = down(db0, (size_t) Tc * HV);
             std::vector<float> gg, bb, gg0, bb0;
@@ -230,9 +230,9 @@ int main() {
                     cudaEventRecord(e0, S);
                     for (int r = 0; r < R; ++r) {
                         if (pass == 0) {
-                            swaggifier::kernels::bf16_rows_dot(dx, dw, dab, Tc, N, H, S);
-                            swaggifier::kernels::gdn_gates(dab, ddt, dsa, dg0, db0, Tc, S);
-                        } else swaggifier::kernels::gdn_gating_proj(dx, dw, ddt, dsa, dg, db, Tc, HV, H, S);
+                            hosohoso::kernels::bf16_rows_dot(dx, dw, dab, Tc, N, H, S);
+                            hosohoso::kernels::gdn_gates(dab, ddt, dsa, dg0, db0, Tc, S);
+                        } else hosohoso::kernels::gdn_gating_proj(dx, dw, ddt, dsa, dg, db, Tc, HV, H, S);
                     }
                     cudaEventRecord(e1, S);
                     cudaEventSynchronize(e1);
@@ -248,7 +248,7 @@ int main() {
         auto x = randn((size_t) T * H), dyn = randn((size_t) T * LD, 0.3f), base = randn(2 * (size_t) H, 0.5f);
         float *dx = up(x), *dd = up(dyn), *db = up(base), *dy = nullptr;
         cudaMalloc(&dy, (size_t) T * H * 4);
-        swaggifier::kernels::dyn_conv2(dx, dd + 2 * groups, LD, db, dy, T, H, G, S);   // the second half, as `finish` reads
+        hosohoso::kernels::dyn_conv2(dx, dd + 2 * groups, LD, db, dy, T, H, G, S);   // the second half, as `finish` reads
         auto y = down(dy, (size_t) T * H);
         std::vector<double> want(y.size());
         for (int t = 0; t < T; ++t)
@@ -266,12 +266,12 @@ int main() {
         for (auto& v : pred) v = bf(0.3f * nd(rng));
         for (auto& v : succ) v = bf(0.3f * nd(rng));
         auto h = randn((size_t) P * R, 0.3f);
-        std::vector<float> lp((size_t) P * swaggifier::kernels::kLogprobStride, 0.f);
+        std::vector<float> lp((size_t) P * hosohoso::kernels::kLogprobStride, 0.f);
         for (int p = 0; p < P; ++p)
             for (int k = 0; k < K; ++k) {
                 int32_t id = (int32_t) (rng() % V);
-                std::memcpy(&lp[(size_t) p * swaggifier::kernels::kLogprobStride + 2 + 2 * k], &id, 4);
-                lp[(size_t) p * swaggifier::kernels::kLogprobStride + 3 + 2 * k] = -0.3f * k + 0.1f * nd(rng);
+                std::memcpy(&lp[(size_t) p * hosohoso::kernels::kLogprobStride + 2 + 2 * k], &id, 4);
+                lp[(size_t) p * hosohoso::kernels::kLogprobStride + 3 + 2 * k] = -0.3f * k + 0.1f * nd(rng);
             }
         const int32_t anchor = 17;
         float *dlp = up(lp), *dh = up(h), *dconf = nullptr;
@@ -279,7 +279,7 @@ int main() {
         int32_t *da = up(std::vector<int32_t>{anchor}), *dids = nullptr;
         cudaMalloc(&dids, P * 4);
         cudaMalloc(&dconf, P * 4);
-        swaggifier::kernels::candidate_path(dlp, swaggifier::kernels::kLogprobStride, K, dh, dp, ds, R, da, P, dids, dconf, {}, S);
+        hosohoso::kernels::candidate_path(dlp, hosohoso::kernels::kLogprobStride, K, dh, dp, ds, R, da, P, dids, dconf, {}, S);
         auto ids = down(dids, P);
         auto conf = down(dconf, P);
         int32_t prev = anchor;
@@ -292,14 +292,14 @@ int main() {
             std::vector<double> sc(K);
             for (int k = 0; k < K; ++k) {
                 int32_t c;
-                std::memcpy(&c, &lp[(size_t) p * swaggifier::kernels::kLogprobStride + 2 + 2 * k], 4);
+                std::memcpy(&c, &lp[(size_t) p * hosohoso::kernels::kLogprobStride + 2 + 2 * k], 4);
                 double d = 0;
                 for (int r = 0; r < R; ++r) d += (double) fb(pred[(size_t) prev * R + r]) * h[(size_t) p * R + r] * fb(succ[(size_t) c * R + r]);
-                sc[(size_t) k] = lp[(size_t) p * swaggifier::kernels::kLogprobStride + 3 + 2 * k] + d;
+                sc[(size_t) k] = lp[(size_t) p * hosohoso::kernels::kLogprobStride + 3 + 2 * k] + d;
                 if (sc[(size_t) k] > best) { best = sc[(size_t) k]; bk = k; }
             }
             for (double v : sc) z += std::exp(v - best);
-            std::memcpy(&prev, &lp[(size_t) p * swaggifier::kernels::kLogprobStride + 2 + 2 * bk], 4);
+            std::memcpy(&prev, &lp[(size_t) p * hosohoso::kernels::kLogprobStride + 2 + 2 * bk], 4);
             differ += prev != ids[(size_t) p];
             prev = ids[(size_t) p];   // follow the GPU's path so one tie does not cascade
             gc.push_back(conf[(size_t) p]);
@@ -312,7 +312,7 @@ int main() {
         // and sampled, at both candidate counts, with missing candidates and a row of none
         {
             float* dpairs = nullptr;
-            cudaMalloc(&dpairs, swaggifier::kernels::candidate_path_pair_floats(P, K) * 4);
+            cudaMalloc(&dpairs, hosohoso::kernels::candidate_path_pair_floats(P, K) * 4);
             int32_t* dq_ids = nullptr;
             float* dq_p = nullptr;
             cudaMalloc(&dq_ids, (size_t) P * K * 4);
@@ -327,10 +327,10 @@ int main() {
                             for (int p = 0; p < P; ++p)
                                 for (int k = 0; k < top; ++k)
                                     if (p == 3 || (k * 7 + p) % 5 == 0)
-                                        std::memcpy(&lp2[(size_t) p * swaggifier::kernels::kLogprobStride + 2 + 2 * k], &none, 4);
+                                        std::memcpy(&lp2[(size_t) p * hosohoso::kernels::kLogprobStride + 2 + 2 * k], &none, 4);
                         }
                         float* dlp2 = up(lp2);
-                        swaggifier::kernels::CandidateDraw dr;
+                        hosohoso::kernels::CandidateDraw dr;
                         dr.temperature = temp;
                         dr.seed = 1234;
                         dr.pos0 = 99;
@@ -343,7 +343,7 @@ int main() {
                             cudaMemset(dconf, 0xff, P * 4);
                             cudaMemset(dq_ids, 0xff, (size_t) P * K * 4);
                             cudaMemset(dq_p, 0xff, (size_t) P * K * 4);
-                            swaggifier::kernels::candidate_path(dlp2, swaggifier::kernels::kLogprobStride, top, dh, dp, ds, R, da, P,
+                            hosohoso::kernels::candidate_path(dlp2, hosohoso::kernels::kLogprobStride, top, dh, dp, ds, R, da, P,
                                                             dids, dconf, dr, S, nullptr, nullptr, f ? dpairs : nullptr);
                             ri[f] = down(dids, P);
                             rc[f] = down(dconf, P);
@@ -361,22 +361,22 @@ int main() {
             if (bad) ++fails;
             {   // more positions than a grid's height: with a pair buffer it takes the walk alone, the same picks
                 const int LP = 65536, LT = 1, LR = 32;
-                std::vector<float> lpl((size_t) LP * swaggifier::kernels::kLogprobStride, 0.f);
+                std::vector<float> lpl((size_t) LP * hosohoso::kernels::kLogprobStride, 0.f);
                 for (int p = 0; p < LP; ++p) {
                     const int32_t id = (int32_t) (rng() % V);
-                    std::memcpy(&lpl[(size_t) p * swaggifier::kernels::kLogprobStride + 2], &id, 4);
-                    lpl[(size_t) p * swaggifier::kernels::kLogprobStride + 3] = 0.1f * nd(rng);
+                    std::memcpy(&lpl[(size_t) p * hosohoso::kernels::kLogprobStride + 2], &id, 4);
+                    lpl[(size_t) p * hosohoso::kernels::kLogprobStride + 3] = 0.1f * nd(rng);
                 }
                 auto hl = randn((size_t) LP * LR, 0.3f);
                 float *dlpl = up(lpl), *dhl = up(hl), *dcl = nullptr, *dpl = nullptr;
                 int32_t* dil = nullptr;
                 cudaMalloc(&dcl, (size_t) LP * 4);
                 cudaMalloc(&dil, (size_t) LP * 4);
-                cudaMalloc(&dpl, swaggifier::kernels::candidate_path_pair_floats(LP, LT) * 4);
+                cudaMalloc(&dpl, hosohoso::kernels::candidate_path_pair_floats(LP, LT) * 4);
                 std::vector<int32_t> li[2];
                 for (int f = 0; f < 2; ++f) {
                     cudaMemset(dil, 0xff, (size_t) LP * 4);
-                    swaggifier::kernels::candidate_path(dlpl, swaggifier::kernels::kLogprobStride, LT, dhl, dp, ds, LR, da, LP, dil,
+                    hosohoso::kernels::candidate_path(dlpl, hosohoso::kernels::kLogprobStride, LT, dhl, dp, ds, LR, da, LP, dil,
                                                     dcl, {}, S, nullptr, nullptr, f ? dpl : nullptr);
                     li[f] = down(dil, LP);
                 }
@@ -414,9 +414,9 @@ int main() {
             cudaHostGetDevicePointer((void**) &vsa, hsa, 0);
             uint16_t *dlpred = up(lpred), *dlsucc = up(lsucc);
             int32_t* dcol = up(col);
-            const swaggifier::kernels::SelectorRows sel{dcol, vpa, vsa};
+            const hosohoso::kernels::SelectorRows sel{dcol, vpa, vsa};
             float* dpairs = nullptr;
-            cudaMalloc(&dpairs, swaggifier::kernels::candidate_path_pair_floats(P, K) * 4);
+            cudaMalloc(&dpairs, hosohoso::kernels::candidate_path_pair_floats(P, K) * 4);
             int32_t *dq_ids = nullptr, *dan = up(std::vector<int32_t>{17, 16}), *dsi = nullptr;   // a listed and an unlisted anchor
             float *dq_p = nullptr, *dsc = nullptr;
             cudaMalloc(&dq_ids, (size_t) P * K * 4);
@@ -427,7 +427,7 @@ int main() {
             for (int p = 0; p < P; ++p)
                 for (int k = 0; k < K; ++k) {
                     int32_t c;
-                    std::memcpy(&c, &lp[(size_t) p * swaggifier::kernels::kLogprobStride + 2 + 2 * k], 4);
+                    std::memcpy(&c, &lp[(size_t) p * hosohoso::kernels::kLogprobStride + 2 + 2 * k], 4);
                     unlisted += col[(size_t) c] < 0;
                 }
             int bad = 0, cases = 0;
@@ -435,7 +435,7 @@ int main() {
                 for (int top : {K, 16})
                     for (float temp : {0.0f, 0.8f})
                         for (int f = 0; f < 2; ++f) {
-                            swaggifier::kernels::CandidateDraw dr;
+                            hosohoso::kernels::CandidateDraw dr;
                             dr.temperature = temp;
                             dr.seed = 77;
                             dr.pos0 = 5;
@@ -448,10 +448,10 @@ int main() {
                                 cudaMemset(dconf, 0xff, P * 4);
                                 cudaMemset(dq_ids, 0xff, (size_t) P * K * 4);
                                 cudaMemset(dq_p, 0xff, (size_t) P * K * 4);
-                                swaggifier::kernels::candidate_path(dlp, swaggifier::kernels::kLogprobStride, top, dh, sl ? dlpred : dp,
+                                hosohoso::kernels::candidate_path(dlp, hosohoso::kernels::kLogprobStride, top, dh, sl ? dlpred : dp,
                                                                 sl ? dlsucc : ds, R, dan + a, P, dids, dconf, dr, S, nullptr,
                                                                 nullptr, f ? dpairs : nullptr,
-                                                                sl ? sel : swaggifier::kernels::SelectorRows{});
+                                                                sl ? sel : hosohoso::kernels::SelectorRows{});
                                 ri[sl] = down(dids, P);
                                 rc[sl] = down(dconf, P);
                                 rq[sl] = down(dq_ids, (size_t) P * top);
@@ -472,9 +472,9 @@ int main() {
                 for (int sl = 0; sl < 2; ++sl) {
                     cudaMemset(dsi, 0xff, (size_t) 2 * P * 4);
                     cudaMemset(dsc, 0xff, (size_t) 2 * P * 4);
-                    swaggifier::kernels::candidate_path_slots(dlp, swaggifier::kernels::kLogprobStride, K, dh, sl ? dlpred : dp,
+                    hosohoso::kernels::candidate_path_slots(dlp, hosohoso::kernels::kLogprobStride, K, dh, sl ? dlpred : dp,
                                                           sl ? dlsucc : ds, R, dan, P, dsi, dsc, 2, 0, 0, 1, P, S,
-                                                          sl ? sel : swaggifier::kernels::SelectorRows{});
+                                                          sl ? sel : hosohoso::kernels::SelectorRows{});
                     si[sl] = down(dsi, (size_t) 2 * P);
                     sc[sl] = down(dsc, (size_t) 2 * P);
                 }
@@ -508,15 +508,15 @@ int main() {
             cudaMalloc(&bs, (size_t) BV * R * 2);
             cudaMemset(bp, 0x3c, (size_t) BV * R * 2);
             cudaMemset(bs, 0x3c, (size_t) BV * R * 2);
-            std::vector<float> lps((size_t) NS * P * swaggifier::kernels::kLogprobStride, 0.f);
+            std::vector<float> lps((size_t) NS * P * hosohoso::kernels::kLogprobStride, 0.f);
             for (int q = 0; q < NS * P; ++q)
                 for (int k = 0; k < BK; ++k) {
                     const int32_t id = (int32_t) (rng() % BV);
-                    std::memcpy(&lps[(size_t) q * swaggifier::kernels::kLogprobStride + 2 + 2 * k], &id, 4);
-                    lps[(size_t) q * swaggifier::kernels::kLogprobStride + 3 + 2 * k] = -0.3f * k + 0.1f * nd(rng);
+                    std::memcpy(&lps[(size_t) q * hosohoso::kernels::kLogprobStride + 2 + 2 * k], &id, 4);
+                    lps[(size_t) q * hosohoso::kernels::kLogprobStride + 3 + 2 * k] = -0.3f * k + 0.1f * nd(rng);
                 }
             blp = up(lps);
-            cudaMalloc(&bpairs, swaggifier::kernels::candidate_path_pair_floats(P, BK) * 4);
+            cudaMalloc(&bpairs, hosohoso::kernels::candidate_path_pair_floats(P, BK) * 4);
             cudaEvent_t e0, e1;
             cudaEventCreate(&e0);
             cudaEventCreate(&e1);
@@ -524,8 +524,8 @@ int main() {
                 const int iters = 640;
                 for (int it = -NS; it < iters; ++it) {
                     if (it == 0) cudaEventRecord(e0, S);
-                    swaggifier::kernels::candidate_path(blp + (size_t) ((it + NS) % NS) * P * swaggifier::kernels::kLogprobStride,
-                                                    swaggifier::kernels::kLogprobStride, BK, dh, bp, bs, R, da, P, dids, dconf, {},
+                    hosohoso::kernels::candidate_path(blp + (size_t) ((it + NS) % NS) * P * hosohoso::kernels::kLogprobStride,
+                                                    hosohoso::kernels::kLogprobStride, BK, dh, bp, bs, R, da, P, dids, dconf, {},
                                                     S, nullptr, nullptr, f ? bpairs : nullptr);
                 }
                 cudaEventRecord(e1, S);
@@ -543,7 +543,7 @@ int main() {
                 for (int q = 0; q < NS * P; ++q)
                     for (int k = 0; k < BK; ++k) {
                         const int32_t id = (int32_t) (rng() % (BV / 6)) * 6;
-                        std::memcpy(&lps[(size_t) q * swaggifier::kernels::kLogprobStride + 2 + 2 * k], &id, 4);
+                        std::memcpy(&lps[(size_t) q * hosohoso::kernels::kLogprobStride + 2 + 2 * k], &id, 4);
                     }
                 cudaMemcpy(blp, lps.data(), lps.size() * 4, cudaMemcpyHostToDevice);
                 uint16_t *lp_ = nullptr, *ls_ = nullptr, *hpa = nullptr, *hsa = nullptr, *vpa = nullptr, *vsa = nullptr;
@@ -561,17 +561,17 @@ int main() {
                 std::vector<int32_t> av(NS);
                 for (int q = 0; q < NS; ++q) av[(size_t) q] = q % 8 == 0 ? 6 * (int32_t) (rng() % (BV / 6)) + 1 : 6 * q;
                 anc = up(av);
-                const swaggifier::kernels::SelectorRows sel{dcol, vpa, vsa};
+                const hosohoso::kernels::SelectorRows sel{dcol, vpa, vsa};
                 for (int c = 0; c < 4; ++c) {   // the whole tables, then the shortlist; the walk alone, then the pairs
                     const int iters = 640;
                     const bool sl = c >= 2, f = c % 2;
                     for (int it = -NS; it < iters; ++it) {
                         if (it == 0) cudaEventRecord(e0, S);
                         const int q = (it + NS) % NS;
-                        swaggifier::kernels::candidate_path(blp + (size_t) q * P * swaggifier::kernels::kLogprobStride,
-                                                        swaggifier::kernels::kLogprobStride, BK, dh, sl ? lp_ : bp, sl ? ls_ : bs, R,
+                        hosohoso::kernels::candidate_path(blp + (size_t) q * P * hosohoso::kernels::kLogprobStride,
+                                                        hosohoso::kernels::kLogprobStride, BK, dh, sl ? lp_ : bp, sl ? ls_ : bs, R,
                                                         anc + q, P, dids, dconf, {}, S, nullptr, nullptr, f ? bpairs : nullptr,
-                                                        sl ? sel : swaggifier::kernels::SelectorRows{});
+                                                        sl ? sel : hosohoso::kernels::SelectorRows{});
                     }
                     cudaEventRecord(e1, S);
                     cudaEventSynchronize(e1);
@@ -596,10 +596,10 @@ int main() {
             cudaFree(bpairs);
         }
         // Best-first tree versus a double-precision CPU queue, including parent/depth/visibility metadata.
-        using swaggifier::kernels::DraftTree;
+        using hosohoso::kernels::DraftTree;
         DraftTree* dtree = nullptr;
         cudaMalloc(&dtree, sizeof(DraftTree));
-        swaggifier::kernels::candidate_tree(dlp, swaggifier::kernels::kLogprobStride, K, dh, dp, ds, R, da, P, 32, dtree, S);
+        hosohoso::kernels::candidate_tree(dlp, hosohoso::kernels::kLogprobStride, K, dh, dp, ds, R, da, P, 32, dtree, S);
         const auto tree = down(dtree, 1)[0];
         struct Edge { double score; int parent, token; };
         std::vector<Edge> queue;
@@ -612,11 +612,11 @@ int main() {
             double mx = -INFINITY;
             for (int k = 0; k < K; ++k) {
                 int32_t token;
-                std::memcpy(&token, &lp[(size_t) p * swaggifier::kernels::kLogprobStride + 2 + 2 * k], 4);
+                std::memcpy(&token, &lp[(size_t) p * hosohoso::kernels::kLogprobStride + 2 + 2 * k], 4);
                 double dot = 0;
                 for (int r = 0; r < R; ++r)
                     dot += (double) fb(pred[(size_t) tokens[parent] * R + r]) * h[(size_t) p * R + r] * fb(succ[(size_t) token * R + r]);
-                scores[k] = dot + lp[(size_t) p * swaggifier::kernels::kLogprobStride + 3 + 2 * k];
+                scores[k] = dot + lp[(size_t) p * hosohoso::kernels::kLogprobStride + 3 + 2 * k];
                 mx = std::max(mx, scores[k]);
             }
             double sum = 0;
@@ -624,7 +624,7 @@ int main() {
             const double lse = mx + std::log(sum);
             for (int k = 0; k < K; ++k) {
                 int32_t token;
-                std::memcpy(&token, &lp[(size_t) p * swaggifier::kernels::kLogprobStride + 2 + 2 * k], 4);
+                std::memcpy(&token, &lp[(size_t) p * hosohoso::kernels::kLogprobStride + 2 + 2 * k], 4);
                 queue.push_back({base + scores[k] - lse, parent, token});
             }
         };
@@ -649,7 +649,7 @@ int main() {
         for (int nodes : {16, 32}) {
             cudaEventRecord(begin, S);
             for (int repeat = 0; repeat < 100; ++repeat)
-                swaggifier::kernels::candidate_tree(dlp, swaggifier::kernels::kLogprobStride, K, dh, dp, ds, R, da, P, nodes, dtree, S);
+                hosohoso::kernels::candidate_tree(dlp, hosohoso::kernels::kLogprobStride, K, dh, dp, ds, R, da, P, nodes, dtree, S);
             cudaEventRecord(end, S);
             cudaEventSynchronize(end);
             float ms;
@@ -663,10 +663,10 @@ int main() {
         std::fill(lp.begin(), lp.end(), 0.0f);
         for (int p = 0; p < P; ++p)
             for (int k = 0; k < K; ++k)
-                std::memcpy(&lp[(size_t) p * swaggifier::kernels::kLogprobStride + 2 + 2 * k], &k, sizeof(k));
+                std::memcpy(&lp[(size_t) p * hosohoso::kernels::kLogprobStride + 2 + 2 * k], &k, sizeof(k));
         cudaMemcpyAsync(dlp, lp.data(), lp.size() * sizeof(float), cudaMemcpyHostToDevice, S);
         cudaMemsetAsync(dh, 0, h.size() * sizeof(float), S);
-        swaggifier::kernels::candidate_tree(dlp, swaggifier::kernels::kLogprobStride, K, dh, dp, ds, R, da, P, 32, dtree, S);
+        hosohoso::kernels::candidate_tree(dlp, hosohoso::kernels::kLogprobStride, K, dh, dp, ds, R, da, P, 32, dtree, S);
         const auto tied = down(dtree, 1)[0];
         int tie_diff = tied.n_nodes != 32;
         for (int i = 1; i < 32; ++i)
@@ -688,15 +688,15 @@ int main() {
         const int NH = wc.NH, NKV = 8, HD = 128, W = wc.W, CAP = wc.CAP, B = 8;
         const int64_t pos = wc.pos;
         std::vector<uint16_t> kc((size_t) CAP * NKV * HD), vc(kc.size());
-        for (auto& v : kc) v = swaggifier::kernels::f16_from_f32(nd(rng));
-        for (auto& v : vc) v = swaggifier::kernels::f16_from_f32(nd(rng));
+        for (auto& v : kc) v = hosohoso::kernels::f16_from_f32(nd(rng));
+        for (auto& v : vc) v = hosohoso::kernels::f16_from_f32(nd(rng));
         auto q = randn((size_t) B * NH * HD);
         float* dq = up(q);
         uint16_t *dk = up(kc), *dv = up(vc);
         float *dout = nullptr, *dscr = nullptr;
         cudaMalloc(&dout, (size_t) B * NH * HD * 4);
-        cudaMalloc(&dscr, swaggifier::kernels::gqa_decode_scratch_floats(CAP, B, NH, HD) * 4);
-        swaggifier::kernels::gqa_window_attn(dq, dk, dv, NH, NKV, HD, pos, B, pos + B, W, CAP, dscr, CAP, dout, S, wc.block);
+        cudaMalloc(&dscr, hosohoso::kernels::gqa_decode_scratch_floats(CAP, B, NH, HD) * 4);
+        hosohoso::kernels::gqa_window_attn(dq, dk, dv, NH, NKV, HD, pos, B, pos + B, W, CAP, dscr, CAP, dout, S, wc.block);
         auto out = down(dout, (size_t) B * NH * HD);
         std::vector<double> want(out.size());
         for (int t = 0; t < B; ++t)
@@ -708,7 +708,7 @@ int main() {
                 for (int64_t p = lo; p < hi; ++p) {
                     double d = 0;
                     for (int i = 0; i < HD; ++i)
-                        d += (double) q[((size_t) t * NH + h) * HD + i] * swaggifier::kernels::f32_from_f16(kc[(((size_t) (p % CAP)) * NKV + kvh) * HD + i]);
+                        d += (double) q[((size_t) t * NH + h) * HD + i] * hosohoso::kernels::f32_from_f16(kc[(((size_t) (p % CAP)) * NKV + kvh) * HD + i]);
                     s.push_back(d / std::sqrt((double) HD));
                     mx = std::max(mx, s.back());
                 }
@@ -717,7 +717,7 @@ int main() {
                 for (int i = 0; i < HD; ++i) {
                     double a = 0;
                     for (size_t j = 0; j < s.size(); ++j)
-                        a += s[j] * swaggifier::kernels::f32_from_f16(vc[(((size_t) ((lo + (int64_t) j) % CAP)) * NKV + kvh) * HD + i]);
+                        a += s[j] * hosohoso::kernels::f32_from_f16(vc[(((size_t) ((lo + (int64_t) j) % CAP)) * NKV + kvh) * HD + i]);
                     want[((size_t) t * NH + h) * HD + i] = a / l;
                 }
             }
@@ -734,7 +734,7 @@ int main() {
             auto x = randn((size_t) TR * KR), w = randn((size_t) NR * KR, 0.2f);
             float *dx = up(x), *dw = up(w), *dy = nullptr;
             cudaMalloc(&dy, (size_t) TR * NR * 4);
-            swaggifier::kernels::f32_rows_dot(dx, dw, dy, TR, NR, KR, S);
+            hosohoso::kernels::f32_rows_dot(dx, dw, dy, TR, NR, KR, S);
             auto y = down(dy, (size_t) TR * NR);
             std::vector<double> want(y.size());
             for (int r = 0; r < TR; ++r)
@@ -755,9 +755,9 @@ int main() {
             cudaMalloc(&dy_1023, (size_t) 1023 * NR * 4);
             cudaMalloc(&dy_1024, (size_t) 1024 * NR * 4);
             cudaMalloc(&dy_3072, (size_t) TMAX * NR * 4);
-            swaggifier::kernels::f32_rows_dot(dx, dw, dy_1023, 1023, NR, KR, S);
-            swaggifier::kernels::f32_rows_dot(dx, dw, dy_1024, 1024, NR, KR, S);
-            swaggifier::kernels::f32_rows_dot(dx, dw, dy_3072, TMAX, NR, KR, S);
+            hosohoso::kernels::f32_rows_dot(dx, dw, dy_1023, 1023, NR, KR, S);
+            hosohoso::kernels::f32_rows_dot(dx, dw, dy_1024, 1024, NR, KR, S);
+            hosohoso::kernels::f32_rows_dot(dx, dw, dy_3072, TMAX, NR, KR, S);
             auto y1023 = down(dy_1023, (size_t) 1023 * NR);
             auto y1024 = down(dy_1024, (size_t) 1024 * NR);
             auto y3072 = down(dy_3072, (size_t) TMAX * NR);

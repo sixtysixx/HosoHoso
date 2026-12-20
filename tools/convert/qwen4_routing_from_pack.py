@@ -1,11 +1,11 @@
-"""Routing-frequency statistics of a Qwen4 pack from Swaggifier's own prompt reads (fallback for qwen4_expert_stats.py when
+"""Routing-frequency statistics of a Qwen4 pack from HosoHoso's own prompt reads (fallback for qwen4_expert_stats.py when
 vLLM cannot run on the machine).
 
-  qwen4_routing_from_pack.py --model PACK.swaggifier --engine bin/swaggifier.exe --gguf TOKENIZER.gguf --data DATA_DIR
+  qwen4_routing_from_pack.py --model PACK.hosohoso --engine bin/hosohoso.exe --gguf TOKENIZER.gguf --data DATA_DIR
       --out STATS.npz [--chat N] [--multi N] [--code N] [--maxlen 4096] [--engine-args "..."]
 
 Renders the same calibration conversations qwen4_expert_stats.py uses (smoltalk chat, aya non-English, sc2 code) with
-Qwen4's chat encoder and the tokenizer from the GGUF shard, serves them as prompts to `swaggifier --serve --dump-routing
+Qwen4's chat encoder and the tokenizer from the GGUF shard, serves them as prompts to `hosohoso --serve --dump-routing
 COUNTS`, and saves `n_l` per layer: the tokens routed to each expert at the layer's router.  A stats file with only
 `n_l` (no x2/h2) is accepted by checkpoint.expert_stats (uniform column weights) and by --prune-experts.
 """
@@ -43,8 +43,8 @@ def conversations(data, n_chat, n_multi, n_code):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--model", required=True, help="the .swaggifier pack whose router routes the calibration prompts")
-    ap.add_argument("--engine", default=str(ROOT / "bin" / "swaggifier.exe"), help="the swaggifier engine binary")
+    ap.add_argument("--model", required=True, help="the .hosohoso pack whose router routes the calibration prompts")
+    ap.add_argument("--engine", default=str(ROOT / "bin" / "hosohoso.exe"), help="the hosohoso engine binary")
     ap.add_argument("--gguf", required=True, help="a GGUF file carrying the tokenizer (the first shard)")
     ap.add_argument("--data", required=True)
     ap.add_argument("--out", required=True, help="the .npz to write (n_l per layer)")

@@ -2,12 +2,12 @@
 // check it without linking the model.
 #pragma once
 
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/model/adapter.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/model/adapter.hpp"
 
 #include <string>
 
-namespace swaggifier::models::hy4flash {
+namespace hosohoso::models::hy4flash {
 
 /// The architecture name the GGUF metadata (and so the pack's `gguf_kv`) carries.
 inline constexpr const char* kGgufArch = "hy_v4_flash";
@@ -44,4 +44,4 @@ inline model::ModelDesc describe_meta(const GgufFile& g) {
     return d;
 }
 
-}  // namespace swaggifier::models::hy4flash
+}  // namespace hosohoso::models::hy4flash

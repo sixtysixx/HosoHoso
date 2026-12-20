@@ -71,7 +71,7 @@ const storeSet = (k, v) => {
     /* private mode */
   }
 };
-let apiKey = storeGet("swaggifier.key") || "";
+let apiKey = storeGet("hosohoso.key") || "";
 let M = null; // the last combined state snapshot
 
 /* ---- fields the page draws once the server sends them. Each is read only through ahead(); until it arrives, its panel is
@@ -142,7 +142,7 @@ function sbChart(a, lo, hi, accent, limit) {
     `<div class="sb-ch"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">` +
     `<stop offset="0" stop-color="rgba(${tint},.16)"/><stop offset="1" stop-color="rgba(${tint},.02)"/></linearGradient></defs>${baseLine}` +
     (limit
-      ? `<line x1="0" y1="1" x2="100" y2="1" stroke="var(--swaggifier-500)" stroke-width="1" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>`
+      ? `<line x1="0" y1="1" x2="100" y2="1" stroke="var(--hosohoso-500)" stroke-width="1" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>`
       : "") +
     segs
       .map(
@@ -723,12 +723,12 @@ function drawWeights(eng) {
 const TABS = ["req", "slots", "hw", "logs"];
 const fromHash = (/tab=(\w+)/.exec(location.hash) || [])[1];
 let tab = ((t) => (TABS.includes(t) ? t : "req"))(
-  fromHash || storeGet("swaggifier.tab3"),
+  fromHash || storeGet("hosohoso.tab3"),
 );
 function setTab(t) {
   if (!TABS.includes(t)) return;
   tab = t;
-  storeSet("swaggifier.tab3", tab);
+  storeSet("hosohoso.tab3", tab);
   draw();
   drawPanes();
 }
@@ -1084,7 +1084,7 @@ function slotStrip(s, series, max) {
   const ticks = A.map((v, i) =>
     v == null
       ? ""
-      : `<line x1="${((i / (A.length - 1)) * 100).toFixed(2)}" x2="${((i / (A.length - 1)) * 100).toFixed(2)}" y1="100" y2="${(100 - (v / amax) * 22).toFixed(1)}" stroke="var(--swaggifier-500)" stroke-width="1" vector-effect="non-scaling-stroke"/>`,
+      : `<line x1="${((i / (A.length - 1)) * 100).toFixed(2)}" x2="${((i / (A.length - 1)) * 100).toFixed(2)}" y1="100" y2="${(100 - (v / amax) * 22).toFixed(1)}" stroke="var(--hosohoso-500)" stroke-width="1" vector-effect="non-scaling-stroke"/>`,
   ).join("");
   const run = s.is_processing,
     line = lines(series, y)
@@ -1471,7 +1471,7 @@ function vramSplit(g, px) {
   if (!v) return bar(g.mem_used / T);
   const parts = VP.filter((p) => v[p[0]] > 0)
     .map((p) => [p[1], p[2], v[p[0]]])
-    .concat([["Free", "var(--swaggifier-800)", Math.max(0, T - g.mem_used)]]);
+    .concat([["Free", "var(--hosohoso-800)", Math.max(0, T - g.mem_used)]]);
   return labelledBar(parts, T, px);
 }
 const mb = (v) =>
@@ -1565,7 +1565,7 @@ function drawHw(hw, st, hist, eng) {
         [
           ["Experts", "var(--t-cpu)", R.experts],
           ["Other", "var(--raised)", R.other],
-          ["Available", "var(--swaggifier-800)", T - hw.ram_used],
+          ["Available", "var(--hosohoso-800)", T - hw.ram_used],
         ],
         T,
         340,
@@ -1598,7 +1598,7 @@ function drawHw(hw, st, hist, eng) {
       ],
       eng.version
         ? [
-            "Swaggifier",
+            "HosoHoso",
             `${esc(eng.version)}${commit ? ` <span class="u">${esc(commit)}</span>` : ""}`,
           ]
         : null,
@@ -1823,7 +1823,7 @@ $("#unload").addEventListener("click", (e) =>
   control("v1/unload", e.currentTarget.dataset.v),
 );
 
-/* ---- the no-model screen saver: a field of swaggifier column tops seen from above, on its own. A soft band of light crosses it every ~40 s,
+/* ---- the no-model screen saver: a field of hosohoso column tops seen from above, on its own. A soft band of light crosses it every ~40 s,
    and now and then one column flares ember and cools back to stone over ~9 s. The mark's seven columns sit at the centre, its
    middle one ember. Canvas at 8 frames a second, skipped while the tab is hidden and stopped when a model loads;
    prefers-reduced-motion draws one still frame. ---- */
@@ -2252,7 +2252,7 @@ const connectLogs = stream(
 $("#auth").onsubmit = (e) => {
   e.preventDefault();
   apiKey = $("#key").value.trim();
-  storeSet("swaggifier.key", apiKey);
+  storeSet("hosohoso.key", apiKey);
   connectState();
   connectLogs();
 };
@@ -2269,9 +2269,9 @@ function openSupport() {
     const link = (href, name, note) =>
       `<a class="support-link" href="${href}" target="_blank" rel="noopener noreferrer"><b>${name}</b><span>${note}</span>${out}</a>`;
     d.innerHTML = `<form method="dialog">
-<div class="price-head"><h3>Support Swaggifier</h3><p>Swaggifier is free and MIT licensed. Sponsorship pays for the tokens behind its development and for time on more hardware to test on.</p></div>
+<div class="price-head"><h3>Support HosoHoso</h3><p>HosoHoso is free and MIT licensed. Sponsorship pays for the tokens behind its development and for time on more hardware to test on.</p></div>
 <div class="support-links">${link("https://github.com/sponsors/jesdga95", "GitHub Sponsors", "monthly or one-time")}${link("https://ko-fi.com/jesdga", "Ko-fi", "one-time")}${link("https://paypal.me/jesdga", "PayPal", "one-time")}</div>
-<p class="support-alt">No money needed to help: a <a href="https://github.com/sixtysixx/swaggifier/blob/main/docs/community.md" target="_blank" rel="noopener noreferrer">community benchmark run</a> from your hardware helps too.</p>
+<p class="support-alt">No money needed to help: a <a href="https://github.com/sixtysixx/HosoHoso/blob/main/docs/community.md" target="_blank" rel="noopener noreferrer">community benchmark run</a> from your hardware helps too.</p>
 <div class="price-foot"><span class="grow"></span><button type="submit" class="price-ghost">Close</button></div></form>`;
     document.body.append(d);
     d.onclick = (e) => {

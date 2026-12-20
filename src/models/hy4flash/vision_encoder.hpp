@@ -1,17 +1,17 @@
 // src/models/hy4flash/vision_encoder.hpp - the image encoder on the model's card, as the session drives it.
 #pragma once
 
-#include "swaggifier/core/model_file.hpp"
-#include "swaggifier/model/adapter.hpp"
-#include "swaggifier/vision/encoder_cuda.hpp"
-#include "swaggifier/vision/preprocess.hpp"
+#include "hosohoso/core/model_file.hpp"
+#include "hosohoso/model/adapter.hpp"
+#include "hosohoso/vision/encoder_cuda.hpp"
+#include "hosohoso/vision/preprocess.hpp"
 #include "models/hy4flash/vision.hpp"
 
 #include <memory>
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::hy4flash {
+namespace hosohoso::models::hy4flash {
 
 /// The merged grid as the engine passes it with the rows: the newline column counts as a column.
 inline model::ImageGrid image_grid(const ImagePlan& p) { return {p.ow + 1, p.oh}; }
@@ -52,4 +52,4 @@ private:
     int device_ = -1;
 };
 
-}  // namespace swaggifier::models::hy4flash
+}  // namespace hosohoso::models::hy4flash

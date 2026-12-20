@@ -3,22 +3,22 @@
 #include "help.hpp"
 #include "serve.hpp"
 
-#include "swaggifier_version.h"
-#include "swaggifier/core/model_file.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/model/adapter.hpp"
-#include "swaggifier/platform/memory.hpp"
-#include "swaggifier/platform/process.hpp"
-#include "swaggifier/platform/system.hpp"
-#include "swaggifier/program/grammar/tool_form.hpp"
-#include "swaggifier/program/model_registry.hpp"
-#include "swaggifier/program/options.hpp"
+#include "hosohoso_version.h"
+#include "hosohoso/core/model_file.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/model/adapter.hpp"
+#include "hosohoso/platform/memory.hpp"
+#include "hosohoso/platform/process.hpp"
+#include "hosohoso/platform/system.hpp"
+#include "hosohoso/program/grammar/tool_form.hpp"
+#include "hosohoso/program/model_registry.hpp"
+#include "hosohoso/program/options.hpp"
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
-namespace swaggifier::program::cli {
+namespace hosohoso::program::cli {
 
 namespace {
 
@@ -26,20 +26,20 @@ namespace {
 // logging (used when `-h`/`--help` also appears in argv and may be a help request rather than a flag value).
 std::optional<int> resolve_adapter(const std::string& path, const model::ModelAdapter*& adapter,
                                    program::PackIdentity& identity, bool quiet = false) {
-    swaggifier::core::ModelFile file;
+    hosohoso::core::ModelFile file;
     std::string err;
     if (!file.open(path, err) || !file.load_meta(err)) {
         if (quiet) return std::nullopt;
-        swaggifier::log::error("swaggifier", "--model: %s", err.c_str());
+        hosohoso::log::error("hosohoso", "--model: %s", err.c_str());
         return 2;
     }
-    const swaggifier::core::Json* kv = file.meta().get("gguf_kv");
-    const swaggifier::core::Json* arch = kv ? kv->get("general.architecture") : nullptr;
+    const hosohoso::core::Json* kv = file.meta().get("gguf_kv");
+    const hosohoso::core::Json* arch = kv ? kv->get("general.architecture") : nullptr;
     const std::string name = arch && arch->is_string() ? arch->s : std::string();
     adapter = model::find_adapter(name);
     if (adapter == nullptr) {
         if (quiet) return std::nullopt;
-        swaggifier::log::error("swaggifier", "--model: %s", model::unavailable_architecture(name).c_str());
+        hosohoso::log::error("hosohoso", "--model: %s", model::unavailable_architecture(name).c_str());
         return 2;
     }
     identity = program::identify_pack(file);
@@ -65,13 +65,13 @@ std::optional<int> find_model(int argc, char** argv, const model::ModelAdapter*&
 
 // What the flags left unset: each id is the pack's own token.
 void pack_tokens(const model::ModelAdapter& adapter, CommonOptions& o) {
-    swaggifier::core::ModelFile file;
+    hosohoso::core::ModelFile file;
     std::string err;
     std::vector<uint8_t> text;
-    swaggifier::core::Json vocab;
-    if (!file.open(o.model, err) || !file.load_meta(err) || !swaggifier::core::read_range(file.range("tokenizer/vocab.json"), text, err) ||
-        !swaggifier::core::parse_json((const char*) text.data(), text.size(), vocab, err)) {
-        swaggifier::log::warn("swaggifier", "the pack's vocabulary cannot be read (%s): no end-of-turn or turn token", err.c_str());
+    hosohoso::core::Json vocab;
+    if (!file.open(o.model, err) || !file.load_meta(err) || !hosohoso::core::read_range(file.range("tokenizer/vocab.json"), text, err) ||
+        !hosohoso::core::parse_json((const char*) text.data(), text.size(), vocab, err)) {
+        hosohoso::log::warn("hosohoso", "the pack's vocabulary cannot be read (%s): no end-of-turn or turn token", err.c_str());
         return;
     }
     // a name with one `*` matches the first token whose text has that start and end (a model whose special tokens carry a suffix
@@ -79,7 +79,7 @@ void pack_tokens(const model::ModelAdapter& adapter, CommonOptions& o) {
     auto id_of = [&](const std::string& name) -> int64_t {
         const size_t star = name.find('*');
         if (star == std::string::npos) {
-            const swaggifier::core::Json* v = vocab.get(name);
+            const hosohoso::core::Json* v = vocab.get(name);
             return v != nullptr ? (int64_t) v->u64() : -1;
         }
         const std::string head = name.substr(0, star), tail = name.substr(star + 1);
@@ -108,7 +108,7 @@ std::optional<int> start(int argc, char** argv, std::unique_ptr<CommonOptions>& 
     // turns "it crashed at step 7" into "it crashed somewhere", and the difference is a debugging session.
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     if (argc == 2 && std::strcmp(argv[1], "--version") == 0) {
-        std::printf("v%s\n", SWAGGIFIER_VERSION);
+        std::printf("v%s\n", HOSOHOSO_VERSION);
         return 0;
     }
     if (argc == 2 && std::strcmp(argv[1], "--list-flags") == 0) {   // the server's flag check: before anything touches CUDA
@@ -119,17 +119,17 @@ std::optional<int> start(int argc, char** argv, std::unique_ptr<CommonOptions>& 
         return 0;
     }
     if (argc >= 2 && std::strcmp(argv[1], "serve") == 0) return serve_subcommand(argc, argv);
-    swaggifier::platform::install_crash_handler();
+    hosohoso::platform::install_crash_handler();
     // if memory runs out the kernel ends this process first, not the rest of the machine
-    swaggifier::platform::prefer_oom_victim();
+    hosohoso::platform::prefer_oom_victim();
     // the CPU expert pool keeps its speed while the window is in the background
-    if (!swaggifier::platform::keep_full_speed())
-        swaggifier::log::warn("swaggifier", "full-speed scheduling refused: decode slows while the window is in the background");
+    if (!hosohoso::platform::keep_full_speed())
+        hosohoso::log::warn("hosohoso", "full-speed scheduling refused: decode slows while the window is in the background");
     // Kernels load on first use: loading every kernel of the engine and of cuBLAS at context creation holds a few
     // hundred MiB of device memory for code that never runs.  The expert cache's sizing keeps back room for what loads
     // later (`kLazyKernelsMib`).  CUDA_MODULE_LOADING=EAGER restores the up-front load; batched serving sets it (below).
     const bool module_loading_set = std::getenv("CUDA_MODULE_LOADING") != nullptr;
-    if (!module_loading_set) swaggifier::platform::set_env("CUDA_MODULE_LOADING", "LAZY");
+    if (!module_loading_set) hosohoso::platform::set_env("CUDA_MODULE_LOADING", "LAZY");
     program::PackIdentity identity;
     if (const auto code = find_model(argc, argv, adapter, identity)) return *code;
     auto fill_adapter_meta = [&](CommonOptions& opts) {
@@ -155,40 +155,40 @@ std::optional<int> start(int argc, char** argv, std::unique_ptr<CommonOptions>& 
         pack_tokens(*adapter, o);
         // nothing would end a reply
         if (o.eos_ids.empty() && o.generates && !o.gpu_plan && (o.serve || (o.max_new > 0 && o.stop_eos))) {
-            swaggifier::log::error("swaggifier", "this pack names no end-of-text token: give --eos-ids");
+            hosohoso::log::error("hosohoso", "this pack names no end-of-text token: give --eos-ids");
             return 2;
         }
-        swaggifier::core::ModelFile file;
+        hosohoso::core::ModelFile file;
         std::string ferr;
         const bool file_ok = !o.model.empty() && file.open(o.model, ferr) && file.load_meta(ferr);
-        swaggifier::program::grammar::set_tool_form(file_ok ? adapter->tool_form(file) : adapter->tool_form());
-        swaggifier::program::grammar::set_reply_form(file_ok ? adapter->reply_form(file) : adapter->reply_form());
+        hosohoso::program::grammar::set_tool_form(file_ok ? adapter->tool_form(file) : adapter->tool_form());
+        hosohoso::program::grammar::set_reply_form(file_ok ? adapter->reply_form(file) : adapter->reply_form());
     }
     // Batched serving reads a prompt on its own thread while verify windows run.  A lazy kernel load on that thread
     // synchronizes the context and can wait on a window kernel that waits on the load, so batched serving of a model that
     // reads beside windows loads every kernel up front.  An explicit CUDA_MODULE_LOADING wins.
     if (o.serve && o.batch >= 2 && (adapter == nullptr || adapter->reads_beside(o)) && !module_loading_set)
-        swaggifier::platform::set_env("CUDA_MODULE_LOADING", "EAGER");
+        hosohoso::platform::set_env("CUDA_MODULE_LOADING", "EAGER");
     // cuBLAS allocates a default workspace pool with each handle. A model whose handles all run on workspaces of their
     // own never uses it, so it gets the smallest pool the cuBLAS guide names. Such a handle keeps that only while it sets
     // its workspace after every cublasSetStream (which resets the handle to the default pool). An explicit
     // CUBLAS_WORKSPACE_CONFIG wins.
     if (adapter != nullptr && adapter->blas_own_workspaces() && std::getenv("CUBLAS_WORKSPACE_CONFIG") == nullptr)
-        swaggifier::platform::set_env("CUBLAS_WORKSPACE_CONFIG", ":16:8");
+        hosohoso::platform::set_env("CUBLAS_WORKSPACE_CONFIG", ":16:8");
     return std::nullopt;
 }
 
 std::optional<int> prepare_model_process(const CommonOptions& o) {
     if (o.model.empty()) {
-        swaggifier::log::error("swaggifier generate", "--model FILE.swaggifier is required");
+        hosohoso::log::error("hosohoso generate", "--model FILE.hosohoso is required");
         usage();
         return 2;
     }
     // a load that exhausts the RAM ends here instead of swapping the machine to a halt; stopped at READY
-    if (o.serve) swaggifier::platform::start_memory_watchdog(1ull << 30);
+    if (o.serve) hosohoso::platform::start_memory_watchdog(1ull << 30);
     // the serve protocol's pipes carry bytes, so its newlines are the engine's own
-    if (o.serve) swaggifier::platform::set_stdio_binary();
+    if (o.serve) hosohoso::platform::set_stdio_binary();
     return std::nullopt;
 }
 
-}  // namespace swaggifier::program::cli
+}  // namespace hosohoso::program::cli

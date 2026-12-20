@@ -7,16 +7,16 @@
 // thread on one cache-resident expert (compute ceiling).  The last line is one NVFP4 expert through the expert pool
 // (the decode CPU tier's path): cold, the pool's idle read of it, and the expert computed after that read.  Calls go straight to each set's kernels, so the CPU can
 // time the set it does not dispatch to.  Weights are random bytes with a valid scale field.
-#include "swaggifier/ggml/ggml.h"
-#include "swaggifier/kernels/cpu/expert.hpp"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/kernels/cpu/iq_avx2.hpp"
-#include "swaggifier/kernels/cpu/iq_avx512.hpp"
-#include "swaggifier/kernels/cpu/kq_avx2.hpp"
-#include "swaggifier/kernels/cpu/native_expert.hpp"
-#include "swaggifier/kernels/cpu/nvfp4_avx2.hpp"
-#include "swaggifier/kernels/cpu/nvfp4_avx512.hpp"
-#include "swaggifier/kernels/cpu/pool.hpp"
+#include "hosohoso/ggml/ggml.h"
+#include "hosohoso/kernels/cpu/expert.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/kernels/cpu/iq_avx2.hpp"
+#include "hosohoso/kernels/cpu/iq_avx512.hpp"
+#include "hosohoso/kernels/cpu/kq_avx2.hpp"
+#include "hosohoso/kernels/cpu/native_expert.hpp"
+#include "hosohoso/kernels/cpu/nvfp4_avx2.hpp"
+#include "hosohoso/kernels/cpu/nvfp4_avx512.hpp"
+#include "hosohoso/kernels/cpu/pool.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -31,7 +31,7 @@
 #include <thread>
 #include <vector>
 
-namespace cpu = swaggifier::kernels::cpu;
+namespace cpu = hosohoso::kernels::cpu;
 
 namespace {
 

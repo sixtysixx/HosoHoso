@@ -1,14 +1,14 @@
-// src/model/route_flags.cpp - see swaggifier/model/route_flags.hpp.
-#include "swaggifier/model/route_flags.hpp"
+// src/model/route_flags.cpp - see hosohoso/model/route_flags.hpp.
+#include "hosohoso/model/route_flags.hpp"
 
-#include "swaggifier/log.hpp"
-#include "swaggifier/model/flags.hpp"
-#include "swaggifier/program/options.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/model/flags.hpp"
+#include "hosohoso/program/options.hpp"
 
 #include <cstdio>
 #include <cstdlib>
 
-namespace swaggifier::model {
+namespace hosohoso::model {
 namespace {
 constexpr int kRouteTailSkipMaxK = 16;   // the most routed experts per token of any model's router
 }  // namespace
@@ -22,7 +22,7 @@ bool parse_route_flag(const std::string& a, FlagArgs& args, RouteFlags& r, int& 
             if (e != args.peek() && *e == '\0') {
                 args.take();
                 if (v < 1 || v >= kRouteTailSkipMaxK) {
-                    swaggifier::log::error("swaggifier", "--route-tail-skip: R must be 1..k-1 (k: the model's routed experts per token)");
+                    hosohoso::log::error("hosohoso", "--route-tail-skip: R must be 1..k-1 (k: the model's routed experts per token)");
                     code = 2;
                     return true;
                 }
@@ -37,7 +37,7 @@ bool parse_route_flag(const std::string& a, FlagArgs& args, RouteFlags& r, int& 
             if (e != args.peek() && *e == '\0') {
                 args.take();
                 if (!(v > 0.0f && v <= 16.0f)) {
-                    swaggifier::log::error("swaggifier", "--route-prior: LAMBDA must be in (0, 16]");
+                    hosohoso::log::error("hosohoso", "--route-prior: LAMBDA must be in (0, 16]");
                     code = 2;
                     return true;
                 }
@@ -55,12 +55,12 @@ std::optional<int> finish_route_flags(program::CommonOptions& o, int top_k, floa
     if (r.prior == RouteFlags::kPriorBare) r.prior = prior_bare;
     if (r.tail_skip != 0) {
         if (top_k < 2) {
-            swaggifier::log::error(area, "--route-tail-skip needs the model's routed experts per token");
+            hosohoso::log::error(area, "--route-tail-skip needs the model's routed experts per token");
             return 2;
         }
         if (r.tail_skip == RouteFlags::kTailSkipBare) r.tail_skip = top_k - 1;
         if (r.tail_skip >= top_k) {
-            swaggifier::log::error(area, "--route-tail-skip: R must be 1..%d (the model routes %d experts per token)", top_k - 1, top_k);
+            hosohoso::log::error(area, "--route-tail-skip: R must be 1..%d (the model routes %d experts per token)", top_k - 1, top_k);
             return 2;
         }
     }
@@ -76,4 +76,4 @@ std::optional<int> finish_route_flags(program::CommonOptions& o, int top_k, floa
     return std::nullopt;
 }
 
-}  // namespace swaggifier::model
+}  // namespace hosohoso::model

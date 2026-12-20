@@ -2,16 +2,16 @@
 // `deepseek41.*` metadata, and loads the pack into a DsModel.
 #include "models/deepseek41/adapter.hpp"
 
-#include "swaggifier/log.hpp"
-#include "swaggifier/program/options.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/program/options.hpp"
 
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/core/diag.hpp"
-#include "swaggifier/core/model_file.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/model/flags.hpp"
-#include "swaggifier/model/route_flags.hpp"
-#include "swaggifier/models/deepseek41/attn_index.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/core/diag.hpp"
+#include "hosohoso/core/model_file.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/model/flags.hpp"
+#include "hosohoso/model/route_flags.hpp"
+#include "hosohoso/models/deepseek41/attn_index.hpp"
 #include "models/deepseek41/context_policy.hpp"
 #include "models/deepseek41/dspark.hpp"
 #include "models/deepseek41/meta.hpp"
@@ -23,7 +23,7 @@
 #include <cstdlib>
 #include <vector>
 
-namespace swaggifier::models::deepseek41 {
+namespace hosohoso::models::deepseek41 {
 namespace {
 
 constexpr float kRoutePriorBare = 0.1f;   // --route-prior alone: on the biased score, which runs about 0.5 to 3
@@ -92,7 +92,7 @@ public:
         else if (a == "--draft-experts") o.draft_experts = std::atoi(args.next("--draft-experts"));
         else if (a == "--diag-drafter-gpu") o.drafter_device = std::atoi(args.next("--diag-drafter-gpu"));
         else if (a == "--diag-teacher") o.diag_teacher = true;
-        else if (a == "--draft-log") swaggifier::core::diagnostics().draft_log = args.next("--draft-log");
+        else if (a == "--draft-log") hosohoso::core::diagnostics().draft_log = args.next("--draft-log");
         else return false;
         return true;
     }
@@ -102,20 +102,20 @@ public:
         CacheFormat fmt = CacheFormat::Fp8;
         if (o.kv.empty()) o.kv = "fp8";
         if (!ctxp::cache_format(o.kv, fmt)) {
-            swaggifier::log::error("swaggifier deepseek41", "--kv %s: DeepSeek's caches are fp8 (the default: FP8 window rows, FP4 "
+            hosohoso::log::error("hosohoso deepseek41", "--kv %s: DeepSeek's caches are fp8 (the default: FP8 window rows, FP4 "
                                "compressed rows and index keys) or fp16", o.kv.c_str());
             return 2;
         }
         if (o.ple_io != "direct" && o.ple_io != "ram") {
-            swaggifier::log::error("swaggifier deepseek41", "--ple-io %s: direct (the default) or ram", o.ple_io.c_str());
+            hosohoso::log::error("hosohoso deepseek41", "--ple-io %s: direct (the default) or ram", o.ple_io.c_str());
             return 2;
         }
         if (!o.kv_pool) {
-            swaggifier::log::error("swaggifier deepseek41", "--kv-pool off: DeepSeek's caches always back from each card's KV pool");
+            hosohoso::log::error("hosohoso deepseek41", "--kv-pool off: DeepSeek's caches always back from each card's KV pool");
             return 2;
         }
         if (o.draft_experts < 0 || o.draft_experts > 128 || o.draft_experts % 32 != 0) {
-            swaggifier::log::error("swaggifier deepseek41", "--draft-experts %d: 32, 64, 96 or 128, or 0 for all", o.draft_experts);
+            hosohoso::log::error("hosohoso deepseek41", "--draft-experts %d: 32, 64, 96 or 128, or 0 for all", o.draft_experts);
             return 2;
         }
         core::ModelFile file;
@@ -127,23 +127,23 @@ public:
         if (!o.spec_given) {
             o.spec = drafter ? (o.suffix_draft > 0 ? kMaxT : kDsparkBlock + 1) : (o.suffix_draft > 0 ? kMaxT : 0);
             if (opened && !drafter)
-                swaggifier::log::info("swaggifier deepseek41", "no dspark/gguf section: %s", o.spec >= 2 ? "prompt lookup" : "plain decode");
+                hosohoso::log::info("hosohoso deepseek41", "no dspark/gguf section: %s", o.spec >= 2 ? "prompt lookup" : "plain decode");
         }
         if (o.spec >= 2 && o.spec_oracle.empty() && !drafter && o.suffix_draft <= 0) {
-            swaggifier::log::warn("swaggifier deepseek41", "--spec %d off: the pack has no dspark/gguf section", o.spec);
+            hosohoso::log::warn("hosohoso deepseek41", "--spec %d off: the pack has no dspark/gguf section", o.spec);
             o.spec = 0;
         }
         const bool meta = opened && file.load_meta(err);
         const core::Json* kv = meta ? file.meta().get("gguf_kv") : nullptr;
         const core::Json* geo = meta ? file.meta().get("geometry") : nullptr;
         const core::Json* used = geo ? geo->get("expert_used_count") : nullptr;
-        if (const std::optional<int> c = model::finish_route_flags(o, used ? (int) used->num() : 0, kRoutePriorBare, "swaggifier deepseek41"))
+        if (const std::optional<int> c = model::finish_route_flags(o, used ? (int) used->num() : 0, kRoutePriorBare, "hosohoso deepseek41"))
             return c;
         if (!meta) return std::nullopt;
         const core::Json* native = kv ? kv->get("deepseek41.context_length") : nullptr;
         const ctxp::Plan p = ctxp::plan_context(o.max_context, native ? (int64_t) native->u64() : 0, UINT64_MAX, {}, fmt);
         if (p.error.empty()) return std::nullopt;
-        swaggifier::log::error("swaggifier deepseek41", "%s", p.error.c_str());
+        hosohoso::log::error("hosohoso deepseek41", "%s", p.error.c_str());
         return 2;
     }
 
@@ -158,4 +158,4 @@ public:
 
 std::unique_ptr<model::ModelAdapter> make_adapter() { return std::make_unique<Adapter>(); }
 
-}  // namespace swaggifier::models::deepseek41
+}  // namespace hosohoso::models::deepseek41

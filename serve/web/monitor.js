@@ -8,7 +8,7 @@ const VIEWS = [
   ["response", "Response"],
 ];
 const FOLD = 900; // turns longer than this many characters start folded
-let apiKey = sessionStorage.getItem("swaggifier.key") || "";
+let apiKey = sessionStorage.getItem("hosohoso.key") || "";
 let picked = false; // the newest request opens once, on a wide screen
 let records = [],
   capacity = 0,
@@ -606,7 +606,7 @@ $("#back").addEventListener("click", () => $("#read").classList.remove("open"));
 $("#auth").addEventListener("submit", (e) => {
   e.preventDefault();
   apiKey = $("#key").value.trim();
-  sessionStorage.setItem("swaggifier.key", apiKey);
+  sessionStorage.setItem("hosohoso.key", apiKey);
   refresh();
 });
 document.addEventListener("keydown", (e) => {

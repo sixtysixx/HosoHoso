@@ -1,15 +1,15 @@
-// src/core/card_link.cpp - see include/swaggifier/core/card_link.hpp.
-#include "swaggifier/core/gpu_mem_info.hpp"
-#include "swaggifier/core/card_link.hpp"
+// src/core/card_link.cpp - see include/hosohoso/core/card_link.hpp.
+#include "hosohoso/core/gpu_mem_info.hpp"
+#include "hosohoso/core/card_link.hpp"
 
-#include "swaggifier/core/on_device.hpp"
+#include "hosohoso/core/on_device.hpp"
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <cuda_runtime.h>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 
 int enable_peer_access(int n, int& tried) {
     int pairs = 0, prev = 0;
@@ -93,11 +93,11 @@ double probe_h2d_gbps(std::string* samples) {
 uint64_t card_free_bytes(int device) {
     const OnDevice on(device);
     size_t free_b = 0, total_b = 0;
-    if (swaggifier::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) {
+    if (hosohoso::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) {
         (void) cudaGetLastError();
         return 0;
     }
     return free_b;
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

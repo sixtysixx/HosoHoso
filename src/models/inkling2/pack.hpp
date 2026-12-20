@@ -1,16 +1,16 @@
-// src/models/inkling2/pack.hpp - the Inkling 2 .swaggifier pack as the loader sees it: geometry and loop from the meta's
+// src/models/inkling2/pack.hpp - the Inkling 2 .hosohoso pack as the loader sees it: geometry and loop from the meta's
 // gguf_kv, the tensor table, the experts layout, and where the vision tower and the drafter sit
 // (tools/convert/checkpoint_inkling2.py writes it).
 #pragma once
 
-#include "swaggifier/core/model_file.hpp"
+#include "hosohoso/core/model_file.hpp"
 
 #include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::inkling2 {
+namespace hosohoso::models::inkling2 {
 
 /// One application of a layer: the layer, its loop pass (0 outside the loop), and its own cache slot.
 struct Visit {
@@ -90,4 +90,4 @@ std::vector<Visit> loop_visits(int layers, int start, int end, int passes);
 /// engine does not run.
 bool open_pack(const std::string& path, Pack& p, std::string& err);
 
-}  // namespace swaggifier::models::inkling2
+}  // namespace hosohoso::models::inkling2

@@ -1,9 +1,9 @@
-// tests/core/model_file_test.cpp - the .swaggifier reader (swaggifier/core/model_file.hpp) on a synthetic file: the table and
+// tests/core/model_file_test.cpp - the .hosohoso reader (hosohoso/core/model_file.hpp) on a synthetic file: the table and
 // its refusals, the JSON of `meta`, the GGUF view of the `gguf` section, the expert layout read from its section's
 // text, and the hc8 table round trip.  No model, no GPU.
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/core/model_file.hpp"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/core/model_file.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
 
 #include <chrono>
 #include <cstdio>
@@ -15,7 +15,7 @@
 #include <vector>
 
 namespace fs = std::filesystem;
-using namespace swaggifier::core;
+using namespace hosohoso::core;
 
 namespace {
 int g_fail = 0;
@@ -28,7 +28,7 @@ struct TempDir {
     fs::path path;
     TempDir() {
         path = fs::temp_directory_path() /
-               ("swaggifier-model-file-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+               ("hosohoso-model-file-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
         fs::create_directories(path);
     }
     ~TempDir() { std::error_code ignored; fs::remove_all(path, ignored); }
@@ -89,11 +89,11 @@ int main() {
     for (size_t i = 0; i < 100; ++i) gg[i] = (char) i;
     for (size_t i = 0; i < 40; ++i) gg[kTensorAlign + i] = (char) (200 + i);
     const std::string meta =
-        R"({"format":"swaggifier","gguf_kv":{"general.architecture":"qwen4exp","qwen4exp.expert_count":512,)"
+        R"({"format":"hosohoso","gguf_kv":{"general.architecture":"qwen4exp","qwen4exp.expert_count":512,)"
         R"("qwen4exp.rope.freq_base":10000000.0,"tok":["a","b","c"],"neg":-3,"name":"hé"},)"
         R"("tensors":{"a.weight":{"type":"F32","type_id":0,"shape":[25],"bytes":100,"offset":0},)"
         R"("b.weight":{"type":"F32","type_id":0,"shape":[5,2],"bytes":40,"offset":4096}}})";
-    swaggifier::core::Hc8Copy c;
+    hosohoso::core::Hc8Copy c;
     c.name = "blk.0.hc_attn_down.weight";
     c.rows = 3; c.cols = 64; c.srow = 8;
     c.data.resize(3 * 64 + 3 * 8 * 2);
@@ -103,7 +103,7 @@ int main() {
     const std::string layout =
         "# experts v5: layer gu_type d_type offset blob_bytes (n_expert 2, total 0)\n";
 
-    const std::string path = write_model(d.path / "m.swaggifier", {{"meta", meta}, {"gguf", gg}, {"hc8", hc8_bytes},
+    const std::string path = write_model(d.path / "m.hosohoso", {{"meta", meta}, {"gguf", gg}, {"hc8", hc8_bytes},
                                                                 {"experts.layout", layout}});
     std::printf("1. the table\n");
     ModelFile m;
@@ -116,13 +116,13 @@ int main() {
     {
         ModelFile bad;
         std::string e2;
-        const std::string trunc = write_model(d.path / "t.swaggifier", {{"meta", meta}}, true);
+        const std::string trunc = write_model(d.path / "t.hosohoso", {{"meta", meta}}, true);
         check(!bad.open(trunc, e2) && e2.find("truncated") != std::string::npos, "a truncated file is refused: " + e2);
-        std::ofstream(d.path / "n.swaggifier") << std::string(70000, 'x');
-        check(!bad.open((d.path / "n.swaggifier").string(), e2), "a file without the magic is refused");
-        const std::string v1 = write_model(d.path / "v1.swaggifier", {{"meta", meta}}, false, 1);
+        std::ofstream(d.path / "n.hosohoso") << std::string(70000, 'x');
+        check(!bad.open((d.path / "n.hosohoso").string(), e2), "a file without the magic is refused");
+        const std::string v1 = write_model(d.path / "v1.hosohoso", {{"meta", meta}}, false, 1);
         check(!bad.open(v1, e2) && e2.find("version 1") != std::string::npos &&
-                  e2.find("tools/migrations/swaggifier_v1_to_v2.py") != std::string::npos,
+                  e2.find("tools/migrations/hosohoso_v1_to_v2.py") != std::string::npos,
               "a version 1 file is refused with the migration's name: " + e2);
     }
 
@@ -130,15 +130,15 @@ int main() {
     check(m.load_meta(err), "load_meta: " + err);
     check(m.register_gguf_view(err), "register_gguf_view: " + err);
     {
-        const swaggifier::GgufModel g(std::vector<std::string>{path});
-        const swaggifier::MetaValue* ec = g.meta().get("qwen4exp.expert_count");
-        const swaggifier::MetaValue* fb = g.meta().get("qwen4exp.rope.freq_base");
-        const swaggifier::MetaValue* nm = g.meta().get("name");
-        const swaggifier::MetaValue* tk = g.meta().get("tok");
+        const hosohoso::GgufModel g(std::vector<std::string>{path});
+        const hosohoso::MetaValue* ec = g.meta().get("qwen4exp.expert_count");
+        const hosohoso::MetaValue* fb = g.meta().get("qwen4exp.rope.freq_base");
+        const hosohoso::MetaValue* nm = g.meta().get("name");
+        const hosohoso::MetaValue* tk = g.meta().get("tok");
         check(ec && ec->u == 512 && fb && fb->num() == 1e7 && nm && nm->s == "h\xc3\xa9" && tk && tk->count == 3,
               "kv: integer, float, escaped string, array");
         size_t shard = 9;
-        const swaggifier::TensorInfo* t = g.find("b.weight", &shard);
+        const hosohoso::TensorInfo* t = g.find("b.weight", &shard);
         check(t && shard == 0 && t->shape.size() == 2 && t->shape[1] == 2 && t->type == 0 &&
                   g.shard(0).data_start() + t->offset == m.range("gguf").offset + 4096 &&
                   g.shard(0).tensor_data(*t)[0] == (uint8_t) 200,
@@ -150,11 +150,11 @@ int main() {
     {
         std::vector<uint8_t> text;
         check(m.read("experts.layout", text, err), "read the layout section");
-        // a header of the .swaggifier spelling with no rows is refused as incomplete, not for its header
-        const bool ok = swaggifier::kernels::cpu::expert_layout_load_text(std::string(text.begin(), text.end()), 2, 2, err, 2560, 640);
+        // a header of the .hosohoso spelling with no rows is refused as incomplete, not for its header
+        const bool ok = hosohoso::kernels::cpu::expert_layout_load_text(std::string(text.begin(), text.end()), 2, 2, err, 2560, 640);
         check(!ok && err.find("missing or not contiguous") != std::string::npos,
               "\"# experts v5\" is read as a layout header: " + err);
-        check(!swaggifier::kernels::cpu::expert_layout_load_text(std::string(), 2, 2, err, 2560, 640), "empty text is refused");
+        check(!hosohoso::kernels::cpu::expert_layout_load_text(std::string(), 2, 2, err, 2560, 640), "empty text is refused");
     }
     {
         std::map<std::string, Hc8Copy> back;
@@ -200,15 +200,15 @@ int main() {
     }
     {
         const std::vector<std::string> bad_metas = {
-            R"({"format":"swaggifier","gguf_kv":{},"tensors":{"w":{"type_id":-1,"shape":[4],"offset":0}}})",
-            R"({"format":"swaggifier","gguf_kv":{},"tensors":{"w":{"type_id":4294967296,"shape":[4],"offset":0}}})",
-            R"({"format":"swaggifier","gguf_kv":{},"tensors":{"w":{"type_id":0,"shape":[-4],"offset":0}}})",
-            R"({"format":"swaggifier","gguf_kv":{},"tensors":{"w":{"type_id":0,"shape":[4],"offset":-1}}})",
-            R"({"format":"swaggifier","gguf_kv":{},"tensors":{"w":{"type_id":0,"shape":[4],"offset":999999}}})",
-            R"({"format":"swaggifier","gguf_kv":{},"tensors":{"w":{"type_id":0,"shape":[4],"offset":0,"bytes":-8}}})",
+            R"({"format":"hosohoso","gguf_kv":{},"tensors":{"w":{"type_id":-1,"shape":[4],"offset":0}}})",
+            R"({"format":"hosohoso","gguf_kv":{},"tensors":{"w":{"type_id":4294967296,"shape":[4],"offset":0}}})",
+            R"({"format":"hosohoso","gguf_kv":{},"tensors":{"w":{"type_id":0,"shape":[-4],"offset":0}}})",
+            R"({"format":"hosohoso","gguf_kv":{},"tensors":{"w":{"type_id":0,"shape":[4],"offset":-1}}})",
+            R"({"format":"hosohoso","gguf_kv":{},"tensors":{"w":{"type_id":0,"shape":[4],"offset":999999}}})",
+            R"({"format":"hosohoso","gguf_kv":{},"tensors":{"w":{"type_id":0,"shape":[4],"offset":0,"bytes":-8}}})",
         };
         for (size_t idx = 0; idx < bad_metas.size(); ++idx) {
-            const std::string bp = write_model(d.path / ("bad_meta_" + std::to_string(idx) + ".swaggifier"),
+            const std::string bp = write_model(d.path / ("bad_meta_" + std::to_string(idx) + ".hosohoso"),
                                                {{"meta", bad_metas[idx]}, {"gguf", gg}});
             ModelFile bm;
             std::string berr;
@@ -231,7 +231,7 @@ int main() {
         std::string bad_hc8(256, '\0');
         std::memcpy(bad_hc8.data(), &hh, sizeof hh);
         std::memcpy(bad_hc8.data() + sizeof hh, &he, sizeof he);
-        const std::string hp = write_model(d.path / "bad_hc8.swaggifier", {{"hc8", bad_hc8}});
+        const std::string hp = write_model(d.path / "bad_hc8.hosohoso", {{"hc8", bad_hc8}});
         ModelFile hm;
         std::string herr;
         std::map<std::string, Hc8Copy> out_hc8;
@@ -241,8 +241,8 @@ int main() {
     {
         const std::string fp8_sec(64, '\0');
         const std::string ok_meta =
-            R"({"format":"swaggifier","gguf_kv":{},"tensors":{},"hc_fp8":{"tensors":{"w":{"rows":4,"cols":8,"codes":0,"scales":32}}}})";
-        const std::string ok_path = write_model(d.path / "ok_hcfp8.swaggifier", {{"meta", ok_meta}, {"hc_fp8", fp8_sec}});
+            R"({"format":"hosohoso","gguf_kv":{},"tensors":{},"hc_fp8":{"tensors":{"w":{"rows":4,"cols":8,"codes":0,"scales":32}}}})";
+        const std::string ok_path = write_model(d.path / "ok_hcfp8.hosohoso", {{"meta", ok_meta}, {"hc_fp8", fp8_sec}});
         ModelFile ok_mf;
         std::string ferr;
         check(ok_mf.open(ok_path, ferr) && ok_mf.load_meta(ferr) && hc_fp8_read(ok_mf, ferr),
@@ -253,15 +253,15 @@ int main() {
               "hc_fp8_find resolves section-relative offsets");
 
         const std::vector<std::string> bad_fp8 = {
-            R"({"format":"swaggifier","gguf_kv":{},"tensors":{},"hc_fp8":{"tensors":{"w":{"rows":9223372036854775808,"cols":2,"codes":0,"scales":0}}}})",
-            R"({"format":"swaggifier","gguf_kv":{},"tensors":{},"hc_fp8":{"tensors":{"w":{"rows":4,"cols":4611686018427387905,"codes":0,"scales":8}}}})",
-            R"({"format":"swaggifier","gguf_kv":{},"tensors":{},"hc_fp8":{"tensors":{"w":{"rows":2,"cols":2,"codes":18446744073709551615,"scales":0}}}})",
-            R"({"format":"swaggifier","gguf_kv":{},"tensors":{},"hc_fp8":{"tensors":{"w":{"rows":2,"cols":2,"codes":0,"scales":18446744073709551615}}}})",
-            R"({"format":"swaggifier","gguf_kv":{},"tensors":{},"hc_fp8":{"tensors":{"w":{"rows":-1,"cols":4,"codes":0,"scales":0}}}})",
-            R"({"format":"swaggifier","gguf_kv":{},"tensors":{},"hc_fp8":{"tensors":{"w":{"rows":4,"cols":"8","codes":0,"scales":0}}}})",
+            R"({"format":"hosohoso","gguf_kv":{},"tensors":{},"hc_fp8":{"tensors":{"w":{"rows":9223372036854775808,"cols":2,"codes":0,"scales":0}}}})",
+            R"({"format":"hosohoso","gguf_kv":{},"tensors":{},"hc_fp8":{"tensors":{"w":{"rows":4,"cols":4611686018427387905,"codes":0,"scales":8}}}})",
+            R"({"format":"hosohoso","gguf_kv":{},"tensors":{},"hc_fp8":{"tensors":{"w":{"rows":2,"cols":2,"codes":18446744073709551615,"scales":0}}}})",
+            R"({"format":"hosohoso","gguf_kv":{},"tensors":{},"hc_fp8":{"tensors":{"w":{"rows":2,"cols":2,"codes":0,"scales":18446744073709551615}}}})",
+            R"({"format":"hosohoso","gguf_kv":{},"tensors":{},"hc_fp8":{"tensors":{"w":{"rows":-1,"cols":4,"codes":0,"scales":0}}}})",
+            R"({"format":"hosohoso","gguf_kv":{},"tensors":{},"hc_fp8":{"tensors":{"w":{"rows":4,"cols":"8","codes":0,"scales":0}}}})",
         };
         for (size_t idx = 0; idx < bad_fp8.size(); ++idx) {
-            const std::string bp = write_model(d.path / ("bad_fp8_" + std::to_string(idx) + ".swaggifier"),
+            const std::string bp = write_model(d.path / ("bad_fp8_" + std::to_string(idx) + ".hosohoso"),
                                                {{"meta", bad_fp8[idx]}, {"hc_fp8", fp8_sec}});
             ModelFile bm;
             std::string berr;
@@ -276,9 +276,9 @@ int main() {
         const std::string legacy_df(64, 'L');
         const std::string data_df(96, 'D');
         const std::string meta_named =
-            R"({"format":"swaggifier","gguf_kv":{},"tensors":{},"dflash2":{"section":"dflash2/data"}})";
+            R"({"format":"hosohoso","gguf_kv":{},"tensors":{},"dflash2":{"section":"dflash2/data"}})";
         const std::string p_named = write_model(
-            d.path / "df_named.swaggifier",
+            d.path / "df_named.hosohoso",
             {{"meta", meta_named}, {"dflash2", legacy_df}, {"dflash2/data", data_df}});
         ModelFile mf_named;
         std::string derr;
@@ -290,9 +290,9 @@ int main() {
               "meta.dflash2.section takes precedence over legacy dflash2 section");
 
         const std::string meta_missing_sec =
-            R"({"format":"swaggifier","gguf_kv":{},"tensors":{},"dflash2":{"section":"dflash2/absent"}})";
+            R"({"format":"hosohoso","gguf_kv":{},"tensors":{},"dflash2":{"section":"dflash2/absent"}})";
         const std::string p_fallback = write_model(
-            d.path / "df_fallback.swaggifier",
+            d.path / "df_fallback.hosohoso",
             {{"meta", meta_missing_sec}, {"dflash2", legacy_df}, {"dflash2/data", data_df}});
         ModelFile mf_fb;
         ModelSources s_fb;
@@ -301,9 +301,9 @@ int main() {
         check(s_fb.dflash2.offset == mf_fb.range("dflash2").offset && s_fb.dflash2.bytes == legacy_df.size(),
               "absent meta.dflash2.section falls back to dflash2");
 
-        const std::string meta_plain = R"({"format":"swaggifier","gguf_kv":{},"tensors":{}})";
+        const std::string meta_plain = R"({"format":"hosohoso","gguf_kv":{},"tensors":{}})";
         const std::string p_data_only = write_model(
-            d.path / "df_data_only.swaggifier",
+            d.path / "df_data_only.hosohoso",
             {{"meta", meta_plain}, {"dflash2/data", data_df}});
         ModelFile mf_do;
         ModelSources s_do;
@@ -312,7 +312,7 @@ int main() {
         check(s_do.dflash2.offset == mf_do.range("dflash2/data").offset && s_do.dflash2.bytes == data_df.size(),
               "dflash2/data still resolves when dflash2 section is absent");
 
-        const std::string p_no_df = write_model(d.path / "df_none.swaggifier", {{"meta", meta_plain}});
+        const std::string p_no_df = write_model(d.path / "df_none.hosohoso", {{"meta", meta_plain}});
         ModelFile mf_none;
         check(mf_none.open(p_no_df, derr) && mf_none.load_meta(derr), "open pack with no dflash2 section");
         model_sources(mf_none, s_named);

@@ -1,10 +1,10 @@
 // src/models/qwen4exp/decode/layout.cpp - the shape checks.  See the header for why this exists.
 #include <cstring>
-#include "swaggifier/models/qwen4exp/decode/layout.hpp"
+#include "hosohoso/models/qwen4exp/decode/layout.hpp"
 
 #include <cstdio>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 namespace {
 
 /// A required 2-D shape.  `ne0` is the CONTIGUOUS axis, matching the manifest and `s_gemv`'s convention
@@ -181,4 +181,4 @@ bool check_all(const WeightTable& table, const ModelGeometry& g, std::string& er
     return true;
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

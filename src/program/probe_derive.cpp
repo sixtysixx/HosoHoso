@@ -1,12 +1,12 @@
 // src/program/probe_derive.cpp - see probe_derive.hpp.
-#include "swaggifier/program/probe_derive.hpp"
+#include "hosohoso/program/probe_derive.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
 
-namespace swaggifier::program {
+namespace hosohoso::program {
 
 namespace {
 std::string fmt(const char* f, ...) {
@@ -115,4 +115,4 @@ std::string format_adapt_line(const std::vector<AdaptTrial>& trials, double band
     return s + fmt(" tok/s (band %.1f%%)", band * 100.0);
 }
 
-}  // namespace swaggifier::program
+}  // namespace hosohoso::program

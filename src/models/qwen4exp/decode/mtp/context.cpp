@@ -1,7 +1,7 @@
 #include "common.hpp"
-#include "swaggifier/models/qwen4exp/kernels/q80_vhead.hpp"
+#include "hosohoso/models/qwen4exp/kernels/q80_vhead.hpp"
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 
 using namespace mtp_detail;
 
@@ -55,15 +55,15 @@ void MtpDrafter::ctx_flush(cudaStream_t cs) {
     cudaMemcpyAsync(dxids_, xpend_.data(), (size_t) n * 4, cudaMemcpyHostToDevice, cs);
     if (rows_mapped_) {   // the rows are read through the map, so the ids (and a Q8_0 head's 2-bit rows) only
         cudaMemcpyAsync(dvocab_ + at, dxids_, (size_t) n * 4, cudaMemcpyDeviceToDevice, cs);
-        if (proxy_ != nullptr) swaggifier::kernels::q80_proxy_pack(head_->weights(), at, n, proxy_, n_tier1_, cs, dvocab_);
+        if (proxy_ != nullptr) hosohoso::kernels::q80_proxy_pack(head_->weights(), at, n, proxy_, n_tier1_, cs, dvocab_);
     } else {
         const int64_t row_bytes = (int64_t) head_->row_bytes();
-        swaggifier::kernels::gather_rows((const uint8_t*) head_->weights(), row_bytes, dxids_, n, dhead_ + at * row_bytes, cs);
-        if (head_->planes()) swaggifier::kernels::q80p_unpack(dhead_ + at * row_bytes, (int) g_->n_embd, n, cs);
+        hosohoso::kernels::gather_rows((const uint8_t*) head_->weights(), row_bytes, dxids_, n, dhead_ + at * row_bytes, cs);
+        if (head_->planes()) hosohoso::kernels::q80p_unpack(dhead_ + at * row_bytes, (int) g_->n_embd, n, cs);
         if (q4_ != nullptr)
-            swaggifier::kernels::q80_to_q40(dhead_ + at * row_bytes, q4_ + at * (int64_t) (g_->n_embd / 32) * 18,
+            hosohoso::kernels::q80_to_q40(dhead_ + at * row_bytes, q4_ + at * (int64_t) (g_->n_embd / 32) * 18,
                                         n * (int64_t) (g_->n_embd / 32), cs);
-        if (proxy_ != nullptr) swaggifier::kernels::q5k_proxy_pack(dhead_, at, n, proxy_, n_tier1_, cs);
+        if (proxy_ != nullptr) hosohoso::kernels::q5k_proxy_pack(dhead_, at, n, proxy_, n_tier1_, cs);
         cudaMemcpyAsync(dvocab_ + at, dxids_, (size_t) n * 4, cudaMemcpyDeviceToDevice, cs);
     }
     if (!diag_map_.empty()) std::copy(xpend_.begin(), xpend_.end(), diag_map_.begin() + at);

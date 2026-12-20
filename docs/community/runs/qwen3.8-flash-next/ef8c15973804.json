@@ -22,5 +22,5 @@
   "prefill_16k_tps": 1558.5,
   "prefill_64k_tps": 1955.6,
   "decode_tps": 70.8,
-  "notes": "Core i7-10700, ASUS Z490-F, 128 GB DDR4, single RTX 5060 Ti on PCIe 3.0 x8. Swaggifier v0.3.0; no expert SSD spill."
+  "notes": "Core i7-10700, ASUS Z490-F, 128 GB DDR4, single RTX 5060 Ti on PCIe 3.0 x8. HosoHoso v0.3.0; no expert SSD spill."
 }

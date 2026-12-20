@@ -1,13 +1,13 @@
 #include "common.hpp"
 #include "expert_plan.hpp"
-#include "swaggifier/models/qwen4exp/decode/verify.hpp"
-#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/models/qwen4exp/kernels/cvec.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/models/qwen4exp/kernels/q5k_head.hpp"
-#include "swaggifier/models/qwen4exp/kernels/q80_vhead.hpp"
+#include "hosohoso/models/qwen4exp/decode/verify.hpp"
+#include "hosohoso/models/qwen4exp/decode/native_head.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/models/qwen4exp/kernels/cvec.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/models/qwen4exp/kernels/q5k_head.hpp"
+#include "hosohoso/models/qwen4exp/kernels/q80_vhead.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -15,7 +15,7 @@
 #include <exception>
 #include <string>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 using namespace verify_detail;
 
 // The head's rows are split by the time each card takes for its share: CUDA0 streams its rows, the peer streams
@@ -23,7 +23,7 @@ using namespace verify_detail;
 // does not pay for its two hand-offs, so it is taken only when the peer's share is large.
 // CUDA0's rows of the head split by vocabulary (0: no split), from the cards' bandwidths.
 static int hs_plan(size_t rb, int type, int V, int N, int T, int dev0, int dev1) {
-    if (type == 13 ? !swaggifier::kernels::q5k_head_supported(N, T) : type == 14) return 0;
+    if (type == 13 ? !hosohoso::kernels::q5k_head_supported(N, T) : type == 14) return 0;
     const double bw0 = card_bandwidth(dev0), bw1 = card_bandwidth(dev1);
     if (bw0 <= 0.0 || bw1 <= 0.0 || rb == 0) return 0;
     const double pcie = 25e9, cols = 3.0;   // the hand-off rate and a typical window
@@ -48,26 +48,26 @@ static int hs_plan_two(int V, int dev0, int dev1) {
 }
 
 bool Verifier::hs_two_stage(int type, int64_t n_vocab, int64_t n_embd, int max_t, int dev0, int dev1) {
-    return dev1 >= 0 && dev1 != dev0 && type == 8 && swaggifier::kernels::q80p_supported((int) n_embd, std::min(max_t, 8)) &&
+    return dev1 >= 0 && dev1 != dev0 && type == 8 && hosohoso::kernels::q80p_supported((int) n_embd, std::min(max_t, 8)) &&
            hs_plan_two((int) n_vocab, dev0, dev1) > 0;
 }
 
 // the peer's copy of the input: the q8_1 columns, then the list length
-static size_t hs_two_input_bytes(int N, int T) { return swaggifier::kernels::q80p_vhead_input_bytes(N, T); }
+static size_t hs_two_input_bytes(int N, int T) { return hosohoso::kernels::q80p_vhead_input_bytes(N, T); }
 
 int64_t Verifier::hs_peer_bytes(size_t row_bytes, int type, int64_t n_vocab, int64_t n_embd, int max_t, int dev0, int dev1) {
     if (dev1 < 0 || dev1 == dev0) return 0;
     if (hs_two_stage(type, n_vocab, n_embd, max_t, dev0, dev1)) {
         const int64_t r1 = n_vocab - hs_plan_two((int) n_vocab, dev0, dev1);
         return r1 * (int64_t) row_bytes + (int64_t) hs_two_input_bytes((int) n_embd, max_t) + (int64_t) max_t * r1 * 4 +
-               (int64_t) swaggifier::kernels::q80p_vhead_scratch_bytes();
+               (int64_t) hosohoso::kernels::q80p_vhead_scratch_bytes();
     }
     // planned on a solo window, as hs_init plans it; its buffers hold the widest window, a batch window's
-    const int rows = hs_plan(row_bytes, type, (int) n_vocab, (int) n_embd, std::min(max_t, swaggifier::kernels::kVerifySegMaxT),
+    const int rows = hs_plan(row_bytes, type, (int) n_vocab, (int) n_embd, std::min(max_t, hosohoso::kernels::kVerifySegMaxT),
                              dev0, dev1);
     if (rows == 0) return 0;
     const int64_t r1 = n_vocab - rows;
-    return r1 * (int64_t) row_bytes + (int64_t) swaggifier::kernels::native_q8_1_bytes((int) n_embd, max_t) +
+    return r1 * (int64_t) row_bytes + (int64_t) hosohoso::kernels::native_q8_1_bytes((int) n_embd, max_t) +
            (int64_t) max_t * r1 * 4;
 }
 
@@ -80,28 +80,28 @@ void Verifier::hs_init() {
     if (head_->planes() && head_keep_d_ != nullptr && le_ >= g_->n_layers &&
         hs_two_stage(head_->type(), V, N, T, device_, dm_->pdev)) {   // the two-stage head's split
         const int rows = hs_plan_two(V, device_, dm_->pdev), r1 = V - rows;
-        const size_t xk = hs_two_input_bytes(N, T), lb = swaggifier::kernels::q80p_vhead_list_bytes(8, r1);
+        const size_t xk = hs_two_input_bytes(N, T), lb = hosohoso::kernels::q80p_vhead_list_bytes(8, r1);
         bool ok;
         {
             const OnDevice on(dm_->pdev);
             ok = cudaMalloc(&hs_w_, (size_t) r1 * rb) == cudaSuccess && cudaMalloc(&hs_xq_, xk) == cudaSuccess &&
                  cudaMalloc((void**) &hs_y_, (size_t) T * r1 * 4) == cudaSuccess &&
-                 cudaMalloc(&hs_scr_, swaggifier::kernels::q80p_vhead_scratch_bytes()) == cudaSuccess &&
-                 cudaMemset(hs_scr_, 0, swaggifier::kernels::q80p_vhead_scratch_bytes()) == cudaSuccess;
+                 cudaMalloc(&hs_scr_, hosohoso::kernels::q80p_vhead_scratch_bytes()) == cudaSuccess &&
+                 cudaMemset(hs_scr_, 0, hosohoso::kernels::q80p_vhead_scratch_bytes()) == cudaSuccess;
             ok = ok && cudaMemcpyPeer(hs_w_, dm_->pdev, (const uint8_t*) head_->weights() + (size_t) rows * rb, device_,
                                       (size_t) r1 * rb) == cudaSuccess && cudaDeviceSynchronize() == cudaSuccess;
-            if (ok) swaggifier::kernels::q80p_vhead_prepare();   // launched behind the peer's persistent window later
+            if (ok) hosohoso::kernels::q80p_vhead_prepare();   // launched behind the peer's persistent window later
         }
         {
             const OnDevice on(device_);
             void* d = nullptr;
-            ok = ok && mapped(swaggifier::kernels::q80p_vhead_link_bytes(), &hs_link_, &d) &&
-                 mapped(swaggifier::kernels::q80p_vhead_input_bytes(N, T), &hs_input_, &d) && mapped(lb, &hs_list_, &d);
+            ok = ok && mapped(hosohoso::kernels::q80p_vhead_link_bytes(), &hs_link_, &d) &&
+                 mapped(hosohoso::kernels::q80p_vhead_input_bytes(N, T), &hs_input_, &d) && mapped(lb, &hs_list_, &d);
         }
         if (!ok) {
             cudaGetLastError();
             hs_free();
-            swaggifier::log::warn("swaggifier verify", "the head stays whole on CUDA0: no room for the peer's share");
+            hosohoso::log::warn("hosohoso verify", "the head stays whole on CUDA0: no room for the peer's share");
             return;
         }
         hs_rows_ = rows;
@@ -112,25 +112,25 @@ void Verifier::hs_init() {
         {   // one pass of the peer's part at load (window 0, list length 0, met at once by the zeroed link): its first
             // launches on the persistent window's stream are not paid by a request
             const OnDevice on(dm_->pdev);
-            swaggifier::kernels::q80p_vhead_fetch(hs_input_, hs_link_, hs_xq_, hs_k_, N, T, hs_scr_, dm_->ps);
-            swaggifier::kernels::q80p_vhead(hs_w_, hs_xq_, hs_y_, N, r1, T, hs_k_, hs_scr_, dm_->ps, -1, nullptr,
+            hosohoso::kernels::q80p_vhead_fetch(hs_input_, hs_link_, hs_xq_, hs_k_, N, T, hs_scr_, dm_->ps);
+            hosohoso::kernels::q80p_vhead(hs_w_, hs_xq_, hs_y_, N, r1, T, hs_k_, hs_scr_, dm_->ps, -1, nullptr,
                                         (const unsigned*) hs_link_);
-            swaggifier::kernels::q80p_vhead_list(hs_y_, r1, T, hs_k_, hs_scr_, hs_list_, hs_link_, dm_->ps);
+            hosohoso::kernels::q80p_vhead_list(hs_y_, r1, T, hs_k_, hs_scr_, hs_list_, hs_link_, dm_->ps);
             if (cudaStreamSynchronize(dm_->ps) != cudaSuccess) {
                 cudaGetLastError();
                 hs_free();
-                swaggifier::log::warn("swaggifier verify", "the head stays whole on CUDA0: the peer's share did not run");
+                hosohoso::log::warn("hosohoso verify", "the head stays whole on CUDA0: the peer's share did not run");
                 return;
             }
         }
-        swaggifier::log::info("swaggifier verify", "the head is split by vocabulary: CUDA0 screens %d rows, the peer %d", rows, r1);
+        hosohoso::log::info("hosohoso verify", "the head is split by vocabulary: CUDA0 screens %d rows, the peer %d", rows, r1);
         return;
     }
     const int rows = hs_plan(rb, head_->type(), V, N, T, device_, dm_->pdev);
     if (rows == 0) return;
     // planned on a solo window; the buffers hold the widest window, a batch window's (max_t_ columns)
     const int r1 = V - rows;
-    const size_t xb = swaggifier::kernels::native_q8_1_bytes(N, max_t_);
+    const size_t xb = hosohoso::kernels::native_q8_1_bytes(N, max_t_);
     bool ok;
     {
         const OnDevice on(dm_->pdev);
@@ -151,12 +151,12 @@ void Verifier::hs_init() {
     if (!ok) {
         cudaGetLastError();
         hs_free();
-        swaggifier::log::warn("swaggifier verify", "the head stays whole on CUDA0: no room for the peer's share");
+        hosohoso::log::warn("hosohoso verify", "the head stays whole on CUDA0: no room for the peer's share");
         return;
     }
     hs_rows_ = rows;
     hs_dev_ = dm_->pdev;
-    swaggifier::log::info("swaggifier verify", "the head is split by vocabulary: CUDA0 %d rows, the peer %d rows", rows, r1);
+    hosohoso::log::info("hosohoso verify", "the head is split by vocabulary: CUDA0 %d rows, the peer %d rows", rows, r1);
 }
 
 void Verifier::hs_free() {
@@ -190,10 +190,10 @@ bool Verifier::hs_launch(int T, std::string& err) {
     const OnDevice on(dm_->pdev);
     const int N = (int) g_->n_embd, r1 = (int) n_vocab_ - hs_rows_;
     try {
-        swaggifier::kernels::q80p_vhead_fetch(hs_input_, hs_link_, hs_xq_, hs_k_, N, T, hs_scr_, dm_->ps);
-        swaggifier::kernels::q80p_vhead(hs_w_, hs_xq_, hs_y_, N, r1, T, hs_k_, hs_scr_, dm_->ps, -1, nullptr,
+        hosohoso::kernels::q80p_vhead_fetch(hs_input_, hs_link_, hs_xq_, hs_k_, N, T, hs_scr_, dm_->ps);
+        hosohoso::kernels::q80p_vhead(hs_w_, hs_xq_, hs_y_, N, r1, T, hs_k_, hs_scr_, dm_->ps, -1, nullptr,
                                     (const unsigned*) hs_link_);
-        swaggifier::kernels::q80p_vhead_list(hs_y_, r1, T, hs_k_, hs_scr_, hs_list_, hs_link_, dm_->ps);
+        hosohoso::kernels::q80p_vhead_list(hs_y_, r1, T, hs_k_, hs_scr_, hs_list_, hs_link_, dm_->ps);
     } catch (const std::exception& e) {
         err = std::string("verify: the peer's share of the head: ") + e.what();
         return false;
@@ -205,4 +205,4 @@ bool Verifier::hs_launch(int T, std::string& err) {
     return true;
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

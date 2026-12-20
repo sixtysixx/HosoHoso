@@ -1,16 +1,16 @@
 #include "experts.hpp"
-#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
-#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
-#include "swaggifier/models/qwen4exp/prefill/gemm.hpp"
-#include "swaggifier/models/qwen4exp/prefill/moe_fused.hpp"
-#include "swaggifier/prefill/moe_mmq.hpp"
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/models/qwen4exp/prefill/prefill.hpp"
+#include "hosohoso/models/qwen4exp/decode/mtp.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/models/qwen4exp/decode/native_head.hpp"
+#include "hosohoso/models/qwen4exp/prefill/gemm.hpp"
+#include "hosohoso/models/qwen4exp/prefill/moe_fused.hpp"
+#include "hosohoso/prefill/moe_mmq.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/log.hpp"
 #include <algorithm>
 
-namespace swaggifier::prefill {
+namespace hosohoso::prefill {
 using namespace detail;
 
 bool Prefill::Run::Chunk::Experts::Group::peer_experts() {
@@ -71,4 +71,4 @@ bool Prefill::Run::Chunk::Experts::Group::peer_experts() {
     return P.share->run(L, m.mixed32(T, m.cs), (int) T, ex, m.Dm + (size_t) rows_local * N, m.cs, err);
 }
 
-}  // namespace swaggifier::prefill
+}  // namespace hosohoso::prefill

@@ -1,9 +1,9 @@
 // src/core/ram_load.cpp - the RAM tier's memory: allocation, pinning and registration.
-#include "swaggifier/core/ram_load.hpp"
-#include "swaggifier/core/vmm.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/memory.hpp"
+#include "hosohoso/core/ram_load.hpp"
+#include "hosohoso/core/vmm.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/memory.hpp"
 
 #include <cuda_runtime.h>
 #include <cuda.h>
@@ -16,7 +16,7 @@
 #include <thread>
 #include <utility>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 
 namespace {
 
@@ -178,7 +178,7 @@ RamPin pin_ram_bounded(void* base, uint64_t bytes, uint64_t lock_bytes, const st
         if (e == cudaSuccess) return true;
         p.refused = cudaGetErrorString(e);
         if (off != 0 || n != bytes)
-            swaggifier::log::warn("RAM registration", "%s at %llu MiB for %llu MiB: %d (%s)", operation,
+            hosohoso::log::warn("RAM registration", "%s at %llu MiB for %llu MiB: %d (%s)", operation,
                 (unsigned long long) (off >> 20), (unsigned long long) (n >> 20), (int) e, p.refused.c_str());
         (void) cudaGetLastError();
         return false;
@@ -447,4 +447,4 @@ std::vector<RamPin> pin_ram_spans(const std::vector<uint8_t*>& spans, const std:
     return pins;
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

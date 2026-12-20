@@ -9,7 +9,7 @@
 #include <mutex>
 #include <utility>
 
-namespace swaggifier::program::tokenizer {
+namespace hosohoso::program::tokenizer {
 
 namespace {
 
@@ -419,4 +419,4 @@ const uint16_t* cpt_flag_table() {
     return table.data();
 }
 
-}  // namespace swaggifier::program::tokenizer
+}  // namespace hosohoso::program::tokenizer

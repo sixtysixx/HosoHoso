@@ -1,12 +1,12 @@
 # Qwen3.6-35B-A3B
 
-A mixture-of-experts model built on the Qwen3.5/3.6 hybrid stack (`qwen35moe`). Runs on one Blackwell GPU with the same command as any model: `swaggifier serve PACK`. What it supports next to the others: [models](index.md). Rounding and quality: [precision](../precision/qwen36-35b-a3b.md).
+A mixture-of-experts model built on the Qwen3.5/3.6 hybrid stack (`qwen35moe`). Runs on one Blackwell GPU with the same command as any model: `bin/hosohoso serve PACK`. What it supports next to the others: [models](index.md). Rounding and quality: [precision](../precision/qwen36-35b-a3b.md).
 
 ## Pack
 
-One `.swaggifier` file (21.1 GiB) converted from the official BF16 checkpoint ([Qwen/Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B), Apache-2.0), with routed experts rounded to 4-bit NVFP4 on the GPU and the MTP drafter included:
+One `.hosohoso` file (21.1 GiB) converted from the official BF16 checkpoint ([Qwen/Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B), Apache-2.0), with routed experts rounded to 4-bit NVFP4 on the GPU and the MTP drafter included:
 
-- Download: [Hugging Face](https://huggingface.co/jesdga/Qwen3.6-35B-A3B-Basalt) (`hf download jesdga/Qwen3.6-35B-A3B-Swaggifier Qwen3.6-35B-A3B-NVFP4.swaggifier --local-dir models`).
+- Download: [Hugging Face](https://huggingface.co/jesdga/Qwen3.6-35B-A3B-Basalt) (`hf download jesdga/Qwen3.6-35B-A3B-HosoHoso Qwen3.6-35B-A3B-NVFP4.hosohoso --local-dir models`).
 - Build from a BF16 checkpoint: [model file](../model-file/qwen36-35b-a3b.md).
 
 ## Architecture
@@ -26,7 +26,7 @@ On by default with the pack's MTP drafter (`--spec` default 8; `--spec 0` turns 
 
 ## Speed
 
-`swaggifier-bench --seed 1 -r 2` on an RTX 5090 at 400 W, `--kv int8`, the pack's MTP drafter at its default:
+`hosohoso-bench --seed 1 -r 2` on an RTX 5090 at 400 W, `--kv int8`, the pack's MTP drafter at its default:
 
 | Test                      |  tok/s | Draft acceptance | Tokens per draft |
 | ------------------------- | -----: | ---------------: | ---------------: |

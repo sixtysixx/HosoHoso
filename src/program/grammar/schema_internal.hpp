@@ -14,7 +14,7 @@
 
 #include "json_value.hpp"
 
-namespace swaggifier::program::grammar {
+namespace hosohoso::program::grammar {
 
 /// Unescapes one RFC 6901 JSON Pointer reference token (~1 -> /, ~0 -> ~) in a single left-to-right pass.
 inline bool json_pointer_unescape(std::string_view token, std::string& out) {
@@ -130,4 +130,4 @@ private:
 /// The grammar for a whole document (rule `root`), as llama.cpp's json_schema_to_grammar. Throws std::invalid_argument.
 std::string schema_document_to_gbnf(const SchemaDocument& doc);
 
-}  // namespace swaggifier::program::grammar
+}  // namespace hosohoso::program::grammar

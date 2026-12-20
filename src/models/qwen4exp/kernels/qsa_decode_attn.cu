@@ -1,11 +1,11 @@
-// src/models/qwen4exp/kernels/qsa_decode_attn.cu - see include/swaggifier/models/qwen4exp/kernels/qsa_decode_attn.hpp.
-#include "swaggifier/models/qwen4exp/kernels/qsa_decode_attn.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_q8.hpp"
-#include "swaggifier/kernels/packed_byte.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_q4.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_k8v5.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa_seg.hpp"
-#include "swaggifier/kernels/kv_fp4.cuh"
+// src/models/qwen4exp/kernels/qsa_decode_attn.cu - see include/hosohoso/models/qwen4exp/kernels/qsa_decode_attn.hpp.
+#include "hosohoso/models/qwen4exp/kernels/qsa_decode_attn.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_q8.hpp"
+#include "hosohoso/kernels/packed_byte.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_q4.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_k8v5.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa_seg.hpp"
+#include "hosohoso/kernels/kv_fp4.cuh"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -13,11 +13,11 @@
 #include <cfloat>
 #include <cstdio>
 #include <cstdlib>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-#include "swaggifier/models/qwen4exp/shape.hpp"
+#include "hosohoso/models/qwen4exp/shape.hpp"
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 using models::qwen4exp::kFlash;
 using models::qwen4exp::kMoe;
 using models::qwen4exp::kMoeShape;
@@ -71,4 +71,4 @@ void qsa_decode_attn_step(const float* q, const QsaAttnPools& pools, const int32
     }
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

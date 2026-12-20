@@ -1,10 +1,10 @@
 // src/models/inkling2/vision_encoder.hpp - the image encoder on the model's card, as the session drives it.
 #pragma once
 
-#include "swaggifier/core/model_file.hpp"
-#include "swaggifier/model/adapter.hpp"
-#include "swaggifier/vision/encoder_cuda.hpp"
-#include "swaggifier/vision/encoder_region.hpp"
+#include "hosohoso/core/model_file.hpp"
+#include "hosohoso/model/adapter.hpp"
+#include "hosohoso/vision/encoder_cuda.hpp"
+#include "hosohoso/vision/encoder_region.hpp"
 #include "models/inkling2/vision.hpp"
 
 #include <cstddef>
@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::inkling2 {
+namespace hosohoso::models::inkling2 {
 
 /// --vision (dynamic): the projector of the pack's `vision/mmproj` section staged once in page-locked RAM. It holds no VRAM
 /// at rest: a request's pictures get a device region (the weights and the work buffers), its room lent by the model (the
@@ -50,4 +50,4 @@ private:
     vision::EncoderRegion region_;   ///< after enc_: dropped before it
 };
 
-}  // namespace swaggifier::models::inkling2
+}  // namespace hosohoso::models::inkling2

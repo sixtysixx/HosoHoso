@@ -12,10 +12,10 @@
 // copy it would replace. A match reads the entry it matched or none, and one touched is evicted last. A read buffer
 // that could not be allocated is allocated again by the next read, and the conversation stays. A write asked from
 // within a write on the same thread is refused instead of waiting for itself.
-#include "swaggifier/core/conversation_store.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/system.hpp"
+#include "hosohoso/core/conversation_store.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/system.hpp"
 
 #include <algorithm>
 #include <array>
@@ -36,7 +36,7 @@
 #include <type_traits>
 #include <vector>
 
-using namespace swaggifier::core;
+using namespace hosohoso::core;
 
 // The test's operator new: one allocation of `fail_new_of` bytes fails (0: none), or of up to kFailSlack bytes more,
 // which a standard library may add to align a large block.  Its delete frees through a pointer, which the compiler
@@ -99,7 +99,7 @@ ConversationKv kv_layer(int64_t tokens, bool index) {
     k.head_dim = kDim;
     k.page_size = kPage;
     k.idx_dim = kIdx;
-    k.pooled_rows = index ? tokens / swaggifier::kernels::qsa_real_shapes().idx_block + 1 : 0;
+    k.pooled_rows = index ? tokens / hosohoso::kernels::qsa_real_shapes().idx_block + 1 : 0;
     fill(k.k, (size_t) (k.cells * kHeads * kDim));
     fill(k.v, (size_t) (k.cells * kHeads * kDim));
     fill(k.k_scale, (size_t) (k.cells * kHeads * 4));
@@ -128,9 +128,9 @@ bool prefix_of(const ConversationBuffer& part, const ConversationBuffer& whole) 
 }
 
 uint64_t dir_bytes(const std::string& dir, size_t* count = nullptr) {
-    std::vector<swaggifier::platform::DirFile> files;
+    std::vector<hosohoso::platform::DirFile> files;
     uint64_t n = 0;
-    if (swaggifier::platform::list_files(dir, files))
+    if (hosohoso::platform::list_files(dir, files))
         for (const auto& f : files) n += f.bytes;
     if (count) *count = files.size();
     return n;
@@ -154,7 +154,7 @@ void check_cut(const SavedConversation& got, const SavedConversation& src, int64
         CHECK(k.k.size() == (size_t) (k.cells * kHeads * kDim) && prefix_of(k.k, src.kv[i].k));
         CHECK(k.v.size() == (size_t) (k.cells * kHeads * kDim) && prefix_of(k.v, src.kv[i].v));
         CHECK(prefix_of(k.k_scale, src.kv[i].k_scale) && prefix_of(k.v_scale, src.kv[i].v_scale));
-        const int64_t rows = src.kv[i].pooled_rows > 0 ? at / swaggifier::kernels::qsa_real_shapes().idx_block + 1 : 0;
+        const int64_t rows = src.kv[i].pooled_rows > 0 ? at / hosohoso::kernels::qsa_real_shapes().idx_block + 1 : 0;
         CHECK(k.pooled_rows == rows && k.pooled.size() == (size_t) (rows * kIdx * 4) && prefix_of(k.pooled, src.kv[i].pooled));
     }
     // the chain: the root, then the state at the match once more when it is a checkpoint
@@ -186,18 +186,18 @@ void copy_state_bytes(ConversationCheckpoint& to, const ConversationCheckpoint& 
 
 // state files in `dir` ("<identity>-s<key>.bcs")
 size_t state_files(const std::string& dir) {
-    std::vector<swaggifier::platform::DirFile> files;
+    std::vector<hosohoso::platform::DirFile> files;
     size_t n = 0;
-    if (swaggifier::platform::list_files(dir, files))
+    if (hosohoso::platform::list_files(dir, files))
         for (const auto& f : files) n += f.name.size() > 18 && f.name[17] == 's';
     return n;
 }
 
 void remove_dir(const std::string& dir) {
-    std::vector<swaggifier::platform::DirFile> left;
-    if (swaggifier::platform::list_files(dir, left))
-        for (const auto& f : left) swaggifier::platform::remove_file(dir + "/" + f.name);
-    swaggifier::platform::remove_file(dir);
+    std::vector<hosohoso::platform::DirFile> left;
+    if (hosohoso::platform::list_files(dir, left))
+        for (const auto& f : left) hosohoso::platform::remove_file(dir + "/" + f.name);
+    hosohoso::platform::remove_file(dir);
 }
 
 // the K/V of `kv` read through its sink into buffers shaped like `shapes`: every byte once
@@ -248,9 +248,9 @@ bool same_kv(const std::vector<ConversationKv>& a, const std::vector<Conversatio
 
 // the files of `dir` of one kind: 'b' a K/V block, 's' a state, 0 a conversation
 std::vector<std::string> files_of(const std::string& dir, char kind) {
-    std::vector<swaggifier::platform::DirFile> files;
+    std::vector<hosohoso::platform::DirFile> files;
     std::vector<std::string> names;
-    if (swaggifier::platform::list_files(dir, files))
+    if (hosohoso::platform::list_files(dir, files))
         for (const auto& f : files)
             if (kind == 0 ? f.name.size() == 16 + 1 + 16 + 4 : f.name.size() == 16 + 1 + 17 + 4 && f.name[17] == kind)
                 names.push_back(f.name);
@@ -259,7 +259,7 @@ std::vector<std::string> files_of(const std::string& dir, char kind) {
 
 // the stores of these cases index pooled rows as kv_layer makes them
 struct Store : ConversationStore {
-    Store() { set_row_cells(swaggifier::kernels::qsa_real_shapes().idx_block); }
+    Store() { set_row_cells(hosohoso::kernels::qsa_real_shapes().idx_block); }
 };
 
 // conversations of every stored shape: {tokens, checkpoints, a live state of this size or the usual one}
@@ -361,12 +361,12 @@ ConversationSource source(const SavedConversation& s, int* budget = nullptr, uin
 // every file of a directory, by name
 std::map<std::string, std::vector<uint8_t>> dir_files(const std::string& dir) {
     std::map<std::string, std::vector<uint8_t>> out;
-    std::vector<swaggifier::platform::DirFile> files;
-    if (!swaggifier::platform::list_files(dir, files)) return out;
+    std::vector<hosohoso::platform::DirFile> files;
+    if (!hosohoso::platform::list_files(dir, files)) return out;
     for (const auto& f : files) {
         std::vector<uint8_t>& b = out[f.name];
         b.resize((size_t) f.bytes);
-        std::FILE* fp = swaggifier::platform::open_file_utf8(dir + "/" + f.name, "rb");
+        std::FILE* fp = hosohoso::platform::open_file_utf8(dir + "/" + f.name, "rb");
         if (!fp || std::fread(b.data(), 1, b.size(), fp) != b.size()) b.clear();
         if (fp) std::fclose(fp);
     }
@@ -506,11 +506,11 @@ void failed_write_keeps_stored(const std::string& dir, uint64_t id) {
     }
     remove_dir(dir);
     // what a write that was cut short left behind goes at open once it is an hour old; a newer one may be in progress
-    CHECK(swaggifier::platform::make_dirs(dir));
+    CHECK(hosohoso::platform::make_dirs(dir));
     const std::string cut = "000000000000002a-0000000000000001.bcs.7.tmp";
     const std::string fresh = "000000000000002a-0000000000000002.bcs.7.tmp";
     for (const std::string& name : {cut, fresh}) {
-        std::FILE* f = swaggifier::platform::open_file_utf8(dir + "/" + name, "wb");
+        std::FILE* f = hosohoso::platform::open_file_utf8(dir + "/" + name, "wb");
         CHECK(f != nullptr);
         if (f) { std::fputc(1, f); std::fclose(f); }
     }
@@ -523,8 +523,8 @@ void failed_write_keeps_stored(const std::string& dir, uint64_t id) {
         Store d;
         CHECK(d.open(dir, id, 1ull << 30, err));
         uint64_t bytes = 0;
-        CHECK(!swaggifier::platform::file_size(dir + "/" + cut, bytes));
-        CHECK(swaggifier::platform::file_size(dir + "/" + fresh, bytes));
+        CHECK(!hosohoso::platform::file_size(dir + "/" + cut, bytes));
+        CHECK(hosohoso::platform::file_size(dir + "/" + fresh, bytes));
         CHECK(d.stats().bytes == 0);
     }
     remove_dir(dir);
@@ -655,7 +655,7 @@ void written_within_budget(const std::string& dir, uint64_t id) {
         CHECK(st.may_take(state) && !st.may_take(state + 1));
         Store wide;
         CHECK(wide.open(dir, id, 1ull << 62, err));
-        CHECK(!wide.may_take(swaggifier::platform::disk_free_bytes(dir)));
+        CHECK(!wide.may_take(hosohoso::platform::disk_free_bytes(dir)));
     }
     {
         Store st;
@@ -726,8 +726,8 @@ void same_name_again(const std::string& dir, uint64_t id) {
         if (names.empty()) return;
         const std::string path = dir + "/" + names[0];
         // (a directory where the write's temporary file goes: the write of the conversation file fails)
-        const std::string blocker = path + "." + std::to_string((long long) swaggifier::platform::process_id()) + ".tmp";
-        if (fails) CHECK(swaggifier::platform::make_dirs(blocker));
+        const std::string blocker = path + "." + std::to_string((long long) hosohoso::platform::process_id()) + ".tmp";
+        if (fails) CHECK(hosohoso::platform::make_dirs(blocker));
         CHECK(st.put(SavedConversation(x), 1ull << 30));
         st.flush();
         const bool again = st.stats().files == 1;   // (not where a file open for a read cannot be replaced)
@@ -736,10 +736,10 @@ void same_name_again(const std::string& dir, uint64_t id) {
         CHECK(kv && read_kv(*kv, part.kv, got, err) && same_kv(got, whole.kv));
         kv.reset();
         uint64_t sz = 0;
-        CHECK(swaggifier::platform::file_size(path, sz) == again);
+        CHECK(hosohoso::platform::file_size(path, sz) == again);
         CHECK(files_of(dir, 'b').size() == (again ? 2u : 0u));
         if (again) check_kv_read(st, st.best(p.data(), p.size(), {}, true));
-        if (fails) swaggifier::platform::remove_file(blocker);
+        if (fails) hosohoso::platform::remove_file(blocker);
         remove_dir(dir);
     }
     {
@@ -758,7 +758,7 @@ void same_name_again(const std::string& dir, uint64_t id) {
         // buffers; a whole read takes the K/V beside them
         const uint64_t live = x.live.state_a.size() + x.live.state_b.size() + x.live.state_c.size() +
                               x.live.state_d.size() + x.live.state_e.size();
-        const uint64_t cells = ids.size() + 4, rows = cells / swaggifier::kernels::qsa_real_shapes().idx_block + 1;
+        const uint64_t cells = ids.size() + 4, rows = cells / hosohoso::kernels::qsa_real_shapes().idx_block + 1;
         uint64_t kv_bytes = 0;
         for (const ConversationKv& k : got.kv)
             kv_bytes += cells * (uint64_t) (2 * kHeads * kDim + 2 * kHeads * 4) +
@@ -917,16 +917,16 @@ void ram_tier_to_store(const std::string& dir, uint64_t id) {
             if (!names.empty()) name = names[0];
         }
         remove_dir(dir + "-name");
-        return in + "/" + name + "." + std::to_string((long long) swaggifier::platform::process_id()) + ".tmp";
+        return in + "/" + name + "." + std::to_string((long long) hosohoso::platform::process_id()) + ".tmp";
     };
     const std::string blocker = blocker_of(dir, image(d_ids, {1000}));
-    CHECK(swaggifier::platform::make_dirs(blocker));
+    CHECK(hosohoso::platform::make_dirs(blocker));
     const size_t parked_bytes = cache.bytes();
     moved = conversation_cache_to_store(cache, st, 4096, stored, [] { return false; });
     CHECK(!moved.admitted && moved.left == 0 && moved.written == 0 && moved.bytes == 0);
     CHECK(cache.size() == 3 && cache.bytes() == parked_bytes && parked(d_ids) && parked(e_ids));
     CHECK(st.stats().written == 2 && !st.holds(d_ids, {}, true));
-    swaggifier::platform::remove_file(blocker);
+    hosohoso::platform::remove_file(blocker);
     // nothing in the way: one write per call, e first (the longest parked), then d; the short one stays whatever the
     // condition
     moved = conversation_cache_to_store(cache, st, 4096, stored, [] { return false; });
@@ -948,14 +948,14 @@ void ram_tier_to_store(const std::string& dir, uint64_t id) {
         Store other;
         CHECK(other.open(dir + "-slot", id, 1ull << 30, err));
         const std::string c_blocker = blocker_of(dir + "-slot", c);
-        CHECK(swaggifier::platform::make_dirs(c_blocker));
+        CHECK(hosohoso::platform::make_dirs(c_blocker));
         ConversationCache slots(1ull << 30, 8);
         slots.put_slot(SavedConversation(c), 4);
         moved = conversation_cache_to_store(slots, other, 4096, [](const SavedConversation&) { return false; },
                                             [] { return false; });
         CHECK(moved.left == 0 && moved.written == 0 && slots.size() == 1 && slots.slot_size() == 1 &&
               slots.slot_bytes() == SavedConversation(c).bytes());
-        swaggifier::platform::remove_file(c_blocker);
+        hosohoso::platform::remove_file(c_blocker);
     }
     remove_dir(dir + "-slot");
     // a store whose budget is smaller than the conversation takes none of it
@@ -1018,12 +1018,12 @@ void kv_left_in_files(const std::string& dir, uint64_t id) {
         CHECK(st.put(image(next, {1000, ids.size()}), 1ull << 30));
         st.flush();
         uint64_t sz = 0;
-        CHECK(st.stats().files == 1 && !xname.empty() && swaggifier::platform::file_size(dir + "/" + xname[0], sz));
+        CHECK(st.stats().files == 1 && !xname.empty() && hosohoso::platform::file_size(dir + "/" + xname[0], sz));
         CHECK(files_of(dir, 'b').size() == 2 + 3);
         std::vector<ConversationKv> got;
         CHECK(kv && read_kv(*kv, part.kv, got, err) && same_kv(got, whole.kv));
         kv.reset();
-        CHECK(!xname.empty() && !swaggifier::platform::file_size(dir + "/" + xname[0], sz));
+        CHECK(!xname.empty() && !hosohoso::platform::file_size(dir + "/" + xname[0], sz));
         CHECK(files_of(dir, 0).size() == 1 && files_of(dir, 'b').size() == 3);
         remove_dir(dir);
     }
@@ -1040,12 +1040,12 @@ void kv_left_in_files(const std::string& dir, uint64_t id) {
         CHECK(st.stats().files == 1);   // the sink refused: the files are as good as they were
         check_kv_read(st, m);
         const std::vector<std::string> blocks = files_of(dir, 'b');
-        std::FILE* f = blocks.empty() ? nullptr : swaggifier::platform::open_file_utf8(dir + "/" + blocks[0], "r+b");
+        std::FILE* f = blocks.empty() ? nullptr : hosohoso::platform::open_file_utf8(dir + "/" + blocks[0], "r+b");
         CHECK(f != nullptr);
         if (f) {
-            swaggifier::platform::fseek64(f, 3 * 4096 + 100, SEEK_SET);
+            hosohoso::platform::fseek64(f, 3 * 4096 + 100, SEEK_SET);
             const int ch = std::fgetc(f);
-            swaggifier::platform::fseek64(f, 3 * 4096 + 100, SEEK_SET);
+            hosohoso::platform::fseek64(f, 3 * 4096 + 100, SEEK_SET);
             std::fputc(ch ^ 0x33, f);
             std::fclose(f);
         }
@@ -1059,18 +1059,18 @@ void kv_left_in_files(const std::string& dir, uint64_t id) {
     }
 }
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 struct ConversationStoreFixture {
     // the read buffers as an allocation that failed leaves them; how many there were
     static size_t lose_read_buffers(ConversationStore& st) {
         for (auto& b : st.read_bufs_) {
-            swaggifier::platform::DirectFile::free_aligned(b->p);
+            hosohoso::platform::DirectFile::free_aligned(b->p);
             b->p = nullptr;
         }
         return st.read_bufs_.size();
     }
 };
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core
 
 // A read buffer that could not be allocated is allocated again by the next read, whole or with the K/V left in its
 // files, and the conversation stays stored.
@@ -1126,12 +1126,12 @@ void bad_block_after_its_reader_left(const std::string& dir, uint64_t id) {
     CHECK(st.put(image(next, {1000, ids.size()}), 1ull << 30));
     st.flush();
     CHECK(st.stats().files == 2 && st.best(q.data(), q.size(), {}, true).tokens == (int64_t) y.live.ids.size());
-    std::FILE* f = blocks.empty() ? nullptr : swaggifier::platform::open_file_utf8(dir + "/" + blocks[0], "r+b");
+    std::FILE* f = blocks.empty() ? nullptr : hosohoso::platform::open_file_utf8(dir + "/" + blocks[0], "r+b");
     CHECK(f != nullptr);
     if (f) {
-        swaggifier::platform::fseek64(f, 3 * 4096 + 100, SEEK_SET);
+        hosohoso::platform::fseek64(f, 3 * 4096 + 100, SEEK_SET);
         const int ch = std::fgetc(f);
-        swaggifier::platform::fseek64(f, 3 * 4096 + 100, SEEK_SET);
+        hosohoso::platform::fseek64(f, 3 * 4096 + 100, SEEK_SET);
         std::fputc(ch ^ 0x33, f);
         std::fclose(f);
     }
@@ -1289,8 +1289,8 @@ void fp16_pooled_rows(const std::string& dir) {
 }
 
 int main() {
-    const std::string dir = swaggifier::platform::temp_dir() + "/swaggifier-store-test-" +
-                            std::to_string((long long) swaggifier::platform::process_id());
+    const std::string dir = hosohoso::platform::temp_dir() + "/hosohoso-store-test-" +
+                            std::to_string((long long) hosohoso::platform::process_id());
     std::vector<int32_t> ids(10000);
     for (size_t i = 0; i < ids.size(); ++i) ids[i] = (int32_t) (i * 7 + 3);
     const SavedConversation src = [&] {   // its live end far past the last checkpoint
@@ -1430,20 +1430,20 @@ int main() {
     }
     {
         // one changed payload byte of a shared block: the read fails, the conversation and the block go
-        std::vector<swaggifier::platform::DirFile> files;
-        CHECK(swaggifier::platform::list_files(dir, files));
+        std::vector<hosohoso::platform::DirFile> files;
+        CHECK(hosohoso::platform::list_files(dir, files));
         std::string block;
         uint64_t block_bytes = 0;
         for (const auto& f : files)
             if (f.name.size() > 18 && f.name[17] == 'b') { block = f.name; block_bytes = f.bytes; }
         CHECK(!block.empty());
         const std::string path = dir + "/" + block;
-        std::FILE* f = block.empty() ? nullptr : swaggifier::platform::open_file_utf8(path, "r+b");
+        std::FILE* f = block.empty() ? nullptr : hosohoso::platform::open_file_utf8(path, "r+b");
         CHECK(f != nullptr);
         if (f) {
-            swaggifier::platform::fseek64(f, (int64_t) block_bytes - 8192, SEEK_SET);
+            hosohoso::platform::fseek64(f, (int64_t) block_bytes - 8192, SEEK_SET);
             const int c = std::fgetc(f);
-            swaggifier::platform::fseek64(f, (int64_t) block_bytes - 8192, SEEK_SET);
+            hosohoso::platform::fseek64(f, (int64_t) block_bytes - 8192, SEEK_SET);
             std::fputc(c ^ 0x5a, f);
             std::fclose(f);
         }
@@ -1460,7 +1460,7 @@ int main() {
         CHECK(!st.load(m, got, err));
         CHECK(st.stats().files == 0);
         uint64_t sz = 0;
-        CHECK(!swaggifier::platform::file_size(path, sz));
+        CHECK(!hosohoso::platform::file_size(path, sz));
     }
     {
         // the budget: a second conversation pushes the least recently used one out
@@ -1599,18 +1599,18 @@ int main() {
     {
         const std::string dir2 = dir + "-rows";
         compressed_rows(dir2);
-        std::vector<swaggifier::platform::DirFile> rows_left;
-        if (swaggifier::platform::list_files(dir2, rows_left))
-            for (const auto& f : rows_left) swaggifier::platform::remove_file(dir2 + "/" + f.name);
-        swaggifier::platform::remove_file(dir2);
+        std::vector<hosohoso::platform::DirFile> rows_left;
+        if (hosohoso::platform::list_files(dir2, rows_left))
+            for (const auto& f : rows_left) hosohoso::platform::remove_file(dir2 + "/" + f.name);
+        hosohoso::platform::remove_file(dir2);
     }
     {
         const std::string dir3 = dir + "-fp16pool";
         fp16_pooled_rows(dir3);
-        std::vector<swaggifier::platform::DirFile> pool_left;
-        if (swaggifier::platform::list_files(dir3, pool_left))
-            for (const auto& f : pool_left) swaggifier::platform::remove_file(dir3 + "/" + f.name);
-        swaggifier::platform::remove_file(dir3);
+        std::vector<hosohoso::platform::DirFile> pool_left;
+        if (hosohoso::platform::list_files(dir3, pool_left))
+            for (const auto& f : pool_left) hosohoso::platform::remove_file(dir3 + "/" + f.name);
+        hosohoso::platform::remove_file(dir3);
     }
     {
         // Stale Match::index TOCTOU: erasing an earlier entry shifts indices in entries_.
@@ -1878,8 +1878,8 @@ int main() {
         st2.flush();
         CHECK(st2.stats().files == 2 && state_files(dir7) == 3);
 
-        std::vector<swaggifier::platform::DirFile> files7;
-        CHECK(swaggifier::platform::list_files(dir7, files7));
+        std::vector<hosohoso::platform::DirFile> files7;
+        CHECK(hosohoso::platform::list_files(dir7, files7));
         std::string root_file;
         uint64_t root_bytes = std::numeric_limits<uint64_t>::max();
         for (const auto& f : files7) {
@@ -1890,13 +1890,13 @@ int main() {
         }
         CHECK(!root_file.empty() && root_bytes > 8192 && root_bytes < (1u << 20));
         {
-            std::FILE* fp = swaggifier::platform::open_file_utf8(root_file, "r+b");
+            std::FILE* fp = hosohoso::platform::open_file_utf8(root_file, "r+b");
             CHECK(fp != nullptr);
             if (fp) {
-                CHECK(swaggifier::platform::fseek64(fp, (int64_t) root_bytes - 4096, SEEK_SET) == 0);
+                CHECK(hosohoso::platform::fseek64(fp, (int64_t) root_bytes - 4096, SEEK_SET) == 0);
                 const int c = std::fgetc(fp);
                 CHECK(c != EOF);
-                CHECK(swaggifier::platform::fseek64(fp, (int64_t) root_bytes - 4096, SEEK_SET) == 0);
+                CHECK(hosohoso::platform::fseek64(fp, (int64_t) root_bytes - 4096, SEEK_SET) == 0);
                 CHECK(std::fputc(c ^ 0x5a, fp) != EOF);
                 std::fclose(fp);
             }
@@ -1913,10 +1913,10 @@ int main() {
         CHECK(st2.best(qb.data(), qb.size(), {}, true).tokens == 0);
         remove_dir(dir7);
     }
-    std::vector<swaggifier::platform::DirFile> left;
-    if (swaggifier::platform::list_files(dir, left))
-        for (const auto& f : left) swaggifier::platform::remove_file(dir + "/" + f.name);
-    swaggifier::platform::remove_file(dir);
+    std::vector<hosohoso::platform::DirFile> left;
+    if (hosohoso::platform::list_files(dir, left))
+        for (const auto& f : left) hosohoso::platform::remove_file(dir + "/" + f.name);
+    hosohoso::platform::remove_file(dir);
     if (failures) {
         std::fprintf(stderr, "conversation_store_test: %d failures\n", failures);
         return 1;

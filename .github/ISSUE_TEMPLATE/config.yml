@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Upstream Swaggifier (Blackwell sm_120)
+  - name: Upstream HosoHoso (Blackwell sm_120)
     url: https://github.com/jesdga95/basalt/issues
-    about: For general Swaggifier questions or issues not specific to the Ada (sm_89) port
+    about: For general HosoHoso questions or issues not specific to the Ada (sm_89) port

@@ -1,5 +1,5 @@
-#include "swaggifier/core/conversation_cache.hpp"
-#include "swaggifier/core/conversation_prefault.hpp"
+#include "hosohoso/core/conversation_cache.hpp"
+#include "hosohoso/core/conversation_prefault.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -7,7 +7,7 @@
 #include <cstdlib>
 #include <vector>
 
-using namespace swaggifier::core;
+using namespace hosohoso::core;
 
 namespace {
 int checks = 0;

@@ -1,12 +1,12 @@
 // src/program/auto_plan.cpp - see auto_plan.hpp.
-#include "swaggifier/program/auto_plan.hpp"
+#include "hosohoso/program/auto_plan.hpp"
 
-#include "swaggifier/kernels/cpu/pool.hpp"
+#include "hosohoso/kernels/cpu/pool.hpp"
 
 #include <algorithm>
 #include <cstdio>
 
-namespace swaggifier::program {
+namespace hosohoso::program {
 
 namespace {
 constexpr double kGiB = 1073741824.0;
@@ -21,10 +21,10 @@ const char* auto_affinity_name(AutoAffinity a) {
 }
 
 int auto_pool_workers(const AutoInputs& in, AutoAffinity affinity) {
-    return swaggifier::kernels::cpu::auto_pool_workers(in.worker_cores, in.p_cores, in.e_cores, in.hybrid, in.cpu_quota,
-                                                   affinity == AutoAffinity::All ? swaggifier::kernels::cpu::PoolAffinity::All
-                                                   : affinity == AutoAffinity::PCores ? swaggifier::kernels::cpu::PoolAffinity::PCores
-                                                                                      : swaggifier::kernels::cpu::PoolAffinity::Auto);
+    return hosohoso::kernels::cpu::auto_pool_workers(in.worker_cores, in.p_cores, in.e_cores, in.hybrid, in.cpu_quota,
+                                                   affinity == AutoAffinity::All ? hosohoso::kernels::cpu::PoolAffinity::All
+                                                   : affinity == AutoAffinity::PCores ? hosohoso::kernels::cpu::PoolAffinity::PCores
+                                                                                      : hosohoso::kernels::cpu::PoolAffinity::Auto);
 }
 
 AutoPlan choose_auto(const AutoInputs& in) {
@@ -50,7 +50,7 @@ AutoPlan choose_auto(const AutoInputs& in) {
         const uint64_t extra = p.peer_exclusive ? in.extra_peer_excl : in.extra_full;
         // experts left in the file read through the OS file cache, which keeps its floor beside the copy's
         const uint64_t floor =
-            in.floor_bytes + swaggifier::core::file_cache_keep(in.ram_available, in.floor_bytes, false, complement, in.file_cache);
+            in.floor_bytes + hosohoso::core::file_cache_keep(in.ram_available, in.floor_bytes, false, complement, in.file_cache);
         const uint64_t room = in.ram_available > floor ? in.ram_available - floor : 0;
         p.resident_bytes = (std::min)(room, complement + extra);
         p.resident_gb = (double) p.resident_bytes / kGiB;
@@ -89,4 +89,4 @@ std::string auto_flags_line(const AutoPlan& p) {
     return out;
 }
 
-}  // namespace swaggifier::program
+}  // namespace hosohoso::program

@@ -1,9 +1,9 @@
-// src/models/qwen4exp/kernels/fused_gr.cu - see include/swaggifier/models/qwen4exp/kernels/fused_gr.hpp.
-#include "swaggifier/models/qwen4exp/kernels/fused_gr.hpp"
-#include "swaggifier/kernels/bf16_bits.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/models/qwen4exp/kernels/hc_fp8_mix.hpp"
-#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
+// src/models/qwen4exp/kernels/fused_gr.cu - see include/hosohoso/models/qwen4exp/kernels/fused_gr.hpp.
+#include "hosohoso/models/qwen4exp/kernels/fused_gr.hpp"
+#include "hosohoso/kernels/bf16_bits.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/models/qwen4exp/kernels/hc_fp8_mix.hpp"
+#include "hosohoso/models/qwen4exp/kernels/verify_kernels.hpp"
 #include "smem_opt_in.cuh"
 
 #include <cuda_runtime.h>
@@ -17,11 +17,11 @@
 #include <random>
 #include <string>
 #include <vector>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-#include "swaggifier/models/qwen4exp/shape.hpp"
+#include "hosohoso/models/qwen4exp/shape.hpp"
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 using models::qwen4exp::kFlash;
 using models::qwen4exp::kMoe;
 using models::qwen4exp::kMoeShape;
@@ -66,7 +66,7 @@ static void a3b_fp8_read(const FusedGrArgs& a, void* stream) {
     h.inject_out = a.inject_out;
     h.mixed = a.mixed;
     if (!hc_fp8_mix_read(h, stream)) {
-        swaggifier::log::error("swaggifier", "fused_gr_read: the FP8 read refused its arguments");
+        hosohoso::log::error("hosohoso", "fused_gr_read: the FP8 read refused its arguments");
         std::exit(1);
     }
 }
@@ -117,4 +117,4 @@ void fused_gr_check() {
     }
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

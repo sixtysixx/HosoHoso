@@ -5,14 +5,14 @@
 // and the decode window's fused kernels against the references and the kernels they replace, their q8_1 blocks against a
 // CPU rounding of their own fp32 rows. Every kernel is checked for a row's bits not depending on the rows beside it, and
 // timed. Exit 77 without a GPU.
-#include "swaggifier/core/device_copy.hpp"
+#include "hosohoso/core/device_copy.hpp"
 #include "../cpu_expert_drain.hpp"
-#include "swaggifier/ggml/ggml.h"
-#include "swaggifier/kernels/expert_rows.hpp"
-#include "swaggifier/kernels/iq_kernels.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/kernels/router.hpp"
-#include "swaggifier/models/inkling2/kernels.hpp"
+#include "hosohoso/ggml/ggml.h"
+#include "hosohoso/kernels/expert_rows.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/kernels/router.hpp"
+#include "hosohoso/models/inkling2/kernels.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_fp8.h>
@@ -34,8 +34,8 @@
 #include <utility>
 #include <vector>
 
-using namespace swaggifier::models::inkling2;
-namespace bk = swaggifier::kernels;
+using namespace hosohoso::models::inkling2;
+namespace bk = hosohoso::kernels;
 
 namespace {
 
@@ -66,12 +66,12 @@ std::vector<float> fixed_values(size_t n, float scale, uint32_t state) {
 template <class T> T* dev(const std::vector<T>& h) {
     T* p = nullptr;
     cudaMalloc(&p, h.size() * sizeof(T));
-    swaggifier::core::device_copy(p, h.data(), h.size() * sizeof(T), cudaMemcpyHostToDevice);
+    hosohoso::core::device_copy(p, h.data(), h.size() * sizeof(T), cudaMemcpyHostToDevice);
     return p;
 }
 template <class T> std::vector<T> host(const T* d, size_t n) {
     std::vector<T> h(n);
-    swaggifier::core::device_copy(h.data(), d, n * sizeof(T), cudaMemcpyDeviceToHost);
+    hosohoso::core::device_copy(h.data(), d, n * sizeof(T), cudaMemcpyDeviceToHost);
     return h;
 }
 // Device memory of `n` bytes filled with 0xa5: what a kernel leaves unwritten shows.
@@ -311,7 +311,7 @@ void check_xh(const char* what, const void* dxh, const std::vector<float>& x, in
     const std::vector<uint16_t> h = host(static_cast<const uint16_t*>(dxh), (size_t) rows * width);
     bool ok = true;
     for (int r = 0; r < rows && ok; ++r)
-        for (int i = 0; i < width && ok; ++i) ok = h[(size_t) r * width + swaggifier::kernels::xt::xh_pos(i)] == f2h(x[(size_t) r * width + i]);
+        for (int i = 0; i < width && ok; ++i) ok = h[(size_t) r * width + hosohoso::kernels::xt::xh_pos(i)] == f2h(x[(size_t) r * width + i]);
     std::printf("%-34s %s\n", what, ok ? "exact" : "FAIL");
     failures += !ok;
 }
@@ -491,8 +491,8 @@ void test_prepare() {
         for (const Kv kv : kAllKv) {
             const size_t kvb = (size_t) kKvHeads * cap * kv_bytes(kv);
             uint8_t *kcache = poisoned(kvb), *vcache = poisoned(kvb);
-            swaggifier::core::device_copy(dkr, kr.data(), kr.size() * 4, cudaMemcpyHostToDevice);
-            swaggifier::core::device_copy(dvr, vr.data(), vr.size() * 4, cudaMemcpyHostToDevice);
+            hosohoso::core::device_copy(dkr, kr.data(), kr.size() * 4, cudaMemcpyHostToDevice);
+            hosohoso::core::device_copy(dvr, vr.data(), vr.size() * 4, cudaMemcpyHostToDevice);
             a.k_cache = kcache; a.v_cache = vcache;
             kv_set(kv, a);
             attn_prepare(a, R, nullptr);
@@ -757,7 +757,7 @@ void test_experts() {
     void* scr = zeros<uint8_t>(bk::native_expert_scratch_bytes(R * K, FF));
     cudaStream_t st;
     cudaStreamCreate(&st);
-    swaggifier::kernels::moe_plan(dids, R, K, NE, dtable, ptr, start, ng, dst, tok, st);
+    hosohoso::kernels::moe_plan(dids, R, K, NE, dtable, ptr, start, ng, dst, tok, st);
     bk::native_quantize_q8_1(dx, xq, H, R, st);
     bk::native_expert_grouped(L, ptr, start, ng, dst, tok, NE, R * K, xq, scr, rows, st);
     moe_combine(rows, dw, R, K, y, st);
@@ -784,7 +784,7 @@ void test_experts() {
         }
     report("experts (NVFP4, softcapped SwiGLU)", got, ref, 2e-2);   // q8_1 activations
     // the plan of row 1 alone gives that row's bits
-    swaggifier::kernels::moe_plan(dids + K, 1, K, NE, dtable, ptr, start, ng, dst, tok, st);
+    hosohoso::kernels::moe_plan(dids + K, 1, K, NE, dtable, ptr, start, ng, dst, tok, st);
     bk::native_quantize_q8_1(dx + H, xq, H, 1, st);
     bk::native_expert_grouped(L, ptr, start, ng, dst, tok, K, K, xq, scr, rows, st);
     float* y1 = zeros<float>(H);
@@ -796,7 +796,7 @@ void test_experts() {
     std::vector<unsigned long long> off = table;
     off[2] = 0;
     unsigned long long* doff = dev(off);
-    swaggifier::kernels::moe_plan(dids, R, K, NE, doff, ptr, start, ng, dst, tok, st);
+    hosohoso::kernels::moe_plan(dids, R, K, NE, doff, ptr, start, ng, dst, tok, st);
     cudaStreamSynchronize(st);
     const int n_g = host(ng, 1)[0];
     const std::vector<int32_t> hs = host(start, (size_t) R * K + 2), hd = host(dst, (size_t) R * K);
@@ -810,8 +810,8 @@ void test_experts() {
     failures += !plan_ok;
     // the console's tally: two plans add each expert's pairs on the card to its entry, the expert off it stays at zero
     uint32_t* tally = zeros<uint32_t>(NE);
-    swaggifier::kernels::moe_plan(dids, R, K, NE, doff, ptr, start, ng, dst, tok, st, tally);
-    swaggifier::kernels::moe_plan(dids, R, K, NE, doff, ptr, start, ng, dst, tok, st, tally);
+    hosohoso::kernels::moe_plan(dids, R, K, NE, doff, ptr, start, ng, dst, tok, st, tally);
+    hosohoso::kernels::moe_plan(dids, R, K, NE, doff, ptr, start, ng, dst, tok, st, tally);
     cudaStreamSynchronize(st);
     const std::vector<uint32_t> ht = host(tally, NE);
     bool tally_ok = true;
@@ -1297,7 +1297,7 @@ void test_expert_prefetch() {
     // experts in RAM (0 in the table, the CPU's) are skipped: some of them, then all
     for (int all : {0, 1}) {
         for (int e = 0; e < NE; ++e) tab[e] = all || e % 2 ? 0ull : (unsigned long long) (blobs + (size_t) e * blob);
-        swaggifier::core::device_copy(dtab, tab.data(), NE * sizeof(tab[0]), cudaMemcpyHostToDevice);
+        hosohoso::core::device_copy(dtab, tab.data(), NE * sizeof(tab[0]), cudaMemcpyHostToDevice);
         expert_prefetch(dids, (int) ids.size(), dtab, blob, sink, nullptr);
         const bool skip_ok = cudaDeviceSynchronize() == cudaSuccess;
         std::printf("%-34s %s\n", all ? "expert_prefetch: every one in RAM" : "expert_prefetch: some in RAM", skip_ok ? "ok" : "FAIL");
@@ -1535,9 +1535,9 @@ void test_cpu_ring() {
                 uint32_t grows = 0;
                 for (int p = 0; p < pairs; ++p)
                     if (!tab[(size_t) gids[(size_t) p]]) grows |= 1u << (p / K);
-                swaggifier::core::device_copy(di, gids.data(), gids.size() * 4, cudaMemcpyHostToDevice);
-                swaggifier::core::device_copy(dx, gx.data(), gx.size() * 4, cudaMemcpyHostToDevice);
-                swaggifier::core::device_copy(dy, before.data(), before.size() * 4, cudaMemcpyHostToDevice);
+                hosohoso::core::device_copy(di, gids.data(), gids.size() * 4, cudaMemcpyHostToDevice);
+                hosohoso::core::device_copy(dx, gx.data(), gx.size() * 4, cudaMemcpyHostToDevice);
+                hosohoso::core::device_copy(dy, before.data(), before.size() * 4, cudaMemcpyHostToDevice);
                 poison();
                 sv.replay.store(replay);
                 cudaGraphLaunch(exec, st);
@@ -1815,7 +1815,7 @@ void test_cpu_abort() {
     // that returned earlier would report the call in flight), the call's results are discarded, and no call enters after
     // the close; a call still in flight at the bound, one whose sync failed, or one that left a fork unjoined leaves
     // completion unconfirmed.
-    auto& unconfirmed = swaggifier::core::gpu_left_running();
+    auto& unconfirmed = hosohoso::core::gpu_left_running();
     const bool previous = unconfirmed.exchange(false);
     bool gate_ok = true;
     {
@@ -1945,9 +1945,9 @@ void test_cpu_rows_reuse() {
     std::vector<std::vector<float>> sent;   // by publication number - 1
     for (int replay = 1; replay <= 6; ++replay) {
         const std::vector<float> ga = randn((size_t) rows * E), gb = randn((size_t) rows * E);
-        swaggifier::core::device_copy(xa, ga.data(), ga.size() * 4, cudaMemcpyHostToDevice);
-        swaggifier::core::device_copy(xb, gb.data(), gb.size() * 4, cudaMemcpyHostToDevice);
-        swaggifier::core::device_copy(yb, before.data(), before.size() * 4, cudaMemcpyHostToDevice);
+        hosohoso::core::device_copy(xa, ga.data(), ga.size() * 4, cudaMemcpyHostToDevice);
+        hosohoso::core::device_copy(xb, gb.data(), gb.size() * 4, cudaMemcpyHostToDevice);
+        hosohoso::core::device_copy(yb, before.data(), before.size() * 4, cudaMemcpyHostToDevice);
         sent.push_back(ga);
         sent.push_back(gb);
         sv.replay.store(replay);
@@ -1979,7 +1979,7 @@ void test_cpu_rows_reuse() {
                 std::atomic_ref<uint32_t>(static_cast<Abort*>(p)->bell->abort).store(1, std::memory_order_release);
             }
         } ab{bell};
-        swaggifier::core::device_copy(yb, before.data(), before.size() * 4, cudaMemcpyHostToDevice);
+        hosohoso::core::device_copy(yb, before.data(), before.size() * 4, cudaMemcpyHostToDevice);
         const int rung = sv.rings.load();
         const uint32_t ticket = bell->ticket;
         moe_cpu_rows(xb, rows, L, x_md, bell_d, seq, st);
@@ -1998,7 +1998,7 @@ void test_cpu_rows_reuse() {
         *bell = CpuBell{};
         cudaMemsetAsync(seq, 0, 2 * sizeof(*seq), st);
         const std::vector<float> g1 = randn((size_t) rows * E);
-        swaggifier::core::device_copy(xa, g1.data(), g1.size() * 4, cudaMemcpyHostToDevice);
+        hosohoso::core::device_copy(xa, g1.data(), g1.size() * 4, cudaMemcpyHostToDevice);
         moe_cpu_rows(xa, rows, L, x_md, bell_d, seq, st);
         moe_cpu_rows(xb, rows, L, x_md, bell_d, seq, st);
         std::this_thread::sleep_for(std::chrono::milliseconds(50));

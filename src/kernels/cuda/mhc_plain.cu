@@ -1,12 +1,12 @@
 // Hyper-connections without a cross-stream mix (identity connections): the mixing coefficients of a sublayer
 // (projection and sigmoids, no softmax and no Sinkhorn) and of the final head.
-#include "swaggifier/kernels/mhc.hpp"
+#include "hosohoso/kernels/mhc.hpp"
 
 #include <cuda_runtime.h>
 
 #include <stdexcept>
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 constexpr int kThreads = 256;
@@ -99,4 +99,4 @@ void hc_mixes_plain(const float* x, const float* hc_fn, const float* hc_scale, c
     if (!stream) cudaStreamSynchronize(nullptr);
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

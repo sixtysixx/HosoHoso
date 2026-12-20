@@ -1,10 +1,10 @@
-// src/core/model_file.cpp - the .swaggifier reader, the byte ranges the loaders share, a small JSON parser and the
+// src/core/model_file.cpp - the .hosohoso reader, the byte ranges the loaders share, a small JSON parser and the
 // hc8 table.  Host only.  See the header.
-#include "swaggifier/core/model_file.hpp"
+#include "hosohoso/core/model_file.hpp"
 
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/memory.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/memory.hpp"
 
 #include <algorithm>
 #include <cerrno>
@@ -15,7 +15,7 @@
 #include <limits>
 #include <string>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 
 // ================================ byte ranges ================================
 
@@ -41,7 +41,7 @@ bool pread_direct(const std::string& path, void* dst, uint64_t n, uint64_t off) 
     if (n > kMaxU64 - off || off + n > kMaxU64 - (kAlign - 1)) return false;
     const int fd = platform::open_unbuffered(path);
     if (fd < 0) return false;
-    void* bounce = swaggifier::platform::alloc_aligned((size_t) (std::min<uint64_t>(n, kChunk) + 2 * kAlign), kAlign);
+    void* bounce = hosohoso::platform::alloc_aligned((size_t) (std::min<uint64_t>(n, kChunk) + 2 * kAlign), kAlign);
     if (bounce == nullptr) { platform::close_fd(fd); return false; }
     bool ok = true;
     for (uint64_t done = 0; ok && done < n;) {
@@ -58,7 +58,7 @@ bool pread_direct(const std::string& path, void* dst, uint64_t n, uint64_t off) 
         if (ok) std::memcpy((uint8_t*) dst + done, (uint8_t*) bounce + (pos - a0), (size_t) len);
         done += len;
     }
-    swaggifier::platform::free_aligned(bounce);
+    hosohoso::platform::free_aligned(bounce);
     platform::close_fd(fd);
     return ok;
 }
@@ -295,7 +295,7 @@ bool ModelFile::open(const std::string& path, std::string& err) {
     meta_loaded_ = false;
     uint64_t actual = 0;
     if (!platform::file_size(path, actual)) { err = "cannot open " + path; return false; }
-    if (actual < kHeaderBytes) { err = path + ": not a .swaggifier model file (too short)"; return false; }
+    if (actual < kHeaderBytes) { err = path + ": not a .hosohoso model file (too short)"; return false; }
     std::vector<uint8_t> head((size_t) kHeaderBytes);
     {
         const int fd = platform::open_fd_utf8(path);
@@ -307,13 +307,13 @@ bool ModelFile::open(const std::string& path, std::string& err) {
     FileHeader h;
     std::memcpy(&h, head.data(), sizeof h);
     if (!is_model_magic(h.magic)) {
-        err = path + ": not a .swaggifier model file (bad magic)";
+        err = path + ": not a .hosohoso model file (bad magic)";
         return false;
     }
     if (h.version != kModelVersion) {
-        err = path + ": .swaggifier version " + std::to_string(h.version) + ", this build reads version " +
+        err = path + ": .hosohoso version " + std::to_string(h.version) + ", this build reads version " +
               std::to_string(kModelVersion) +
-              (h.version < kModelVersion ? "; upgrade it with tools/migrations/swaggifier_v1_to_v2.py" : "");
+              (h.version < kModelVersion ? "; upgrade it with tools/migrations/hosohoso_v1_to_v2.py" : "");
         return false;
     }
     if (h.n_sections > kMaxSections) { err = path + ": the section table is too long"; return false; }
@@ -589,4 +589,4 @@ const HcFp8Copy* hc_fp8_find(const std::string& name, int rows, int cols) {
 bool hc_fp8_loaded() { return !hc_fp8_table().empty(); }
 const std::map<std::string, HcFp8Copy>& hc_fp8_all() { return hc_fp8_table(); }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

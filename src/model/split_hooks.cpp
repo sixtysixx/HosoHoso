@@ -1,10 +1,10 @@
-// src/model/split_hooks.cpp - see include/swaggifier/model/split_hooks.hpp.
-#include "swaggifier/model/split_hooks.hpp"
+// src/model/split_hooks.cpp - see include/hosohoso/model/split_hooks.hpp.
+#include "hosohoso/model/split_hooks.hpp"
 
 #include <cstdint>
 #include <limits>
 
-namespace swaggifier::model {
+namespace hosohoso::model {
 
 bool SplitHooks::split_open(const GpuCards& c, std::string& err) {
     if (c.mode != program::GpuMode::Split || c.cards.size() < 2) return true;
@@ -34,4 +34,4 @@ std::string SplitHooks::split_report(size_t card) const {
     return cut_layers(cut_, card, n_layers_) + (part.empty() ? "" : ", " + part);
 }
 
-}  // namespace swaggifier::model
+}  // namespace hosohoso::model

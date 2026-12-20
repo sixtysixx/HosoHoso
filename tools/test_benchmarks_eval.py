@@ -15,6 +15,7 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parent.parent
 BENCH_DIR = ROOT / "tools" / "benchmarks"
+sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(BENCH_DIR))
 
 import make_finetune_data as mfd  # noqa: E402
@@ -48,6 +49,30 @@ class _FakeHandler(BaseHTTPRequestHandler):
         elif "Capital of France?" in prompt:
             content = "Paris"
             reasoning = ""
+        elif "TOOL_TRIGGER" in prompt:
+            content = None
+            reasoning = ""
+            tool_calls = [{
+                "id": "call_1",
+                "type": "function",
+                "function": {
+                    "name": "get_weather",
+                    "arguments": json.dumps({"city": "Paris", "days": 3}),
+                },
+            }]
+            payload = json.dumps({
+                "id": "chatcmpl-test",
+                "choices": [{"index": 0, "message": {
+                    "role": "assistant", "content": content,
+                    "reasoning_content": reasoning, "tool_calls": tool_calls,
+                }}],
+            }).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         else:
             content = "Answer: B"
             reasoning = "B is right"
@@ -105,6 +130,99 @@ class Scoring(unittest.TestCase):
         for tt in ("long_context", "instruction_following", "code", "rubric"):
             score, _ = rb.score_example({"task_type": tt, "answer": "x"}, "x")
             self.assertIsNone(score, tt)
+
+    def test_tool_call_scoring(self):
+        ex = {
+            "task_type": "tool_call",
+            "answer": json.dumps([
+                {"name": "get_weather", "arguments": {"city": "Paris", "days": 3}}
+            ]),
+        }
+        good = [{
+            "id": "call_1",
+            "type": "function",
+            "function": {"name": "get_weather", "arguments": json.dumps({"city": "Paris", "days": 3})},
+        }]
+        score, detail = rb.score_example(ex, "", tool_calls=good)
+        self.assertEqual(score, 1, detail)
+        self.assertEqual(detail["predicted"][0]["arguments"], {"city": "Paris", "days": 3})
+
+        # wrong arguments
+        wrong = [{
+            "function": {"name": "get_weather", "arguments": json.dumps({"city": "Paris", "days": 4})},
+        }]
+        self.assertEqual(rb.score_example(ex, "", tool_calls=wrong)[0], 0)
+
+        # wrong call name
+        wrong_name = [{
+            "function": {"name": "get_time", "arguments": json.dumps({"city": "Paris", "days": 3})},
+        }]
+        self.assertEqual(rb.score_example(ex, "", tool_calls=wrong_name)[0], 0)
+
+        # missing call (no tool_calls in message)
+        self.assertEqual(rb.score_example(ex, "", tool_calls=None)[0], 0)
+
+        # unparseable arguments
+        bad = [{"function": {"name": "get_weather", "arguments": "{not json"}}]
+        score, detail = rb.score_example(ex, "", tool_calls=bad)
+        self.assertEqual(score, 0)
+        self.assertEqual(detail["reason"], "unparseable_tool_calls")
+
+        # missing ground truth
+        score, detail = rb.score_example({"task_type": "tool_call", "answer": None}, "", tool_calls=good)
+        self.assertIsNone(score)
+        self.assertEqual(detail["reason"], "no_ground_truth")
+
+        # empty ground truth matches a text-only response
+        no_call = {"task_type": "tool_call", "answer": "[]"}
+        self.assertEqual(rb.score_example(no_call, "I cannot help with that.", tool_calls=None)[0], 1)
+
+        # BFCL-style ground truth {function: {args}}
+        bfcl = {
+            "task_type": "tool_call",
+            "answer": json.dumps([{"get_user_info": {"user_id": [7890]}}]),
+        }
+        bfcl_calls = [{
+            "function": {"name": "get_user_info", "arguments": json.dumps({"user_id": [7890]})},
+        }]
+        self.assertEqual(rb.score_example(bfcl, "", tool_calls=bfcl_calls)[0], 1)
+
+        # empty arguments string normalizes to {}
+        self.assertEqual(rb.normalize_tool_calls([{"function": {"name": "ping", "arguments": ""}}]),
+                         [{"name": "ping", "arguments": {}}])
+
+    def test_parse_tool_calls_from_response(self):
+        payload = {
+            "choices": [{
+                "message": {
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [{
+                        "id": "call_1",
+                        "type": "function",
+                        "function": {"name": "get_time", "arguments": "{\"city\": \"Tokyo\"}"},
+                    }],
+                }
+            }]
+        }
+        raw = rb.parse_tool_calls_from_response(json.dumps(payload))
+        self.assertEqual(len(raw), 1)
+        self.assertEqual(rb.normalize_tool_calls(raw),
+                         [{"name": "get_time", "arguments": {"city": "Tokyo"}}])
+        self.assertEqual(rb.parse_tool_calls_from_response(payload), raw)
+        self.assertIsNone(rb.parse_tool_calls_from_response("plain text"))
+
+    def test_code_extraction(self):
+        import eval_suite as es
+
+        self.assertEqual(
+            es.extract_python_code("Here is the code:\n```python\ndef f():\n    return 1\n```\nDone."),
+            "def f():\n    return 1",
+        )
+        self.assertEqual(es.extract_python_code("```\nx = 1\n```"), "x = 1")
+        self.assertEqual(es.extract_python_code("def f():\n    return 2"), "def f():\n    return 2")
+        self.assertIsNone(es.extract_python_code(""))
+        self.assertIsNone(es.extract_python_code("```\n\n```"))
 
 
 class EvalAPI(unittest.TestCase):
@@ -216,6 +334,53 @@ class EvalAPI(unittest.TestCase):
         self.assertIn('"requests": 2', output)
         self.assertIn("Which is a fruit?", output)
         self.assertFalse(self.out.exists())
+
+    def test_tool_call_request_body_and_result(self):
+        tools = [{
+            "name": "get_weather",
+            "description": "Weather lookup.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "city": {"type": "string"},
+                    "days": {"type": "integer"},
+                },
+                "required": ["city", "days"],
+            },
+        }]
+        dataset = self.dir / "tools.jsonl"
+        record = {
+            "id": "tool:1",
+            "benchmark": "tool_calling",
+            "source": "official",
+            "task_type": "tool_call",
+            "prompt": "TOOL_TRIGGER weather",
+            "choices": None,
+            "answer": json.dumps([
+                {"name": "get_weather", "arguments": {"city": "Paris", "days": 3}}
+            ]),
+            "answer_index": None,
+            "solution": "",
+            "metadata": {"tools": tools},
+        }
+        dataset.write_text(json.dumps(record) + "\n", encoding="utf-8")
+        _FakeHandler.requests = []
+        args = SimpleNamespace(
+            base_url=f"http://127.0.0.1:{self.port}/v1", model="test-model", api_key=None,
+            datasets=str(dataset), dataset_dir=str(self.dir), limit=0,
+            max_tokens=64, temperature=0.0, timeout=10, out=str(self.out), dry_run=False,
+        )
+        report = rb.run_eval(args)
+        self.assertEqual(len(_FakeHandler.requests), 1)
+        body = _FakeHandler.requests[0]["body"]
+        self.assertEqual(body["tool_choice"], "auto")
+        self.assertEqual(body["tools"], [{"type": "function", "function": tools[0]}])
+        result = report["results"][0]
+        self.assertEqual(result["score"], 1)
+        self.assertEqual(len(result["tool_calls"]), 1)
+        self.assertEqual(result["tool_calls"][0]["function"]["name"], "get_weather")
+        self.assertEqual(report["summary"]["tool_call_accuracy"], 1.0)
+        self.assertEqual(report["summary"]["by_task_type"]["tool_call"]["accuracy"], 1.0)
 
 
 class FinetuneData(unittest.TestCase):

@@ -1,30 +1,30 @@
-// src/models/qwen4exp/kernels/kv_k8v5.cu - see include/swaggifier/models/qwen4exp/kernels/kv_k8v5.hpp.
+// src/models/qwen4exp/kernels/kv_k8v5.cu - see include/hosohoso/models/qwen4exp/kernels/kv_k8v5.hpp.
 //
 // The packers quantize against the STORED fp16 scales (as kv_q8.cu does), so a kernel and a host reference that
 // dequantizes with the stored bits agree exactly. Ties round to even (`__float2int_rn`), the contract in
 // kv_k8v5.hpp for Q8_0 and the nearest-integer rule for Q5_1's codes.
-#include "swaggifier/models/qwen4exp/kernels/kv_k8v5.hpp"
-#include "swaggifier/kernels/f16_bits.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_k8v5.hpp"
+#include "hosohoso/kernels/f16_bits.hpp"
 
 #include <cuda_runtime.h>
 
 #include <cstdlib>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 void check(const char* what) {
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "kv_k8v5: %s: %s", what, cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "kv_k8v5: %s: %s", what, cudaGetErrorString(e));
         std::exit(1);
     }
 }
 
 void validate(const QsaShapes& s, const char* what) {
     if (s.head_dim % K8V5_BLOCK != 0 || s.n_head_kv <= 0 || s.page_size <= 0) {
-        swaggifier::log::error("swaggifier", "kv_k8v5: %s: head_dim %lld must be a multiple of %d", what,
+        hosohoso::log::error("hosohoso", "kv_k8v5: %s: head_dim %lld must be a multiple of %d", what,
                            (long long) s.head_dim, K8V5_BLOCK);
         std::exit(1);
     }
@@ -191,4 +191,4 @@ void kv_gather_k8v5_step(const uint8_t* k_q80, const uint8_t* v_q51, const int32
     check("kv_gather_k8v5 launch");
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

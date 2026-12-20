@@ -1,12 +1,12 @@
-// src/models/qwen4exp/kernels/cvec.cu - see include/swaggifier/models/qwen4exp/kernels/cvec.hpp.
-#include "swaggifier/core/device_copy.hpp"
-#include "swaggifier/models/qwen4exp/kernels/cvec.hpp"
+// src/models/qwen4exp/kernels/cvec.cu - see include/hosohoso/models/qwen4exp/kernels/cvec.hpp.
+#include "hosohoso/core/device_copy.hpp"
+#include "hosohoso/models/qwen4exp/kernels/cvec.hpp"
 
 #include <cuda_runtime.h>
 
 #include <stdexcept>
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 constexpr int THREADS = 256;
@@ -30,9 +30,9 @@ bool upload_here(std::string& err) {
     const int flag = g_on_host ? 1 : 0;
     if (cudaMalloc(&t.dir, g_dir_host.size() * sizeof(float)) != cudaSuccess ||
         cudaMalloc(&t.s, g_s_host.size() * sizeof(float)) != cudaSuccess || cudaMalloc(&t.on, sizeof(int)) != cudaSuccess ||
-        swaggifier::core::device_copy(t.dir, g_dir_host.data(), g_dir_host.size() * sizeof(float), cudaMemcpyHostToDevice) != cudaSuccess ||
-        swaggifier::core::device_copy(t.s, g_s_host.data(), g_s_host.size() * sizeof(float), cudaMemcpyHostToDevice) != cudaSuccess ||
-        swaggifier::core::device_copy(t.on, &flag, sizeof(int), cudaMemcpyHostToDevice) != cudaSuccess) {
+        hosohoso::core::device_copy(t.dir, g_dir_host.data(), g_dir_host.size() * sizeof(float), cudaMemcpyHostToDevice) != cudaSuccess ||
+        hosohoso::core::device_copy(t.s, g_s_host.data(), g_s_host.size() * sizeof(float), cudaMemcpyHostToDevice) != cudaSuccess ||
+        hosohoso::core::device_copy(t.on, &flag, sizeof(int), cudaMemcpyHostToDevice) != cudaSuccess) {
         if (t.dir != nullptr) cudaFree(t.dir);
         if (t.s != nullptr) cudaFree(t.s);
         if (t.on != nullptr) cudaFree(t.on);
@@ -154,7 +154,7 @@ void cvec_set_enabled(bool on) {
         if (g_dev[d].on == nullptr) continue;
         cudaSetDevice(d);
         cudaDeviceSynchronize();   // nothing in flight may still read the flag
-        swaggifier::core::device_copy(g_dev[d].on, &v, sizeof(int), cudaMemcpyHostToDevice);
+        hosohoso::core::device_copy(g_dev[d].on, &v, sizeof(int), cudaMemcpyHostToDevice);
     }
     cudaSetDevice(prev);
     g_on_host = on;
@@ -174,4 +174,4 @@ void cvec_apply(float* R, int64_t layer, int64_t T, int64_t r_ld, const float* b
     if (cudaPeekAtLastError() != cudaSuccess) throw std::runtime_error("cvec_apply: launch failed");
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

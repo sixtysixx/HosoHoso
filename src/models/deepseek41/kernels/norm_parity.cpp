@@ -1,11 +1,11 @@
 // Parity test of the DeepSeek-V4.1 row norms: rms_norm_rows and hc_pre_rms_norm at the real width against a
 // double-precision host reference, hc_pre_rms_norm against hc_pre (bitwise for the collapsed row), independence
 // from the window width and position, and a microbench.
-#include "swaggifier/models/deepseek41/kernels.hpp"
+#include "hosohoso/models/deepseek41/kernels.hpp"
 #include "test_util.hpp"
 
 using namespace dstest;
-using namespace swaggifier::models::deepseek41;
+using namespace hosohoso::models::deepseek41;
 
 namespace {
 

@@ -1,7 +1,7 @@
 // tests/kernels/q8_wide_window_test.cpp - the window gemm on Q8 planes at a routed-expert model's shapes: a window of more than 16 rows
 // (batched sessions) must give each row the same bits as the same rows in windows of 16 or fewer.  Single matrices, the groups
 // a layer runs together, and the BF16 residual add.
-#include "swaggifier/kernels/window_gemm.hpp"
+#include "hosohoso/kernels/window_gemm.hpp"
 
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
@@ -13,7 +13,7 @@
 #include <random>
 #include <vector>
 
-namespace wg = swaggifier::kernels::wgemm;
+namespace wg = hosohoso::kernels::wgemm;
 
 namespace {
 std::mt19937 rng(5);

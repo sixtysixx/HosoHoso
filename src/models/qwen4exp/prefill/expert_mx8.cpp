@@ -4,13 +4,13 @@
 // streamed walk's layers grouped on the GPU (mx8_flat, no host sync), the others in the host-planned groups of
 // Group::compute_mx8.
 #include "experts.hpp"
-#include "swaggifier/core/progress.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/prefill/moe_mxfp8.hpp"
+#include "hosohoso/core/progress.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/prefill/moe_mxfp8.hpp"
 
 #include <algorithm>
 
-namespace swaggifier::prefill {
+namespace hosohoso::prefill {
 using namespace detail;
 
 namespace {
@@ -60,7 +60,7 @@ void mx8_products(const Mx8Ptrs& p, const mxfp8::BlobTable& t, const int32_t* bo
 bool Prefill::Run::Chunk::Experts::mx8_flat() {
     if (static bool said = false; !said) {
         said = true;
-        swaggifier::log::info("swaggifier", "prompt experts on the MXFP8 tensor cores (GPU-grouped)");
+        hosohoso::log::info("hosohoso", "prompt experts on the MXFP8 tensor cores (GPU-grouped)");
     }
     const int E = (int) m.g->n_expert;
     const Mx8Ptrs p = mx8_ptrs(m.Xq, m.H, m.Hq, m.GU, m.T);
@@ -141,4 +141,4 @@ bool Prefill::Run::Chunk::Experts::Group::compute_mx8(size_t j, const uint8_t* b
     return true;
 }
 
-}  // namespace swaggifier::prefill
+}  // namespace hosohoso::prefill

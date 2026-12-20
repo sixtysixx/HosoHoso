@@ -4,7 +4,7 @@ Two notebooks cover benchmark-derived fine-tuning:
 
 | Notebook                                       | Trainer                                                                                                                  | Use                                                                                                                                                                                                   |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `finetune_qwen4_distillkit_kaggle_colab.ipynb` | **Arcee AI DistillKit** (`DistillationTrainer`, cross-entropy SFT) + PEFT QLoRA via `tools/benchmarks/distillkit_sft.py` | Primary end-to-end guide: data, DistillKit SFT, export, llama.cpp GGUF, Swaggifier quantization, `.swaggifier` conversion. Includes a `MODEL_FAMILY` switch for Qwen4 / NemoChonk Nano / NemoChonk Flash. |
+| `finetune_qwen4_distillkit_kaggle_colab.ipynb` | **Arcee AI DistillKit** (`DistillationTrainer`, cross-entropy SFT) + PEFT QLoRA via `tools/benchmarks/distillkit_sft.py` | Primary end-to-end guide: data, DistillKit SFT, export, llama.cpp GGUF, HosoHoso quantization, `.hosohoso` conversion. Includes a `MODEL_FAMILY` switch for Qwen4 / NemoChonk Nano / NemoChonk Flash. |
 | `finetune_qwen4_benchmarks.ipynb`              | Plain TRL/PEFT QLoRA (`Trainer`)                                                                                         | Minimal fallback if DistillKit is unavailable.                                                                                                                                                        |
 
 Full guide: `docs/compression/finetune.md`. NemoChonk notes: `docs/guides/nemochonk.md`.
@@ -40,7 +40,7 @@ Full guide: `docs/compression/finetune.md`. NemoChonk notes: `docs/guides/nemoch
 ## Outputs and next steps
 
 - `OUTPUT_DIR` contains the PEFT LoRA adapter (`adapter_config.json`, `adapter_model.safetensors`), tokenizer files, and training state.
-- Merge/export with `python tools/swaggifier/finetune/train_knowledge.py --model Qwen/Qwen4-35B-A3B --train data/benchmarks/finetune/train.jsonl --val data/benchmarks/finetune/val.jsonl --out out/lora --export-dir out/merged`, or merge the saved adapter with PEFT `merge_and_unload()`.
+- Merge/export with `python tools/hosohoso/finetune/train_knowledge.py --model Qwen/Qwen4-35B-A3B --train data/benchmarks/finetune/train.jsonl --val data/benchmarks/finetune/val.jsonl --out out/lora --export-dir out/merged`, or merge the saved adapter with PEFT `merge_and_unload()`.
 - Evaluate with `python tools/benchmarks/run_benchmarks.py --base-url http://127.0.0.1:8099/v1 --model <served-model> --datasets math500,mmlu_pro --limit 20`.
 
 ## Requirements and caveats

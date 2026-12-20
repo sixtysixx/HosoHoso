@@ -1,12 +1,12 @@
 // tests/program/image_loan_test.cpp - the room an image encode may borrow, the elastic KV give-back order and the
 // elastic KV's ceiling.
-#include "swaggifier/program/image_loan.hpp"
-#include "swaggifier/core/elastic_kv.hpp"
+#include "hosohoso/program/image_loan.hpp"
+#include "hosohoso/core/elastic_kv.hpp"
 
 #include <algorithm>
 #include <cstdio>
 
-using namespace swaggifier::program;
+using namespace hosohoso::program;
 
 static int g_fail = 0;
 #define CHECK(c)                                                                         \
@@ -168,7 +168,7 @@ int main() {
         b = {-1, 4096};
         CHECK(is(kv_ceiling(b, m, 0, linear(b)), 32768 + 4096, 0));
         // the ceiling as the session's INFO facts say it at READY: the device, the bytes still to back, the cells
-        CHECK(swaggifier::core::kv_room_word("cuda0", 99840ULL * 1000, 32768 + 99840) == "kv_room=cuda0:99840000:132608");
+        CHECK(hosohoso::core::kv_room_word("cuda0", 99840ULL * 1000, 32768 + 99840) == "kv_room=cuda0:99840000:132608");
     }
     if (g_fail == 0) std::printf("image_loan_test: all passed\n");
     return g_fail == 0 ? 0 : 1;

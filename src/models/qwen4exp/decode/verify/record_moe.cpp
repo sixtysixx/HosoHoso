@@ -1,34 +1,34 @@
 #include "common.hpp"
 #include "record.hpp"
 #include "expert_plan.hpp"
-#include "swaggifier/models/qwen4exp/decode/verify.hpp"
-#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
-#include "swaggifier/platform/compiler.hpp"
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/kernels/iq_kernels.hpp"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/models/qwen4exp/geometry.hpp"
-#include "swaggifier/models/qwen4exp/kernels/native_moe.hpp"
-#include "swaggifier/kernels/elementwise.hpp"
-#include "swaggifier/models/qwen4exp/kernels/cvec.hpp"
-#include "swaggifier/models/qwen4exp/kernels/gr.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/models/qwen4exp/kernels/s2_expert_grouped.hpp"
-#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
-#include "swaggifier/models/qwen4exp/kernels/dec_moe.hpp"
-#include "swaggifier/models/qwen4exp/kernels/shared_expert.hpp"
-#include "swaggifier/kernels/quantize_act.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/kernels/moe_ffn.hpp"
+#include "hosohoso/models/qwen4exp/decode/verify.hpp"
+#include "hosohoso/models/qwen4exp/decode/native_head.hpp"
+#include "hosohoso/platform/compiler.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/models/qwen4exp/geometry.hpp"
+#include "hosohoso/models/qwen4exp/kernels/native_moe.hpp"
+#include "hosohoso/kernels/elementwise.hpp"
+#include "hosohoso/models/qwen4exp/kernels/cvec.hpp"
+#include "hosohoso/models/qwen4exp/kernels/gr.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/models/qwen4exp/kernels/s2_expert_grouped.hpp"
+#include "hosohoso/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "hosohoso/models/qwen4exp/kernels/dec_moe.hpp"
+#include "hosohoso/models/qwen4exp/kernels/shared_expert.hpp"
+#include "hosohoso/kernels/quantize_act.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/kernels/moe_ffn.hpp"
 #include <exception>
 #include <string>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 using namespace verify_detail;
 
 // post(l, group): experts, combine
 bool Verifier::WindowRecorder::post(int64_t step) {
-    using namespace swaggifier::kernels;
+    using namespace hosohoso::kernels;
     if (g.dense()) return layer_tail(step);   // the feed-forward ran in `pre`
     const int64_t l = step_phys(step);
     const int n = T;
@@ -45,7 +45,7 @@ bool Verifier::WindowRecorder::post(int64_t step) {
     const int32_t* p_start2 = pl + ptr_off + 4 * capx;
     float* hit_out = v_.hit_out_;
     float* parts_out = v_.parts_;
-    const auto& lay = swaggifier::kernels::cpu::expert_layout();
+    const auto& lay = hosohoso::kernels::cpu::expert_layout();
     // the VRAM groups now; the PCIe groups once the copy engine has landed them in staging.
     // `gy`: the native launch's groups side by side (0: cap, one block row per possible group).
     auto grouped = [&](const unsigned long long* gp, const int32_t* gs, const int32_t* gn, int64_t gy, float* dst_buf) {
@@ -61,15 +61,15 @@ bool Verifier::WindowRecorder::post(int64_t step) {
     auto tiles = [&](const unsigned long long* gp, const int32_t* gs, const int32_t* gn, const int32_t* gd,
                      const int32_t* gt, float* dst_buf) {
         const auto& f = lay.fmt[(size_t) l];
-        swaggifier::kernels::moe::Experts ex;
+        hosohoso::kernels::moe::Experts ex;
         ex.n_expert = (int) g.n_expert;
         ex.hidden = (int) f.n_embd;
         ex.ff = (int) f.n_ff;
         ex.type = tty;
-        const swaggifier::kernels::moe::TilePlan tp{gp, gs, gn, gd, gt, n * (int) K};
+        const hosohoso::kernels::moe::TilePlan tp{gp, gs, gn, gd, gt, n * (int) K};
         uint16_t* h16 = static_cast<uint16_t*>(v_.hit_scratch_);
-        swaggifier::kernels::moe::gate_up_tile(ex, tp, v_.mixed_, n, v_.xh16_, h16, cs);
-        swaggifier::kernels::moe::down_tile(ex, tp, h16, dst_buf, cs);
+        hosohoso::kernels::moe::gate_up_tile(ex, tp, v_.mixed_, n, v_.xh16_, h16, cs);
+        hosohoso::kernels::moe::down_tile(ex, tp, h16, dst_buf, cs);
     };
     if (dm) {   // CUDA0's entries straight into their parts rows; the other tiers are read by the combine
         stamp(cur_step, 19);
@@ -77,7 +77,7 @@ bool Verifier::WindowRecorder::post(int64_t step) {
         const NativeExpertLayout L = native_expert_layout(f.gu_type, f.d_type, f.n_embd, f.n_ff, 0.0f, f.up_type);
         // the grouped call's activation: the layer input's float rows (the route kernel's xm) or the q8_1 rows, by the
         // layer's activation kind (as native_expert_act_rows)
-        const void* gx = f.gu_act == swaggifier::kernels::cpu::kNativeActF32 ? (const void*) v_.mixed_ : (const void*) v_.nat_xq_;
+        const void* gx = f.gu_act == hosohoso::kernels::cpu::kNativeActF32 ? (const void*) v_.mixed_ : (const void*) v_.nat_xq_;
         DmPlan* P = v_.dm_->plan;
         // the next GDN layer's commit (and later ones while this layer waits for the CPU), and the next layer's
         // projection weights into L2 while this layer's combine waits
@@ -110,8 +110,8 @@ bool Verifier::WindowRecorder::post(int64_t step) {
                 // the shared expert's gate row
                 for (const char* nm : {"hc_ffn_down.weight", "hc_ffn_inject.weight", "hc_ffn_up.weight"}) {
                     const WeightRef* w = nv.get(nm);
-                    swaggifier::kernels::Hc8View hv;
-                    if (w != nullptr && swaggifier::kernels::hc8_view(w->data, hv)) add(hv.q, hv.bytes);
+                    hosohoso::kernels::Hc8View hv;
+                    if (w != nullptr && hosohoso::kernels::hc8_view(w->data, hv)) add(hv.q, hv.bytes);
                 }
                 for (const char* nm : {"ffn_gate_inp.weight", "ffn_gate_inp_shexp.weight"}) {
                     const WeightRef* w = nv.get(nm);
@@ -143,7 +143,7 @@ bool Verifier::WindowRecorder::post(int64_t step) {
                 ga.landed_stop = v_.dm_->m_w + 60;
             }
             dec_moe_glue(L, ga, v_.hit_scratch_, parts_out, (int) cap, cs);
-        } else if (v_.dm_->vram >= 0 && f.gu_act != swaggifier::kernels::cpu::kNativeActF32) {   // the persistent kernel reads q8_1 rows
+        } else if (v_.dm_->vram >= 0 && f.gu_act != hosohoso::kernels::cpu::kNativeActF32) {   // the persistent kernel reads q8_1 rows
             v_.landed_glue_ = false;
             dec_moe_vram(L, P, v_.nat_xq_, v_.dm_->vscr, parts_out, v_.dm_->vsync, cs, v_.dm_->vram,
                          (int) cap);
@@ -246,12 +246,12 @@ bool Verifier::WindowRecorder::post(int64_t step) {
 
 void Verifier::WindowRecorder::flush_comb() {
     comb_def = false;
-    swaggifier::kernels::native_moe_combine_multi(v_.parts_, v_.w_, v_.shared_, v_.bo_, g.n_embd, K, T, cs);
+    hosohoso::kernels::native_moe_combine_multi(v_.parts_, v_.w_, v_.shared_, v_.bo_, g.n_embd, K, T, cs);
 }
 
 // the layer's output is written (the last layer's, when the head does not fuse it) and a control vector applied
 bool Verifier::WindowRecorder::layer_tail(int64_t step) {
-    using namespace swaggifier::kernels;
+    using namespace hosohoso::kernels;
     const int64_t l = step_phys(step);
     const int n = T;
     if (step == step_hi - 1 && v_.le_ >= g.n_layers) {
@@ -273,7 +273,7 @@ bool Verifier::WindowRecorder::layer_tail(int64_t step) {
 
 // a dense model's feed-forward: gate and up on the ffn read's rows, silu(gate) * up, down, into the layer's output
 bool Verifier::WindowRecorder::dense_ffn(int64_t l, const LayerView& v) {
-    using namespace swaggifier::kernels;
+    using namespace hosohoso::kernels;
     const int n = T;
     const WeightRef *wg = need(v, "ffn_gate.weight", err), *wu = need(v, "ffn_up.weight", err),
                     *wd = need(v, "ffn_down.weight", err);
@@ -298,4 +298,4 @@ bool Verifier::WindowRecorder::dense_ffn(int64_t l, const LayerView& v) {
     return true;
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

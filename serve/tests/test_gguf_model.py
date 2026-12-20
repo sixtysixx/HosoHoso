@@ -74,6 +74,33 @@ class GgufModelConfigTests(unittest.TestCase):
             self.assertIn("--jinja", args)
             self.assertNotIn("--mmproj", args)
 
+    def test_model_config_accepts_gemma4(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            model_path = root / "NVIDIA-Nemotron-3.5-Bolt-E4B-Q4_K_M.gguf"
+            model_path.write_bytes(b"GGUF")
+            cache_dir = root / "cache"
+            meta = {
+                "general.architecture": "gemma4",
+                "general.name": "NVIDIA Nemotron 3.5 Bolt E4B",
+                "gemma4.context_length": 65536,
+                "tokenizer.ggml.eos_token_id": 2,
+            }
+            spec = SimpleNamespace(model=str(model_path), alias="Bolt-E4B", vision="off", reasoning_effort=None)
+            with mock.patch.object(gguf_model, "_metadata", return_value=meta), \
+                 mock.patch.object(gguf_model, "_tokenizer_files", return_value=({"vocab.json": b"{}", "chat_template.jinja": b"{{messages}}"}, cache_dir)), \
+                 mock.patch.object(gguf_model, "llama_server_binary", return_value=root / "llama-server.exe"):
+                cfg = gguf_model.model_config(spec, ["--max-context", "8192", "--kv", "int8"])
+
+            self.assertEqual(cfg["arch"], "gemma4")
+            self.assertEqual(cfg["model_name"], "Bolt-E4B")
+            args = cfg["llama"]["args"]
+            self.assertEqual(args[args.index("-c") + 1], "8192")
+            self.assertEqual(args[args.index("--cache-type-k") + 1], "q8_0")
+            self.assertEqual(args[args.index("--cache-type-v") + 1], "q8_0")
+            self.assertIn("--moe-cache-fit", args)
+            self.assertNotIn("--mmproj", args)
+
     def test_model_config_accepts_muse_glimmer_and_omni(self):
         for arch, ctx in (("muse-glimmer", 1048576), ("nemotron_h_omni", 262144)):
             with tempfile.TemporaryDirectory() as td:
@@ -89,6 +116,44 @@ class GgufModelConfigTests(unittest.TestCase):
                     cfg = gguf_model.model_config(spec, [])
                 self.assertEqual(cfg["arch"], arch)
                 self.assertEqual(cfg["llama"]["args"][cfg["llama"]["args"].index("-c") + 1], str(ctx))
+
+
+class LlamaVisionTests(unittest.TestCase):
+    def test_multimodal_prompt_uses_server_media_marker(self):
+        from serve.engine.llama_server import LlamaServerEngine
+
+        class _Tok:
+            def decode(self, ids):
+                return "".join(chr(i) for i in ids)
+
+        engine = LlamaServerEngine({"llama": {"model": "m", "alias": "a", "args": []}, "llama_bin": "x"},
+                                   tok=_Tok())
+        engine.media_marker = "<__media_deadbeef__>"
+        with tempfile.TemporaryDirectory() as tmp:
+            emb = Path(tmp) / "emb.json"
+            emb.write_text(json.dumps({"pad_id": 5, "images": ["aGVsbG8="]}), encoding="utf-8")
+            req = engine._multimodal_prompt([ord("a"), 5, ord("b")], str(emb))
+        self.assertEqual(req["prompt_string"], "a<__media_deadbeef__>b")
+        self.assertEqual(req["multimodal_data"], ["aGVsbG8="])
+
+    def test_encode_resolves_lazy_tokenizer(self):
+        from serve.engine.llama_server import LlamaVision
+        from serve.util.lazy import Lazy
+
+        class _Tok:
+            def encode(self, text, parse_special=False):
+                return [123] if text == "[IMG]" else [1, 2]
+
+        vision = LlamaVision({"mode": "dynamic", "mmproj": "x.gguf"},
+                             tok=Lazy(lambda: _Tok()), pad_token="[IMG]")
+        path, counts = vision.encode([b"\x89PNG\r\n\x1a\n"])
+        try:
+            payload = json.loads(Path(path).read_text(encoding="utf-8"))
+        finally:
+            Path(path).unlink(missing_ok=True)
+        self.assertEqual(payload["pad_id"], 123)
+        self.assertEqual(len(payload["images"]), 1)
+        self.assertEqual(counts, [1])
 
 
 class _FakeResp:

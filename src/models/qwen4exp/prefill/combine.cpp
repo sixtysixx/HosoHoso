@@ -1,10 +1,10 @@
 #include "experts.hpp"
-#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
-#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/models/qwen4exp/prefill/kernels.hpp"
+#include "hosohoso/models/qwen4exp/prefill/prefill.hpp"
+#include "hosohoso/models/qwen4exp/decode/mtp.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/models/qwen4exp/prefill/kernels.hpp"
 
-namespace swaggifier::prefill {
+namespace hosohoso::prefill {
 using namespace detail;
 
 bool Prefill::Run::Chunk::Experts::finish() {
@@ -34,4 +34,4 @@ bool Prefill::Run::Chunk::Experts::finish() {
     return true;
 }
 
-}  // namespace swaggifier::prefill
+}  // namespace hosohoso::prefill

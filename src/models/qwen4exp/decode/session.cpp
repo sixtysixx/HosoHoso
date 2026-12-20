@@ -1,20 +1,20 @@
 // src/models/qwen4exp/decode/session.cpp - one token through all 48 layers.  See the header for why the graphs are per-layer.
-#include "swaggifier/models/qwen4exp/decode/session.hpp"
-#include "swaggifier/models/qwen4exp/kernels/mrope.hpp"
-#include "swaggifier/core/progress.hpp"
-#include "swaggifier/models/qwen4exp/decode/kv_arena.hpp"
+#include "hosohoso/models/qwen4exp/decode/session.hpp"
+#include "hosohoso/models/qwen4exp/kernels/mrope.hpp"
+#include "hosohoso/core/progress.hpp"
+#include "hosohoso/models/qwen4exp/decode/kv_arena.hpp"
 #include <algorithm>
 
-#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_stream.hpp"
-#include "swaggifier/models/qwen4exp/kernels/loop_adapter.hpp"
-#include "swaggifier/kernels/elementwise.hpp"
-#include "swaggifier/kernels/quantize_act.hpp"
-#include "swaggifier/models/qwen4exp/kernels/s2_expert_grouped.hpp"
-#include "swaggifier/kernels/cpu/pool.hpp"
-#include "swaggifier/models/qwen4exp/geometry.hpp"
-#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
-#include "swaggifier/platform/compiler.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_stream.hpp"
+#include "hosohoso/models/qwen4exp/kernels/loop_adapter.hpp"
+#include "hosohoso/kernels/elementwise.hpp"
+#include "hosohoso/kernels/quantize_act.hpp"
+#include "hosohoso/models/qwen4exp/kernels/s2_expert_grouped.hpp"
+#include "hosohoso/kernels/cpu/pool.hpp"
+#include "hosohoso/models/qwen4exp/geometry.hpp"
+#include "hosohoso/models/qwen4exp/kernels/ngram.hpp"
+#include "hosohoso/platform/compiler.hpp"
 
 #include <cuda_runtime.h>
 
@@ -26,7 +26,7 @@
 #include <cstring>
 #include <vector>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 namespace {
 
 constexpr uint64_t SESSION_STATE_ALIGN = 256;
@@ -44,7 +44,7 @@ uint64_t gdn_state_floats(const ModelGeometry& g) {
 void session_state_counts(const ModelGeometry& g, int64_t layer_lo, int64_t layer_hi,
                           int64_t& q_ord0, int64_t& q_alloc, int64_t& q_total,
                           int64_t& gdn_ord0, int64_t& gdn_alloc) {
-    const auto& la = swaggifier::kernels::loop_adapter();
+    const auto& la = hosohoso::kernels::loop_adapter();
     if (la.loaded() && layer_lo == 0 && layer_hi == g.n_layers) {
         q_ord0 = 0;
         q_total = la.n_qsa_virt();
@@ -67,7 +67,7 @@ void session_state_counts(const ModelGeometry& g, int64_t layer_lo, int64_t laye
 /// `NG_HIST` rows of `hc_dim` floats: the PLE conv's history, which is the ONLY PLE state that lives in the
 /// session arena.  The table and the weights are model-level and the caller owns them.
 static uint64_t ple_hist_bytes() {
-    return (uint64_t) swaggifier::kernels::NG_HIST * swaggifier::kernels::ple_hc_dim() * sizeof(float);
+    return (uint64_t) hosohoso::kernels::NG_HIST * hosohoso::kernels::ple_hc_dim() * sizeof(float);
 }
 
 uint64_t session_bytes(const ModelGeometry& g, int64_t max_cells, int64_t k, int64_t layer_lo, int64_t layer_hi) {
@@ -211,10 +211,10 @@ bool slot_state_remap(SessionState& s, std::string& err) {
     for (int64_t j = 0; s.qsa_states != nullptr && j < s.qsa_alloc; ++j) {
         const QsaState& st = s.qsa_states[s.qsa_ord0 + j];
         if (st.kv_mode == 1) {
-            swaggifier::kernels::kv_stream_reset(st.map, nullptr);
+            hosohoso::kernels::kv_stream_reset(st.map, nullptr);
             reset = true;
         } else if (st.kv_mode == 2) {
-            swaggifier::kernels::kv_ring_table(st.page_table, st.n_pages, st.n_slots, nullptr);
+            hosohoso::kernels::kv_ring_table(st.page_table, st.n_pages, st.n_slots, nullptr);
             reset = true;
         }
     }
@@ -246,7 +246,7 @@ void session_release(SessionState& s) {
     for (int64_t j = 0; s.qsa_states != nullptr && j < s.qsa_alloc; ++j) {
         QsaState& q = s.qsa_states[s.qsa_ord0 + j];
         if (q.owns_rope) {
-            swaggifier::kernels::rope_table_release(q.cos_tab);
+            hosohoso::kernels::rope_table_release(q.cos_tab);
             q.owns_rope = false;
         }
         qsa_state_release(q);
@@ -359,7 +359,7 @@ uint64_t prompt_session_layout(const ModelGeometry& g, int64_t max_cells, int64_
     for (int64_t j = 0; j < s.qsa_alloc; ++j) qsa_prompt_state_carve(g, max_cells, take(per), s.qsa_states[s.qsa_ord0 + j]);
     s.ple_hist = (float*) take(ple_hist_bytes());
     s.ple.hist = s.ple_hist;
-    s.ple.emb_dev = (float*) take((uint64_t) swaggifier::kernels::ple_n_embd() * 4);
+    s.ple.emb_dev = (float*) take((uint64_t) hosohoso::kernels::ple_n_embd() * 4);
     s.ple.scratch = (float*) take(ple_run_scratch_bytes());
     s.ple.token = &s.ple_token;
     s.ple.prev = s.ple_prev;
@@ -431,7 +431,7 @@ void gdn_point_at(const ModelGeometry& g, int64_t layer, SessionState& s) {
 /// The per-token staging every QSA layer's captured H2D reads FROM.  Must run before each replay: the graphs
 /// captured the SOURCE POINTER, not the value, and that is exactly why the buffers are pinned and fixed.
 void stage_token(const ModelGeometry& g, int64_t pos, int32_t pos_base, SessionState& s) {
-    swaggifier::kernels::QsaShapes sh = swaggifier::kernels::qsa_real_shapes();
+    hosohoso::kernels::QsaShapes sh = hosohoso::kernels::qsa_real_shapes();
     sh.n_head = g.n_head;
     sh.n_head_kv = g.n_head_kv;
     sh.head_dim = g.head_dim;
@@ -934,7 +934,7 @@ bool session_loop(const ModelGeometry& g, int64_t pos, int32_t pos_base, Session
                 return false;
             }
             if (rang) break;                             // rung, and the graph is still running: the overlap
-            swaggifier::platform::cpu_relax();
+            hosohoso::platform::cpu_relax();
         }
         if (mid_graph) ++gr.rings_mid_graph;
         // the window, from just before the launch to the instant the ring was seen
@@ -1065,9 +1065,9 @@ bool session_token(const WeightTable& tables, const ModelGeometry& g, int64_t po
     return true;
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 
 bool session_capture_token(const WeightTable& tables, const ModelGeometry& g, SessionState& s, float* parts_dev,
                            const float* y_miss_host, size_t parts_bytes, TokenGraph& tg, std::string& err,
@@ -1106,18 +1106,18 @@ bool session_capture_token(const WeightTable& tables, const ModelGeometry& g, Se
         if (!ok) { err = "session_capture_token: pre layer " + std::to_string(l) + ": " + err; break; }
         if (hits != nullptr) {
             // After the ring (and the shared expert): the GPU's experts run while the CPU computes the misses.
-            swaggifier::kernels::moe_hit_select(s.moe.ids, hits->d_res + l * hits->n_expert, (int) s.k,
+            hosohoso::kernels::moe_hit_select(s.moe.ids, hits->d_res + l * hits->n_expert, (int) s.k,
                                             (int) hits->n_expert, hits->d_slot, hits->d_dst, hits->d_count, (void*) cs);
-            swaggifier::kernels::quantize_q8_0_scaled(s.block.mixed, hits->x_q8, hits->x_scale, g.n_embd, (void*) cs);
-            swaggifier::kernels::moe_hit_grouped_s2_dev(hits->cache_base, hits->d_slot, hits->d_dst, hits->d_count, s.k,
+            hosohoso::kernels::quantize_q8_0_scaled(s.block.mixed, hits->x_q8, hits->x_scale, g.n_embd, (void*) cs);
+            hosohoso::kernels::moe_hit_grouped_s2_dev(hits->cache_base, hits->d_slot, hits->d_dst, hits->d_count, s.k,
                                                     hits->blob, hits->x_q8, hits->scratch, hits->hit_out, (void*) cs,
                                                     hits->x_scale);
         }
-        swaggifier::kernels::doorbell_wait(s.db->d_flag, s.db->d_seq, (void*) cs);
+        hosohoso::kernels::doorbell_wait(s.db->d_flag, s.db->d_seq, (void*) cs);
         // A kernel, not a memcpy node: a copy-engine node splits the driver's submission into extra flushes.
-        swaggifier::kernels::copy_from_mapped(parts_dev, y_dev, (int64_t) (parts_bytes / sizeof(float)), (void*) cs);
+        hosohoso::kernels::copy_from_mapped(parts_dev, y_dev, (int64_t) (parts_bytes / sizeof(float)), (void*) cs);
         if (hits != nullptr)
-            swaggifier::kernels::moe_hit_add(parts_dev, hits->hit_out, hits->d_dst, hits->d_count, s.k, g.n_embd, (void*) cs);
+            hosohoso::kernels::moe_hit_add(parts_dev, hits->hit_out, hits->d_dst, hits->d_count, s.k, g.n_embd, (void*) cs);
         ok = block_layer_post(tables, g, l, s.k, s.moe, s.block, parts_dev, (void*) cs, err);
         if (!ok) { err = "session_capture_token: post layer " + std::to_string(l) + ": " + err; break; }
         if (qsa) ++qsa_index;
@@ -1165,7 +1165,7 @@ bool session_run_token(const ModelGeometry& g, int64_t pos, int32_t pos_base, Se
         uint32_t spins = 0;
         progress_at("token: waiting for the GPU to reach layer", l);
         while (*seq < want) {
-            swaggifier::platform::cpu_relax();
+            hosohoso::platform::cpu_relax();
             if ((++spins & 1023u) != 0) continue;
             const auto now = Clock::now();
             if (now - last_flush > std::chrono::microseconds(flush_us)) {
@@ -1184,12 +1184,12 @@ bool session_run_token(const ModelGeometry& g, int64_t pos, int32_t pos_base, Se
                 return false;
             }
         }
-        swaggifier::platform::load_fence();   // the ring was seen: what it covers is read after it
+        hosohoso::platform::load_fence();   // the ring was seen: what it covers is read after it
         const auto t1 = Clock::now();
         progress_at("token: the CPU experts of layer", l);
         if (pool != nullptr) pool(user, s.db->h_x_f, s.db->h_ids, s.db->h_weights, g.n_embd, s.k, y_miss_host);
         std::atomic_thread_fence(std::memory_order_seq_cst);
-        swaggifier::platform::store_fence();
+        hosohoso::platform::store_fence();
         *flag = want;
         const auto t2 = Clock::now();
         tg.ms_wait += std::chrono::duration<double, std::milli>(t1 - t0).count();
@@ -1208,4 +1208,4 @@ void token_graph_free(TokenGraph& tg) {
     tg = TokenGraph{};
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

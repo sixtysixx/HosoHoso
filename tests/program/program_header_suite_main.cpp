@@ -7,7 +7,7 @@ int run_prompt_parts_test();
 int run_batch_plan_test();
 
 int main(int argc, char** argv) {
-    return swaggifier::test::run_suite("program_header", {
+    return hosohoso::test::run_suite("program_header", {
         {"media_cache", run_media_cache_test},
         {"conv_cache", run_conv_cache_test},
         {"prefix_anchor", run_prefix_anchor_test},

@@ -10,11 +10,11 @@ static void check(bool ok, const char* what) {
 }
 
 int main() {
-    using swaggifier::models::qwen4exp::generate::auto_window_rows;
+    using hosohoso::models::qwen4exp::generate::auto_window_rows;
     constexpr int64_t GiB = 1ll << 30;
     constexpr int64_t MiB = 1ll << 20;
     const auto wb = [](int rows) -> int64_t {
-        return (int64_t) std::max(0, rows - swaggifier::kernels::kVerifySegMaxT) * (6ll << 20);
+        return (int64_t) std::max(0, rows - hosohoso::kernels::kVerifySegMaxT) * (6ll << 20);
     };
 
     // Solo: never expands past solo spec rows
@@ -31,7 +31,7 @@ int main() {
           "full-resident steps up to widest multiple fitting every expert (16)");
 
     // Partial-resident single card (k=8): uses device-planned tail cap for 2..8 slots
-    const int cap8 = std::min(swaggifier::kernels::kVerifyDmMaxRows, (int) (swaggifier::kernels::kDmCap / 8));
+    const int cap8 = std::min(hosohoso::kernels::kVerifyDmMaxRows, (int) (hosohoso::kernels::kDmCap / 8));
     check(auto_window_rows(2, 8, 8, true, false, false, 11 * GiB, 18 * GiB, wb) == std::min(16, cap8),
           "partial-resident 2 slots (k=8) unlocks 16 rows");
     check(auto_window_rows(3, 8, 8, true, false, false, 11 * GiB, 18 * GiB, wb) == std::min(24, cap8),
@@ -44,12 +44,12 @@ int main() {
           "partial-resident 64 slots keeps host floor 64");
 
     // Partial-resident single card (k=10, Flash-Next)
-    const int cap10 = std::min(swaggifier::kernels::kVerifyDmMaxRows, (int) (swaggifier::kernels::kDmCap / 10));
+    const int cap10 = std::min(hosohoso::kernels::kVerifyDmMaxRows, (int) (hosohoso::kernels::kDmCap / 10));
     check(auto_window_rows(8, 8, 10, true, false, false, 20 * GiB, 74 * GiB, wb) == cap10,
           "partial-resident 8 slots (k=10) unlocks kDmCap/10");
 
     // Peer card keeps peer kernel's kVerifyDmMaxT limit
-    check(auto_window_rows(4, 8, 8, true, false, true, 11 * GiB, 18 * GiB, wb) == swaggifier::kernels::kVerifyDmMaxT,
+    check(auto_window_rows(4, 8, 8, true, false, true, 11 * GiB, 18 * GiB, wb) == hosohoso::kernels::kVerifyDmMaxT,
           "peer card keeps kVerifyDmMaxT (12)");
 
     // Layer split stays at min_floor
@@ -64,7 +64,7 @@ int main() {
     check(auto_window_rows(4, 8, 8, true, false, false, 500 * MiB, 18 * GiB, wb) == 8,
           "tiny available VRAM stays at min_floor");
     const auto wb_full = [](int rows) -> int64_t {
-        return 100 * MiB + (int64_t) std::max(0, rows - swaggifier::kernels::kVerifySegMaxT) * (6ll << 20);
+        return 100 * MiB + (int64_t) std::max(0, rows - hosohoso::kernels::kVerifySegMaxT) * (6ll << 20);
     };
     check(auto_window_rows(4, 8, 8, true, false, false, 800 * MiB, 18 * GiB, wb_full) == 8,
           "non-zero base arena subtracted before applying tiny-VRAM budget");

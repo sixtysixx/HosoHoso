@@ -1,11 +1,11 @@
 // src/models/muse_glimmer/model.cpp - MuseGlimmer LoadedModel implementation.
 //
-// The native Swaggifier session for MuseGlimmer runs the GGUF through llama.cpp's library (llama.dll) in-process.
-// The .swaggifier pack carries the source GGUF as the `gguf.source` section (or a `gguf_path` meta key) and the
+// The native HosoHoso session for MuseGlimmer runs the GGUF through llama.cpp's library (llama.dll) in-process.
+// The .hosohoso pack carries the source GGUF as the `gguf.source` section (or a `gguf_path` meta key) and the
 // tokenizer/meta sections the Python server needs; no separate llama-server process is started.
 #include "models/muse_glimmer/model.hpp"
 
-#include "swaggifier/core/model_file.hpp"
+#include "hosohoso/core/model_file.hpp"
 #include "models/muse_glimmer/session.hpp"
 
 #include <llama.h>
@@ -13,7 +13,7 @@
 #include <cstdio>
 #include <string>
 
-namespace swaggifier::models::muse_glimmer {
+namespace hosohoso::models::muse_glimmer {
 
 namespace {
 
@@ -120,4 +120,4 @@ const DevTensor* MuseModel::tensor(const std::string& name) const {
     return it == dev_.end() ? nullptr : &it->second;
 }
 
-}  // namespace swaggifier::models::muse_glimmer
+}  // namespace hosohoso::models::muse_glimmer

@@ -297,7 +297,7 @@ class TestCheckpointErnie55(unittest.TestCase):
         rng = np.random.default_rng(42)
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td) / "ckpt"
-            out = pathlib.Path(td) / "mini-ernie55.swaggifier"
+            out = pathlib.Path(td) / "mini-ernie55.hosohoso"
             root.mkdir()
             _, ref = make_mini_checkpoint(root, rng)
 

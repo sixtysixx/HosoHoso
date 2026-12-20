@@ -1,8 +1,8 @@
-#include "swaggifier/ggml/ggml.h"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/kernels/cpu/native_expert.hpp"
-#include "swaggifier/kernels/cpu/nvfp4_avx2.hpp"
-#include "swaggifier/kernels/cpu/nvfp4_avx512.hpp"
+#include "hosohoso/ggml/ggml.h"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/kernels/cpu/native_expert.hpp"
+#include "hosohoso/kernels/cpu/nvfp4_avx2.hpp"
+#include "hosohoso/kernels/cpu/nvfp4_avx512.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-namespace cpu = swaggifier::kernels::cpu;
+namespace cpu = hosohoso::kernels::cpu;
 
 namespace {
 enum class Mode { Avx2Base, Avx2Dpbusd, Avx2Vnni, Avx2Disp, Avx512 };

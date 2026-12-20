@@ -121,7 +121,7 @@ int main() {
             cudaMemcpy(d_v, sv.data(), n_v * 4, cudaMemcpyHostToDevice);
             cudaMemcpy(d_g, sg.data(), n_q * 4, cudaMemcpyHostToDevice);
             cudaMemcpy(d_beta, sb.data(), kHeads * 4, cudaMemcpyHostToDevice);
-            swaggifier::models::glm5next::kda_step(d_state, d_q, d_k, d_v, d_g, d_beta, d_out, kHeads, kDk, kDv, 0);
+            hosohoso::models::glm5next::kda_step(d_state, d_q, d_k, d_v, d_g, d_beta, d_out, kHeads, kDk, kDv, 0);
             check(cudaGetLastError() == cudaSuccess, "kernel launches");
             check(cudaDeviceSynchronize() == cudaSuccess, "kernel runs");
             cudaMemcpy(out_gpu.data(), d_out, n_v * 4, cudaMemcpyDeviceToHost);

@@ -55,13 +55,13 @@ them, and decode speed stays within a few percent.
 - **Chat Completions:** `logprobs: true` and `top_logprobs` (0 to 20). `choices[0].logprobs.content` has one entry per answer
   token, `{token, logprob, bytes, top_logprobs: [{token, logprob, bytes}]}`, likeliest first. Streaming: each chunk carries the
   entries of its tokens.
-- **Thinking and tool calls:** Swaggifier adds `logprobs.reasoning_content` (the thinking's tokens) and `logprobs.tool_calls`
+- **Thinking and tool calls:** HosoHoso adds `logprobs.reasoning_content` (the thinking's tokens) and `logprobs.tool_calls`
   (`[{index, content}]`, each call's tokens as the model wrote them, markup included): the least likely token of a call is where
   the model guessed.
 - **Responses:** `include: ["message.output_text.logprobs"]` with `top_logprobs` fills `output_text.logprobs` and each
-  `response.output_text.delta`; Swaggifier adds `logprobs` to reasoning and call items (and to `response.reasoning_text.delta` and
+  `response.output_text.delta`; HosoHoso adds `logprobs` to reasoning and call items (and to `response.reasoning_text.delta` and
   `response.function_call_arguments.delta`).
-- **Anthropic Messages** (a Swaggifier extension; the API has no such field): the same `logprobs` and `top_logprobs`. Each
+- **Anthropic Messages** (a HosoHoso extension; the API has no such field): the same `logprobs` and `top_logprobs`. Each
   `content_block_delta` carries `logprobs`, the entries of its tokens; the message, or else `message_delta`, carries the
   `logprobs` object above.
 - **Uses:** with `response_format` set to a schema whose field is an `enum`, the `top_logprobs` at the value's first
@@ -107,10 +107,10 @@ curl -s localhost:8080/v1/answer_now -H 'Content-Type: application/json' -d '{"r
 
 The call takes the API key like every `/v1` route. A page on another origin reads `X-Request-Id` through `--cors-origin`.
 
-### Detecting Swaggifier
+### Detecting HosoHoso
 
-`/props` (llama.cpp's route, unchanged for its clients) carries one extra key, `swaggifier`: `{"version": "...", "capabilities":
-["answer_now", "logprobs", "documents"]}`. A client that finds `swaggifier` there talks to Swaggifier; `"answer_now" in swaggifier.capabilities` says the
+`/props` (llama.cpp's route, unchanged for its clients) carries one extra key, `hosohoso`: `{"version": "...", "capabilities":
+["answer_now", "logprobs", "documents"]}`. A client that finds `hosohoso` there talks to HosoHoso; `"answer_now" in hosohoso.capabilities` says the
 endpoint above is served, `"logprobs"` that logprobs come back on all three APIs with the thinking's and tool calls' tokens
 ([logprobs](#logprobs)), `"documents"` that messages may carry PDF and text documents ([documents](documents.md)), and `"video"` (only
 while video is on) that this model takes video parts (image input on, a model that reads video, FFmpeg found:

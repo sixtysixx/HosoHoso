@@ -2,7 +2,7 @@
 // else, so a CPU test links no model and no runtime.
 #pragma once
 
-#include "swaggifier/model/adapter.hpp"
+#include "hosohoso/model/adapter.hpp"
 #include "models/deepseek41/meta.hpp"
 #include "models/glm5next/meta.hpp"
 #include "models/qwen4exp/meta.hpp"
@@ -10,7 +10,7 @@
 #include <memory>
 #include <string>
 
-namespace swaggifier::test {
+namespace hosohoso::test {
 
 class MetaAdapter final : public model::ModelAdapter {
 public:
@@ -47,4 +47,4 @@ inline void register_meta_adapters() {
         model::register_adapter(std::make_unique<MetaAdapter>("glm5next", models::glm5next::validate_meta, models::glm5next::describe_meta));
 }
 
-}  // namespace swaggifier::test
+}  // namespace hosohoso::test

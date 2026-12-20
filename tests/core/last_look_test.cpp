@@ -2,7 +2,7 @@
 // nothing and does not spend the once flag, a registered function runs exactly once, on one reason, across threads
 // released together and across every later call, and after that take_last_look loses for every caller.  end_engine is
 // not called here: it exits the process.
-#include "swaggifier/core/progress.hpp"
+#include "hosohoso/core/progress.hpp"
 
 #include <atomic>
 #include <cstdio>
@@ -10,7 +10,7 @@
 #include <thread>
 #include <vector>
 
-using namespace swaggifier::core;
+using namespace hosohoso::core;
 
 static int g_fail = 0;
 #define CHECK(c)                                                                         \

@@ -14,8 +14,8 @@
 //     neighbours and batches.
 // The read's routing (16739 tokens, top 8, uneven expert load) is checked on sampled rows.  `hash` lines give an FNV-1a
 // hash of each case's H and output for comparing builds.  --bench: that routing timed, us a layer.  Exit 77 without a GPU.
-#include "swaggifier/ggml/ggml.h"
-#include "swaggifier/prefill/moe_fp4.hpp"
+#include "hosohoso/ggml/ggml.h"
+#include "hosohoso/prefill/moe_fp4.hpp"
 
 #include <cuda_runtime.h>
 
@@ -36,7 +36,7 @@
 #include <vector>
 
 namespace {
-namespace fp4 = swaggifier::prefill::fp4;
+namespace fp4 = hosohoso::prefill::fp4;
 
 constexpr int N = 2048, FF = 512, E = 256, TOPK = 8;
 constexpr size_t GU_ROW = (size_t) N / 64 * 36, D_ROW = (size_t) FF / 64 * 36;
@@ -577,7 +577,7 @@ int main(int argc, char** argv) {
     int ndev = 0;
     if (cudaGetDeviceCount(&ndev) != cudaSuccess || ndev == 0) return 77;
     const bool bench = argc > 1 && std::strcmp(argv[1], "--bench") == 0;
-#if SWAGGIFIER_CUDA_CC < 90
+#if HOSOHOSO_CUDA_CC < 90
     std::printf("SKIP: moe_fp4_tma_test requires sm_90+ TMA\n");
     return 77;
 #endif

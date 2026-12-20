@@ -8,7 +8,7 @@
 //
 // The fixture is a minimal GGUF v3 written here (header, no metadata, two F32[8] tensors, 32-byte
 // alignment), so the test needs neither gguf-py nor a shard.  The file is closed before it is removed.
-#include "swaggifier/artifact/gguf_reader.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
 
 #include <cstdint>
 #include <cstdio>
@@ -64,7 +64,7 @@ int main() {
         size_t n = 0;
         bool both = false;
         try {
-            swaggifier::GgufFile g(path.string());
+            hosohoso::GgufFile g(path.string());
             n = g.tensors().size();
             both = g.find("blk.0.attn_q.weight") && g.find("blk.0.attn_k.weight");
         } catch (const std::exception& e) {
@@ -77,7 +77,7 @@ int main() {
         const auto path = write_gguf({"blk.0.attn_q.weight", "blk.0.attn_q.weight"});
         std::string err;
         try {
-            swaggifier::GgufFile g(path.string());
+            hosohoso::GgufFile g(path.string());
         } catch (const std::exception& e) {
             err = e.what();
         }
@@ -90,17 +90,17 @@ int main() {
     {
         // Type names & block geometry: MXFP4 (39), IQ1_M (29), IQ1_S (19), Q8_K (15)
         int be = 0, bb = 0;
-        check(std::strcmp(swaggifier::ggml_type_name(29), "IQ1_M") == 0, "ggml_type_name(29) is IQ1_M");
-        check(std::strcmp(swaggifier::ggml_type_name(39), "MXFP4") == 0, "ggml_type_name(39) is MXFP4");
-        check(swaggifier::block_geometry(39, be, bb) && be == 32 && bb == 17, "block_geometry(MXFP4) is 32 elems / 17 bytes");
-        check(swaggifier::block_geometry(19, be, bb) && be == 256 && bb == 50, "block_geometry(IQ1_S) is 256 elems / 50 bytes");
-        check(swaggifier::block_geometry(15, be, bb) && be == 256 && bb == 292, "block_geometry(Q8_K) is 256 elems / 292 bytes");
-        swaggifier::TensorInfo mx;
+        check(std::strcmp(hosohoso::ggml_type_name(29), "IQ1_M") == 0, "ggml_type_name(29) is IQ1_M");
+        check(std::strcmp(hosohoso::ggml_type_name(39), "MXFP4") == 0, "ggml_type_name(39) is MXFP4");
+        check(hosohoso::block_geometry(39, be, bb) && be == 32 && bb == 17, "block_geometry(MXFP4) is 32 elems / 17 bytes");
+        check(hosohoso::block_geometry(19, be, bb) && be == 256 && bb == 50, "block_geometry(IQ1_S) is 256 elems / 50 bytes");
+        check(hosohoso::block_geometry(15, be, bb) && be == 256 && bb == 292, "block_geometry(Q8_K) is 256 elems / 292 bytes");
+        hosohoso::TensorInfo mx;
         mx.name = "blk.0.ffn_gate.weight";
         mx.shape = {64, 4};
         mx.type = 39;
         mx.offset = 0;
-        check(swaggifier::tensor_payload_bytes(mx) == 8 * 17, "tensor_payload_bytes computes MXFP4 byte size");
+        check(hosohoso::tensor_payload_bytes(mx) == 8 * 17, "tensor_payload_bytes computes MXFP4 byte size");
     }
     {
         // Signed MetaValue::num() and large string array (>64 entries skipped without allocating)
@@ -109,12 +109,12 @@ int main() {
         put<uint32_t>(b, 3);
         put<uint64_t>(b, 1);  // n_tensors
         put<uint64_t>(b, 5);  // n_kv
-        put_str(b, "s.i8");  put<uint32_t>(b, (uint32_t) swaggifier::MetaType::I8);  put<int8_t>(b, -1);
-        put_str(b, "s.i16"); put<uint32_t>(b, (uint32_t) swaggifier::MetaType::I16); put<int16_t>(b, -2);
-        put_str(b, "s.i32"); put<uint32_t>(b, (uint32_t) swaggifier::MetaType::I32); put<int32_t>(b, -3);
-        put_str(b, "s.i64"); put<uint32_t>(b, (uint32_t) swaggifier::MetaType::I64); put<int64_t>(b, -4);
-        put_str(b, "s.arr"); put<uint32_t>(b, (uint32_t) swaggifier::MetaType::ARRAY);
-        put<uint32_t>(b, (uint32_t) swaggifier::MetaType::STRING);
+        put_str(b, "s.i8");  put<uint32_t>(b, (uint32_t) hosohoso::MetaType::I8);  put<int8_t>(b, -1);
+        put_str(b, "s.i16"); put<uint32_t>(b, (uint32_t) hosohoso::MetaType::I16); put<int16_t>(b, -2);
+        put_str(b, "s.i32"); put<uint32_t>(b, (uint32_t) hosohoso::MetaType::I32); put<int32_t>(b, -3);
+        put_str(b, "s.i64"); put<uint32_t>(b, (uint32_t) hosohoso::MetaType::I64); put<int64_t>(b, -4);
+        put_str(b, "s.arr"); put<uint32_t>(b, (uint32_t) hosohoso::MetaType::ARRAY);
+        put<uint32_t>(b, (uint32_t) hosohoso::MetaType::STRING);
         put<uint64_t>(b, 100);
         for (int i = 0; i < 100; ++i) put_str(b, "tok_" + std::to_string(i));
         // 1 MXFP4 tensor [32, 2] = 34 bytes
@@ -129,9 +129,9 @@ int main() {
         std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char*>(b.data()), (std::streamsize) b.size());
         bool ok = false;
         try {
-            swaggifier::GgufModel gm({path.string()});
-            const swaggifier::GgufFile& g = gm.meta();
-            const swaggifier::TensorInfo* t = gm.find("blk.0.mx.weight");
+            hosohoso::GgufModel gm({path.string()});
+            const hosohoso::GgufFile& g = gm.meta();
+            const hosohoso::TensorInfo* t = gm.find("blk.0.mx.weight");
             ok = g.get("s.i8")->num() == -1.0 && g.get("s.i16")->num() == -2.0 &&
                  g.get("s.i32")->num() == -3.0 && g.get("s.i64")->num() == -4.0 &&
                  g.get("s.arr")->count == 100 && g.get("s.arr")->items.size() == 64 &&
@@ -149,7 +149,7 @@ int main() {
             std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char*>(raw.data()), (std::streamsize) raw.size());
             bool rejected = false;
             try {
-                swaggifier::GgufFile g(path.string());
+                hosohoso::GgufFile g(path.string());
             } catch (const std::runtime_error&) {
                 rejected = true;
             }
@@ -175,7 +175,7 @@ int main() {
             put<uint32_t>(b, 0x46554747u); put<uint32_t>(b, 3);
             put<uint64_t>(b, 0); put<uint64_t>(b, 1);
             put_str(b, "general.alignment");
-            put<uint32_t>(b, (uint32_t) swaggifier::MetaType::U64);
+            put<uint32_t>(b, (uint32_t) hosohoso::MetaType::U64);
             put<uint64_t>(b, ~0ull);
             b.resize(128, 0);
             expect_reject(b, "general.alignment = UINT64_MAX wraparound rejected");
@@ -185,7 +185,7 @@ int main() {
             put<uint32_t>(b, 0x46554747u); put<uint32_t>(b, 3);
             put<uint64_t>(b, 0); put<uint64_t>(b, 1);
             put_str(b, "general.alignment");
-            put<uint32_t>(b, (uint32_t) swaggifier::MetaType::I32);
+            put<uint32_t>(b, (uint32_t) hosohoso::MetaType::I32);
             put<int32_t>(b, -32);
             b.resize(128, 0);
             expect_reject(b, "negative signed general.alignment rejected");

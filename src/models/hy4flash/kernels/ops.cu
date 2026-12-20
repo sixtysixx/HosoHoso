@@ -1,8 +1,8 @@
 // src/models/hy4flash/kernels/ops.cu - the sigmoid gate, small products, the stream fill and the Engram apply of
 // Hy4-flash.
-#include "swaggifier/kernels/dp4a.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/models/hy4flash/kernels.hpp"
+#include "hosohoso/kernels/dp4a.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/models/hy4flash/kernels.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -12,9 +12,9 @@
 #include <stdexcept>
 #include <string>
 
-namespace swaggifier::models::hy4flash {
+namespace hosohoso::models::hy4flash {
 namespace {
-namespace bk = swaggifier::kernels;
+namespace bk = hosohoso::kernels;
 
 __device__ __forceinline__ float warp_sum(float v) {
 #pragma unroll
@@ -618,4 +618,4 @@ void q8x_mmvq(const Q8xMat* mats, int n, int n_in, int ncols, void* stream) {
     if (!stream) cudaStreamSynchronize(nullptr);
 }
 
-}  // namespace swaggifier::models::hy4flash
+}  // namespace hosohoso::models::hy4flash

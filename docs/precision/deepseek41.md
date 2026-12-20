@@ -109,7 +109,7 @@ with the margin, paired by chunk -0.00027 (95% CI -0.00199 to +0.00144), top-1 8
 
 ## Against llama.cpp
 
-Swaggifier's kernels are its own ports of the same graph. Per-layer tensors on the same weights, relative RMS: router logits 1e-7 (decode),
+HosoHoso's kernels are its own ports of the same graph. Per-layer tensors on the same weights, relative RMS: router logits 1e-7 (decode),
 hyper-connection chain 1e-7 (decode) to 5e-5 (prompt), `attn_out` 4e-3 to 1.1e-2 (llama.cpp's own prompt noise is the same size). Top-512
 selection overlap 0.998 over a 6,250-token prompt. Greedy decoding reproduces llama.cpp's first 16 tokens on two of three fixtures.
 
@@ -148,7 +148,7 @@ Prompt skip cannot be scored this way (512-token chunks). On a 64K prompt, the 2
 What the flags do: [quality](quality.md#lossy-routing-flags). Here k is 6, so `--route-tail-skip` takes R 1 to 5 (bare 5), and
 `--route-prior` adds LAMBDA to `sqrt(softplus(logit)) + bias`, which runs about 0.5 to 3 (bare 0.1).
 
-Two cards (400 W + 180 W), the default placement (RAM tier 308 of 384 experts per layer). Speed: `swaggifier-bench -t conv,struct,prose
+Two cards (400 W + 180 W), the default placement (RAM tier 308 of 384 experts per layer). Speed: `hosohoso-bench -t conv,struct,prose
 --seed 1`, one cold run each (off twice, before and after the rest); ms a window is the step time, which drafting luck does not move.
 CPU and bus picks: the run's `TIER final` line. Quality: the gate at 100 chunks against the BF16 base.
 
@@ -180,9 +180,9 @@ the error for little more. Prefill does not move: the batched prompt path takes 
 since a window of five rows asks the CPU for five rows of every expert it computes. The 20-chunk quick check overstates the low
 boosts by about half (its text is easier: base PPL 2.2717 there against 2.7314 over all 100).
 
-Reproduce (the base is [swaggifier-kld-bases](https://huggingface.co/datasets/jesdga/basalt-kld-bases)):
+Reproduce (the base is [hosohoso-kld-bases](https://huggingface.co/datasets/jesdga/basalt-kld-bases)):
 
 ```sh
-swaggifier-bench --model DeepSeek-V4.1-Flash-1017-UD-IQ1_M.swaggifier --gpu 0,1 --kld 100 --kld-base dsv41-bf16-base.kld -- --route-prior 0.1
-swaggifier-bench --model DeepSeek-V4.1-Flash-1017-UD-IQ1_M.swaggifier --gpu 0,1 -t conv,struct,prose --seed 1 -- --route-prior 0.1
+hosohoso-bench --model DeepSeek-V4.1-Flash-1017-UD-IQ1_M.hosohoso --gpu 0,1 --kld 100 --kld-base dsv41-bf16-base.kld -- --route-prior 0.1
+hosohoso-bench --model DeepSeek-V4.1-Flash-1017-UD-IQ1_M.hosohoso --gpu 0,1 -t conv,struct,prose --seed 1 -- --route-prior 0.1
 ```

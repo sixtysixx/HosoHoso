@@ -1,10 +1,10 @@
-// src/models/qwen4exp/kernels/q6k_head.cu - see include/swaggifier/models/qwen4exp/kernels/q6k_head.hpp.
+// src/models/qwen4exp/kernels/q6k_head.cu - see include/hosohoso/models/qwen4exp/kernels/q6k_head.hpp.
 //
 // Built with --use_fast_math like native_mmvq.cu, whose Q6_K x q8_1 dot this repeats.
-#include "swaggifier/models/qwen4exp/kernels/q6k_head.hpp"
-#include "swaggifier/kernels/dp4a.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/kernels/head_proxy.cuh"
+#include "hosohoso/models/qwen4exp/kernels/q6k_head.hpp"
+#include "hosohoso/kernels/dp4a.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/kernels/head_proxy.cuh"
 #include "smem_opt_in.cuh"
 
 #include <cuda_fp16.h>
@@ -14,9 +14,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 constexpr int QK = 256, Q8K = 32, WARP = 32;
@@ -395,7 +395,7 @@ bool q6k_head_top1(const void* weights, const void* x_q8_1, float* y, int n_in, 
                                                                          out_prob, part, count);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "q6k_head_top1: %s", cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "q6k_head_top1: %s", cudaGetErrorString(e));
         std::exit(1);
     }
     return true;
@@ -403,7 +403,7 @@ bool q6k_head_top1(const void* weights, const void* x_q8_1, float* y, int n_in, 
 
 void q6k_head_mmvq(const void* weights, const void* x_q8_1, float* y, int n_in, int n_out, int ncols, void* stream) {
     if (!q6k_head_supported(n_in, ncols) || n_out <= 0 || !weights || !x_q8_1 || !y) {
-        swaggifier::log::error("swaggifier", "q6k_head_mmvq: unsupported shape (n_in %d, ncols %d)", n_in, ncols);
+        hosohoso::log::error("hosohoso", "q6k_head_mmvq: unsupported shape (n_in %d, ncols %d)", n_in, ncols);
         std::exit(1);
     }
     const auto s = (cudaStream_t) stream;
@@ -419,7 +419,7 @@ void q6k_head_mmvq(const void* weights, const void* x_q8_1, float* y, int n_in, 
     }
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "q6k_head_mmvq: %s", cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "q6k_head_mmvq: %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }
@@ -432,7 +432,7 @@ void q6k_proxy_pack(const void* q6k_rows, int64_t row0, int64_t n, void* proxy, 
         (const Q6KBlock*) q6k_rows, row0, n, (uint4*) proxy, px::scales(proxy, n_cap, kProxyIn), rows);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "q6k_proxy_pack: %s", cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "q6k_proxy_pack: %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }
@@ -453,10 +453,10 @@ bool q6k_proxy_top1(const void* proxy, const void* q6k_rows, const void* x_q8_1,
                rows_by_map ? 1 : 0);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "q6k_proxy_top1: %s", cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "q6k_proxy_top1: %s", cudaGetErrorString(e));
         std::exit(1);
     }
     return true;
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

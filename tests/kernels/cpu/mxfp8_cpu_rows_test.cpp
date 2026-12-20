@@ -3,12 +3,12 @@
 // and against a double reference.  `--bench [n_embd] [n_ff]` times one expert's three matrices per row set against
 // the Q8_0 row.
 #define GGML_COMMON_DECL_CPP
-#include "swaggifier/ggml/ggml_common.h"
-#include "swaggifier/ggml/ggml.h"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/kernels/cpu/native_expert.hpp"
-#include "swaggifier/kernels/cpu/swiglu.hpp"
-#include "swaggifier/platform/compiler.hpp"
+#include "hosohoso/ggml/ggml_common.h"
+#include "hosohoso/ggml/ggml.h"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/kernels/cpu/native_expert.hpp"
+#include "hosohoso/kernels/cpu/swiglu.hpp"
+#include "hosohoso/platform/compiler.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -20,7 +20,7 @@
 #include <vector>
 
 
-namespace cpu = swaggifier::kernels::cpu;
+namespace cpu = hosohoso::kernels::cpu;
 
 namespace {
 
@@ -401,7 +401,7 @@ int check_native(int n_embd, int n_ff, float limit) {
 }  // namespace
 
 int main(int argc, char** argv) {
-#if defined(SWAGGIFIER_ARCH_X86)
+#if defined(HOSOHOSO_ARCH_X86)
     const Isa isas[2] = {
         {"AVX2", ggml_get_type_traits_cpu_avx2, ggml_vec_dot_mxfp8_q8_0_scalar_avx2, ggml_mxfp8_q8_0_prep_avx2, ggml_mxfp8_q8_0_rows_avx2, cpu::cpu_avx2_ok()},
         {"AVX512", ggml_get_type_traits_cpu_avx512, ggml_vec_dot_mxfp8_q8_0_scalar_avx512, ggml_mxfp8_q8_0_prep_avx512, ggml_mxfp8_q8_0_rows_avx512, cpu::cpu_avx512_ok()},

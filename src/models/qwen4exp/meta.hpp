@@ -2,15 +2,15 @@
 // check it without linking the model.
 #pragma once
 
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/model/adapter.hpp"
-#include "swaggifier/models/qwen4exp/decode/layout.hpp"
-#include "swaggifier/models/qwen4exp/shape.hpp"
-#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/model/adapter.hpp"
+#include "hosohoso/models/qwen4exp/decode/layout.hpp"
+#include "hosohoso/models/qwen4exp/shape.hpp"
+#include "hosohoso/models/qwen4exp/kernels/ngram.hpp"
 
 #include <string>
 
-namespace swaggifier::models::qwen4exp {
+namespace hosohoso::models::qwen4exp {
 
 /// The index of the shape (Flash-Next's, Qwen4-MoE's, ...) a geometry's widths make, or -1 when they are none of them.
 inline int shape_of(const core::ModelGeometry& g) {
@@ -178,4 +178,4 @@ inline model::ModelDesc describe_meta(const GgufFile& g) {
     return d;
 }
 
-}  // namespace swaggifier::models::qwen4exp
+}  // namespace hosohoso::models::qwen4exp

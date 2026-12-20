@@ -17,7 +17,7 @@
 
 #include <cstdint>
 
-namespace swaggifier::models::glm5next {
+namespace hosohoso::models::glm5next {
 
 /// The model's indexer: n_head = 32, head_dim = 128, pool = 4.
 ///   iq      [n_tokens][n_head][head_dim] the token's query heads
@@ -28,4 +28,4 @@ namespace swaggifier::models::glm5next {
 void idx_score(const float* iq, const float* w, const float* pooled, const int32_t* pos, float* scores, int n_tokens,
                int n_pool, int n_head, int head_dim, int pool, float w_scale, cudaStream_t stream);
 
-}  // namespace swaggifier::models::glm5next
+}  // namespace hosohoso::models::glm5next

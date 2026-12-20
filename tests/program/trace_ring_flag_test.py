@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """--trace-ring: the bare flag means 10 seconds, a bad value is refused during argument parsing.
 
-usage: trace_ring_flag_test.py <swaggifier engine binary>
+usage: trace_ring_flag_test.py <hosohoso engine binary>
 
 --trace-ring consumes the next word when it parses wholly as a number (whatever its value); a bare
 --trace-ring means 10 s.  The value check then wants a finite number in (0, 60], so `--trace-ring=`,

@@ -1,13 +1,13 @@
 #include "common.hpp"
-#include "swaggifier/core/diag.hpp"
-#include "swaggifier/core/load_progress.hpp"
-#include "swaggifier/models/qwen4exp/decode/verify.hpp"
-#include "swaggifier/kernels/pdl.hpp"
+#include "hosohoso/core/diag.hpp"
+#include "hosohoso/core/load_progress.hpp"
+#include "hosohoso/models/qwen4exp/decode/verify.hpp"
+#include "hosohoso/kernels/pdl.hpp"
 #include <algorithm>
 #include <cmath>
 #include <string>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 using namespace verify_detail;
 
 // Whether the zero-doorbell graph is right for the next window: only while every expert of [lb_, le_) is in VRAM
@@ -24,7 +24,7 @@ bool Verifier::refresh_ar(std::string& err) {
     if (off == ar_off_) return true;
     if (dm_ != nullptr && !settle_commit(err)) return false;
     ar_off_ = off;
-    swaggifier::log::info("swaggifier verify", "layers [%lld, %lld) %s", (long long) lb_,
+    hosohoso::log::info("hosohoso verify", "layers [%lld, %lld) %s", (long long) lb_,
                  (long long) (le_ < 0 ? g_->n_layers : le_),
                  !off ? "are 100% VRAM resident again: the zero-doorbell graph"
                  : dm_ != nullptr ? "have experts out of VRAM: the doorbell graph runs the windows, its MoE tail planned on the device"
@@ -36,10 +36,10 @@ bool Verifier::refresh_ar(std::string& err) {
 void Verifier::pick_ple_dev() {
     if (ple_dev_tried_ || ss_ == nullptr || !ss_->ple.ready() || !ple_stage()) return;
     ple_dev_tried_ = true;
-    if (swaggifier::core::exp_flag("ple_dev", 0) == 0) return;
+    if (hosohoso::core::exp_flag("ple_dev", 0) == 0) return;
     std::string why;
-    ple_dev_ = swaggifier::kernels::ple_dev_get(*ss_->ple.table, ss_->ple.consts, why);
-    if (ple_dev_ == nullptr) swaggifier::log::warn("swaggifier ple", "device gather off: %s", why.c_str());
+    ple_dev_ = hosohoso::kernels::ple_dev_get(*ss_->ple.table, ss_->ple.consts, why);
+    if (ple_dev_ == nullptr) hosohoso::log::warn("hosohoso ple", "device gather off: %s", why.c_str());
 }
 
 bool Verifier::capture(int T, std::string& err) {
@@ -47,10 +47,10 @@ bool Verifier::capture(int T, std::string& err) {
     cudaGraphExec_t& exec_t = ar_off_ ? exec_nr_[T] : exec_[T];
     bool& stale_t = ar_off_ ? stale_nr_[T] : stale_[T];
     if (exec_t != nullptr && !stale_t) return true;
-    const bool pdl_try = swaggifier::kernels::pdl_requested() && !pdl_off_;
+    const bool pdl_try = hosohoso::kernels::pdl_requested() && !pdl_off_;
     // a window that does not capture or instantiate with programmatic dependent launch is captured again without it
     auto retry_plain = [&](const std::string& why) {
-        swaggifier::log::warn("swaggifier verify", "the %d-token window failed with programmatic dependent launch (%s): capturing it without", T,
+        hosohoso::log::warn("hosohoso verify", "the %d-token window failed with programmatic dependent launch (%s): capturing it without", T,
                      why.c_str());
         (void) cudaGetLastError();
         pdl_off_ = true;
@@ -65,10 +65,10 @@ bool Verifier::capture(int T, std::string& err) {
     }
     std::string rerr;
     pdl_rec_ = pdl_try;
-    swaggifier::kernels::pdl_count() = 0;
+    hosohoso::kernels::pdl_count() = 0;
     const bool ok = record_window(T, cs_, rerr);
     pdl_rec_ = false;
-    const long pdl_n = swaggifier::kernels::pdl_count();
+    const long pdl_n = hosohoso::kernels::pdl_count();
     cudaGraph_t graph = nullptr;
     const cudaError_t ce = cudaStreamEndCapture(cs_, &graph);
     if (!ok) {
@@ -94,10 +94,10 @@ bool Verifier::capture(int T, std::string& err) {
     const cudaError_t us = cudaStreamSynchronize(cs_);
     if (updated) return true;   // (a graph pointed at another session: no new capture to report)
     if (pdl_try)
-        swaggifier::log::info("swaggifier verify", "captured the %d-token window (upload %s, sync %s), %ld programmatic "
+        hosohoso::log::info("hosohoso verify", "captured the %d-token window (upload %s, sync %s), %ld programmatic "
                              "dependent launches", T, cudaGetErrorString(ue), cudaGetErrorString(us), pdl_n);
     else
-        swaggifier::log::info("swaggifier verify", "captured the %d-token window (upload %s, sync %s)", T,
+        hosohoso::log::info("hosohoso verify", "captured the %d-token window (upload %s, sync %s)", T,
                      cudaGetErrorString(ue), cudaGetErrorString(us));
     return true;
 }
@@ -116,4 +116,4 @@ bool Verifier::place_graph(cudaGraphExec_t& ex, bool& stale, cudaGraph_t graph, 
     return cudaGraphInstantiateWithFlags(&ex, graph, flags) == cudaSuccess;
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

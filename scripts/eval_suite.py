@@ -12,14 +12,18 @@ import argparse
 import importlib
 import json
 import math
+import os
 import random
 import re
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 THIRD = ROOT / "third_party"
 RESULTS = ROOT / "results"
+DATASETS_DIR = ROOT / "data" / "benchmarks" / "datasets"
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import sampler_http  # noqa: E402
@@ -212,11 +216,223 @@ def run_arc(args) -> dict:
     return {"bench": "arc_agi_2", "correct": correct, "total": len(items), "items": items}
 
 
+def _read_jsonl(path: Path) -> list[dict]:
+    rows = []
+    with path.open("r", encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if line:
+                rows.append(json.loads(line))
+    return rows
+
+
+def run_ifeval_jsonl(args) -> dict:
+    """Grade data/benchmarks/datasets/ifeval.jsonl with the vendored strict/loose graders."""
+    rows = _read_jsonl(DATASETS_DIR / "ifeval.jsonl")
+    _, lib = load_ifeval()
+    items = []
+    strict_correct = 0
+    loose_correct = 0
+    for i in sample_indices(len(rows), args.limit, args.seed):
+        row = rows[i]
+        reply = sampler_http.generate(
+            row["prompt"], base_url=args.base_url, model=args.model,
+            max_tokens=args.max_tokens, seed=args.seed,
+        )
+        inp = lib.InputExample(
+            key=row.get("key"),
+            instruction_id_list=list(row.get("instruction_id_list") or []),
+            prompt=row.get("prompt") or "",
+            kwargs=list(row.get("kwargs") or []),
+        )
+        responses = {inp.prompt: reply["content"]}
+        strict = lib.test_instruction_following_strict(inp, responses)
+        loose = lib.test_instruction_following_loose(inp, responses)
+        strict_ok = bool(strict.follow_all_instructions)
+        loose_ok = bool(loose.follow_all_instructions)
+        strict_correct += strict_ok
+        loose_correct += loose_ok
+        items.append({
+            "index": i,
+            "id": row.get("id"),
+            "prompt": inp.prompt,
+            "response": reply["content"],
+            "reasoning": reply["reasoning"],
+            "strict": strict_ok,
+            "loose": loose_ok,
+            "strict_instructions": list(strict.follow_instruction_list),
+            "loose_instructions": list(loose.follow_instruction_list),
+            "seconds": reply["seconds"],
+            "usage": reply["usage"],
+        })
+        print(
+            f"[ifeval_jsonl] {len(items)} strict={strict_correct} loose={loose_correct}",
+            flush=True,
+        )
+    total = len(items)
+    return {
+        "bench": "ifeval_jsonl",
+        "strict_correct": strict_correct,
+        "loose_correct": loose_correct,
+        "total": total,
+        "strict_accuracy": strict_correct / total if total else 0.0,
+        "loose_accuracy": loose_correct / total if total else 0.0,
+        "strict_wilson_95": wilson(strict_correct, total),
+        "loose_wilson_95": wilson(loose_correct, total),
+        "items": items,
+    }
+
+
+_FENCE_RE = re.compile(r"```(?:python|py)?\s*\n?(.*?)```", re.DOTALL)
+
+
+def extract_python_code(response: str) -> str | None:
+    """Return the first fenced code block, or the raw response when unfenced."""
+    if not response:
+        return None
+    match = _FENCE_RE.search(response)
+    if match:
+        code = match.group(1)
+    else:
+        code = response
+    code = code.strip("\n")
+    return code if code.strip() else None
+
+
+def build_humaneval_program(example: dict, code: str) -> str:
+    """Assemble the original prompt, generated code and the HumanEval test harness."""
+    metadata = example.get("metadata") if isinstance(example.get("metadata"), dict) else {}
+    raw_prompt = metadata.get("raw_prompt")
+    if not isinstance(raw_prompt, str) or not raw_prompt:
+        raw_prompt = example.get("prompt") or ""
+        marker = "\n\nComplete the function. Return only the Python code."
+        if marker in raw_prompt:
+            raw_prompt = raw_prompt.split(marker, 1)[0]
+        if not raw_prompt.endswith("\n"):
+            raw_prompt += "\n"
+    test = metadata.get("test") or ""
+    return raw_prompt + code + "\n\n" + test
+
+
+def _isolated_python() -> Path:
+    candidate = ROOT / ".venv" / "Scripts" / "python.exe"
+    if candidate.is_file():
+        return candidate
+    posix = ROOT / ".venv" / "bin" / "python"
+    if posix.is_file():
+        return posix
+    return Path(sys.executable)
+
+
+def execute_humaneval(program: str, timeout: float = 15.0) -> dict:
+    """Run a HumanEval candidate in a fresh temp directory with -I and a cleared PYTHONPATH."""
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key.upper() not in ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP")
+    }
+    with tempfile.TemporaryDirectory(prefix="hosohoso-humaneval-") as tmp:
+        script = Path(tmp) / "solution.py"
+        script.write_text(program, encoding="utf-8")
+        try:
+            proc = subprocess.run(
+                [str(_isolated_python()), "-I", str(script)],
+                cwd=tmp,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+            )
+        except subprocess.TimeoutExpired:
+            return {"status": "timeout", "passed": False, "returncode": None,
+                    "stdout": "", "stderr": ""}
+        except OSError as exc:
+            return {"status": "error", "passed": False, "returncode": None,
+                    "stdout": "", "stderr": str(exc)}
+        stdout = proc.stdout or ""
+        stderr = proc.stderr or ""
+        combined = stdout + stderr
+        passed = (
+            proc.returncode == 0
+            and "Traceback" not in combined
+            and "AssertionError" not in combined
+        )
+        if passed:
+            status = "passed"
+        elif "AssertionError" in combined:
+            status = "failed"
+        else:
+            status = "error"
+        return {"status": status, "passed": passed, "returncode": proc.returncode,
+                "stdout": stdout, "stderr": stderr}
+
+
+def run_humaneval(args) -> dict:
+    """Generate and execute HumanEval solutions in isolated subprocesses."""
+    rows = _read_jsonl(DATASETS_DIR / "humaneval.jsonl")
+    items = []
+    correct = 0
+    timeouts = 0
+    errors = 0
+    for i in sample_indices(len(rows), args.limit, args.seed):
+        row = rows[i]
+        metadata = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
+        reply = sampler_http.generate(
+            row["prompt"], base_url=args.base_url, model=args.model,
+            max_tokens=args.max_tokens, seed=args.seed,
+        )
+        code = extract_python_code(reply["content"])
+        if not code:
+            outcome = {"status": "error", "passed": False, "returncode": None,
+                       "stdout": "", "stderr": "no code extracted"}
+        else:
+            program = build_humaneval_program(row, code)
+            outcome = execute_humaneval(program)
+        if outcome["status"] == "timeout":
+            timeouts += 1
+        elif outcome["status"] == "error":
+            errors += 1
+        ok = bool(outcome["passed"])
+        correct += ok
+        items.append({
+            "index": i,
+            "id": row.get("id"),
+            "task_id": metadata.get("task_id"),
+            "entry_point": metadata.get("entry_point"),
+            "extracted_code": code,
+            "passed": ok,
+            "status": outcome["status"],
+            "returncode": outcome.get("returncode"),
+            "stdout": (outcome.get("stdout") or "")[:2000],
+            "stderr": (outcome.get("stderr") or "")[:2000],
+            "response": reply["content"],
+            "reasoning": reply["reasoning"],
+            "seconds": reply["seconds"],
+            "usage": reply["usage"],
+        })
+        print(
+            f"[humaneval] {len(items)} passed={correct} timeouts={timeouts} errors={errors}",
+            flush=True,
+        )
+    total = len(items)
+    return {
+        "bench": "humaneval",
+        "correct": correct,
+        "total": total,
+        "pass_at_1": correct / total if total else 0.0,
+        "timeouts": timeouts,
+        "errors": errors,
+        "items": items,
+    }
+
+
 RUNNERS = {
     "ifeval": (run_ifeval, "correct"),
     "ifbench": (run_ifbench, "loose_correct"),
     "mmlu_pro": (run_mmlu, "correct"),
     "arc_agi_2": (run_arc, "correct"),
+    "ifeval_jsonl": (run_ifeval_jsonl, "strict_correct"),
+    "humaneval": (run_humaneval, "correct"),
 }
 
 

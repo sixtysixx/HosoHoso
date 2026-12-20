@@ -1,22 +1,22 @@
-#include "swaggifier/core/gpu_mem_info.hpp"
+#include "hosohoso/core/gpu_mem_info.hpp"
 #include "state.hpp"
 #include "layout.hpp"
-#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
-#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
-#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
-#include "swaggifier/prefill/moe_mmq.hpp"
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/platform/memory.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/models/qwen4exp/prefill/prefill.hpp"
+#include "hosohoso/models/qwen4exp/decode/mtp.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/models/qwen4exp/kernels/ngram.hpp"
+#include "hosohoso/models/qwen4exp/decode/native_head.hpp"
+#include "hosohoso/prefill/moe_mmq.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/platform/memory.hpp"
+#include "hosohoso/log.hpp"
 #include <algorithm>
 #include <cmath>
 #include <string>
 #include <utility>
 #include <memory>
 
-namespace swaggifier::prefill {
+namespace hosohoso::prefill {
 using namespace detail;
 
 void Prefill::set_ring_peer(core::PeerExperts* peer) {
@@ -99,17 +99,17 @@ bool Prefill::set_peer(core::PeerExperts* peer, std::string& err) {
     size_t fb = 0, tb = 0;
     {
         const core::OnDevice od(pp->dev);
-        swaggifier::core::gpu_mem_info(&fb, &tb);
+        hosohoso::core::gpu_mem_info(&fb, &tb);
     }
     if (!ok) {
         cudaGetLastError();
         err = "prefill peer: the peer's buffers do not fit (raise --peer-reserve-mib)";
         return false;
     }
-    swaggifier::log::info("swaggifier prefill", "peer GPU %d computes its experts' rows of each prompt chunk up to %lld tokens, with "
+    hosohoso::log::info("hosohoso prefill", "peer GPU %d computes its experts' rows of each prompt chunk up to %lld tokens, with "
                       "compact group buffers; %zu MiB left free on it", pp->dev, (long long) pp->T_max, fb >> 20);
     m.pp = std::move(pp);
     return true;
 }
 
-}  // namespace swaggifier::prefill
+}  // namespace hosohoso::prefill

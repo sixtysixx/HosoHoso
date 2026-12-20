@@ -10,7 +10,7 @@
 
 #include "gemm_cpu.hpp"
 
-namespace swaggifier::vision {
+namespace hosohoso::vision {
 
 namespace {
 
@@ -84,4 +84,4 @@ void gemm_bf16_avx512(const float* X, const uint16_t* W, float* Y, int M, int N,
     for (auto& t : ts) t.join();
 }
 
-}  // namespace swaggifier::vision
+}  // namespace hosohoso::vision

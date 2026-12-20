@@ -1,19 +1,19 @@
 #pragma once
 
 #include "common.hpp"
-#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
-#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
-#include "swaggifier/core/progress.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/models/qwen4exp/geometry.hpp"
-#include "swaggifier/kernels/cpu/pool.hpp"
-#include "swaggifier/models/qwen4exp/decode/layer.hpp"
-#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/memory.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/models/qwen4exp/prefill/prefill.hpp"
+#include "hosohoso/models/qwen4exp/decode/mtp.hpp"
+#include "hosohoso/core/progress.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/models/qwen4exp/geometry.hpp"
+#include "hosohoso/kernels/cpu/pool.hpp"
+#include "hosohoso/models/qwen4exp/decode/layer.hpp"
+#include "hosohoso/models/qwen4exp/decode/native_head.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/memory.hpp"
+#include "hosohoso/log.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cstring>
@@ -25,7 +25,7 @@
 #include <condition_variable>
 #include <cerrno>
 
-namespace swaggifier::prefill {
+namespace hosohoso::prefill {
 using namespace detail;
 
 // The experts the arena could not pin are copied into pinned buffers by these threads, ahead of the launches.  Copied
@@ -121,7 +121,7 @@ struct Stager {
                     if (!read_file(jb, buf[b])) std::memcpy(buf[b], jb.src, jb.bytes);   // the mapping as the fallback
                 } else {
                     const size_t a = (size_t) j + kAhead;
-                    if (a < jobs.size() && jobs[a].fd < 0) swaggifier::platform::advise_willneed(jobs[a].src, jobs[a].bytes);
+                    if (a < jobs.size() && jobs[a].fd < 0) hosohoso::platform::advise_willneed(jobs[a].src, jobs[a].bytes);
                     std::memcpy(buf[b], jb.src, jb.bytes);
                 }
                 ready[(size_t) j].store(1, std::memory_order_release);
@@ -134,7 +134,7 @@ struct Stager {
         size_t done = 0;
         while (done < jb.bytes) {
             // One chunk per call, so a count short of the rest is normal and this loop picks up where it stopped.
-            const int64_t n = swaggifier::platform::pread(jb.fd, dst + done, jb.bytes - done, jb.off + done);
+            const int64_t n = hosohoso::platform::pread(jb.fd, dst + done, jb.bytes - done, jb.off + done);
             if (n < 0 && errno == EINTR) continue;
             if (n <= 0) return false;
             done += (size_t) n;
@@ -163,7 +163,7 @@ struct Stager {
         bool any_file = false;
         for (size_t i = 0; i < jobs.size(); ++i) {
             if (jobs[i].fd >= 0) any_file = true;
-            else if (i < kAhead) swaggifier::platform::advise_willneed(jobs[i].src, jobs[i].bytes);
+            else if (i < kAhead) hosohoso::platform::advise_willneed(jobs[i].src, jobs[i].bytes);
         }
         while (any_file && (int) threads.size() < kIoThreads) threads.emplace_back([this] { work(); });
         abort.store(false, std::memory_order_relaxed);
@@ -199,4 +199,4 @@ inline Stager::Job make_job(core::ExpertSource& src, int64_t l, int32_t e, const
 }
 
 
-}  // namespace swaggifier::prefill
+}  // namespace hosohoso::prefill

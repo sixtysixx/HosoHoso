@@ -6,7 +6,7 @@
 //       `#cL` appends the model's SwiGLU limit (gate capped at L, up clamped to +-L): the CPU and GPU limited paths.
 //     build/native_expert_parity --q5_1-min                   the Q5_1 min term on crafted activations
 //     build/native_expert_parity --synthetic nvfp4/nvfp4      NVFP4: the CPU tier and the GPU's generic kernels
-//     build/native_expert_parity --experts FILE [layer ...]   NVFP4 experts of a pack's experts.bin or a .swaggifier
+//     build/native_expert_parity --experts FILE [layer ...]   NVFP4 experts of a pack's experts.bin or a .hosohoso
 //     build/native_expert_parity --gemma4                     Gemma 4's NVFP4 and MXFP8 GELU experts, CPU and GPU
 //
 // (a) float reference: ggml's own dequantizer (`to_float`) and a float SwiGLU expert, (b) the CPU path
@@ -14,20 +14,20 @@
 // activations).  (b) and (c) each differ from (a) by their activation rounding only (a few 1e-3 relative).  (c) runs
 // twice, with the kernels that decode a weight part once for all entries and with the per-entry ones: bitwise equal.
 // (d) the GPU dequantizers of the prompt path and the embedding against `to_float` (Q8_0: bit for bit).
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
-#include "swaggifier/kernels/cpu/native_expert.hpp"
-#include "swaggifier/kernels/cpu/expert.hpp"
-#include "swaggifier/kernels/cpu/iq_avx512.hpp"
-#include "swaggifier/kernels/cpu/iq_avx2.hpp"
-#include "swaggifier/kernels/cpu/nvfp4_avx2.hpp"
-#include "swaggifier/kernels/cpu/mxfp4_avx2.hpp"
-#include "swaggifier/kernels/cpu/kq_avx2.hpp"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/kernels/iq_kernels.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/models/qwen4exp/decode/native_head.hpp"
+#include "hosohoso/kernels/cpu/native_expert.hpp"
+#include "hosohoso/kernels/cpu/expert.hpp"
+#include "hosohoso/kernels/cpu/iq_avx512.hpp"
+#include "hosohoso/kernels/cpu/iq_avx2.hpp"
+#include "hosohoso/kernels/cpu/nvfp4_avx2.hpp"
+#include "hosohoso/kernels/cpu/mxfp4_avx2.hpp"
+#include "hosohoso/kernels/cpu/kq_avx2.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"
 
-#include "swaggifier/ggml/ggml.h"
-#include "swaggifier/platform/compiler.hpp"
+#include "hosohoso/ggml/ggml.h"
+#include "hosohoso/platform/compiler.hpp"
 
 #include <cuda_runtime.h>
 
@@ -43,7 +43,7 @@
 #include <string>
 #include <vector>
 
-namespace cpu = swaggifier::kernels::cpu;
+namespace cpu = hosohoso::kernels::cpu;
 
 static double rel(const std::vector<float>& a, const std::vector<float>& b) {
     double n = 0, d = 0;
@@ -345,7 +345,7 @@ int check_blob(const cpu::NativeFmt& f, const std::vector<uint8_t>& blob, int se
     }
     // (c) the GPU: one group holding the NT entries
     {
-        const auto L = swaggifier::kernels::native_expert_layout(f.gu_type, f.d_type, H, FF, limit);
+        const auto L = hosohoso::kernels::native_expert_layout(f.gu_type, f.d_type, H, FF, limit);
         void *dblob, *dx, *dxq, *dscr;
         float* dout;
         unsigned long long* dptr;
@@ -353,7 +353,7 @@ int check_blob(const cpu::NativeFmt& f, const std::vector<uint8_t>& blob, int se
         cudaMalloc(&dblob, blob.size());
         cudaMalloc(&dx, x.size() * 4);
         cudaMalloc(&dxq, (size_t) NT * H / 32 * 36);
-        cudaMalloc(&dscr, swaggifier::kernels::native_expert_scratch_bytes(NT, FF));
+        cudaMalloc(&dscr, hosohoso::kernels::native_expert_scratch_bytes(NT, FF));
         cudaMalloc((void**) &dout, (size_t) NT * H * 4);
         cudaMalloc((void**) &dptr, 8);
         cudaMalloc((void**) &dstart, 8);
@@ -370,20 +370,20 @@ int check_blob(const cpu::NativeFmt& f, const std::vector<uint8_t>& blob, int se
         cudaMemcpy(ddst, idx, NT * 4, cudaMemcpyHostToDevice);
         cudaMemcpy(dtok, idx, NT * 4, cudaMemcpyHostToDevice);
         auto gpu_run = [&](float* out) {   // the limited layer goes through the clamped kernel, as the model does
-            if (limit > 0.f) swaggifier::kernels::native_expert_grouped_clamped(L, limit, dptr, dstart, dn, ddst, dtok, 1, NT, dxq, dscr, out, s);
-            else             swaggifier::kernels::native_expert_grouped(L, dptr, dstart, dn, ddst, dtok, 1, NT, dxq, dscr, out, s);
+            if (limit > 0.f) hosohoso::kernels::native_expert_grouped_clamped(L, limit, dptr, dstart, dn, ddst, dtok, 1, NT, dxq, dscr, out, s);
+            else             hosohoso::kernels::native_expert_grouped(L, dptr, dstart, dn, ddst, dtok, 1, NT, dxq, dscr, out, s);
         };
-        swaggifier::kernels::quantize_q8_1_rows((const float*) dx, NT, H, dxq, s);
+        hosohoso::kernels::quantize_q8_1_rows((const float*) dx, NT, H, dxq, s);
         gpu_run(dout);
         cudaStreamSynchronize(s);
         cudaMemcpy(got_g.data(), dout, got_g.size() * 4, cudaMemcpyDeviceToHost);
         {   // the kernels that decode a weight part once for the NT entries, bitwise vs the per-entry ones (
             // the formats without a decode-once split take the per-entry kernels either way)
             std::vector<float> old_g(got_g.size());
-            const bool was = swaggifier::kernels::iq_old_kernels();
-            swaggifier::kernels::iq_set_old_kernels(!was);
+            const bool was = hosohoso::kernels::iq_old_kernels();
+            hosohoso::kernels::iq_set_old_kernels(!was);
             gpu_run(dout);
-            swaggifier::kernels::iq_set_old_kernels(was);
+            hosohoso::kernels::iq_set_old_kernels(was);
             cudaStreamSynchronize(s);
             cudaMemcpy(old_g.data(), dout, old_g.size() * 4, cudaMemcpyDeviceToHost);
             const bool same = std::memcmp(old_g.data(), got_g.data(), got_g.size() * 4) == 0;
@@ -408,8 +408,8 @@ int check_blob(const cpu::NativeFmt& f, const std::vector<uint8_t>& blob, int se
                 {(const uint8_t*) dblob, f.gu_type, &G}, {(const uint8_t*) dblob + f.up_off, f.gu_type, &U},
                 {(const uint8_t*) dblob + f.down_off, f.d_type, &D}};
             for (const auto& m : mats) {
-                swaggifier::kernels::iq_dequant_f32(m.type, m.src, FF * H, dq, s);
-                swaggifier::kernels::iq_dequant_f16(m.type, m.src, FF * H, dh, s);
+                hosohoso::kernels::iq_dequant_f32(m.type, m.src, FF * H, dq, s);
+                hosohoso::kernels::iq_dequant_f16(m.type, m.src, FF * H, dh, s);
                 cudaStreamSynchronize(s);
                 cudaMemcpy(got_dq.data(), dq, got_dq.size() * 4, cudaMemcpyDeviceToHost);
                 cudaMemcpy(got_h.data(), dh, got_h.size() * 2, cudaMemcpyDeviceToHost);
@@ -420,7 +420,7 @@ int check_blob(const cpu::NativeFmt& f, const std::vector<uint8_t>& blob, int se
                 }
             }
             // the gate matrix as an embedding table of FF rows of H values
-            swaggifier::kernels::iq_embed_rows(f.gu_type, dblob, f.gu_row, dtk, FF, H, dq, s);
+            hosohoso::kernels::iq_embed_rows(f.gu_type, dblob, f.gu_row, dtk, FF, H, dq, s);
             cudaStreamSynchronize(s);
             cudaMemcpy(got_dq.data(), dq, got_dq.size() * 4, cudaMemcpyDeviceToHost);
             size_t emb_differ = 0;
@@ -549,7 +549,7 @@ int gpu_nvfp4(const cpu::NativeFmt& f, const std::vector<uint8_t>& blob, const s
 // a row range that splits a down row pair; then a single-thread microbench, ggml dot vs the kernel, 1/2/4/8 tokens.
 // The x86 build's AVX2 or AVX-512 NVFP4 table; an Arm64 build has neither (and returns before asking).
 const ggml_type_traits_cpu* x86_table(bool avx2, ggml_type t) {
-    if constexpr (swaggifier::platform::kX86) {
+    if constexpr (hosohoso::platform::kX86) {
         return avx2 ? ggml_get_type_traits_cpu_avx2(t) : ggml_get_type_traits_cpu_avx512(t);
     } else {
         (void) avx2;
@@ -669,7 +669,7 @@ int check_nvfp4_cpu(const cpu::NativeFmt& f, const std::vector<uint8_t>& blob, i
         // x86-64: the AVX2 table always (the engine's floor there), the AVX-512 one where the CPU has it; Arm64: NEON
         const ggml_type_traits_cpu* isa[2] = {nullptr, nullptr};
         const char* name[2] = {"avx2", "avx512"};
-        if constexpr (swaggifier::platform::kArm64) {
+        if constexpr (hosohoso::platform::kArm64) {
             isa[0] = ggml_get_type_traits_cpu_neon(GGML_TYPE_NVFP4);
             name[0] = "neon";
             name[1] = "(none)";
@@ -684,7 +684,7 @@ int check_nvfp4_cpu(const cpu::NativeFmt& f, const std::vector<uint8_t>& blob, i
         ggml_quantize_chunk(GGML_TYPE_Q8_0, h.data(), hq.data(), 0, 1, FF);
         for (int i = 0; i < 2; ++i) {
             if (isa[i] == nullptr) {
-                if (i == 0 || swaggifier::platform::kX86) std::printf("          nvfp4 %s dot: not on this CPU\n", name[i]);
+                if (i == 0 || hosohoso::platform::kX86) std::printf("          nvfp4 %s dot: not on this CPU\n", name[i]);
                 continue;
             }
             std::vector<float> want, got;
@@ -802,7 +802,7 @@ int check_nvfp4_cpu(const cpu::NativeFmt& f, const std::vector<uint8_t>& blob, i
 int gpu_nvfp4(const cpu::NativeFmt& f, const std::vector<uint8_t>& blob, const std::vector<float>& x,
               const std::vector<float>& G, const std::vector<float>& U, const std::vector<float>& D, const float* sc,
               const std::vector<float>& ref, const std::vector<float>& got_c, cudaStream_t s) {
-    namespace K = swaggifier::kernels;
+    namespace K = hosohoso::kernels;
     int failures = 0;
     if (!K::native_expert_supported(f.gu_type, f.d_type, H, FF)) {
         std::printf("          gpu: NVFP4 is not a pair the GPU expert kernels take  FAIL\n");
@@ -941,7 +941,7 @@ int gpu_nvfp4(const cpu::NativeFmt& f, const std::vector<uint8_t>& blob, const s
     return failures;
 }
 
-// Expert `e` of `layer` from an NVFP4 pack: a native experts.bin (its native_experts.txt beside it) or a .swaggifier
+// Expert `e` of `layer` from an NVFP4 pack: a native experts.bin (its native_experts.txt beside it) or a .hosohoso
 // (its `experts` section and `experts.layout`).  Blobs are layer-major, `blob` bytes each.
 struct PackExpertLayout {   // `# experts v5: layer gu_type d_type offset blob_bytes`: per-layer base and blob size
     struct Layer { uint64_t gu, dn, offset, blob; };
@@ -1063,8 +1063,8 @@ int check_q5_1_min(cudaStream_t s) {
     cudaMalloc((void**) &dy, rows * 4);
     cudaMemcpy(dw, wq.data(), wq.size(), cudaMemcpyHostToDevice);
     cudaMemcpy(dx, x.data(), n * 4, cudaMemcpyHostToDevice);
-    swaggifier::kernels::quantize_q8_1_rows((const float*) dx, 1, n, dxq, s);
-    swaggifier::kernels::iq_mmvq(GGML_TYPE_Q5_1, dw, dxq, dy, n, rows, 1, s);
+    hosohoso::kernels::quantize_q8_1_rows((const float*) dx, 1, n, dxq, s);
+    hosohoso::kernels::iq_mmvq(GGML_TYPE_Q5_1, dw, dxq, dy, n, rows, 1, s);
     cudaStreamSynchronize(s);
     std::vector<float> gpu(rows);
     std::vector<uint8_t> xq((size_t) n / 32 * 36);
@@ -1106,8 +1106,8 @@ int check_bf16_embd(cudaStream_t s) {
     constexpr int kBf16 = 30;
     const int64_t H = 2560, V = 61, NT = 97;
     int failures = 0;
-    if (!swaggifier::kernels::embed_type_supported(kBf16) || swaggifier::kernels::iq_supported(kBf16) ||
-        swaggifier::kernels::iq_row_bytes(kBf16, H) != (size_t) H * 2) {
+    if (!hosohoso::kernels::embed_type_supported(kBf16) || hosohoso::kernels::iq_supported(kBf16) ||
+        hosohoso::kernels::iq_row_bytes(kBf16, H) != (size_t) H * 2) {
         std::printf("bf16 embedding: type support / row bytes wrong\n");
         return 1;
     }
@@ -1129,7 +1129,7 @@ int check_bf16_embd(cudaStream_t s) {
     cudaMemcpy(dtok, tok.data(), tok.size() * 4, cudaMemcpyHostToDevice);
     auto widen = [](uint16_t b) { const uint32_t u = (uint32_t) b << 16; float f; std::memcpy(&f, &u, 4); return f; };
     std::vector<float> got((size_t) (out_rows * H));
-    swaggifier::kernels::iq_embed_rows(kBf16, dt, (size_t) H * 2, dtok, NT, H, dout, s);
+    hosohoso::kernels::iq_embed_rows(kBf16, dt, (size_t) H * 2, dtok, NT, H, dout, s);
     cudaStreamSynchronize(s);
     cudaMemcpy(got.data(), dout, (size_t) (NT * H) * 4, cudaMemcpyDeviceToHost);
     size_t rows_differ = 0;
@@ -1138,7 +1138,7 @@ int check_bf16_embd(cudaStream_t s) {
             const float want = widen(table[(size_t) (tok[(size_t) r] * H + d)]);
             if (std::memcmp(&got[(size_t) (r * H + d)], &want, 4) != 0) { ++rows_differ; break; }
         }
-    swaggifier::kernels::iq_dequant_f32(kBf16, dt, V * H, dout, s);
+    hosohoso::kernels::iq_dequant_f32(kBf16, dt, V * H, dout, s);
     cudaStreamSynchronize(s);
     cudaMemcpy(got.data(), dout, table.size() * 4, cudaMemcpyDeviceToHost);
     size_t values_differ = 0;
@@ -1164,7 +1164,7 @@ struct IsaTable {
 };
 // The ggml dot tables this build has, and whether this CPU runs each.
 std::vector<IsaTable> isa_tables() {
-    if constexpr (swaggifier::platform::kArm64) {
+    if constexpr (hosohoso::platform::kArm64) {
         return {{"neon", ggml_get_type_traits_cpu_neon, cpu::cpu_neon_ok()}};
     } else {
         return {{"avx2", ggml_get_type_traits_cpu_avx2, cpu::cpu_avx2_ok()},
@@ -1294,12 +1294,12 @@ int check_cpu_pair(int gu, int dn, int seed) {
 int check_q6k_embd(cudaStream_t s) {
     constexpr int kQ6K = 14;
     const int64_t H = 2560, V = 61, NT = 97;
-    if (!swaggifier::kernels::embed_type_supported(kQ6K) ||
-        swaggifier::kernels::iq_row_bytes(kQ6K, H) != (size_t) (H / 256) * 210) {
+    if (!hosohoso::kernels::embed_type_supported(kQ6K) ||
+        hosohoso::kernels::iq_row_bytes(kQ6K, H) != (size_t) (H / 256) * 210) {
         std::printf("q6_K embedding: type support / row bytes wrong\n");
         return 1;
     }
-    const size_t rb = swaggifier::kernels::iq_row_bytes(kQ6K, H);
+    const size_t rb = hosohoso::kernels::iq_row_bytes(kQ6K, H);
     std::mt19937 rng(614);
     std::vector<uint8_t> table(V * rb);
     for (auto& b : table) b = (uint8_t) (rng() & 0xff);
@@ -1321,7 +1321,7 @@ int check_q6k_embd(cudaStream_t s) {
     cudaMemcpy(dt, table.data(), table.size(), cudaMemcpyHostToDevice);
     cudaMemcpy(dtok, tok.data(), tok.size() * 4, cudaMemcpyHostToDevice);
     std::vector<float> got((size_t) ((NT > V ? NT : V) * H));
-    swaggifier::kernels::iq_embed_rows(kQ6K, dt, rb, dtok, NT, H, dout, s);
+    hosohoso::kernels::iq_embed_rows(kQ6K, dt, rb, dtok, NT, H, dout, s);
     cudaStreamSynchronize(s);
     cudaMemcpy(got.data(), dout, (size_t) (NT * H) * 4, cudaMemcpyDeviceToHost);
     size_t gather_differ = 0;
@@ -1332,7 +1332,7 @@ int check_q6k_embd(cudaStream_t s) {
             gather_differ += std::memcmp(&a, &b, 4) != 0;
             max_diff = (std::max)(max_diff, (double) std::fabs(a - b));
         }
-    swaggifier::kernels::iq_dequant_f32(kQ6K, dt, V * H, dout, s);
+    hosohoso::kernels::iq_dequant_f32(kQ6K, dt, V * H, dout, s);
     cudaStreamSynchronize(s);
     cudaMemcpy(got.data(), dout, ref.size() * 4, cudaMemcpyDeviceToHost);
     size_t flat_differ = 0;
@@ -1351,8 +1351,8 @@ int check_q6k_embd(cudaStream_t s) {
 // against ggml's dequantize_row_q8_0, bit for bit, on ids across the boundary; then the per-call time of each.
 int check_q8_embd_hot(cudaStream_t s) {
     constexpr int kQ80 = 8;
-    const int64_t H = 2560, V = 248320, NHOT = swaggifier::core::NativeEmbed::kHotRows, NT = 512;
-    const size_t rb = swaggifier::kernels::iq_row_bytes(kQ80, H);
+    const int64_t H = 2560, V = 248320, NHOT = hosohoso::core::NativeEmbed::kHotRows, NT = 512;
+    const size_t rb = hosohoso::kernels::iq_row_bytes(kQ80, H);
     if (rb != (size_t) (H / 32) * 34) { std::printf("q8_0 embedding: row bytes wrong\n"); return 1; }
     void* host = nullptr;
     if (cudaHostAlloc(&host, rb * V, cudaHostAllocMapped) != cudaSuccess) { std::printf("q8_0 embedding: no pinned table\n"); return 1; }
@@ -1379,8 +1379,8 @@ int check_q8_embd_hot(cudaStream_t s) {
     cudaMalloc((void**) &da, (size_t) (NT * H) * 4);
     cudaMalloc((void**) &db, (size_t) (NT * H) * 4);
     cudaMemcpy(dtok, tok.data(), tok.size() * 4, cudaMemcpyHostToDevice);
-    swaggifier::kernels::iq_embed_rows(kQ80, mapped, rb, dtok, NT, H, da, s, hot, NHOT);
-    swaggifier::kernels::iq_embed_rows(kQ80, mapped, rb, dtok, NT, H, db, s);
+    hosohoso::kernels::iq_embed_rows(kQ80, mapped, rb, dtok, NT, H, da, s, hot, NHOT);
+    hosohoso::kernels::iq_embed_rows(kQ80, mapped, rb, dtok, NT, H, db, s);
     cudaStreamSynchronize(s);
     std::vector<float> a((size_t) (NT * H)), b(a.size()), ref((size_t) H);
     cudaMemcpy(a.data(), da, a.size() * 4, cudaMemcpyDeviceToHost);
@@ -1406,7 +1406,7 @@ int check_q8_embd_hot(cudaStream_t s) {
                    cudaMemcpy(dlong_ids, long_ids.data(), long_ids.size() * sizeof(int32_t),
                               cudaMemcpyHostToDevice) == cudaSuccess;
     if (long_ok) {
-        swaggifier::kernels::iq_embed_rows(kQ80, mapped, rb, dlong_ids, long_rows, H, dlong, s, hot, NHOT);
+        hosohoso::kernels::iq_embed_rows(kQ80, mapped, rb, dlong_ids, long_rows, H, dlong, s, hot, NHOT);
         long_ok = cudaStreamSynchronize(s) == cudaSuccess;
         for (int64_t r = 0; long_ok && r < long_rows; r += NT) {
             const int64_t count = (std::min)(NT, long_rows - r);
@@ -1436,10 +1436,10 @@ int check_q8_embd_hot(cudaStream_t s) {
             cudaMalloc((void**) &dids, ids.size() * 4);
             cudaMemcpy(dids, ids.data(), ids.size() * 4, cudaMemcpyHostToDevice);
             const void* h = mode == 0 ? nullptr : hot;
-            for (int it = 0; it < 20; ++it) swaggifier::kernels::iq_embed_rows(kQ80, mapped, rb, dids + it * T, T, H, da, s, h, NHOT);
+            for (int it = 0; it < 20; ++it) hosohoso::kernels::iq_embed_rows(kQ80, mapped, rb, dids + it * T, T, H, da, s, h, NHOT);
             cudaEventRecord(e0, s);
             for (int it = 0; it < iters; ++it)
-                swaggifier::kernels::iq_embed_rows(kQ80, mapped, rb, dids + it * T, T, H, da, s, h, NHOT);
+                hosohoso::kernels::iq_embed_rows(kQ80, mapped, rb, dids + it * T, T, H, da, s, h, NHOT);
             cudaEventRecord(e1, s);
             cudaEventSynchronize(e1);
             float ms = 0.0f;
@@ -1534,7 +1534,7 @@ int check_q8k_quant() {
 //      3e-2 with the raw x and h (every format's activation rounding) and 1e-5 for the down rows against the
 //      double expert on the CPU's own Q8_0-rounded h.
 int check_mxfp4(int gu, int seed) {
-    if constexpr (swaggifier::platform::kArm64) {   // the CPU MXFP4 dot is the x86 ggml one; the NEON file has none
+    if constexpr (hosohoso::platform::kArm64) {   // the CPU MXFP4 dot is the x86 ggml one; the NEON file has none
         (void) gu;
         (void) seed;
         std::printf("mxfp4: no CPU MXFP4 dot on Arm64, nothing to check\n");
@@ -1822,17 +1822,17 @@ int check_mxfp4(int gu, int seed) {
             if (!ok) ++failures;
 
             // Bitwise multi-token parity: mxfp4_256_{gu,down}_rows_{base,vnni} at nt = 1..8 vs single-token ggml dot
-            if (swaggifier::kernels::cpu::cpu_avx2_ok()) {
+            if (hosohoso::kernels::cpu::cpu_avx2_ok()) {
                 const int max_t = 8;
                 std::vector<uint8_t> acts((size_t) max_t * fe.act_bytes);
                 const void* ap[max_t];
                 for (int t = 0; t < max_t; ++t) {
                     std::vector<float> xt((size_t) HE);
                     for (int i = 0; i < HE; ++i) xt[(size_t) i] = 0.25f * std::sin(0.017f * (t * 97 + i));
-                    swaggifier::kernels::cpu::native_quant_act(fe, xt.data(), acts.data() + (size_t) t * fe.act_bytes);
+                    hosohoso::kernels::cpu::native_quant_act(fe, xt.data(), acts.data() + (size_t) t * fe.act_bytes);
                     ap[t] = acts.data() + (size_t) t * fe.act_bytes;
                 }
-                const swaggifier::kernels::cpu::SwiGlu glu{0.f, 4.f, 25.f};
+                const hosohoso::kernels::cpu::SwiGlu glu{0.f, 4.f, 25.f};
                 const auto* tr = ggml_get_type_traits_cpu(GGML_TYPE_MXFP4);
                 std::vector<float> ref_gu((size_t) max_t * FE), ref_dn((size_t) max_t * HE);
                 for (int r = 0; r < FE; ++r) {
@@ -1842,7 +1842,7 @@ int check_mxfp4(int gu, int seed) {
                         float g = 0.f, u = 0.f;
                         tr->vec_dot((int) HE, &g, 0, gr, 0, ap[t], 0, 1);
                         tr->vec_dot((int) HE, &u, 0, ur, 0, ap[t], 0, 1);
-                        ref_gu[(size_t) t * FE + r] = swaggifier::kernels::cpu::swiglu(glu, g, u);
+                        ref_gu[(size_t) t * FE + r] = hosohoso::kernels::cpu::swiglu(glu, g, u);
                     }
                 }
                 for (int r = 0; r < HE; ++r) {
@@ -1860,22 +1860,22 @@ int check_mxfp4(int gu, int seed) {
                         gp[t] = g_base.data() + (size_t) t * FE;
                         dp[t] = d_base.data() + (size_t) t * HE;
                     }
-                    swaggifier::kernels::cpu::mxfp4_256_gu_rows_base(blob.data(), fe.gu_row, fe.up_off, (int) HE, glu, ap, nt,
+                    hosohoso::kernels::cpu::mxfp4_256_gu_rows_base(blob.data(), fe.gu_row, fe.up_off, (int) HE, glu, ap, nt,
                                                                  gp, 0, (int) FE);
-                    swaggifier::kernels::cpu::mxfp4_256_down_rows_base(blob.data() + fe.down_off, fe.d_row, (int) FE, ap, nt,
+                    hosohoso::kernels::cpu::mxfp4_256_down_rows_base(blob.data() + fe.down_off, fe.d_row, (int) FE, ap, nt,
                                                                    dp, 0, (int) HE);
                     const bool b_ok = std::memcmp(g_base.data(), ref_gu.data(), (size_t) nt * FE * 4) == 0 &&
                                       std::memcmp(d_base.data(), ref_dn.data(), (size_t) nt * HE * 4) == 0;
                     bool v_ok = true;
-                    if (swaggifier::kernels::cpu::cpu_avxvnni_ok()) {
+                    if (hosohoso::kernels::cpu::cpu_avxvnni_ok()) {
                         std::vector<float> g_vnni((size_t) nt * FE), d_vnni((size_t) nt * HE);
                         for (int t = 0; t < nt; ++t) {
                             gp[t] = g_vnni.data() + (size_t) t * FE;
                             dp[t] = d_vnni.data() + (size_t) t * HE;
                         }
-                        swaggifier::kernels::cpu::mxfp4_256_gu_rows_vnni(blob.data(), fe.gu_row, fe.up_off, (int) HE, glu, ap,
+                        hosohoso::kernels::cpu::mxfp4_256_gu_rows_vnni(blob.data(), fe.gu_row, fe.up_off, (int) HE, glu, ap,
                                                                      nt, gp, 0, (int) FE);
-                        swaggifier::kernels::cpu::mxfp4_256_down_rows_vnni(blob.data() + fe.down_off, fe.d_row, (int) FE, ap,
+                        hosohoso::kernels::cpu::mxfp4_256_down_rows_vnni(blob.data() + fe.down_off, fe.d_row, (int) FE, ap,
                                                                        nt, dp, 0, (int) HE);
                         v_ok = std::memcmp(g_vnni.data(), ref_gu.data(), (size_t) nt * FE * 4) == 0 &&
                                std::memcmp(d_vnni.data(), ref_dn.data(), (size_t) nt * HE * 4) == 0;
@@ -1896,7 +1896,7 @@ int check_mxfp4(int gu, int seed) {
 // and the GPU's grouped kernels (q8_1 activations). Each differs from the reference by its activation rounding (about
 // 1e-2 relative); the two round alike and differ from each other by far less.
 int check_gemma4(cudaStream_t s) {
-    namespace K = swaggifier::kernels;
+    namespace K = hosohoso::kernels;
     constexpr int64_t GE = 2816, GF = 704;
     constexpr int GT = 3;
     int failures = 0;
@@ -2051,7 +2051,7 @@ int main(int argc, char** argv) {
                              " pack's own shape with GU/DOWN@n_embd:n_ff)\n"
                              "       native_expert_parity --cpu-synthetic GU/DOWN ...   (CPU tier only, e.g. q6_K/q8_0)\n"
                              "       native_expert_parity --mxfp4 [GU]   (MXFP4 down at the deepseek41 geometry, CPU tier only)\n"
-                             "       native_expert_parity --experts experts.bin|MODEL.swaggifier [layer ...]   (NVFP4)\n"
+                             "       native_expert_parity --experts experts.bin|MODEL.hosohoso [layer ...]   (NVFP4)\n"
                              "       native_expert_parity --gemma4   (NVFP4 and MXFP8 GELU experts at Gemma 4's geometry)\n"
                              "       native_expert_parity --q5_1-min\n"
                              "       native_expert_parity --q8k-quant\n"
@@ -2130,7 +2130,7 @@ int main(int argc, char** argv) {
                 continue;
             }
             if (gu < 0 || dn < 0 || hs <= 0 || fs <= 0 || !cpu::native_fmt(gu, dn, hs, fs, f, err, clamp) ||
-                !swaggifier::kernels::native_expert_supported(gu, dn, hs, fs)) {
+                !hosohoso::kernels::native_expert_supported(gu, dn, hs, fs)) {
                 std::printf("%s: %s\n", arg.c_str(), err.empty() ? "not a pair the GPU expert kernels take" : err.c_str());
                 ++failures;
                 continue;
@@ -2189,7 +2189,7 @@ int main(int argc, char** argv) {
             cpu::NativeFmt f;
             std::string err;
             if (!cpu::native_fmt((int) ly.gu, (int) ly.dn, hs, fs, f, err, clamp) ||
-                !swaggifier::kernels::native_expert_supported((int) ly.gu, (int) ly.dn, hs, fs)) {
+                !hosohoso::kernels::native_expert_supported((int) ly.gu, (int) ly.dn, hs, fs)) {
                 std::printf("layer %d (gu %llu dn %llu): %s\n", l, (unsigned long long) ly.gu,
                             (unsigned long long) ly.dn, err.empty() ? "not a pair the GPU expert kernels take" : err.c_str());
                 ++failures;
@@ -2205,12 +2205,12 @@ int main(int argc, char** argv) {
             failures += check_blob(f, blob, 100 + l, "layer " + std::to_string(l) + " real", gpu());
         }
     } else {
-        const swaggifier::GgufModel model(swaggifier::gguf_split_paths(argv[1]));
+        const hosohoso::GgufModel model(hosohoso::gguf_split_paths(argv[1]));
         std::vector<int> layers;
         for (int i = 2; i < argc; ++i) layers.push_back(std::atoi(argv[i]));
         if (layers.empty()) layers = {0, 1, 2, 3, 20, 47};
         for (int l : layers) {
-            const swaggifier::TensorInfo* t[3] = {};
+            const hosohoso::TensorInfo* t[3] = {};
             const uint8_t* data[3] = {};
             const char* roles[3] = {"gate", "up", "down"};
             for (int r = 0; r < 3; ++r) {   // each role from the shard that holds it

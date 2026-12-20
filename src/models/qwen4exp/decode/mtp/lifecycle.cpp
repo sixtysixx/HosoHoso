@@ -1,7 +1,7 @@
-// src/models/qwen4exp/decode/mtp/lifecycle.cpp - see include/swaggifier/models/qwen4exp/decode/mtp.hpp.
+// src/models/qwen4exp/decode/mtp/lifecycle.cpp - see include/hosohoso/models/qwen4exp/decode/mtp.hpp.
 #include "common.hpp"
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 
 using namespace mtp_detail;
 

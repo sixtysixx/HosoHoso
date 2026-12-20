@@ -7,12 +7,12 @@
 // the activations carry a few large values, which cost the coarser Q8_K blocks more).  A
 // token's output must not depend on how many tokens share its expert's job: every row is also run alone and must match
 // bitwise.  Prints the pool's time per expert and the bytes it read per second.  Exit 77 without a CUDA device.
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/kernels/cpu/native_expert.hpp"
-#include "swaggifier/kernels/cpu/pool.hpp"
-#include "swaggifier/prefill/moe_mmq.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/kernels/cpu/native_expert.hpp"
+#include "hosohoso/kernels/cpu/pool.hpp"
+#include "hosohoso/prefill/moe_mmq.hpp"
 
-#include "swaggifier/ggml/ggml.h"
+#include "hosohoso/ggml/ggml.h"
 
 #include <cuda_runtime.h>
 
@@ -31,7 +31,7 @@
 #include <vector>
 
 namespace {
-namespace mmq = swaggifier::prefill::mmq;
+namespace mmq = hosohoso::prefill::mmq;
 
 constexpr int N = 2560, FF = 640, K = 10, GROUP = 16;
 
@@ -243,8 +243,8 @@ std::vector<float> download(const Dev& d, size_t n) {
 
 
 // part 1: the CPU pool and MMQ against the reference
-void run_pair(const Pair& p, bool outliers, swaggifier::kernels::cpu::ExpertPool& pool, cudaStream_t s) {
-    namespace cpu = swaggifier::kernels::cpu;
+void run_pair(const Pair& p, bool outliers, hosohoso::kernels::cpu::ExpertPool& pool, cudaStream_t s) {
+    namespace cpu = hosohoso::kernels::cpu;
     constexpr int T = 12, E = 64;
     const Geo geo(p);
     std::mt19937 rng(7 + (unsigned) p.gu * 5 + (unsigned) p.d);
@@ -390,8 +390,8 @@ int main(int argc, char** argv) {
                               {GGML_TYPE_IQ4_XS, GGML_TYPE_Q2_0, "IQ4_XS / Q2_0"}};
         cudaStream_t s = nullptr;
         ck(cudaStreamCreateWithFlags(&s, cudaStreamNonBlocking), "stream");
-        swaggifier::kernels::cpu::ExpertPool pool((std::max)(1, (int) swaggifier::kernels::cpu::physical_cores(true).size()),
-                                                    swaggifier::kernels::cpu::PoolAffinity::All);
+        hosohoso::kernels::cpu::ExpertPool pool((std::max)(1, (int) hosohoso::kernels::cpu::physical_cores(true).size()),
+                                                    hosohoso::kernels::cpu::PoolAffinity::All);
         for (const Pair& p : pairs)
             for (bool outliers : {false, true}) run_pair(p, outliers, pool, s);
         ck(cudaStreamDestroy(s), "destroy");

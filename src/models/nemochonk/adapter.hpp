@@ -1,9 +1,9 @@
 #pragma once
-#include "swaggifier/model/adapter.hpp"
+#include "hosohoso/model/adapter.hpp"
 #include <memory>
 
-namespace swaggifier::models::nemochonk {
+namespace hosohoso::models::nemochonk {
 
 std::unique_ptr<model::ModelAdapter> make_adapter();
 
-} // namespace swaggifier::models::nemochonk
+} // namespace hosohoso::models::nemochonk

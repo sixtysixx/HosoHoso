@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Speculative multi-slot serving (`--serve` with 2/4/8 slots, `--spec 8`) matches one slot token for token.
 
-    batch_spec_identity_test.py ENGINE MODEL.swaggifier [ENGINE ARGS...]
+    batch_spec_identity_test.py ENGINE MODEL.hosohoso [ENGINE ARGS...]
 
 Runs the model's benchmark token fixtures (`conv`, `struct`, `prose`) under greedy decoding (`--spec 8 --prompt-cache 0`)
 first in a single-slot engine, then in one of B slots for B in (2, 4, 8) (`--max-running`):
@@ -117,7 +117,7 @@ def main() -> int:
     flag = "--max-running"
     slot_counts = [int(x) for x in args.slots.split(",") if x.strip()]
 
-    with tempfile.TemporaryDirectory(prefix="swaggifier_batch_spec_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="hosohoso_batch_spec_") as tmp:
         tmp_dir = Path(tmp)
         ref_eng = Engine(
             [args.engine, "--model", args.model, "--serve", flag, "1", "--prompt-cache", "0", *extra],

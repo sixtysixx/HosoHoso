@@ -1,13 +1,13 @@
 #include "run.hpp"
-#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
-#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
-#include "swaggifier/core/progress.hpp"
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/models/qwen4exp/prefill/kernels.hpp"
+#include "hosohoso/models/qwen4exp/prefill/prefill.hpp"
+#include "hosohoso/models/qwen4exp/decode/mtp.hpp"
+#include "hosohoso/core/progress.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/models/qwen4exp/prefill/kernels.hpp"
 #include <string>
 #include <future>
 
-namespace swaggifier::prefill {
+namespace hosohoso::prefill {
 using namespace detail;
 
 int Prefill::Run::Chunk::finish() {
@@ -60,4 +60,4 @@ int Prefill::Run::Chunk::finish() {
     return 0;
 }
 
-}  // namespace swaggifier::prefill
+}  // namespace hosohoso::prefill

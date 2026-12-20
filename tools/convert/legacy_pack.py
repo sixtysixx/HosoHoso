@@ -1,6 +1,6 @@
 """Adapt a newer-upstream qwen4exp pack (hc_fp8 / dense_i8 / head_i8 / tensors-dflash2) to this fork's format.
 
-    python3 tools/convert/convert.py --legacy-pack --into PACK.swaggifier --undo-dir DIR
+    python3 tools/convert/convert.py --legacy-pack --into PACK.hosohoso --undo-dir DIR
 
 Newer upstream packs store the hyper-connection down/up matrices only as E4M3FN rows in
 `hc_fp8`, the native projections only as per-row int8 in `dense_i8`/`head_i8`, and the DFlash2 drafter as

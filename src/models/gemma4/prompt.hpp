@@ -9,7 +9,7 @@
 // of the token embeddings and are read as one chunk whose window layers attend both ways among its rows.
 #pragma once
 
-#include "swaggifier/models/gemma4/kernels.hpp"
+#include "hosohoso/models/gemma4/kernels.hpp"
 
 #include <cuda_runtime.h>
 
@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::gemma4 {
+namespace hosohoso::models::gemma4 {
 
 class Gemma4Model;
 struct Geometry;
@@ -102,4 +102,4 @@ private:
     cudaStream_t beside_ = nullptr;
 };
 
-}  // namespace swaggifier::models::gemma4
+}  // namespace hosohoso::models::gemma4

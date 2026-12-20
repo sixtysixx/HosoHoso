@@ -1,5 +1,5 @@
 """Convert a Looped-Qwen4 sidecar checkpoint (ckpt_best/ckpt_final layout) to
-Swaggifier's loop_adapter_mlx.* format. Folding per the MLX reference: for extra
+HosoHoso's loop_adapter_mlx.* format. Folding per the MLX reference: for extra
 pass p (1..T-1), p_idx=p-1, rem_idx=T-1-p (clamped):
   gs_tanh[p]=tanh(g_state_base+g_state_pass[p_idx]+g_state_rem[rem_idx])
   gm_tanh[p] =tanh(g_mix_base+g_mix_pass[p_idx]+g_mix_rem[rem_idx])
@@ -82,7 +82,7 @@ def main():
     cfg = meta.get("loop_config", meta)
     T = int(cfg["num_passes"])
     if int(cfg.get("coda_lora_layers", 0)) != 0:
-        raise ValueError("coda_lora_layers != 0 unsupported by Swaggifier loader")
+        raise ValueError("coda_lora_layers != 0 unsupported by HosoHoso loader")
     t = read_st(st_path)
     out = {}
     out["workspace_entry.norm_a.weight"] = t["workspace_entry.norm_a.weight"] + 1.0

@@ -4,7 +4,7 @@ int run_conversation_cache_test();
 int run_resident_pack_room_test();
 
 int main(int argc, char** argv) {
-    return swaggifier::test::run_suite("core_header", {
+    return hosohoso::test::run_suite("core_header", {
         {"conversation_cache", run_conversation_cache_test},
         {"resident_pack_room", run_resident_pack_room_test},
     }, argc, argv);

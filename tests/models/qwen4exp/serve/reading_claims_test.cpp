@@ -10,7 +10,7 @@
 #include <thread>
 
 namespace {
-using swaggifier::models::qwen4exp::serve::ReadingClaims;
+using hosohoso::models::qwen4exp::serve::ReadingClaims;
 
 int failures = 0;
 void check(bool ok, const char* what) {

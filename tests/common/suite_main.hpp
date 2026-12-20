@@ -7,7 +7,7 @@
 #include <initializer_list>
 #include <string>
 
-namespace swaggifier::test {
+namespace hosohoso::test {
 
 struct SuiteEntry {
     const char* name;
@@ -47,4 +47,4 @@ inline int run_suite(const char* suite_name, std::initializer_list<SuiteEntry> e
     return 0;
 }
 
-}  // namespace swaggifier::test
+}  // namespace hosohoso::test

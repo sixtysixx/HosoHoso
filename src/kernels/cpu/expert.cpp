@@ -1,18 +1,18 @@
 // src/kernels/cpu/expert.cpp - the Q2_0 expert kernel.
 //
-// See include/swaggifier/kernels/cpu/expert.hpp first; it says why each piece is shaped this way.
-#include "swaggifier/kernels/cpu/expert.hpp"
+// See include/hosohoso/kernels/cpu/expert.hpp first; it says why each piece is shaped this way.
+#include "hosohoso/kernels/cpu/expert.hpp"
 
 #include <immintrin.h>
-#include "swaggifier/platform/compiler.hpp"
+#include "hosohoso/platform/compiler.hpp"
 
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::kernels::cpu {
+namespace hosohoso::kernels::cpu {
 namespace {
 
 /// fp16 -> fp32, written out rather than using `_cvtsh_ss`, because the F16C intrinsic's behaviour on
@@ -322,4 +322,4 @@ void q2_0_gguf_rows_multi(const uint8_t* w, size_t row_bytes, int nblocks, const
     }
 }
 
-}  // namespace swaggifier::kernels::cpu
+}  // namespace hosohoso::kernels::cpu

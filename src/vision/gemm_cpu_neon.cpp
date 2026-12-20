@@ -6,14 +6,14 @@
 // vectors (26 <= 32 NEON registers), avoiding register spills in the inner loop.
 #include "gemm_cpu.hpp"
 
-#include "swaggifier/platform/compiler.hpp"
+#include "hosohoso/platform/compiler.hpp"
 
 #include <algorithm>
 #include <cstring>
 #include <thread>
 #include <vector>
 
-namespace swaggifier::vision {
+namespace hosohoso::vision {
 
 namespace {
 
@@ -146,4 +146,4 @@ void gemm_f32w(const float* X, const float* W, float* Y, int M, int N, int K, in
     });
 }
 
-}  // namespace swaggifier::vision
+}  // namespace hosohoso::vision

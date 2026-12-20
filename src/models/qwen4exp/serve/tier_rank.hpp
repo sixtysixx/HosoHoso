@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace swaggifier::models::qwen4exp::serve {
+namespace hosohoso::models::qwen4exp::serve {
 
 inline constexpr float kPromoteMargin = 10.0f;   // extra usage a peer expert needs before moving to the main tier
 
@@ -178,4 +178,4 @@ private:
     }
 };
 
-}  // namespace swaggifier::models::qwen4exp::serve
+}  // namespace hosohoso::models::qwen4exp::serve

@@ -2,11 +2,11 @@
 // (hidden 4096, FF 2048, SwiGLU clamp 10): verifies chunk-level q8_1 quantize + gather_q8, zero-copy VRAM w_ptrs,
 // and fused swiglu_clamped_quantize (with and without NVFP4 scale tails) against the strided unfused baseline and a
 // double-precision CPU reference. Pass --bench for timing comparisons.
-#include "swaggifier/ggml/ggml.h"
-#include "swaggifier/kernels/cpu/native_expert.hpp"
-#include "swaggifier/kernels/dense_ops.hpp"
-#include "swaggifier/kernels/iq_kernels.hpp"
-#include "swaggifier/prefill/moe_mmq.hpp"
+#include "hosohoso/ggml/ggml.h"
+#include "hosohoso/kernels/cpu/native_expert.hpp"
+#include "hosohoso/kernels/dense_ops.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"
+#include "hosohoso/prefill/moe_mmq.hpp"
 
 #include <cuda_runtime.h>
 
@@ -21,8 +21,8 @@
 #include <string>
 #include <vector>
 
-namespace mmq = swaggifier::prefill::mmq;
-namespace kg = swaggifier::kernels;
+namespace mmq = hosohoso::prefill::mmq;
+namespace kg = hosohoso::kernels;
 
 namespace {
 

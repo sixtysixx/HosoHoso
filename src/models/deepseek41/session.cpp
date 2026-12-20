@@ -2,24 +2,24 @@
 //
 // Per layer: Engram (on its layers), hyper-connection mixes and collapse, attention, expansion, the FFN's mixes and
 // collapse, router, routed and shared experts, expansion. Prefill runs the same path token by token.
-#include "swaggifier/core/gpu_mem_info.hpp"
-#include "swaggifier/core/device_copy.hpp"
-#include "swaggifier/core/device.hpp"
-#include "swaggifier/core/elastic_kv.hpp"
-#include "swaggifier/core/load_progress.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/core/window_sync.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/core/gpu_mem_info.hpp"
+#include "hosohoso/core/device_copy.hpp"
+#include "hosohoso/core/device.hpp"
+#include "hosohoso/core/elastic_kv.hpp"
+#include "hosohoso/core/load_progress.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/core/window_sync.hpp"
+#include "hosohoso/log.hpp"
 #include "models/deepseek41/session.hpp"
-#include "swaggifier/ggml/ggml.h"
+#include "hosohoso/ggml/ggml.h"
 
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/kernels/q6k_vhead.hpp"
-#include "swaggifier/kernels/logprobs.hpp"
-#include "swaggifier/kernels/sampler.hpp"
-#include "swaggifier/model/batch_driver.hpp"
-#include "swaggifier/models/deepseek41/attn_index.hpp"
-#include "swaggifier/models/deepseek41/kernels.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/kernels/q6k_vhead.hpp"
+#include "hosohoso/kernels/logprobs.hpp"
+#include "hosohoso/kernels/sampler.hpp"
+#include "hosohoso/model/batch_driver.hpp"
+#include "hosohoso/models/deepseek41/attn_index.hpp"
+#include "hosohoso/models/deepseek41/kernels.hpp"
 #include "models/deepseek41/attn_batch.hpp"
 #include "models/deepseek41/context_policy.hpp"
 #include "models/deepseek41/dspark.hpp"
@@ -29,8 +29,8 @@
 #include "models/deepseek41/ops.hpp"
 #include "models/deepseek41/prefill.hpp"
 #include "models/deepseek41/prefill_plan.hpp"
-#include "swaggifier/core/expert_tier.hpp"
-#include "swaggifier/models/deepseek41/vision.hpp"
+#include "hosohoso/core/expert_tier.hpp"
+#include "hosohoso/models/deepseek41/vision.hpp"
 
 #include <cuda_runtime.h>
 
@@ -43,10 +43,10 @@
 #include <string>
 #include <vector>
 
-#include "swaggifier/artifact/dequant.hpp"
+#include "hosohoso/artifact/dequant.hpp"
 #include "models/deepseek41/engram_rows.hpp"
 
-namespace swaggifier::models::deepseek41 {
+namespace hosohoso::models::deepseek41 {
 namespace {
 constexpr int kLendTierTokens = 4096;   // a prompt this long reads without the VRAM tier, in larger chunks
 constexpr int kStepTailTokens = 48;     // a short prompt/tail below this runs decode windows beside the tier instead of lending it
@@ -369,7 +369,7 @@ public:
                                              m_.sessions(), err);
             if (!drafter_) return false;
             m_.shared_drafter() = drafter_;
-            swaggifier::log::info("swaggifier deepseek41", "drafter on GPU %d: %.2f GiB, %s, windows of at most %d tokens (--spec 0: off)", drafter_dev_,
+            hosohoso::log::info("hosohoso deepseek41", "drafter on GPU %d: %.2f GiB, %s, windows of at most %d tokens (--spec 0: off)", drafter_dev_,
                               (double) drafter_->device_bytes() / (1ull << 30), drafter_->kept().c_str(),
                               std::min(max_window(), kDsparkBlock + 1));
         }
@@ -933,7 +933,7 @@ public:
         const cudaStream_t st = stream_;
         ensure_exact_head(st);
         cudaStreamSynchronize(st);
-        if (swaggifier::core::device_copy(out, logits_ + (size_t) row * g_.n_vocab, (size_t) g_.n_vocab * sizeof(float), cudaMemcpyDeviceToHost) != cudaSuccess)
+        if (hosohoso::core::device_copy(out, logits_ + (size_t) row * g_.n_vocab, (size_t) g_.n_vocab * sizeof(float), cudaMemcpyDeviceToHost) != cudaSuccess)
             return {model::Status::Error, "the head logits copy failed"};
         return {};
     }
@@ -952,7 +952,7 @@ public:
         // leave, else in the room of all its copies; images_done gives it back. The room is read on the encoder's card.
         const auto above_floor = [&] {
             size_t free_b = 0, total_b = 0;
-            if (swaggifier::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) return true;
+            if (hosohoso::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) return true;
             return !t0 || free_b >= t0->free_floor();
         };
         const auto lend = [&] {
@@ -1010,7 +1010,7 @@ public:
         for (int c = 0; c < nc_; ++c) {
             core::OnDevice here(cs_[(size_t) c].dev);
             if (core::ExpertTier* t = op_[(size_t) c] ? op_[(size_t) c]->expert_tier(e) : nullptr) {
-                if (!t->reclaim(e)) swaggifier::log::warn("swaggifier deepseek41", "VRAM expert tier stays closed: %s", e.c_str());
+                if (!t->reclaim(e)) hosohoso::log::warn("hosohoso deepseek41", "VRAM expert tier stays closed: %s", e.c_str());
                 t->grow();
             }
         }
@@ -1081,7 +1081,7 @@ public:
             core::OnDevice here(cs_[(size_t) c].dev);
             core::ExpertTier* t = op_[(size_t) c]->expert_tier(e);
             size_t free_b = 0, total_b = 0;
-            if (t && swaggifier::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess) want += t->closed_wanted(free_b);
+            if (t && hosohoso::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess) want += t->closed_wanted(free_b);
         }
         return want;
     }
@@ -1094,7 +1094,7 @@ public:
             core::ExpertTier* t = op_[(size_t) c]->expert_tier(e);
             if (!t || t->closed_wanted(0) == 0) continue;
             cudaDeviceSynchronize();
-            if (!t->reclaim(e)) swaggifier::log::warn("swaggifier deepseek41", "VRAM expert tier stays closed: %s", e.c_str());
+            if (!t->reclaim(e)) hosohoso::log::warn("hosohoso deepseek41", "VRAM expert tier stays closed: %s", e.c_str());
             t->grow();
         }
     }
@@ -1394,7 +1394,7 @@ private:
             core::OnDevice here(cs_[(size_t) c].dev);
             core::ExpertTier* t = op_[(size_t) c]->expert_tier(e);
             if (!t) continue;
-            if (!t->reclaim(e)) swaggifier::log::warn("swaggifier deepseek41", "VRAM expert tier stays closed: %s", e.c_str());
+            if (!t->reclaim(e)) hosohoso::log::warn("hosohoso deepseek41", "VRAM expert tier stays closed: %s", e.c_str());
             t->grow();
         }
         return {status, err};
@@ -1458,7 +1458,7 @@ private:
             core::OnDevice here(cs_[(size_t) c].dev);
             core::ExpertTier* tc = op_[(size_t) c]->expert_tier(e);
             if (!tc) continue;
-            if (!tc->reclaim(e)) swaggifier::log::warn("swaggifier deepseek41", "VRAM expert tier stays closed: %s", e.c_str());
+            if (!tc->reclaim(e)) hosohoso::log::warn("hosohoso deepseek41", "VRAM expert tier stays closed: %s", e.c_str());
             tc->grow();
         }
     }
@@ -1671,7 +1671,7 @@ private:
         if (dump_dir_.empty()) return;
         std::vector<char> h(bytes);
         cudaStreamSynchronize(stream_);
-        swaggifier::core::device_copy(h.data(), dev, bytes, cudaMemcpyDefault);   // device or mapped host memory
+        hosohoso::core::device_copy(h.data(), dev, bytes, cudaMemcpyDefault);   // device or mapped host memory
         const std::string path = dump_dir_ + "/" + name + "." + std::to_string(layer) + "." + std::to_string(pos) + ".bin";
         if (FILE* f = std::fopen(path.c_str(), "wb")) {
             std::fwrite(h.data(), 1, bytes, f);
@@ -2755,4 +2755,4 @@ std::unique_ptr<model::ModelSession> make_session_impl(DsModel& model, std::stri
     return s;
 }
 
-}  // namespace swaggifier::models::deepseek41
+}  // namespace hosohoso::models::deepseek41

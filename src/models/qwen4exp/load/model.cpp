@@ -1,10 +1,10 @@
-#include "swaggifier/core/load_progress.hpp"
-#include "swaggifier/model/rope_flags.hpp"
-#include "swaggifier/models/qwen4exp/shared_names.hpp"
+#include "hosohoso/core/load_progress.hpp"
+#include "hosohoso/model/rope_flags.hpp"
+#include "hosohoso/models/qwen4exp/shared_names.hpp"
 #include "models/qwen4exp/meta.hpp"
 #include "context.hpp"
 
-namespace swaggifier::models::qwen4exp::generate {
+namespace hosohoso::models::qwen4exp::generate {
 
 int model(Context& context) {
     auto& o = *context.o;
@@ -13,45 +13,45 @@ int model(Context& context) {
     auto& rope_cfg = *context.rope_cfg;
     auto& err = *context.err;
 
-    swaggifier::core::LoadProgress::planning();
-    swaggifier::core::ModelGeometry g;   // the model file's metadata sets it below
+    hosohoso::core::LoadProgress::planning();
+    hosohoso::core::ModelGeometry g;   // the model file's metadata sets it below
     int64_t K = 10;
     // THE ROPE CONFIG RESOLVES HERE, BEFORE ANY WEIGHT MOVES - the CLI and the model file have both spoken,
     // and `session_init` below builds the rope table from it and captures the kernels reading its constants
     // (rope_scaling.hpp); the only hard constraint is "set before that", and dying on a bad rope key beats
-    // scanning gigabytes of shards first (precedence: swaggifier/model/rope_flags.hpp).
+    // scanning gigabytes of shards first (precedence: hosohoso/model/rope_flags.hpp).
     {
-        swaggifier::model::RopeKeys keys;   // the model file's rope keys, when it carries any
+        hosohoso::model::RopeKeys keys;   // the model file's rope keys, when it carries any
         {
             // the model file is the authority on its own MoE shape (a pruned variant has fewer experts);
             // everything else in the geometry is unchanged
             try {
-                swaggifier::GgufFile model_gguf(o.native_shards.front());   // the metadata shard
+                hosohoso::GgufFile model_gguf(o.native_shards.front());   // the metadata shard
                 const std::string refused = geometry_from_meta(model_gguf, g);
                 if (!refused.empty()) {
-                    swaggifier::log::error("swaggifier generate", "%s: %s", o.model.c_str(), refused.c_str());
+                    hosohoso::log::error("hosohoso generate", "%s: %s", o.model.c_str(), refused.c_str());
                     return 1;
                 }
                 select_shape(g);
                 g.native_dense = o.native_dense;
                 g.hc_bf16 = o.hc_bf16;
                 K = g.n_expert_used;
-                keys = swaggifier::model::rope_keys(model_gguf, "qwen4exp");
+                keys = hosohoso::model::rope_keys(model_gguf, "qwen4exp");
             } catch (const std::exception& e) {
-                swaggifier::log::error("swaggifier generate", "reading the model's expert shape from %s: %s",
+                hosohoso::log::error("hosohoso generate", "reading the model's expert shape from %s: %s",
                              o.model.c_str(), e.what());
                 return 1;
             }
         }
-        if (!swaggifier::model::resolve_rope_scaling(o.rope, keys, o.max_context, "swaggifier generate", rope_cfg, err)) {
-            swaggifier::log::error("swaggifier generate", "%s: %s", o.model.c_str(), err.c_str());
+        if (!hosohoso::model::resolve_rope_scaling(o.rope, keys, o.max_context, "hosohoso generate", rope_cfg, err)) {
+            hosohoso::log::error("hosohoso generate", "%s: %s", o.model.c_str(), err.c_str());
             return 2;
         }
-        swaggifier::kernels::rope_scaling_set(rope_cfg);
+        hosohoso::kernels::rope_scaling_set(rope_cfg);
     }
-    swaggifier::core::LoadPlan reads;
+    hosohoso::core::LoadPlan reads;
     std::vector<std::function<bool(std::string&)>> after;
-    swaggifier::core::Loader loader;
+    hosohoso::core::Loader loader;
     {   // its copy streams on the cards whose weights are read before their caches are sized (the main card, a layer
         // split's stages), before anything is sized there; a tier card's come with its experts, after its slots are sized
         std::vector<int> devices;
@@ -64,10 +64,10 @@ int model(Context& context) {
     context.reads = &reads;
     context.after = &after;
     context.loader = &loader;
-    swaggifier::core::NativeEmbed native_embed;
+    hosohoso::core::NativeEmbed native_embed;
     {
         if ((o.spec < 2 && !no_spec) || (o.prefill_chunk <= 0 && o.tokens.size() > 1)) {
-            swaggifier::log::error("swaggifier generate", "%s runs its experts in verify windows: it needs --spec T (T >= 2; "
+            hosohoso::log::error("hosohoso generate", "%s runs its experts in verify windows: it needs --spec T (T >= 2; "
                                  "--serve also takes 0) and --prefill CHUNK", o.model.c_str());
             return 2;
         }
@@ -75,29 +75,29 @@ int model(Context& context) {
         if (!native_embed.load(o.native_shards, g.n_embd, 248320, reads, err)) {
             return fatal_start_error(err);
         }
-        swaggifier::core::set_native_embed(&native_embed);
-        swaggifier::log::info("swaggifier generate", "%s %s (largest blob %.2f MB), token embedding "
+        hosohoso::core::set_native_embed(&native_embed);
+        hosohoso::log::info("hosohoso generate", "%s %s (largest blob %.2f MB), token embedding "
                              "%s in mapped host memory (%.0f MiB, %.1f s), its first %lld rows in VRAM (%.1f MiB)",
-                     o.model.c_str(), g.dense() ? "dense, no experts" : "experts", (double) swaggifier::kernels::cpu::expert_layout().max_blob / 1e6,
-                     swaggifier::ggml_type_name((uint32_t) native_embed.type()), (double) native_embed.bytes() / 1048576.0,
+                     o.model.c_str(), g.dense() ? "dense, no experts" : "experts", (double) hosohoso::kernels::cpu::expert_layout().max_blob / 1e6,
+                     hosohoso::ggml_type_name((uint32_t) native_embed.type()), (double) native_embed.bytes() / 1048576.0,
                      std::chrono::duration<double>(std::chrono::steady_clock::now() - embed_t0).count(),
                      (long long) native_embed.hot_rows(), (double) native_embed.hot_bytes() / 1048576.0);
     }
     // Tensors served from the source tensors are not also loaded into the weight arena.
     std::set<std::string> skip;
     {
-        if (!swaggifier::core::NativeDense::served_names(o.native_shards, true, skip, err)) {
+        if (!hosohoso::core::NativeDense::served_names(o.native_shards, true, skip, err)) {
             return fatal_start_error(err);
         }
         // the projections the pack holds as int8 copies are served from those (meta.dense_i8; an int8-only pack has
         // no GGUF blocks for them)
-        if (const swaggifier::core::Json* di = context.model_file->meta().get("dense_i8"))
-            if (const swaggifier::core::Json* t = di->get("tensors"))
+        if (const hosohoso::core::Json* di = context.model_file->meta().get("dense_i8"))
+            if (const hosohoso::core::Json* t = di->get("tensors"))
                 for (const auto& kv : t->members)
-                    if (swaggifier::core::NativeDense::projection_name(kv.first)) skip.insert(kv.first);
+                    if (hosohoso::core::NativeDense::projection_name(kv.first)) skip.insert(kv.first);
         skip.insert("output.weight");
         // a PLE key the dense index holds in BF16 stays in the arena
-        if (!swaggifier::core::NativeDense::keep_unquantized_ple_key(pack_files, skip, err)) {
+        if (!hosohoso::core::NativeDense::keep_unquantized_ple_key(pack_files, skip, err)) {
             return fatal_start_error(err);
         }
         skip.insert("token_embd.weight");
@@ -112,19 +112,19 @@ int model(Context& context) {
         if (o.serve && !o.expert_profile_save.empty()) {
             uint64_t bytes = 0;
             std::string perr;
-            if (swaggifier::platform::file_size(o.expert_profile_save, bytes) && bytes > 0) {
-                if (swaggifier::core::read_expert_profile(swaggifier::core::FileRange(o.expert_profile_save), g.n_layers,
+            if (hosohoso::platform::file_size(o.expert_profile_save, bytes) && bytes > 0) {
+                if (hosohoso::core::read_expert_profile(hosohoso::core::FileRange(o.expert_profile_save), g.n_layers,
                                                       g.n_expert, profile, pslots, perr)) {
                     learned = true;
                     o.expert_profile = o.expert_profile_save;
                 } else {
-                    swaggifier::log::warn("swaggifier generate", "%s not used (%s): the engine's profile instead",
+                    hosohoso::log::warn("hosohoso generate", "%s not used (%s): the engine's profile instead",
                                       o.expert_profile_save.c_str(), perr.c_str());
                     profile.clear();
                 }
             }
         }
-        if (!learned && !swaggifier::core::read_expert_profile(swaggifier::core::FileRange(o.expert_profile), g.n_layers,
+        if (!learned && !hosohoso::core::read_expert_profile(hosohoso::core::FileRange(o.expert_profile), g.n_layers,
                                                            g.n_expert, profile, pslots, err)) {
             return fatal_start_error(err);
         }
@@ -139,10 +139,10 @@ int model(Context& context) {
             peer_hot_share = o.gpus.given[1];
             const size_t n_moved = peer_hot_share_order(profile, peer_hot_share, at, fill);
             if (at > 0)
-                swaggifier::log::info("swaggifier generate", "peer hot share %.2f (gpu-share): %zu of the first %zu ranked pairs moved "
+                hosohoso::log::info("hosohoso generate", "peer hot share %.2f (gpu-share): %zu of the first %zu ranked pairs moved "
                                      "behind rank %zu (the peer's)", peer_hot_share, n_moved, at, fill);
         }
-        swaggifier::log::info("swaggifier generate", "profile %s: %zu ranked pairs, built for %lld slots",
+        hosohoso::log::info("hosohoso generate", "profile %s: %zu ranked pairs, built for %lld slots",
                      o.expert_profile.c_str(), profile.size(), (long long) pslots);
     }
     // the whole ranking as loaded, the prior of --expert-profile-save's order (a layer split keeps only CUDA0's pairs

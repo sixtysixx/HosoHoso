@@ -1,12 +1,12 @@
 // The flags Flash-Next takes on top of the common ones.
 #include "models/qwen4exp/adapter.hpp"
 
-#include "swaggifier/core/diag.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/model/flags.hpp"
-#include "swaggifier/model/rope_flags.hpp"
-#include "swaggifier/model/route_flags.hpp"
-#include "swaggifier/models/qwen4exp/options.hpp"
+#include "hosohoso/core/diag.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/model/flags.hpp"
+#include "hosohoso/model/rope_flags.hpp"
+#include "hosohoso/model/route_flags.hpp"
+#include "hosohoso/models/qwen4exp/options.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -14,7 +14,7 @@
 #include <sstream>
 #include <string>
 
-namespace swaggifier::models::qwen4exp {
+namespace hosohoso::models::qwen4exp {
 namespace {
 constexpr float kRelaxedDraftingDefault = 0.5f;
 constexpr int kTopK = 10;                // the routed experts per token
@@ -36,7 +36,7 @@ bool parse_flag(const std::string& a, model::FlagArgs& args, Options& o, int& co
     else if (a == "--kv-resident") o.kv_resident = std::atoll(args.next("--kv-resident"));
     else if (a == "--no-capture") o.no_capture = true;
     else if (a == "--no-pool") o.no_pool = true;
-    else if (a == "--diag-main-card-bits") swaggifier::core::diagnostics().main_card_bits = true;
+    else if (a == "--diag-main-card-bits") hosohoso::core::diagnostics().main_card_bits = true;
     else if (a == "--diag-fixed-experts") o.diag_fixed_experts = true;
     else if (a == "--stage-timing") o.stage_timing = true;
     else if (a == "--graph-only") { o.graph_only = true; o.generates = false; }
@@ -73,7 +73,7 @@ bool parse_flag(const std::string& a, model::FlagArgs& args, Options& o, int& co
             const float v = std::strtof(args.peek(), &e);
             if (e != args.peek() && *e == '\0') {
                 args.take();
-                if (!(v > 0.0f && v <= 1.0f)) { swaggifier::log::error("swaggifier", "--relaxed-drafting: P must be in (0, 1]"); { code = 2; return true; } }
+                if (!(v > 0.0f && v <= 1.0f)) { hosohoso::log::error("hosohoso", "--relaxed-drafting: P must be in (0, 1]"); { code = 2; return true; } }
                 o.relaxed_drafting = v;
             }
         }
@@ -83,13 +83,13 @@ bool parse_flag(const std::string& a, model::FlagArgs& args, Options& o, int& co
     else if (a == "--drafter") {
         o.drafter = args.next("--drafter");
         if (o.drafter != "mtp" && o.drafter != "dflash2" && o.drafter != "dmtp") {
-            swaggifier::log::error("swaggifier", "--drafter: mtp, dflash2 or dmtp"); { code = 2; return true; }
+            hosohoso::log::error("hosohoso", "--drafter: mtp, dflash2 or dmtp"); { code = 2; return true; }
         }
     }
     else if (a == "--dmtp-weights") {
         o.dmtp_weights = args.next("--dmtp-weights");
         if (o.dmtp_weights != "bf16" && o.dmtp_weights != "nvfp4") {
-            swaggifier::log::error("swaggifier", "--dmtp-weights: bf16 or nvfp4");
+            hosohoso::log::error("hosohoso", "--dmtp-weights: bf16 or nvfp4");
             { code = 2; return true; }
         }
     }
@@ -104,7 +104,7 @@ bool parse_flag(const std::string& a, model::FlagArgs& args, Options& o, int& co
             char* end = nullptr;
             const float sc = colon == std::string::npos ? 0.0f : std::strtof(item.c_str() + colon + 1, &end);
             if (colon == std::string::npos || colon == 0 || end == item.c_str() + colon + 1 || *end != '\0') {
-                swaggifier::log::error("swaggifier", "--control-vector-scaled: expected FILE:SCALE, got '%s'", item.c_str());
+                hosohoso::log::error("hosohoso", "--control-vector-scaled: expected FILE:SCALE, got '%s'", item.c_str());
                 { code = 2; return true; }
             }
             o.cvec_files.push_back({item.substr(0, colon), sc});
@@ -118,13 +118,13 @@ bool parse_flag(const std::string& a, model::FlagArgs& args, Options& o, int& co
         const std::string m = args.next("--cvec-mode");
         if (m == "project") o.cvec_mode = 0;
         else if (m == "add") o.cvec_mode = 1;
-        else { swaggifier::log::error("swaggifier", "--cvec-mode: add or project, got '%s'", m.c_str()); { code = 2; return true; } }
+        else { hosohoso::log::error("hosohoso", "--cvec-mode: add or project, got '%s'", m.c_str()); { code = 2; return true; } }
     }
     else if (a == "--cvec-dir") {
         const std::string d = args.next("--cvec-dir");
         if (d == "per-layer") o.cvec_single = -1;
         else if (d.rfind("single:", 0) == 0) o.cvec_single = std::atoi(d.c_str() + 7);
-        else { swaggifier::log::error("swaggifier", "--cvec-dir: per-layer or single:L, got '%s'", d.c_str()); { code = 2; return true; } }
+        else { hosohoso::log::error("hosohoso", "--cvec-dir: per-layer or single:L, got '%s'", d.c_str()); { code = 2; return true; } }
     }
     else if (a == "--loop") o.loop_path = args.next("--loop");
     else if (a == "--loop-depth") o.loop_depth = std::atoi(args.next("--loop-depth"));
@@ -147,11 +147,11 @@ bool parse_flag(const std::string& a, model::FlagArgs& args, Options& o, int& co
         o.resident_headroom = 0;
     }
     else if (a == "--stats") o.stats = true;
-    else if (a == "--profile") swaggifier::core::diagnostics().profile = true;
-    else if (a == "--wait-stats") swaggifier::core::diagnostics().wait_stats = true;
-    else if (a == "--force-zero-doorbell") swaggifier::core::diagnostics().zero_doorbell = true;
-    else if (a == "--decode-timing") swaggifier::core::diagnostics().decode_timing = true;
-    else if (a == "--draft-log") swaggifier::core::diagnostics().draft_log = args.next("--draft-log");
+    else if (a == "--profile") hosohoso::core::diagnostics().profile = true;
+    else if (a == "--wait-stats") hosohoso::core::diagnostics().wait_stats = true;
+    else if (a == "--force-zero-doorbell") hosohoso::core::diagnostics().zero_doorbell = true;
+    else if (a == "--decode-timing") hosohoso::core::diagnostics().decode_timing = true;
+    else if (a == "--draft-log") hosohoso::core::diagnostics().draft_log = args.next("--draft-log");
     else if (a == "--exp") {
         const std::string list = args.next("--exp");   // NAME=VALUE[,NAME=VALUE...]
         for (size_t at = 0; at < list.size();) {
@@ -160,9 +160,9 @@ bool parse_flag(const std::string& a, model::FlagArgs& args, Options& o, int& co
             const std::string kv = list.substr(at, end - at);
             at = end + 1;
             const size_t eq = kv.find('=');
-            if (eq == std::string::npos || eq == 0) { swaggifier::log::error("swaggifier generate", "--exp needs NAME=VALUE"); { code = 2; return true; } }
-            if (kv.substr(0, eq) == "dmtp_case") swaggifier::core::diagnostics().exp_case = kv.substr(eq + 1);   // a path, not a number
-            else swaggifier::core::diagnostics().exp[kv.substr(0, eq)] = std::atof(kv.c_str() + eq + 1);
+            if (eq == std::string::npos || eq == 0) { hosohoso::log::error("hosohoso generate", "--exp needs NAME=VALUE"); { code = 2; return true; } }
+            if (kv.substr(0, eq) == "dmtp_case") hosohoso::core::diagnostics().exp_case = kv.substr(eq + 1);   // a path, not a number
+            else hosohoso::core::diagnostics().exp[kv.substr(0, eq)] = std::atof(kv.c_str() + eq + 1);
         }
     }
     else return false;
@@ -171,7 +171,7 @@ bool parse_flag(const std::string& a, model::FlagArgs& args, Options& o, int& co
 
 std::optional<int> finish_flags(Options& o) {
     if (o.diag_gpu_check) {
-        swaggifier::log::error("swaggifier generate", "--diag-gpu-check does not run in Qwen3.8-Flash-Next's serving engine; tools/gpu_identity.py compares its greedy tokens");
+        hosohoso::log::error("hosohoso generate", "--diag-gpu-check does not run in Qwen3.8-Flash-Next's serving engine; tools/gpu_identity.py compares its greedy tokens");
         return 2;
     }
     if (o.diag_batch_check) o.serve = true;   // the batch slots exist in the serving engine, which runs the check
@@ -187,7 +187,7 @@ std::optional<int> finish_flags(Options& o) {
         std::snprintf(effect, sizeof effect, "--relaxed-drafting %g accepts draft tokens the model would not pick", (double) o.relaxed_drafting);
         o.lossy.push_back({"--relaxed-drafting", effect});
     }
-    return model::finish_route_flags(o, kTopK, kRoutePriorBare, "swaggifier");
+    return model::finish_route_flags(o, kTopK, kRoutePriorBare, "hosohoso");
 }
 
-}  // namespace swaggifier::models::qwen4exp
+}  // namespace hosohoso::models::qwen4exp

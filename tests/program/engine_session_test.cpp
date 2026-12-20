@@ -2,7 +2,7 @@
 // error-marked log line during a healthy start does not fail it, an engine that exits before READY does, with its
 // error lines in the reason; an engine with lossy flags reports them. Also the default engine and fixtures paths and
 // the community refusal of engine flags. CPU only.
-#include "swaggifier/program/engine_session.hpp"
+#include "hosohoso/program/engine_session.hpp"
 
 #include <cstdio>
 #include <cstring>
@@ -25,8 +25,8 @@ void check(bool ok, const std::string& what, const std::string& got = "") {
 // `--serve lossy` starts as an engine with --route-tail-skip 7 does.
 int stand_in(const std::string& mode) {
     if (mode == "lossy") {
-        std::fprintf(stderr, "swaggifier: warning: lossy flags enabled, these flags will affect the accuracy of the served model\n");
-        std::fprintf(stderr, "swaggifier: warning: --route-tail-skip 7 drops low-ranked missed experts\n");
+        std::fprintf(stderr, "hosohoso: warning: lossy flags enabled, these flags will affect the accuracy of the served model\n");
+        std::fprintf(stderr, "hosohoso: warning: --route-tail-skip 7 drops low-ranked missed experts\n");
         std::fflush(stderr);
         std::printf("INFO batch_slots=1\nINFO lossy=--route-tail-skip\nREADY 4096 stop\n");
         std::fflush(stdout);
@@ -34,8 +34,8 @@ int stand_in(const std::string& mode) {
             if (line.rfind("QUIT", 0) == 0) break;
         return 0;
     }
-    std::fprintf(stderr, "swaggifier serve: warning: a copy was skipped\n");
-    std::fprintf(stderr, "swaggifier serve: error: a swap failed (layer 3)\n");
+    std::fprintf(stderr, "hosohoso serve: warning: a copy was skipped\n");
+    std::fprintf(stderr, "hosohoso serve: error: a swap failed (layer 3)\n");
     std::fflush(stderr);
     if (mode == "die") return 1;
     std::printf("INFO batch_slots=1\nREADY 4096 stop\n");
@@ -53,16 +53,16 @@ std::string read_all(const std::string& path) {
 
 int main(int argc, char** argv) {
     if (argc >= 3 && std::strcmp(argv[1], "--serve") == 0) return stand_in(argv[2]);
-    check(swaggifier::program::fixture_vocab_refusal(120831, 120832, "d").empty(), "fixtures inside the vocabulary run");
-    check(swaggifier::program::fixture_vocab_refusal(248069, 0, "d").empty(), "an unknown vocabulary refuses nothing");
-    check(swaggifier::program::fixture_vocab_refusal(248069, 120832, "d").find("token id 248069, past this model's vocabulary of 120832") != std::string::npos,
+    check(hosohoso::program::fixture_vocab_refusal(120831, 120832, "d").empty(), "fixtures inside the vocabulary run");
+    check(hosohoso::program::fixture_vocab_refusal(248069, 0, "d").empty(), "an unknown vocabulary refuses nothing");
+    check(hosohoso::program::fixture_vocab_refusal(248069, 120832, "d").find("token id 248069, past this model's vocabulary of 120832") != std::string::npos,
           "fixtures of another tokenizer are refused by id and vocabulary");
 
     const std::string self = std::filesystem::absolute(argv[0]).string();
     const std::string dir = std::filesystem::temp_directory_path().string();
     {
         const std::string log = dir + "/engine_session_test_ok.log";
-        swaggifier::program::Engine e;
+        hosohoso::program::Engine e;
         std::string err;
         const bool up = e.start(self, {"ok"}, log, err);
         check(up, "an error line in a healthy start does not fail it", err);
@@ -74,7 +74,7 @@ int main(int argc, char** argv) {
     }
     {
         const std::string log = dir + "/engine_session_test_die.log";
-        swaggifier::program::Engine e;
+        hosohoso::program::Engine e;
         std::string err;
         const bool up = e.start(self, {"die"}, log, err);
         check(!up, "an engine that exits before READY fails the start");
@@ -85,7 +85,7 @@ int main(int argc, char** argv) {
     }
     {
         const std::string log = dir + "/engine_session_test_lossy.log";
-        swaggifier::program::Engine e;
+        hosohoso::program::Engine e;
         std::string err;
         const bool up = e.start(self, {"lossy"}, log, err);
         check(up, "a start with lossy flags is a start", err);
@@ -98,22 +98,22 @@ int main(int argc, char** argv) {
         const fs::path top = fs::path(dir) / "engine_session_test_install";
         fs::remove_all(top);
         fs::create_directories(top / "bin");
-        const std::string bench = (top / "bin" / "swaggifier-bench.exe").string(), built = "/build/bin/swaggifier";
-        check(swaggifier::program::default_engine(bench, built) == built, "no engine beside the program: the build's");
-        std::ofstream((top / "bin" / "swaggifier.exe").string()) << "x";
-        fs::permissions(top / "bin" / "swaggifier.exe", fs::perms::owner_all);
-        const std::string got = swaggifier::program::default_engine(bench, built);
-        check(got == (top / "bin" / "swaggifier.exe").string(), "the engine beside the program, with its suffix", got);
-        check(swaggifier::program::default_engine("", built) == built, "a program that cannot name itself: the build's");
-        check(swaggifier::program::default_fixtures(top.string(), "/build/data/bench") == "/build/data/bench",
+        const std::string bench = (top / "bin" / "hosohoso-bench.exe").string(), built = "/build/bin/hosohoso";
+        check(hosohoso::program::default_engine(bench, built) == built, "no engine beside the program: the build's");
+        std::ofstream((top / "bin" / "hosohoso.exe").string()) << "x";
+        fs::permissions(top / "bin" / "hosohoso.exe", fs::perms::owner_all);
+        const std::string got = hosohoso::program::default_engine(bench, built);
+        check(got == (top / "bin" / "hosohoso.exe").string(), "the engine beside the program, with its suffix", got);
+        check(hosohoso::program::default_engine("", built) == built, "a program that cannot name itself: the build's");
+        check(hosohoso::program::default_fixtures(top.string(), "/build/data/bench") == "/build/data/bench",
               "no data/bench in the install: the build's fixtures");
         fs::create_directories(top / "data" / "bench");
-        check(swaggifier::program::default_fixtures(top.string(), "/build/data/bench") == (top / "data" / "bench").string(),
+        check(hosohoso::program::default_fixtures(top.string(), "/build/data/bench") == (top / "data" / "bench").string(),
               "the install's data/bench");
         fs::remove_all(top);
     }
     {   // --community and engine flags: the engine's plan names the lossy ones
-        using swaggifier::program::community_refusal;
+        using hosohoso::program::community_refusal;
         const std::string plan = "{\"arch\":\"qwen4exp\",\"lossy\":\"--route-tail-skip\",\"spec\":8}";
         std::string got = community_refusal({"--route-tail-skip", "7"}, plan);
         check(got == "--community runs the model as it is: --route-tail-skip is a lossy flag", "a lossy flag is named as one", got);

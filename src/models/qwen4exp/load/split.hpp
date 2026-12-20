@@ -4,9 +4,9 @@
 // part of the start line; this states the bytes and takes the cut and the stages' devices.
 #pragma once
 
-#include "swaggifier/core/weights.hpp"
-#include "swaggifier/model/split_hooks.hpp"
-#include "swaggifier/models/qwen4exp/decode/layout.hpp"
+#include "hosohoso/core/weights.hpp"
+#include "hosohoso/model/split_hooks.hpp"
+#include "hosohoso/models/qwen4exp/decode/layout.hpp"
 #include "dense_i8.hpp"
 
 #include <cstdint>
@@ -15,16 +15,16 @@
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::qwen4exp::engine_local {
+namespace hosohoso::models::qwen4exp::engine_local {
 
-class LayerSplit final : public swaggifier::model::SplitHooks {
+class LayerSplit final : public hosohoso::model::SplitHooks {
 public:
     /// What the bytes are counted over, once the geometry is known.
     struct Open {
-        const swaggifier::core::PackFiles* pack = nullptr;
+        const hosohoso::core::PackFiles* pack = nullptr;
         const std::vector<std::string>* native_shards = nullptr;
         const std::set<std::string>* skip = nullptr;    ///< tensors no card loads
-        const swaggifier::core::ModelGeometry* g = nullptr;
+        const hosohoso::core::ModelGeometry* g = nullptr;
         const DenseI8* dense_i8 = nullptr;              ///< the int8 projections by layer
         int64_t k = 0, max_context = 0;
         std::function<uint64_t(size_t card)> room;      ///< per card: its free memory past its reserves
@@ -37,12 +37,12 @@ public:
     std::function<std::string(size_t card)> part;
 
 protected:
-    swaggifier::model::SplitSpec split_spec(const swaggifier::model::GpuCards& c) const override;
-    bool split_place(const swaggifier::model::SplitCut& cut, const std::vector<int>& devices, std::string& err) override;
+    hosohoso::model::SplitSpec split_spec(const hosohoso::model::GpuCards& c) const override;
+    bool split_place(const hosohoso::model::SplitCut& cut, const std::vector<int>& devices, std::string& err) override;
     std::string split_part(size_t card) const override { return part ? part(card) : std::string(); }
 
 private:
     Open in_;
 };
 
-}  // namespace swaggifier::models::qwen4exp::engine_local
+}  // namespace hosohoso::models::qwen4exp::engine_local

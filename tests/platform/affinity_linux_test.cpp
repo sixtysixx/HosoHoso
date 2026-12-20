@@ -2,7 +2,7 @@
 #define _GNU_SOURCE
 #endif
 
-#include "swaggifier/kernels/cpu/pool.hpp"
+#include "hosohoso/kernels/cpu/pool.hpp"
 
 #include <algorithm>
 #include <cerrno>
@@ -20,7 +20,7 @@
 #include <sched.h>
 #include <unistd.h>
 
-namespace cpu = swaggifier::kernels::cpu;
+namespace cpu = hosohoso::kernels::cpu;
 
 class DynamicCpuSet {
 public:

@@ -9,7 +9,7 @@ int run_grammar_llama_accept_test();
 int run_grammar_llama_schema_test();
 
 int main(int argc, char** argv) {
-    return swaggifier::test::run_suite("grammar", {
+    return hosohoso::test::run_suite("grammar", {
         {"grammar", run_grammar_test},
         {"grammar_guard", run_grammar_guard_test},
         {"grammar_schema", run_grammar_schema_test},

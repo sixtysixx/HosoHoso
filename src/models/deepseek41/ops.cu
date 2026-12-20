@@ -1,14 +1,14 @@
 // src/models/deepseek41/ops.cu - small device helpers for the DeepSeek layer loop.
 #include "models/deepseek41/ops.hpp"
 
-#include "swaggifier/models/deepseek41/kernels.hpp"
+#include "hosohoso/models/deepseek41/kernels.hpp"
 
 #include <cuda_runtime.h>
 
 #include <algorithm>
 #include <cstring>
 
-namespace swaggifier::models::deepseek41 {
+namespace hosohoso::models::deepseek41 {
 namespace {
 
 __global__ void k_add(const float* a, const float* b, float* out, int n) {
@@ -191,4 +191,4 @@ void add(const float* a, const float* b, float* out, int n, void* stream) {
     k_add<<<(n + 255) / 256, 256, 0, (cudaStream_t) stream>>>(a, b, out, n);
 }
 
-}  // namespace swaggifier::models::deepseek41
+}  // namespace hosohoso::models::deepseek41

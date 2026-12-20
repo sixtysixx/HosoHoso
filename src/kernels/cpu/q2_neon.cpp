@@ -6,14 +6,14 @@
 // The integer sums are exact; the float accumulator has four lanes here against eight and sixteen there, so a row's
 // last bits are this file's own. A token's row is computed by the same instructions in the same order whatever the
 // window width. The quantizer is the scalar rule, bit for bit.
-#include "swaggifier/kernels/cpu/neon.hpp"
+#include "hosohoso/kernels/cpu/neon.hpp"
 
-#include "swaggifier/platform/compiler.hpp"
+#include "hosohoso/platform/compiler.hpp"
 
 #include <cmath>
 #include <cstring>
 
-namespace swaggifier::kernels::cpu {
+namespace hosohoso::kernels::cpu {
 namespace {
 
 inline float h2f(const uint8_t* p) {
@@ -154,4 +154,4 @@ void router_q4_dot_neon(const uint8_t* row, const float* scales, int nb, const u
     for (int t = 0; t < nt; ++t) out[t] = vaddvq_f32(acc[t]);
 }
 
-}  // namespace swaggifier::kernels::cpu
+}  // namespace hosohoso::kernels::cpu

@@ -3,7 +3,7 @@
 // 21 rates, SIMD ISA parity (AVX2 / AVX2-VNNI / AVX-512 bit-exact with each other; scalar uses full 16-bit qi),
 // the expert against a double-precision reference, and every token position of every group size.
 #include "exl3_reference.hpp"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
 
 #include <algorithm>
 #include <climits>
@@ -15,8 +15,8 @@
 #include <string>
 #include <vector>
 
-namespace cpu = swaggifier::kernels::cpu;
-namespace k = swaggifier::kernels;
+namespace cpu = hosohoso::kernels::cpu;
+namespace k = hosohoso::kernels;
 using namespace exl3_reference;
 
 namespace {
@@ -585,7 +585,7 @@ int vnni_bit_exact_check() {
     inputs(x, 6, rng);
     std::vector<uint8_t> suh((size_t) 2 * H);
     for (int i = 0; i < H; ++i) {
-        const uint16_t bits = swaggifier::kernels::f16_from_f32(i % 2 ? 1.0f : -1.0f);
+        const uint16_t bits = hosohoso::kernels::f16_from_f32(i % 2 ? 1.0f : -1.0f);
         std::memcpy(suh.data() + 2 * i, &bits, 2);
     }
     cpu::Exl3Act acts[6];
@@ -645,8 +645,8 @@ int codebook_bound_check() {
         for (uint32_t cw = 0; cw < 65536u; ++cw) {
             uint16_t w0 = 0, w1 = 0;
             cpu::stq_decode_pair((uint16_t) cw, p, w0, w1);
-            const double f0 = std::fabs((double) swaggifier::kernels::f32_from_f16(w0) * 4096.0);
-            const double f1 = std::fabs((double) swaggifier::kernels::f32_from_f16(w1) * 4096.0);
+            const double f0 = std::fabs((double) hosohoso::kernels::f32_from_f16(w0) * 4096.0);
+            const double f1 = std::fabs((double) hosohoso::kernels::f32_from_f16(w1) * 4096.0);
             const int64_t q0 = (int64_t) std::llround(f0);
             const int64_t q1 = (int64_t) std::llround(f1);
             if (std::fabs(f0 - (double) q0) > 1e-6 || std::fabs(f1 - (double) q1) > 1e-6) {

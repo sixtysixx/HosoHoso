@@ -3,7 +3,7 @@
 // announced) are not counted.  Each destination's share is announced with done 0 before any byte, climbs to its own
 // total and no further, and ends once with done == total; the shares sum to the total.  The lines go to stderr, read
 // back from a file here.
-#include "swaggifier/core/load_progress.hpp"
+#include "hosohoso/core/load_progress.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -14,7 +14,7 @@
 #include <system_error>
 #include <vector>
 
-using swaggifier::core::LoadProgress;
+using hosohoso::core::LoadProgress;
 
 int run_load_progress_test() {
     const std::string path = (std::filesystem::current_path() / "load_progress_test.txt").string();
@@ -54,19 +54,19 @@ int run_load_progress_test() {
     for (const std::string& l : lines) {
         unsigned long long a = 0, b = 0;
         char target[32] = {};
-        if (std::sscanf(l.c_str(), "swaggifier load: share %31s %llu %llu", target, &a, &b) == 3) {
+        if (std::sscanf(l.c_str(), "hosohoso load: share %31s %llu %llu", target, &a, &b) == 3) {
             if (shares[target].empty()) {
                 share_order.push_back(target);
                 if (a != 0 || last_done > 0) { std::fprintf(stdout, "FAIL share %s announced at 0, before any byte\n", target); ++fails; }
             }
             shares[target].emplace_back(a, b);
-        } else if (std::sscanf(l.c_str(), "swaggifier load: total %llu", &a) == 1) {
+        } else if (std::sscanf(l.c_str(), "hosohoso load: total %llu", &a) == 1) {
             ++totals;
             total_first = last_done < 0 && a == 100;
-        } else if (std::sscanf(l.c_str(), "swaggifier load: weights %llu %llu", &a, &b) == 2) {
+        } else if (std::sscanf(l.c_str(), "hosohoso load: weights %llu %llu", &a, &b) == 2) {
             if (b != 100 || (long long) a < last_done || a > b) ++fails;
             last_done = (long long) a;
-        } else if (l.find("swaggifier load: warning: placed more than the announced total") == 0) {
+        } else if (l.find("hosohoso load: warning: placed more than the announced total") == 0) {
             ++warnings;
         }
     }

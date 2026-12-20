@@ -3,10 +3,10 @@
 // a batch window of two conversations bitwise equal to each alone; the prompt attention against the decode attention and
 // split anywhere bitwise equal; a picture's rows read as one span (both ways at the window layers); the fused glue; an
 // MXFP8 expert layer, decode and prompt; and microbench lines of the decode and prompt attention and the glue.
-#include "swaggifier/kernels/expert_plan.hpp"
-#include "swaggifier/kernels/iq_kernels.hpp"
-#include "swaggifier/models/gemma4/kernels.hpp"
-#include "swaggifier/prefill/moe_mxfp8.hpp"
+#include "hosohoso/kernels/expert_plan.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"
+#include "hosohoso/models/gemma4/kernels.hpp"
+#include "hosohoso/prefill/moe_mxfp8.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_fp8.h>
@@ -20,7 +20,7 @@
 #include <random>
 #include <vector>
 
-using namespace swaggifier::models::gemma4;
+using namespace hosohoso::models::gemma4;
 
 namespace {
 
@@ -748,7 +748,7 @@ void mx_round(float* x, int K, uint8_t* out) {
 
 MxLayer mx_layer(std::mt19937& rng) {
     MxLayer m;
-    m.stride = swaggifier::kernels::native_expert_stride(46, m.blob);
+    m.stride = hosohoso::kernels::native_expert_stride(46, m.blob);
     m.host.assign((size_t) MxLayer::NE * m.stride, 0);
     std::normal_distribution<float> d(0.f, 0.02f);
     const int E = MxLayer::E, F = MxLayer::F, Fk = MxLayer::Fk;
@@ -801,8 +801,8 @@ struct MxRun {
 
 // The prompt product, as the Gemma 4 prompt path runs an MXFP8 layer
 MxRun mx_prompt(const MxLayer& m, const uint8_t* dw, const std::vector<float>& x, const std::vector<int32_t>& ids, int rows) {
-    namespace mx8 = swaggifier::prefill::mxfp8;
-    namespace bk = swaggifier::kernels;
+    namespace mx8 = hosohoso::prefill::mxfp8;
+    namespace bk = hosohoso::kernels;
     const int E = MxLayer::E, Fe = MxLayer::F, Fk = MxLayer::Fk, NE = MxLayer::NE, P = rows * MxLayer::K;
     float* dx = dev(x);
     int32_t* did = dev(ids);
@@ -844,7 +844,7 @@ MxRun mx_prompt(const MxLayer& m, const uint8_t* dw, const std::vector<float>& x
 // The decode product, as the Gemma 4 decode path runs an MXFP8 layer
 std::vector<float> mx_decode(const MxLayer& m, const uint8_t* dw, const std::vector<float>& x, const std::vector<int32_t>& ids,
                              int rows) {
-    namespace bk = swaggifier::kernels;
+    namespace bk = hosohoso::kernels;
     const int E = MxLayer::E, NE = MxLayer::NE, P = rows * MxLayer::K;
     std::vector<unsigned long long> table(NE);
     for (int j = 0; j < NE; ++j) table[(size_t) j] = (unsigned long long) (dw + (size_t) j * m.stride);
@@ -877,7 +877,7 @@ void experts_mxfp8_checks(std::mt19937& rng) {
     cudaMalloc(&dw, m.host.size() + 4096);
     cudaMemcpy(dw, m.host.data(), m.host.size(), cudaMemcpyHostToDevice);
     cudaMemset(dw + m.host.size(), 0, 4096);
-    const int T = 24, Td = swaggifier::models::gemma4::kRows;   // a prompt chunk's rows, a decode window's
+    const int T = 24, Td = hosohoso::models::gemma4::kRows;   // a prompt chunk's rows, a decode window's
     std::vector<float> x = randv((size_t) T * E, rng);
     std::vector<int32_t> ids((size_t) T * K);
     for (int t = 0; t < T; ++t) {   // K distinct experts a row

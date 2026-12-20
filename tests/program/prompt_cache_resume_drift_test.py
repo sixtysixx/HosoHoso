@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare cached prompt resume against full recompute (`--serve`).
 
-    prompt_cache_resume_drift_test.py ENGINE MODEL.swaggifier [ENGINE ARGS...]
+    prompt_cache_resume_drift_test.py ENGINE MODEL.hosohoso [ENGINE ARGS...]
 
 Runs a suite of short (`<= 8` tokens, decode path on resume) and long (`> 8` tokens, prefill path on resume)
 suffixes appended to a shared prefix (> 2048 tokens by default) under greedy decoding (`temperature=0`,
@@ -124,7 +124,7 @@ def main() -> int:
     prefix = build_prefix(args.prefix_blocks)
     min_reused = max(64, args.prefix_blocks * 20)
 
-    with tempfile.TemporaryDirectory(prefix="swaggifier_resume_drift_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="hosohoso_resume_drift_") as tmp:
         tmp_p = Path(tmp)
         cold = Engine([args.engine, "--model", args.model, "--serve", "--prompt-cache", "0",
                        "--max-context", str(args.max_context), *extra], tmp_p / "cold.log")

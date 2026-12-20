@@ -12,9 +12,9 @@
 //   qsa_two_pass_parity --selftest   parity (exit 0 = identical everywhere); skipped (exit 0) where the 3xTF32 scorer
 //                                    does not run
 //   qsa_two_pass_parity --bench      per-call times and TFLOP/s of both scorers at 32K / 128K / 256K
-#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa_select.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa_two_pass.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa_select.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa_two_pass.hpp"
 
 #include <cuda_runtime.h>
 
@@ -27,8 +27,8 @@
 #include <random>
 #include <vector>
 
-namespace k = swaggifier::kernels;
-namespace tp = swaggifier::kernels::two_pass;
+namespace k = hosohoso::kernels;
+namespace tp = hosohoso::kernels::two_pass;
 
 namespace {
 void ck(cudaError_t e) {

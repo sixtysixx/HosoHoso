@@ -12,7 +12,7 @@
 #include <thread>
 #include <vector>
 
-using namespace swaggifier::vision;
+using namespace hosohoso::vision;
 
 namespace {
 

@@ -3,7 +3,7 @@
 
 #include <algorithm>
 
-namespace swaggifier::models::inkling2 {
+namespace hosohoso::models::inkling2 {
 
 bool walk(const Geometry& g, Walk& w, std::string& err) {
     if (g.block <= 0 || g.loop_start != g.block || g.loop_end - g.loop_start != 2 * g.block ||
@@ -99,4 +99,4 @@ int split_handoffs(const Geometry& g, int cut) {
     return (int) split_walk(g, w, card_of).size() - 1;
 }
 
-}  // namespace swaggifier::models::inkling2
+}  // namespace hosohoso::models::inkling2

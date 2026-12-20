@@ -13,7 +13,7 @@
 
 #include <cstdint>
 
-namespace swaggifier::models::glm5next {
+namespace hosohoso::models::glm5next {
 namespace {
 
 constexpr int kThreads = 256;
@@ -165,4 +165,4 @@ void idx_select(const float* scores, int32_t* ids, int32_t* out_n, int n_tokens,
     idx_select_kernel<<<n_tokens, kThreads, 0, stream>>>(scores, n_pool, K, ids, out_n);
 }
 
-}  // namespace swaggifier::models::glm5next
+}  // namespace hosohoso::models::glm5next

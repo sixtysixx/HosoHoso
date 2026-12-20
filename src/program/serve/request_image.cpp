@@ -1,8 +1,8 @@
 // src/program/serve/request_image.cpp - what every model checks once the prompt's images are placed.
-#include "swaggifier/protocol.hpp"
+#include "hosohoso/protocol.hpp"
 #include "request.hpp"
 
-namespace swaggifier::program::serve {
+namespace hosohoso::program::serve {
 
 Flow Request::begin_quality_gate(const std::string& base, const std::string& out, int most_rows) {
     ppl = nullptr;
@@ -35,14 +35,14 @@ Flow Request::prepare_prompt() {
     if (from_text && req_clip) {
         const int64_t room = ctx - 8 - n;
         if (room < 1) {
-            swaggifier::protocol::emit_text(swaggifier::protocol::context_no_room_line((long long) n, (long long) ctx));
+            hosohoso::protocol::emit_text(hosohoso::protocol::context_no_room_line((long long) n, (long long) ctx));
             runtime_.admit_slot = -1;
             return Flow::next;
         }
         want = std::min<long long>(want, (long long) room);
     }
     if (ctx < 8 || n > ctx - 8 || want > ctx - 8 - n) {
-        swaggifier::protocol::emit_text(swaggifier::protocol::context_overflow_line((long long) n, want, (long long) ctx,
+        hosohoso::protocol::emit_text(hosohoso::protocol::context_overflow_line((long long) n, want, (long long) ctx,
                                                                             runtime_.admit_slot));
         runtime_.admit_slot = -1;
         return Flow::next;
@@ -54,4 +54,4 @@ Flow Request::prepare_prompt() {
     return admit_room();
 }
 
-}  // namespace swaggifier::program::serve
+}  // namespace hosohoso::program::serve

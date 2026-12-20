@@ -1,12 +1,12 @@
 #pragma once
 
 #include "common.hpp"
-#include "swaggifier/models/qwen4exp/decode/verify.hpp"
+#include "hosohoso/models/qwen4exp/decode/verify.hpp"
 #include <atomic>
 #include <cstdio>
 #include <string>
 
-namespace swaggifier::core::verify_detail {
+namespace hosohoso::core::verify_detail {
 constexpr int kLiveMax = 16;
 extern std::atomic<Verifier*> g_live[kLiveMax];
 extern std::atomic<const Verifier*> g_diag_verifier;

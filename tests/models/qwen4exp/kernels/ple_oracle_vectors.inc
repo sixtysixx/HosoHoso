@@ -4,7 +4,7 @@ source graph) // table the ORIGINAL GGUF's bytes, read at the offset the
 validated gguf_reader reports, // dequantized with numpy // offsets the dense
 section's tensor index #pragma once #include
 <cstdint>
-  namespace swaggifier::kernels::ple_oracle { struct HashCase { const char* name;
+  namespace hosohoso::kernels::ple_oracle { struct HashCase { const char* name;
   int n_tokens; const int32_t* tokens; const int32_t* prev; const uint32_t*
   rows; }; // window direction inline const int32_t case0_tokens[4] = {11, 22,
   33, 44}; inline const int32_t case0_prev[8] = {-1, -1, 11, -1, 22, 11, 33,
@@ -98,5 +98,5 @@ section's tensor index #pragma once #include
   kKeyScalesOffset = 1024277376ull; inline constexpr uint64_t kKeyScalesBytes =
   819200ull; inline constexpr uint64_t kValueOffset = 1025219456ull; inline
   constexpr uint64_t kValueBytes = 26214400ull; } // namespace
-  swaggifier::kernels::ple_oracle
+  hosohoso::kernels::ple_oracle
 </cstdint>

@@ -1,17 +1,17 @@
 // src/models/nemochonk/adapter.cpp - NemoChonk ModelAdapter implementation
 #include "models/nemochonk/adapter.hpp"
 
-#include "swaggifier/model/adapter.hpp"
-#include "swaggifier/model/flags.hpp"
-#include "swaggifier/program/grammar/tool_form.hpp"
-#include "swaggifier/program/options.hpp"
-#include "swaggifier/program/tekken_forms.hpp"
+#include "hosohoso/model/adapter.hpp"
+#include "hosohoso/model/flags.hpp"
+#include "hosohoso/program/grammar/tool_form.hpp"
+#include "hosohoso/program/options.hpp"
+#include "hosohoso/program/tekken_forms.hpp"
 #include "models/nemochonk/meta.hpp"
 #include "models/nemochonk/model.hpp"
 
 #include <memory>
 
-namespace swaggifier::models::nemochonk {
+namespace hosohoso::models::nemochonk {
 namespace {
 
 class Adapter final : public model::ModelAdapter {
@@ -88,4 +88,4 @@ std::unique_ptr<model::ModelAdapter> make_adapter() {
     return std::make_unique<Adapter>();
 }
 
-}  // namespace swaggifier::models::nemochonk
+}  // namespace hosohoso::models::nemochonk

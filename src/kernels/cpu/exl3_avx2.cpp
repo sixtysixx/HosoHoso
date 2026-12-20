@@ -11,14 +11,14 @@
 // output g + 8.  One token skips the vpmaddwd against ones and the pack: the vpmaddubsw pairs meet the
 // activation with each value doubled.  The - 510 of the weight comes off the block's sums once, as 510 times
 // its activation sum.
-#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/kernels/cpu/exl3_cpu.hpp"
+#include "hosohoso/log.hpp"
 
 #include <cmath>
 #include <cstdlib>
 #include <immintrin.h>
 
-namespace swaggifier::kernels::cpu::exl3_detail {
+namespace hosohoso::kernels::cpu::exl3_detail {
 namespace {
 #include "exl3_avx2_tables.hpp"
 
@@ -282,4 +282,4 @@ void rows_avx2(int k2, const uint8_t* w, int n_in, const Exl3Act* const* a, int 
     else rows_sh<1>(k2, w, n_in, a, nt, out, r0, r1);
 }
 
-}  // namespace swaggifier::kernels::cpu::exl3_detail
+}  // namespace hosohoso::kernels::cpu::exl3_detail

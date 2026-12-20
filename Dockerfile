@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
 #
-# Container image for Swaggifier: the engine, the Python server and its venv on an
+# Container image for HosoHoso: the engine, the Python server and its venv on an
 # NVIDIA CUDA 13 runtime.
 #
 # Build from the repository root:
-#   docker build -t swaggifier .
+#   docker build -t hosohoso .
 #
 # The host needs an NVIDIA Blackwell GPU (compute capability 12.0) and a driver
 # of the R580 branch or newer. The GPU reaches the container through the NVIDIA
@@ -15,35 +15,35 @@
 # installed: bin/, serve/, tools/, data/ and .venv/ under one top directory. A
 # binary finds its install root as the directory above itself, and reads the
 # expert profiles from <install root>/data/profiles, execs the python of
-# <install root>/.venv for `swaggifier serve` and looks for the swaggifier-vision
+# <install root>/.venv for `hosohoso serve` and looks for the hosohoso-vision
 # sidecar beside itself. The top directory is the same fixed path in both stages
 # because the venv's own scripts name it absolutely.
 #
 # Mounts:
-#   /data    swaggifier_config.json (v2; tools/migrations/config_v1_to_v2.py converts
+#   /data    hosohoso_config.json (v2; tools/migrations/config_v1_to_v2.py converts
 #            an older file) and, since HOME is pinned there, the server's folder
-#            per model under ~/.cache/swaggifier: its engine log and, when the
+#            per model under ~/.cache/hosohoso: its engine log and, when the
 #            conversation disk tier is on, that tier
-#   /models  the .swaggifier model files
+#   /models  the .hosohoso model files
 
 ARG CUDA_TAG=13.4.3
 
 # ------------------------------------------------------------------ build stage
 FROM nvidia/cuda:${CUDA_TAG}-devel-ubuntu24.04 AS builder
 
-# Models built into the image (cmake -DSWAGGIFIER_MODELS): "all" builds every model; a semicolon list of
-# architecture ids from SWAGGIFIER_BUILTIN_MODELS (see cmake/models.cmake) builds only those, for hosts that serve a subset.
-ARG SWAGGIFIER_MODELS=all
+# Models built into the image (cmake -DHOSOHOSO_MODELS): "all" builds every model; a semicolon list of
+# architecture ids from HOSOHOSO_BUILTIN_MODELS (see cmake/models.cmake) builds only those, for hosts that serve a subset.
+ARG HOSOHOSO_MODELS=all
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates cmake git python3 python3-venv \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /opt/swaggifier
-COPY . /opt/swaggifier/
+WORKDIR /opt/hosohoso
+COPY . /opt/hosohoso/
 
-RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSWAGGIFIER_MODELS="${SWAGGIFIER_MODELS}" \
+RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DHOSOHOSO_MODELS="${HOSOHOSO_MODELS}" \
     && cmake --build build -j"$(nproc)" \
     && python3 -m venv .venv \
     && .venv/bin/pip install --no-cache-dir -r requirements.txt
@@ -59,24 +59,24 @@ RUN apt-get update \
         ca-certificates libavcodec60 libavformat60 libavutil58 libswscale7 python3 \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /opt/swaggifier
+WORKDIR /opt/hosohoso
 
 # The runtime tree: the binaries, the server and the tools it imports, the data/
 # the engine reads, the venv, and the licences.
-COPY --from=builder /opt/swaggifier/.venv            /opt/swaggifier/.venv
-COPY --from=builder /opt/swaggifier/bin              /opt/swaggifier/bin
-COPY --from=builder /opt/swaggifier/serve            /opt/swaggifier/serve
-COPY --from=builder /opt/swaggifier/tools            /opt/swaggifier/tools
-COPY --from=builder /opt/swaggifier/data             /opt/swaggifier/data
-COPY --from=builder /opt/swaggifier/requirements.txt \
-                  /opt/swaggifier/requirements.txt
-COPY --from=builder /opt/swaggifier/LICENSE \
-                  /opt/swaggifier/THIRD_PARTY_LICENSES \
-                  /opt/swaggifier/
+COPY --from=builder /opt/hosohoso/.venv            /opt/hosohoso/.venv
+COPY --from=builder /opt/hosohoso/bin              /opt/hosohoso/bin
+COPY --from=builder /opt/hosohoso/serve            /opt/hosohoso/serve
+COPY --from=builder /opt/hosohoso/tools            /opt/hosohoso/tools
+COPY --from=builder /opt/hosohoso/data             /opt/hosohoso/data
+COPY --from=builder /opt/hosohoso/requirements.txt \
+                  /opt/hosohoso/requirements.txt
+COPY --from=builder /opt/hosohoso/LICENSE \
+                  /opt/hosohoso/THIRD_PARTY_LICENSES \
+                  /opt/hosohoso/
 
 ENV HOME=/data \
     PYTHONUNBUFFERED=1 \
-    PATH=/opt/swaggifier/bin:$PATH
+    PATH=/opt/hosohoso/bin:$PATH
 
 # Serve the config from the /data mount, bound to 0.0.0.0 so a mapped port
 # reaches the server (loopback is the built-in default). Arguments given after
@@ -84,4 +84,4 @@ ENV HOME=/data \
 # server.port (8080) and the host mapping has to match it.
 EXPOSE 8080
 
-ENTRYPOINT ["swaggifier", "serve", "--config", "/data/swaggifier_config.json", "--host", "0.0.0.0"]
+ENTRYPOINT ["hosohoso", "serve", "--config", "/data/hosohoso_config.json", "--host", "0.0.0.0"]

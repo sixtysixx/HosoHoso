@@ -1,4 +1,4 @@
-"""HTTP sampler for a Swaggifier OpenAI-compatible server.
+"""HTTP sampler for a HosoHoso OpenAI-compatible server.
 
 One locked sampler for every baseline and compressed evaluation run: the
 server applies the model's chat template, this module only fixes the request.

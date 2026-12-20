@@ -1,16 +1,16 @@
-// src/models/qwen4exp/plan/device_main.cpp - `swaggifier-device`: report the GPU, the plan, and exercise the arena.
+// src/models/qwen4exp/plan/device_main.cpp - `hosohoso-device`: report the GPU, the plan, and exercise the arena.
 //
 // This prints the memory plan against the actual cudaMemGetInfo, on its own so it can run
 // without the model.  It is also the run-time half of the architecture policy: CMake refuses to COMPILE for another
 // architecture, and this refuses to RUN on one.
-#include "swaggifier/core/gpu_mem_info.hpp"
-#include "swaggifier/core/device.hpp"
-#include "swaggifier/models/qwen4exp/plan/plan.hpp"
+#include "hosohoso/core/gpu_mem_info.hpp"
+#include "hosohoso/core/device.hpp"
+#include "hosohoso/models/qwen4exp/plan/plan.hpp"
 
 #include <cstdio>
 #include <cstring>
 #include <string>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
 static std::string human(uint64_t b) {
     char buf[64];
@@ -28,22 +28,22 @@ int main(int argc, char** argv) {
         else if (std::strcmp(argv[i], "--list-devices") == 0) list_devices = true;
         else if (std::strcmp(argv[i], "--link-rates") == 0) link_rates = true;
         else if (std::strcmp(argv[i], "--help") == 0 || std::strcmp(argv[i], "-h") == 0) {
-            std::printf("usage: swaggifier-device [--selftest] [--list-devices] [--link-rates]\n"
+            std::printf("usage: hosohoso-device [--selftest] [--list-devices] [--link-rates]\n"
                         "  --list-devices  every GPU the runtime enumerates, numbered as\n"
                         "                  CUDA_VISIBLE_DEVICES numbers them, and whether this binary can run it\n"
                         "  --link-rates    per GPU, one line \"pcie_h2d BUS_ID GB_PER_S\": pinned host-to-device copy speed\n");
             return 0;
         } else {
-            swaggifier::log::error("swaggifier", "unknown argument: %s", argv[i]);
+            hosohoso::log::error("hosohoso", "unknown argument: %s", argv[i]);
             return 2;
         }
     }
 
     if (link_rates) {
-        for (int ordinal = 0; ordinal < swaggifier::core::device_count(); ++ordinal) {
+        for (int ordinal = 0; ordinal < hosohoso::core::device_count(); ++ordinal) {
             std::string bus;
-            const double gbps = swaggifier::core::device_h2d_gbps(ordinal);
-            if (swaggifier::core::device_pci_bus_id(ordinal, bus) && gbps > 0) std::printf("pcie_h2d %s %.1f\n", bus.c_str(), gbps);
+            const double gbps = hosohoso::core::device_h2d_gbps(ordinal);
+            if (hosohoso::core::device_pci_bus_id(ordinal, bus) && gbps > 0) std::printf("pcie_h2d %s %.1f\n", bus.c_str(), gbps);
         }
         return 0;
     }
@@ -52,11 +52,11 @@ int main(int argc, char** argv) {
     //   device N: <name>
     //     compute capability 12.0, 31.4 GiB
     if (list_devices) {
-        const int count = swaggifier::core::device_count();
+        const int count = hosohoso::core::device_count();
         if (count == 0) std::printf("(no GPU device)\n");
         for (int ordinal = 0; ordinal < count; ++ordinal) {
             std::string name, detail;
-            if (!swaggifier::core::device_summary(ordinal, name, detail)) {
+            if (!hosohoso::core::device_summary(ordinal, name, detail)) {
                 std::printf("device %d: (the runtime cannot describe it)\n", ordinal);
                 continue;
             }
@@ -66,7 +66,7 @@ int main(int argc, char** argv) {
     }
 
     try {
-        const swaggifier::core::DeviceInfo d = swaggifier::core::device_info(0);
+        const hosohoso::core::DeviceInfo d = hosohoso::core::device_info(0);
         std::printf("device %d: %s\n", d.ordinal, d.name.c_str());
         std::printf("  compute capability  %d.%d   (sm_%d%d)\n", d.cc_major, d.cc_minor, d.cc_major, d.cc_minor);
         std::printf("  multiprocessors     %d\n", d.multi_processor_count);
@@ -75,8 +75,8 @@ int main(int argc, char** argv) {
 
         // The planner's view against the card's.  A plan that does not fit in what is actually FREE is the
         // failure this print exists to make visible at startup rather than at token 4000.
-        const auto plan = swaggifier::plan::make_plan(20480, swaggifier::plan::Geometry{}, swaggifier::plan::Costs{});
-        std::printf("\n%s", swaggifier::plan::to_string(plan).c_str());
+        const auto plan = hosohoso::plan::make_plan(20480, hosohoso::plan::Geometry{}, hosohoso::plan::Costs{});
+        std::printf("\n%s", hosohoso::plan::to_string(plan).c_str());
         std::printf("  card free           %s\n", human(d.free_bytes).c_str());
         std::printf("  plan + KV vs free   %s\n",
                     plan.vram_budget <= d.free_bytes ? "FITS" : "*** DOES NOT FIT ***");
@@ -86,11 +86,11 @@ int main(int argc, char** argv) {
             // path leaves NaNs rather than zeros.  A GPU test that only asks the driver for its name does not
             // test the runtime this file exists to provide.
             const uint64_t bytes = 64ull << 20;      // 64 MiB, small enough to be safe on any card
-            swaggifier::core::DeviceArena arena(bytes, 0, /*poison=*/true);
+            hosohoso::core::DeviceArena arena(bytes, 0, /*poison=*/true);
             void* a = arena.alloc(1 << 20, 256);
             void* b = arena.alloc(1 << 20, 4096);
             if (((uintptr_t) a % 256) || ((uintptr_t) b % 4096)) {
-                swaggifier::log::error("swaggifier", "selftest: alignment not honoured");
+                hosohoso::log::error("hosohoso", "selftest: alignment not honoured");
                 return 1;
             }
             std::printf("\nselftest: arena %s, used %s after two 1 MiB allocations\n", human(arena.capacity()).c_str(),
@@ -98,16 +98,16 @@ int main(int argc, char** argv) {
             // and the arena must REFUSE rather than wrap
             try {
                 arena.alloc(bytes * 2);
-                swaggifier::log::error("swaggifier", "selftest: over-allocation did NOT throw");
+                hosohoso::log::error("hosohoso", "selftest: over-allocation did NOT throw");
                 return 1;
-            } catch (const swaggifier::core::CudaError&) {
+            } catch (const hosohoso::core::CudaError&) {
                 std::printf("selftest: over-allocation refused as required\n");
             }
-            std::printf("swaggifier-device selftest OK\n");
+            std::printf("hosohoso-device selftest OK\n");
         }
         return 0;
     } catch (const std::exception& e) {
-        swaggifier::log::error("swaggifier-device", "%s", e.what());
+        hosohoso::log::error("hosohoso-device", "%s", e.what());
         return 1;
     }
 }

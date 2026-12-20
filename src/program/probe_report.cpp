@@ -1,5 +1,5 @@
 // src/program/probe_report.cpp - see probe_report.hpp.
-#include "swaggifier/program/probe_report.hpp"
+#include "hosohoso/program/probe_report.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -9,7 +9,7 @@
 #include <map>
 #include <sstream>
 
-namespace swaggifier::program {
+namespace hosohoso::program {
 
 const char* const kProbeDisclaimer = "Measured on this machine. Hand-tuned settings can still beat these.";
 
@@ -151,4 +151,4 @@ std::string format_config(const std::vector<std::string>& args, const std::strin
     return out;
 }
 
-}  // namespace swaggifier::program
+}  // namespace hosohoso::program

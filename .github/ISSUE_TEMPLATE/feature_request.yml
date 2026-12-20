@@ -1,12 +1,12 @@
 name: Feature Request
-description: Suggest an Ada optimization, upstream port, or new capability for Swaggifier
+description: Suggest an Ada optimization, upstream port, or new capability for HosoHoso
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Have an idea or an upstream feature you'd like ported to Swaggifier? Share the details below.
+        Have an idea or an upstream feature you'd like ported to HosoHoso? Share the details below.
 
   - type: textarea
     id: summary

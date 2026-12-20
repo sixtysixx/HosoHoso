@@ -451,7 +451,7 @@ class StandalonePackTest(unittest.TestCase):
 
     def test_pack_from_the_checkpoint_alone(self):
         with tempfile.TemporaryDirectory() as tmp:
-            d, out = Path(tmp) / "ck", Path(tmp) / "pack.swaggifier"
+            d, out = Path(tmp) / "ck", Path(tmp) / "pack.hosohoso"
             d.mkdir()
             spec, _ = build(d)
             tokenizer_files(d, spec.vocab)
@@ -530,7 +530,7 @@ class ExpertsMxfp8Test(unittest.TestCase):
             d.mkdir()
             spec, vals = build(d, "mx8", experts="bf16")
             tokenizer_files(d, spec.vocab)
-            base, out = Path(tmp) / "base.swaggifier", Path(tmp) / "mx8.swaggifier"
+            base, out = Path(tmp) / "base.hosohoso", Path(tmp) / "mx8.hosohoso"
             self.convert("--checkpoint", d, "--out", base)
             self.convert("--splice", base, "--experts-mxfp8", "0,2-3", "--checkpoint", d, "--out", out)
             b, m = ModelFile(str(base)), ModelFile(str(out))
@@ -569,10 +569,10 @@ class ExpertsMxfp8Test(unittest.TestCase):
             self.assertEqual(rec["format"], "nvfp4 + mxfp8")
             self.assertIn("layers 0, 2, 3", rec["repack"])
             self.assertIn("other_layers", rec)
-            err = self.convert("--splice", base, "--experts-mxfp8", "4", "--checkpoint", d, "--out", Path(tmp) / "x.swaggifier", ok=False)
+            err = self.convert("--splice", base, "--experts-mxfp8", "4", "--checkpoint", d, "--out", Path(tmp) / "x.hosohoso", ok=False)
             self.assertIn("do not exist", err)
             err = self.convert("--splice", base, "--experts-mxfp8", "0", "--ple-q", "q8_0", "--checkpoint", d,
-                               "--out", Path(tmp) / "y.swaggifier", ok=False)
+                               "--out", Path(tmp) / "y.hosohoso", ok=False)
             self.assertIn("--splice with --experts-mxfp8 takes --checkpoint and --out", err)
 
     @needs_regex
@@ -584,7 +584,7 @@ class ExpertsMxfp8Test(unittest.TestCase):
             d.mkdir()
             spec, _ = build(d, "mx8", experts="bf16")
             tokenizer_files(d, spec.vocab)
-            base, spl, whole = (Path(tmp) / f"{n}.swaggifier" for n in ("base", "spl", "whole"))
+            base, spl, whole = (Path(tmp) / f"{n}.hosohoso" for n in ("base", "spl", "whole"))
             self.convert("--checkpoint", d, "--dense-q8-0", "--out", base)
             self.convert("--splice", base, "--experts-mxfp8", "0-3", "--checkpoint", d, "--out", spl)
             self.convert("--checkpoint", d, "--experts-mxfp8", "0-3", "--dense-q8-0", "--head-i8", "--out", whole)
@@ -598,7 +598,7 @@ class ExpertsMxfp8Test(unittest.TestCase):
             self.assertEqual(meta["head_i8"]["section"], "head_i8")
             self.assertEqual({t["type"] for n, t in meta["tensors"].items() if n.startswith("blk.0.ffn_") and "shexp" in n and "inp" not in n},
                              {"Q8_0"})
-            err = self.convert("--checkpoint", d, "--experts-mxfp8", "0-2", "--out", Path(tmp) / "x.swaggifier", ok=False)
+            err = self.convert("--checkpoint", d, "--experts-mxfp8", "0-2", "--out", Path(tmp) / "x.hosohoso", ok=False)
             self.assertIn("names every layer", err)
 
     @needs_regex
@@ -608,9 +608,9 @@ class ExpertsMxfp8Test(unittest.TestCase):
             d.mkdir()
             spec, _ = build(d, "mx8")
             tokenizer_files(d, spec.vocab)
-            base = Path(tmp) / "base.swaggifier"
+            base = Path(tmp) / "base.hosohoso"
             self.convert("--checkpoint", d, "--out", base)
-            err = self.convert("--splice", base, "--experts-mxfp8", "0", "--checkpoint", d, "--out", Path(tmp) / "x.swaggifier", ok=False)
+            err = self.convert("--splice", base, "--experts-mxfp8", "0", "--checkpoint", d, "--out", Path(tmp) / "x.hosohoso", ok=False)
             self.assertIn("not BF16", err)
 
 
@@ -676,7 +676,7 @@ class DenseInt8Test(unittest.TestCase):
             d.mkdir()
             spec, _ = build(d, "i8")
             tokenizer_files(d, spec.vocab)
-            one, two = Path(tmp) / "one.swaggifier", Path(tmp) / "two.swaggifier"
+            one, two = Path(tmp) / "one.hosohoso", Path(tmp) / "two.hosohoso"
             self.convert(tmp, "--checkpoint", d, "--out", one, "--dense-i8", "both")
             self.check(one, d)
             self.assertEqual(json.loads(ModelFile(str(one)).read("meta"))["dense_i8"]["block"], "row")
@@ -696,7 +696,7 @@ class DenseInt8Test(unittest.TestCase):
             d.mkdir()
             spec, _ = build(d, "i8")
             tokenizer_files(d, spec.vocab)
-            one = Path(tmp) / "one.swaggifier"
+            one = Path(tmp) / "one.hosohoso"
             self.convert(tmp, "--checkpoint", d, "--out", one, "--dense-i8", "both", "--dense-i8-scale", "fp16")
             self.assertEqual(json.loads(ModelFile(str(one)).read("meta"))["dense_i8"]["scale"], "fp16")
             self.check(one, d)
@@ -708,7 +708,7 @@ class DenseInt8Test(unittest.TestCase):
             d.mkdir()
             spec, _ = build(d, "i8")
             tokenizer_files(d, spec.vocab)
-            out = {m: Path(tmp) / f"{m}.swaggifier" for m in ("both", "only")}
+            out = {m: Path(tmp) / f"{m}.hosohoso" for m in ("both", "only")}
             for m, path in out.items():
                 self.convert(tmp, "--checkpoint", d, "--out", path, "--dense-i8", m)
             both, only = (ModelFile(str(out[m])) for m in ("both", "only"))
@@ -732,7 +732,7 @@ class DenseInt8Test(unittest.TestCase):
             d.mkdir()
             spec, _ = build(d, "i8")
             tokenizer_files(d, spec.vocab)
-            plain, only, spliced = (Path(tmp) / f"{m}.swaggifier" for m in ("plain", "only", "spliced"))
+            plain, only, spliced = (Path(tmp) / f"{m}.hosohoso" for m in ("plain", "only", "spliced"))
             self.convert(tmp, "--checkpoint", d, "--out", plain)
             self.convert(tmp, "--checkpoint", d, "--out", only, "--dense-i8", "only")
             self.convert(tmp, "--dense-i8", "only", "--splice", plain, "--checkpoint", d, "--out", spliced)
@@ -754,7 +754,7 @@ class DenseInt8Test(unittest.TestCase):
             self.assertEqual({k: v for k, v in ms.items() if k not in ("tensors", "dense_i8")},
                              {k: v for k, v in mp.items() if k != "tensors"})
             run = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "convert.py"), "--dense-i8", "only",
-                                  "--splice", spliced, "--checkpoint", d, "--out", Path(tmp) / "again.swaggifier"],
+                                  "--splice", spliced, "--checkpoint", d, "--out", Path(tmp) / "again.hosohoso"],
                                  capture_output=True, text=True)
             self.assertNotEqual(run.returncode, 0)
             self.assertIn("int8 dense copy already", run.stderr)
@@ -766,7 +766,7 @@ class DenseInt8Test(unittest.TestCase):
             d.mkdir()
             spec, _ = build(d, "i8")
             tokenizer_files(d, spec.vocab)
-            fresh, stale, spliced = (Path(tmp) / f"{m}.swaggifier" for m in ("fresh", "stale", "spliced"))
+            fresh, stale, spliced = (Path(tmp) / f"{m}.hosohoso" for m in ("fresh", "stale", "spliced"))
             self.convert(tmp, "--checkpoint", d, "--out", fresh, "--ple-q", "iq4_nl")
             # BASE: the same pack with other bytes in its table
             shutil.copyfile(fresh, stale)
@@ -784,14 +784,14 @@ class DenseInt8Test(unittest.TestCase):
             self.assertTrue(s.verify("gguf") and s.verify("meta"))
             # another row format: the table's record changes, every other tensor keeps its bytes
             for q in ("q8_0",):
-                built, other = Path(tmp) / f"{q}.swaggifier", Path(tmp) / f"{q}-spliced.swaggifier"
+                built, other = Path(tmp) / f"{q}.hosohoso", Path(tmp) / f"{q}-spliced.hosohoso"
                 self.convert(tmp, "--checkpoint", d, "--out", built, "--ple-q", q)
                 self.convert(tmp, "--splice", fresh, "--ple-q", q, "--checkpoint", d, "--out", other)
                 b_, o_ = ModelFile(str(built)), ModelFile(str(other))
                 for name in b_.names():
                     self.assertEqual(o_.read(name), b_.read(name), (q, name))
             # a --gguf-built pack has no conversion record for per_layer_token_embd.weight: --splice --ple-q appends one
-            gguf_like, gguf_spliced = Path(tmp) / "gguf-like.swaggifier", Path(tmp) / "gguf-spliced.swaggifier"
+            gguf_like, gguf_spliced = Path(tmp) / "gguf-like.hosohoso", Path(tmp) / "gguf-spliced.hosohoso"
             shutil.copyfile(stale, gguf_like)
             gmeta = json.loads(ModelFile(str(gguf_like)).read("meta"))
             gmeta["conversions"]["tensors"] = [c for c in gmeta["conversions"]["tensors"]
@@ -878,7 +878,7 @@ class SpliceDraftLayerTest(unittest.TestCase):
 
     def recipe(self, d: Path) -> dict:
         """The published recipe's packs from `d`, by step."""
-        out = {k: d.parent / f"{k}.swaggifier" for k in ("base", "i8", "head", "one")}
+        out = {k: d.parent / f"{k}.hosohoso" for k in ("base", "i8", "head", "one")}
         self.convert("--checkpoint", d, "--out", out["base"])
         self.convert("--checkpoint", d, "--dense-i8", "only", "--splice", out["base"], "--out", out["i8"])
         self.convert("--checkpoint", d, "--splice", out["i8"], "--head-i8", "--hc-fp8", "--out", out["head"])
@@ -891,7 +891,7 @@ class SpliceDraftLayerTest(unittest.TestCase):
         changed = {n for n in a.names() if a.sections[n] != b.sections[n]}
         self.assertEqual(changed, {"mtp/dense", "mtp/experts", "hc_fp8", "meta"})
         self.assertNotIn("input_mix_weight", a.read("mtp/dense.index").decode())       # the matrices are hc_fp8's alone
-        spliced = self.tmp / "spliced.swaggifier"
+        spliced = self.tmp / "spliced.hosohoso"
         self.convert("--splice", old["one"], "--mtp", "--checkpoint", self.tmp / "b" / "ck", "--out", spliced)
         self.assertEqual(spliced.read_bytes(), new["one"].read_bytes())
         # the other tensors of hc_fp8 are the old pack's bytes
@@ -899,7 +899,7 @@ class SpliceDraftLayerTest(unittest.TestCase):
         self.assertGreater(draft_at, 0)
         self.assertEqual(ModelFile(str(spliced)).read("hc_fp8")[:draft_at], a.read("hc_fp8")[:draft_at])
         # the pack's own checkpoint gives the pack back
-        same = self.tmp / "same.swaggifier"
+        same = self.tmp / "same.hosohoso"
         self.convert("--splice", old["one"], "--mtp", "--checkpoint", self.tmp / "a" / "ck", "--out", same)
         self.assertEqual(same.read_bytes(), old["one"].read_bytes())
         # the shard with the draft layer is all --mtp reads beside config.json
@@ -907,13 +907,13 @@ class SpliceDraftLayerTest(unittest.TestCase):
         part.mkdir(parents=True)
         for f in ("config.json", "model-00002-of-00002.safetensors"):
             shutil.copyfile(self.tmp / "b" / "ck" / f, part / f)
-        alone = self.tmp / "alone.swaggifier"
+        alone = self.tmp / "alone.hosohoso"
         self.convert("--splice", old["one"], "--mtp", "--checkpoint", part, "--out", alone)
         self.assertEqual(alone.read_bytes(), new["one"].read_bytes())
 
     def test_refusals(self):
         old = self.recipe(self.checkpoint("a", 1))
-        out = self.tmp / "out.swaggifier"
+        out = self.tmp / "out.hosohoso"
         for step in ("base", "i8", "head"):          # the draft layer's matrices or rows are still in other sections
             err = self.convert("--splice", old[step], "--mtp", "--checkpoint", self.tmp / "a" / "ck", "--out", out, ok=False)
             self.assertIn("--one-copy pack", err, step)
@@ -962,7 +962,7 @@ class NoPleTest(unittest.TestCase):
 
     def test_pack_without_ple(self):
         with tempfile.TemporaryDirectory() as tmp:
-            d, out = Path(tmp) / "ck", Path(tmp) / "pack.swaggifier"
+            d, out = Path(tmp) / "ck", Path(tmp) / "pack.hosohoso"
             d.mkdir()
             spec, _ = build(d, "nople")
             tokenizer_files(d, spec.vocab)
@@ -980,7 +980,7 @@ class NoPleTest(unittest.TestCase):
 class SeveralPleLayersPackTest(unittest.TestCase):
     def test_pack_has_a_table_per_layer(self):
         with tempfile.TemporaryDirectory() as tmp:
-            d, out = Path(tmp) / "ck", Path(tmp) / "pack.swaggifier"
+            d, out = Path(tmp) / "ck", Path(tmp) / "pack.hosohoso"
             d.mkdir()
             spec, _ = build(d, "deep")
             tokenizer_files(d, spec.vocab)
@@ -1000,7 +1000,7 @@ class DensePackTest(unittest.TestCase):
     @needs_regex
     def test_pack_from_the_checkpoint_alone(self):
         with tempfile.TemporaryDirectory() as tmp:
-            d, out = Path(tmp) / "ck", Path(tmp) / "pack.swaggifier"
+            d, out = Path(tmp) / "ck", Path(tmp) / "pack.hosohoso"
             d.mkdir()
             spec, _ = build(d, "dense")
             tokenizer_files(d, spec.vocab)

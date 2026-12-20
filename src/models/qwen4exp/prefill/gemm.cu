@@ -1,13 +1,13 @@
 #include <vector>
-// src/models/qwen4exp/prefill/gemm.cu - see include/swaggifier/models/qwen4exp/prefill/gemm.hpp.
-#include "swaggifier/models/qwen4exp/prefill/gemm.hpp"
-#include "swaggifier/core/gpu_mem_info.hpp"
-#include "swaggifier/kernels/dequant_bf16.hpp"
-#include "swaggifier/prefill/i8_gemm.hpp"
-#include "swaggifier/prefill/q8_gemm.hpp"
-#include "swaggifier/models/qwen4exp/kernels/hc_fused.hpp"
-#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
-#include "swaggifier/models/qwen4exp/prefill/kernels.hpp"
+// src/models/qwen4exp/prefill/gemm.cu - see include/hosohoso/models/qwen4exp/prefill/gemm.hpp.
+#include "hosohoso/models/qwen4exp/prefill/gemm.hpp"
+#include "hosohoso/core/gpu_mem_info.hpp"
+#include "hosohoso/kernels/dequant_bf16.hpp"
+#include "hosohoso/prefill/i8_gemm.hpp"
+#include "hosohoso/prefill/q8_gemm.hpp"
+#include "hosohoso/models/qwen4exp/kernels/hc_fused.hpp"
+#include "hosohoso/models/qwen4exp/kernels/ngram.hpp"
+#include "hosohoso/models/qwen4exp/prefill/kernels.hpp"
 
 #include <cublasLt.h>
 #include <cublas_v2.h>
@@ -29,26 +29,26 @@
 #include <memory>
 #include <mutex>
 #include <tuple>
-#include "swaggifier/core/diag.hpp"
-#include "swaggifier/core/gpu_mem_info.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/core/diag.hpp"
+#include "hosohoso/core/gpu_mem_info.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/log.hpp"
 #include "ple_warm.hpp"
 
 
-namespace swaggifier::prefill {
+namespace hosohoso::prefill {
 namespace {
 
 void ck(cublasStatus_t s, const char* what) {
     if (s != CUBLAS_STATUS_SUCCESS) {
-        swaggifier::log::error("swaggifier", "prefill gemm: %s: cuBLAS status %d", what, (int) s);
+        hosohoso::log::error("hosohoso", "prefill gemm: %s: cuBLAS status %d", what, (int) s);
         std::exit(1);
     }
 }
 
 // A setup call whose failure the engine survives (the handle keeps its defaults), but says so.
 void note(cublasStatus_t s, const char* what) {
-    if (s != CUBLAS_STATUS_SUCCESS) swaggifier::log::warn("swaggifier", "prefill gemm: %s: cuBLAS status %d (continuing)", what, (int) s);
+    if (s != CUBLAS_STATUS_SUCCESS) hosohoso::log::warn("hosohoso", "prefill gemm: %s: cuBLAS status %d (continuing)", what, (int) s);
 }
 
 
@@ -193,7 +193,7 @@ void thin_launch(bool f16, const uint16_t* X, ThinSegs& sg, int64_t T, int64_t K
     else thin_kernel<false><<<grid, 128, TH_SMEM, s>>>(X, sg, (int) T, (int) K, beta);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "prefill gemm: thin product: %s", cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "prefill gemm: thin product: %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }
@@ -286,7 +286,7 @@ Pinned& pinned(int type, int64_t N, int64_t K, int64_t ldy, size_t ws) {
     }
     p.ok = ok;
     if (!ok)
-        swaggifier::log::warn("swaggifier", "prefill gemm: no one algorithm for a %lld x %lld product at every window width: "
+        hosohoso::log::warn("hosohoso", "prefill gemm: no one algorithm for a %lld x %lld product at every window width: "
                                     "cublasGemmEx runs every width (a chunk's bits may depend on its width)",
                            (long long) N, (long long) K);
     cudaSetDevice(cur);
@@ -315,7 +315,7 @@ void warn_width_fallback(Pinned& p, int64_t T, int64_t N, int64_t K) {
     std::lock_guard<std::mutex> lk(g_pin_mu);
     if (p.warned) return;
     p.warned = true;
-    swaggifier::log::warn("swaggifier", "prefill gemm: the pinned algorithm is not valid at a %lld-row chunk of a %lld x %lld "
+    hosohoso::log::warn("hosohoso", "prefill gemm: the pinned algorithm is not valid at a %lld-row chunk of a %lld x %lld "
                                 "product: that width takes cublasGemmEx, so its bits may differ from a pinned width's",
                      (long long) T, (long long) N, (long long) K);
 }
@@ -349,9 +349,9 @@ bool Gemm::prepare_handle(std::string& err) {
     // The PLE products run over sub-batches of a long chunk (up to the whole chunk), and cuBLAS picks a different kernel
     // for a long M than for a short one: each distinct kernel loads on its first launch (about ten milliseconds the first
     // long one).  Warm a short and the long sizes a prompt chunk reaches; the long ones when the card has the room.
-    const int64_t T16 = 256, N16 = 8192, K16 = 2048, E = swaggifier::kernels::ple_n_embd(), HD = swaggifier::kernels::ple_hc_dim();
+    const int64_t T16 = 256, N16 = 8192, K16 = 2048, E = hosohoso::kernels::ple_n_embd(), HD = hosohoso::kernels::ple_hc_dim();
     size_t free_b = 0, total_b = 0;
-    const bool have_mem = swaggifier::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess;
+    const bool have_mem = hosohoso::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess;
     if (!have_mem) (void) cudaGetLastError();
     auto warm_need = [&](int64_t t) -> size_t {
         return (size_t) t * std::max(HD, E) * 4 + (size_t) t * std::max(K16, E) * 2 +
@@ -396,10 +396,10 @@ void Gemm::warm_ple_products(int64_t rows) {
         (void) cudaGetLastError();
         return;
     }
-    const int64_t E = swaggifier::kernels::ple_n_embd(), HD = swaggifier::kernels::ple_hc_dim();
+    const int64_t E = hosohoso::kernels::ple_n_embd(), HD = hosohoso::kernels::ple_hc_dim();
     auto query_free = [](size_t& free_b) -> bool {
         size_t total_b = 0;
-        if (swaggifier::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) {
+        if (hosohoso::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) {
             (void) cudaGetLastError();
             return false;
         }
@@ -412,7 +412,7 @@ void Gemm::warm_ple_products(int64_t rows) {
                 return;
             }
             size_t free_b = 0, total_b = 0;
-            if (swaggifier::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess ||
+            if (hosohoso::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess ||
                 !detail::ple_warm_fits(free_b, plan.need_bytes)) {
                 (void) cudaGetLastError();
                 return;
@@ -540,7 +540,7 @@ void Gemm::product(int type, const uint16_t* X, const uint16_t* W, float* Y, int
         return;
     }
     const float alpha = 1.0f;
-    if (lt_ != nullptr && (device_ == 0 || swaggifier::core::diagnostics().main_card_bits)) {
+    if (lt_ != nullptr && (device_ == 0 || hosohoso::core::diagnostics().main_card_bits)) {
         // The shape's one algorithm, whatever this launch's width (#132).  A peer stage keeps its own cuBLAS choice
         // unless the diagnostic asks it to read with the main card's bits, as before.
         Pinned& p = pinned(type, N, K, ldy, ws_bytes_);
@@ -568,7 +568,7 @@ void Gemm::product(int type, const uint16_t* X, const uint16_t* W, float* Y, int
 void Gemm::i8_multi(const uint16_t* X, int x_type, int64_t T, int64_t K, const I8Out* outs, int n, prefill::i8::Epilogue epi) {
     if (T <= 0 || n <= 0) return;
     if (prefill::i8::plane_bytes(T, K) > i8_act_bytes_) {
-        swaggifier::log::error("swaggifier", "prefill i8: %lld x %lld activations past the bound plane", (long long) T, (long long) K);
+        hosohoso::log::error("hosohoso", "prefill i8: %lld x %lld activations past the bound plane", (long long) T, (long long) K);
         std::exit(1);
     }
     if (X != nullptr)
@@ -592,22 +592,22 @@ void Gemm::i8(const uint16_t* X, int x_type, const void* codes, const void* scal
 }
 
 void Gemm::bf16_w(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int64_t N, int64_t K, int64_t ldy) {
-    swaggifier::kernels::Hc8View v;
-    if (swaggifier::kernels::hc8_view(W, v) && v.owned) {
+    hosohoso::kernels::Hc8View v;
+    if (hosohoso::kernels::hc8_view(W, v) && v.owned) {
         if (v.rows != N || v.cols != K) {
-            swaggifier::log::error("swaggifier", "prefill gemm: an 8-bit copy is %d x %d, the product wants %lld x %lld", v.rows,
+            hosohoso::log::error("hosohoso", "prefill gemm: an 8-bit copy is %d x %d, the product wants %lld x %lld", v.rows,
                          v.cols, (long long) N, (long long) K);
             std::exit(1);
         }
         if (ldy <= 0) ldy = N;
         const int64_t rows = std::min<int64_t>(N, scratch_elems_ / K);
         if (rows <= 0 || scratch_ == nullptr) {
-            swaggifier::log::error("swaggifier", "prefill gemm: no scratch for an 8-bit matrix (K=%lld)", (long long) K);
+            hosohoso::log::error("hosohoso", "prefill gemm: no scratch for an 8-bit matrix (K=%lld)", (long long) K);
             std::exit(1);
         }
         for (int64_t r0 = 0; r0 < N; r0 += rows) {
             const int64_t n = std::min<int64_t>(rows, N - r0);
-            swaggifier::kernels::hc8_dequant_bf16(v, r0, n, scratch_, stream_);
+            hosohoso::kernels::hc8_dequant_bf16(v, r0, n, scratch_, stream_);
             bf16(X, scratch_, Y + r0, T, n, K, ldy);
         }
         return;
@@ -618,8 +618,8 @@ void Gemm::bf16_w(const uint16_t* X, const uint16_t* W, float* Y, int64_t T, int
 void Gemm::bf16_multi(const uint16_t* X, const BF16Seg* segs, int n, int64_t T, int64_t K) {
     bool one_launch = n >= 1 && n <= 3;
     for (int i = 0; one_launch && i < n; ++i) {
-        swaggifier::kernels::Hc8View v;
-        one_launch = !(swaggifier::kernels::hc8_view(segs[i].W, v) && v.owned) && thin_fits(X, segs[i].W, segs[i].N, K, 0.0f);
+        hosohoso::kernels::Hc8View v;
+        one_launch = !(hosohoso::kernels::hc8_view(segs[i].W, v) && v.owned) && thin_fits(X, segs[i].W, segs[i].N, K, 0.0f);
     }
     if (!one_launch) {
         for (int i = 0; i < n; ++i) bf16_w(X, segs[i].W, segs[i].Y, T, segs[i].N, K, segs[i].ldy);
@@ -634,16 +634,16 @@ void Gemm::bf16_multi(const uint16_t* X, const BF16Seg* segs, int n, int64_t T, 
     thin_launch(false, X, sg, T, K, 0.0f, (cudaStream_t) stream_);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "prefill gemm: thin products: %s", cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "prefill gemm: thin products: %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }
 
 const uint16_t* Gemm::bf16_rows(const uint16_t* W, int64_t N, int64_t K) {
-    swaggifier::kernels::Hc8View v;
-    if (!swaggifier::kernels::hc8_view(W, v) || !v.owned) return W;
+    hosohoso::kernels::Hc8View v;
+    if (!hosohoso::kernels::hc8_view(W, v) || !v.owned) return W;
     if (v.rows != N || v.cols != K || scratch_ == nullptr || N * K > scratch_elems_) return nullptr;
-    swaggifier::kernels::hc8_dequant_bf16(v, 0, N, scratch_, stream_);
+    hosohoso::kernels::hc8_dequant_bf16(v, 0, N, scratch_, stream_);
     return scratch_;
 }
 
@@ -665,21 +665,21 @@ void Gemm::native(const uint16_t* X, int ggml_type, const void* W_blocks, float*
     if (N * K > scratch_elems_) {
         // Too large for the scratch at once: in row slices.
         const int64_t rows = scratch_elems_ / K;
-        if (rows <= 0) { swaggifier::log::error("swaggifier", "prefill gemm: scratch too small for K=%lld", (long long) K); std::exit(1); }
+        if (rows <= 0) { hosohoso::log::error("hosohoso", "prefill gemm: scratch too small for K=%lld", (long long) K); std::exit(1); }
         for (int64_t r0 = 0; r0 < N; r0 += rows) {
             const int64_t n = (N - r0 < rows) ? N - r0 : rows;
-            swaggifier::kernels::dequant_f16(ggml_type, W_blocks, r0, n, K, scratch_, stream_);
+            hosohoso::kernels::dequant_f16(ggml_type, W_blocks, r0, n, K, scratch_, stream_);
             f16(X, scratch_, Y + r0, T, n, K, ldy, beta);
         }
         return;
     }
-    swaggifier::kernels::dequant_f16(ggml_type, W_blocks, 0, N, K, scratch_, stream_);
+    hosohoso::kernels::dequant_f16(ggml_type, W_blocks, 0, N, K, scratch_, stream_);
     f16(X, scratch_, Y, T, N, K, ldy, beta);
 }
 
 void Gemm::q8_act(const uint16_t* X, int64_t T, int64_t K) {
     if (prefill::q8::act_bytes(T, K) > i8_act_bytes_) {
-        swaggifier::log::error("swaggifier", "prefill q8: %lld x %lld activations past the bound plane", (long long) T, (long long) K);
+        hosohoso::log::error("hosohoso", "prefill q8: %lld x %lld activations past the bound plane", (long long) T, (long long) K);
         std::exit(1);
     }
     prefill::q8::quantize_h(X, false, T, K, K, i8_act_, stream_);
@@ -695,7 +695,7 @@ int64_t Gemm::q8_rows(int64_t N, int64_t K) const {
     int64_t n = (N / 128) * 128;
     while (n > 0 && !fits(n)) n -= 128;
     if (n <= 0) {
-        swaggifier::log::error("swaggifier", "prefill q8: no scratch for the planes of 128 rows of %lld", (long long) K);
+        hosohoso::log::error("hosohoso", "prefill q8: no scratch for the planes of 128 rows of %lld", (long long) K);
         std::exit(1);
     }
     return n;
@@ -786,12 +786,12 @@ void Gemm::native_bf16(const uint16_t* X, int ggml_type, const void* W_blocks, u
     // chunk against them, as many at a time as the FP32 buffer holds
     const int64_t rows = std::min<int64_t>(N, scratch_elems_ / K);
     if (rows <= 0 || scratch_ == nullptr || nat_ == nullptr || nat_elems_ < rows) {
-        swaggifier::log::error("swaggifier", "prefill gemm: no buffer for a native product of %lld x %lld", (long long) N, (long long) K);
+        hosohoso::log::error("hosohoso", "prefill gemm: no buffer for a native product of %lld x %lld", (long long) N, (long long) K);
         std::exit(1);
     }
     for (int64_t r0 = 0; r0 < N; r0 += rows) {
         const int64_t n = std::min<int64_t>(rows, N - r0);
-        swaggifier::kernels::dequant_f16(ggml_type, W_blocks, r0, n, K, scratch_, stream_);
+        hosohoso::kernels::dequant_f16(ggml_type, W_blocks, r0, n, K, scratch_, stream_);
         const int64_t tb = nat_elems_ / n;
         for (int64_t t0 = 0; t0 < T; t0 += tb) {
             const int64_t m = std::min<int64_t>(tb, T - t0);
@@ -809,4 +809,4 @@ void swiglu_pair_f16(const uint16_t* g, const uint16_t* u, uint16_t* out, int64_
     if (rows > 0) swiglu_pair_f16_kernel<<<blocks_of(rows * width), 256, 0, (cudaStream_t) stream>>>(g, u, out, rows * width);
 }
 
-}  // namespace swaggifier::prefill
+}  // namespace hosohoso::prefill

@@ -1,21 +1,21 @@
-// src/models/gemma4/kernels/glue.cu - the glue between the products (swaggifier/models/gemma4/kernels.hpp): a block per row,
+// src/models/gemma4/kernels/glue.cu - the glue between the products (hosohoso/models/gemma4/kernels.hpp): a block per row,
 // its sums in a fixed order, so a row's bits do not depend on the rows beside it.
-#include "swaggifier/models/gemma4/kernels.hpp"
+#include "hosohoso/models/gemma4/kernels.hpp"
 
-#include "swaggifier/kernels/bf16_bits.hpp"
-#include "swaggifier/kernels/doorbell.cuh"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/kernels/q8_1_fm.cuh"
+#include "hosohoso/kernels/bf16_bits.hpp"
+#include "hosohoso/kernels/doorbell.cuh"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/kernels/q8_1_fm.cuh"
 
 #include <cuda_runtime.h>
 
 #include <stdexcept>
 #include <string>
 
-namespace swaggifier::models::gemma4 {
+namespace hosohoso::models::gemma4 {
 namespace {
 
-namespace bk = swaggifier::kernels;
+namespace bk = hosohoso::kernels;
 
 constexpr int kThreads = 256;
 constexpr int kEndThreads = 1024;   // ffn_end: one block per row reads its k experts' rows, so the block is wide
@@ -294,4 +294,4 @@ void moe_merge(const int32_t* ids, int rows, int k, const unsigned long long* ta
     check("moe_merge");
 }
 
-}  // namespace swaggifier::models::gemma4
+}  // namespace hosohoso::models::gemma4

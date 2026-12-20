@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Images on a layer split run the encoder inside the engine (`--vision dynamic`).
 
-    split_vision_test.py ENGINE MODEL.swaggifier [-- ENGINE ARGS...]
+    split_vision_test.py ENGINE MODEL.hosohoso [-- ENGINE ARGS...]
 
 A previous build refused the in-engine encoder whenever `gpu-mode split` had a second stage ("the in-engine image
 encoder needs one GPU's expert cache with a prompt lend region"): the encode lent the main card's expert-cache slots
@@ -162,7 +162,7 @@ def main() -> int:
         print("split_vision_test: skip: fewer than two GPUs")
         return 77
 
-    with tempfile.TemporaryDirectory(prefix="swaggifier_split_vision_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="hosohoso_split_vision_") as tmp:
         tmp = Path(tmp)
         image = tmp / "image.png"
         image.write_bytes(png_solid(512, 512, (40, 120, 200)))

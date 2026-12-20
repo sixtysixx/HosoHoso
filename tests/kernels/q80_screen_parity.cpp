@@ -10,9 +10,9 @@
 //   4. A head whose rows end inside a tile (4,113 rows): the rows past the end never win.
 //   5. Cold microbench: the screen against native_mmvq + the greedy sampler, on a flat and on a planted activation.
 //   q80_screen_parity [head rows] [trials]
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/kernels/q80_screen.hpp"
-#include "swaggifier/kernels/sampler.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/kernels/q80_screen.hpp"
+#include "hosohoso/kernels/sampler.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -25,7 +25,7 @@
 #include <random>
 #include <vector>
 
-namespace k = swaggifier::kernels;
+namespace k = hosohoso::kernels;
 
 namespace {
 void ck(cudaError_t e, const char* w) {

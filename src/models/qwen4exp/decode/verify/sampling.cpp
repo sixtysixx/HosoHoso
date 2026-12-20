@@ -1,22 +1,22 @@
-#include "swaggifier/core/device_copy.hpp"
+#include "hosohoso/core/device_copy.hpp"
 #include "common.hpp"
 #include "expert_plan.hpp"
-#include "swaggifier/models/qwen4exp/decode/verify.hpp"
-#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/platform/compiler.hpp"
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/models/qwen4exp/kernels/q6k_head.hpp"
-#include "swaggifier/models/qwen4exp/kernels/q80_vhead.hpp"
-#include "swaggifier/kernels/logprobs.hpp"
-#include "swaggifier/kernels/sampler.hpp"
+#include "hosohoso/models/qwen4exp/decode/verify.hpp"
+#include "hosohoso/models/qwen4exp/decode/native_head.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/platform/compiler.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/models/qwen4exp/kernels/q6k_head.hpp"
+#include "hosohoso/models/qwen4exp/kernels/q80_vhead.hpp"
+#include "hosohoso/kernels/logprobs.hpp"
+#include "hosohoso/kernels/sampler.hpp"
 #include <exception>
 #include <string>
 #include <vector>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 using namespace verify_detail;
 
 bool Verifier::set_logit_bias(const std::vector<float>& bias, std::string& err) {
@@ -42,7 +42,7 @@ bool Verifier::set_logit_bias(const std::vector<float>& bias, std::string& err) 
 }
 
 int Verifier::head_keep() const {
-    using namespace swaggifier::kernels;
+    using namespace hosohoso::kernels;
     if (!head_sampling_) return 1;   // the recorded greedy pick only
     if (sampling_.logit_bias != nullptr) return 0;
     if (hist_d_ != nullptr && sampling_.penalty_last_n > 0 &&
@@ -67,13 +67,13 @@ void Verifier::set_head_keep(int keep) {
 bool Verifier::head_exact_again() const {
     if (!head_screened_) return true;
     const OnDevice on_device(device_);
-    swaggifier::kernels::q80p_mmvq(head_->weights(), xq_, head_logits_, (int) g_->n_embd, (int) n_vocab_, last_t_, cs_);
+    hosohoso::kernels::q80p_mmvq(head_->weights(), xq_, head_logits_, (int) g_->n_embd, (int) n_vocab_, last_t_, cs_);
     head_screened_ = false;
     return cudaPeekAtLastError() == cudaSuccess;
 }
 
 bool Verifier::exact_head_rows(int T, std::string& err) {
-    using namespace swaggifier::kernels;
+    using namespace hosohoso::kernels;
     if (head_screened_) {
         if (head_exact_again()) return true;
         err = "verify head: the exact pass failed";
@@ -99,7 +99,7 @@ bool Verifier::exact_head_rows(int T, std::string& err) {
 bool Verifier::reserve_wide_sampler(std::string& err) {
     if (next_ != nullptr) return next_->reserve_wide_sampler(err);   // a layer split: the head is on the last stage
     const OnDevice on_device(device_);
-    if (swaggifier::kernels::sampler_wide_reserve((int) n_vocab_, cs_)) return true;
+    if (hosohoso::kernels::sampler_wide_reserve((int) n_vocab_, cs_)) return true;
     err = "the sampler has no VRAM for a list longer than 64 entries (top_k 0 or above 64): about " +
           std::to_string((16 * (int64_t) n_vocab_ >> 20) + 1) + " MiB plus the sort's own";
     return false;
@@ -133,7 +133,7 @@ bool Verifier::resample_row(int t, int64_t pos0, const uint32_t* allow_mask, siz
         }
     }
     // a batch window's row draws with its own slot's sampling and position, as the window drew it
-    swaggifier::kernels::SamplerParams sp;
+    hosohoso::kernels::SamplerParams sp;
     const int32_t* hist = nullptr;
     int hist_n = 0;
     if (last_batch_ && t < last_t_) {
@@ -150,7 +150,7 @@ bool Verifier::resample_row(int t, int64_t pos0, const uint32_t* allow_mask, siz
     sp.n_drawn = 0;
     sp.drafts = nullptr;
     if (bias != nullptr) sp.logit_bias = row_bias_device_;
-    swaggifier::kernels::sample_tokens(head_logits_ + (size_t) t * (size_t) n_vocab_, 1, (int) n_vocab_, hist, hist_n, sp,
+    hosohoso::kernels::sample_tokens(head_logits_ + (size_t) t * (size_t) n_vocab_, 1, (int) n_vocab_, hist, hist_n, sp,
                   m_out_, cs_);
     if (cudaStreamSynchronize(cs_) != cudaSuccess) { err = "resample_row: the sampling failed"; return false; }
     token = ((volatile int32_t*) h_out_)[0];
@@ -158,7 +158,7 @@ bool Verifier::resample_row(int t, int64_t pos0, const uint32_t* allow_mask, siz
 }
 
 bool Verifier::row_logprobs(int t0, int n, const int32_t* picks, int top, float* host, bool bounded) {
-    using swaggifier::kernels::kLogprobStride;
+    using hosohoso::kernels::kLogprobStride;
     if (next_ != nullptr) return next_->row_logprobs(t0, n, picks, top, host, bounded);   // a layer split: the head is on the last stage
     if (head_logits_ == nullptr || host == nullptr || picks == nullptr || t0 < 0 || n <= 0 || n_vocab_ <= 0) return false;
     const OnDevice on_device(device_);
@@ -167,14 +167,14 @@ bool Verifier::row_logprobs(int t0, int n, const int32_t* picks, int top, float*
         if (lp_buf_ != nullptr) cudaFree(lp_buf_);
         lp_buf_ = nullptr;
         lp_cap_ = 0;
-        const size_t floats = swaggifier::kernels::row_logprobs_scratch_floats(n, (int) n_vocab_) + (size_t) n * (kLogprobStride + 1);
+        const size_t floats = hosohoso::kernels::row_logprobs_scratch_floats(n, (int) n_vocab_) + (size_t) n * (kLogprobStride + 1);
         if (cudaMalloc((void**) &lp_buf_, floats * sizeof(float)) != cudaSuccess) return false;
         lp_cap_ = (size_t) n;
     }
-    float* d_out = lp_buf_ + swaggifier::kernels::row_logprobs_scratch_floats((int) lp_cap_, (int) n_vocab_);
+    float* d_out = lp_buf_ + hosohoso::kernels::row_logprobs_scratch_floats((int) lp_cap_, (int) n_vocab_);
     int32_t* d_picks = reinterpret_cast<int32_t*>(d_out + lp_cap_ * kLogprobStride);
     if (cudaMemcpyAsync(d_picks, picks, (size_t) n * sizeof(int32_t), cudaMemcpyHostToDevice, cs_) != cudaSuccess) return false;
-    swaggifier::kernels::row_logprobs(head_logits_ + (size_t) t0 * (size_t) n_vocab_, n, (int) n_vocab_, d_picks, top, d_out,
+    hosohoso::kernels::row_logprobs(head_logits_ + (size_t) t0 * (size_t) n_vocab_, n, (int) n_vocab_, d_picks, top, d_out,
                                   lp_buf_, cs_);
     return cudaMemcpyAsync(host, d_out, (size_t) n * kLogprobStride * sizeof(float), cudaMemcpyDeviceToHost, cs_) ==
                cudaSuccess && cudaStreamSynchronize(cs_) == cudaSuccess;
@@ -185,8 +185,8 @@ bool Verifier::copy_logits(int t, float* host) const {
     if (head_logits_ == nullptr || host == nullptr || t < 0 || n_vocab_ <= 0) return false;
     const OnDevice on_device(device_);
     if (head_screened_ && (!head_exact_again() || cudaStreamSynchronize(cs_) != cudaSuccess)) return false;
-    return swaggifier::core::device_copy(host, head_logits_ + (size_t) t * (size_t) n_vocab_, (size_t) n_vocab_ * sizeof(float),
+    return hosohoso::core::device_copy(host, head_logits_ + (size_t) t * (size_t) n_vocab_, (size_t) n_vocab_ * sizeof(float),
                       cudaMemcpyDeviceToHost) == cudaSuccess;
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

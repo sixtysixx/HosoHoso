@@ -4,10 +4,10 @@
 // the output head and the drafter (cards(), card_of(), head_card()).
 #pragma once
 
-#include "swaggifier/core/expert_tier.hpp"
-#include "swaggifier/model/adapter.hpp"
-#include "swaggifier/model/split_hooks.hpp"
-#include "swaggifier/platform/mapped_file.hpp"
+#include "hosohoso/core/expert_tier.hpp"
+#include "hosohoso/model/adapter.hpp"
+#include "hosohoso/model/split_hooks.hpp"
+#include "hosohoso/platform/mapped_file.hpp"
 #include "models/ernie55/context_policy.hpp"
 #include "models/ernie55/dspark.hpp"
 #include "models/ernie55/pack.hpp"
@@ -19,11 +19,11 @@
 #include <string>
 #include <vector>
 
-namespace swaggifier::kernels::cpu {
+namespace hosohoso::kernels::cpu {
 class ExpertPool;
 }
 
-namespace swaggifier::models::ernie55 {
+namespace hosohoso::models::ernie55 {
 
 struct DevTensor {
     void* ptr = nullptr;
@@ -136,4 +136,4 @@ private:
 
 std::unique_ptr<model::ModelSession> make_session(ErnieModel& model, std::string& err);
 
-}  // namespace swaggifier::models::ernie55
+}  // namespace hosohoso::models::ernie55

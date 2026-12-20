@@ -1,13 +1,13 @@
 // src/models/nemotron_h_moe/meta.hpp - metadata reader and validator for NemotronH
 #pragma once
 
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/model/adapter.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/model/adapter.hpp"
 
 #include <cstdint>
 #include <string>
 
-namespace swaggifier::models::nemotron_h_moe {
+namespace hosohoso::models::nemotron_h_moe {
 
 inline constexpr const char* kArch = "nemotron_h_moe";
 inline constexpr int64_t kDefaultContext = 1048576;
@@ -60,4 +60,4 @@ inline model::ModelDesc describe_meta(const GgufFile& g) {
     return d;
 }
 
-}  // namespace swaggifier::models::nemotron_h_moe
+}  // namespace hosohoso::models::nemotron_h_moe

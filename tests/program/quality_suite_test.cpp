@@ -1,10 +1,10 @@
 // tests/program/quality_suite_test.cpp - CPU unit tests for the quality suite safetensors reader,
-// Swaggifier row parser, shift alignment, KLD / top-1 / dp / PPL math, and conversation bootstrap.
+// HosoHoso row parser, shift alignment, KLD / top-1 / dp / PPL math, and conversation bootstrap.
 #include "quality_suite.hpp"
 
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/process.hpp"
-#include "swaggifier/platform/system.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/process.hpp"
+#include "hosohoso/platform/system.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -18,7 +18,7 @@
 #include <vector>
 
 namespace fs = std::filesystem;
-using namespace swaggifier::program::quality;
+using namespace hosohoso::program::quality;
 
 namespace {
 
@@ -75,7 +75,7 @@ bool write_safetensors(const std::string& path, const std::vector<TensorBlob>& b
     hdr << "{";
     bool first = true;
     if (!model_name.empty()) {
-        hdr << "\"__metadata__\":{\"model\":\"" << model_name << "\",\"format\":\"swaggifier-quality-v2-reference\"}";
+        hdr << "\"__metadata__\":{\"model\":\"" << model_name << "\",\"format\":\"hosohoso-quality-v2-reference\"}";
         first = false;
     }
     uint64_t off = 0;
@@ -145,14 +145,14 @@ void test_fixture_and_scoring(const std::string& tmpdir) {
             "1 11 0 0 10:%.9f 11:%.9f 99:-9.0\n"
             "2 12 0 0 10:%.9f 11:%.9f 99:-9.0\n",
             std::log(0.6), std::log(0.3), std::log(0.6), std::log(0.3), std::log(0.6), std::log(0.3));
-        CHECK(parse_swaggifier_rows(buf, std::strlen(buf), r0, err));
+        CHECK(parse_hosohoso_rows(buf, std::strlen(buf), r0, err));
         CHECK(sc.add_conversation(0, r0, err));
 
         std::snprintf(buf, sizeof(buf),
             "0 10 0 0 10:%.9f 11:%.9f 99:-9.0\n"
             "1 13 0 0 10:%.9f 11:%.9f 99:-9.0\n",
             std::log(0.6), std::log(0.3), std::log(0.6), std::log(0.3));
-        CHECK(parse_swaggifier_rows(buf, std::strlen(buf), r1, err));
+        CHECK(parse_hosohoso_rows(buf, std::strlen(buf), r1, err));
         CHECK(sc.add_conversation(1, r1, err));
         CHECK(sc.missing_ref_ids() == 0);
 
@@ -178,14 +178,14 @@ void test_fixture_and_scoring(const std::string& tmpdir) {
             "2 11 0 0 10:%.9f 11:%.9f 99:-9.0\n"
             "3 12 0 0 10:%.9f 11:%.9f 99:-9.0\n",
             std::log(0.5), std::log(0.3), std::log(0.5), std::log(0.3), std::log(0.5), std::log(0.3));
-        CHECK(parse_swaggifier_rows(buf, std::strlen(buf), r0, err));
+        CHECK(parse_hosohoso_rows(buf, std::strlen(buf), r0, err));
         CHECK(sc.add_conversation(0, r0, err));
 
         std::snprintf(buf, sizeof(buf),
             "1 10 0 0 10:%.9f 11:%.9f 99:-9.0\n"
             "2 13 0 0 10:%.9f 11:%.9f 99:-9.0\n",
             std::log(0.6), std::log(0.25), std::log(0.6), std::log(0.25));
-        CHECK(parse_swaggifier_rows(buf, std::strlen(buf), r1, err));
+        CHECK(parse_hosohoso_rows(buf, std::strlen(buf), r1, err));
         CHECK(sc.add_conversation(1, r1, err));
 
         Summary sum;
@@ -211,7 +211,7 @@ void test_fixture_and_scoring(const std::string& tmpdir) {
             "0 10 -4.605170 0 99:-0.916291 11:-1.049822\n"
             "1 11 -1.049822 0 99:-0.916291 11:-1.049822\n"
             "2 12 -4.605170 0 99:-0.916291 11:-1.049822\n";
-        CHECK(parse_swaggifier_rows(txt, std::strlen(txt), r0, err));
+        CHECK(parse_hosohoso_rows(txt, std::strlen(txt), r0, err));
         CHECK(sc.add_conversation(0, r0, err));
         CHECK(sc.missing_ref_ids() == 3);
         const auto& scored = sc.scored_rows();
@@ -297,7 +297,7 @@ void test_score_nonzero_offset(const std::string& tmpdir) {
         "2 10 0 0 10:%.9f 11:%.9f 99:-9.0\n"
         "3 11 0 0 10:%.9f 11:%.9f 99:-9.0\n",
         std::log(0.6), std::log(0.3), std::log(0.6), std::log(0.3));
-    CHECK(parse_swaggifier_rows(buf, std::strlen(buf), rows, err));
+    CHECK(parse_hosohoso_rows(buf, std::strlen(buf), rows, err));
     CHECK(sc.add_conversation(0, rows, err));
     Summary sum;
     CHECK(summarize(sc.scored_rows(), RoleFilter::Assistant, 50, 0, sum, err));
@@ -333,8 +333,8 @@ void test_role_filters() {
 }  // namespace
 
 int main() {
-    const std::string tmpdir = swaggifier::platform::temp_dir() + "/swaggifier-qs-test-" +
-                               std::to_string(static_cast<long long>(swaggifier::platform::process_id()));
+    const std::string tmpdir = hosohoso::platform::temp_dir() + "/hosohoso-qs-test-" +
+                               std::to_string(static_cast<long long>(hosohoso::platform::process_id()));
     std::error_code ec;
     fs::create_directories(tmpdir, ec);
     test_fixture_and_scoring(tmpdir);

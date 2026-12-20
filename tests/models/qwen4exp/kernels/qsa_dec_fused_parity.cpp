@@ -2,16 +2,16 @@
 // window ran, including rotated Q4_0 or NVFP4 or INT8 appends with a host copy. Checks bitwise parity for windows of
 // 1..8 rows at every block phase, with and without a rotary offset, then measures the separate and fused stages.
 //   qsa_dec_fused_parity [iters] [split] [q4] [fp4]   (fp4: NVFP4 blocks instead of Q4_0; needs q4)
-#include "swaggifier/kernels/elementwise.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_q4.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_q8.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_stream.hpp"
-#include "swaggifier/models/qwen4exp/kernels/native_qsa.hpp"
-#include "swaggifier/models/qwen4exp/kernels/native_qsa_indexer.hpp"
-#include "swaggifier/models/qwen4exp/kernels/native_rope.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa_dec_fused.hpp"
-#include "swaggifier/models/qwen4exp/kernels/rope_scaling.hpp"
+#include "hosohoso/kernels/elementwise.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_q4.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_q8.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_stream.hpp"
+#include "hosohoso/models/qwen4exp/kernels/native_qsa.hpp"
+#include "hosohoso/models/qwen4exp/kernels/native_qsa_indexer.hpp"
+#include "hosohoso/models/qwen4exp/kernels/native_rope.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa_dec_fused.hpp"
+#include "hosohoso/models/qwen4exp/kernels/rope_scaling.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -24,7 +24,7 @@
 #include <random>
 #include <vector>
 
-namespace k = swaggifier::kernels;
+namespace k = hosohoso::kernels;
 
 namespace {
 int g_fail = 0;

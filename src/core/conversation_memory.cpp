@@ -1,7 +1,7 @@
-#include "swaggifier/core/conversation_memory.hpp"
+#include "hosohoso/core/conversation_memory.hpp"
 
-#include "swaggifier/platform/memory.hpp"
-#include "swaggifier/platform/system.hpp"
+#include "hosohoso/platform/memory.hpp"
+#include "hosohoso/platform/system.hpp"
 
 #include <charconv>
 #include <limits>
@@ -9,7 +9,7 @@
 #include <string>
 
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 
 std::optional<uint64_t> conversation_mem_available(std::istream& meminfo) {
     std::optional<uint64_t> result;
@@ -30,13 +30,13 @@ std::optional<uint64_t> conversation_mem_available(std::istream& meminfo) {
 }
 
 std::optional<uint64_t> conversation_available_memory() {
-    swaggifier::platform::HostMemory m;
-    if (swaggifier::platform::host_available_memory(m)) return m.available;
-    const std::string path = swaggifier::platform::meminfo_path();
+    hosohoso::platform::HostMemory m;
+    if (hosohoso::platform::host_available_memory(m)) return m.available;
+    const std::string path = hosohoso::platform::meminfo_path();
     if (path.empty()) {
         // No memory accounting file here: take the platform probe's available-RAM reading, in bytes. It reports 0
         // when the query gives no reading, which stays unknown so admission fails closed.
-        const uint64_t avail = swaggifier::platform::available_memory();
+        const uint64_t avail = hosohoso::platform::available_memory();
         if (avail == 0) return {};
         return avail;
     }
@@ -72,4 +72,4 @@ std::string conversation_refusal(const Admission& a) {
     return "admitted";
 }
 
-} // namespace swaggifier::core
+} // namespace hosohoso::core

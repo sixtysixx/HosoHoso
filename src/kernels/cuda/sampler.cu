@@ -29,8 +29,8 @@
 // A list longer than 64 (top_k 0 = the whole vocabulary, or top_k > 64) takes the WIDE PATH: each row's penalised
 // logits sorted in the selection order (`sampler_wide_keys_kernel`, a radix sort), then `sampler_wide_tail_kernel`,
 // the same arithmetic over the sorted list.
-#include "swaggifier/kernels/sampler.hpp"
-#include "swaggifier/core/diag.hpp"
+#include "hosohoso/kernels/sampler.hpp"
+#include "hosohoso/core/diag.hpp"
 #include "philox.cuh"
 
 #include <cub/device/device_radix_sort.cuh>
@@ -43,9 +43,9 @@
 #include <cstring>
 #include <mutex>
 #include <vector>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 __device__ __forceinline__ uint64_t row_counter(const SamplerParams& p, int t) {
@@ -1860,7 +1860,7 @@ void sample_wide(const float* logits, int n_tokens, int n_vocab, const int* hist
                  const SamplerParams& p, int k, int* out, const int* query, int n_query, float* qprob, void* stream) {
     WideBuffers w{};
     if (!wide_buffers(stream, n_vocab, w)) {
-        swaggifier::log::error("swaggifier", "sample_tokens: no memory for a %d-entry list (top_k %d)", k, p.top_k);
+        hosohoso::log::error("hosohoso", "sample_tokens: no memory for a %d-entry list (top_k %d)", k, p.top_k);
         std::exit(1);
     }
     const cudaStream_t cs = (cudaStream_t) stream;
@@ -1882,7 +1882,7 @@ void sample_wide(const float* logits, int n_tokens, int n_vocab, const int* hist
             pr, k, w.keys_in, w.ids_in, w.rows);
         // each row's sort on a stream of its own, joined before the terms
         if (R > 1 && cudaEventRecord(w.fork, cs) != cudaSuccess) {
-            swaggifier::log::error("swaggifier", "sample_tokens sort: cannot fork the rows' sorts");
+            hosohoso::log::error("hosohoso", "sample_tokens sort: cannot fork the rows' sorts");
             std::exit(1);
         }
         for (int t = 0; t < R; ++t) {
@@ -1895,13 +1895,13 @@ void sample_wide(const float* logits, int n_tokens, int n_vocab, const int* hist
                                                      w.ids_in + o, w.ids + o, n_vocab, 0, 32, ss);
             if (se == cudaSuccess && t > 0) se = cudaEventRecord(w.join[t - 1], ss);
             if (se != cudaSuccess) {
-                swaggifier::log::error("swaggifier", "sample_tokens sort: %s", cudaGetErrorString(se));
+                hosohoso::log::error("hosohoso", "sample_tokens sort: %s", cudaGetErrorString(se));
                 std::exit(1);
             }
         }
         for (int t = 1; t < R; ++t)
             if (cudaStreamWaitEvent(cs, w.join[t - 1], 0) != cudaSuccess) {
-                swaggifier::log::error("swaggifier", "sample_tokens sort: cannot join the rows' sorts");
+                hosohoso::log::error("hosohoso", "sample_tokens sort: cannot join the rows' sorts");
                 std::exit(1);
             }
         const dim3 grid(kWideChunks / 32, (unsigned) R), tgrid(kWideChunks / kWideTermChunks, (unsigned) R);
@@ -1922,7 +1922,7 @@ void sample_wide(const float* logits, int n_tokens, int n_vocab, const int* hist
                                                   qprob != nullptr ? n_query : 0, qprob);
     }
     if (cudaEventRecordWithFlags(w.done, cs, stream_capturing(stream) ? cudaEventRecordExternal : 0) != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "sample_tokens: cannot mark the wide pass done");
+        hosohoso::log::error("hosohoso", "sample_tokens: cannot mark the wide pass done");
         std::exit(1);
     }
 }
@@ -1976,7 +1976,7 @@ bool sample_greedy_cluster(const float* logits, int n_tokens, int n_vocab, int* 
     cfg.gridDim = dim3(kAmCtas, (unsigned) n_tokens, 1);
     const cudaError_t e = cudaLaunchKernelEx(&cfg, sampler_greedy_cluster_kernel, logits, n_vocab, out);
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "sample_tokens cluster launch: %s", cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "sample_tokens cluster launch: %s", cudaGetErrorString(e));
         std::exit(1);
     }
     return true;
@@ -2020,7 +2020,7 @@ bool sample_greedy_top_prob(const float* logits, int n_tokens, int n_vocab, cons
     const cudaError_t e = cudaLaunchKernelEx(&cfg, sampler_greedy_top_prob_cluster_kernel, logits, n_vocab, map, out,
                                              probs);
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "sample_greedy_top_prob launch: %s", cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "sample_greedy_top_prob launch: %s", cudaGetErrorString(e));
         std::exit(1);
     }
     return true;
@@ -2061,7 +2061,7 @@ void sample_tokens_impl(int split, const float* logits, int n_tokens, int n_voca
     if (n_tokens <= 0 || n_vocab <= 0) return;
     if (qprob == nullptr) n_query = 0;
     if (p.penalty_last_n > 0 && (history == nullptr || history_len <= 0)) {
-        swaggifier::log::error("swaggifier", "sample_tokens: penalty_last_n %d needs a history (got %p, len %d)",
+        hosohoso::log::error("hosohoso", "sample_tokens: penalty_last_n %d needs a history (got %p, len %d)",
                      p.penalty_last_n, (const void*) history, history_len);
         std::exit(1);
     }
@@ -2113,7 +2113,7 @@ void sample_tokens_impl(int split, const float* logits, int n_tokens, int n_voca
     }
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "sample_tokens launch: %s", cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "sample_tokens launch: %s", cudaGetErrorString(e));
         std::exit(1);
     }
     if (stream == nullptr) cudaDeviceSynchronize();
@@ -2160,14 +2160,14 @@ void sample_rows_sorted(const float* logits, int n_rows, int n_vocab, const int*
     if (d_params == nullptr ||
         cudaMemcpyAsync(d_params, host_params, (size_t) n_rows * sizeof(SamplerParams), cudaMemcpyHostToDevice, cs) !=
             cudaSuccess) {
-        swaggifier::log::error("swaggifier", "sample_rows_sorted: the params upload failed");
+        hosohoso::log::error("hosohoso", "sample_rows_sorted: the params upload failed");
         std::exit(1);
     }
     const int n_blocks = (n_vocab + kSplitBlockSpan - 1) / kSplitBlockSpan;
     unsigned* done = nullptr;
     int2* scratch = split_scratch(stream, (size_t) (n_rows > 16 ? n_rows : 16) * n_blocks * kSelMax, &done);
     if (scratch == nullptr) {
-        swaggifier::log::error("swaggifier", "sample_rows_sorted: no scratch");
+        hosohoso::log::error("hosohoso", "sample_rows_sorted: no scratch");
         std::exit(1);
     }
     SamplerParams unused;
@@ -2175,7 +2175,7 @@ void sample_rows_sorted(const float* logits, int n_rows, int n_vocab, const int*
         logits, n_vocab, history, history_len, unused, 0, n_blocks, scratch, done, out, nullptr, 0, nullptr, d_params);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "sample_rows_sorted launch: %s", cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "sample_rows_sorted launch: %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }
@@ -2192,4 +2192,4 @@ void sample_tokens_split(int split, const float* logits, int n_tokens, int n_voc
     sample_tokens_impl(split, logits, n_tokens, n_vocab, history, history_len, p, out, query, n_query, qprob, stream);
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

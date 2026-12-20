@@ -1,7 +1,7 @@
-// tests/kernels/route_lossy_test.cpp - the tail skip's rule (swaggifier/kernels/route_lossy.hpp) on the CPU: the weight rank,
+// tests/kernels/route_lossy_test.cpp - the tail skip's rule (hosohoso/kernels/route_lossy.hpp) on the CPU: the weight rank,
 // the residency check over several tables and the drop of an expert no GPU holds, against hand-made windows and a plain
 // reference over random windows at each MoE model's geometry.
-#include "swaggifier/kernels/route_lossy.hpp"
+#include "hosohoso/kernels/route_lossy.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -9,7 +9,7 @@
 #include <random>
 #include <vector>
 
-using namespace swaggifier::kernels;
+using namespace hosohoso::kernels;
 
 namespace {
 int fails = 0;

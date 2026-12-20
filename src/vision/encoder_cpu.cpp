@@ -1,5 +1,5 @@
-// src/vision/encoder_cpu.cpp - see swaggifier/vision/encoder_cpu.hpp.
-#include "swaggifier/vision/encoder_cpu.hpp"
+// src/vision/encoder_cpu.cpp - see hosohoso/vision/encoder_cpu.hpp.
+#include "hosohoso/vision/encoder_cpu.hpp"
 
 #include <algorithm>
 #include <climits>
@@ -7,12 +7,12 @@
 #include <cstring>
 #include <thread>
 
-#include "swaggifier/platform/compiler.hpp"
+#include "hosohoso/platform/compiler.hpp"
 
 #include "gemm_cpu.hpp"
 #include "hy4_weights.hpp"
 
-namespace swaggifier::vision {
+namespace hosohoso::vision {
 
 namespace {
 
@@ -540,4 +540,4 @@ bool CpuEncoder::encode_padded(const Image& img, std::vector<float>& out, const 
     return true;
 }
 
-}  // namespace swaggifier::vision
+}  // namespace hosohoso::vision

@@ -9,14 +9,14 @@
 //     build/hc_fused_parity [iters] [T min] [T max] [--tol] [--check-only] [--stress N]
 //
 // --tol prints every case's differences against the plain kernels, not only the failing ones.
-#include "swaggifier/core/diag.hpp"
-#include "swaggifier/kernels/bf16_gemv.hpp"
-#include "swaggifier/models/qwen4exp/kernels/fused_gr.hpp"
-#include "swaggifier/models/qwen4exp/kernels/hc_fused.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/models/qwen4exp/kernels/native_router.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/models/qwen4exp/kernels/shared_expert.hpp"
+#include "hosohoso/core/diag.hpp"
+#include "hosohoso/kernels/bf16_gemv.hpp"
+#include "hosohoso/models/qwen4exp/kernels/fused_gr.hpp"
+#include "hosohoso/models/qwen4exp/kernels/hc_fused.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/models/qwen4exp/kernels/native_router.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/models/qwen4exp/kernels/shared_expert.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -33,7 +33,7 @@
 #include <string>
 #include <vector>
 
-namespace K = swaggifier::kernels;
+namespace K = hosohoso::kernels;
 
 
 // the fused read's largest deviation from the plain kernels, relative to the output's largest value

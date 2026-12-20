@@ -12,14 +12,14 @@
 //             softcapped tail LSE, and the 16-warp rank-256 bilinear candidate selector walks steps 1..n.
 #pragma once
 
-#include "swaggifier/core/checkpoint_regions.hpp"
-#include "swaggifier/core/conversation_cache.hpp"
-#include "swaggifier/core/elastic_array.hpp"
-#include "swaggifier/core/loader.hpp"
-#include "swaggifier/kernels/window_gemm.hpp"
-#include "swaggifier/model/adapter.hpp"
-#include "swaggifier/models/inkling2/dflash2_kernels.hpp"
-#include "swaggifier/models/inkling2/kernels.hpp"
+#include "hosohoso/core/checkpoint_regions.hpp"
+#include "hosohoso/core/conversation_cache.hpp"
+#include "hosohoso/core/elastic_array.hpp"
+#include "hosohoso/core/loader.hpp"
+#include "hosohoso/kernels/window_gemm.hpp"
+#include "hosohoso/model/adapter.hpp"
+#include "hosohoso/models/inkling2/dflash2_kernels.hpp"
+#include "hosohoso/models/inkling2/kernels.hpp"
 #include "models/inkling2/dspark.hpp"
 #include "models/inkling2/pack.hpp"
 
@@ -30,7 +30,7 @@
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::inkling2 {
+namespace hosohoso::models::inkling2 {
 
 struct Dflash2Layer {
     void *wq = nullptr, *wk = nullptr, *wv = nullptr, *wo = nullptr;          ///< NVFP4 planes (commit & block wgemm)
@@ -78,7 +78,7 @@ public:
         float *x = nullptr, *xn = nullptr, *z = nullptr, *dyn = nullptr;
         float *q = nullptr, *qr = nullptr, *attn = nullptr, *att_scr = nullptr;
         void *act_a = nullptr, *act_q = nullptr, *act_h = nullptr;
-        swaggifier::kernels::wgemm::Workspace ws;
+        hosohoso::kernels::wgemm::Workspace ws;
         float *logits = nullptr, *g = nullptr, *tail_lse = nullptr;
         void *hq = nullptr, *top_scr = nullptr;
         int32_t* cand = nullptr;
@@ -123,7 +123,7 @@ public:
         tap_rows_ = rows;
     }
     void commit(const int32_t* pos_d, int rows, void* stream, int row0 = 0);
-    void commit_prompt(const int32_t* pos_d, int rows, swaggifier::prefill::mmq::Context& mmq,
+    void commit_prompt(const int32_t* pos_d, int rows, hosohoso::prefill::mmq::Context& mmq,
                        const DsparkHook::PromptScratch& s, void* stream);
     void note(int64_t pos0, int rows);
     model::Result draft_begin(int32_t anchor, int64_t pos, int n, void* stream);
@@ -159,7 +159,7 @@ private:
     const Dflash2Weights* w_ = nullptr;
     std::vector<void*> allocs_, pinned_;
     std::vector<Cache> cache_;
-    std::vector<std::unique_ptr<swaggifier::core::ElasticArray>> rings_;   // each layer's keys, then its values
+    std::vector<std::unique_ptr<hosohoso::core::ElasticArray>> rings_;   // each layer's keys, then its values
     int64_t ring_ = 0, cells_ = 0;   // a ring's cells; the cells every ring backs
     int64_t ring_cells_for(int64_t positions) const { return std::min<int64_t>(ring_, positions + kDf2Block); }
     void count_cells();
@@ -186,7 +186,7 @@ public:
     ~Dflash2Batch();
     bool init(const Dflash2Weights* w, int max_sessions, int max_rows, int tap_rows, float* tap, std::string& err);
     bool on() const { return w_ != nullptr; }
-    void commit(Dflash2Hook* const* hooks, int n_seg, const swaggifier::kernels::WindowSegs* at_d, const int32_t* pos_d,
+    void commit(Dflash2Hook* const* hooks, int n_seg, const hosohoso::kernels::WindowSegs* at_d, const int32_t* pos_d,
                 int rows, void* stream);
     model::Result draft(Dflash2Hook* const* hooks, const int32_t* anchors, const int64_t* pos, const int* n, int count,
                         void* stream);
@@ -211,7 +211,7 @@ private:
     void *act_a_ = nullptr, *act_h_ = nullptr;
     void* a4_ = nullptr;                            // a draft pass's rows as FP4 activation planes
     float *gs4_ = nullptr, *amax4_ = nullptr;       // their token scales; the SwiGLU rows' largest values
-    swaggifier::kernels::wgemm::Workspace ws_;
+    hosohoso::kernels::wgemm::Workspace ws_;
     float *logits_ = nullptr, *g_ = nullptr, *tail_lse_ = nullptr;
     float *hd_ = nullptr, *head_gs_ = nullptr;   // the head's normed draft rows and their FP4 token scales
     void *hq_ = nullptr, *top_scr_ = nullptr, *head_act_ = nullptr;
@@ -222,4 +222,4 @@ private:
     bool synced_ = true;
 };
 
-}  // namespace swaggifier::models::inkling2
+}  // namespace hosohoso::models::inkling2

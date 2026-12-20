@@ -1,13 +1,13 @@
 #include <algorithm>
-#include "swaggifier/core/conversation_store.hpp"
-#include "swaggifier/models/qwen4exp/decode/conversation_snapshot.hpp"
-#include "swaggifier/models/qwen4exp/decode/kv_arena.hpp"
-#include "swaggifier/models/qwen4exp/decode/layer.hpp"
-#include "swaggifier/models/qwen4exp/decode/session.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_q4.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_k8v5.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/system.hpp"
+#include "hosohoso/core/conversation_store.hpp"
+#include "hosohoso/models/qwen4exp/decode/conversation_snapshot.hpp"
+#include "hosohoso/models/qwen4exp/decode/kv_arena.hpp"
+#include "hosohoso/models/qwen4exp/decode/layer.hpp"
+#include "hosohoso/models/qwen4exp/decode/session.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_q4.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_k8v5.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/system.hpp"
 #include <cuda_runtime.h>
 
 #include <array>
@@ -20,8 +20,8 @@
 #include <string>
 #include <vector>
 
-using namespace swaggifier::core;
-using namespace swaggifier::kernels;
+using namespace hosohoso::core;
+using namespace hosohoso::kernels;
 
 namespace {
 int checks = 0;
@@ -125,17 +125,17 @@ bool equal(const ConversationKv& a,const ConversationKv& b) {
 // every file of a directory, by name; the directory is removed
 std::map<std::string, std::vector<uint8_t>> take_dir(const std::string& dir) {
     std::map<std::string, std::vector<uint8_t>> out;
-    std::vector<swaggifier::platform::DirFile> files;
-    if (!swaggifier::platform::list_files(dir, files)) return out;
+    std::vector<hosohoso::platform::DirFile> files;
+    if (!hosohoso::platform::list_files(dir, files)) return out;
     for (const auto& f : files) {
         std::vector<uint8_t>& b = out[f.name];
         b.resize((size_t) f.bytes);
-        std::FILE* fp = swaggifier::platform::open_file_utf8(dir + "/" + f.name, "rb");
+        std::FILE* fp = hosohoso::platform::open_file_utf8(dir + "/" + f.name, "rb");
         if (!fp || std::fread(b.data(), 1, b.size(), fp) != b.size()) b.clear();
         if (fp) std::fclose(fp);
-        swaggifier::platform::remove_file(dir + "/" + f.name);
+        hosohoso::platform::remove_file(dir + "/" + f.name);
     }
-    swaggifier::platform::remove_file(dir);
+    hosohoso::platform::remove_file(dir);
     return out;
 }
 
@@ -364,8 +364,8 @@ void full_session(int fmt, int mode, int experts) {
         const ConversationView flat{ids,images,with_checks?disk_checks:none,true};
         SavedConversation whole;
         check(conversation_snapshot_save(whole,flat,ss,g,draft.state,err),"capture A for the disk tier");
-        const std::string base=swaggifier::platform::temp_dir()+"/swaggifier-snapshot-disk-"+
-            std::to_string((long long)swaggifier::platform::process_id())+"-"+std::to_string(fmt)+std::to_string(mode)+
+        const std::string base=hosohoso::platform::temp_dir()+"/hosohoso-snapshot-disk-"+
+            std::to_string((long long)hosohoso::platform::process_id())+"-"+std::to_string(fmt)+std::to_string(mode)+
             std::to_string(experts);
         {
             ConversationStore queued,direct;

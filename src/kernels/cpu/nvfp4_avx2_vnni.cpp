@@ -2,11 +2,11 @@
 // products summed directly into int32 by `vpdpbssd`.  Only called behind cpu_avxvnni_int8_ok(); a CPU with AVX-VNNI
 // only gets nvfp4_avx2_dpbusd.cpp's build.
 
-#include "swaggifier/kernels/cpu/nvfp4_avx2.hpp"
+#include "hosohoso/kernels/cpu/nvfp4_avx2.hpp"
 
 #define GGML_COMMON_DECL_CPP
 #define GGML_COMMON_IMPL_CPP
-#include "swaggifier/ggml/ggml_common.h"
+#include "hosohoso/ggml/ggml_common.h"
 
 #include <immintrin.h>
 
@@ -14,7 +14,7 @@
 #include <cmath>
 #include <cstring>
 
-#define SWAGGIFIER_NVFP4_VNNI_INT8 1
-#define SWAGGIFIER_NVFP4_VNNI 0
-#define SWAGGIFIER_NVFP4_EXPORT(name) name##_vnni
+#define HOSOHOSO_NVFP4_VNNI_INT8 1
+#define HOSOHOSO_NVFP4_VNNI 0
+#define HOSOHOSO_NVFP4_EXPORT(name) name##_vnni
 #include "nvfp4_avx2_rows.inc"

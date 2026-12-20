@@ -20,24 +20,24 @@ class Levels(unittest.TestCase):
         return [r.read(x) for x in lines]
 
     def test_engine_markers(self):
-        self.assertEqual(self.read("swaggifier generate: ready", "swaggifier generate: warning: low", "swaggifier serve: error: x",
-                                   "swaggifier: error: CUDA out of memory", "swaggifier batch adapt: window 3: 2 swaps",
-                                   "swaggifier-bench: warning: NVML is unavailable"),
+        self.assertEqual(self.read("hosohoso generate: ready", "hosohoso generate: warning: low", "hosohoso serve: error: x",
+                                   "hosohoso: error: CUDA out of memory", "hosohoso batch adapt: window 3: 2 swaps",
+                                   "hosohoso-bench: warning: NVML is unavailable"),
                          ["info", "warn", "err", "err", "info", "warn"])
 
     def test_a_stamp_before_the_line_changes_nothing(self):
-        self.assertEqual(self.read("11-26 09:15:02 swaggifier serve: warning: low", "11-26 09:15:03 swaggifier serve: ready",
-                                   "11-26 09:15:04 Traceback (most recent call last):", "11-26 09:15:04   File x", "11-26 09:15:04 ValueError: x", "11-26 09:15:05 swaggifier serve: ready"),
+        self.assertEqual(self.read("11-26 09:15:02 hosohoso serve: warning: low", "11-26 09:15:03 hosohoso serve: ready",
+                                   "11-26 09:15:04 Traceback (most recent call last):", "11-26 09:15:04   File x", "11-26 09:15:04 ValueError: x", "11-26 09:15:05 hosohoso serve: ready"),
                          ["warn", "info", "err", "err", "err", "info"])
-        e = engine_line("11-26 09:15:02 swaggifier serve: warning: low")
-        self.assertEqual((e.tag, e.level, e.text), ("swaggifier serve", "warn", "low"))
+        e = engine_line("11-26 09:15:02 hosohoso serve: warning: low")
+        self.assertEqual((e.tag, e.level, e.text), ("hosohoso serve", "warn", "low"))
 
     def test_older_engine_markers(self):
-        self.assertEqual(self.read("swaggifier error: boom", "swaggifier warning: slow disk"), ["err", "warn"])
+        self.assertEqual(self.read("hosohoso error: boom", "hosohoso warning: slow disk"), ["err", "warn"])
 
     def test_words_decide_nothing(self):
-        for text in ("swaggifier serve: no error, 0 failures", "swaggifier generate: failed over to the CPU path",
-                     "swaggifier load: cuda0 10 100", "swaggifier serve: prompt 5 tokens = 0 reused, error=0",
+        for text in ("hosohoso serve: no error, 0 failures", "hosohoso generate: failed over to the CPU path",
+                     "hosohoso load: cuda0 10 100", "hosohoso serve: prompt 5 tokens = 0 reused, error=0",
                      "request failed with a timeout", "WARNING: low on RAM", "CUDA error: out of memory",
                      "a fatal exception was aborted", "[server] stuck? no, retrying is not a marker"):
             self.assertEqual(self.read(text), ["info"], text)
@@ -56,22 +56,22 @@ class Levels(unittest.TestCase):
                          ["err"] * 7 + ["info"])
 
     def test_engine_line_parts(self):
-        e = engine_line("swaggifier mtp: warning: the draft head over 5 tokens")
-        self.assertEqual((e.tag, e.level, e.text), ("swaggifier mtp", "warn", "the draft head over 5 tokens"))
-        self.assertEqual(engine_line("swaggifier error: x"), ("swaggifier", "err", "x"))
+        e = engine_line("hosohoso mtp: warning: the draft head over 5 tokens")
+        self.assertEqual((e.tag, e.level, e.text), ("hosohoso mtp", "warn", "the draft head over 5 tokens"))
+        self.assertEqual(engine_line("hosohoso error: x"), ("hosohoso", "err", "x"))
         self.assertIsNone(engine_line("CUDA error: x"))
         self.assertIsNone(engine_line("  chunk share 0.50: 12 ms"))
 
     def test_the_buffer_reads_markers_and_keeps_traceback_state_per_source(self):
         b = LogBuffer()
-        b.add("eng", "swaggifier generate: error: no GPU\nswaggifier generate: no error here\nFATAL: not a marker")
+        b.add("eng", "hosohoso generate: error: no GPU\nhosohoso generate: no error here\nFATAL: not a marker")
         b.add("srv", "Traceback (most recent call last):")
-        b.add("eng", "swaggifier load: cuda0 1 2")            # another source: not part of the server's traceback
+        b.add("eng", "hosohoso load: cuda0 1 2")            # another source: not part of the server's traceback
         b.add("srv", '  File "a.py", line 1\nOSError: x\n[server] warning: low RAM')
         self.assertEqual([(x["lvl"], x["msg"]) for x in b.since(0)[0]],
-                         [("err", "swaggifier generate: error: no GPU"), ("info", "swaggifier generate: no error here"),
+                         [("err", "hosohoso generate: error: no GPU"), ("info", "hosohoso generate: no error here"),
                           ("info", "FATAL: not a marker"), ("err", "Traceback (most recent call last):"),
-                          ("info", "swaggifier load: cuda0 1 2"), ("err", '  File "a.py", line 1'), ("err", "OSError: x"),
+                          ("info", "hosohoso load: cuda0 1 2"), ("err", '  File "a.py", line 1'), ("err", "OSError: x"),
                           ("warn", "warning: low RAM")])
 
     def test_a_startup_block_warning_reads_as_a_warning(self):
@@ -186,9 +186,9 @@ class Tail(unittest.TestCase):
             threading.Thread(target=tail_file, args=(b, str(log), "eng", 0.02), daemon=True).start()
             time.sleep(0.2)
             with open(log, "a", encoding="utf-8") as f:
-                f.write("swaggifier: ready\nhalf a li")
+                f.write("hosohoso: ready\nhalf a li")
             self.wait_for(b, 1)
-            self.assertEqual([x["msg"] for x in b.since(0)[0]], ["swaggifier: ready"])
+            self.assertEqual([x["msg"] for x in b.since(0)[0]], ["hosohoso: ready"])
             with open(log, "a", encoding="utf-8") as f:
                 f.write("ne\n")
             self.wait_for(b, 2)
@@ -218,9 +218,9 @@ class Tail(unittest.TestCase):
                              kwargs={"on_line": lambda text, pos: seen.append((text, pos))}, daemon=True).start()
             time.sleep(0.1)
             with open(log, "a", encoding="utf-8") as f:
-                f.write("swaggifier serve: warning: hot\n")
+                f.write("hosohoso serve: warning: hot\n")
             self.wait_for(b, 1)
-            self.assertEqual(seen, [("swaggifier serve: warning: hot", log.stat().st_size)])
+            self.assertEqual(seen, [("hosohoso serve: warning: hot", log.stat().st_size)])
 
     def test_crlf_lines_strip_cr_and_keep_byte_offsets(self):
         with tempfile.TemporaryDirectory() as d:
@@ -232,10 +232,10 @@ class Tail(unittest.TestCase):
                              kwargs={"on_line": lambda text, pos: seen.append((text, pos))}, daemon=True).start()
             time.sleep(0.1)
             with open(log, "ab") as f:
-                f.write(b"swaggifier serve: warning: hot\r\n")
+                f.write(b"hosohoso serve: warning: hot\r\n")
             self.wait_for(b, 1)
-            self.assertEqual(seen, [("swaggifier serve: warning: hot", len(b"before\r\nswaggifier serve: warning: hot\r\n"))])
-            self.assertEqual(b.since(0)[0][0]["msg"], "swaggifier serve: warning: hot")
+            self.assertEqual(seen, [("hosohoso serve: warning: hot", len(b"before\r\nhosohoso serve: warning: hot\r\n"))])
+            self.assertEqual(b.since(0)[0][0]["msg"], "hosohoso serve: warning: hot")
 
     def test_skip_omits_matching_lines_from_buffer(self):
         with tempfile.TemporaryDirectory() as d:
@@ -243,12 +243,12 @@ class Tail(unittest.TestCase):
             log.write_text("", encoding="utf-8")
             b = LogBuffer()
             threading.Thread(target=tail_file, args=(b, str(log), "eng", 0.02),
-                             kwargs={"skip": lambda line: line.startswith("swaggifier load: cuda0 ")}, daemon=True).start()
+                             kwargs={"skip": lambda line: line.startswith("hosohoso load: cuda0 ")}, daemon=True).start()
             time.sleep(0.1)
             with open(log, "a", encoding="utf-8") as f:
-                f.write("swaggifier load: cuda0 100 200\nswaggifier: system: Linux\n")
+                f.write("hosohoso load: cuda0 100 200\nhosohoso: system: Linux\n")
             self.wait_for(b, 1)
-            self.assertEqual([x["msg"] for x in b.since(0)[0]], ["swaggifier: system: Linux"])
+            self.assertEqual([x["msg"] for x in b.since(0)[0]], ["hosohoso: system: Linux"])
 
 
 class Tty(io.StringIO):
@@ -256,8 +256,8 @@ class Tty(io.StringIO):
         return True
 
 
-LINES = ("[server] warning: model 76.9 GiB\nswaggifier generate: error: boom\n[server] error: refused Host 'x'\n"
-         "[server] listening\nswaggifier serve: warning: low\nswaggifier serve: no error here\n")
+LINES = ("[server] warning: model 76.9 GiB\nhosohoso generate: error: boom\n[server] error: refused Host 'x'\n"
+         "[server] listening\nhosohoso serve: warning: low\nhosohoso serve: no error here\n")
 
 
 class Color(unittest.TestCase):
@@ -281,9 +281,9 @@ class Color(unittest.TestCase):
             w.write(ch)
         w.flush()
         y, r, z = "\x1b[33m", "\x1b[31m", "\x1b[0m"
-        self.assertEqual(out.getvalue(), f"{y}[server] warning: model 76.9 GiB{z}\n{r}swaggifier generate: error: boom{z}\n"
-                         f"{r}[server] error: refused Host 'x'{z}\n[server] listening\n{y}swaggifier serve: warning: low{z}\n"
-                         f"swaggifier serve: no error here\n")
+        self.assertEqual(out.getvalue(), f"{y}[server] warning: model 76.9 GiB{z}\n{r}hosohoso generate: error: boom{z}\n"
+                         f"{r}[server] error: refused Host 'x'{z}\n[server] listening\n{y}hosohoso serve: warning: low{z}\n"
+                         f"hosohoso serve: no error here\n")
 
     def test_no_color_disables(self):
         out = Tty()

@@ -1,10 +1,10 @@
 // src/core/weights.cpp - the dense-weight loader.  See the header for the engine-vs-pack distinction.
-#include "swaggifier/core/weights.hpp"
-#include "swaggifier/core/loader.hpp"
-#include "swaggifier/core/load_progress.hpp"
+#include "hosohoso/core/weights.hpp"
+#include "hosohoso/core/loader.hpp"
+#include "hosohoso/core/load_progress.hpp"
 
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/memory.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/memory.hpp"
 
 #include <cuda_runtime.h>
 
@@ -16,7 +16,7 @@
 #include <cstring>
 #include <limits>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 namespace {
 
 bool add_u64(uint64_t a, uint64_t b, uint64_t& out) {
@@ -512,4 +512,4 @@ bool WeightTable::set_native(const std::string& name, const void* data, int type
     return true;
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

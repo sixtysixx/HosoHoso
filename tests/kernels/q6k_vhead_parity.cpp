@@ -11,8 +11,8 @@
 // for two sets of columns: all at a head's spread, and with flat columns (a small spread puts most rows within the
 // margin, as a prompt row folded into a window can); then a cold microbench of both kernels per set.
 //   q6k_vhead_parity [rows] [iters] [n_in] [spread|flat]     (iters 0: no microbench, e.g. under compute-sanitizer)
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/kernels/q6k_vhead.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/kernels/q6k_vhead.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -26,7 +26,7 @@
 #include <string>
 #include <vector>
 
-namespace k = swaggifier::kernels;
+namespace k = hosohoso::kernels;
 
 namespace {
 void ck(cudaError_t e, const char* w) {

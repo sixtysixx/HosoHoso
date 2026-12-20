@@ -2,12 +2,12 @@
 // check it without linking the model.
 #pragma once
 
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/model/adapter.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/model/adapter.hpp"
 
 #include <string>
 
-namespace swaggifier::models::inkling2 {
+namespace hosohoso::models::inkling2 {
 
 inline constexpr const char* kArch = "inkling2";
 
@@ -39,4 +39,4 @@ inline model::ModelDesc describe_meta(const GgufFile& g) {
     return d;
 }
 
-}  // namespace swaggifier::models::inkling2
+}  // namespace hosohoso::models::inkling2

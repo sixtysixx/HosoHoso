@@ -2,17 +2,17 @@
 // CUDA kernels and schedule/state management for Looped-Qwen4-35B-A3B.
 // Compiled without --use_fast_math for exact FP32 parity.
 
-#include "swaggifier/models/qwen4exp/kernels/loop_adapter.hpp"
-#include "swaggifier/kernels/bf16_bits.hpp"
-#include "swaggifier/kernels/bf16_gemv.hpp"
-#include "swaggifier/kernels/pdl.hpp"
+#include "hosohoso/models/qwen4exp/kernels/loop_adapter.hpp"
+#include "hosohoso/kernels/bf16_bits.hpp"
+#include "hosohoso/kernels/bf16_gemv.hpp"
+#include "hosohoso/kernels/pdl.hpp"
 
 #include <cuda_runtime.h>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 constexpr int kThreads = 256;
@@ -475,4 +475,4 @@ void loop_apply_mixer_decode(const LoopAdapter& la, int pass, int mixer_idx, con
                       la.delta_rms_match(), 1e-6f, stream);
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

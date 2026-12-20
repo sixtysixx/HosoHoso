@@ -121,7 +121,7 @@ class Parking(Base):
         self.engines = {n: ParkEngine(tok, n, self.events) for n in self.NAMES}
         self.svcs = {n: Service(e, tok, ChatTemplate.from_file(TEMPLATE), model_name=n) for n, e in self.engines.items()}
         for n, svc in self.svcs.items():
-            self.engines[n].model_path = f"/packs/{n}.swaggifier"
+            self.engines[n].model_path = f"/packs/{n}.hosohoso"
             svc.park_need_mib = lambda n=n: self.HELD[n]
             svc.held_mib = lambda n=n: self.HELD[n]
             svc.park_refusal = lambda floor, n=n: self.REFUSE.get(n)

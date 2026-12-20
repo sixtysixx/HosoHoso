@@ -2,12 +2,12 @@
 // check it without linking the model.
 #pragma once
 
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/model/adapter.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/model/adapter.hpp"
 
 #include <string>
 
-namespace swaggifier::models::deepseek41 {
+namespace hosohoso::models::deepseek41 {
 
 inline uint64_t key_u(const GgufFile& g, const char* suffix) {
     const MetaValue* v = g.get(std::string("deepseek41.") + suffix);
@@ -38,4 +38,4 @@ inline model::ModelDesc describe_meta(const GgufFile& g) {
     return d;
 }
 
-}  // namespace swaggifier::models::deepseek41
+}  // namespace hosohoso::models::deepseek41

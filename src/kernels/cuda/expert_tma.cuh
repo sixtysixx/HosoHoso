@@ -14,7 +14,7 @@
 
 #include "kernels/cuda/expert_tile.cuh"
 
-namespace swaggifier::kernels::xt {
+namespace hosohoso::kernels::xt {
 
 
 constexpr int kTmaGroupF32 = 80;                    ///< bytes of a staged FP32 16-value group (64 + 16: no bank conflicts)
@@ -328,4 +328,4 @@ __global__ void __launch_bounds__(C::NT, 1) down_tma(Plan P, NativeExpertLayout 
 #endif
 }
 
-}  // namespace swaggifier::kernels::xt
+}  // namespace hosohoso::kernels::xt

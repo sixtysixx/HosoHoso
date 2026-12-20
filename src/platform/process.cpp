@@ -1,9 +1,9 @@
-// src/platform/process.cpp - see include/swaggifier/platform/process.hpp.
-#include "swaggifier/platform/process.hpp"
+// src/platform/process.cpp - see include/hosohoso/platform/process.hpp.
+#include "hosohoso/platform/process.hpp"
 
-#include "swaggifier/core/progress.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/system.hpp"
+#include "hosohoso/core/progress.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/system.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -18,7 +18,7 @@
 #include <vector>
 
 #if defined(_WIN32)
-#include "swaggifier/platform/win.hpp"
+#include "hosohoso/platform/win.hpp"
 #include <fcntl.h>   // _O_BINARY, _O_WRONLY, _O_RDONLY
 #include <io.h>      // _open_osfhandle, _read, _write, _close
 #else
@@ -31,7 +31,7 @@
 #include <unistd.h>
 #endif
 
-namespace swaggifier::platform {
+namespace hosohoso::platform {
 
 std::string quote_arg(const std::string& s) {
     // An argument list is one string here, so an argument that holds a space or a quote has to be quoted and its
@@ -474,7 +474,7 @@ struct CrashBuf {
 // `with_memory` is false in a POSIX signal handler: the Linux reading opens and parses /proc files, which is not
 // async-signal-safe.
 void append_crash_stage(CrashBuf& b, bool with_memory) noexcept {
-    const auto& p = swaggifier::core::progress();
+    const auto& p = hosohoso::core::progress();
     const char* where = p.where.load(std::memory_order_relaxed);
     const int64_t detail = p.detail.load(std::memory_order_relaxed);
     const int64_t chunk = p.chunk.load(std::memory_order_relaxed);
@@ -519,7 +519,7 @@ void write_crash_backtrace() noexcept {
     const USHORT n = CaptureStackBackTrace(0, 24, frames, nullptr);
     if (n > 0) {
         CrashBuf b;
-        b.puts("swaggifier crash: error: backtrace:");
+        b.puts("hosohoso crash: error: backtrace:");
         for (USHORT i = 0; i < n; ++i) {
             b.putc(' ');
             b.put_hex((uintptr_t) frames[i]);
@@ -536,7 +536,7 @@ void write_crash_backtrace() noexcept {
 void on_terminate() noexcept {
     if (!g_crash_logged.exchange(true, std::memory_order_relaxed)) {
         CrashBuf b;
-        b.puts("swaggifier crash: error: unhandled exception (");
+        b.puts("hosohoso crash: error: unhandled exception (");
         try {
             if (const std::exception_ptr ep = std::current_exception()) std::rethrow_exception(ep);
             b.puts("unknown exception");
@@ -573,7 +573,7 @@ LONG WINAPI on_win_exception(EXCEPTION_POINTERS* ep) noexcept {
     if (!g_crash_logged.exchange(true, std::memory_order_relaxed) && ep != nullptr && ep->ExceptionRecord != nullptr) {
         const EXCEPTION_RECORD* r = ep->ExceptionRecord;
         CrashBuf b;
-        b.puts("swaggifier crash: error: ");
+        b.puts("hosohoso crash: error: ");
         b.puts(win_exception_name(r->ExceptionCode));
         b.puts(" (");
         b.put_hex((uint32_t) r->ExceptionCode, 8);
@@ -597,7 +597,7 @@ LONG WINAPI on_win_exception(EXCEPTION_POINTERS* ep) noexcept {
 void on_win_abort(int) noexcept {
     if (!g_crash_logged.exchange(true, std::memory_order_relaxed)) {
         CrashBuf b;
-        b.puts("swaggifier crash: error: SIGABRT");
+        b.puts("hosohoso crash: error: SIGABRT");
         append_crash_stage(b, true);
         b.putc('\n');
         write_crash_line(b);
@@ -619,7 +619,7 @@ const char* posix_signal_name(int sig) noexcept {
 void on_crash_signal(int sig, siginfo_t* info, void*) noexcept {
     if (!g_crash_logged.exchange(true, std::memory_order_relaxed)) {
         CrashBuf b;
-        b.puts("swaggifier crash: error: ");
+        b.puts("hosohoso crash: error: ");
         b.puts(posix_signal_name(sig));
         if (info != nullptr && info->si_code > 0 && info->si_addr != nullptr) {   // a fault, not a sent signal
             b.puts(" at ");
@@ -709,4 +709,4 @@ int exec_replacing(const std::vector<std::string>& argv) {
 #endif
 }
 
-}  // namespace swaggifier::platform
+}  // namespace hosohoso::platform

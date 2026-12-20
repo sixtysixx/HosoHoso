@@ -8,8 +8,8 @@
 #include <set>
 #include <string>
 
-using namespace swaggifier;
-using namespace swaggifier::models::qwen4exp;
+using namespace hosohoso;
+using namespace hosohoso::models::qwen4exp;
 
 static int failures = 0;
 static void check(bool ok, const char* what) {

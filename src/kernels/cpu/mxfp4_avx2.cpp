@@ -1,9 +1,9 @@
 // src/kernels/cpu/mxfp4_avx2.cpp - MXFP4 multi-token expert rows in AVX2 (mxfp4_avx2_rows.inc) + AVX-VNNI dispatch.
-#include "swaggifier/kernels/cpu/mxfp4_avx2.hpp"
+#include "hosohoso/kernels/cpu/mxfp4_avx2.hpp"
 
 #define GGML_COMMON_DECL_CPP
 #define GGML_COMMON_IMPL_CPP
-#include "swaggifier/ggml/ggml_common.h"
+#include "hosohoso/ggml/ggml_common.h"
 
 #include <immintrin.h>
 
@@ -11,13 +11,13 @@
 #include <cmath>
 #include <cstring>
 
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
 
-#define SWAGGIFIER_MXFP4_VNNI 0
-#define SWAGGIFIER_MXFP4_EXPORT(name) name##_base
+#define HOSOHOSO_MXFP4_VNNI 0
+#define HOSOHOSO_MXFP4_EXPORT(name) name##_base
 #include "mxfp4_avx2_rows.inc"
 
-namespace swaggifier::kernels::cpu {
+namespace hosohoso::kernels::cpu {
 
 bool mxfp4_256_fits(int n_embd, int n_ff) noexcept {
     return n_embd % (2 * QK_MXFP4) == 0 && n_ff % (2 * QK_MXFP4) == 0 && n_embd <= kMaxN && n_ff <= kMaxN;
@@ -37,4 +37,4 @@ void mxfp4_256_down_rows(const uint8_t* w, size_t row_bytes, int n, const void* 
     else mxfp4_256_down_rows_base(w, row_bytes, n, act, nt, out, r0, r1);
 }
 
-}  // namespace swaggifier::kernels::cpu
+}  // namespace hosohoso::kernels::cpu

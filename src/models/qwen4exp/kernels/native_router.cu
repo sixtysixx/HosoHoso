@@ -20,8 +20,8 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-#include "swaggifier/models/qwen4exp/kernels/native_router.hpp"
-#include "swaggifier/kernels/pdl.hpp"
+#include "hosohoso/models/qwen4exp/kernels/native_router.hpp"
+#include "hosohoso/kernels/pdl.hpp"
 #include "resident_plan.cuh"
 #include <cuda_runtime.h>
 #include <cfloat>
@@ -30,7 +30,7 @@
 #include <cstdint>
 #include <stdexcept>
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 __device__ __forceinline__ float warp_sum(float value) {
 #pragma unroll
@@ -333,6 +333,7 @@ using RouteFn = void (*)(const float*, int32_t*, float*);
 RouteFn route_fn(int n_expert, int k, bool norm) {
     if (n_expert == 512 && k == 10) return norm ? route<16, 10, true> : route<16, 10, false>;
     if (n_expert == 256 && k == 8) return norm ? route<8, 8, true> : route<8, 8, false>;
+    if (n_expert == 128 && k == 8) return norm ? route<4, 8, true> : route<4, 8, false>;
     if (n_expert == 512 && k == 8) return norm ? route<16, 8, true> : route<16, 8, false>;
     if (n_expert == 256 && k == 10) return norm ? route<8, 10, true> : route<8, 10, false>;
     return nullptr;
@@ -341,6 +342,7 @@ using RoutePlanFn = void (*)(const float*, int32_t*, float*, int, ResidentPlanAr
 RoutePlanFn route_plan_fn(int n_expert, int k, bool norm) {
     if (n_expert == 512 && k == 10) return norm ? route_plan<16, 10, true> : route_plan<16, 10, false>;
     if (n_expert == 256 && k == 8) return norm ? route_plan<8, 8, true> : route_plan<8, 8, false>;
+    if (n_expert == 128 && k == 8) return norm ? route_plan<4, 8, true> : route_plan<4, 8, false>;
     if (n_expert == 512 && k == 8) return norm ? route_plan<16, 8, true> : route_plan<16, 8, false>;
     if (n_expert == 256 && k == 10) return norm ? route_plan<8, 10, true> : route_plan<8, 10, false>;
     return nullptr;
@@ -348,6 +350,7 @@ RoutePlanFn route_plan_fn(int n_expert, int k, bool norm) {
 RoutePlanFn route_plan_few_fn(int n_expert, int k, bool norm) {
     if (n_expert == 512 && k == 10) return norm ? route_plan_few<16, 10, true> : route_plan_few<16, 10, false>;
     if (n_expert == 256 && k == 8) return norm ? route_plan_few<8, 8, true> : route_plan_few<8, 8, false>;
+    if (n_expert == 128 && k == 8) return norm ? route_plan_few<4, 8, true> : route_plan_few<4, 8, false>;
     if (n_expert == 512 && k == 8) return norm ? route_plan_few<16, 8, true> : route_plan_few<16, 8, false>;
     if (n_expert == 256 && k == 10) return norm ? route_plan_few<8, 10, true> : route_plan_few<8, 10, false>;
     return nullptr;
@@ -356,6 +359,7 @@ using RoutePlan1Fn = void (*)(const float*, int32_t*, float*, ResidentPlanArgs);
 RoutePlan1Fn route_plan1_fn(int n_expert, int k, bool norm) {
     if (n_expert == 512 && k == 10) return norm ? route_plan1<16, 10, true> : route_plan1<16, 10, false>;
     if (n_expert == 256 && k == 8) return norm ? route_plan1<8, 8, true> : route_plan1<8, 8, false>;
+    if (n_expert == 128 && k == 8) return norm ? route_plan1<4, 8, true> : route_plan1<4, 8, false>;
     if (n_expert == 512 && k == 8) return norm ? route_plan1<16, 8, true> : route_plan1<16, 8, false>;
     if (n_expert == 256 && k == 10) return norm ? route_plan1<8, 10, true> : route_plan1<8, 10, false>;
     return nullptr;

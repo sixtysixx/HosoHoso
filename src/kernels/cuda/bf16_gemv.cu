@@ -1,15 +1,15 @@
 // src/kernels/cuda/bf16_gemv.cu - the BF16 GEMV.  See the header for why it is not `s_gemv`.
-#include "swaggifier/kernels/bf16_gemv.hpp"
+#include "hosohoso/kernels/bf16_gemv.hpp"
 
-#include "swaggifier/kernels/bf16_bits.hpp"
+#include "hosohoso/kernels/bf16_bits.hpp"
 
 #include <cuda_runtime.h>
 
 #include <cstdio>
 #include <cstdlib>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 constexpr int THREADS = 256;
@@ -69,13 +69,13 @@ __global__ void bf16_gemv_split_kernel(const uint16_t* __restrict__ x, const uin
 inline void finish(void* stream, const char* what) {
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "%s launch: %s", what, cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "%s launch: %s", what, cudaGetErrorString(e));
         std::exit(1);
     }
     if (stream != nullptr) return;
     const cudaError_t s = cudaDeviceSynchronize();
     if (s != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "%s: %s", what, cudaGetErrorString(s));
+        hosohoso::log::error("hosohoso", "%s: %s", what, cudaGetErrorString(s));
         std::exit(1);
     }
 }
@@ -122,7 +122,7 @@ void bf16_gemv_split(const uint16_t* x, const uint16_t* w, float* y, int64_t n_i
         return;
     }
     if (threads_per_row <= 0 || (threads_per_row & (threads_per_row - 1)) != 0) {
-        swaggifier::log::error("swaggifier", "bf16_gemv_split: threads_per_row %d must be a power of two (32 selects the "
+        hosohoso::log::error("hosohoso", "bf16_gemv_split: threads_per_row %d must be a power of two (32 selects the "
                              "warp-per-row path)", threads_per_row);
         std::exit(1);
     }
@@ -132,4 +132,4 @@ void bf16_gemv_split(const uint16_t* x, const uint16_t* w, float* y, int64_t n_i
     finish(stream, "bf16_gemv_split");
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

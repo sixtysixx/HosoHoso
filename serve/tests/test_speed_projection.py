@@ -52,7 +52,7 @@ class Http(unittest.TestCase):
     def sent(self, **extra) -> str:
         """The sampling keys of the one request the engine was sent for this body."""
         self.engine.requests.clear()
-        body = {"model": "swaggifier", "max_tokens": 4, "temperature": 0, "messages": [{"role": "user", "content": "hi"}], **extra}
+        body = {"model": "hosohoso", "max_tokens": 4, "temperature": 0, "messages": [{"role": "user", "content": "hi"}], **extra}
         req = urllib.request.Request(self.base + "/v1/chat/completions", data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=30) as r:

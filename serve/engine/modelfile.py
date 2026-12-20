@@ -1,4 +1,4 @@
-"""Engine settings, tokenizer and vision inputs for a .swaggifier model file. Nothing is unpacked: the tokenizer is read from
+"""Engine settings, tokenizer and vision inputs for a .hosohoso model file. Nothing is unpacked: the tokenizer is read from
 its sections into memory, and the vision programs open the projector inside the file themselves."""
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from model_file import ModelFile  # noqa: E402
 from serve.models import chat_protocol, dialect_for  # noqa: E402
 from serve.engine.flags import flag_value  # noqa: E402
 
-VISION_EXE = "swaggifier-vision"
+VISION_EXE = "hosohoso-vision"
 # llama.cpp's sampling keys in the GGUF metadata -> the request field each one defaults
 GGUF_SAMPLING = {"general.sampling.temp": "temperature", "general.sampling.top_p": "top_p",
                  "general.sampling.top_k": "top_k", "general.sampling.min_p": "min_p",
@@ -24,7 +24,7 @@ GGUF_SAMPLING = {"general.sampling.temp": "temperature", "general.sampling.top_p
 
 
 def cache_root() -> Path:
-    return Path.home() / ".cache" / "swaggifier"
+    return Path.home() / ".cache" / "hosohoso"
 
 
 def cache_dir(mf: ModelFile) -> Path:
@@ -76,7 +76,7 @@ def vision_config(mf: ModelFile, engine_bin: str, sidecar: bool = True, vision_e
     if vision_exe:
         side = Path(vision_exe).resolve()
     else:
-        side = engine.parent / (VISION_EXE + engine.suffix)   # with the engine's suffix: swaggifier-vision.exe on Windows
+        side = engine.parent / (VISION_EXE + engine.suffix)   # with the engine's suffix: hosohoso-vision.exe on Windows
     if "vision/mmproj" not in mf.sections:
         raise ValueError("this model file has no vision projector (vision/mmproj); drop --vision")
     if sidecar and not side.is_file():
@@ -109,7 +109,7 @@ def model_config(spec: ModelSpec, engine_bin: str) -> dict:
     args = ["--model", path]   # settings come from the engine defaults and the server
     args += words
     cdir.mkdir(parents=True, exist_ok=True)
-    cfg = {"engine_bin": os.path.abspath(engine_bin), "args": args, "model_name": spec.alias or meta.get("name") or "swaggifier",
+    cfg = {"engine_bin": os.path.abspath(engine_bin), "args": args, "model_name": spec.alias or meta.get("name") or "hosohoso",
            "sampling": sampling_defaults(meta),
            "arch": (meta.get("gguf_kv") or {}).get("general.architecture"),
            "chat_protocol": chat_protocol(meta.get("gguf_kv") or {}), "log": str(cdir / "engine.log"),

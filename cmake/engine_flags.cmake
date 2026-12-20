@@ -1,10 +1,10 @@
-# The long flags the `swaggifier` program can accept, one string literal each, for `swaggifier --list-flags`: the server asks the
+# The long flags the `hosohoso` program can accept, one string literal each, for `hosohoso --list-flags`: the server asks the
 # binary for them instead of reading it. The names are the "--flag" literals of the command-line and model sources this
-# build contains (a model left out of SWAGGIFIER_MODELS adds none), so a new flag is listed by being written once, where it
-# is parsed. Test, parity, bench and tool-main sources are other programs' and are left out, and so is `swaggifier serve`'s
+# build contains (a model left out of HOSOHOSO_MODELS adds none), so a new flag is listed by being written once, where it
+# is parsed. Test, parity, bench and tool-main sources are other programs' and are left out, and so is `hosohoso serve`'s
 # own option parsing (the server's flags, not the engine's).
 set(_flag_dirs src/program/cli src/program/generate src/program/serve src/model)
-foreach(_m IN LISTS SWAGGIFIER_MODELS)
+foreach(_m IN LISTS HOSOHOSO_MODELS)
   # qwen35moe has no sources of its own: it is the qwen35 library's second architecture id
   if(_m STREQUAL "qwen35moe")
     set(_m qwen35)

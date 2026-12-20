@@ -5,9 +5,9 @@
 // window kept out of the dump, the dump name (epoch ms, pid, seq, reason), the newest-20 pruning by that leading
 // time - the file just written never removed, even though it sorts oldest - two same-reason dumps getting two
 // names, and stop().
-#include "swaggifier/core/trace_recorder.hpp"
-#include "swaggifier/core/trace.hpp"
-#include "swaggifier/platform/system.hpp"
+#include "hosohoso/core/trace_recorder.hpp"
+#include "hosohoso/core/trace.hpp"
+#include "hosohoso/platform/system.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -20,11 +20,11 @@
 #include <thread>
 #include <vector>
 
-#ifndef SWAGGIFIER_TEST_TMPDIR
-#define SWAGGIFIER_TEST_TMPDIR "."
+#ifndef HOSOHOSO_TEST_TMPDIR
+#define HOSOHOSO_TEST_TMPDIR "."
 #endif
 
-using namespace swaggifier::core::trace;
+using namespace hosohoso::core::trace;
 namespace fs = std::filesystem;
 
 static int g_fail = 0;
@@ -43,7 +43,7 @@ std::string read_file(const fs::path& p) {
 }
 
 // the pid keeps the test's files apart when several copies of the test run at once
-std::string pid_tag() { return std::to_string((long long) swaggifier::platform::process_id()); }
+std::string pid_tag() { return std::to_string((long long) hosohoso::platform::process_id()); }
 
 void json_text() {
     Event range{};
@@ -68,7 +68,7 @@ void json_text() {
                 "\"args\":{\"slot\":3,\"payload\":42}}") != std::string::npos);
     CHECK(s.find("{\"name\":\"gap_over_bar\",\"ph\":\"i\",\"s\":\"t\",\"pid\":4242,\"tid\":0,\"ts\":1000124.000,"
                 "\"args\":{\"slot\":-1,\"payload\":-7}}") != std::string::npos);
-    CHECK(s.find("{\"name\":\"process_name\",\"ph\":\"M\",\"pid\":4242,\"tid\":0,\"args\":{\"name\":\"swaggifier\"}}")
+    CHECK(s.find("{\"name\":\"process_name\",\"ph\":\"M\",\"pid\":4242,\"tid\":0,\"args\":{\"name\":\"hosohoso\"}}")
           != std::string::npos);
     CHECK(s.find("{\"name\":\"thread_name\",\"ph\":\"M\",\"pid\":4242,\"tid\":0,\"args\":{\"name\":\"command\"}}")
           != std::string::npos);
@@ -82,7 +82,7 @@ void json_text() {
     CHECK(xm < xr && xr < xi);   // metadata first, the events by start time (the range before the mark)
     CHECK(s.find("otherData") > xi);
     CHECK(s.front() == '{' && s.back() == '}');
-    const fs::path p = fs::path(SWAGGIFIER_TEST_TMPDIR) / ("trace_recorder_json_" + pid_tag() + ".json");
+    const fs::path p = fs::path(HOSOHOSO_TEST_TMPDIR) / ("trace_recorder_json_" + pid_tag() + ".json");
     {
         std::ofstream f(p, std::ios::binary);
         f << s;
@@ -102,7 +102,7 @@ bool all_digits(const std::string& s) {
 }
 
 void recorder_end_to_end() {
-    const fs::path dir = fs::path(SWAGGIFIER_TEST_TMPDIR) / ("trace_recorder_dumps_" + pid_tag());
+    const fs::path dir = fs::path(HOSOHOSO_TEST_TMPDIR) / ("trace_recorder_dumps_" + pid_tag());
     std::error_code ec;
     fs::remove_all(dir, ec);
     fs::create_directories(dir, ec);
@@ -111,7 +111,7 @@ void recorder_end_to_end() {
                                 std::chrono::system_clock::now().time_since_epoch()).count();
     const auto dummy_name = [now_ms](int i) {
         char nm[96];
-        std::snprintf(nm, sizeof nm, "swaggifier-trace-%013llu-9999999999-0-dummy.json",
+        std::snprintf(nm, sizeof nm, "hosohoso-trace-%013llu-9999999999-0-dummy.json",
                       (unsigned long long) (now_ms + 1000ull * i));
         return std::string(nm);
     };
@@ -146,7 +146,7 @@ void recorder_end_to_end() {
     CHECK(derr.empty());
     CHECK(fs::exists(path));
     CHECK(!fs::exists(path + ".tmp"));   // written to the tmp name and renamed
-    // swaggifier-trace-<epoch ms, 13 digits>-<pid>-<seq>-<reason>.json
+    // hosohoso-trace-<epoch ms, 13 digits>-<pid>-<seq>-<reason>.json
     const std::string base = path.substr(path.find_last_of("/\\") + 1);
     std::vector<std::string> parts;
     for (size_t pos = 0;;) {
@@ -157,9 +157,9 @@ void recorder_end_to_end() {
     }
     CHECK(parts.size() == 6);
     if (parts.size() == 6) {
-        CHECK(parts[0] == "swaggifier" && parts[1] == "trace");
+        CHECK(parts[0] == "hosohoso" && parts[1] == "trace");
         CHECK(parts[2].size() == 13 && all_digits(parts[2]));   // the leading epoch ms, zero-padded
-        CHECK(parts[3] == std::to_string((int) swaggifier::platform::process_id()));   // this process's pid
+        CHECK(parts[3] == std::to_string((int) hosohoso::platform::process_id()));   // this process's pid
         CHECK(all_digits(parts[4]));   // the per-process sequence number
         CHECK(parts[5] == "test.json");
         CHECK(std::stoull(parts[2]) >= now_ms);
@@ -176,7 +176,7 @@ void recorder_end_to_end() {
     size_t dumps = 0;
     for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
         const std::string name = it->path().filename().string();
-        if (name.rfind("swaggifier-trace-", 0) == 0 && name.size() > 5 && name.compare(name.size() - 5, 5, ".json") == 0)
+        if (name.rfind("hosohoso-trace-", 0) == 0 && name.size() > 5 && name.compare(name.size() - 5, 5, ".json") == 0)
             ++dumps;
     }
     CHECK(dumps == 20);   // the written file (oldest by its leading time, never removed) plus 19 dummies
@@ -227,7 +227,7 @@ void recorder_end_to_end() {
 // The pruning's two budgets: the `error` dumps keep their own newest 3, all others the newest 20.  With the
 // recorder stopped, dump_now writes its dumps directly, so the 30 of them need no thread.
 void error_pruning() {
-    const fs::path dir = fs::path(SWAGGIFIER_TEST_TMPDIR) / ("trace_recorder_prune_" + pid_tag());
+    const fs::path dir = fs::path(HOSOHOSO_TEST_TMPDIR) / ("trace_recorder_prune_" + pid_tag());
     std::error_code ec;
     fs::remove_all(dir, ec);
     fs::create_directories(dir, ec);
@@ -242,7 +242,7 @@ void error_pruning() {
     size_t n_err = 0, n_other = 0;
     for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
         const std::string name = it->path().filename().string();
-        if (name.rfind("swaggifier-trace-", 0) != 0 || name.size() <= 5 || name.compare(name.size() - 5, 5, ".json") != 0)
+        if (name.rfind("hosohoso-trace-", 0) != 0 || name.size() <= 5 || name.compare(name.size() - 5, 5, ".json") != 0)
             continue;
         if (name.find("-error.json") != std::string::npos) ++n_err; else ++n_other;
     }
@@ -257,7 +257,7 @@ void error_pruning() {
 // a 9th finishes), a ticket's result is taken once, and a ticket never issued or already answered is `gone` at
 // once, so no caller ever waits for a result that cannot come.
 void ticket_results() {
-    const fs::path dir = fs::path(SWAGGIFIER_TEST_TMPDIR) / ("trace_recorder_tickets_" + pid_tag());
+    const fs::path dir = fs::path(HOSOHOSO_TEST_TMPDIR) / ("trace_recorder_tickets_" + pid_tag());
     std::error_code ec;
     fs::remove_all(dir, ec);
     fs::create_directories(dir, ec);

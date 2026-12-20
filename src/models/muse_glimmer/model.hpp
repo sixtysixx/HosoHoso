@@ -1,8 +1,8 @@
 // src/models/muse_glimmer/model.hpp - MuseGlimmer LoadedModel definition
 #pragma once
 
-#include "swaggifier/core/expert_tier.hpp"
-#include "swaggifier/model/adapter.hpp"
+#include "hosohoso/core/expert_tier.hpp"
+#include "hosohoso/model/adapter.hpp"
 #include "models/muse_glimmer/pack.hpp"
 
 #include <cstdio>
@@ -13,7 +13,7 @@
 
 struct llama_model;
 
-namespace swaggifier::models::muse_glimmer {
+namespace hosohoso::models::muse_glimmer {
 
 struct DevTensor {
     std::string name;
@@ -58,4 +58,4 @@ private:
     std::string kv_ = "int8";
 };
 
-}  // namespace swaggifier::models::muse_glimmer
+}  // namespace hosohoso::models::muse_glimmer

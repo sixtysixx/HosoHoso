@@ -32,5 +32,5 @@
   "draft_len_struct": 7.0,
   "draft_len_prose": 1.9,
   "engine_args": "--gpu 0 --max-context 66661 --kv int8",
-  "notes": "Official UD-Q4_K_XL pack (jesdga/Qwen3.8-Flash-Next-Swaggifier). Run assisted by Claude Code."
+  "notes": "Official UD-Q4_K_XL pack (jesdga/Qwen3.8-Flash-Next-HosoHoso). Run assisted by Claude Code."
 }

@@ -31,5 +31,5 @@
   "draft_len_struct": 6,
   "draft_len_prose": 1.7,
   "engine_args": "--gpu 0 --max-context 63233 --kv int8",
-  "notes": "Bare-metal Debian 13, dual-socket Xeon E5-2696 v3 (AVX2 only), GPU on NUMA node 0, single RTX 5060 Ti 180 W in a Gen3 x8 slot, pack NVFP4-MX8, Swaggifier 0.7.1."
+  "notes": "Bare-metal Debian 13, dual-socket Xeon E5-2696 v3 (AVX2 only), GPU on NUMA node 0, single RTX 5060 Ti 180 W in a Gen3 x8 slot, pack NVFP4-MX8, HosoHoso 0.7.1."
 }

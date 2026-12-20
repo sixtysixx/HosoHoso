@@ -19,8 +19,8 @@
 #include "models/glm5next/prompt_moe.hpp"
 #include "models/glm5next/session.hpp"
 
-#include "swaggifier/core/loader.hpp"
-#include "swaggifier/kernels/sampler.hpp"
+#include "hosohoso/core/loader.hpp"
+#include "hosohoso/kernels/sampler.hpp"
 
 #include <cuda_runtime.h>
 
@@ -56,7 +56,7 @@ bool file_exists(const std::string& p) {
 std::string fixture() {
     if (const char* e = std::getenv("GLM5NEXT_TINY_PACK"); e && *e && file_exists(e)) return e;
 #ifdef GLM_SRC_DIR
-    const std::string out = "/tmp/glm5next_runnable.swaggifier";
+    const std::string out = "/tmp/glm5next_runnable.hosohoso";
     const std::string cmd = "python3 '" GLM_SRC_DIR "/tools/convert/glm5next_tiny_pack.py' '" + out + "' >/dev/null 2>&1";
     if (std::system(cmd.c_str()) == 0 && file_exists(out)) return out;
 #endif
@@ -98,10 +98,10 @@ int main() {
         return 77;
     }
 
-    swaggifier::models::glm5next::GlmModel model;
-    swaggifier::core::LoadPlan reads;
-    std::vector<std::unique_ptr<swaggifier::model::ModelSession>> sessions;
-    swaggifier::model::LoadRequest req;
+    hosohoso::models::glm5next::GlmModel model;
+    hosohoso::core::LoadPlan reads;
+    std::vector<std::unique_ptr<hosohoso::model::ModelSession>> sessions;
+    hosohoso::model::LoadRequest req;
     req.paths = {path};
     req.spec = 2;
     req.draft = true;   // the drafted window is what this section is about (--spec is what asks for one)
@@ -111,13 +111,13 @@ int main() {
         return 1;
     }
     std::string err;
-    swaggifier::core::Loader loader;
+    hosohoso::core::Loader loader;
     check(loader.run(reads, err), "the loader places the plan");
     if (!err.empty()) std::printf("loader: %s\n", err.c_str());
     check(model.attach(req, sessions).ok(), "attach succeeds");
     check(sessions.size() == 1, "plan made one session");
     if (sessions.empty() || g_failures) return 1;
-    auto* sess = static_cast<swaggifier::models::glm5next::GlmSession*>(sessions[0].get());
+    auto* sess = static_cast<hosohoso::models::glm5next::GlmSession*>(sessions[0].get());
     const int vocab = model.desc().n_vocab;
 
     // --- one token at position 0: the shortest path through every layer, including the pool-less first token
@@ -125,7 +125,7 @@ int main() {
     std::vector<float> first(vocab, 0.f), again(vocab, 0.f);
     int32_t next = -1;
     {
-        swaggifier::model::DecodeRequest dr;
+        hosohoso::model::DecodeRequest dr;
         dr.tokens = one.data();
         dr.n_tokens = 1;
         dr.pos = 0;
@@ -195,20 +195,20 @@ int main() {
     // conversation, and starting one is what clears the state (see the block after this one).
     {
         std::string err2;
-        swaggifier::models::glm5next::GlmModel second_model;
-        swaggifier::core::LoadPlan second_reads;
-        std::vector<std::unique_ptr<swaggifier::model::ModelSession>> second_sessions;
-        swaggifier::model::LoadRequest second_req;
+        hosohoso::models::glm5next::GlmModel second_model;
+        hosohoso::core::LoadPlan second_reads;
+        std::vector<std::unique_ptr<hosohoso::model::ModelSession>> second_sessions;
+        hosohoso::model::LoadRequest second_req;
         second_req.paths = {path};
         check(second_model.plan(second_req, second_reads, second_sessions).ok(), "the second session plans");
-        swaggifier::core::Loader second_loader;
+        hosohoso::core::Loader second_loader;
         check(second_loader.run(second_reads, err2), "the loader places the second plan");
         if (!err2.empty()) std::printf("loader: %s\n", err2.c_str());
         check(second_model.attach(second_req, second_sessions).ok(), "the second session attaches");
         if (!second_sessions.empty()) {
             check(second_sessions[0]->max_window() == 1, "without --spec the session drafts no window");
             int32_t next2 = -1;
-            swaggifier::model::DecodeRequest dr;
+            hosohoso::model::DecodeRequest dr;
             dr.tokens = one.data();
             dr.n_tokens = 1;
             dr.pos = 0;
@@ -229,7 +229,7 @@ int main() {
     {
         const std::vector<int32_t> other = {next, one[0], next};
         std::vector<float> scratch(vocab, 0.f);
-        swaggifier::model::DecodeRequest d;
+        hosohoso::model::DecodeRequest d;
         d.tokens = other.data();
         d.n_tokens = (int) other.size();
         d.pos = 0;
@@ -256,19 +256,19 @@ int main() {
     // the same one the single-token window above computed alone.
     {
         std::string werr;
-        swaggifier::models::glm5next::GlmModel drafted_model;
-        swaggifier::core::LoadPlan drafted_reads;
-        std::vector<std::unique_ptr<swaggifier::model::ModelSession>> drafted_sessions;
-        swaggifier::model::LoadRequest drafted_req;
+        hosohoso::models::glm5next::GlmModel drafted_model;
+        hosohoso::core::LoadPlan drafted_reads;
+        std::vector<std::unique_ptr<hosohoso::model::ModelSession>> drafted_sessions;
+        hosohoso::model::LoadRequest drafted_req;
         drafted_req.paths = {path};
         const bool opened = drafted_model.plan(drafted_req, drafted_reads, drafted_sessions).ok() &&
-                            swaggifier::core::Loader{}.run(drafted_reads, werr) &&
+                            hosohoso::core::Loader{}.run(drafted_reads, werr) &&
                             drafted_model.attach(drafted_req, drafted_sessions).ok() && !drafted_sessions.empty();
         check(opened, "the drafted window's session opens");
         if (opened) {
             const std::vector<int32_t> two = {one[0], next};
             std::vector<int32_t> picks(2, -1);
-            swaggifier::model::DecodeRequest w;
+            hosohoso::model::DecodeRequest w;
             w.tokens = two.data();
             w.n_tokens = 2;
             w.pos = 0;
@@ -300,14 +300,14 @@ int main() {
         std::vector<float> bias((size_t) vocab, 0.0f);
         bias[banned] = -INFINITY;
 
-        auto fresh = [&](const char* what, swaggifier::models::glm5next::GlmModel& m,
-                         std::vector<std::unique_ptr<swaggifier::model::ModelSession>>& ss) {
-            swaggifier::core::LoadPlan reads;
-            swaggifier::model::LoadRequest rq;
+        auto fresh = [&](const char* what, hosohoso::models::glm5next::GlmModel& m,
+                         std::vector<std::unique_ptr<hosohoso::model::ModelSession>>& ss) {
+            hosohoso::core::LoadPlan reads;
+            hosohoso::model::LoadRequest rq;
             rq.paths = {path};
             std::string e;
             check(m.plan(rq, reads, ss).ok(), (std::string(what) + " plans").c_str());
-            swaggifier::core::Loader ld;
+            hosohoso::core::Loader ld;
             check(ld.run(reads, e), (std::string(what) + " loads").c_str());
             if (!e.empty()) std::printf("loader: %s\n", e.c_str());
             check(m.attach(rq, ss).ok(), (std::string(what) + " attaches").c_str());
@@ -315,12 +315,12 @@ int main() {
                 check(ss[0]->set_logit_bias(bias.data()).ok(), (std::string(what) + " takes the bias").c_str());
         };
         {
-            swaggifier::models::glm5next::GlmModel banned_model;
-            std::vector<std::unique_ptr<swaggifier::model::ModelSession>> banned_sessions;
+            hosohoso::models::glm5next::GlmModel banned_model;
+            std::vector<std::unique_ptr<hosohoso::model::ModelSession>> banned_sessions;
             fresh("the banned greedy session", banned_model, banned_sessions);
             if (!banned_sessions.empty()) {
                 int32_t pick = -1;
-                swaggifier::model::DecodeRequest dr;
+                hosohoso::model::DecodeRequest dr;
                 dr.tokens = one.data();
                 dr.n_tokens = 1;
                 dr.pos = 0;
@@ -330,15 +330,15 @@ int main() {
             }
         }
         {
-            swaggifier::models::glm5next::GlmModel drawn_model;
-            std::vector<std::unique_ptr<swaggifier::model::ModelSession>> drawn_sessions;
+            hosohoso::models::glm5next::GlmModel drawn_model;
+            std::vector<std::unique_ptr<hosohoso::model::ModelSession>> drawn_sessions;
             fresh("the banned drawn session", drawn_model, drawn_sessions);
             if (!drawn_sessions.empty()) {
-                swaggifier::kernels::SamplerParams sp;
+                hosohoso::kernels::SamplerParams sp;
                 sp.top_k = 1;  // one kept token: the draw is that token, so the ban is visible
                 sp.greedy = false;
                 int32_t pick = -1;
-                swaggifier::model::DecodeRequest dr;
+                hosohoso::model::DecodeRequest dr;
                 dr.tokens = one.data();
                 dr.n_tokens = 1;
                 dr.pos = 0;
@@ -362,12 +362,12 @@ int main() {
             const auto& geo = model.geo();
             const uint64_t n_pool = sess->context() / (uint64_t) geo.kpool;
             const int n_top = std::max(1, std::min((int) n_pool, geo.idx_top_k / geo.kpool));
-            const int n_sel = swaggifier::models::glm5next::cell_expand_n_sel(geo.kpool, n_top, true);
+            const int n_sel = hosohoso::models::glm5next::cell_expand_n_sel(geo.kpool, n_top, true);
             const uint64_t bound =
-                swaggifier::models::glm5next::prefillp::window_units(geo, sess->context(), fwd->window_cap()) +
-                swaggifier::models::glm5next::mla_sparse_workspace_floats(
-                    std::min(fwd->window_cap(), swaggifier::models::glm5next::prefillp::kMlaRows), geo.n_head, n_sel) +
-                swaggifier::models::glm5next::prefillp::kda_units(geo, fwd->window_cap());
+                hosohoso::models::glm5next::prefillp::window_units(geo, sess->context(), fwd->window_cap()) +
+                hosohoso::models::glm5next::mla_sparse_workspace_floats(
+                    std::min(fwd->window_cap(), hosohoso::models::glm5next::prefillp::kMlaRows), geo.n_head, n_sel) +
+                hosohoso::models::glm5next::prefillp::kda_units(geo, fwd->window_cap());
             check(fwd->scratch_units() <= bound, "the scratch stays inside the prefill plan's bound");
             check(fwd->scratch_units() * 2 > bound, "the bound is close to the real allocation, not a fudge factor");
         }
@@ -380,7 +380,7 @@ int main() {
         std::string ferr;
         if (auto* fwd = sess->forward(ferr)) {
             const uint64_t held = fwd->memo_bytes();
-            const uint64_t charged = swaggifier::models::glm5next::forward_footprint_bytes(model.geo(), model.pack(), model.wide_windows_asked());
+            const uint64_t charged = hosohoso::models::glm5next::forward_footprint_bytes(model.geo(), model.pack(), model.wide_windows_asked());
             check(held <= charged, "what the pass keeps outside a window stays inside what it is charged for");
             std::printf("  unquantized pack: charged %llu KiB, the pass holds %llu KiB\n",
                         (unsigned long long) (charged >> 10), (unsigned long long) (held >> 10));
@@ -389,19 +389,19 @@ int main() {
     if (const char* twin = std::getenv("GLM5NEXT_TINY_PACK_PACKED"); twin && *twin) {
         // The packed pack is the one that makes those copies, and a wide window is what makes the padded ones, so
         // charge and hold are compared there where they can disagree.
-        swaggifier::models::glm5next::GlmModel m;
-        swaggifier::core::LoadPlan plan;
-        std::vector<std::unique_ptr<swaggifier::model::ModelSession>> ss;
-        swaggifier::model::LoadRequest lr;
+        hosohoso::models::glm5next::GlmModel m;
+        hosohoso::core::LoadPlan plan;
+        std::vector<std::unique_ptr<hosohoso::model::ModelSession>> ss;
+        hosohoso::model::LoadRequest lr;
         lr.paths = {std::string(twin)};
         std::string werr;
-        const bool good = m.plan(lr, plan, ss).ok() && swaggifier::core::Loader{}.run(plan, werr) &&
+        const bool good = m.plan(lr, plan, ss).ok() && hosohoso::core::Loader{}.run(plan, werr) &&
                           m.attach(lr, ss).ok() && !ss.empty();
         check(good, "the packed pack opens for the footprint comparison");
         if (good) {
-            auto* ws = static_cast<swaggifier::models::glm5next::GlmSession*>(ss[0].get());
+            auto* ws = static_cast<hosohoso::models::glm5next::GlmSession*>(ss[0].get());
             const std::vector<int32_t> toks = {0, 1, 2, 0, 1, 2, 0, 1, 2};  // past the narrow product's columns
-            swaggifier::model::PrefillRequest pre;
+            hosohoso::model::PrefillRequest pre;
             pre.tokens = toks.data();
             pre.n_tokens = (int) toks.size();
             pre.pos = 0;
@@ -409,7 +409,7 @@ int main() {
             std::string ferr;
             if (auto* fwd = ws->forward(ferr)) {
                 const uint64_t held = fwd->memo_bytes();
-                const uint64_t charged = swaggifier::models::glm5next::forward_footprint_bytes(m.geo(), m.pack(), m.wide_windows_asked());
+                const uint64_t charged = hosohoso::models::glm5next::forward_footprint_bytes(m.geo(), m.pack(), m.wide_windows_asked());
                 check(held > 0, "the packed pack leaves the pass weight copies to compare");
                 check(held <= charged, "the packed pack's copies stay inside the footprint it is charged for");
                 std::printf("  packed pack: charged %llu KiB, the pass holds %llu KiB\n",
@@ -423,7 +423,7 @@ int main() {
     // --- a multi-token window: positions 0 and 1 together, which is also what completes the first DSA pool
     {
         const std::vector<int32_t> two = {0, 1};
-        swaggifier::model::PrefillRequest pre;
+        hosohoso::model::PrefillRequest pre;
         pre.tokens = two.data();
         pre.n_tokens = 2;
         pre.pos = 0;
@@ -437,7 +437,7 @@ int main() {
     {
         const std::vector<int32_t> tok = {2};
         std::vector<float> l(vocab, 0.f);
-        swaggifier::model::DecodeRequest dr;
+        hosohoso::model::DecodeRequest dr;
         dr.tokens = tok.data();
         dr.n_tokens = 1;
         dr.pos = 2;
@@ -473,10 +473,10 @@ int main() {
     //     the card's grouped kernels over the packed rows), so the same window has to give the same answer to within
     //     the quantized activation's tolerance - and a row wired to the wrong expert shows up here as a wrong logit.
     {
-        swaggifier::models::glm5next::GlmModel split_model;
-        swaggifier::core::LoadPlan split_reads;
-        std::vector<std::unique_ptr<swaggifier::model::ModelSession>> split_sessions;
-        swaggifier::model::LoadRequest split_req = req;
+        hosohoso::models::glm5next::GlmModel split_model;
+        hosohoso::core::LoadPlan split_reads;
+        std::vector<std::unique_ptr<hosohoso::model::ModelSession>> split_sessions;
+        hosohoso::model::LoadRequest split_req = req;
         split_req.diag_tier_vram = model.geo().n_used;   // the fewest slots the tier accepts; the rest live in RAM
         const auto sr = split_model.plan(split_req, split_reads, split_sessions);
         check(sr.ok(), "a start with a capped card plans");
@@ -484,10 +484,10 @@ int main() {
         check(loader.run(split_reads, err), "the loader places the capped plan");
         check(split_model.attach(split_req, split_sessions).ok(), "the capped start attaches");
         if (!split_sessions.empty()) {
-            auto* ssess = static_cast<swaggifier::models::glm5next::GlmSession*>(split_sessions[0].get());
+            auto* ssess = static_cast<hosohoso::models::glm5next::GlmSession*>(split_sessions[0].get());
             std::vector<float> sfirst(vocab, 0.f), sat2(vocab, 0.f);
             {
-                swaggifier::model::DecodeRequest dr;
+                hosohoso::model::DecodeRequest dr;
                 dr.tokens = one.data();
                 dr.n_tokens = 1;
                 dr.pos = 0;
@@ -496,7 +496,7 @@ int main() {
             }
             {
                 const std::vector<int32_t> two = {0, 1};
-                swaggifier::model::PrefillRequest pre;
+                hosohoso::model::PrefillRequest pre;
                 pre.tokens = two.data();
                 pre.n_tokens = 2;
                 pre.pos = 0;
@@ -504,7 +504,7 @@ int main() {
             }
             {
                 const std::vector<int32_t> tok = {2};
-                swaggifier::model::DecodeRequest dr;
+                hosohoso::model::DecodeRequest dr;
                 dr.tokens = tok.data();
                 dr.n_tokens = 1;
                 dr.pos = 2;
@@ -535,7 +535,7 @@ int main() {
 
     // --- bounds: a window past the cache is refused, and an empty one is refused
     {
-        swaggifier::model::DecodeRequest dr;
+        hosohoso::model::DecodeRequest dr;
         dr.tokens = one.data();
         dr.n_tokens = 1;
         dr.pos = (int64_t) sess->context();
@@ -563,21 +563,21 @@ int main() {
         bool both = true;
         int which = 0;
         for (const std::string& p : {path, std::string(twin)}) {
-            swaggifier::models::glm5next::GlmModel m;
-            swaggifier::core::LoadPlan plan;
-            std::vector<std::unique_ptr<swaggifier::model::ModelSession>> ss;
-            swaggifier::model::LoadRequest lr;
+            hosohoso::models::glm5next::GlmModel m;
+            hosohoso::core::LoadPlan plan;
+            std::vector<std::unique_ptr<hosohoso::model::ModelSession>> ss;
+            hosohoso::model::LoadRequest lr;
             lr.paths = {p};
             std::string werr;
-            const bool good = m.plan(lr, plan, ss).ok() && swaggifier::core::Loader{}.run(plan, werr) &&
+            const bool good = m.plan(lr, plan, ss).ok() && hosohoso::core::Loader{}.run(plan, werr) &&
                               m.attach(lr, ss).ok() && !ss.empty();
             if (!good) {
                 both = false;
                 std::printf("  %s: %s\n", p.c_str(), werr.empty() ? "could not open" : werr.c_str());
                 continue;
             }
-            auto* ws = static_cast<swaggifier::models::glm5next::GlmSession*>(ss[0].get());
-            swaggifier::model::PrefillRequest pre;
+            auto* ws = static_cast<hosohoso::models::glm5next::GlmSession*>(ss[0].get());
+            hosohoso::model::PrefillRequest pre;
             pre.tokens = wide.data();
             pre.n_tokens = (int) wide.size();
             pre.pos = 0;
@@ -614,22 +614,22 @@ int main() {
             std::vector<std::vector<float>> narrow;
             for (int which = 0; which < 2; ++which) {
                 const std::string pack = which ? std::string(twin) : path;
-                swaggifier::models::glm5next::GlmModel m;
-                swaggifier::core::LoadPlan plan;
-                std::vector<std::unique_ptr<swaggifier::model::ModelSession>> ss;
-                swaggifier::model::LoadRequest lr;
+                hosohoso::models::glm5next::GlmModel m;
+                hosohoso::core::LoadPlan plan;
+                std::vector<std::unique_ptr<hosohoso::model::ModelSession>> ss;
+                hosohoso::model::LoadRequest lr;
                 lr.paths = {pack};
                 std::string werr;
-                const bool good = m.plan(lr, plan, ss).ok() && swaggifier::core::Loader{}.run(plan, werr) &&
+                const bool good = m.plan(lr, plan, ss).ok() && hosohoso::core::Loader{}.run(plan, werr) &&
                                   m.attach(lr, ss).ok() && !ss.empty();
                 check(good, which ? "the packed twin opens again for the narrow comparison"
                                   : "the fp32 pack opens again for the narrow comparison");
                 if (!good) continue;
-                auto* ws = static_cast<swaggifier::models::glm5next::GlmSession*>(ss[0].get());
+                auto* ws = static_cast<hosohoso::models::glm5next::GlmSession*>(ss[0].get());
                 std::vector<float> out(vocab, 0.f);
                 for (int t = 0; t < (int) wide.size(); ++t) {
                     const int32_t tok = wide[(size_t) t];
-                    swaggifier::model::DecodeRequest dr;
+                    hosohoso::model::DecodeRequest dr;
                     dr.tokens = &tok;
                     dr.n_tokens = 1;
                     dr.pos = t;
@@ -685,17 +685,17 @@ int main() {
         const std::vector<int32_t> toks = {0, 1, 2};
         std::vector<int32_t> rows(toks.size(), -1);
         int32_t last_pick = -1;
-        swaggifier::model::LoadRequest lr;
+        hosohoso::model::LoadRequest lr;
         lr.paths = {path};
-        swaggifier::models::glm5next::GlmModel wm;
-        swaggifier::core::LoadPlan wplan;
-        std::vector<std::unique_ptr<swaggifier::model::ModelSession>> wss;
+        hosohoso::models::glm5next::GlmModel wm;
+        hosohoso::core::LoadPlan wplan;
+        std::vector<std::unique_ptr<hosohoso::model::ModelSession>> wss;
         std::string werr;
-        const bool wgood = wm.plan(lr, wplan, wss).ok() && swaggifier::core::Loader{}.run(wplan, werr) &&
+        const bool wgood = wm.plan(lr, wplan, wss).ok() && hosohoso::core::Loader{}.run(wplan, werr) &&
                            wm.attach(lr, wss).ok() && !wss.empty();
         check(wgood, "the pack opens again for the row picks");
         if (wgood) {
-            swaggifier::model::DecodeRequest dr;
+            hosohoso::model::DecodeRequest dr;
             dr.tokens = toks.data();
             dr.n_tokens = (int) toks.size();
             dr.pos = 0;
@@ -705,16 +705,16 @@ int main() {
             check(rows.back() == last_pick, "a window's last row's pick is also its next token");
 
             std::vector<int32_t> steps;
-            swaggifier::models::glm5next::GlmModel sm;
-            swaggifier::core::LoadPlan splan;
-            std::vector<std::unique_ptr<swaggifier::model::ModelSession>> sss;
+            hosohoso::models::glm5next::GlmModel sm;
+            hosohoso::core::LoadPlan splan;
+            std::vector<std::unique_ptr<hosohoso::model::ModelSession>> sss;
             std::string serr;
-            const bool sgood = sm.plan(lr, splan, sss).ok() && swaggifier::core::Loader{}.run(splan, serr) &&
+            const bool sgood = sm.plan(lr, splan, sss).ok() && hosohoso::core::Loader{}.run(splan, serr) &&
                                sm.attach(lr, sss).ok() && !sss.empty();
             check(sgood, "the pack opens again for the same prefixes one at a time");
             if (sgood) {
                 for (size_t t = 0; t < toks.size(); ++t) {
-                    swaggifier::model::DecodeRequest sr;
+                    hosohoso::model::DecodeRequest sr;
                     sr.tokens = &toks[t];
                     sr.n_tokens = 1;
                     sr.pos = (int64_t) t;
@@ -738,18 +738,18 @@ int main() {
         const std::vector<int32_t> ptoks = {0, 1, 2, 0, 2, 1, 1, 0, 2, 2, 1, 0, 0, 2, 1, 2};
         auto run_prompt = [&](int diag_vram, bool use_ring, std::vector<float>& out, std::vector<float>& out2,
                               bool& saw_ring, bool& closed_ring) {
-            swaggifier::models::glm5next::GlmModel pm;
-            swaggifier::core::LoadPlan pplan;
-            std::vector<std::unique_ptr<swaggifier::model::ModelSession>> pss;
-            swaggifier::model::LoadRequest lr;
+            hosohoso::models::glm5next::GlmModel pm;
+            hosohoso::core::LoadPlan pplan;
+            std::vector<std::unique_ptr<hosohoso::model::ModelSession>> pss;
+            hosohoso::model::LoadRequest lr;
             lr.paths = {path};
             if (diag_vram > 0) lr.diag_tier_vram = diag_vram;
             std::string perr;
-            if (!pm.plan(lr, pplan, pss).ok() || !swaggifier::core::Loader{}.run(pplan, perr) ||
+            if (!pm.plan(lr, pplan, pss).ok() || !hosohoso::core::Loader{}.run(pplan, perr) ||
                 !pm.attach(lr, pss).ok() || pss.empty())
                 return false;
-            auto* ps = static_cast<swaggifier::models::glm5next::GlmSession*>(pss[0].get());
-            swaggifier::model::PrefillRequest pre;
+            auto* ps = static_cast<hosohoso::models::glm5next::GlmSession*>(pss[0].get());
+            hosohoso::model::PrefillRequest pre;
             pre.tokens = ptoks.data();
             pre.n_tokens = (int) ptoks.size();
             pre.pos = 0;
@@ -761,7 +761,7 @@ int main() {
             out.assign((size_t) vocab, 0.f);
             if (!pf->copy_logits(out.data(), perr)) return false;
             if (use_ring) {
-                swaggifier::model::PrefillRequest pre2 = pre;
+                hosohoso::model::PrefillRequest pre2 = pre;
                 pre2.pos = (int64_t) ptoks.size();
                 if (!ps->prefill_chunk(pre2).ok()) return false;
                 out2.assign((size_t) vocab, 0.f);

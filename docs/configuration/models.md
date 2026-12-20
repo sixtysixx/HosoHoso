@@ -14,7 +14,7 @@ and starts the next, or [parks](#parking-models-in-ram) it.
   "models": [
     {
       "alias": "Flash-Next",
-      "model": "flash-next.swaggifier",
+      "model": "flash-next.hosohoso",
       "gpu": "all",
       "gpu-mode": "peer",
       "kv": "int8",
@@ -24,7 +24,7 @@ and starts the next, or [parks](#parking-models-in-ram) it.
     },
     {
       "alias": "DeepSeek",
-      "model": "deepseek.swaggifier",
+      "model": "deepseek.hosohoso",
       "gpu": "all",
       "gpu-mode": "peer",
       "max-context": 1048576,

@@ -1,15 +1,15 @@
 #include "common.hpp"
-#include "swaggifier/models/qwen4exp/decode/verify.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/platform/compiler.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/core/progress.hpp"
-#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "hosohoso/models/qwen4exp/decode/verify.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/platform/compiler.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/core/progress.hpp"
+#include "hosohoso/models/qwen4exp/kernels/verify_kernels.hpp"
 #include <algorithm>
 #include <atomic>
 #include <string>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 using namespace verify_detail;
 
 // ================================ PIPELINED WINDOWS (see run_pair) ================================
@@ -27,7 +27,7 @@ uint64_t Verifier::pair_snapshot_bytes(const ModelGeometry& g, const SessionStat
 // the indexer's pooled rows it can complete and its block position.
 bool Verifier::pl_save(std::string& err) {
     if (pair_snap_ == nullptr) { err = "verify: the pair has no snapshot"; return false; }
-    using namespace swaggifier::kernels;
+    using namespace hosohoso::kernels;
     const OnDevice on_device(device_);
     const ModelGeometry& g = *g_;
     SessionState& ss = *ss_;
@@ -50,7 +50,7 @@ bool Verifier::pl_save(std::string& err) {
 }
 
 bool Verifier::pl_restore(std::string& err) {
-    using namespace swaggifier::kernels;
+    using namespace hosohoso::kernels;
     const OnDevice on_device(device_);
     const ModelGeometry& g = *g_;
     SessionState& ss = *ss_;
@@ -75,7 +75,7 @@ bool Verifier::pl_restore(std::string& err) {
 
 // The indexer part of the snapshot, to (save) or from (restore) the buffer after the recurrent state.
 bool Verifier::pl_qsa_copy(bool save, std::string& err) {
-    using namespace swaggifier::kernels;
+    using namespace hosohoso::kernels;
     const ModelGeometry& g = *g_;
     SessionState& ss = *ss_;
     const uint64_t gdn_floats = (uint64_t) g.ssm_state_size * g.ssm_v_heads * g.ssm_state_size +
@@ -194,7 +194,7 @@ bool Verifier::run_pair(Verifier& b, int ta, const int32_t* toka, int64_t pa, co
             if (rb < 0) { release_pair(b0, a1, a0); return false; }
             b_done = rb > 0;
         }
-        swaggifier::platform::cpu_relax();
+        hosohoso::platform::cpu_relax();
     }
     progress_at("pipelined windows: finishing the window", ta);
     if (!a1->run_end(outa, err)) { release_pair(a0, tb > 0 ? b0 : nullptr); return false; }
@@ -231,4 +231,4 @@ bool Verifier::pair_miss(Verifier& b, PoolMultiFn pool, void* userb, std::string
     return pl_restore(err);
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

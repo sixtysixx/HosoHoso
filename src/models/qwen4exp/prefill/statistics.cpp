@@ -1,17 +1,17 @@
-#include "swaggifier/core/device_copy.hpp"
+#include "hosohoso/core/device_copy.hpp"
 #include "state.hpp"
 #include "layout.hpp"
-#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
-#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
-#include "swaggifier/models/qwen4exp/decode/layer.hpp"
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/models/qwen4exp/prefill/prefill.hpp"
+#include "hosohoso/models/qwen4exp/decode/mtp.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/models/qwen4exp/kernels/ngram.hpp"
+#include "hosohoso/models/qwen4exp/decode/layer.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/log.hpp"
 #include <algorithm>
 #include <vector>
 
-namespace swaggifier::prefill {
+namespace hosohoso::prefill {
 using namespace detail;
 
 void Prefill::route_hist_reset() {
@@ -42,7 +42,7 @@ bool Prefill::route_hist_take(std::vector<uint32_t>& out, int64_t& tokens) {
         const core::OnDevice od(m.device);
         cudaStreamSynchronize(m.cs);
         std::vector<uint32_t> h((size_t) m.hist_n);
-        if (swaggifier::core::device_copy(h.data(), m.hist, (size_t) m.hist_n * 4, cudaMemcpyDeviceToHost) != cudaSuccess) return false;
+        if (hosohoso::core::device_copy(h.data(), m.hist, (size_t) m.hist_n * 4, cudaMemcpyDeviceToHost) != cudaSuccess) return false;
         if (out.size() != h.size()) out.assign(h.size(), 0u);
         for (size_t i = 0; i < h.size(); ++i) out[i] += h[i];
         tokens = std::max(tokens, m.hist_tokens);
@@ -58,7 +58,7 @@ void Prefill::set_ple_warm(const int64_t* tokens, int64_t run_pos0, int64_t from
     m.warm.stop.store(false, std::memory_order_relaxed);
     m.warm.pending = false;
     if (m.ss == nullptr || !m.ss->ple.ready() || m.ss->ple.table == nullptr || from < 2) return;
-    const int64_t cap = (int64_t) (m.ss->ple.table->cache_rows() / (2 * swaggifier::kernels::PLE_N_HEADS));
+    const int64_t cap = (int64_t) (m.ss->ple.table->cache_rows() / (2 * hosohoso::kernels::PLE_N_HEADS));
     to = std::min(to, from + cap);
     if (to <= from) return;
     m.warm.tok.assign(tokens + from - 2, tokens + to);
@@ -67,4 +67,4 @@ void Prefill::set_ple_warm(const int64_t* tokens, int64_t run_pos0, int64_t from
     m.warm.pending = true;
 }
 
-}  // namespace swaggifier::prefill
+}  // namespace hosohoso::prefill

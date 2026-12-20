@@ -1,44 +1,44 @@
 // src/models/ernie55/session.cpp - ERNIE-5.5-Flash inference session:
 //   - 43-layer hybrid HCA (37x) + MLA-DSA (6x) + mHC (4 streams) + Latent MXFP4 MoE (42x 512 top-10)
 //   - Decode windows (1..8 rows) via core::ExpertTier (GPU 0 LRU + GPU 1 Peer + CPU pool) + DSpark drafter
-//   - Prompt prefill via Swaggifier's Tensor-Core prefill::mmq (MXFP4 + SiTU-GLU 4/25) + copy-stream double-buffered
+//   - Prompt prefill via HosoHoso's Tensor-Core prefill::mmq (MXFP4 + SiTU-GLU 4/25) + copy-stream double-buffered
 //     staging + dual-GPU prefill::PeerShare + temporary tier->lend()/reclaim() (keeps Decode VRAM cache warm)
 //   - --gpu-mode split: the layers split at the model's cut between two cards (the head card runs the output head,
 //     the logits, the sampling and the drafter); every card-bound state lives in a CardState, set_card rotates the
 //     active one into the members, and the mHC rows cross the cut on hand_off's link, device or pinned path
 #include "models/ernie55/session.hpp"
 
-#include "swaggifier/core/checkpoint_regions.hpp"
-#include "swaggifier/core/conversation_cache.hpp"
-#include "swaggifier/core/device.hpp"
-#include "swaggifier/core/device_copy.hpp"
-#include "swaggifier/core/elastic_array.hpp"
-#include "swaggifier/core/elastic_kv.hpp"
-#include "swaggifier/core/expert_tier.hpp"
-#include "swaggifier/core/gpu_mem_info.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/core/progress.hpp"
-#include "swaggifier/core/window_sync.hpp"
-#include "swaggifier/ggml/ggml.h"
-#include "swaggifier/kernels/bf16_gemv.hpp"
-#include "swaggifier/kernels/cpu/native_expert.hpp"
-#include "swaggifier/kernels/cpu/pool.hpp"
-#include "swaggifier/kernels/elementwise.hpp"
-#include "swaggifier/kernels/iq_kernels.hpp"
-#include "swaggifier/kernels/logprobs.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/kernels/row_norm.hpp"
-#include "swaggifier/kernels/sampler.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/models/ernie55/cache_layout.hpp"
-#include "swaggifier/models/ernie55/kernels.hpp"
-#include "swaggifier/platform/compiler.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/memory.hpp"
-#include "swaggifier/prefill/moe_mmq.hpp"
-#include "swaggifier/prefill/peer_share.hpp"
-#include "swaggifier/program/expert_spill.hpp"
+#include "hosohoso/core/checkpoint_regions.hpp"
+#include "hosohoso/core/conversation_cache.hpp"
+#include "hosohoso/core/device.hpp"
+#include "hosohoso/core/device_copy.hpp"
+#include "hosohoso/core/elastic_array.hpp"
+#include "hosohoso/core/elastic_kv.hpp"
+#include "hosohoso/core/expert_tier.hpp"
+#include "hosohoso/core/gpu_mem_info.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/core/progress.hpp"
+#include "hosohoso/core/window_sync.hpp"
+#include "hosohoso/ggml/ggml.h"
+#include "hosohoso/kernels/bf16_gemv.hpp"
+#include "hosohoso/kernels/cpu/native_expert.hpp"
+#include "hosohoso/kernels/cpu/pool.hpp"
+#include "hosohoso/kernels/elementwise.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"
+#include "hosohoso/kernels/logprobs.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/kernels/row_norm.hpp"
+#include "hosohoso/kernels/sampler.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/models/ernie55/cache_layout.hpp"
+#include "hosohoso/models/ernie55/kernels.hpp"
+#include "hosohoso/platform/compiler.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/memory.hpp"
+#include "hosohoso/prefill/moe_mmq.hpp"
+#include "hosohoso/prefill/peer_share.hpp"
+#include "hosohoso/program/expert_spill.hpp"
 
 #include <cublas_v2.h>
 #include <cuda_runtime.h>
@@ -58,7 +58,7 @@
 #include <utility>
 #include <vector>
 
-namespace swaggifier::models::ernie55 {
+namespace hosohoso::models::ernie55 {
 namespace {
 
 constexpr int kMaxDecodeWindow = 8;
@@ -1055,7 +1055,7 @@ public:
                               prefill::mmq::fits(kTypeMXFP4, g_.n_latent);
         if (want_mmq && prompt_rows_ == 0) {
             if (!open_prompt(total, err)) {
-                swaggifier::log::warn("swaggifier ernie55", "prompt MMQ staging unavailable (%s); falling back to decode path",
+                hosohoso::log::warn("hosohoso ernie55", "prompt MMQ staging unavailable (%s); falling back to decode path",
                                   err.c_str());
                 err.clear();
             }
@@ -1227,7 +1227,7 @@ public:
         const size_t hca_r = hca_row_bytes(), dsa_r = dsa_row_bytes(), idx_r = idx_row_bytes();
         const auto down = [](const uint8_t* dev, core::ConversationBuffer& to) {
             return to.visit(0, to.size(), [&](uint8_t* p, size_t n, size_t at) {
-                return swaggifier::core::device_copy(p, dev + at, n, cudaMemcpyDeviceToHost) == cudaSuccess;
+                return hosohoso::core::device_copy(p, dev + at, n, cudaMemcpyDeviceToHost) == cudaSuccess;
             });
         };
         for (int l = 0; l < g_.n_layers; ++l) {
@@ -1285,7 +1285,7 @@ public:
         const size_t hca_r = hca_row_bytes(), dsa_r = dsa_row_bytes(), idx_r = idx_row_bytes();
         const auto up = [](uint8_t* dev, const core::ConversationBuffer& from) {
             return from.visit(0, from.size(), [&](const uint8_t* p, size_t n, size_t at) {
-                return swaggifier::core::device_copy(dev + at, p, n, cudaMemcpyHostToDevice) == cudaSuccess;
+                return hosohoso::core::device_copy(dev + at, p, n, cudaMemcpyHostToDevice) == cudaSuccess;
             });
         };
         for (int l = 0; l < g_.n_layers; ++l) {
@@ -1332,7 +1332,7 @@ public:
         cudaGetDevice(&was);
         cudaSetDevice(device);
         size_t free_b = 0, total_b = 0;
-        if (swaggifier::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) free_b = 0;
+        if (hosohoso::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) free_b = 0;
         cudaSetDevice(was);
         return free_b;
     }
@@ -1405,7 +1405,7 @@ public:
                 ToCard tc{*this, c};
                 std::string r;
                 if (!tier->reclaim(r))
-                    swaggifier::log::warn("swaggifier ernie55", "elastic KV grow: card %d tier reclaim: %s", c, r.c_str());
+                    hosohoso::log::warn("hosohoso ernie55", "elastic KV grow: card %d tier reclaim: %s", c, r.c_str());
             }
         };
         for (int attempt = 0; attempt < 4; ++attempt) {
@@ -1474,7 +1474,7 @@ public:
             if (s.idx_ea) s.idx_ea->trim((uint64_t) target * idx_r);
         }
         const int64_t freed = backed_ - target;
-        swaggifier::log::info("swaggifier ernie55", "elastic KV: %lld -> %lld positions backed", (long long) backed_,
+        hosohoso::log::info("hosohoso ernie55", "elastic KV: %lld -> %lld positions backed", (long long) backed_,
                           (long long) target);
         backed_ = target;
         if (prompt_rows_ == 0) {
@@ -1484,7 +1484,7 @@ public:
                 ToCard tc{*this, c};
                 std::string e;
                 if (!tier->reclaim(e, /*restore_lent=*/true))
-                    swaggifier::log::warn("swaggifier ernie55", "elastic KV trim: card %d tier reclaim failed: %s", c, e.c_str());
+                    hosohoso::log::warn("hosohoso ernie55", "elastic KV trim: card %d tier reclaim failed: %s", c, e.c_str());
                 tier->grow();
             }
         }
@@ -1813,7 +1813,7 @@ private:
             if (!try_open(c, 2048, 3)) (void) try_open(c, 1024, 2);
         }
         if (split_share_[0] || split_share_[1])
-            swaggifier::log::info("swaggifier ernie55", "split prompt PeerShare: card 0->1 %s, card 1->0 %s (up to %d tokens)",
+            hosohoso::log::info("hosohoso ernie55", "split prompt PeerShare: card 0->1 %s, card 1->0 %s (up to %d tokens)",
                               split_share_[0] ? "active" : "off", split_share_[1] ? "active" : "off", cap_tok);
     }
 
@@ -1836,7 +1836,7 @@ private:
             rows = rows == 0 ? big_.rows : std::min(rows, big_.rows);
             if (share_room_ok) {
                 size_t free_b = 0, total_b = 0;
-                if (swaggifier::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess || free_b < kMmqHeadroom + kSplitShareRoom)
+                if (hosohoso::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess || free_b < kMmqHeadroom + kSplitShareRoom)
                     share_room_ok = false;
             }
         }
@@ -1876,7 +1876,7 @@ private:
             // Never halve `want` (e.g. 32K -> 16K) just to fit optional split PeerShare staging: one 32K expert sweep
             // beats two 16K sweeps with PeerShare.
             size_t free_b = 0, total_b = 0;
-            if (swaggifier::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess) {
+            if (hosohoso::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess) {
                 const uint64_t floor_b = tier ? tier->free_floor() : 0;
                 uint64_t room = (uint64_t) free_b > floor_b ? (uint64_t) free_b - floor_b : 0;
                 const int cur_dev = m_.card_device(card_);
@@ -1952,7 +1952,7 @@ private:
                     // MMQ allocates its stream-k buffers on its first launches: a chunk that left the card no room
                     // for them ended the engine
                     size_t free_b = 0, total_b = 0;
-                    if (swaggifier::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess && free_b >= kMmqHeadroom) {
+                    if (hosohoso::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess && free_b >= kMmqHeadroom) {
                         open_prompt_ring(total, t.r);
                         return true;
                     }
@@ -1970,7 +1970,7 @@ private:
                 // MMQ allocates its stream-k buffers on its first launches: a chunk that left the card no room for
                 // them ended the engine
                 size_t free_b = 0, total_b = 0;
-                if (swaggifier::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess && free_b >= kMmqHeadroom) {
+                if (hosohoso::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess && free_b >= kMmqHeadroom) {
                     open_prompt_ring(total, R);
                     return true;
                 }
@@ -2015,7 +2015,7 @@ private:
                     ? " ring=" + std::to_string((long long) n_prompt_ring_) + "(" +
                           std::to_string((long long) t_ring_ms_.load()) + "ms)"
                     : "";
-            swaggifier::log::info("swaggifier ernie55",
+            hosohoso::log::info("hosohoso ernie55",
                               "prompt MMQ (R=%d): moe=%.0fms (peer_wait=%.0fms), experts dev=%lld bus=%lld file=%lld "
                               "peer=%lld(%lld rows) cpu=%lld(%lld rows)%s",
                               rows, t_prompt_moe_ms_, t_prompt_peer_wait_ms_,
@@ -2038,7 +2038,7 @@ private:
         if (core::ExpertTier* tier = m_.shared_tier(card_).tier.get(); tier && lent_) {
             std::string e;
             if (!tier->reclaim(e, /*restore_lent=*/true))
-                swaggifier::log::warn("swaggifier ernie55", "expert tier reclaim: %s", e.c_str());
+                hosohoso::log::warn("hosohoso ernie55", "expert tier reclaim: %s", e.c_str());
             tier->grow();
         }
         lent_ = false;
@@ -2101,7 +2101,7 @@ private:
     bool ring_open(int want_cap, bool allow_shrink) {
         const size_t past = expert_past();
         size_t free_b = 0, total_b = 0;
-        if (swaggifier::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) return false;
+        if (hosohoso::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) return false;
         const uint64_t floor = kMmqHeadroom + (64ull << 20);
         if (stride_ == 0 || free_b <= floor + past) return false;
         int cap = std::clamp(want_cap > 0 ? want_cap : g_.n_expert, kRingMinExperts, g_.n_expert);
@@ -2114,7 +2114,7 @@ private:
         while (cap >= kRingMinExperts) {
             if (cudaMalloc((void**) &ring_, expert_ring_bytes(cap)) == cudaSuccess) {
                 size_t after_free = 0;
-                if (swaggifier::core::gpu_mem_info(&after_free, &total_b) == cudaSuccess && after_free >= kMmqHeadroom) break;
+                if (hosohoso::core::gpu_mem_info(&after_free, &total_b) == cudaSuccess && after_free >= kMmqHeadroom) break;
                 cudaFree(ring_);   // MMQ still needs its own room beside the ring
                 ring_ = nullptr;
             } else {
@@ -2141,7 +2141,7 @@ private:
             }
         }
         ring_layer_[0] = ring_layer_[1] = -1;
-        swaggifier::log::info("swaggifier ernie55", "prompt expert ring: %d of %d experts per layer (%.2f GiB)", ring_cap_,
+        hosohoso::log::info("hosohoso ernie55", "prompt expert ring: %d of %d experts per layer (%.2f GiB)", ring_cap_,
                           g_.n_expert, (double) expert_ring_bytes(ring_cap_) / 1073741824.0);
         return true;
     }
@@ -2431,7 +2431,7 @@ private:
         cublasSgemm(cublas_, CUBLAS_OP_T, CUBLAS_OP_N, n_out, T, n_in, &alpha, w, n_in, x, n_in, &beta, y, n_out);
     }
 
-    // ---- Fast Prompt MoE (Swaggifier Tensor-Core MMQ + Copy-Stream Double-Buffering + Dual-GPU PeerShare) ----
+    // ---- Fast Prompt MoE (HosoHoso Tensor-Core MMQ + Copy-Stream Double-Buffering + Dual-GPU PeerShare) ----
 
     // Pre-stage layer `moe_l`'s GPU-1 resident experts on the peer card while the main card runs attention.
     void prepare_peer(int moe_l, core::ExpertTier* tier) {
@@ -3742,7 +3742,7 @@ private:
                 }
             }
             if (use_prompt_moe) {
-                // Keep Swaggifier's 60s serve stall watchdog informed during large prompt chunks (e.g. 8K tokens @ 130K+ ctx)
+                // Keep HosoHoso's 60s serve stall watchdog informed during large prompt chunks (e.g. 8K tokens @ 130K+ ctx)
                 core::progress_beat();
                 core::progress_tick();
                 core::progress_at("ernie55 prompt chunk: layer", l, pos0);
@@ -4657,4 +4657,4 @@ std::unique_ptr<model::ModelSession> make_session(ErnieModel& model, std::string
     return s;
 }
 
-}  // namespace swaggifier::models::ernie55
+}  // namespace hosohoso::models::ernie55

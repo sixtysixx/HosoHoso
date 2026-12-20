@@ -4,7 +4,7 @@
 
 #include "window_gemm.cuh"
 
-namespace swaggifier::kernels::wgemm::detail {
+namespace hosohoso::kernels::wgemm::detail {
 
 /// The kernel for windows of up to 8 (nt 1), 16 (nt 2), 32 (nt 4) or 64 (nt 8: two warps a row tile, four tiles each) rows.  Every nt of a kind has the same block shape;
 /// F8 with kw warps on K slices (window_gemm_sliced.cuh).
@@ -26,4 +26,4 @@ template <int F, int RS, int NM, int CH, int ST, int NT, int MW, int CS = 1> Ker
     return k;
 }
 
-}  // namespace swaggifier::kernels::wgemm::detail
+}  // namespace hosohoso::kernels::wgemm::detail

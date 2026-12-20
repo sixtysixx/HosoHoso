@@ -1,9 +1,9 @@
 #pragma once
 // src/kernels/cuda/fp4_cvt.cuh - the E2M1 / E4M3 -> FP16 conversions, shared by the tile experts (expert_tile.cuh) and
 // the v3 prompt attention (qsa_prompt_attn.cu). cvt.rn.f16x2.e2m1x2 / cvt.rn.f16x2.e4m3x2 exist only on the arch- and
-// family-specific targets, so only translation units built for SWAGGIFIER_CUDA_ARCH_A include this header.
+// family-specific targets, so only translation units built for HOSOHOSO_CUDA_ARCH_A include this header.
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 
 // the four bytes of a word as four f16 pairs of E2M1 codes, exactly: byte j (first code in its low nibble) as d[j] (the
 // conversions read the bytes in place, no shifts)
@@ -13,14 +13,14 @@ __device__ __forceinline__ void e2m1x8_f16x2(uint32_t w, uint32_t (&d)[4]) {
         " cvt.rn.f16x2.e2m1x2 %0, b0; cvt.rn.f16x2.e2m1x2 %1, b1; cvt.rn.f16x2.e2m1x2 %2, b2; cvt.rn.f16x2.e2m1x2 %3, b3; }"
         : "=r"(d[0]), "=r"(d[1]), "=r"(d[2]), "=r"(d[3]) : "r"(w));
 #else
-    static constexpr uint16_t kE2M1[16] = {
-        0x0000, 0x3800, 0x3c00, 0x3e00, 0x4000, 0x4200, 0x4400, 0x4600,
-        0x8000, 0xb800, 0xbc00, 0xbe00, 0xc000, 0xc200, 0xc400, 0xc600,
-    };
+    // Branchless register-only LUT (matches nvfp4_grouped_mma.cuh's e2m1x2_half2):
+    // an FP16 E2M1 value has a zero low byte; PRMT selects the high byte of magnitude m
+    // from 0x3E3C3800 / 0x46444240 and ORs in the sign bits at bit 15 and bit 31.
 #pragma unroll
     for (int j = 0; j < 4; ++j) {
-        const uint32_t byte = (w >> (j * 8)) & 0xffu;
-        d[j] = (uint32_t) kE2M1[byte & 0xfu] | ((uint32_t) kE2M1[byte >> 4] << 16);
+        const uint32_t b = w >> (j * 8);
+        const uint32_t hi = __byte_perm(0x3E3C3800u, 0x46444240u, ((b & 7u) << 4) | ((b & 0x70u) << 8));
+        d[j] = hi | ((b & 8u) << 12) | ((b & 0x80u) << 24);
     }
 #endif
 }
@@ -45,4 +45,4 @@ __device__ __forceinline__ void e4m3x4_f16x2(uint32_t w, uint32_t& lo, uint32_t&
 #endif
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

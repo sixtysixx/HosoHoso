@@ -2,12 +2,12 @@
 // against ggml's single-token MXFP4 dot (bitwise equal) and a double-precision reference.
 //
 //     build/mxfp4_cpu_rows_test [--bench]
-#include "swaggifier/ggml/ggml.h"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/kernels/cpu/mxfp4_avx2.hpp"
-#include "swaggifier/kernels/cpu/mxfp4_avx512.hpp"
-#include "swaggifier/kernels/cpu/native_expert.hpp"
-#include "swaggifier/kernels/cpu/swiglu.hpp"
+#include "hosohoso/ggml/ggml.h"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/kernels/cpu/mxfp4_avx2.hpp"
+#include "hosohoso/kernels/cpu/mxfp4_avx512.hpp"
+#include "hosohoso/kernels/cpu/native_expert.hpp"
+#include "hosohoso/kernels/cpu/swiglu.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -20,7 +20,7 @@
 #include <thread>
 #include <vector>
 
-namespace cpu = swaggifier::kernels::cpu;
+namespace cpu = hosohoso::kernels::cpu;
 
 namespace {
 

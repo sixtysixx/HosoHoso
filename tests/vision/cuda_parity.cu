@@ -3,7 +3,7 @@
 //
 //   vision_cuda_parity kernels
 //   vision_cuda_parity encoder <mmproj.gguf> <image>
-//   vision_cuda_parity video <model.swaggifier | mmproj.gguf> <clip>
+//   vision_cuda_parity video <model.hosohoso | mmproj.gguf> <clip>
 //
 // kernels: random inputs at the real geometry (1152 columns, 16 heads of 72); each result against a double
 // precision host computation of the same operation, bitwise repeatability, and a row's independence of the rows
@@ -26,13 +26,13 @@
 
 #include <cublas_v2.h>
 
-#include "swaggifier/core/model_file.hpp"
-#include "swaggifier/vision/encoder_cpu.hpp"
-#include "swaggifier/vision/encoder_cuda.hpp"
-#include "swaggifier/vision/video.hpp"
+#include "hosohoso/core/model_file.hpp"
+#include "hosohoso/vision/encoder_cpu.hpp"
+#include "hosohoso/vision/encoder_cuda.hpp"
+#include "hosohoso/vision/video.hpp"
 #include "vision_kernels.cuh"
 
-using namespace swaggifier::vision;
+using namespace hosohoso::vision;
 
 namespace {
 
@@ -332,7 +332,7 @@ void test_elementwise() {
 int run_encoder(const char* mmproj, const char* image) {
     std::string err;
     Mmproj mp;
-    if (!mp.open(swaggifier::core::FileRange(mmproj), err)) { std::printf("%s\n", err.c_str()); return 2; }
+    if (!mp.open(hosohoso::core::FileRange(mmproj), err)) { std::printf("%s\n", err.c_str()); return 2; }
     std::ifstream f(image, std::ios::binary);
     const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
     Image img;
@@ -396,10 +396,10 @@ std::vector<float> embed_of(CpuEncoder& enc, const std::vector<float>& patches, 
 
 int run_video(const char* model, const char* clip) {
     std::string err;
-    swaggifier::core::ModelFile file;
-    swaggifier::core::FileRange range(model);
+    hosohoso::core::ModelFile file;
+    hosohoso::core::FileRange range(model);
     const std::string m = model;
-    if (m.size() > 7 && m.compare(m.size() - 7, 7, ".swaggifier") == 0) {
+    if (m.size() > 7 && m.compare(m.size() - 7, 7, ".hosohoso") == 0) {
         if (!file.open(m, err) || file.range("vision/mmproj").empty()) { std::printf("no vision/mmproj in %s %s\n", model, err.c_str()); return 2; }
         range = file.range("vision/mmproj");
     }
@@ -504,7 +504,7 @@ int main(int argc, char** argv) {
     } else if (argc >= 4 && !std::strcmp(argv[1], "video")) {
         if (run_video(argv[2], argv[3]) != 0) return 2;
     } else {
-        std::fprintf(stderr, "usage: vision_cuda_parity kernels | encoder <mmproj.gguf> <image> | video <model.swaggifier | mmproj.gguf> <clip>\n");
+        std::fprintf(stderr, "usage: vision_cuda_parity kernels | encoder <mmproj.gguf> <image> | video <model.hosohoso | mmproj.gguf> <clip>\n");
         return 2;
     }
     std::printf(g_fail ? "FAILED (%d)\n" : "all passed\n", g_fail);

@@ -1,9 +1,9 @@
-"""ProcessEngine: one resident `swaggifier --serve` child process, driven over stdin and stdout.
+"""ProcessEngine: one resident `hosohoso --serve` child process, driven over stdin and stdout.
 
 Protocol (one line each):
   * start: stdout `INFO k=v ...` lines, then `READY <ctx> [stop]` (stop: STOP is honoured mid-request). A session state that
     grows with its conversations says how far in its INFO facts: `kv_room=<target>:<bytes>:<tokens>`, the VRAM the state on
-    <target> (`cuda<N>`) can still take beyond what the load's `swaggifier load: kv` lines backed there, and the tokens its
+    <target> (`cuda<N>`) can still take beyond what the load's `hosohoso load: kv` lines backed there, and the tokens its
     sessions hold together then (the ceiling of the start's `kv` line).
   * solo: `GEN <max_new> [k=v ...] <ids>` (GENI with embeddings) -> `T <id>`, `PP <read> <total> ...`,
     `RESUME <n>`, then `DONE ...` (its last field: the run's decode windows); `STOP` ends it early. With `logprobs=K` each `T` line follows its
@@ -436,7 +436,7 @@ class ProcessEngine:
                 except OSError:
                     pass
                 self.log = None
-            raise EngineStartError(f"the engine could not be started: {e}", log) from e
+            raise EngineStartError(f"the engine could not be started: {engine_bin}: {e}", log) from e
         frame_pipes(self.proc, sink is not None or bool(stamped))
         proc = self.proc
         self.err_pump = None
@@ -754,7 +754,7 @@ class ProcessEngine:
                     break
             return f"{status}, last error in its log: {' | '.join(block)}"
         lines = [x.strip() for x in raw_lines]
-        last = next((x for x in reversed(lines) if x.startswith("swaggifier")), "")
+        last = next((x for x in reversed(lines) if x.startswith("hosohoso")), "")
         return f"{status}, last log line: {last}" if last else f"{status}, nothing in its log"
 
     def alive(self) -> bool:

@@ -1,13 +1,13 @@
 // src/models/ernie55/adapter.cpp - ERNIE-5.5-Flash ModelAdapter registration, flags, tool form, and token names.
 #include "models/ernie55/adapter.hpp"
 
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/core/diag.hpp"
-#include "swaggifier/core/model_file.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/model/flags.hpp"
-#include "swaggifier/model/route_flags.hpp"
-#include "swaggifier/program/options.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/core/diag.hpp"
+#include "hosohoso/core/model_file.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/model/flags.hpp"
+#include "hosohoso/model/route_flags.hpp"
+#include "hosohoso/program/options.hpp"
 #include "models/ernie55/context_policy.hpp"
 #include "models/ernie55/dspark.hpp"
 #include "models/ernie55/meta.hpp"
@@ -15,7 +15,7 @@
 
 #include <cstdlib>
 
-namespace swaggifier::models::ernie55 {
+namespace hosohoso::models::ernie55 {
 namespace {
 
 constexpr float kRoutePriorBare = 0.05f;
@@ -80,7 +80,7 @@ public:
             return true;
         }
         if (a == "--draft-log") {
-            swaggifier::core::diagnostics().draft_log = args.next("--draft-log");
+            hosohoso::core::diagnostics().draft_log = args.next("--draft-log");
             return true;
         }
         if (a == "--diag-rows") {
@@ -104,7 +104,7 @@ public:
         if (o.kv.empty()) o.kv = "fp8";
         ctxp::CacheFormat fmt = ctxp::CacheFormat::Fp8;
         if (!ctxp::cache_format(o.kv, fmt)) {
-            swaggifier::log::error("swaggifier ernie55", "--kv %s: ERNIE-5.5 supports fp8 (default) or fp16", o.kv.c_str());
+            hosohoso::log::error("hosohoso ernie55", "--kv %s: ERNIE-5.5 supports fp8 (default) or fp16", o.kv.c_str());
             return 2;
         }
         core::ModelFile file;
@@ -114,10 +114,10 @@ public:
         if (!o.spec_given) {
             o.spec = (drafter || o.suffix_draft > 0) ? kDsparkBlock + 1 : 0;
             if (opened && !drafter)
-                swaggifier::log::info("swaggifier ernie55", "no dspark section: %s", o.spec >= 2 ? "prompt lookup" : "plain decode");
+                hosohoso::log::info("hosohoso ernie55", "no dspark section: %s", o.spec >= 2 ? "prompt lookup" : "plain decode");
         }
         if (o.spec >= 2 && o.spec_oracle.empty() && !drafter && o.suffix_draft <= 0) {
-            swaggifier::log::warn("swaggifier ernie55", "--spec %d off: the pack has no dspark section", o.spec);
+            hosohoso::log::warn("hosohoso ernie55", "--spec %d off: the pack has no dspark section", o.spec);
             o.spec = 0;
         }
         int top_k = 0;
@@ -126,7 +126,7 @@ public:
             const core::Json* used = kv ? kv->get("ernie55.expert_used_count") : nullptr;
             top_k = used ? (int) used->num() : 0;
         }
-        return model::finish_route_flags(o, top_k, kRoutePriorBare, "swaggifier ernie55");
+        return model::finish_route_flags(o, top_k, kRoutePriorBare, "hosohoso ernie55");
     }
 
     model::TokenNames token_names() const override {
@@ -141,4 +141,4 @@ private:
 
 std::unique_ptr<model::ModelAdapter> make_adapter() { return std::make_unique<Adapter>(); }
 
-}  // namespace swaggifier::models::ernie55
+}  // namespace hosohoso::models::ernie55

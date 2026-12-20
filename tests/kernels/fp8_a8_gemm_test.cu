@@ -15,8 +15,8 @@
 // --stress N: that repeat count (default 100; 0 only with --bench, which skips the repeat).  --bench: the call timed at
 // 200, 300, 1024, 4096 and 16743 tokens, us a call.  --tiers (with --bench): at each of those lengths, tile schedules
 // timed through the same launcher, each checked bitwise against the public entry.  Exit 77 without a GPU.
-#include "swaggifier/kernels/fp8_gemm.hpp"
-#include "swaggifier/kernels/fp8_tma/fp8_gemm.cuh"
+#include "hosohoso/kernels/fp8_gemm.hpp"
+#include "hosohoso/kernels/fp8_tma/fp8_gemm.cuh"
 
 #include <cuda_fp8.h>
 #include <cuda_runtime.h>
@@ -32,8 +32,8 @@
 #include <vector>
 
 namespace {
-namespace bk = swaggifier::kernels;
-namespace ft = swaggifier::kernels::fp8_tma;
+namespace bk = hosohoso::kernels;
+namespace ft = hosohoso::kernels::fp8_tma;
 
 constexpr int K = 8192, ROWS = 256, TMAX = 16743, GUARD = 64, ZERO_TOKEN = 5;
 constexpr uint32_t SENTINEL = 0x7fc0dead;
@@ -137,7 +137,7 @@ void check_ref(const Inputs& in, const std::vector<float>& out, const std::vecto
             }
             const double sc = (double) in.xs[(size_t) t] * (double) bf16f(in.ws[(size_t) r]);
             const double ref = s * sc;
-            const double u_acc = SWAGGIFIER_CUDA_CC >= 100 ? std::ldexp(1.0, -24) : std::ldexp(1.0, -22);
+            const double u_acc = HOSOHOSO_CUDA_CC >= 100 ? std::ldexp(1.0, -24) : std::ldexp(1.0, -22);
             const double acc = (K * u_acc * a * sc) * (1.0 + std::ldexp(1.0, -8));
             const double tol = acc + std::ldexp(1.0, -8) * (std::fabs(ref) + acc) * 1.01 + 1e-30;
             const double got = out[(size_t) t * ROWS + r];
@@ -176,7 +176,7 @@ template <typename F> double time_us(F f, cudaEvent_t a, cudaEvent_t b) {
     return best;
 }
 
-#if SWAGGIFIER_CUDA_CC >= 120
+#if HOSOHOSO_CUDA_CC >= 120
 struct Bench {
     ft::Fp8A8Operands p;
     float* y;
@@ -353,7 +353,7 @@ int main(int argc, char** argv) {
                             stress, TMAX);
         };
         repeat("fp8_a8_gemm_f32", [&] { bk::fp8_a8_gemm_f32(g, dy, s1); });
-#if SWAGGIFIER_CUDA_CC >= 120
+#if HOSOHOSO_CUDA_CC >= 120
         repeat("64x128 2x4 two CTAs a SM", [&] {
             ft::launch_fp8_a8_tma_mma<ft::Fp8A8TmaMmaSchedule<64, 128, 128, 2, 4, 2, 2>>(p, F32Out{dy, ROWS},
                                                                                        ft::LinearIdentityEpilogue{}, s1);
@@ -378,7 +378,7 @@ int main(int argc, char** argv) {
             std::printf("bench fp8_a8_gemm_f32 T %d k %d rows %d: %.1f us a call (%.0f TFLOP/s)\n", T, K, ROWS, us,
                         2.0 * T * K * ROWS / us * 1e-6);
             if (!tiers) continue;
-#if SWAGGIFIER_CUDA_CC >= 120
+#if HOSOHOSO_CUDA_CC >= 120
             Bench bt{{dx, dxs, dw, reinterpret_cast<const __nv_bfloat16*>(dws), ROWS, K, T}, dy, full, a, b};
             using ft::Fp8A8TmaMmaSchedule;
             using R = ft::Fp8MmaRaster;

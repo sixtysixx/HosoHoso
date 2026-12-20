@@ -1,16 +1,16 @@
-#include "swaggifier/models/qwen4exp/shared_names.hpp"
+#include "hosohoso/models/qwen4exp/shared_names.hpp"
 #include "report.hpp"
 
 #include "../load/engine_local.hpp"
-#include "swaggifier/core/expert_source.hpp"
-#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
-#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
-#include "swaggifier/models/qwen4exp/options.hpp"
+#include "hosohoso/core/expert_source.hpp"
+#include "hosohoso/models/qwen4exp/decode/mtp.hpp"
+#include "hosohoso/models/qwen4exp/kernels/ngram.hpp"
+#include "hosohoso/models/qwen4exp/options.hpp"
 
 #include <algorithm>
 #include <cstdio>
 
-namespace swaggifier::models::qwen4exp::cli {
+namespace hosohoso::models::qwen4exp::cli {
 
 void print_routing_dump(const std::string& path, int64_t records) {
     std::printf("%-24s %s (%lld records of layer, k, ids, weights)\n", "routing dumped",
@@ -167,4 +167,4 @@ double print_generation(const Options& o, const std::vector<int64_t>& produced, 
     return decode_ms;
 }
 
-}  // namespace swaggifier::models::qwen4exp::cli
+}  // namespace hosohoso::models::qwen4exp::cli

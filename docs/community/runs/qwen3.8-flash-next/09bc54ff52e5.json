@@ -31,5 +31,5 @@
   "draft_len_struct": 6.5,
   "draft_len_prose": 2.0,
   "engine_args": "--gpu 0 --max-context 66661 --kv int8",
-  "notes": "Swift-1.5 GSQ-RCO IQ3_S GGUF converted to a .swaggifier pack (87 GiB); single RTX 5090 at 600 W, 121 GiB DDR5; first 5090 row for the Swift pack"
+  "notes": "Swift-1.5 GSQ-RCO IQ3_S GGUF converted to a .hosohoso pack (87 GiB); single RTX 5090 at 600 W, 121 GiB DDR5; first 5090 row for the Swift pack"
 }

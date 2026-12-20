@@ -1,9 +1,9 @@
 // tests/spec/controller_test.cpp - the speculation controller's decisions (no model, no GPU).
-#include "swaggifier/spec/controller.hpp"
+#include "hosohoso/spec/controller.hpp"
 
 #include <cstdio>
 
-using namespace swaggifier::spec;
+using namespace hosohoso::spec;
 
 namespace {
 int g_fail = 0;

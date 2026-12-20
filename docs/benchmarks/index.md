@@ -1,11 +1,13 @@
 # Benchmarks and benchmark-derived fine-tuning
 
 This page covers the benchmark tooling: a catalog of public benchmarks from
-[Kaggle Benchmarks](https://www.kaggle.com/benchmarks) and
+[Kaggle Benchmarks](https://www.kaggle.com/benchmarks),
 [Artificial Analysis Evaluations](https://artificialanalysis.ai/evaluations),
-adapters that download open datasets into one unified JSONL schema, a runner
-that scores a local Swaggifier server, and a converter that turns benchmark records
-into supervised fine-tuning (SFT) text for `tools/swaggifier/finetune/train_knowledge.py`.
+[Hugging Face Datasets](https://huggingface.co/datasets), and official upstream
+harnesses, adapters that download open datasets into one unified JSONL schema,
+a runner that scores a local HosoHoso server, a manifest-driven model/preset
+matrix runner, and a converter that turns benchmark records into supervised
+fine-tuning (SFT) text for `tools/hosohoso/finetune/train_knowledge.py`.
 
 ## Sources
 
@@ -20,6 +22,14 @@ into supervised fine-tuning (SFT) text for `tools/swaggifier/finetune/train_know
   `omniscience`, `gpqa-diamond`, `ifbench`, `mmlu-pro`, `math-500`,
   `scicode`, `artificial-analysis-long-context-reasoning`), with links to the
   evaluation page and, where one exists, the public dataset or harness.
+- **Hugging Face Datasets:** <https://huggingface.co/datasets>. Open datasets
+  are sampled through the datasets-server `/rows` API (`gsm8k`, `aime_2025`,
+  `ifeval`, `bfcl_v3`, `truthfulqa`, `humaneval`); gated or harness-dependent
+  entries (`gpqa_diamond`, `livecodebench`, `swebench_verified`) stay in the
+  catalog as links and are skipped by the fetcher with a reason.
+- **Official benchmark harnesses:** <https://github.com>. Catalog-only entries
+  whose datasets and execution harnesses are maintained upstream
+  (`tau2_bench`, `terminal_bench`).
 
 The catalog is stored in `data/benchmarks/catalog.json`. Each entry records the
 benchmark id, source, source URL, task type, dataset/harness links where known,
@@ -40,6 +50,22 @@ datasets-server `/rows` API (or the `datasets` library when installed):
 | `ifbench`          | [allenai/IFBench_test](https://huggingface.co/datasets/allenai/IFBench_test)                                                   | `default` / `train` | `instruction_following` |
 | `aa_lcr`           | [ArtificialAnalysis/AA-LCR](https://huggingface.co/datasets/ArtificialAnalysis/AA-LCR)                                         | `default` / `test`  | `long_context`          |
 | `scicode`          | [SciCode1/SciCode](https://huggingface.co/datasets/SciCode1/SciCode)                                                           | `default` / `test`  | `code`                  |
+| `gsm8k`            | [openai/gsm8k](https://huggingface.co/datasets/openai/gsm8k)                                                                   | `main` / `test`     | `math`                  |
+| `aime_2025`        | [opencompass/AIME2025](https://huggingface.co/datasets/opencompass/AIME2025)                                                   | `AIME2025-I`, `AIME2025-II` / `test` | `math`   |
+| `ifeval`           | [google/IFEval](https://huggingface.co/datasets/google/IFEval)                                                                 | `default` / `train` | `instruction_following` |
+| `bfcl_v3`          | [teddyyyy123/bfcl_v3](https://huggingface.co/datasets/teddyyyy123/bfcl_v3)                                                     | `default` / `train` | `tool_call`             |
+| `truthfulqa`       | [truthfulqa/truthful_qa](https://huggingface.co/datasets/truthfulqa/truthful_qa)                                               | `multiple_choice` / `validation` | `multiple_choice` |
+| `humaneval`        | [openai/openai_humaneval](https://huggingface.co/datasets/openai/openai_humaneval)                                             | `openai_humaneval` / `test` | `code`          |
+
+Catalog-only entries (no local dataset adapter, skipped with a reason):
+
+| Key | Source | URL | Task type | Reason |
+| --- | --- | --- | --- | --- |
+| `gpqa_diamond` | Hugging Face | [Idavidrein/gpqa](https://huggingface.co/datasets/Idavidrein/gpqa) | `multiple_choice` | Gated on Hugging Face (requires authentication) |
+| `livecodebench` | Hugging Face | [livecodebench/code_generation](https://huggingface.co/datasets/livecodebench/code_generation) | `code` | Official harness/private tests required |
+| `swebench_verified` | Hugging Face | [princeton-nlp/SWE-bench_Verified](https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified) | `code` | Official repository execution harness required |
+| `tau2_bench` | Official | [sierra-research/tau2-bench](https://github.com/sierra-research/tau2-bench) | `instruction_following` | Official GitHub harness required |
+| `terminal_bench` | Official | [laude-institute/terminal-bench](https://github.com/laude-institute/terminal-bench) | `code` | Official GitHub harness required |
 
 `aa_briefcase_lite` ([ArtificialAnalysis/AA-Briefcase-Lite](https://huggingface.co/datasets/ArtificialAnalysis/AA-Briefcase-Lite))
 is rubric-structured rather than question/answer, so it appears in the catalog
@@ -70,7 +96,7 @@ limit. Fetch public Kaggle leaderboards for catalog entries that have one:
 python tools/benchmarks/fetch_benchmarks.py --kaggle-leaderboards
 ```
 
-Run benchmarks against a local Swaggifier server (OpenAI-compatible endpoint):
+Run benchmarks against a local HosoHoso server (OpenAI-compatible endpoint):
 
 ```bash
 python tools/benchmarks/run_benchmarks.py \
@@ -78,6 +104,63 @@ python tools/benchmarks/run_benchmarks.py \
   --model Qwen4-35B-A3B-Abliterated \
   --datasets math500,mmlu_pro --limit 5
 ```
+
+Run the official IFEval and HumanEval runners (IFEval reads
+`data/benchmarks/datasets/ifeval.jsonl` and grades strict/loose with the
+vendored Google Research evaluator; HumanEval executes generated code in an
+isolated temp directory with `-I`, cleared `PYTHONPATH`, and a 15 s timeout):
+
+```bash
+python scripts/eval_suite.py --bench ifeval_jsonl --tag <tag> --model <alias> --limit 50
+python scripts/eval_suite.py --bench humaneval --tag <tag> --model <alias> --limit 50
+```
+
+Generate and run the deterministic tool-calling smoke suite:
+
+```bash
+python tools/benchmarks/tool_calling.py \
+  --base-url http://127.0.0.1:8099/v1 --model <alias>
+```
+
+Run the manifest-driven model/preset matrix (one server on 127.0.0.1:8099 at a
+time, speed + accuracy + tool calling + vision smoke, evidence under `--out`):
+
+```bash
+python tools/benchmarks/run_model_matrix.py \
+  --matrix data/benchmarks/model_matrix.json \
+  --out results/benchmarks/<run-tag> \
+  --benchmarks mmlu_pro,math500,gsm8k,aime_2025,truthfulqa,ifeval_jsonl,humaneval,bfcl_v3,tool_calling \
+  --limit 50 --speed --tool-calling --vision-smoke
+```
+
+`--dry-run` prints every planned command without starting a server. The
+manifest records each model's source URL, license, size, SHA-256, preset,
+context/KV/vision settings, and benchmark list; free downloads live under
+`models/downloaded/` (ignored by git) and are never committed.
+
+Measured matrix results, reduced limits, NOT MEASURED entries, and evidence
+paths are in [results.md](results.md) ([results.pdf](results.pdf)); this page
+is also available as [index.pdf](index.pdf).
+
+### Related files and tool map
+
+| Path | Contents |
+| --- | --- |
+| [`tools/benchmarks/fetch_benchmarks.py`](../../tools/benchmarks/fetch_benchmarks.py) | Catalog listing, dataset adapters, Kaggle leaderboard fetch |
+| [`tools/benchmarks/run_benchmarks.py`](../../tools/benchmarks/run_benchmarks.py) | OpenAI-compatible local server runner and scorer |
+| [`tools/benchmarks/run_model_matrix.py`](../../tools/benchmarks/run_model_matrix.py) | Manifest-driven model/preset matrix runner |
+| [`tools/benchmarks/make_finetune_data.py`](../../tools/benchmarks/make_finetune_data.py) | Benchmark records to `{"text": ...}` SFT JSONL |
+| [`tools/benchmarks/distillkit_sft.py`](../../tools/benchmarks/distillkit_sft.py) | DistillKit `DistillationTrainer` + QLoRA launcher |
+| [`tools/benchmarks/tool_calling.py`](../../tools/benchmarks/tool_calling.py) | Deterministic tool-calling smoke suite |
+| [`tools/benchmarks/lean_facts.py`](../../tools/benchmarks/lean_facts.py) | Facts exported to the Lean invariant model |
+| [`tests/lean/BenchmarkInvariants.lean`](../../tests/lean/BenchmarkInvariants.lean) | Lean model of benchmark invariants |
+| [`tools/test_benchmarks_lean.py`](../../tools/test_benchmarks_lean.py) | Lean invariant tests |
+| [`data/benchmarks/model_matrix.json`](../../data/benchmarks/model_matrix.json) | Model/preset matrix manifest |
+| [`data/benchmarks/catalog.json`](../../data/benchmarks/catalog.json) | Benchmark catalog |
+| [`scripts/eval_suite.py`](../../scripts/eval_suite.py) | IFEval and HumanEval runners |
+| [`docs/benchmarks/results.md`](results.md) | Measured matrix results, reduced limits, NOT MEASURED rows |
+| [`docs/benchmarks/results.pdf`](results.pdf) | PDF of the matrix results |
+| [`docs/benchmarks/index.pdf`](index.pdf) | PDF of this page |
 
 Generate benchmark-derived SFT text for fine-tuning:
 
@@ -90,8 +173,8 @@ python tools/benchmarks/make_finetune_data.py --out-dir data/benchmarks/finetune
 `notebooks/finetune_qwen4_benchmarks.ipynb` is a self-contained Colab/Kaggle
 notebook that installs `notebooks/requirements.txt`, generates or uploads
 benchmark-derived SFT JSONL, and runs the QLoRA fine-tune through
-`tools/swaggifier/finetune/train_knowledge.py`, exporting a merged bf16 Hugging Face
-checkpoint for GGUF/Swaggifier conversion. On Kaggle, enable a GPU accelerator and
+`tools/hosohoso/finetune/train_knowledge.py`, exporting a merged bf16 Hugging Face
+checkpoint for GGUF/HosoHoso conversion. On Kaggle, enable a GPU accelerator and
 add the datasets/training files as notebook inputs; on Colab, mount Google
 Drive or upload the train/val JSONL. The notebook accepts the output of
 `make_finetune_data.py` directly.
@@ -116,9 +199,10 @@ Every dataset adapter and runner record is one JSON object per line:
 }
 ```
 
-- `source` is `"kaggle"` or `"artificial_analysis"`.
+- `source` is `"kaggle"`, `"artificial_analysis"`, `"huggingface"`, or
+  `"official"`.
 - `task_type` is one of `multiple_choice`, `math`, `short_answer`,
-  `long_context`, `instruction_following`, `code`, or `rubric`.
+  `long_context`, `instruction_following`, `code`, `rubric`, or `tool_call`.
 - `prompt` is ready to send to a chat model. For multiple choice it includes
   the lettered choices and an answer-format instruction.
 - `choices` is a list or `null`; `answer` is the canonical answer string or
@@ -139,13 +223,21 @@ records:
   `answer`, accepting equivalent numeric/symbolic forms where supported.
 - **Short answer:** normalizes casing/whitespace/punctuation and checks for the
   canonical answer.
+- **Tool call:** sends `metadata.tools` as OpenAI `tools` with
+  `tool_choice: "auto"`, parses `message.tool_calls` into `{name, arguments}`
+  (arguments parsed as JSON objects), and scores `1` only when every expected
+  call matches in order; malformed arguments score `0` and missing/unparseable
+  ground truth scores `None`. The summary includes `tool_call_accuracy` and each
+  result record stores the parsed `tool_calls`.
 
 `long_context`, `instruction_following`, `code`, and `rubric` records are saved
-with model responses but are **not scored** locally: `aa_lcr` does not bundle
-its source documents, `ifbench` requires the external `instruction_verifier`
-scoring harness, `scicode` is a multi-step code benchmark with its own test
-harness, and rubric checks need a rubric grader. Treat their outputs as
-generation artifacts for external evaluation, not pass/fail numbers.
+with model responses but are **not scored** locally by `run_benchmarks.py`:
+`aa_lcr` does not bundle its source documents, `ifbench` requires the external
+`instruction_verifier` scoring harness, `scicode` is a multi-step code benchmark
+with its own test harness, and rubric checks need a rubric grader. `ifeval` is
+graded by `scripts/eval_suite.py --bench ifeval_jsonl` with the vendored strict
+and loose evaluators; `humaneval` is graded by `scripts/eval_suite.py --bench
+humaneval` by executing `prompt + response + test` in an isolated subprocess.
 
 ## Benchmark-derived SFT format
 
@@ -157,8 +249,8 @@ evaluation splits you choose to reserve) into JSONL where each line is:
 ```
 
 This is the same `{"text": ...}` corpus format consumed by
-`tools/swaggifier/finetune/train_knowledge.py` and the knowledge pipeline described in
-[Swaggifier](../compression/index.md) ([Swaggified Compression](../compression/compression.md), [Swaggified Finetune](../compression/finetune.md)). For math and code records the solution
+`tools/hosohoso/finetune/train_knowledge.py` and the knowledge pipeline described in the
+[HosoHoso component index](../compression/index.md) ([HosoHoso Compression](../compression/compression.md), [HosoHoso Finetune](../compression/finetune.md)). For math and code records the solution
 field is used when present; for multiple choice and short answer the canonical
 answer is used as the target. The script writes `train.jsonl` and `val.jsonl`
 under `--out-dir` so the notebook can train and evaluate directly.
@@ -184,3 +276,23 @@ under `--out-dir` so the notebook can train and evaluate directly.
 - **Sampling:** without the `datasets` library, dataset fetches are samples via
   the datasets-server API limited by `--limit`; full-split numbers require the
   full download.
+- **Tool calling:** BFCL v3 scoring compares exact JSON arguments in order; it
+  does not unwrap BFCL's list-wrapped scalar ground-truth values or run the
+  official AST/executable BFCL checker. The deterministic `tool_calling` suite
+  is a small smoke set, not a leaderboard.
+- **HumanEval:** the runner executes untrusted generated code only in a fresh
+  temp directory with `-I`, cleared `PYTHONPATH`, and a 15 s timeout; it is not a
+  container sandbox.
+- **Free models:** Muse-Glimmer 1.5 30B GGUF is Apache-2.0
+  (`meta-models/Muse-Glimmer-1.5-30B-GGUF`); NVIDIA Nemotron 3.5 Bolt E4B is
+  OpenMDW-1.1 (post-trained on Gemma 4, Apache-2.0) via
+  `bartowski/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF`. Weights are downloaded under
+  `models/downloaded/`, checked by SHA-256, and never committed.
+- **Matrix coverage:** all 13 local variants run sequentially on one RTX 4080 SUPER 16 GB (`sm_89`);
+  `max_context` is 8192 for chat benchmark runs, and per-benchmark limits are
+  recorded in [results.md](results.md). `inkling-mx8` requires Hopper (`sm_90+`)
+  MXFP8 prefill tiles and cannot run on `sm_89`. Native compression presets are
+  labels of the shipped packs; PPL/KLD are only reported when a matching
+  reference exists under `models/`.
+- **Prose extraction:** `gsm8k`, `mmlu_pro`, and `truthfulqa` regex extraction
+  expects boxed or prefixed answers and can under-score concise prose responses.

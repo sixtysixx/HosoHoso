@@ -25,7 +25,7 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures"
 OFFICIAL = (FIXTURES / "hy4_flash_chat_template.jinja").read_text(encoding="utf-8")
 GOLDEN = json.loads((FIXTURES / "hy4_flash_golden.json").read_text(encoding="utf-8"))
 PACK_SUFFIX = ":6124c78e"
-TEST_PACK = Path("/mnt/nvme/models/Hy4-flash-Q4_K_M-test.swaggifier")
+TEST_PACK = Path("/mnt/nvme/models/Hy4-flash-Q4_K_M-test.hosohoso")
 
 
 def pack_template() -> str:
@@ -393,7 +393,7 @@ class Config(unittest.TestCase):
         import sys
         sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
         from model_file import ModelWriter
-        path = self.dir / "hy.swaggifier"
+        path = self.dir / "hy.hosohoso"
         w = ModelWriter(str(path))
         w.add_bytes("meta", json.dumps(META).encode())
         for n, b in {"vocab.json": b'{"a": 0}', "merges.txt": b"a a", "token_type.json": b"[1]",
@@ -403,7 +403,7 @@ class Config(unittest.TestCase):
         return str(path)
 
     def test_the_pack_gives_the_dialect_and_the_recommended_sampling(self):
-        engine_bin = self.dir / "swaggifier"
+        engine_bin = self.dir / "hosohoso"
         engine_bin.write_text("")
         cfg = modelfile.model_config(modelfile.ModelSpec(self.pack(), engine_words=("--spec", "3")), str(engine_bin))
         self.assertEqual(cfg["arch"], "hy_v4_flash")
@@ -418,9 +418,9 @@ class Config(unittest.TestCase):
     def test_a_config_entry_names_it_and_its_flags(self):
         conf = self.dir / "c.json"
         conf.write_text(json.dumps({"engine": {"spec": 4, "vram-reserve-mib": 2048}, "models": [
-            {"alias": "Hy4", "model": "hy.swaggifier", "gpu": "all", "gpu-mode": "peer", "max-context": 1048576}]}), encoding="utf-8")
+            {"alias": "Hy4", "model": "hy.hosohoso", "gpu": "all", "gpu-mode": "peer", "max-context": 1048576}]}), encoding="utf-8")
         args, _, file_words, cli_words = model_settings(build_parser(), ["--config", str(conf)])[0]
-        self.assertTrue(args.model.endswith("hy.swaggifier"))
+        self.assertTrue(args.model.endswith("hy.hosohoso"))
         words = " ".join(file_words + cli_words)
         for part in ("--spec 4", "--vram-reserve-mib 2048", "--max-context 1048576"):
             self.assertIn(part, words)

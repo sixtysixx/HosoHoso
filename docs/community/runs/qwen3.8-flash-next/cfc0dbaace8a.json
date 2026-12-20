@@ -37,5 +37,5 @@
   "draft_len_struct": 6.9,
   "draft_len_prose": 2.1,
   "engine_args": "--gpu 0,1 --max-context 66661 --kv int8",
-  "notes": "Self-converted pack: unsloth UD-Q2_0 GGUF converted to .swaggifier (no official Swaggifier Q2_0 pack). 2x RTX 5060 Ti 16GB at 180W, PCIe 5.0 x8/x8, no P2P (2nd card = expert tier); 0 SSD spill."
+  "notes": "Self-converted pack: unsloth UD-Q2_0 GGUF converted to .hosohoso (no official HosoHoso Q2_0 pack). 2x RTX 5060 Ti 16GB at 180W, PCIe 5.0 x8/x8, no P2P (2nd card = expert tier); 0 SSD spill."
 }

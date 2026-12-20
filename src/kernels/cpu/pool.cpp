@@ -1,23 +1,23 @@
 // src/kernels/cpu/pool.cpp - the CPU expert pool.  Read pool.hpp first; it explains the protocol.
-#include "swaggifier/kernels/cpu/pool.hpp"
-#include "swaggifier/core/progress.hpp"
-#include "swaggifier/core/window_clock.hpp"
-#include "swaggifier/kernels/cpu/cpu_quota.hpp"
-#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/kernels/cpu/swiglu.hpp"
+#include "hosohoso/kernels/cpu/pool.hpp"
+#include "hosohoso/core/progress.hpp"
+#include "hosohoso/core/window_clock.hpp"
+#include "hosohoso/kernels/cpu/cpu_quota.hpp"
+#include "hosohoso/kernels/cpu/exl3_cpu.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/kernels/cpu/swiglu.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <chrono>
-#include "swaggifier/platform/compiler.hpp"
-#include "swaggifier/platform/cpu.hpp"
+#include "hosohoso/platform/compiler.hpp"
+#include "hosohoso/platform/cpu.hpp"
 
 #include <cstdio>
 #include <cstdlib>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::kernels::cpu {
+namespace hosohoso::kernels::cpu {
 
 struct ExpertPool::Exl3PoolBuf {
     Exl3Act g_act[MAXT];
@@ -127,7 +127,7 @@ ExpertPool::ExpertPool(int n_workers, PoolAffinity affinity)
     for (int i = 0; i < n_; ++i) wstate_[(size_t) i].store(kParked);
     hstate_ms_.store(now_ms());
     g_diag_pool.store(this);
-    swaggifier::core::diag_pool_fn().store(&diag_active_pool);
+    hosohoso::core::diag_pool_fn().store(&diag_active_pool);
     split_multi_.resize((size_t) kMaxSplitMulti);
     fused_.reset(new FusedExpert[(size_t) kMaxSplitMulti]);
     threads_.reserve((size_t) n_);
@@ -181,7 +181,7 @@ void ExpertPool::worker(int id) {
         uint32_t spins = 0;
         while (epoch_.load(std::memory_order_acquire) == seen) {
             if (stop_.load(std::memory_order_relaxed)) return;
-            swaggifier::platform::cpu_relax();
+            hosohoso::platform::cpu_relax();
             if ((++spins & 63u) != 0) continue;
             const auto now = std::chrono::steady_clock::now();
             if (now - parked_at < spin_before_sleep_) {
@@ -230,7 +230,7 @@ int ExpertPool::claim(uint32_t epoch) {
 
 uint32_t ExpertPool::begin_batch(int n) {
     if (n < 0 || n > 0xffff) {
-        swaggifier::log::error("swaggifier", "expert pool batch of %d jobs is out of range", n);
+        hosohoso::log::error("hosohoso", "expert pool batch of %d jobs is out of range", n);
         std::abort();
     }
     // Every job of the previous batch has completed (`wait_done`), and a claim of it can no longer succeed, so
@@ -245,7 +245,7 @@ uint32_t ExpertPool::begin_batch(int n) {
 void ExpertPool::stalled() {
     // releases the GPU's wait on this layer's flag, then leaves: a fault report would hold the process and its device
     // memory while it is written
-    swaggifier::core::end_engine(swaggifier::core::kStallExit);
+    hosohoso::core::end_engine(hosohoso::core::kStallExit);
 }
 
 void ExpertPool::wait_parked(const char* what) {
@@ -253,9 +253,9 @@ void ExpertPool::wait_parked(const char* what) {
     hstate_ms_.store(now_ms(), std::memory_order_relaxed);
     StallClock clock;
     while (parked_.load(std::memory_order_acquire) != (uint32_t) n_) {
-        swaggifier::platform::cpu_relax();
+        hosohoso::platform::cpu_relax();
         if (clock.expired(parked_.load(std::memory_order_relaxed))) {
-            swaggifier::log::error("swaggifier", "the CPU expert pool stalled %s (%u of %d workers parked) - stopping the engine "
+            hosohoso::log::error("hosohoso", "the CPU expert pool stalled %s (%u of %d workers parked) - stopping the engine "
                                  "so the server can start it again",
                          what, parked_.load(), n_);
             stalled();
@@ -270,9 +270,9 @@ void ExpertPool::wait_done(int n) {
     for (;;) {
         const uint32_t d = done_.load(std::memory_order_acquire);
         if (d >= (uint32_t) n) return;                                // `>=`: never a wait that an overshoot outlives
-        swaggifier::platform::cpu_relax();
+        hosohoso::platform::cpu_relax();
         if (clock.expired(d)) {                                       // progress restarts the clock
-            swaggifier::log::error("swaggifier", "the CPU expert pool stalled: %u of %d jobs done, %u of %d workers parked - "
+            hosohoso::log::error("hosohoso", "the CPU expert pool stalled: %u of %d jobs done, %u of %d workers parked - "
                                  "stopping the engine so the server can start it again",
                          d, n, parked_.load(), n_);
             stalled();
@@ -283,9 +283,9 @@ void ExpertPool::wait_done(int n) {
 void ExpertPool::wait_ready(int e) {
     StallClock clock;
     while (fused_[(size_t) e].ready.load(std::memory_order_acquire) == 0) {
-        swaggifier::platform::cpu_relax();
+        hosohoso::platform::cpu_relax();
         if (clock.expired(done_.load(std::memory_order_relaxed))) {
-            swaggifier::log::error("swaggifier", "the CPU expert pool stalled: the gate/up rows of expert %d of the batch did not finish "
+            hosohoso::log::error("hosohoso", "the CPU expert pool stalled: the gate/up rows of expert %d of the batch did not finish "
                                  "(%u of %d tasks done, %u of %d workers parked) - stopping the engine so the server can "
                                  "start it again",
                          e, done_.load(), njobs_, parked_.load(), n_);
@@ -320,8 +320,8 @@ bool ExpertPool::split_by_groups(const std::vector<std::vector<int>>& groups) {
     std::vector<int> wg((size_t) n_);
     for (int i = 0; i < n_; ++i) {
         wg[(size_t) i] = i % G;
-        if (!swaggifier::platform::pin_thread_to_cpus(threads_[(size_t) i], groups[(size_t) (i % G)])) {
-            swaggifier::log::warn("swaggifier", "expert pool: cannot pin worker %d to its L3 group", i);
+        if (!hosohoso::platform::pin_thread_to_cpus(threads_[(size_t) i], groups[(size_t) (i % G)])) {
+            hosohoso::log::warn("hosohoso", "expert pool: cannot pin worker %d to its L3 group", i);
             return false;
         }
     }
@@ -332,7 +332,7 @@ bool ExpertPool::split_by_groups(const std::vector<std::vector<int>>& groups) {
 }
 
 int ExpertPool::group_here() const {
-    const int c = swaggifier::platform::current_cpu();
+    const int c = hosohoso::platform::current_cpu();
     return c >= 0 && c < (int) cpu_group_.size() && cpu_group_[(size_t) c] >= 0 ? cpu_group_[(size_t) c] : 0;
 }
 
@@ -452,9 +452,9 @@ void ExpertPool::help_until_ready(int e, uint32_t epoch, const uint8_t* down, si
             loaded = true;
             continue;
         }
-        swaggifier::platform::cpu_relax();
+        hosohoso::platform::cpu_relax();
         if (clock.expired(done_.load(std::memory_order_relaxed))) {
-            swaggifier::log::error("swaggifier", "the CPU expert pool stalled: the gate/up rows of expert %d of the grouped batch did "
+            hosohoso::log::error("hosohoso", "the CPU expert pool stalled: the gate/up rows of expert %d of the grouped batch did "
                                  "not finish (%u of %d tasks done) - stopping the engine so the server can start it again",
                          e, done_.load(), njobs_);
             stalled();
@@ -609,7 +609,7 @@ void ExpertPool::native_gu_range(int e, int r0, int r1) {
                         helped = prep_one(help_e, false, ht) || prep_one(help_e, true, ht);
                     if (!helped) ++help_e;
                 }
-                if (!helped) swaggifier::platform::cpu_relax();
+                if (!helped) hosohoso::platform::cpu_relax();
             }
         }
         if (stq_pair_supported(jf.gu_type))
@@ -892,4 +892,4 @@ void ExpertPool::run_split_multi_native_locked(const NativeFmt& f, ExpertJobMult
     mode_ = 0;
 }
 
-}  // namespace swaggifier::kernels::cpu
+}  // namespace hosohoso::kernels::cpu

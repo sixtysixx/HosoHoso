@@ -1,14 +1,14 @@
 #pragma once
 
-#include "swaggifier/models/qwen4exp/decode/verify.hpp"
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
+#include "hosohoso/models/qwen4exp/decode/verify.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cstring>
 #include <string>
 
-namespace swaggifier::core::verify_detail {
+namespace hosohoso::core::verify_detail {
 
 constexpr float EPS = 1e-6f;
 using Clock = std::chrono::steady_clock;
@@ -30,8 +30,8 @@ inline bool mapped(size_t bytes, void** h, void** d) {
     return cudaHostGetDevicePointer(d, *h, 0) == cudaSuccess;
 }
 
-inline swaggifier::kernels::QsaShapes shapes_of(const ModelGeometry& g) {
-    swaggifier::kernels::QsaShapes s = swaggifier::kernels::qsa_real_shapes();
+inline hosohoso::kernels::QsaShapes shapes_of(const ModelGeometry& g) {
+    hosohoso::kernels::QsaShapes s = hosohoso::kernels::qsa_real_shapes();
     s.n_head = g.n_head;
     s.n_head_kv = g.n_head_kv;
     s.head_dim = g.head_dim;
@@ -62,16 +62,16 @@ constexpr int kCommitBlocks = 32;
 // the blocks of a window's GDN commit: few enough that the drafts beside it find SMs free
 constexpr int kCommitSegBlocks = 128;
 // the segment tables reach the device as int32 words (copy_i32_from_mapped): a row's words follow its struct's size
-constexpr int64_t kSegRowWords = (int64_t) (sizeof(swaggifier::kernels::SegRow) / sizeof(int32_t));
-constexpr int64_t kQsaSegWords = (int64_t) (sizeof(swaggifier::kernels::QsaSeg) / sizeof(int32_t));
-static_assert(sizeof(swaggifier::kernels::SegRow) % sizeof(int32_t) == 0 && sizeof(swaggifier::kernels::QsaSeg) % sizeof(int32_t) == 0,
+constexpr int64_t kSegRowWords = (int64_t) (sizeof(hosohoso::kernels::SegRow) / sizeof(int32_t));
+constexpr int64_t kQsaSegWords = (int64_t) (sizeof(hosohoso::kernels::QsaSeg) / sizeof(int32_t));
+static_assert(sizeof(hosohoso::kernels::SegRow) % sizeof(int32_t) == 0 && sizeof(hosohoso::kernels::QsaSeg) % sizeof(int32_t) == 0,
               "a segment table row is whole int32 words");
 extern bool g_commit_async;
 void note_fallback(const char* what, int a, int b);
 // a batch window's GDN layers run the segmented split recurrence, where a one-row segment writes its state back in place
 // and its commit is the conv history alone; Flash-Next's width keeps its own batch path
 inline bool batch_gdn_in_place(int64_t n_embd) {
-#if SWAGGIFIER_CUDA_CC >= 90
+#if HOSOHOSO_CUDA_CC >= 90
     return n_embd == 2048;
 #else
     return n_embd == 2048 || n_embd == 2560 || n_embd == 5120;
@@ -80,4 +80,4 @@ inline bool batch_gdn_in_place(int64_t n_embd) {
 void dense_proj(int bit, int type, const void* w, const void* xq, float* y, int n_in, int n_out, int n, void* s);
 double card_bandwidth(int dev);
 
-}  // namespace swaggifier::core::verify_detail
+}  // namespace hosohoso::core::verify_detail

@@ -12,11 +12,11 @@
 // over the groups;
 // (c) the prompt path's dequantizer against the original-basis weights in double, within an fp16 rounding;
 // (d) native_expert_layout / native_expert_supported / the scratch sizes agree with native_fmt's layout.
-#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
-#include "swaggifier/kernels/cpu/native_expert.hpp"
-#include "swaggifier/kernels/exl3_kernels.hpp"
-#include "swaggifier/kernels/f16_bits.hpp"
-#include "swaggifier/kernels/iq_kernels.hpp"
+#include "hosohoso/kernels/cpu/exl3_cpu.hpp"
+#include "hosohoso/kernels/cpu/native_expert.hpp"
+#include "hosohoso/kernels/exl3_kernels.hpp"
+#include "hosohoso/kernels/f16_bits.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"
 #include "exl3_reference.hpp"
 
 #include <cuda_runtime.h>
@@ -31,8 +31,8 @@
 #include <utility>
 #include <vector>
 
-namespace cpu = swaggifier::kernels::cpu;
-namespace k = swaggifier::kernels;
+namespace cpu = hosohoso::kernels::cpu;
+namespace k = hosohoso::kernels;
 using namespace exl3_reference;
 
 namespace {

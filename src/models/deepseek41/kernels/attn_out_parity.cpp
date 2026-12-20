@@ -1,17 +1,17 @@
 // Grouped output parity: attn_out's wo_a stage as one launch against one native single-column MMVQ launch per
 // (token, group) (bitwise, with an output hash) and against a double-precision CPU reference on dequantised weights.
 // Also the token's independence of the call's width. Prints a microbench line.
-#include "swaggifier/artifact/dequant.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/models/deepseek41/attn.hpp"
+#include "hosohoso/artifact/dequant.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/models/deepseek41/attn.hpp"
 #include "attn_out_grouped.hpp"
 #include "test_util.hpp"
 
 #include <cuda_fp16.h>
 
-using namespace swaggifier::models::deepseek41;
+using namespace hosohoso::models::deepseek41;
 using dstest::Dev;
-namespace K = swaggifier::kernels;
+namespace K = hosohoso::kernels;
 
 namespace {
 
@@ -73,9 +73,9 @@ int run(int type, int T, bool bench, dstest::Verdict& v) {
                 double acc = 0;
                 for (int kb = 0; kb < kBlocks; ++kb) {
                     const uint8_t* b = &w[((size_t) (gi * kAttnOutRank + r) * kBlocks + kb) * bsz];
-                    if (type == 14) swaggifier::dequantize_q6_K(b, wrow.data());
-                    else if (type == 13) swaggifier::dequantize_q5_K(b, wrow.data());
-                    else swaggifier::dequantize_q8_0(b, wrow.data());
+                    if (type == 14) hosohoso::dequantize_q6_K(b, wrow.data());
+                    else if (type == 13) hosohoso::dequantize_q5_K(b, wrow.data());
+                    else hosohoso::dequantize_q8_0(b, wrow.data());
                     for (int e = 0; e < elems; ++e) acc += (double) wrow[e] * attn[(size_t) (t * kAttnGroups + gi) * kAttnGroupIn + kb * elems + e];
                 }
                 const double o = got[(size_t) t * kAttnGroups * kAttnOutRank + (size_t) gi * kAttnOutRank + r];

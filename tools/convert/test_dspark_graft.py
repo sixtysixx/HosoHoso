@@ -61,7 +61,7 @@ def write_pack(path: pathlib.Path, n_vocab: int = N_VOCAB) -> bytes:
     w = ModelWriter(str(path))
     w.add_bytes("gguf", b"an existing inkling2 pack's dense section")
     meta = {
-        "format": "swaggifier", "version": 2, "arch": "inkling2", "name": "test",
+        "format": "hosohoso", "version": 2, "arch": "inkling2", "name": "test",
         "gguf_kv": {"tokenizer.ggml.tokens": [f"t{i}" for i in range(n_vocab)]},
         "tensors": {"token_embd.weight": {"type": "BF16", "type_id": 30, "shape": [8, n_vocab],
                                           "bytes": 16 * n_vocab, "offset": 0}},
@@ -80,7 +80,7 @@ class GraftTest(unittest.TestCase):
             (td / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
             mtp = td / "mtp.safetensors"
             source = write_safetensors(mtp, cfg)
-            pack = td / "model.swaggifier"
+            pack = td / "model.hosohoso"
             before = write_pack(pack)
             undo = td / "undo"
             r = subprocess.run([sys.executable, str(TOOL), "--mtp", str(mtp), "--config", str(td / "config.json"),
@@ -131,14 +131,14 @@ class GraftTest(unittest.TestCase):
             cfg = config()
             (td / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
             write_safetensors(td / "mtp.safetensors", cfg)
-            pack = td / "model.swaggifier"
+            pack = td / "model.hosohoso"
             write_pack(pack)
             m = ModelFile(str(pack))
             meta = json.loads(m.read("meta"))
             meta["gguf_kv"]["inkling2.dspark.block_count"] = 1
             # rewrite the pack's meta section in place is unnecessary: graft reads it from the file
             # served by ModelFile, so copy it into a fresh writer with that meta instead
-            p2 = td / "drafter.swaggifier"
+            p2 = td / "drafter.hosohoso"
             w = ModelWriter(str(p2))
             w.add_bytes("gguf", b"x")
             w.add_bytes("meta", json.dumps(meta).encode("utf-8"))

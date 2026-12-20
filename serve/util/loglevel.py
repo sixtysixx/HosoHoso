@@ -1,9 +1,9 @@
 """The level of a log line, read from the marker its writer put on it. No message text is searched for words.
 
 Markers, one per kind of writer:
-  engine   swaggifier <area>: <text>            info
-           swaggifier <area>: warning: <text>   warning
-           swaggifier <area>: error: <text>     error      (older engines: "swaggifier warning: <text>", "swaggifier error: <text>")
+  engine   hosohoso <area>: <text>            info
+           hosohoso <area>: warning: <text>   warning
+           hosohoso <area>: error: <text>     error      (older engines: "hosohoso warning: <text>", "hosohoso error: <text>")
   server   [server] <text>                  info
            [server] warning: <text>         warning    (a startup block line reads `warning  <text>`)
            [server] error: <text>           error
@@ -19,8 +19,8 @@ STAMP_FORMAT = "%m-%d %H:%M:%S "       # what the server puts before each engine
 STAMP = re.compile(r"\d\d-\d\d \d\d:\d\d:\d\d ")
 INFO, WARN, ERR = "info", "warn", "err"
 _NAMES = {"warning": WARN, "error": ERR}
-ENGINE = re.compile(r"(?P<tag>swaggifier(?:-[a-z]+)?(?: [\w-]+)*):(?: (?P<lvl>warning|error):)? (?P<text>.*)", re.S)
-LEGACY = re.compile(r"swaggifier (?P<lvl>warning|error): (?P<text>.*)", re.S)
+ENGINE = re.compile(r"(?P<tag>hosohoso(?:-[a-z]+)?(?: [\w-]+)*):(?: (?P<lvl>warning|error):)? (?P<text>.*)", re.S)
+LEGACY = re.compile(r"hosohoso (?P<lvl>warning|error): (?P<text>.*)", re.S)
 SERVER = re.compile(r"\[server\] (?:(?P<lvl>warning|error)(?:: | {2,}))?")
 TRACEBACK = "Traceback (most recent call last):"
 CHAINED = ("During handling of the above exception", "The above exception was the direct cause")
@@ -33,7 +33,7 @@ def unstamp(line: str) -> str:
 
 
 class EngineLine(NamedTuple):
-    tag: str        # "swaggifier generate"; "swaggifier" for a line of no area
+    tag: str        # "hosohoso generate"; "hosohoso" for a line of no area
     level: str      # INFO, WARN or ERR
     text: str       # the message, without the tag and the marker
 
@@ -43,7 +43,7 @@ def engine_line(line: str) -> EngineLine | None:
     line = unstamp(line)
     m = LEGACY.fullmatch(line)
     if m:
-        return EngineLine("swaggifier", _NAMES[m["lvl"]], m["text"])
+        return EngineLine("hosohoso", _NAMES[m["lvl"]], m["text"])
     m = ENGINE.fullmatch(line)
     if m:
         return EngineLine(m["tag"], _NAMES.get(m["lvl"], INFO), m["text"])

@@ -1,7 +1,7 @@
 // tests/program/grammar_guard_test.cpp - the pack vocabulary reader and the per-request window check (CPU only).
 #include "tool_form_fixture.hpp"
-#include "swaggifier/program/grammar/guard.hpp"
-#include "swaggifier/program/qwen_forms.hpp"
+#include "hosohoso/program/grammar/guard.hpp"
+#include "hosohoso/program/qwen_forms.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-using namespace swaggifier::program::grammar;
+using namespace hosohoso::program::grammar;
 
 static int g_fail = 0;
 #define CHECK(c)                                                              \
@@ -806,7 +806,7 @@ int run_grammar_guard_test() {
     {   // Qwen's calls: the grammar starts where a call does, a <tool_call> followed by its <function=; prose that
         // quotes the tag stays free text
         const ToolForm saved_tf = tool_form();
-        swaggifier::program::grammar::set_tool_form(swaggifier::program::qwen_tool_form());
+        hosohoso::program::grammar::set_tool_form(hosohoso::program::qwen_tool_form());
         const PackVocab cv = load_chars();
         std::string err;
         const std::string tools =
@@ -1083,7 +1083,7 @@ int run_grammar_guard_test() {
             auto rb = gb.refine_drafts(bd, 3, 4, true, true);
             CHECK(rb.pruned && !rb.added && rb.n == 1 && bd[0] == 4);
         }
-        // 6) swaggifier-bench `-t grammar` schema: matches conv.ids multi-field JSON schema, tests kept/max_extend_kept
+        // 6) hosohoso-bench `-t grammar` schema: matches conv.ids multi-field JSON schema, tests kept/max_extend_kept
         //    gating, and verifies scan(..., count_window=false) does not double-count windows after redraw().
         {
             const PackVocab cpv = load_chars();

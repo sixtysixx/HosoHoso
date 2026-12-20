@@ -1,17 +1,17 @@
-#include "swaggifier/kernels/fp8_gemm.hpp"
+#include "hosohoso/kernels/fp8_gemm.hpp"
 #include "run.hpp"
-#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
-#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
-#include "swaggifier/core/progress.hpp"
-#include "swaggifier/models/qwen4exp/decode/layout.hpp"
-#include "swaggifier/models/qwen4exp/kernels/cvec.hpp"
-#include "swaggifier/models/qwen4exp/kernels/loop_adapter.hpp"
-#include "swaggifier/models/qwen4exp/prefill/kernels.hpp"
-#include "swaggifier/prefill/i8_gemm.hpp"
+#include "hosohoso/models/qwen4exp/prefill/prefill.hpp"
+#include "hosohoso/models/qwen4exp/decode/mtp.hpp"
+#include "hosohoso/core/progress.hpp"
+#include "hosohoso/models/qwen4exp/decode/layout.hpp"
+#include "hosohoso/models/qwen4exp/kernels/cvec.hpp"
+#include "hosohoso/models/qwen4exp/kernels/loop_adapter.hpp"
+#include "hosohoso/models/qwen4exp/prefill/kernels.hpp"
+#include "hosohoso/prefill/i8_gemm.hpp"
 #include <algorithm>
 #include <string>
 
-namespace swaggifier::prefill {
+namespace hosohoso::prefill {
 using namespace detail;
 
 // hc_read's weights: the norm weights (FP32) and the inject rows (BF16 [HC][D]), 16-byte aligned for its vector reads
@@ -51,19 +51,19 @@ bool Prefill::Run::Chunk::layer(int64_t l) {
     if (l == 1 && LB == 0 && ple_on) copy_ahead(1);
     // ---- the PLE block at layer 1, token by token (its conv reads the previous tokens' rows)
     if (!ple_layer(l)) return false;
-    const auto& la = swaggifier::kernels::loop_adapter();
+    const auto& la = hosohoso::kernels::loop_adapter();
     const bool looped = la.loaded();
-    const swaggifier::kernels::LoopStep* lstep = looped ? &la.step(cur_step) : nullptr;
+    const hosohoso::kernels::LoopStep* lstep = looped ? &la.step(cur_step) : nullptr;
     if (looped && lstep->has_mixer) {
         const int mi = la.mixer_index(l);
         if (mi < 0) { err = "prefill: invalid loop mixer index"; return false; }
         const int64_t rk = la.rank();
-        swaggifier::kernels::loop_mixer_prep_bf16(m.loop_mprev, la.d_mix_norm[(size_t) mi], m.loop_cat16, HC, N, T, EPS, m.cs);
+        hosohoso::kernels::loop_mixer_prep_bf16(m.loop_mprev, la.d_mix_norm[(size_t) mi], m.loop_cat16, HC, N, T, EPS, m.cs);
         m.gemm.bf16(m.loop_cat16, la.d_mix_a[(size_t) mi], m.loop_mid, T, rk, D);
-        swaggifier::kernels::loop_f32_to_bf16(m.loop_mid, m.loop_mid16, T * rk, m.cs);
+        hosohoso::kernels::loop_f32_to_bf16(m.loop_mid, m.loop_mid16, T * rk, m.cs);
         m.gemm.bf16(m.loop_mid16, la.d_mix_b[(size_t) mi], m.loop_delta, T, D, rk);
         r_widen(m.Rb, T * D, m.cs);
-        swaggifier::kernels::loop_mixer_finish(m.R, m.loop_delta,
+        hosohoso::kernels::loop_mixer_finish(m.R, m.loop_delta,
                                            la.d_mix_one_plus_dkappa_eff[(size_t) lstep->pass][(size_t) mi],
                                            la.d_mix_gamma_eff[(size_t) lstep->pass][(size_t) mi],
                                            m.R, HC, N, T, la.delta_rms_match(), EPS, m.cs);
@@ -103,7 +103,7 @@ bool Prefill::Run::Chunk::layer(int64_t l) {
         }
         normed = false;
         if (f8) {
-            swaggifier::kernels::Fp8A8Gemm fg;
+            hosohoso::kernels::Fp8A8Gemm fg;
             fg.x = (const uint8_t*) m.gemm.i8_plane();
             fg.x_scales = i8::plane_scales(m.gemm.i8_plane(), T, D);
             fg.w = (const uint8_t*) wd->data;
@@ -111,7 +111,7 @@ bool Prefill::Run::Chunk::layer(int64_t l) {
             fg.rows = (int) LR;
             fg.k = (int) D;
             fg.tokens = (int) T;
-            swaggifier::kernels::fp8_a8_gemm_f32(fg, m.lo, m.cs);
+            hosohoso::kernels::fp8_a8_gemm_f32(fg, m.lo, m.cs);
         } else if (bf) {
             if (!bf16_proj(m.gemm, wd, m.xn16, m.lo, T, sd, err)) return false;
             gr_silu(m.lo, m.lo16, T, m.cs);
@@ -161,7 +161,7 @@ bool Prefill::Run::Chunk::layer(int64_t l) {
         // in between (not the stage's last half, not before the PLE block of layer 1, not under a control vector)
         const int64_t nl = half == 0 ? l : l + 1;
         bool fuse = nl < LE && !(half == 1 && nl == 1 && ple_on) &&
-                    !(half == 1 && swaggifier::kernels::cvec().covers(l));
+                    !(half == 1 && hosohoso::kernels::cvec().covers(l));
         if (looped && half == 1) {
             const bool next_mixer = (cur_step + 1 < la.n_steps()) && la.step(cur_step + 1).has_mixer;
             if (lstep->is_prelude_end || lstep->is_core_end || next_mixer) fuse = false;
@@ -192,9 +192,9 @@ bool Prefill::Run::Chunk::layer(int64_t l) {
             gr_write(m.Rb, m.bo, m.inj, T, m.cs);
         }
         m.comb = HcCombine{};
-        if (half == 1 && swaggifier::kernels::cvec().covers(l)) {   // --control-vector-scaled, over the FP32 rows
+        if (half == 1 && hosohoso::kernels::cvec().covers(l)) {   // --control-vector-scaled, over the FP32 rows
             r_widen(m.Rb, T * D, m.cs);
-            swaggifier::kernels::cvec_apply(m.R, l, T, D, nullptr, 0, nullptr, 0, false, m.cs);
+            hosohoso::kernels::cvec_apply(m.R, l, T, D, nullptr, 0, nullptr, 0, false, m.cs);
             r_narrow(m.Rb, T * D, m.cs);
         }
     }
@@ -223,7 +223,7 @@ bool Prefill::Run::Chunk::layer(int64_t l) {
                                 (int8_t*) m.gemm.i8_plane(), i8::plane_scales(m.gemm.i8_plane(), nt, D), nt, m.cs);
                     bool down_ok = true;
                     if (f8) {
-                        swaggifier::kernels::Fp8A8Gemm fg;
+                        hosohoso::kernels::Fp8A8Gemm fg;
                         fg.x = (const uint8_t*) m.gemm.i8_plane();
                         fg.x_scales = i8::plane_scales(m.gemm.i8_plane(), nt, D);
                         fg.w = (const uint8_t*) hd->data;
@@ -231,7 +231,7 @@ bool Prefill::Run::Chunk::layer(int64_t l) {
                         fg.rows = (int) LR;
                         fg.k = (int) D;
                         fg.tokens = (int) nt;
-                        swaggifier::kernels::fp8_a8_gemm_f32(fg, m.lo, m.cs);
+                        hosohoso::kernels::fp8_a8_gemm_f32(fg, m.lo, m.cs);
                     } else if (bf) {
                         down_ok = bf16_proj(m.gemm, hd, m.xn16, m.lo, nt, "output_hc_down.weight", err);
                         if (down_ok) gr_silu(m.lo, m.lo16, nt, m.cs);
@@ -262,4 +262,4 @@ bool Prefill::Run::Chunk::layer(int64_t l) {
     return true;
 }
 
-}  // namespace swaggifier::prefill
+}  // namespace hosohoso::prefill

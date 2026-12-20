@@ -4,14 +4,14 @@
 
 #include "qfn_engine.hpp"
 
-namespace swaggifier::models::qwen4exp::serve {
+namespace hosohoso::models::qwen4exp::serve {
 
 class QfnRead {
 public:
     using PfPart = QfnEngine::PfPart;
     /// `ids`: the prompt's tokens indexed by position (valid from the part's first), `view`: the session state the part is
     /// read into, `last`: the position of the prompt's last token (the one its first window feeds).
-    QfnRead(QfnEngine& rt, swaggifier::core::SessionState* view, const int64_t* ids, int64_t last)
+    QfnRead(QfnEngine& rt, hosohoso::core::SessionState* view, const int64_t* ids, int64_t last)
         : rt_(rt), view(view), ids(ids), last(last) {}
 
     /// Positions [a0, b0) read into the session (across the cards when the part is long enough and they are idle).
@@ -35,7 +35,7 @@ private:
     bool read_split(int64_t a0, int64_t b0, const SplitPlan& plan, bool& ran, std::string& e);
 
     QfnEngine& rt_;
-    swaggifier::core::SessionState* view;
+    hosohoso::core::SessionState* view;
     const int64_t* ids;
     int64_t last;
     std::function<void(int64_t)> progress_;
@@ -44,4 +44,4 @@ private:
     int64_t resumed_chunk = 0;
 };
 
-}  // namespace swaggifier::models::qwen4exp::serve
+}  // namespace hosohoso::models::qwen4exp::serve

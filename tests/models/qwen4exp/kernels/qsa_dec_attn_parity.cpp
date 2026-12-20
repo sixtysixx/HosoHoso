@@ -1,12 +1,12 @@
 // tests/models/qwen4exp/kernels/qsa_dec_attn_parity.cpp - qsa_dec_attn against qsa_decode_attn_batch (+ native_qsa_gate_apply), bitwise,
 // on random Q4_0, NVFP4, INT8 and FP16 pools through a permuted page table with masked pages.
 //   qsa_dec_attn_parity [iters]
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/models/qwen4exp/kernels/native_qsa.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_q4.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa_dec_attn.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa_decode_attn.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/models/qwen4exp/kernels/native_qsa.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_q4.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa_dec_attn.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa_decode_attn.hpp"
 #include "nvfp4_oracle.hpp"
 
 #include <cuda_fp16.h>
@@ -20,7 +20,7 @@
 #include <random>
 #include <vector>
 
-namespace k = swaggifier::kernels;
+namespace k = hosohoso::kernels;
 
 namespace {
 int g_fail = 0;

@@ -3,14 +3,14 @@
 // a producer thread against the draining main thread (order, nothing torn, drained + dropped == pushed), the
 // ring_on off switch, the lane binding, an unbound thread's events dropped and counted (unbound_dropped), and a
 // trace::Scope opened with the rings off and closed after enable_rings pushing nothing.
-#include "swaggifier/core/trace.hpp"
-#include "swaggifier/core/trace_ring.hpp"
+#include "hosohoso/core/trace.hpp"
+#include "hosohoso/core/trace_ring.hpp"
 
 #include <atomic>
 #include <cstdio>
 #include <thread>
 
-using namespace swaggifier::core::trace;
+using namespace hosohoso::core::trace;
 
 static int g_fail = 0;
 #define CHECK(c)                                                                         \

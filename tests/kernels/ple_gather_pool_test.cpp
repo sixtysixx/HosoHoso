@@ -5,7 +5,7 @@
 // seam drives that window open in two timing regimes (short and long), and the cycling token counts mix full
 // and partial final chunks.  Both paths
 // run the same decoder on the same bytes, so the check is bitwise.  (Host, synthetic, no model.)
-#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
+#include "hosohoso/models/qwen4exp/kernels/ngram.hpp"
 
 #include <cstdint>
 #include <cstdio>
@@ -18,7 +18,7 @@
 
 namespace {
 
-namespace k = swaggifier::kernels;
+namespace k = hosohoso::kernels;
 
 constexpr uint32_t kTypeIQ4_NL = 20;   // the ggml type id this reader names "IQ4_NL"
 constexpr uint32_t kRows = 4096;       // 360 KB of rows: a small table with a real header

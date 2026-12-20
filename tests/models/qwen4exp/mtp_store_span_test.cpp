@@ -1,7 +1,7 @@
 // tests/models/qwen4exp/mtp_store_span_test.cpp - the draft pages a slot copy takes from a sequence that ran on past
 // the copy's end: only the pages its ring still keeps, refused once the window at the end has left it, also after the
 // sequence rolled back to the copy's end (host only).
-#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
+#include "hosohoso/models/qwen4exp/decode/mtp.hpp"
 
 #include <cstdio>
 
@@ -14,7 +14,7 @@ void check(bool ok, const char* what) {
 }  // namespace
 
 int main() {
-    using swaggifier::core::MtpDrafter;
+    using hosohoso::core::MtpDrafter;
     constexpr int64_t ps = 64, window = 32768, ring = (window + 16384 + 4 * 8 + 64 + ps - 1) / ps + 1, pages = 4096;
     const int64_t cells = 155648, n1 = cells / ps;   // the checkpoint ends on a page boundary
     // the first cell a sequence read from cell 0 and decoded on to `hi` still holds
@@ -93,10 +93,10 @@ int main() {
     // the bounce's first row: a chunk wholly before the window is skipped whole, one inside it is copied from its start,
     // and a straddling chunk starts at a whole prefill group, never past the window's first row
     constexpr int64_t G = 64;
-    check(swaggifier::core::split_bounce_first_row(1000, 0, 256, G) == 256, "a chunk wholly before the window: r0 = T");
-    check(swaggifier::core::split_bounce_first_row(100, 1000, 256, G) == 0, "a chunk wholly inside the window: r0 = 0");
-    check(swaggifier::core::split_bounce_first_row(1000, 1000, 256, G) == 0, "a chunk starting at the window's first row: r0 = 0");
-    const int64_t r = swaggifier::core::split_bounce_first_row(150, 0, 256, G);
+    check(hosohoso::core::split_bounce_first_row(1000, 0, 256, G) == 256, "a chunk wholly before the window: r0 = T");
+    check(hosohoso::core::split_bounce_first_row(100, 1000, 256, G) == 0, "a chunk wholly inside the window: r0 = 0");
+    check(hosohoso::core::split_bounce_first_row(1000, 1000, 256, G) == 0, "a chunk starting at the window's first row: r0 = 0");
+    const int64_t r = hosohoso::core::split_bounce_first_row(150, 0, 256, G);
     check(r == 128 && r % G == 0 && r <= 150, "a straddling chunk: a whole group, never past first_needed - p0");
     std::printf("mtp_store_span_test: %s\n", failures ? "FAIL" : "OK");
     return failures ? 1 : 0;

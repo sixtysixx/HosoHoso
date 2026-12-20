@@ -5,7 +5,7 @@
 #include <cstdio>
 #include <vector>
 
-using namespace swaggifier::models::inkling2;
+using namespace hosohoso::models::inkling2;
 
 namespace {
 /// Packs a prefix of the ranked experts in order.

@@ -1,19 +1,19 @@
 // Load the opt-in Looped-Qwen4-35B-A3B sidecar adapter.
 #pragma once
 
-#include "swaggifier/models/qwen4exp/shared_names.hpp"
+#include "hosohoso/models/qwen4exp/shared_names.hpp"
 #include <string>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 struct ModelGeometry;
 }
 
-namespace swaggifier::models::qwen4exp {
+namespace hosohoso::models::qwen4exp {
 struct Options;
 }
 
-namespace swaggifier::models::qwen4exp::cli {
+namespace hosohoso::models::qwen4exp::cli {
 
-bool load_loop_adapter(const Options& o, const swaggifier::core::ModelGeometry& g, std::string& error);
+bool load_loop_adapter(const Options& o, const hosohoso::core::ModelGeometry& g, std::string& error);
 
-}  // namespace swaggifier::models::qwen4exp::cli
+}  // namespace hosohoso::models::qwen4exp::cli

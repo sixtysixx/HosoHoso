@@ -5,8 +5,8 @@
 // Random logits for windows of 1..kVerifyMaxT tokens (at most kRoutePlanMax entries) at 256 experts top 8 and 512 top 10, every expert resident in a
 // random slot (and one window in five with an expert missing): the ids, the weights, the plan and the error word must
 // equal the two-launch path's bit for bit.
-#include "swaggifier/models/qwen4exp/kernels/native_router.hpp"
-#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "hosohoso/models/qwen4exp/kernels/native_router.hpp"
+#include "hosohoso/models/qwen4exp/kernels/verify_kernels.hpp"
 
 #include <cuda_runtime.h>
 
@@ -18,7 +18,7 @@
 #include <random>
 #include <vector>
 
-using namespace swaggifier::kernels;
+using namespace hosohoso::kernels;
 
 int main() {
     int nd = 0;

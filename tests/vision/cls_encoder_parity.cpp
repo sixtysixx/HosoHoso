@@ -22,12 +22,12 @@
 
 #include <cuda_runtime.h>
 
-#include "swaggifier/core/model_file.hpp"
-#include "swaggifier/vision/encoder_cpu.hpp"
-#include "swaggifier/vision/encoder_cuda.hpp"
+#include "hosohoso/core/model_file.hpp"
+#include "hosohoso/vision/encoder_cpu.hpp"
+#include "hosohoso/vision/encoder_cuda.hpp"
 #include "vision_kernels.cuh"
 
-using namespace swaggifier::vision;
+using namespace hosohoso::vision;
 
 namespace {
 
@@ -302,7 +302,7 @@ void check_rotation(int gx, int gy) {
 }
 
 // The CUDA encoder against the CPU encoder per stage on a w x h picture, and the merge + projection against double.
-void check_encoder(const swaggifier::core::FileRange& fr, int w, int h) {
+void check_encoder(const hosohoso::core::FileRange& fr, int w, int h) {
     Mmproj mp;
     std::string err;
     if (!mp.open(fr, err, "class_token_test")) { std::printf("open: %s\n", err.c_str()); g_fail++; return; }
@@ -432,7 +432,7 @@ int main() {
     check_positions(32, 32);   // the table itself
     check_positions(64, 40);   // larger than it
     check_rotation(6, 4);
-    swaggifier::core::FileRange fr;
+    hosohoso::core::FileRange fr;
     fr.path = path;
     check_encoder(fr, 57, 23);       // 2 x 1 cells, padded both ways
     check_encoder(fr, 240, 160);     // 6 x 4 cells: patches fewer than the table's

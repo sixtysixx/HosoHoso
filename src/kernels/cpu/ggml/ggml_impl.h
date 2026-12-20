@@ -4,7 +4,7 @@
 // MIT licence: see THIRD_PARTY_LICENSES.
 #pragma once
 
-#include "swaggifier/ggml/ggml.h"
+#include "hosohoso/ggml/ggml.h"
 
 #include <math.h>
 #include <stdio.h>

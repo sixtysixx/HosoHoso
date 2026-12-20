@@ -9,14 +9,14 @@
 // newline in column ow, and the text after it continues at p + max(oh, ow + 1).
 #pragma once
 
-#include "swaggifier/core/model_file.hpp"
-#include "swaggifier/vision/preprocess.hpp"
+#include "hosohoso/core/model_file.hpp"
+#include "hosohoso/vision/preprocess.hpp"
 
 #include <cstdint>
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::hy4flash {
+namespace hosohoso::models::hy4flash {
 
 /// 16-pixel patches merged 2 x 2; the processor's min_pixels 4,096 and max_pixels 4,194,304 are 4 and 4,096 merged tokens.
 inline vision::Geometry vision_geometry() {
@@ -103,4 +103,4 @@ struct VisionTokens {
 /// Reads them from the pack's `meta`; false with `err` when it names none (a pack made without the HF config).
 bool read_vision_tokens(const core::Json& meta, VisionTokens& t, std::string& err);
 
-}  // namespace swaggifier::models::hy4flash
+}  // namespace hosohoso::models::hy4flash

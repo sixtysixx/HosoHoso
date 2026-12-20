@@ -1,26 +1,26 @@
 // src/dense/model.cpp - the dense stack's shared scratch and geometry checks.
-#include "swaggifier/core/device_copy.hpp"
-#include "swaggifier/core/gpu_mem_info.hpp"
-#include "swaggifier/core/on_device.hpp"
+#include "hosohoso/core/device_copy.hpp"
+#include "hosohoso/core/gpu_mem_info.hpp"
+#include "hosohoso/core/on_device.hpp"
 #include "internal.hpp"
 
-#include "swaggifier/kernels/gdn_prompt.hpp"
-#include "swaggifier/kernels/gqa_attn.hpp"
-#include "swaggifier/kernels/logprobs.hpp"
-#include "swaggifier/kernels/moe_ffn.hpp"
-#include "swaggifier/kernels/nvfp4_planes.hpp"
-#include "swaggifier/prefill/moe_fp4.hpp"
-#include "swaggifier/prefill/fp4_dense.hpp"
-#include "swaggifier/prefill/fp8_gemm.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/vision/encoder_cuda.hpp"
-#include "swaggifier/vision/mmproj.hpp"
+#include "hosohoso/kernels/gdn_prompt.hpp"
+#include "hosohoso/kernels/gqa_attn.hpp"
+#include "hosohoso/kernels/logprobs.hpp"
+#include "hosohoso/kernels/moe_ffn.hpp"
+#include "hosohoso/kernels/nvfp4_planes.hpp"
+#include "hosohoso/prefill/moe_fp4.hpp"
+#include "hosohoso/prefill/fp4_dense.hpp"
+#include "hosohoso/prefill/fp8_gemm.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/vision/encoder_cuda.hpp"
+#include "hosohoso/vision/mmproj.hpp"
 
 #include <algorithm>
 #include <cstdlib>
 
-namespace swaggifier::dense {
+namespace hosohoso::dense {
 
 Arena::~Arena() {
     if (base_ && owned_) cudaFree(base_);
@@ -197,7 +197,7 @@ bool decode_drafter(Model& m, std::string& err) {
         void* w = const_cast<void*>(l.w);
         const int rows = l.rows, cols = l.cols;
         steps.push_back([=](void* tmp) {
-            if (swaggifier::core::device_copy(tmp, w, n, cudaMemcpyDeviceToDevice) != cudaSuccess) return false;
+            if (hosohoso::core::device_copy(tmp, w, n, cudaMemcpyDeviceToDevice) != cudaSuccess) return false;
             kernels::wgemm::q8_planes(tmp, rows, cols, w, nullptr);
             return cudaDeviceSynchronize() == cudaSuccess;
         });
@@ -231,7 +231,7 @@ bool decode_drafter(Model& m, std::string& err) {
         void* w = const_cast<void*>(l.w);
         const int rows = l.rows, cols = l.cols;
         steps.push_back([=](void* tmp) {
-            if (swaggifier::core::device_copy(tmp, w, n, cudaMemcpyDeviceToDevice) != cudaSuccess) return false;
+            if (hosohoso::core::device_copy(tmp, w, n, cudaMemcpyDeviceToDevice) != cudaSuccess) return false;
             kernels::nvfp4p::from_q8(tmp, rows, cols, w, (float*) sc, nullptr);
             return cudaDeviceSynchronize() == cudaSuccess;
         });
@@ -650,7 +650,7 @@ bool Model::ensure_chunk(std::string& err) {
         const bool fits = pre_arena.reserve(chunk_bytes(gg, (size_t) rows));
         const bool fixed = split || prompt_split || rows <= kMinChunk;
         size_t free_b = 0, total_b = 0;
-        if (fits && (fixed || (swaggifier::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess && free_b >= kChunkHeadroom))) break;
+        if (fits && (fixed || (hosohoso::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess && free_b >= kChunkHeadroom))) break;
         if (fixed) {
             err = o.arch + ": out of device memory for the prompt workspaces";
             return false;
@@ -659,7 +659,7 @@ bool Model::ensure_chunk(std::string& err) {
         rows /= 2;
     }
     if (rows < kChunk)
-        swaggifier::log::info("swaggifier dense", "%s: prompt chunks of %d tokens (the device is short of memory for %d)", o.arch.c_str(),
+        hosohoso::log::info("hosohoso dense", "%s: prompt chunks of %d tokens (the device is short of memory for %d)", o.arch.c_str(),
                           rows, kChunk);
     chunk = rows;
     const size_t T = (size_t) rows, H = (size_t) gg.n_embd, AQ = (size_t) gg.n_head * gg.head_dim, C = (size_t) gg.conv_channels();
@@ -794,7 +794,7 @@ bool size_kv_pool(Model& m, uint64_t reserve, std::string& err) {
         return false;
     }
     m.kv_pool.pool.set_budget(budget);
-    swaggifier::log::info("swaggifier dense", "KV pool: %.2f GiB for the running slots' own buffers (%.0f MiB each at least) and cells, %lld positions in all (%.1f KiB each)",
+    hosohoso::log::info("hosohoso dense", "KV pool: %.2f GiB for the running slots' own buffers (%.0f MiB each at least) and cells, %lld positions in all (%.1f KiB each)",
                       (double) budget / 1073741824.0, (double) m.last_fixed / 1048576.0,
                       (long long) (budget / std::max<uint64_t>(pos_bytes, 1)), (double) pos_bytes / 1024.0);
     return true;
@@ -864,7 +864,7 @@ ModelPtr make_model(const Geometry& g, const Weights& w, const Options& o, std::
             return nullptr;
         }
         m->mmproj->release();
-        swaggifier::log::info("swaggifier dense", "image encoder: %.2f GiB staged in page-locked RAM, on the card per request",
+        hosohoso::log::info("hosohoso dense", "image encoder: %.2f GiB staged in page-locked RAM, on the card per request",
                           (double) m->encoder->weights_bytes() / 1073741824.0);
     }
     if (g.moe_experts > 0 && (!moe_scratch(*m, m->moe_arena, m->moe, kMoeTile, true) ||
@@ -1007,4 +1007,4 @@ ModelPtr make_model(const Geometry& g, const Weights& w, const Options& o, std::
 
 void destroy(Model* m) { delete m; }
 
-}  // namespace swaggifier::dense
+}  // namespace hosohoso::dense

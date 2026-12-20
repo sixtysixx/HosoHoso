@@ -12,9 +12,9 @@ extern "C" {
 #include <cstddef>
 #include <cstdio>
 
-#include "swaggifier/vision/ffmpeg_abi.hpp"
+#include "hosohoso/vision/ffmpeg_abi.hpp"
 
-namespace ff = swaggifier::vision::ff;
+namespace ff = hosohoso::vision::ff;
 
 int main() {
     const ff::AbiRow* row = nullptr;

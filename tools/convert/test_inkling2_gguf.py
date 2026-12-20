@@ -1,4 +1,4 @@
-"""Unit tests for tools/convert/inkling2_gguf.py (Inkling 2 GGUF -> .swaggifier conversion)."""
+"""Unit tests for tools/convert/inkling2_gguf.py (Inkling 2 GGUF -> .hosohoso conversion)."""
 from __future__ import annotations
 
 import json
@@ -153,11 +153,11 @@ class Inkling2GgufTest(unittest.TestCase):
         )
 
     @needs_regex
-    def test_bf16_gguf_to_nvfp4_swaggifier(self):
+    def test_bf16_gguf_to_nvfp4_hosohoso(self):
         with tempfile.TemporaryDirectory() as d:
             td = pathlib.Path(d)
             src = td / "tiny-bf16.gguf"
-            out = td / "tiny.swaggifier"
+            out = td / "tiny.hosohoso"
             _write_synthetic_inkling2_gguf(src, "BF16")
             r = self._run_convert(src, out)
             self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
@@ -197,7 +197,7 @@ class Inkling2GgufTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             td = pathlib.Path(d)
             src = td / "tiny-q8.gguf"
-            out = td / "tiny-q8.swaggifier"
+            out = td / "tiny-q8.hosohoso"
             _write_synthetic_inkling2_gguf(src, "Q8_0")
             r = self._run_convert(src, out)
             self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
@@ -213,7 +213,7 @@ class Inkling2GgufTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             td = pathlib.Path(d)
             src = td / "tiny-mixed.gguf"
-            out = td / "tiny-mixed.swaggifier"
+            out = td / "tiny-mixed.hosohoso"
             _write_synthetic_inkling2_gguf(src, "MIXED")
             r = self._run_convert(src, out)
             self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
@@ -287,7 +287,7 @@ class Inkling2GgufTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             td = pathlib.Path(d)
             src = td / "tiny-q4k.gguf"
-            out = td / "tiny-q4k.swaggifier"
+            out = td / "tiny-q4k.hosohoso"
             _write_synthetic_inkling2_gguf(src, "Q4_K")
             r = self._run_convert(src, out)
             self.assertNotEqual(r.returncode, 0)
@@ -299,7 +299,7 @@ class Inkling2GgufTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             td = pathlib.Path(d)
             src = td / "tiny-q2gu.gguf"
-            out = td / "tiny-q2gu.swaggifier"
+            out = td / "tiny-q2gu.hosohoso"
             saved = list(MIXED_EXPERTS)
             MIXED_EXPERTS[1] = ("Q2_0", "Q2_0")
             try:

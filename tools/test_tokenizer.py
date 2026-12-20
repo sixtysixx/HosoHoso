@@ -1,7 +1,7 @@
 """The tokenizer's piece memo changes speed, never ids; the files it extracts are the same bytes on every OS.
 
     python3 -m unittest tools.test_tokenizer
-    SWAGGIFIER_TOKENIZER_DIR=<pack>/tokenizer python3 -m unittest tools.test_tokenizer   # also the real vocabulary
+    HOSOHOSO_TOKENIZER_DIR=<pack>/tokenizer python3 -m unittest tools.test_tokenizer   # also the real vocabulary
 """
 import json
 import os
@@ -77,7 +77,7 @@ class PieceMemo(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.data = synthetic(CORPUS * 2)
-        real = os.environ.get("SWAGGIFIER_TOKENIZER_DIR")
+        real = os.environ.get("HOSOHOSO_TOKENIZER_DIR")
         cls.real = None
         if real:
             d = Path(real)
@@ -105,7 +105,7 @@ class PieceMemo(unittest.TestCase):
 
     def test_identical_real_vocabulary(self):
         if self.real is None:
-            self.skipTest("set SWAGGIFIER_TOKENIZER_DIR to also check the real vocabulary")
+            self.skipTest("set HOSOHOSO_TOKENIZER_DIR to also check the real vocabulary")
         self.check_identical(self.real)
 
     def test_plain_span_and_resend(self):
@@ -142,6 +142,46 @@ class Extract(unittest.TestCase):
             for name in ("merges.txt", "tokenizer.json", "chat_template.jinja"):
                 data = (Path(d) / "tokenizer" / name).read_bytes()
                 self.assertTrue(b"\n" in data and b"\r" not in data, "%s: lines do not end in LF alone" % name)
+
+
+class Gemma4GgufTokenizer(unittest.TestCase):
+    def test_raw_sentencepiece_gguf_metadata_is_spelled_for_tokenizer_files(self):
+        tokens = (
+            ["<pad>", "<eos>", "<bos>", "<unk>"]
+            + ["<0x%02X>" % i for i in range(256)]
+            + ["\u2581", "a", "\u2581a", "\n", "\n\n"]
+        )
+        types = [3, 3, 3, 3] + [6] * 256 + [1] * 5
+        md = {
+            "tokenizer.ggml.model": "gemma4",
+            "general.architecture": "gemma4",
+            "tokenizer.ggml.tokens": tokens,
+            "tokenizer.ggml.merges": ["\u2581 a", "\n \n"],
+            "tokenizer.ggml.token_type": types,
+            "tokenizer.ggml.eos_token_id": 1,
+            "tokenizer.ggml.bos_token_id": 2,
+        }
+        tk = T.Tokenizer.from_metadata(md)
+        self.assertEqual(tk.pre, "gemma4")
+        self.assertTrue(tk.sentencepiece)
+        for text in ("", "a", " a", "\n", "\n\n", "a\n"):
+            self.assertEqual(tk.decode(tk.encode(text)), text)
+        with tempfile.TemporaryDirectory() as d:
+            cfg = T.extract_metadata(md, d)
+            merges_text = (Path(d) / "tokenizer" / "merges.txt").read_text(encoding="utf-8")
+            vocab = json.loads((Path(d) / "tokenizer" / "vocab.json").read_text(encoding="utf-8"))
+        self.assertEqual(cfg["pre"], "gemma4")
+        self.assertEqual(len(merges_text.split("\n")), 2)
+        self.assertNotIn("\u2581", "".join(vocab))
+        # the written tokenizer files reconstruct the same tokenizer
+        rebuilt = T.Tokenizer(
+            [t for t, _ in sorted(vocab.items(), key=lambda kv: kv[1])],
+            merges_text.split("\n"),
+            types,
+            pre=cfg["pre"],
+        )
+        for text in ("a", " a", "a\n"):
+            self.assertEqual(rebuilt.decode(rebuilt.encode(text)), text)
 
 
 class PreTokenizer(unittest.TestCase):

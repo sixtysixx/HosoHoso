@@ -1,4 +1,4 @@
-"""Read and write the .swaggifier model file (the layout in include/swaggifier/core/model_format.hpp).
+"""Read and write the .hosohoso model file (the layout in include/hosohoso/core/model_format.hpp).
 
     w = ModelWriter(path)
     w.add_bytes("meta", json_bytes)
@@ -21,7 +21,7 @@ import struct
 MAGIC = b"SWAGGIF8"
 LEGACY_MAGIC = bytes.fromhex("424153414c544d46")
 VERSION = 2
-MIGRATION = "tools/migrations/swaggifier_v1_to_v2.py"
+MIGRATION = "tools/migrations/hosohoso_v1_to_v2.py"
 SECTION_ALIGN = 2 << 20
 HEADER_BYTES = 64 << 10
 TENSOR_ALIGN = 4096                            # inside the `gguf` section
@@ -282,10 +282,10 @@ class ModelFile:
             head = f.read(HEADER_BYTES)
         magic, version, n, file_bytes, _ = HEADER.unpack_from(head, 0)
         if magic not in (MAGIC, LEGACY_MAGIC):
-            raise ValueError(f"{path}: not a .swaggifier model file")
+            raise ValueError(f"{path}: not a .hosohoso model file")
         if version not in versions:
             hint = f"; upgrade it with {MIGRATION}" if version < VERSION else ""
-            raise ValueError(f"{path}: .swaggifier version {version}, this build reads version {VERSION}{hint}")
+            raise ValueError(f"{path}: .hosohoso version {version}, this build reads version {VERSION}{hint}")
         self.version = version
         if os.path.getsize(path) < file_bytes:
             raise ValueError(f"{path}: truncated ({os.path.getsize(path)} of {file_bytes} bytes)")

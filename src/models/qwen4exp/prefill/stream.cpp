@@ -1,21 +1,21 @@
 #include "run.hpp"
-#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
-#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
-#include "swaggifier/core/progress.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/models/qwen4exp/geometry.hpp"
-#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/models/qwen4exp/kernels/loop_adapter.hpp"
-#include "swaggifier/platform/system.hpp"
+#include "hosohoso/models/qwen4exp/prefill/prefill.hpp"
+#include "hosohoso/models/qwen4exp/decode/mtp.hpp"
+#include "hosohoso/core/progress.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/models/qwen4exp/geometry.hpp"
+#include "hosohoso/models/qwen4exp/decode/native_head.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/models/qwen4exp/kernels/loop_adapter.hpp"
+#include "hosohoso/platform/system.hpp"
 #include <algorithm>
 #include <thread>
 #include <utility>
 #include <vector>
 
-namespace swaggifier::prefill {
+namespace hosohoso::prefill {
 using namespace detail;
 
 bool Prefill::Run::Chunk::publish_route(int64_t layer) {
@@ -45,8 +45,8 @@ bool Prefill::Run::Chunk::start_stream() {
     // and WSL2), so a readback in the middle of a working queue serializes it there and the
     // snapshot stays off until a cheaper host view of routing exists; elsewhere the flag is false
     // and the snapshot path runs unchanged.
-    const bool readbacks_stall = swaggifier::platform::gpu_memory_pages();
-    if (!swaggifier::kernels::loop_adapter().loaded() && stream_all && first_stage && single_chunk && LB == 0 &&
+    const bool readbacks_stall = hosohoso::platform::gpu_memory_pages();
+    if (!hosohoso::kernels::loop_adapter().loaded() && stream_all && first_stage && single_chunk && LB == 0 &&
         LE == g.n_layers && !ppc && m.hist_on && !readbacks_stall) {
         const size_t bytes = (size_t) g.n_layers * g.n_expert * sizeof(uint32_t);
         route_snapshot.stream = cs;
@@ -66,7 +66,7 @@ bool Prefill::Run::Chunk::start_stream() {
         }
     }
     if (stream_all) {
-        const auto& la = swaggifier::kernels::loop_adapter();
+        const auto& la = hosohoso::kernels::loop_adapter();
         const int64_t n_seq_steps = la.loaded() ? la.n_steps() : g.n_layers;
         seq_start.assign((size_t) n_seq_steps + 1, 0);
         std::vector<Stager::Job> js;
@@ -158,4 +158,4 @@ bool Prefill::Run::Chunk::start_stream() {
     return true;
 }
 
-}  // namespace swaggifier::prefill
+}  // namespace hosohoso::prefill

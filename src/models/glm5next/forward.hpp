@@ -19,11 +19,11 @@
 
 #include "models/glm5next/pack.hpp"
 
-namespace swaggifier::prefill::mmq {
+namespace hosohoso::prefill::mmq {
 class Context;
-}  // namespace swaggifier::prefill::mmq
+}  // namespace hosohoso::prefill::mmq
 
-namespace swaggifier::models::glm5next {
+namespace hosohoso::models::glm5next {
 
 class GlmModel;
 class GlmSession;
@@ -267,4 +267,4 @@ private:
     uint32_t join_seq_ = 0;            ///< the value the next block's sum queues behind
 };
 
-}  // namespace swaggifier::models::glm5next
+}  // namespace hosohoso::models::glm5next

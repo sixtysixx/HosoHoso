@@ -1,5 +1,5 @@
-// src/vision/preprocess.cpp - see swaggifier/vision/preprocess.hpp.
-#include "swaggifier/vision/preprocess.hpp"
+// src/vision/preprocess.cpp - see hosohoso/vision/preprocess.hpp.
+#include "hosohoso/vision/preprocess.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -15,7 +15,7 @@
 #define STBI_NO_STDIO
 #include "stb_image.h"
 
-namespace swaggifier::vision {
+namespace hosohoso::vision {
 
 bool decode_image(const uint8_t* data, size_t len, Image& out, std::string& err, int64_t max_pixels, std::vector<uint8_t>* alpha) {
     if (data == nullptr || len == 0) { err = "empty image"; return false; }
@@ -284,4 +284,4 @@ void patchify_padded(const Image& img, const Geometry& g, const float mean[3], c
                 }
 }
 
-}  // namespace swaggifier::vision
+}  // namespace hosohoso::vision

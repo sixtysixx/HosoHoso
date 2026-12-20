@@ -1,37 +1,37 @@
-// swaggifier/program/measure/dump_set.cpp - see dump_set.hpp.
+// hosohoso/program/measure/dump_set.cpp - see dump_set.hpp.
 //
 // Lifted out of `main()` unchanged: same reads, same headers, same report lines, same log text.
-#include "swaggifier/core/device_copy.hpp"
-#include "swaggifier/models/qwen4exp/shared_names.hpp"
+#include "hosohoso/core/device_copy.hpp"
+#include "hosohoso/models/qwen4exp/shared_names.hpp"
 #include "dump_set.hpp"
 
-#include "swaggifier/models/qwen4exp/decode/layout.hpp"     // ModelGeometry
-#include "swaggifier/models/qwen4exp/decode/session.hpp"    // SessionState
-#include "swaggifier/log.hpp"
-#include "swaggifier/models/qwen4exp/options.hpp"
+#include "hosohoso/models/qwen4exp/decode/layout.hpp"     // ModelGeometry
+#include "hosohoso/models/qwen4exp/decode/session.hpp"    // SessionState
+#include "hosohoso/log.hpp"
+#include "hosohoso/models/qwen4exp/options.hpp"
 
 #include <cmath>
 #include <cstdio>
 #include <vector>
 
-namespace swaggifier::models::qwen4exp::measure {
+namespace hosohoso::models::qwen4exp::measure {
 
 int write_host_dumps(const HostDumpContext& c, std::string& err) {
     const Options& o = *c.o;
-    const swaggifier::core::ModelGeometry& g = *c.g;
-    const swaggifier::core::SessionState& ss = *c.ss;
+    const hosohoso::core::ModelGeometry& g = *c.g;
+    const hosohoso::core::SessionState& ss = *c.ss;
     (void) err;
 
     if (!o.dump_mixed.empty()) {
         std::vector<float> mx((size_t) g.n_embd);
-        if (swaggifier::core::device_copy(mx.data(), ss.block.mixed, mx.size() * sizeof(float), cudaMemcpyDeviceToHost) !=
+        if (hosohoso::core::device_copy(mx.data(), ss.block.mixed, mx.size() * sizeof(float), cudaMemcpyDeviceToHost) !=
             cudaSuccess) {
-            swaggifier::log::error("swaggifier generate", "reading mixed back failed");
+            hosohoso::log::error("hosohoso generate", "reading mixed back failed");
             return 1;
         }
         std::FILE* mf = std::fopen(o.dump_mixed.c_str(), "wb");
         if (mf == nullptr) {
-            swaggifier::log::error("swaggifier generate", "cannot write %s", o.dump_mixed.c_str());
+            hosohoso::log::error("hosohoso generate", "cannot write %s", o.dump_mixed.c_str());
             return 1;
         }
         std::fwrite(mx.data(), sizeof(float), mx.size(), mf);
@@ -45,13 +45,13 @@ int write_host_dumps(const HostDumpContext& c, std::string& err) {
     // ---- the residual, for bisecting the head against the layers (see `dump_residual`'s note)
     if (!o.dump_residual.empty()) {
         std::vector<float> R((size_t) g.hc * g.n_embd);
-        if (swaggifier::core::device_copy(R.data(), ss.R, R.size() * sizeof(float), cudaMemcpyDeviceToHost) != cudaSuccess) {
-            swaggifier::log::error("swaggifier generate", "reading R back failed");
+        if (hosohoso::core::device_copy(R.data(), ss.R, R.size() * sizeof(float), cudaMemcpyDeviceToHost) != cudaSuccess) {
+            hosohoso::log::error("hosohoso generate", "reading R back failed");
             return 1;
         }
         std::FILE* rf = std::fopen(o.dump_residual.c_str(), "wb");
         if (rf == nullptr) {
-            swaggifier::log::error("swaggifier generate", "cannot write %s", o.dump_residual.c_str());
+            hosohoso::log::error("hosohoso generate", "cannot write %s", o.dump_residual.c_str());
             return 1;
         }
         const int32_t hdr[2] = {(int32_t) g.hc, (int32_t) g.n_embd};
@@ -71,4 +71,4 @@ int write_host_dumps(const HostDumpContext& c, std::string& err) {
     return 0;
 }
 
-}  // namespace swaggifier::models::qwen4exp::measure
+}  // namespace hosohoso::models::qwen4exp::measure

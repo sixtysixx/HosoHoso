@@ -1,461 +1,461 @@
-// The whole start of a Flash-Next engine, in order: its stack frames hold the resources while the server runs.
-#include <cuda_runtime.h>
-
-#include "swaggifier/program/flag_rules.hpp"
-#include "swaggifier/core/diag.hpp"
-#include "swaggifier/core/cuda_cc.hpp"
-#include "swaggifier/core/device.hpp"
-#include "swaggifier/core/prompt_stage.hpp"
-#include "swaggifier/core/shipped_profiles.hpp"
-#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
-#include "swaggifier/kernels/exl3_kernels.hpp"
-#include "swaggifier/models/qwen4exp/shared_names.hpp"
-#include "swaggifier/platform/compiler.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "context.hpp"
-#include "swaggifier/models/qwen4exp/decode/native_dense.hpp"
-#include "dense_i8.hpp"
-#include "../../../program/generate/run.hpp"
-#include "models/qwen4exp/adapter.hpp"
-#include "models/qwen4exp/meta.hpp"
-
-namespace swaggifier::models::qwen4exp {
-
-int run_engine(Options& o, std::vector<program::GpuCard>& chosen_cards) {
-    using namespace swaggifier::models::qwen4exp::generate;
-    Context context;
-    std::string& ppl_base = o.ppl_base;
-    std::string& ppl_out = o.ppl_out;
-    swaggifier::core::ModelSources srcs;
-    swaggifier::core::ModelFile model_file;
-    bool dense_pack = false;   // no routed experts: none of the expert tiers, cache, pool or peers exist
-    {
-        std::string merr;
-        if (!model_file.open(o.model, merr) || !model_file.load_meta(merr) || !model_file.register_gguf_view(merr)) {
-            return fatal_start_error("--model: " + merr);
-        }
-        swaggifier::core::model_sources(model_file, srcs);
-        // the source tensors (embedding, PLE table, native projections, head) are served through the GGUF view of the file
-        o.native_shards = {o.model};
-        // a dense model (no qwen4exp.expert_count) has no experts section; the pack's metadata says which it is
-        {
-            swaggifier::core::ModelGeometry gm;
-            try {
-                const swaggifier::GgufFile pack_meta(o.native_shards.front());
-                if (const std::string refused = geometry_from_meta(pack_meta, gm); !refused.empty())
-                    return fatal_start_error(o.model + ": " + refused);
-            } catch (const std::exception& e) {
-                return fatal_start_error(o.model + ": " + e.what());
-            }
-            dense_pack = gm.dense();
-            if (dense_pack) {   // nothing of the expert machinery exists: its options mean nothing
-                o.expert_cache = 0;
-                o.no_pool = true;
-                o.resident_cpu_experts = false;
-                o.mmap_experts = false;
-                o.adapt_every = 0;
-                o.expert_profile_save.clear();
-            }
-        }
-        // the hyper-connection matrices' copies: the 2048-wide shape's FP8 rows (hc_fp8, their only form), else the
-        // 8-bit copies (hc8)
-        if (!swaggifier::core::hc_fp8_read(model_file, merr)) return fatal_start_error(o.model + ": " + merr);
-        const bool hc_fp8 = swaggifier::core::hc_fp8_loaded();
-        if (srcs.dense.empty() || srcs.dense_index.empty() || (!hc_fp8 && srcs.hc8.empty()) ||
-            (!dense_pack && (srcs.experts.empty() || srcs.experts_layout.empty()))) {
-            return fatal_start_error(o.model + (dense_pack ? " lacks the dense, dense.index or hc8 section"
-                                                           : " lacks the dense, dense.index, experts, experts.layout or hc8 section"));
-        }
-        if (dense_pack && !srcs.experts.empty())
-            return fatal_start_error(o.model + " is a dense model (no expert_count) and has an experts section");
-        const bool has_mtp = !srcs.mtp_dense.empty() && !srcs.mtp_dense_index.empty() && !srcs.mtp_experts.empty();
-        // the DMTP drafter: the MTP proposes T1 and the pack's dmtp section drafts T2..T7 behind it; it takes precedence
-        // over the plain block drafter's auto-pick (the taps are read on the card that runs the whole stack, so no split)
-        const bool has_dmtp = !srcs.dmtp.empty();
-        const bool one_card = o.gpus.mode == swaggifier::program::GpuMode::One;
-        const bool dmtp_on = has_dmtp && has_mtp && o.gpus.mode != swaggifier::program::GpuMode::Split &&
-                             (o.drafter == "dmtp" || (o.drafter.empty() && one_card));
-        // the pack's plain block drafter on one card (its taps are read on the card that runs the whole stack), the MTP with
-        // several cards or when --drafter mtp asks for it; --drafter dflash2 also takes the block drafter beside a peer
-        const bool block = !dmtp_on && !srcs.dflash2.empty() && o.gpus.mode != swaggifier::program::GpuMode::Split &&
-                           (o.drafter == "dflash2" || (o.drafter.empty() && (one_card || !has_mtp)));
-        if (o.drafter == "dflash2" && !block)
-            return fatal_start_error(o.model + (srcs.dflash2.empty() ? " has no dflash2 section" : ": --drafter dflash2 runs without a layer split"));
-        if (o.drafter == "dmtp") {
-            if (!has_dmtp) return fatal_start_error(o.model + " has no dmtp section");
-            if (!has_mtp) return fatal_start_error(o.model + " has no MTP drafter: the dmtp drafter needs it for its first token");
-            if (o.gpus.mode == swaggifier::program::GpuMode::Split) return fatal_start_error("--drafter dmtp runs without a layer split");
-        }
-        if (o.drafter == "mtp" && !has_mtp) return fatal_start_error(o.model + " has no MTP drafter");
-        if (dmtp_on) {
-            o.dmtp = o.model;
-            o.mtp = o.model;   // the DMTP round runs the MTP for T1 beside the block
-        }
-        else if (block) o.dflash2 = o.model;
-        else if (has_mtp) o.mtp = o.model;
-        // the expert profile: the one --expert-profile names, else the engine's for this model when it has one
-        uint64_t prof_bytes = 0;
-        if (dense_pack) {
-            o.expert_profile.clear();
-        } else if (!o.expert_profile.empty()) {
-            if (!swaggifier::platform::file_size(o.expert_profile, prof_bytes) || prof_bytes == 0) {
-                return fatal_start_error("--expert-profile " + o.expert_profile + ": no such file, or it is empty");
-            }
-        } else {
-            const std::string key = cli::profile_key(model_file.meta());
-            const std::string miss = swaggifier::core::missing_shipped_profile(swaggifier::platform::install_root() + "/data/profiles", cli::shipped_profiles(key));
-            if (!miss.empty()) return fatal_start_error(miss);
-            const std::string prof = swaggifier::platform::install_root() + "/data/profiles/" + key + ".prof";
-            if (!key.empty() && swaggifier::platform::file_size(prof, prof_bytes) && prof_bytes > 0) o.expert_profile = prof;
-            else {
-                // serving runs every window through the verifier, which reads the VRAM expert tier the profile fills
-                if (o.serve)
-                    return fatal_start_error("no expert profile for " + (key.empty() ? std::string("this model") : key + " (" + prof + ")") +
-                                             ": serving fills the VRAM expert tier from one; pass --expert-profile FILE");
-                swaggifier::log::info("swaggifier generate", "no expert profile for %s", key.empty() ? "this model" : key.c_str());
-                if (o.resident_cpu_experts) {
-                    swaggifier::log::error("swaggifier generate", "expert profile not found: %s; ship data/profiles with the engine "
-                                       "(or pass --mmap-experts without --resident-experts)",
-                                       key.empty() ? "the model names no architecture or layer and expert counts" : prof.c_str());
-                    return 2;
-                }
-            }
-        }
-        if (!hc_fp8) {   // the 8-bit hyper-connection copies
-            std::map<std::string, swaggifier::core::Hc8Copy> table;
-            if (!swaggifier::core::hc8_read(srcs.hc8, table, merr)) {
-                return fatal_start_error(o.model + ": " + merr);
-            }
-            swaggifier::core::hc8_set_table(std::move(table));
-        }
-        // the projections the pack holds as int8 copies (meta.dense_i8) are served from those, never from their
-        // GGUF blocks
-        std::set<std::string> i8_names;
-        if (const swaggifier::core::Json* di = model_file.meta().get("dense_i8"))
-            if (const swaggifier::core::Json* t = di->get("tensors"))
-                for (const auto& kv : t->members) i8_names.insert(kv.first);
-        // the prompt path's readers follow the forms the pack holds: int8 rows (dense_i8) or native GGUF blocks for the
-        // dense projections; FP8 rows (hc_fp8), int8 rows or BF16 matrices for the hyper-connections
-        const auto holds = [&](const char* tail) {
-            for (const std::string& n : i8_names)
-                if (n.ends_with(tail)) return true;
-            return false;
-        };
-        o.native_dense = !holds("attn_output.weight") && !holds("ssm_out.weight");
-        o.hc_bf16 = !hc_fp8 && !holds("hc_attn_down.weight");
-        swaggifier::core::NativeDense::set_served_elsewhere(std::move(i8_names));
-    }
-    const swaggifier::core::PackFiles pack_files = swaggifier::core::PackFiles::from(srcs);
-    const swaggifier::core::ExpertFiles expert_files = swaggifier::core::ExpertFiles::from(srcs);
-    // the int8 projections by layer: each card holds its own layers' (the main load and each split stage place theirs)
-    DenseI8 dense_i8;
-    {
-        std::set<std::string> index_names;
-        for_each_index_name(pack_files.index, [&](const std::string& n) { index_names.insert(n); });
-        std::string i8err;
-        if (!dense_i8.open(model_file.meta().get("dense_i8"), index_names, i8err)) return fatal_start_error(o.model + ": " + i8err);
-    }
-    // ---- two or more cards: what they do together is the user's gpu-mode (one card: nothing to choose, and no other card is
-    // touched). Peer: the cards after the main one hold the expert tier and read prompt stages; split: they run the later
-    // layers, cut by the shares once the weights' sizes are known (layer_plan).
-    const bool split_mode = o.gpus.mode == swaggifier::program::GpuMode::Split;
-    if (dense_pack && o.gpus.mode != swaggifier::program::GpuMode::One)
-        return fatal_start_error(o.model + " is a dense model: it runs on one GPU (--gpu-mode peer places experts, and layer split is not built for it yet)");
-    // --diag-main-card-bits (the bitwise A/B against one card): a split card divides its kernels' work as the main card
-    // (CUDA0) does, so a stage on a smaller card computes its bits. Otherwise every card plans by its own SM count
-    if (split_mode && swaggifier::core::diagnostics().main_card_bits) swaggifier::core::plan_sms_device(0);
-    if (o.gpus.mode == swaggifier::program::GpuMode::Peer) {
-        o.peer_devices = o.gpus.peers();
-        o.peer_device = o.peer_devices.front();
-    }
-    // the prompt-time layer split over the expert tier cards (PromptStage), every card a stage; with slots a read splits
-    // only while no slot decodes
-    bool split_want = o.serve && o.peer_device >= 1;
-    // a stage reads its layers with the prompt kernels of the main card: a PEER_ADA build has an older card's kernels only for
-    // the expert tier, so such a peer holds experts and no prompt layers
-    for (const int d : o.peer_devices) {
-        int major = 0, minor = 0;
-        if (split_want && cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, d) == cudaSuccess &&
-            cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, d) == cudaSuccess &&
-            !swaggifier::core::cuda_cc_is_ours(major, minor)) {
-            swaggifier::core::log_prompt_split_off("swaggifier generate", "CUDA" + std::to_string(d) + " is sm_" +
-                                                                      std::to_string(major * 10 + minor) +
-                                                                      ", the prompt layers' kernels are " +
-                                                                      swaggifier::core::cuda_cc_name() + " only");
-            split_want = false;
-        }
-    }
-    swaggifier::core::PeerExperts::set_min_scratch((size_t) swaggifier::kernels::moe_hit_grouped_scratch_bytes(swaggifier::kernels::cpu::MAXT * 10, swaggifier::kernels::cpu::H, swaggifier::kernels::cpu::FF));
-    swaggifier::core::PeerExperts::set_capacity(64 * 10);   // a wide window's peer entries (QFN: 64 rows of 10 routed experts)
-    swaggifier::core::set_peer_portable(o.peer_device >= 1 || split_mode);   // multi-GPU: the Portable flag on mapped host buffers only with a peer device (before any allocation)
-    // the prompt chunk size from which every expert streams: a second card keeps its share of the shorter chunks
-    swaggifier::prefill::Prefill::set_stream_all_min(o.peer_device >= 1 || split_mode ? swaggifier::prefill::Prefill::kStreamAllMinPeer
-                                                                                  : swaggifier::prefill::Prefill::kStreamAllMinDefault);
-    if (o.serve && o.conversation_cache_disk_mib > 0 && o.conversation_cache_dir.empty()) {
-        swaggifier::log::error("swaggifier", "--conversation-cache-disk-mib needs --conversation-cache-dir");
-        return 2;
-    }
-    if (o.serve && o.conversation_cache_mib > 0 && (o.prompt_cache == 0 || o.conversation_cache_slots == 0))
-        swaggifier::log::warn("swaggifier serve", "conversation caching is disabled by %s",
-                     o.prompt_cache == 0 ? "--prompt-cache 0" : "--conversation-cache-slots 0");
-    // Layer split (gpu-mode split): the later stages run layers [K_i, K_i+1) on the cards after the main one, cut by the shared
-    // driver (LayerSplit, model::SplitHooks) once the weights are sized (layer_plan), which also gives their devices.  KV
-    // streaming and images run across a split, also with parking and slots: the in-engine encoder (--vision) lends the
-    // main card's cache slots and gives them back before a window reads.  Parking saves every stage
-    // (SavedConversation::stage_images).
-    std::vector<int64_t> split_at;
-    std::vector<int> split_devs;
-    LayerSplit split;
-    bool split_same = false;   // both stages on one GPU, sharing everything: the hand-off's bit-exact A/B (--diag-gpu-same)
-    if (o.gpus.diag_same && !split_mode) {
-        swaggifier::log::error("swaggifier generate", "--diag-gpu-same needs gpu-mode split (and --diag-gpu-cut L, the layer the second stage starts at)");
-        return 2;
-    }
-    if (split_mode) {
-        if (!o.serve) {
-            swaggifier::log::error("swaggifier generate", "gpu-mode split runs Qwen3.8-Flash-Next with --serve");
-            return 2;
-        }
-        if (o.gpus.diag_same) {   // the split's reference: the same cut, the second stage on CUDA0 too, the second card untouched
-            if (o.gpus.diag_cut < 2) {
-                swaggifier::log::error("swaggifier generate", "--diag-gpu-same takes its cut from --diag-gpu-cut L, a layer from 2");
-                return 2;
-            }
-            if (o.conversation_cache_mib > 0 && o.conversation_cache_slots > 0 && o.prompt_cache > 0) {
-                swaggifier::log::error("swaggifier serve", "conversation parking does not support a layer split on one GPU (--diag-gpu-same); "
-                                   "disable parking with --conversation-cache-mib 0");
-                return 2;
-            }
-            split_same = true;
-        }
-    }
-    bool multi_gpu = split_mode && !split_same;
-    // two stages with the drafter and one conversation at a time pipeline their windows: a second chain of verifiers over
-    // the same sessions (a window's buffers on each card) and, on the first card, the snapshot a rolled-back guess needs
-    const bool pipe_want = multi_gpu && o.gpus.cards.size() == 2 && !o.mtp.empty() && o.serve && o.batch <= 0;
-    constexpr int kPairMib0 = 280, kPairMibLater = 160;
-    {   // the unset value is the option's default spare
-        const swaggifier::program::VramReserve reserve = swaggifier::program::resolve_vram_reserve(o.vram_reserve_given, o.vram_reserve_mib,
-                                                                                         o.vram_reserve_mib, vram_floor_mib());
-        swaggifier::program::log_vram_reserve("swaggifier generate", reserve);
-        o.vram_reserve_mib = reserve.mib;
-    }
-    if (pipe_want) o.vram_reserve_mib += kPairMib0;
-    if (const auto code = cli::resolve_model_options(o, multi_gpu)) return *code;
-    if (o.serve) swaggifier::platform::watch_resident_ram(o.resident_cpu_experts, 0);
-    if (multi_gpu) {
-        if (o.expert_profile.empty()) {
-            swaggifier::log::error("swaggifier generate", "a layer split across GPUs needs a model with an expert profile");
-            return 2;
-        }
-        // A stage's prompt path borrows from that stage's own expert cache: the loan is the tail of the stage's own
-        // cache (see `PfPart` in the serve block), and outside the prompt that tail is expert cache, so a large chunk
-        // costs a stage nothing permanent.
-    }
-    if (const auto code = cli::prepare_input_options(o)) return *code;
-    swaggifier::core::qsa_set_kv_int8(o.kv == "int8");
-    swaggifier::core::qsa_set_kv_q4(o.kv == "q4_0" || o.kv == "nvfp4");   // 4-bit codes after a Hadamard rotation (kv_q4.hpp)
-    swaggifier::core::qsa_set_kv_fp4(o.kv == "nvfp4");
-    swaggifier::core::qsa_set_kv_hybrid(o.kv == "k8v4");   // K8V4: INT8 K + rotated Q4_0 V, 816 B/cell
-    swaggifier::core::qsa_set_kv_k8v5(o.kv == "k8v5");     // K8V5: rotated Q8_0 K + rotated Q5_1 V, 928 B/cell
-    if (const auto code = cli::validate_kv_streaming(o)) return *code;
-    swaggifier::core::qsa_set_kv_resident(o.kv_resident);
-    const bool no_spec = cli::normalize_speculation_options(o);
-    swaggifier::core::layer_set_shared_early(true);
-    {
-        // the source tensors hold the PLE table (a pack without per-layer embeddings has neither it nor the layer's weights)
-        try {
-            const swaggifier::GgufModel model(o.native_shards);
-            if (model.find("per_layer_token_embd.weight") == nullptr && model.find("blk.1.ple_key.weight") != nullptr) {
-                swaggifier::log::error("swaggifier generate", "%s has no per_layer_token_embd.weight", o.model.c_str());
-                return 2;
-            }
-        } catch (const std::exception& e) {
-            swaggifier::log::error("swaggifier generate", "%s: %s", o.model.c_str(), e.what());
-            return 2;
-        }
-    }
-    swaggifier::kernels::RopeScaling rope_cfg;
-    if (const auto code = cli::validate_generation_options(o, multi_gpu)) return *code;
-
-    // **BEFORE ANYTHING ELSE.**  The CPU expert kernel is AVX-512 (VNNI + VBMI), so on a CPU without those features it
-    // does not fail - it executes an illegal instruction at some unpredictable token.  Refusing at second zero is the
-    // whole point of this check.
-    // ... and nothing runs on a CPU without AVX2: every CPU expert kernel is AVX2 at least (the AVX-512 ones are
-    // chosen above it), and so is ggml-cpu, which the native pack's layout load initializes next.  Refused here, by name, rather than an illegal instruction in the first expert.
-    if (!swaggifier::kernels::cpu::cpu_kernels_ok()) {
-        swaggifier::log::error("swaggifier generate", "this CPU (%s) does not support %s, which this engine's "
-                             "CPU expert kernels need",
-                     swaggifier::kernels::cpu::cpu_name().c_str(),
-                     swaggifier::platform::kArm64 ? "NEON with the Armv8.2 dot product" : "AVX2 with FMA and F16C");
-        return 2;
-    }
-
-    std::string err;
-    // Where the experts live.  The model keeps every quantized tensor in its GGUF form, so its experts run in verify
-    // windows only (--spec) and its dense projections, head and embedding come from the source tensors.
-    {
-        swaggifier::core::ModelGeometry g0;
-        try {
-            const swaggifier::GgufFile pack_meta(o.native_shards.front());
-            const std::string refused = geometry_from_meta(pack_meta, g0);
-            if (!refused.empty()) return fatal_start_error(o.model + ": " + refused);
-            select_shape(g0);
-        } catch (const std::exception& e) {
-            return fatal_start_error(o.model + ": " + e.what());
-        }
-        if (g0.dense()) {   // no experts: an empty layout, and none of the checks and the report below
-            swaggifier::kernels::cpu::expert_layout_none(g0.n_layers);
-            swaggifier::log::info("swaggifier generate", "dense model: %lld layers, feed-forward width %lld, no experts", (long long) g0.n_layers,
-                              (long long) g0.n_ff);
-        }
-        std::vector<uint8_t> text;
-        bool layout_ok = g0.dense() || (swaggifier::core::read_range(srcs.experts_layout, text, err) &&
-                         swaggifier::kernels::cpu::expert_layout_load_text(std::string(text.begin(), text.end()), g0.n_layers,
-                                                                       g0.n_expert, err, g0.n_embd, g0.n_ff));
-        if (!layout_ok) {
-            return fatal_start_error(err);
-        }
-        // Every layer's formats must have GPU expert kernels and a prompt-path dequantizer, checked here, before
-        // anything is allocated: an unsupported type would otherwise fail from inside the first verify window or leave
-        // the prompt path's fp16 buffer unwritten.
-        const auto& lay = swaggifier::kernels::cpu::expert_layout();
-        for (int64_t l = 0; lay.native && l < (int64_t) lay.fmt.size(); ++l) {
-            const auto& f = lay.fmt[(size_t) l];
-            // the EXL3 types are covered by exl3_expert_supported only: the other models' checks must not accept them
-            // (native_fmt: gate, up and down are all EXL3 or none)
-            const bool exl3 = swaggifier::kernels::cpu::exl3_supported(f.gu_type);
-            if (!(exl3 ? swaggifier::kernels::exl3_expert_supported(f.gu_type, f.d_type, f.n_embd, f.n_ff)
-                       : swaggifier::kernels::native_expert_supported(f.gu_type, f.d_type, f.n_embd, f.n_ff, f.up_type))) {
-                char msg[224];
-                std::snprintf(msg, sizeof msg, "layer %lld's experts are %s%s%s/%s (ggml types %d/%d/%d), which "
-                                               "this engine has no GPU kernels for: format not supported for decode",
-                              (long long) l, swaggifier::ggml_type_name((uint32_t) f.gu_type),
-                              f.up_type != f.gu_type ? "+" : "",
-                              f.up_type != f.gu_type ? swaggifier::ggml_type_name((uint32_t) f.up_type) : "",
-                              swaggifier::ggml_type_name((uint32_t) f.d_type), f.gu_type, f.up_type, f.d_type);
-                return fatal_start_error(msg);
-            }
-            if ((o.peer_device >= 1 || split_mode) && exl3) {   // peer or split
-                char msg[224];
-                std::snprintf(msg, sizeof msg, "layer %lld's experts are %s/%s: EXL3 experts run on one GPU only "
-                                               "(not with peer or split)",
-                              (long long) l, swaggifier::ggml_type_name((uint32_t) f.gu_type),
-                              swaggifier::ggml_type_name((uint32_t) f.d_type));
-                return fatal_start_error(msg);
-            }
-            if ((o.peer_device >= 1 || split_mode) && f.gu_type == 46) {   // the tiles and the prompt products are CUDA0's
-                char msg[224];
-                std::snprintf(msg, sizeof msg, "layer %lld's experts are MXFP8: they run on one GPU only (not with peer or "
-                                               "split)", (long long) l);
-                return fatal_start_error(msg);
-            }
-            // Q6_K experts run on the fast kernels only (decode-once grouped / device-planned tail, MMQ prefill, CPU
-            // dot): a pair or shape outside them is refused rather than routed to a general path.
-            if ((f.gu_type == 14 || f.d_type == 14) &&
-                (!swaggifier::kernels::dec_moe_formats_ok(f.gu_type, f.d_type, f.n_embd, f.n_ff, f.up_type,
-                                                      o.peer_device >= 1 || split_mode) ||
-                 !swaggifier::prefill::mmq::fits(f.gu_type, 2 * f.n_ff) || !swaggifier::prefill::mmq::fits(f.d_type, f.n_embd))) {
-                char msg[224];
-                std::snprintf(msg, sizeof msg, "layer %lld's experts are %s/%s: Q6_K experts have fast kernels only "
-                                               "for the covered pairs and shapes",
-                              (long long) l, swaggifier::ggml_type_name((uint32_t) f.gu_type),
-                              swaggifier::ggml_type_name((uint32_t) f.d_type));
-                return fatal_start_error(msg);
-            }
-        }
-        // one line per run of layers with the same formats: the kernels each decode and prefill path uses
-        for (int64_t l = 0; lay.native && l < (int64_t) lay.fmt.size();) {
-            const auto& f = lay.fmt[(size_t) l];
-            int64_t e = l;
-            while (e + 1 < (int64_t) lay.fmt.size() && lay.fmt[(size_t) e + 1].gu_type == f.gu_type &&
-                   lay.fmt[(size_t) e + 1].up_type == f.up_type && lay.fmt[(size_t) e + 1].d_type == f.d_type)
-                ++e;
-            // a layer whose up rows have their own type shows both: gate+up/down
-            const bool mixed = f.up_type != f.gu_type;
-            // MXFP8 at 2048 x 512: the tensor-core tiles on the GPU in every window, the FP8 block-scaled products in
-            // the prompt path
-            const bool mx8 = f.gu_type == 46 && f.up_type == 46 && f.d_type == 46 && f.n_embd == 2048 && f.n_ff == 512;
-            const bool tail = swaggifier::kernels::dec_moe_layer_ok(f, o.peer_device >= 1 || split_mode);
-            swaggifier::log::info("swaggifier generate", "experts %s%s%s/%s, layers %lld-%lld: decode %s, prefill %s, CPU tier dot",
-                         swaggifier::ggml_type_name((uint32_t) f.gu_type), mixed ? "+" : "",
-                         mixed ? swaggifier::ggml_type_name((uint32_t) f.up_type) : "",
-                         swaggifier::ggml_type_name((uint32_t) f.d_type), (long long) l, (long long) e,
-                         mx8 ? (tail ? "device-planned tail + tensor-core tiles" : "tensor-core tiles")
-                             : tail ? "device-planned tail + grouped kernels" : "grouped kernels",
-                         mx8 ? "MXFP8 tensor cores"
-                             : swaggifier::prefill::mmq::fits(f.gu_type, 2 * f.n_ff) && swaggifier::prefill::mmq::fits(f.up_type, 2 * f.n_ff) &&
-                                       swaggifier::prefill::mmq::fits(f.d_type, f.n_embd)
-                                   ? "MMQ" : "dequant GEMM");
-            l = e + 1;
-        }
-    }
-    // The PCIe share of the missed experts.  The GPU's SMs read that share over the link (the copy kernel), so on a
-    // slower link it must shrink or the window waits for it.  The real H2D bandwidth is probed once; at x16 rates
-    // the default stays.
-    double main_link_gbps = 0;   // the probed host->device bandwidth
-    if (o.diag_fixed_experts) {   // a prompt's missed experts over PCIe on the GPU, no CPU rows (the windows: serve/verify)
-        o.pcie_frac = 1.0;
-        o.prefill_cpu_share = 0.0;
-    }
-    if (dense_pack) o.pcie_frac = 0.0;   // no experts to share over the link
-    if (o.pcie_frac < 0.0) {
-        const double base = 0.55;
-        std::string how;
-        const double bw = link_gbps(o.reproducible, &how);
-        main_link_gbps = bw;
-        if (bw > 0.0) {
-            o.pcie_frac = pcie_frac_for_gbps(bw, base);
-            swaggifier::log::info("swaggifier generate", "PCIe probe: %.1f GB/s host->device (%s) -> pcie_frac %.2f "
-                                 "(default %.2f)", bw, how.c_str(), o.pcie_frac, base);
-        } else {
-            o.pcie_frac = base;
-            swaggifier::log::warn("swaggifier generate", "PCIe probe failed -> pcie_frac default %.2f", base);
-        }
-    }
-    // a server on one card: the adaptive round's swaps follow the probed link (their copies share it with the windows)
-    if (o.serve && !o.adapt_swaps_given && !(o.peer_device >= 1 || split_mode) && main_link_gbps > 0.0) {
-        const int swaps = adapt_swaps_for_gbps(main_link_gbps, o.adapt_swaps, 8);
-        if (swaps != o.adapt_swaps)
-            swaggifier::log::info("swaggifier generate", "adaptive tier: at most %d swaps a round (%.1f GB/s link)", swaps, main_link_gbps);
-        o.adapt_swaps = swaps;
-    }
-    // one card: the chunk size from which every expert streams follows the probed link (a second card keeps its own)
-    if (!(o.peer_device >= 1 || split_mode) && main_link_gbps > 0.0) {
-        const int64_t sam = stream_all_min_for_gbps(main_link_gbps, swaggifier::prefill::Prefill::kStreamAllMinDefault,
-                                                    swaggifier::prefill::Prefill::kStreamAllMinCap);
-        swaggifier::prefill::Prefill::set_stream_all_min(sam);
-        if (sam != swaggifier::prefill::Prefill::kStreamAllMinDefault)
-            swaggifier::log::info("swaggifier generate", "prompt chunks stream every expert from %lld tokens on (%.1f GB/s link)",
-                              (long long) sam, main_link_gbps);
-    }
-    if (!dense_pack && swaggifier::platform::kX86 && !swaggifier::kernels::cpu::cpu_avx512_ok())
-        swaggifier::log::warn("swaggifier generate", "this CPU has no AVX-512: the expert kernels run on %s "
-                             "(multi-token for the i-quant gate/up rows)",
-                     !swaggifier::kernels::cpu::cpu_avx2_ok() ? "ggml-cpu vec_dot (no AVX2)" : "AVX-2");
-
-    context.o = &o;
-    context.ppl_base = &ppl_base;
-    context.ppl_out = &ppl_out;
-    context.chosen_cards = &chosen_cards;
-    context.srcs = &srcs;
-    context.model_file = &model_file;
-    context.pack_files = &pack_files;
-    context.expert_files = &expert_files;
-    context.split_want = &split_want;
-    context.split_at = &split_at;
-    context.split_devs = &split_devs;
-    context.split_same = &split_same;
-    context.split = &split;
-    context.dense_i8 = &dense_i8;
-    context.multi_gpu = &multi_gpu;
-    context.pipe_want = &pipe_want;
-    context.kPairMibLater = &kPairMibLater;
-    context.no_spec = &no_spec;
-    context.rope_cfg = &rope_cfg;
-    context.err = &err;
-    context.main_link_gbps = &main_link_gbps;
-    return swaggifier::models::qwen4exp::generate::model(context);
-}
-
-}  // namespace swaggifier::models::qwen4exp
+// The whole start of a Flash-Next engine, in order: its stack frames hold the resources while the server runs.
+#include <cuda_runtime.h>
+
+#include "hosohoso/program/flag_rules.hpp"
+#include "hosohoso/core/diag.hpp"
+#include "hosohoso/core/cuda_cc.hpp"
+#include "hosohoso/core/device.hpp"
+#include "hosohoso/core/prompt_stage.hpp"
+#include "hosohoso/core/shipped_profiles.hpp"
+#include "hosohoso/kernels/cpu/exl3_cpu.hpp"
+#include "hosohoso/kernels/exl3_kernels.hpp"
+#include "hosohoso/models/qwen4exp/shared_names.hpp"
+#include "hosohoso/platform/compiler.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "context.hpp"
+#include "hosohoso/models/qwen4exp/decode/native_dense.hpp"
+#include "dense_i8.hpp"
+#include "../../../program/generate/run.hpp"
+#include "models/qwen4exp/adapter.hpp"
+#include "models/qwen4exp/meta.hpp"
+
+namespace hosohoso::models::qwen4exp {
+
+int run_engine(Options& o, std::vector<program::GpuCard>& chosen_cards) {
+    using namespace hosohoso::models::qwen4exp::generate;
+    Context context;
+    std::string& ppl_base = o.ppl_base;
+    std::string& ppl_out = o.ppl_out;
+    hosohoso::core::ModelSources srcs;
+    hosohoso::core::ModelFile model_file;
+    bool dense_pack = false;   // no routed experts: none of the expert tiers, cache, pool or peers exist
+    {
+        std::string merr;
+        if (!model_file.open(o.model, merr) || !model_file.load_meta(merr) || !model_file.register_gguf_view(merr)) {
+            return fatal_start_error("--model: " + merr);
+        }
+        hosohoso::core::model_sources(model_file, srcs);
+        // the source tensors (embedding, PLE table, native projections, head) are served through the GGUF view of the file
+        o.native_shards = {o.model};
+        // a dense model (no qwen4exp.expert_count) has no experts section; the pack's metadata says which it is
+        {
+            hosohoso::core::ModelGeometry gm;
+            try {
+                const hosohoso::GgufFile pack_meta(o.native_shards.front());
+                if (const std::string refused = geometry_from_meta(pack_meta, gm); !refused.empty())
+                    return fatal_start_error(o.model + ": " + refused);
+            } catch (const std::exception& e) {
+                return fatal_start_error(o.model + ": " + e.what());
+            }
+            dense_pack = gm.dense();
+            if (dense_pack) {   // nothing of the expert machinery exists: its options mean nothing
+                o.expert_cache = 0;
+                o.no_pool = true;
+                o.resident_cpu_experts = false;
+                o.mmap_experts = false;
+                o.adapt_every = 0;
+                o.expert_profile_save.clear();
+            }
+        }
+        // the hyper-connection matrices' copies: the 2048-wide shape's FP8 rows (hc_fp8, their only form), else the
+        // 8-bit copies (hc8)
+        if (!hosohoso::core::hc_fp8_read(model_file, merr)) return fatal_start_error(o.model + ": " + merr);
+        const bool hc_fp8 = hosohoso::core::hc_fp8_loaded();
+        if (srcs.dense.empty() || srcs.dense_index.empty() || (!hc_fp8 && srcs.hc8.empty()) ||
+            (!dense_pack && (srcs.experts.empty() || srcs.experts_layout.empty()))) {
+            return fatal_start_error(o.model + (dense_pack ? " lacks the dense, dense.index or hc8 section"
+                                                           : " lacks the dense, dense.index, experts, experts.layout or hc8 section"));
+        }
+        if (dense_pack && !srcs.experts.empty())
+            return fatal_start_error(o.model + " is a dense model (no expert_count) and has an experts section");
+        const bool has_mtp = !srcs.mtp_dense.empty() && !srcs.mtp_dense_index.empty() && !srcs.mtp_experts.empty();
+        // the DMTP drafter: the MTP proposes T1 and the pack's dmtp section drafts T2..T7 behind it; it takes precedence
+        // over the plain block drafter's auto-pick (the taps are read on the card that runs the whole stack, so no split)
+        const bool has_dmtp = !srcs.dmtp.empty();
+        const bool one_card = o.gpus.mode == hosohoso::program::GpuMode::One;
+        const bool dmtp_on = has_dmtp && has_mtp && o.gpus.mode != hosohoso::program::GpuMode::Split &&
+                             (o.drafter == "dmtp" || (o.drafter.empty() && one_card));
+        // the pack's plain block drafter on one card (its taps are read on the card that runs the whole stack), the MTP with
+        // several cards or when --drafter mtp asks for it; --drafter dflash2 also takes the block drafter beside a peer
+        const bool block = !dmtp_on && !srcs.dflash2.empty() && o.gpus.mode != hosohoso::program::GpuMode::Split &&
+                           (o.drafter == "dflash2" || (o.drafter.empty() && (one_card || !has_mtp)));
+        if (o.drafter == "dflash2" && !block)
+            return fatal_start_error(o.model + (srcs.dflash2.empty() ? " has no dflash2 section" : ": --drafter dflash2 runs without a layer split"));
+        if (o.drafter == "dmtp") {
+            if (!has_dmtp) return fatal_start_error(o.model + " has no dmtp section");
+            if (!has_mtp) return fatal_start_error(o.model + " has no MTP drafter: the dmtp drafter needs it for its first token");
+            if (o.gpus.mode == hosohoso::program::GpuMode::Split) return fatal_start_error("--drafter dmtp runs without a layer split");
+        }
+        if (o.drafter == "mtp" && !has_mtp) return fatal_start_error(o.model + " has no MTP drafter");
+        if (dmtp_on) {
+            o.dmtp = o.model;
+            o.mtp = o.model;   // the DMTP round runs the MTP for T1 beside the block
+        }
+        else if (block) o.dflash2 = o.model;
+        else if (has_mtp) o.mtp = o.model;
+        // the expert profile: the one --expert-profile names, else the engine's for this model when it has one
+        uint64_t prof_bytes = 0;
+        if (dense_pack) {
+            o.expert_profile.clear();
+        } else if (!o.expert_profile.empty()) {
+            if (!hosohoso::platform::file_size(o.expert_profile, prof_bytes) || prof_bytes == 0) {
+                return fatal_start_error("--expert-profile " + o.expert_profile + ": no such file, or it is empty");
+            }
+        } else {
+            const std::string key = cli::profile_key(model_file.meta());
+            const std::string miss = hosohoso::core::missing_shipped_profile(hosohoso::platform::install_root() + "/data/profiles", cli::shipped_profiles(key));
+            if (!miss.empty()) return fatal_start_error(miss);
+            const std::string prof = hosohoso::platform::install_root() + "/data/profiles/" + key + ".prof";
+            if (!key.empty() && hosohoso::platform::file_size(prof, prof_bytes) && prof_bytes > 0) o.expert_profile = prof;
+            else {
+                // serving runs every window through the verifier, which reads the VRAM expert tier the profile fills
+                if (o.serve)
+                    return fatal_start_error("no expert profile for " + (key.empty() ? std::string("this model") : key + " (" + prof + ")") +
+                                             ": serving fills the VRAM expert tier from one; pass --expert-profile FILE");
+                hosohoso::log::info("hosohoso generate", "no expert profile for %s", key.empty() ? "this model" : key.c_str());
+                if (o.resident_cpu_experts) {
+                    hosohoso::log::error("hosohoso generate", "expert profile not found: %s; ship data/profiles with the engine "
+                                       "(or pass --mmap-experts without --resident-experts)",
+                                       key.empty() ? "the model names no architecture or layer and expert counts" : prof.c_str());
+                    return 2;
+                }
+            }
+        }
+        if (!hc_fp8) {   // the 8-bit hyper-connection copies
+            std::map<std::string, hosohoso::core::Hc8Copy> table;
+            if (!hosohoso::core::hc8_read(srcs.hc8, table, merr)) {
+                return fatal_start_error(o.model + ": " + merr);
+            }
+            hosohoso::core::hc8_set_table(std::move(table));
+        }
+        // the projections the pack holds as int8 copies (meta.dense_i8) are served from those, never from their
+        // GGUF blocks
+        std::set<std::string> i8_names;
+        if (const hosohoso::core::Json* di = model_file.meta().get("dense_i8"))
+            if (const hosohoso::core::Json* t = di->get("tensors"))
+                for (const auto& kv : t->members) i8_names.insert(kv.first);
+        // the prompt path's readers follow the forms the pack holds: int8 rows (dense_i8) or native GGUF blocks for the
+        // dense projections; FP8 rows (hc_fp8), int8 rows or BF16 matrices for the hyper-connections
+        const auto holds = [&](const char* tail) {
+            for (const std::string& n : i8_names)
+                if (n.ends_with(tail)) return true;
+            return false;
+        };
+        o.native_dense = !holds("attn_output.weight") && !holds("ssm_out.weight");
+        o.hc_bf16 = !hc_fp8 && !holds("hc_attn_down.weight");
+        hosohoso::core::NativeDense::set_served_elsewhere(std::move(i8_names));
+    }
+    const hosohoso::core::PackFiles pack_files = hosohoso::core::PackFiles::from(srcs);
+    const hosohoso::core::ExpertFiles expert_files = hosohoso::core::ExpertFiles::from(srcs);
+    // the int8 projections by layer: each card holds its own layers' (the main load and each split stage place theirs)
+    DenseI8 dense_i8;
+    {
+        std::set<std::string> index_names;
+        for_each_index_name(pack_files.index, [&](const std::string& n) { index_names.insert(n); });
+        std::string i8err;
+        if (!dense_i8.open(model_file.meta().get("dense_i8"), index_names, i8err)) return fatal_start_error(o.model + ": " + i8err);
+    }
+    // ---- two or more cards: what they do together is the user's gpu-mode (one card: nothing to choose, and no other card is
+    // touched). Peer: the cards after the main one hold the expert tier and read prompt stages; split: they run the later
+    // layers, cut by the shares once the weights' sizes are known (layer_plan).
+    const bool split_mode = o.gpus.mode == hosohoso::program::GpuMode::Split;
+    if (dense_pack && o.gpus.mode != hosohoso::program::GpuMode::One)
+        return fatal_start_error(o.model + " is a dense model: it runs on one GPU (--gpu-mode peer places experts, and layer split is not built for it yet)");
+    // --diag-main-card-bits (the bitwise A/B against one card): a split card divides its kernels' work as the main card
+    // (CUDA0) does, so a stage on a smaller card computes its bits. Otherwise every card plans by its own SM count
+    if (split_mode && hosohoso::core::diagnostics().main_card_bits) hosohoso::core::plan_sms_device(0);
+    if (o.gpus.mode == hosohoso::program::GpuMode::Peer) {
+        o.peer_devices = o.gpus.peers();
+        o.peer_device = o.peer_devices.front();
+    }
+    // the prompt-time layer split over the expert tier cards (PromptStage), every card a stage; with slots a read splits
+    // only while no slot decodes
+    bool split_want = o.serve && o.peer_device >= 1;
+    // a stage reads its layers with the prompt kernels of the main card: a PEER_HOSO build has an older card's kernels only for
+    // the expert tier, so such a peer holds experts and no prompt layers
+    for (const int d : o.peer_devices) {
+        int major = 0, minor = 0;
+        if (split_want && cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, d) == cudaSuccess &&
+            cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, d) == cudaSuccess &&
+            !hosohoso::core::cuda_cc_is_ours(major, minor)) {
+            hosohoso::core::log_prompt_split_off("hosohoso generate", "CUDA" + std::to_string(d) + " is sm_" +
+                                                                      std::to_string(major * 10 + minor) +
+                                                                      ", the prompt layers' kernels are " +
+                                                                      hosohoso::core::cuda_cc_name() + " only");
+            split_want = false;
+        }
+    }
+    hosohoso::core::PeerExperts::set_min_scratch((size_t) hosohoso::kernels::moe_hit_grouped_scratch_bytes(hosohoso::kernels::cpu::MAXT * 10, hosohoso::kernels::cpu::H, hosohoso::kernels::cpu::FF));
+    hosohoso::core::PeerExperts::set_capacity(64 * 10);   // a wide window's peer entries (QFN: 64 rows of 10 routed experts)
+    hosohoso::core::set_peer_portable(o.peer_device >= 1 || split_mode);   // multi-GPU: the Portable flag on mapped host buffers only with a peer device (before any allocation)
+    // the prompt chunk size from which every expert streams: a second card keeps its share of the shorter chunks
+    hosohoso::prefill::Prefill::set_stream_all_min(o.peer_device >= 1 || split_mode ? hosohoso::prefill::Prefill::kStreamAllMinPeer
+                                                                                  : hosohoso::prefill::Prefill::kStreamAllMinDefault);
+    if (o.serve && o.conversation_cache_disk_mib > 0 && o.conversation_cache_dir.empty()) {
+        hosohoso::log::error("hosohoso", "--conversation-cache-disk-mib needs --conversation-cache-dir");
+        return 2;
+    }
+    if (o.serve && o.conversation_cache_mib > 0 && (o.prompt_cache == 0 || o.conversation_cache_slots == 0))
+        hosohoso::log::warn("hosohoso serve", "conversation caching is disabled by %s",
+                     o.prompt_cache == 0 ? "--prompt-cache 0" : "--conversation-cache-slots 0");
+    // Layer split (gpu-mode split): the later stages run layers [K_i, K_i+1) on the cards after the main one, cut by the shared
+    // driver (LayerSplit, model::SplitHooks) once the weights are sized (layer_plan), which also gives their devices.  KV
+    // streaming and images run across a split, also with parking and slots: the in-engine encoder (--vision) lends the
+    // main card's cache slots and gives them back before a window reads.  Parking saves every stage
+    // (SavedConversation::stage_images).
+    std::vector<int64_t> split_at;
+    std::vector<int> split_devs;
+    LayerSplit split;
+    bool split_same = false;   // both stages on one GPU, sharing everything: the hand-off's bit-exact A/B (--diag-gpu-same)
+    if (o.gpus.diag_same && !split_mode) {
+        hosohoso::log::error("hosohoso generate", "--diag-gpu-same needs gpu-mode split (and --diag-gpu-cut L, the layer the second stage starts at)");
+        return 2;
+    }
+    if (split_mode) {
+        if (!o.serve) {
+            hosohoso::log::error("hosohoso generate", "gpu-mode split runs Qwen3.8-Flash-Next with --serve");
+            return 2;
+        }
+        if (o.gpus.diag_same) {   // the split's reference: the same cut, the second stage on CUDA0 too, the second card untouched
+            if (o.gpus.diag_cut < 2) {
+                hosohoso::log::error("hosohoso generate", "--diag-gpu-same takes its cut from --diag-gpu-cut L, a layer from 2");
+                return 2;
+            }
+            if (o.conversation_cache_mib > 0 && o.conversation_cache_slots > 0 && o.prompt_cache > 0) {
+                hosohoso::log::error("hosohoso serve", "conversation parking does not support a layer split on one GPU (--diag-gpu-same); "
+                                   "disable parking with --conversation-cache-mib 0");
+                return 2;
+            }
+            split_same = true;
+        }
+    }
+    bool multi_gpu = split_mode && !split_same;
+    // two stages with the drafter and one conversation at a time pipeline their windows: a second chain of verifiers over
+    // the same sessions (a window's buffers on each card) and, on the first card, the snapshot a rolled-back guess needs
+    const bool pipe_want = multi_gpu && o.gpus.cards.size() == 2 && !o.mtp.empty() && o.serve && o.batch <= 0;
+    constexpr int kPairMib0 = 280, kPairMibLater = 160;
+    {   // the unset value is the option's default spare
+        const hosohoso::program::VramReserve reserve = hosohoso::program::resolve_vram_reserve(o.vram_reserve_given, o.vram_reserve_mib,
+                                                                                         o.vram_reserve_mib, vram_floor_mib());
+        hosohoso::program::log_vram_reserve("hosohoso generate", reserve);
+        o.vram_reserve_mib = reserve.mib;
+    }
+    if (pipe_want) o.vram_reserve_mib += kPairMib0;
+    if (const auto code = cli::resolve_model_options(o, multi_gpu)) return *code;
+    if (o.serve) hosohoso::platform::watch_resident_ram(o.resident_cpu_experts, 0);
+    if (multi_gpu) {
+        if (o.expert_profile.empty()) {
+            hosohoso::log::error("hosohoso generate", "a layer split across GPUs needs a model with an expert profile");
+            return 2;
+        }
+        // A stage's prompt path borrows from that stage's own expert cache: the loan is the tail of the stage's own
+        // cache (see `PfPart` in the serve block), and outside the prompt that tail is expert cache, so a large chunk
+        // costs a stage nothing permanent.
+    }
+    if (const auto code = cli::prepare_input_options(o)) return *code;
+    hosohoso::core::qsa_set_kv_int8(o.kv == "int8");
+    hosohoso::core::qsa_set_kv_q4(o.kv == "q4_0" || o.kv == "nvfp4");   // 4-bit codes after a Hadamard rotation (kv_q4.hpp)
+    hosohoso::core::qsa_set_kv_fp4(o.kv == "nvfp4");
+    hosohoso::core::qsa_set_kv_hybrid(o.kv == "k8v4");   // K8V4: INT8 K + rotated Q4_0 V, 816 B/cell
+    hosohoso::core::qsa_set_kv_k8v5(o.kv == "k8v5");     // K8V5: rotated Q8_0 K + rotated Q5_1 V, 928 B/cell
+    if (const auto code = cli::validate_kv_streaming(o)) return *code;
+    hosohoso::core::qsa_set_kv_resident(o.kv_resident);
+    const bool no_spec = cli::normalize_speculation_options(o);
+    hosohoso::core::layer_set_shared_early(true);
+    {
+        // the source tensors hold the PLE table (a pack without per-layer embeddings has neither it nor the layer's weights)
+        try {
+            const hosohoso::GgufModel model(o.native_shards);
+            if (model.find("per_layer_token_embd.weight") == nullptr && model.find("blk.1.ple_key.weight") != nullptr) {
+                hosohoso::log::error("hosohoso generate", "%s has no per_layer_token_embd.weight", o.model.c_str());
+                return 2;
+            }
+        } catch (const std::exception& e) {
+            hosohoso::log::error("hosohoso generate", "%s: %s", o.model.c_str(), e.what());
+            return 2;
+        }
+    }
+    hosohoso::kernels::RopeScaling rope_cfg;
+    if (const auto code = cli::validate_generation_options(o, multi_gpu)) return *code;
+
+    // **BEFORE ANYTHING ELSE.**  The CPU expert kernel is AVX-512 (VNNI + VBMI), so on a CPU without those features it
+    // does not fail - it executes an illegal instruction at some unpredictable token.  Refusing at second zero is the
+    // whole point of this check.
+    // ... and nothing runs on a CPU without AVX2: every CPU expert kernel is AVX2 at least (the AVX-512 ones are
+    // chosen above it), and so is ggml-cpu, which the native pack's layout load initializes next.  Refused here, by name, rather than an illegal instruction in the first expert.
+    if (!hosohoso::kernels::cpu::cpu_kernels_ok()) {
+        hosohoso::log::error("hosohoso generate", "this CPU (%s) does not support %s, which this engine's "
+                             "CPU expert kernels need",
+                     hosohoso::kernels::cpu::cpu_name().c_str(),
+                     hosohoso::platform::kArm64 ? "NEON with the Armv8.2 dot product" : "AVX2 with FMA and F16C");
+        return 2;
+    }
+
+    std::string err;
+    // Where the experts live.  The model keeps every quantized tensor in its GGUF form, so its experts run in verify
+    // windows only (--spec) and its dense projections, head and embedding come from the source tensors.
+    {
+        hosohoso::core::ModelGeometry g0;
+        try {
+            const hosohoso::GgufFile pack_meta(o.native_shards.front());
+            const std::string refused = geometry_from_meta(pack_meta, g0);
+            if (!refused.empty()) return fatal_start_error(o.model + ": " + refused);
+            select_shape(g0);
+        } catch (const std::exception& e) {
+            return fatal_start_error(o.model + ": " + e.what());
+        }
+        if (g0.dense()) {   // no experts: an empty layout, and none of the checks and the report below
+            hosohoso::kernels::cpu::expert_layout_none(g0.n_layers);
+            hosohoso::log::info("hosohoso generate", "dense model: %lld layers, feed-forward width %lld, no experts", (long long) g0.n_layers,
+                              (long long) g0.n_ff);
+        }
+        std::vector<uint8_t> text;
+        bool layout_ok = g0.dense() || (hosohoso::core::read_range(srcs.experts_layout, text, err) &&
+                         hosohoso::kernels::cpu::expert_layout_load_text(std::string(text.begin(), text.end()), g0.n_layers,
+                                                                       g0.n_expert, err, g0.n_embd, g0.n_ff));
+        if (!layout_ok) {
+            return fatal_start_error(err);
+        }
+        // Every layer's formats must have GPU expert kernels and a prompt-path dequantizer, checked here, before
+        // anything is allocated: an unsupported type would otherwise fail from inside the first verify window or leave
+        // the prompt path's fp16 buffer unwritten.
+        const auto& lay = hosohoso::kernels::cpu::expert_layout();
+        for (int64_t l = 0; lay.native && l < (int64_t) lay.fmt.size(); ++l) {
+            const auto& f = lay.fmt[(size_t) l];
+            // the EXL3 types are covered by exl3_expert_supported only: the other models' checks must not accept them
+            // (native_fmt: gate, up and down are all EXL3 or none)
+            const bool exl3 = hosohoso::kernels::cpu::exl3_supported(f.gu_type);
+            if (!(exl3 ? hosohoso::kernels::exl3_expert_supported(f.gu_type, f.d_type, f.n_embd, f.n_ff)
+                       : hosohoso::kernels::native_expert_supported(f.gu_type, f.d_type, f.n_embd, f.n_ff, f.up_type))) {
+                char msg[224];
+                std::snprintf(msg, sizeof msg, "layer %lld's experts are %s%s%s/%s (ggml types %d/%d/%d), which "
+                                               "this engine has no GPU kernels for: format not supported for decode",
+                              (long long) l, hosohoso::ggml_type_name((uint32_t) f.gu_type),
+                              f.up_type != f.gu_type ? "+" : "",
+                              f.up_type != f.gu_type ? hosohoso::ggml_type_name((uint32_t) f.up_type) : "",
+                              hosohoso::ggml_type_name((uint32_t) f.d_type), f.gu_type, f.up_type, f.d_type);
+                return fatal_start_error(msg);
+            }
+            if ((o.peer_device >= 1 || split_mode) && exl3) {   // peer or split
+                char msg[224];
+                std::snprintf(msg, sizeof msg, "layer %lld's experts are %s/%s: EXL3 experts run on one GPU only "
+                                               "(not with peer or split)",
+                              (long long) l, hosohoso::ggml_type_name((uint32_t) f.gu_type),
+                              hosohoso::ggml_type_name((uint32_t) f.d_type));
+                return fatal_start_error(msg);
+            }
+            if ((o.peer_device >= 1 || split_mode) && f.gu_type == 46) {   // the tiles and the prompt products are CUDA0's
+                char msg[224];
+                std::snprintf(msg, sizeof msg, "layer %lld's experts are MXFP8: they run on one GPU only (not with peer or "
+                                               "split)", (long long) l);
+                return fatal_start_error(msg);
+            }
+            // Q6_K experts run on the fast kernels only (decode-once grouped / device-planned tail, MMQ prefill, CPU
+            // dot): a pair or shape outside them is refused rather than routed to a general path.
+            if ((f.gu_type == 14 || f.d_type == 14) &&
+                (!hosohoso::kernels::dec_moe_formats_ok(f.gu_type, f.d_type, f.n_embd, f.n_ff, f.up_type,
+                                                      o.peer_device >= 1 || split_mode) ||
+                 !hosohoso::prefill::mmq::fits(f.gu_type, 2 * f.n_ff) || !hosohoso::prefill::mmq::fits(f.d_type, f.n_embd))) {
+                char msg[224];
+                std::snprintf(msg, sizeof msg, "layer %lld's experts are %s/%s: Q6_K experts have fast kernels only "
+                                               "for the covered pairs and shapes",
+                              (long long) l, hosohoso::ggml_type_name((uint32_t) f.gu_type),
+                              hosohoso::ggml_type_name((uint32_t) f.d_type));
+                return fatal_start_error(msg);
+            }
+        }
+        // one line per run of layers with the same formats: the kernels each decode and prefill path uses
+        for (int64_t l = 0; lay.native && l < (int64_t) lay.fmt.size();) {
+            const auto& f = lay.fmt[(size_t) l];
+            int64_t e = l;
+            while (e + 1 < (int64_t) lay.fmt.size() && lay.fmt[(size_t) e + 1].gu_type == f.gu_type &&
+                   lay.fmt[(size_t) e + 1].up_type == f.up_type && lay.fmt[(size_t) e + 1].d_type == f.d_type)
+                ++e;
+            // a layer whose up rows have their own type shows both: gate+up/down
+            const bool mixed = f.up_type != f.gu_type;
+            // MXFP8 at 2048 x 512: the tensor-core tiles on the GPU in every window, the FP8 block-scaled products in
+            // the prompt path
+            const bool mx8 = f.gu_type == 46 && f.up_type == 46 && f.d_type == 46 && f.n_embd == 2048 && f.n_ff == 512;
+            const bool tail = hosohoso::kernels::dec_moe_layer_ok(f, o.peer_device >= 1 || split_mode);
+            hosohoso::log::info("hosohoso generate", "experts %s%s%s/%s, layers %lld-%lld: decode %s, prefill %s, CPU tier dot",
+                         hosohoso::ggml_type_name((uint32_t) f.gu_type), mixed ? "+" : "",
+                         mixed ? hosohoso::ggml_type_name((uint32_t) f.up_type) : "",
+                         hosohoso::ggml_type_name((uint32_t) f.d_type), (long long) l, (long long) e,
+                         mx8 ? (tail ? "device-planned tail + tensor-core tiles" : "tensor-core tiles")
+                             : tail ? "device-planned tail + grouped kernels" : "grouped kernels",
+                         mx8 ? "MXFP8 tensor cores"
+                             : hosohoso::prefill::mmq::fits(f.gu_type, 2 * f.n_ff) && hosohoso::prefill::mmq::fits(f.up_type, 2 * f.n_ff) &&
+                                       hosohoso::prefill::mmq::fits(f.d_type, f.n_embd)
+                                   ? "MMQ" : "dequant GEMM");
+            l = e + 1;
+        }
+    }
+    // The PCIe share of the missed experts.  The GPU's SMs read that share over the link (the copy kernel), so on a
+    // slower link it must shrink or the window waits for it.  The real H2D bandwidth is probed once; at x16 rates
+    // the default stays.
+    double main_link_gbps = 0;   // the probed host->device bandwidth
+    if (o.diag_fixed_experts) {   // a prompt's missed experts over PCIe on the GPU, no CPU rows (the windows: serve/verify)
+        o.pcie_frac = 1.0;
+        o.prefill_cpu_share = 0.0;
+    }
+    if (dense_pack) o.pcie_frac = 0.0;   // no experts to share over the link
+    if (o.pcie_frac < 0.0) {
+        const double base = 0.55;
+        std::string how;
+        const double bw = link_gbps(o.reproducible, &how);
+        main_link_gbps = bw;
+        if (bw > 0.0) {
+            o.pcie_frac = pcie_frac_for_gbps(bw, base);
+            hosohoso::log::info("hosohoso generate", "PCIe probe: %.1f GB/s host->device (%s) -> pcie_frac %.2f "
+                                 "(default %.2f)", bw, how.c_str(), o.pcie_frac, base);
+        } else {
+            o.pcie_frac = base;
+            hosohoso::log::warn("hosohoso generate", "PCIe probe failed -> pcie_frac default %.2f", base);
+        }
+    }
+    // a server on one card: the adaptive round's swaps follow the probed link (their copies share it with the windows)
+    if (o.serve && !o.adapt_swaps_given && !(o.peer_device >= 1 || split_mode) && main_link_gbps > 0.0) {
+        const int swaps = adapt_swaps_for_gbps(main_link_gbps, o.adapt_swaps, 8);
+        if (swaps != o.adapt_swaps)
+            hosohoso::log::info("hosohoso generate", "adaptive tier: at most %d swaps a round (%.1f GB/s link)", swaps, main_link_gbps);
+        o.adapt_swaps = swaps;
+    }
+    // one card: the chunk size from which every expert streams follows the probed link (a second card keeps its own)
+    if (!(o.peer_device >= 1 || split_mode) && main_link_gbps > 0.0) {
+        const int64_t sam = stream_all_min_for_gbps(main_link_gbps, hosohoso::prefill::Prefill::kStreamAllMinDefault,
+                                                    hosohoso::prefill::Prefill::kStreamAllMinCap);
+        hosohoso::prefill::Prefill::set_stream_all_min(sam);
+        if (sam != hosohoso::prefill::Prefill::kStreamAllMinDefault)
+            hosohoso::log::info("hosohoso generate", "prompt chunks stream every expert from %lld tokens on (%.1f GB/s link)",
+                              (long long) sam, main_link_gbps);
+    }
+    if (!dense_pack && hosohoso::platform::kX86 && !hosohoso::kernels::cpu::cpu_avx512_ok())
+        hosohoso::log::warn("hosohoso generate", "this CPU has no AVX-512: the expert kernels run on %s "
+                             "(multi-token for the i-quant gate/up rows)",
+                     !hosohoso::kernels::cpu::cpu_avx2_ok() ? "ggml-cpu vec_dot (no AVX2)" : "AVX-2");
+
+    context.o = &o;
+    context.ppl_base = &ppl_base;
+    context.ppl_out = &ppl_out;
+    context.chosen_cards = &chosen_cards;
+    context.srcs = &srcs;
+    context.model_file = &model_file;
+    context.pack_files = &pack_files;
+    context.expert_files = &expert_files;
+    context.split_want = &split_want;
+    context.split_at = &split_at;
+    context.split_devs = &split_devs;
+    context.split_same = &split_same;
+    context.split = &split;
+    context.dense_i8 = &dense_i8;
+    context.multi_gpu = &multi_gpu;
+    context.pipe_want = &pipe_want;
+    context.kPairMibLater = &kPairMibLater;
+    context.no_spec = &no_spec;
+    context.rope_cfg = &rope_cfg;
+    context.err = &err;
+    context.main_link_gbps = &main_link_gbps;
+    return hosohoso::models::qwen4exp::generate::model(context);
+}
+
+}  // namespace hosohoso::models::qwen4exp

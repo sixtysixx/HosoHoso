@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace swaggifier::models::deepseek41 {
+namespace hosohoso::models::deepseek41 {
 
 /// out[t][i] = x[t][i] / sqrt(mean(x[t]^2) + eps) * w[i] for n_tokens rows of n floats (out may alias x).
 void rms_norm(const float* x, const float* w, int n_tokens, int n, float eps, float* out, void* stream);
@@ -61,4 +61,4 @@ size_t argmax_workspace_bytes();
 /// out[i] = sum_k w[k] * rows[k][i] for k < n_rows.
 void weighted_sum_rows(const float* rows, const float* w, int n_rows, int n, float* out, void* stream);
 
-}  // namespace swaggifier::models::deepseek41
+}  // namespace hosohoso::models::deepseek41

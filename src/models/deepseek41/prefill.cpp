@@ -4,26 +4,26 @@
 // Engram step taken over T tokens at once. Attention and the experts go through the LayerOps batch entries, which
 // keep the causal order inside the chunk. With gpu-mode split the layers divide over two cards: a layer and its
 // buffers stand on the card that runs it, and the chunk crosses the cut through staging the hand-off orders around.
-#include "swaggifier/core/device.hpp"
-#include "swaggifier/core/device_copy.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/core/device.hpp"
+#include "hosohoso/core/device_copy.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/log.hpp"
 #include "models/deepseek41/prefill.hpp"
 
-#include "swaggifier/artifact/dequant.hpp"
+#include "hosohoso/artifact/dequant.hpp"
 #include "models/deepseek41/engram_rows.hpp"
-#include "swaggifier/kernels/dense_ops.hpp"
-#include "swaggifier/kernels/iq_kernels.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/models/deepseek41/attn_index.hpp"
-#include "swaggifier/models/deepseek41/kernels.hpp"
-#include "swaggifier/prefill/moe_mmq.hpp"
-#include "swaggifier/prefill/peer_share.hpp"
+#include "hosohoso/kernels/dense_ops.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/models/deepseek41/attn_index.hpp"
+#include "hosohoso/models/deepseek41/kernels.hpp"
+#include "hosohoso/prefill/moe_mmq.hpp"
+#include "hosohoso/prefill/peer_share.hpp"
 #include "models/deepseek41/layer_ops.hpp"
 #include "models/deepseek41/model.hpp"
 #include "models/deepseek41/ops.hpp"
 #include "models/deepseek41/prefill_ffn.hpp"
-#include "swaggifier/core/expert_tier.hpp"
+#include "hosohoso/core/expert_tier.hpp"
 
 #include <cuda_runtime.h>
 
@@ -34,7 +34,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace swaggifier::models::deepseek41 {
+namespace hosohoso::models::deepseek41 {
 namespace {
 
 #define DS_CUDA(call)                                                                                   \
@@ -261,7 +261,7 @@ public:
             d.stage_bufs = bufs;
             d.bufs = bufs;
             d.group_bytes = slot * (size_t) d.launch_experts;
-            d.act_bytes = swaggifier::prefill::mmq::q8_bytes(cap_, g_.n_embd);
+            d.act_bytes = hosohoso::prefill::mmq::q8_bytes(cap_, g_.n_embd);
             d.max_tokens = cap_;
             d.max_rows = (int64_t) cap_ * g_.n_used;
             d.n_expert = g_.n_expert;
@@ -272,7 +272,7 @@ public:
             const prefill::PeerShare::Dims d = make_dims(lrows, bufs);
             const uint64_t need_peer =
                 prefill::PeerShare::peer_bytes(d) + ahead_need[p] + std::max(kSplitShareHeadroom, floor_c[p]);
-            const uint64_t need_main = swaggifier::prefill::mmq::q8_bytes(2048, g_.n_embd) + ahead_need[c] +
+            const uint64_t need_main = hosohoso::prefill::mmq::q8_bytes(2048, g_.n_embd) + ahead_need[c] +
                                        std::max(kSplitShareHeadroom, floor_c[c]);
             uint64_t free_p = 0, free_m = 0, tot = 0;
             std::string why;
@@ -291,7 +291,7 @@ public:
             if (!try_open(c, 2048, 3)) (void) try_open(c, 1024, 2);
         }
         if (split_share_[0] || split_share_[1])
-            swaggifier::log::info("swaggifier deepseek41", "split prompt PeerShare: card 0->1 %s, card 1->0 %s (up to %d tokens)",
+            hosohoso::log::info("hosohoso deepseek41", "split prompt PeerShare: card 0->1 %s, card 1->0 %s (up to %d tokens)",
                               split_share_[0] ? "active" : "off", split_share_[1] ? "active" : "off", cap_);
     }
 
@@ -835,7 +835,7 @@ private:
             const float pass_ms = n_run > 1 ? rest_ms * (float) n_run / (float) (n_run - 1) : all_ms;
             char far_note[48] = "";   // not `far`: a macro on Windows
             if (cut > 0) std::snprintf(far_note, sizeof far_note, ", %d of them to layer %d", cut, yl);
-            swaggifier::log::info("swaggifier deepseek41", "prefill chunk of %d tokens%s: attention %.0f ms, ffn %.0f ms, engram %.0f ms "
+            hosohoso::log::info("hosohoso deepseek41", "prefill chunk of %d tokens%s: attention %.0f ms, ffn %.0f ms, engram %.0f ms "
                          "(wait %.0f, io %.0f, dequant %.0f, host %.0f), other %.0f ms; layers 1.. %.0f ms (%.0f ms per pass)\n",
                          T, far_note, attn_ms, ffn_ms, timing.wait + timing.io + timing.dequant + timing.host, timing.wait, timing.io,
                          timing.dequant, timing.host, all_ms - attn_ms - ffn_ms, rest_ms, pass_ms);
@@ -850,7 +850,7 @@ private:
         core::OnDevice here(dev_[card]);
         std::vector<float> h((size_t) T * width);
         cudaStreamSynchronize(st_[card]);
-        swaggifier::core::device_copy(h.data(), dev, h.size() * sizeof(float), cudaMemcpyDeviceToHost);
+        hosohoso::core::device_copy(h.data(), dev, h.size() * sizeof(float), cudaMemcpyDeviceToHost);
         for (int t = 0; t < T; ++t) {
             const std::string path = dump_dir_ + "/" + name + "." + std::to_string(layer) + "." +
                                      std::to_string(pos0 + t) + ".bin";
@@ -904,4 +904,4 @@ std::unique_ptr<Prefill> make_prefill(DsModel& model, LayerOps* const ops[2], vo
     return p;
 }
 
-}  // namespace swaggifier::models::deepseek41
+}  // namespace hosohoso::models::deepseek41

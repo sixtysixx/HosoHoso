@@ -12,8 +12,8 @@
 // --bench: each update timed alone and with a burst of expert-sized host-to-device copies queued ahead of it on
 // another stream of the same card.  The span copy goes through the card's copy queue and finishes only after the
 // burst; the kernels do not wait for it.
-#include "swaggifier/models/qwen4exp/kernels/dec_moe.hpp"
-#include "swaggifier/core/device_copy.hpp"
+#include "hosohoso/models/qwen4exp/kernels/dec_moe.hpp"
+#include "hosohoso/core/device_copy.hpp"
 
 #include <cuda_runtime.h>
 
@@ -41,15 +41,15 @@ bool ck(cudaError_t e, const char* what) {
 // The dm_sync path: changed entries in ascending order, applied in launches of at most kDmTablePutMax.
 bool put_list(unsigned long long* d_tab, const std::vector<uint32_t>& idx, const std::vector<unsigned long long>& host,
               cudaStream_t s) {
-    swaggifier::kernels::DmTablePut tp;
+    hosohoso::kernels::DmTablePut tp;
     tp.tab = d_tab;
-    for (size_t k = 0; k < idx.size(); k += (size_t) swaggifier::kernels::kDmTablePutMax) {
-        tp.n = (int) std::min(idx.size() - k, (size_t) swaggifier::kernels::kDmTablePutMax);
+    for (size_t k = 0; k < idx.size(); k += (size_t) hosohoso::kernels::kDmTablePutMax) {
+        tp.n = (int) std::min(idx.size() - k, (size_t) hosohoso::kernels::kDmTablePutMax);
         for (int j = 0; j < tp.n; ++j) {
             tp.idx[j] = idx[k + (size_t) j];
             tp.val[j] = host[idx[k + (size_t) j]];
         }
-        if (!swaggifier::kernels::dec_moe_table_put(tp, s)) return false;
+        if (!hosohoso::kernels::dec_moe_table_put(tp, s)) return false;
     }
     return true;
 }
@@ -101,15 +101,15 @@ int main(int argc, char** argv) {
         !ck(cudaHostAlloc((void**) &pinned, kLE * 8, cudaHostAllocPortable), "pinned"))
         return 1;
     // the engine loads both kernels up front (dm_init); here that launch must leave everything as it was
-    if (!swaggifier::kernels::dec_moe_table_load(s) || !ck(cudaStreamSynchronize(s), "load")) return 1;
+    if (!hosohoso::kernels::dec_moe_table_load(s) || !ck(cudaStreamSynchronize(s), "load")) return 1;
     // a table as the peer holds it: slot addresses or 0 for an expert it does not hold
     std::vector<unsigned long long> ref(kLE);
     for (auto& v : ref) v = (rng() & 1) ? (rng() & ~0xffull) : 0ull;
     std::memcpy(pinned, ref.data(), kLE * 8);
     // device_copy: on an integrated GPU a copy from pageable memory lands after cudaMemcpy returns, and the first span
     // copy below was overwritten by it
-    if (!ck(swaggifier::core::device_copy(d_put, ref.data(), kLE * 8, cudaMemcpyHostToDevice), "init") ||
-        !ck(swaggifier::core::device_copy(d_copy, ref.data(), kLE * 8, cudaMemcpyHostToDevice), "init"))
+    if (!ck(hosohoso::core::device_copy(d_put, ref.data(), kLE * 8, cudaMemcpyHostToDevice), "init") ||
+        !ck(hosohoso::core::device_copy(d_copy, ref.data(), kLE * 8, cudaMemcpyHostToDevice), "init"))
         return 1;
     int fails = 0;
     const int sizes[] = {1, 2, 7, 96, 191, 320, 321, 640, 960, 1283};
@@ -144,7 +144,7 @@ int main(int argc, char** argv) {
     for (int n : {0, 1, 5, 16, 256}) {
         std::vector<unsigned int> w(256);
         if (!ck(cudaMemset(d_zero, 0xff, 256 * 4), "memset") ||
-            !swaggifier::kernels::dec_moe_zero_words(d_zero, n, s) || !ck(cudaStreamSynchronize(s), "sync") ||
+            !hosohoso::kernels::dec_moe_zero_words(d_zero, n, s) || !ck(cudaStreamSynchronize(s), "sync") ||
             !ck(cudaMemcpy(w.data(), d_zero, 256 * 4, cudaMemcpyDeviceToHost), "read back"))
             return 1;
         for (int i = 0; i < 256; ++i)
@@ -154,7 +154,7 @@ int main(int argc, char** argv) {
                 break;
             }
     }
-    if (swaggifier::kernels::dec_moe_zero_words(d_zero, 257, s)) {
+    if (hosohoso::kernels::dec_moe_zero_words(d_zero, 257, s)) {
         std::fprintf(stderr, "dm_table_put_parity: zero_words took more words than it can zero\n");
         ++fails;
     }
@@ -194,7 +194,7 @@ int main(int argc, char** argv) {
                     if (m == 0) ok = put_span(d_copy, idx, pinned, s);
                     else if (m == 1) ok = put_list(d_put, idx, ref, s);
                     else if (m == 2) ok = ck(cudaMemsetAsync(d_zero, 0, 64, s), "memset");
-                    else ok = swaggifier::kernels::dec_moe_zero_words(d_zero, 16, s);
+                    else ok = hosohoso::kernels::dec_moe_zero_words(d_zero, 16, s);
                     cudaEventRecord(ev_s, s);
                     if (!ok) return 1;
                     while (cudaEventQuery(ev_s) == cudaErrorNotReady) {

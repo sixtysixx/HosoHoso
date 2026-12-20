@@ -11,7 +11,7 @@
 // --bench: one launch of the window kernel at the largest window, timed over many launches.
 #include <cstddef>
 
-#include "swaggifier/kernels/route_lossy.hpp"
+#include "hosohoso/kernels/route_lossy.hpp"
 
 #include <cuda_runtime.h>
 
@@ -25,7 +25,7 @@
 #include <string>
 #include <vector>
 
-using namespace swaggifier::kernels;
+using namespace hosohoso::kernels;
 
 namespace {
 constexpr int kMaxExperts = 512, kMaxT = 8;

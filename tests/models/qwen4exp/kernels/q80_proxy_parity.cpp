@@ -8,12 +8,12 @@
 //   4. Cold microbench at the draft head's shape: q80_proxy_top1 against the streamed head + mask + top-prob it
 //      replaces.
 //   q80_proxy_parity [head rows] [trials]
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/models/qwen4exp/kernels/q5k_head.hpp"
-#include "swaggifier/models/qwen4exp/kernels/q80_proxy.hpp"
-#include "swaggifier/models/qwen4exp/kernels/q80_vhead.hpp"
-#include "swaggifier/kernels/sampler.hpp"
-#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/models/qwen4exp/kernels/q5k_head.hpp"
+#include "hosohoso/models/qwen4exp/kernels/q80_proxy.hpp"
+#include "hosohoso/models/qwen4exp/kernels/q80_vhead.hpp"
+#include "hosohoso/kernels/sampler.hpp"
+#include "hosohoso/models/qwen4exp/kernels/verify_kernels.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -26,7 +26,7 @@
 #include <random>
 #include <vector>
 
-namespace k = swaggifier::kernels;
+namespace k = hosohoso::kernels;
 
 namespace {
 void ck(cudaError_t e, const char* w) {

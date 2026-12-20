@@ -1,8 +1,8 @@
 // Registration ownership, independent mapped aliases, host endpoints on every visible card and the hold of a CPU-read range.
-#include "swaggifier/core/ram_load.hpp"
-#include "swaggifier/core/vmm.hpp"
-#include "swaggifier/platform/memory.hpp"
-#include "swaggifier/kernels/elementwise.hpp"
+#include "hosohoso/core/ram_load.hpp"
+#include "hosohoso/core/vmm.hpp"
+#include "hosohoso/platform/memory.hpp"
+#include "hosohoso/kernels/elementwise.hpp"
 #include <cuda_runtime.h>
 #include <algorithm>
 #include <cstdio>
@@ -41,8 +41,8 @@ void roundtrip(uint8_t* host, size_t bytes, int cards) {
 }
 
 int main() {
-    using namespace swaggifier::core;
-    using namespace swaggifier::platform;
+    using namespace hosohoso::core;
+    using namespace hosohoso::platform;
     require(ram_pin_slices({80, 0, 32, 16, 48, 64, 32}, 80, 16, 32) ==
             std::vector<uint64_t>({0, 32, 64, 80}), "slice cuts must be sorted and page aligned");
     require(ram_pin_slices({0, 12, 24, 36, 48, 60, 72}, 72, 16, 32) ==
@@ -116,13 +116,13 @@ int main() {
     require(hold_ram(host, 3 * chunk, held_note), "a filled range was not held");
     require(host[0] == 0x3c && host[chunk + 7] == 0x3c && host[3 * chunk - 1] == 0x3c, "the hold changed bytes");
     std::printf("held: %s\n", held_note.c_str());
-    require((held_ram_device(host) != nullptr) == !swaggifier::platform::kBoundHostRegistration,
+    require((held_ram_device(host) != nullptr) == !hosohoso::platform::kBoundHostRegistration,
             "a range the driver holds has a device address, and no other does");
     release_ram(host, 3 * chunk);
     ck(cudaGetLastError());
     ck(cudaHostRegister(host, 3 * chunk, cudaHostRegisterPortable));
     ck(cudaHostUnregister(host));             // the range hold_ram took was released
-    swaggifier::platform::free_aligned(host);
+    hosohoso::platform::free_aligned(host);
 
     // Both tier layouts use the same owner, including ordinary registration and move/cleanup of a loaded span.
     std::vector<RamAllocation> allocations(2);
@@ -145,7 +145,7 @@ int main() {
     require(alias && mapped_pin.registered_bytes >= moved.bytes(), "shared mapped alias");
     int32_t* gpu_values = nullptr;
     ck(cudaMalloc(&gpu_values, 128));
-    swaggifier::kernels::copy_i32_from_mapped(gpu_values, (const int32_t*) alias, 32, nullptr);
+    hosohoso::kernels::copy_i32_from_mapped(gpu_values, (const int32_t*) alias, 32, nullptr);
     ck(cudaGetLastError());
     int32_t values[32]{};
     ck(cudaMemcpy(values, gpu_values, sizeof values, cudaMemcpyDeviceToHost));
@@ -171,7 +171,7 @@ int main() {
             int32_t* gpu = nullptr;
             ck(cudaMalloc(&gpu, 128));
             const auto* src = spanning.data() + boundary - 64;
-            swaggifier::kernels::copy_i32_from_mapped(gpu, (const int32_t*) src, 32, nullptr);
+            hosohoso::kernels::copy_i32_from_mapped(gpu, (const int32_t*) src, 32, nullptr);
             int32_t back[32]{};
             ck(cudaMemcpy(back, gpu, sizeof back, cudaMemcpyDeviceToHost));
             require(std::memcmp(back, src, sizeof back) == 0, "GPU read across physical backing boundary");

@@ -1,12 +1,12 @@
 // src/models/deepseek41/prompt_host.cpp - see prompt_host.hpp.
 #include "models/deepseek41/prompt_host.hpp"
 
-#include "swaggifier/ggml/ggml.h"
-#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
-#include "swaggifier/kernels/cpu/native_expert.hpp"
-#include "swaggifier/models/deepseek41/kernels.hpp"
-#include "swaggifier/models/deepseek41/vision.hpp"
-#include "swaggifier/platform/memory.hpp"
+#include "hosohoso/ggml/ggml.h"
+#include "hosohoso/kernels/cpu/exl3_cpu.hpp"
+#include "hosohoso/kernels/cpu/native_expert.hpp"
+#include "hosohoso/models/deepseek41/kernels.hpp"
+#include "hosohoso/models/deepseek41/vision.hpp"
+#include "hosohoso/platform/memory.hpp"
 #include "models/deepseek41/model.hpp"
 #include "models/deepseek41/prefill_plan.hpp"
 
@@ -16,7 +16,7 @@
 #include <numeric>
 #include <type_traits>
 
-namespace swaggifier::models::deepseek41 {
+namespace hosohoso::models::deepseek41 {
 
 uint64_t staged_stride(const ExpertLayer& e) {
     uint64_t unit = 1;
@@ -118,4 +118,4 @@ PromptHost::Image* PromptHost::take_image() {
     return images_taken_ < (int) images_.size() ? &images_[(size_t) images_taken_++] : nullptr;
 }
 
-}  // namespace swaggifier::models::deepseek41
+}  // namespace hosohoso::models::deepseek41

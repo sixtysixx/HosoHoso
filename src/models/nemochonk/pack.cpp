@@ -1,9 +1,9 @@
 // src/models/nemochonk/pack.cpp - NemoChonk pack reader implementation
 #include "models/nemochonk/pack.hpp"
 
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::models::nemochonk {
+namespace hosohoso::models::nemochonk {
 
 bool open_pack(const std::string& path, Pack& p, std::string& err) {
     if (!p.file.open(path, err)) return false;
@@ -44,4 +44,4 @@ bool open_pack(const std::string& path, Pack& p, std::string& err) {
     return true;
 }
 
-}  // namespace swaggifier::models::nemochonk
+}  // namespace hosohoso::models::nemochonk

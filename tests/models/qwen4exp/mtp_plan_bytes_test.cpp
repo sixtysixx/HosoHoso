@@ -1,7 +1,7 @@
 // tests/models/qwen4exp/mtp_plan_bytes_test.cpp - what the draft layer's load() allocates from VRAM (the expert
 // cache sizing reserves it): the pack's dense section plus the routed experts' Q2_0 blobs.  Host only.
-#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
-#include "swaggifier/models/qwen4exp/geometry.hpp"
+#include "hosohoso/models/qwen4exp/decode/mtp.hpp"
+#include "hosohoso/models/qwen4exp/geometry.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -20,14 +20,14 @@ void check(bool ok, const char* what) {
 }  // namespace
 
 int main() {
-    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "swaggifier_mtp_plan_bytes_test";
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "hosohoso_mtp_plan_bytes_test";
     std::filesystem::create_directories(dir);
-    const swaggifier::core::ModelGeometry g{};
-    swaggifier::core::ModelGeometry gg = g;
+    const hosohoso::core::ModelGeometry g{};
+    hosohoso::core::ModelGeometry gg = g;
     gg.n_expert = 4;
     gg.n_embd = 2048;
     gg.n_ff = 512;
-    const uint64_t blob = swaggifier::kernels::cpu::q2_blob_bytes(gg.n_embd, gg.n_ff);
+    const uint64_t blob = hosohoso::kernels::cpu::q2_blob_bytes(gg.n_embd, gg.n_ff);
     check(blob > 0, "the Q2_0 blob size at the draft layer's widths");
     const uint64_t n = 8192;
     const auto dense = dir / "dense";
@@ -47,15 +47,15 @@ int main() {
         const std::string pad((size_t) (4 * blob), 'y');
         f.write(pad.data(), (std::streamsize) (4 * blob));
     }
-    swaggifier::core::MtpFiles files;
-    files.dense = swaggifier::core::FileRange(dense.string(), 0, n);
-    files.index = swaggifier::core::FileRange(index.string(), 0, 0);
-    files.experts = swaggifier::core::FileRange(experts.string(), 0, 0);
+    hosohoso::core::MtpFiles files;
+    files.dense = hosohoso::core::FileRange(dense.string(), 0, n);
+    files.index = hosohoso::core::FileRange(index.string(), 0, 0);
+    files.experts = hosohoso::core::FileRange(experts.string(), 0, 0);
     uint64_t out = 0;
     std::string err;
-    check(swaggifier::core::MtpDrafter::plan_bytes(files, gg, out, err), "plan_bytes computed");
+    check(hosohoso::core::MtpDrafter::plan_bytes(files, gg, out, err), "plan_bytes computed");
     check(out == n + 4 * blob, "plan_bytes = the dense section + the experts' blobs");
-    const swaggifier::core::ModelGeometry d = swaggifier::core::MtpDrafter::draft_geometry(files, gg);
+    const hosohoso::core::ModelGeometry d = hosohoso::core::MtpDrafter::draft_geometry(files, gg);
     check(d.n_expert == 4, "draft_geometry counts the experts file's blobs");
     std::printf("mtp_plan_bytes_test: %d checks ok (dense %llu + 4 x %llu = %llu bytes)\n", checks,
                 (unsigned long long) n, (unsigned long long) blob, (unsigned long long) out);

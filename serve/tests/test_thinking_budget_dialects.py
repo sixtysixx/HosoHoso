@@ -103,7 +103,7 @@ class Budget:
         self.addCleanup(self.httpd.shutdown)
 
     def chat(self, **extra):
-        body = {"model": "swaggifier", "messages": [{"role": "user", "content": "2+2?"}], "max_tokens": 2000, **extra}
+        body = {"model": "hosohoso", "messages": [{"role": "user", "content": "2+2?"}], "max_tokens": 2000, **extra}
         req = urllib.request.Request(f"http://127.0.0.1:{self.httpd.server_address[1]}/v1/chat/completions",
                                      data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
         try:
@@ -163,7 +163,7 @@ class Budget:
             yield from orig(ids, max_new, sampling, cancel, embeddings, session)
 
         self.engine.generate = counted
-        body = {"model": "swaggifier", "messages": [{"role": "user", "content": "2+2?"}], "reasoning_budget_tokens": 20}
+        body = {"model": "hosohoso", "messages": [{"role": "user", "content": "2+2?"}], "reasoning_budget_tokens": 20}
         req = urllib.request.Request(f"http://127.0.0.1:{self.httpd.server_address[1]}/v1/chat/completions",
                                      data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=30) as r:
@@ -231,7 +231,7 @@ class Inkling2Budget(unittest.TestCase):
             svc.answer_room = answer_room
         httpd = serve(svc, port=0)
         try:
-            body = {"model": "swaggifier", "messages": [{"role": "user", "content": "2+2?"}],
+            body = {"model": "hosohoso", "messages": [{"role": "user", "content": "2+2?"}],
                     "reasoning_budget_tokens": budget}
             if max_tokens is not None:
                 body["max_tokens"] = max_tokens
@@ -338,7 +338,7 @@ class PassesRate(unittest.TestCase):
         httpd = serve(svc, port=0)
         self.addCleanup(httpd.server_close)
         self.addCleanup(httpd.shutdown)
-        body = {"model": "swaggifier", "messages": [{"role": "user", "content": "2+2?"}], "max_tokens": 2000,
+        body = {"model": "hosohoso", "messages": [{"role": "user", "content": "2+2?"}], "max_tokens": 2000,
                 "reasoning_budget_tokens": 20}
         req = urllib.request.Request(f"http://127.0.0.1:{httpd.server_address[1]}/v1/chat/completions",
                                      data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})

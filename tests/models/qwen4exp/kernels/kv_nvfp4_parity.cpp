@@ -8,10 +8,10 @@
 //      values, and independent of the cell's position and of the batch width.
 //   3. kv_gather_q4_step with fp4: the unpacked FP16 rows equal the double-precision decode of the stored block
 //      bit for bit, and stay within the E2M1 quantization bound of the values that went in.
-#include "swaggifier/kernels/f16_bits.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_q4.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_stream.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
+#include "hosohoso/kernels/f16_bits.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_q4.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_stream.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa.hpp"
 #include "nvfp4_oracle.hpp"
 
 #include <cuda_runtime.h>
@@ -24,7 +24,7 @@
 #include <random>
 #include <vector>
 
-namespace k = swaggifier::kernels;
+namespace k = hosohoso::kernels;
 
 namespace {
 

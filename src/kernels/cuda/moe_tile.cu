@@ -2,13 +2,13 @@
 // products over moe_plan's groups, FP32 accumulation. NVFP4 runs on the pipelined kernels of kernels/cuda/expert_tma.cuh
 // with f16 activation rows at xh_pos; MXFP8 on expert_tile.cuh's own kernels with bf16 rows at xh_pos. An entry's bits
 // do not depend on the tile shape or the pairs beside it (expert_tile.cuh), so the shapes below serve every window.
-#include "swaggifier/kernels/moe_ffn.hpp"
+#include "hosohoso/kernels/moe_ffn.hpp"
 
-#include "swaggifier/kernels/expert_plan.hpp"
-#include "swaggifier/kernels/expert_rows.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/log.hpp"
-#if SWAGGIFIER_CUDA_CC >= 90
+#include "hosohoso/kernels/expert_plan.hpp"
+#include "hosohoso/kernels/expert_rows.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/log.hpp"
+#if HOSOHOSO_CUDA_CC >= 90
 #include "kernels/cuda/expert_tma.cuh"
 #else
 #include "kernels/cuda/expert_tile.cuh"
@@ -20,17 +20,17 @@
 
 #include <cstdlib>
 
-namespace swaggifier::kernels::moe {
+namespace hosohoso::kernels::moe {
 namespace {
 
-namespace xt = swaggifier::kernels::xt;
+namespace xt = hosohoso::kernels::xt;
 
 constexpr int kHidden = 2048, kFf = 512;   // the widths the kernels are built for (Qwen3.6-35B-A3B)
 
 void check(const char* what) {
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "%s: %s", what, cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "%s: %s", what, cudaGetErrorString(e));
         std::abort();
     }
 }
@@ -57,7 +57,7 @@ __global__ void rows_bf16_kernel(const float* __restrict__ x, int words, uint32_
     xh[i] = *reinterpret_cast<const uint32_t*>(&h);
 }
 
-#if SWAGGIFIER_CUDA_CC >= 90
+#if HOSOHOSO_CUDA_CC >= 90
 // Gate/up: below kWideGateUp pairs 32 gate and 32 up rows an item by 8 entries over four stages (twice the items: a
 // small window's few experts still fill a card of many SMs) on the FP32 rows themselves, from there 64 + 64 rows by 16
 // entries over three (a wide window reads an expert's rows once) on the rows kernel's f16 rows. Down (its K is two stages): 64 rows by 8 entries, or 128 rows by 16 from
@@ -150,7 +150,7 @@ void mx_down_one(const Experts& e, const TilePlan& p, const uint16_t* h, float* 
                false);
 }
 
-#if SWAGGIFIER_CUDA_CC >= 90
+#if HOSOHOSO_CUDA_CC >= 90
 // the kernel's shared memory set and its persistent grid (resident blocks on every SM), once per device
 template<class C>
 int grid_of(const void* kern, int items) {
@@ -190,7 +190,7 @@ void nv_gate_up_one(const Experts& e, const TilePlan& p, const uint16_t* xh, uin
 void check_shape(const Experts& e, const TilePlan& p, const char* what) {
     if (e.hidden != kHidden || e.ff != kFf || e.n_expert > xt::kMaxGroups || p.pairs > kPlanMaxPairs ||
         (e.type != xt::kNvfp4 && e.type != xt::kMxfp8)) {
-        swaggifier::log::error("swaggifier", "%s: type %d, hidden %d, width %d, %d experts, %d pairs (built for NVFP4 / MXFP8 %d x %d, "
+        hosohoso::log::error("hosohoso", "%s: type %d, hidden %d, width %d, %d experts, %d pairs (built for NVFP4 / MXFP8 %d x %d, "
                            "%d experts)", what, e.type, e.hidden, e.ff, e.n_expert, p.pairs, kHidden, kFf, xt::kMaxGroups);
         std::abort();
     }
@@ -213,7 +213,7 @@ void gate_up_tile(const Experts& e, const TilePlan& p, const float* x, int rows,
         check("moe gate_up_tile");
         return;
     }
-#if SWAGGIFIER_CUDA_CC >= 90
+#if HOSOHOSO_CUDA_CC >= 90
     if (p.pairs < kWideGateUp) {
         gate_up_one<GateUpSmall>(e, p, x, h, s);
     } else {
@@ -234,7 +234,7 @@ void gate_up_tile(const Experts& e, const TilePlan& p, const float* x, int rows,
 }
 
 namespace {
-#if SWAGGIFIER_CUDA_CC >= 90
+#if HOSOHOSO_CUDA_CC >= 90
 template<class C>
 void down_one(const Experts& e, const TilePlan& p, const uint16_t* h, float* y, cudaStream_t s) {
     auto* kern = xt::down_tma<kFf, C>;
@@ -266,7 +266,7 @@ void down_tile(const Experts& e, const TilePlan& p, const uint16_t* h, float* y,
         check("moe down_tile");
         return;
     }
-#if SWAGGIFIER_CUDA_CC >= 90
+#if HOSOHOSO_CUDA_CC >= 90
     if (p.pairs < kWideDown) down_one<Down>(e, p, h, y, (cudaStream_t) stream);
     else down_one<DownWide>(e, p, h, y, (cudaStream_t) stream);
 #else
@@ -279,4 +279,4 @@ void down_tile(const Experts& e, const TilePlan& p, const uint16_t* h, float* y,
     check("moe down_tile");
 }
 
-}  // namespace swaggifier::kernels::moe
+}  // namespace hosohoso::kernels::moe

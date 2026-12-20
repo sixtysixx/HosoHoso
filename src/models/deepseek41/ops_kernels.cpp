@@ -1,27 +1,27 @@
 // src/models/deepseek41/ops_kernels.cpp - the layer ops built from the kernel groups' entry points: attention
 // (window ring, compressor, indexer, query path, sparse MQA, grouped output) with per-layer state owned here. With
 // gpu-mode split one instance runs one card: it allocates only its own layers' state, on that card's device.
-#include "swaggifier/core/device_copy.hpp"
-#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
-#include "swaggifier/kernels/elementwise.hpp"
-#include "swaggifier/kernels/exl3_kernels.hpp"
-#include "swaggifier/kernels/iq_kernels.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/kernels/dense_ops.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/platform/compiler.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/models/deepseek41/attn.hpp"
-#include "swaggifier/models/deepseek41/attn_index.hpp"
+#include "hosohoso/core/device_copy.hpp"
+#include "hosohoso/kernels/cpu/exl3_cpu.hpp"
+#include "hosohoso/kernels/elementwise.hpp"
+#include "hosohoso/kernels/exl3_kernels.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/kernels/dense_ops.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/platform/compiler.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/models/deepseek41/attn.hpp"
+#include "hosohoso/models/deepseek41/attn_index.hpp"
 #include "models/deepseek41/attn_batch.hpp"
-#include "swaggifier/core/pooled_kv.hpp"
+#include "hosohoso/core/pooled_kv.hpp"
 #include "models/deepseek41/layer_ops.hpp"
 #include "models/deepseek41/model.hpp"
 #include "models/deepseek41/prefill_plan.hpp"
 #include "models/deepseek41/ops.hpp"
-#include "swaggifier/core/expert_tier.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/core/window_sync.hpp"
+#include "hosohoso/core/expert_tier.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/core/window_sync.hpp"
 
 #include <cuda_runtime.h>
 
@@ -32,7 +32,7 @@
 #include <map>
 #include <vector>
 
-namespace swaggifier::models::deepseek41 {
+namespace hosohoso::models::deepseek41 {
 namespace {
 
 constexpr uint64_t kModuleRoom = 7ull << 27;    // kernel modules still to load when the tier opens
@@ -237,11 +237,11 @@ public:
         float tab[kRopePairs];
         rope_freq_table(RopeParams{}, tab);
         if (!alloc((void**) &freq_[0], sizeof(tab))) return oom(err);
-        swaggifier::core::device_copy(freq_[0], tab, sizeof(tab), cudaMemcpyHostToDevice);
+        hosohoso::core::device_copy(freq_[0], tab, sizeof(tab), cudaMemcpyHostToDevice);
         rope_freq_table(RopeParams{g_.comp_rope_base, 1.f / g_.yarn_factor, 1.f, g_.yarn_beta_fast, g_.yarn_beta_slow,
                                    g_.yarn_orig_ctx}, tab);
         if (!alloc((void**) &freq_[1], sizeof(tab))) return oom(err);
-        swaggifier::core::device_copy(freq_[1], tab, sizeof(tab), cudaMemcpyHostToDevice);
+        hosohoso::core::device_copy(freq_[1], tab, sizeof(tab), cudaMemcpyHostToDevice);
         rope_[0] = rope_table_window();
         rope_[1] = rope_table_compressed(g_.comp_rope_base, g_.yarn_factor, g_.yarn_beta_fast, g_.yarn_beta_slow, g_.yarn_orig_ctx);
 
@@ -337,7 +337,7 @@ public:
             k.v.resize_for_overwrite(rows * idx_b_);
             const auto down = [&](const uint8_t* dev, core::ConversationBuffer& to) {
                 return to.visit(0, to.size(), [&](uint8_t* p, size_t n, size_t at) {
-                    return swaggifier::core::device_copy(p, dev + at, n, cudaMemcpyDeviceToHost) == cudaSuccess;
+                    return hosohoso::core::device_copy(p, dev + at, n, cudaMemcpyDeviceToHost) == cudaSuccess;
                 });
             };
             if (!down(comp_kv_[(size_t) il], k.k) || !down(comp_ik_[(size_t) il], k.v)) {
@@ -361,7 +361,7 @@ public:
             }
             const auto up = [&](uint8_t* dev, const core::ConversationBuffer& from) {
                 return from.visit(0, from.size(), [&](const uint8_t* p, size_t n, size_t at) {
-                    return swaggifier::core::device_copy(dev + at, p, n, cudaMemcpyHostToDevice) == cudaSuccess;
+                    return hosohoso::core::device_copy(dev + at, p, n, cudaMemcpyHostToDevice) == cudaSuccess;
                 });
             };
             if (!up(comp_kv_[(size_t) il], kv[i].k) || !up(comp_ik_[(size_t) il], kv[i].v)) {
@@ -464,7 +464,7 @@ public:
             lent_here_ = false;
             std::string e;
             cudaDeviceSynchronize();
-            if (!tier_->reclaim(e)) swaggifier::log::warn("swaggifier deepseek41", "VRAM expert tier stays closed: %s", e.c_str());
+            if (!tier_->reclaim(e)) hosohoso::log::warn("hosohoso deepseek41", "VRAM expert tier stays closed: %s", e.c_str());
             tier_->grow();
         }
         if (!ensure_tier(err)) return false;
@@ -551,7 +551,7 @@ public:
                 tier_->lend_all();
                 if (tier_->slots() < before) {   // a prompt path that lent the tier on purpose keeps it
                     lent_here_ = true;
-                    swaggifier::log::warn("swaggifier deepseek41", "the compressed caches took the VRAM tier's slots at %lld positions",
+                    hosohoso::log::warn("hosohoso deepseek41", "the compressed caches took the VRAM tier's slots at %lld positions",
                                       (long long) positions);
                 }
                 continue;
@@ -1656,4 +1656,4 @@ std::unique_ptr<LayerOps> make_kernel_ops(const DsModel& model, std::string& err
     return o;
 }
 
-}  // namespace swaggifier::models::deepseek41
+}  // namespace hosohoso::models::deepseek41

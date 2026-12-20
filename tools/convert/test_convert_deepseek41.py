@@ -86,7 +86,7 @@ class DeepSeek41Test(unittest.TestCase):
         return g.write(path)
 
     def args(self, **kw):
-        d = dict(gguf=[str(self.gguf)], mmproj=None, out=str(self.t / "out.swaggifier"), mtp_source=None, mtp_dense=None,
+        d = dict(gguf=[str(self.gguf)], mmproj=None, out=str(self.t / "out.hosohoso"), mtp_source=None, mtp_dense=None,
                  draft_vocab=None, profile=None, profile_from=None, hc8=None, name="Tiny", compat_bf16=False,
                  no_vision=False, force=False, sections_from=None)
         d.update(kw)
@@ -94,7 +94,7 @@ class DeepSeek41Test(unittest.TestCase):
 
     def test_sections_and_meta(self):
         convert.convert(self.args())
-        m = ModelFile(str(self.t / "out.swaggifier"))
+        m = ModelFile(str(self.t / "out.hosohoso"))
         self.assertEqual(set(m.names()), {"tokenizer/tokenizer.json", "dense", "dense.index", "experts",
                                           "experts.layout", "gguf", "engram", "meta"})
         for n in m.names():
@@ -115,7 +115,7 @@ class DeepSeek41Test(unittest.TestCase):
 
     def test_engram_section_is_the_table(self):
         convert.convert(self.args())
-        m = ModelFile(str(self.t / "out.swaggifier"))
+        m = ModelFile(str(self.t / "out.hosohoso"))
         self.assertEqual(m.read("engram"), self.raw["per_layer_token_embd.weight"])
         meta = json.loads(m.read("meta"))
         t = meta["tensors"]["per_layer_token_embd.weight"]
@@ -127,7 +127,7 @@ class DeepSeek41Test(unittest.TestCase):
         for ty, rb in ENGRAM_ROW_BYTES.items():
             with self.subTest(type=ty):
                 gguf = self.write_model(self.t / f"tbl-{ty}-00001-of-00001.gguf", ty)
-                out = self.t / f"out-{ty}.swaggifier"
+                out = self.t / f"out-{ty}.hosohoso"
                 convert.convert(self.args(gguf=[str(gguf)], out=str(out)))
                 m = ModelFile(str(out))
                 table = self.raw["per_layer_token_embd.weight"]
@@ -155,7 +155,7 @@ class DeepSeek41Test(unittest.TestCase):
             for ty in ENGRAM_ROW_BYTES:
                 with self.subTest(type=ty):
                     gguf = self.write_model(self.t / f"v-{ty}-00001-of-00001.gguf", ty)
-                    out = self.t / f"v-{ty}.swaggifier"
+                    out = self.t / f"v-{ty}.hosohoso"
                     convert.convert(self.args(gguf=[str(gguf)], out=str(out)))
                     self.assertTrue(verify_pack.verify(str(out), str(gguf)), ty)
         finally:
@@ -173,7 +173,7 @@ class DeepSeek41Test(unittest.TestCase):
 
     def test_gguf_section_holds_the_quantized_tensors_but_not_the_table(self):
         convert.convert(self.args())
-        m = ModelFile(str(self.t / "out.swaggifier"))
+        m = ModelFile(str(self.t / "out.hosohoso"))
         meta = json.loads(m.read("meta"))
         gg = m.read("gguf")
         for name in ("token_embd.weight", "blk.0.attn_q_a.weight", "blk.1.attn_q_a.weight"):
@@ -185,7 +185,7 @@ class DeepSeek41Test(unittest.TestCase):
 
     def test_experts_with_mixed_types(self):
         convert.convert(self.args())
-        m = ModelFile(str(self.t / "out.swaggifier"))
+        m = ModelFile(str(self.t / "out.hosohoso"))
         lines = m.read("experts.layout").decode().splitlines()[1:]
         out, off = m.read("experts"), 0
         for l in range(N_LAYERS):
@@ -208,7 +208,7 @@ class DeepSeek41Test(unittest.TestCase):
         proj = self.t / "mmproj.gguf"
         proj.write_bytes(b"GGUF" + b"\0" * 16 + b"deepseek41v" + b"\1\2\3" * 100)
         convert.convert(self.args(mmproj=str(proj)))
-        m = ModelFile(str(self.t / "out.swaggifier"))
+        m = ModelFile(str(self.t / "out.hosohoso"))
         self.assertIn("vision/mmproj", m.names())
         self.assertTrue(m.verify("vision/mmproj"))
         self.assertEqual(m.read("vision/mmproj"), proj.read_bytes())
@@ -227,7 +227,7 @@ class DeepSeek41Test(unittest.TestCase):
     def test_dspark_becomes_its_own_section(self):
         d = self.drafter()
         convert.convert(self.args(dspark=str(d)))
-        m = ModelFile(str(self.t / "out.swaggifier"))
+        m = ModelFile(str(self.t / "out.hosohoso"))
         self.assertIn("dspark/gguf", m.names())
         self.assertTrue(m.verify("dspark/gguf"))
         self.assertEqual(m.section("dspark/gguf")[0] % SECTION_ALIGN, 0)
@@ -238,7 +238,7 @@ class DeepSeek41Test(unittest.TestCase):
 
     def test_no_dspark_means_no_section_and_no_meta(self):
         convert.convert(self.args())
-        m = ModelFile(str(self.t / "out.swaggifier"))
+        m = ModelFile(str(self.t / "out.hosohoso"))
         self.assertNotIn("dspark/gguf", m.names())
         self.assertNotIn("dspark", json.loads(m.read("meta")))
 
@@ -249,15 +249,15 @@ class DeepSeek41Test(unittest.TestCase):
             convert.convert(self.args(dspark=str(self.drafter(fc="BF16"))))
 
     def into_args(self, **kw):
-        d = dict(into=str(self.t / "out.swaggifier"), dspark=None, undo_dir=str(self.t / "undo"), roll_back=False)
+        d = dict(into=str(self.t / "out.hosohoso"), dspark=None, undo_dir=str(self.t / "undo"), roll_back=False)
         d.update(kw)
         return type("A", (), d)()
 
     def test_adding_to_a_pack_leaves_every_other_section_alone(self):
         d = self.drafter()
-        convert.convert(self.args(dspark=str(d), out=str(self.t / "whole.swaggifier")))
+        convert.convert(self.args(dspark=str(d), out=str(self.t / "whole.hosohoso")))
         convert.convert(self.args())
-        pack = self.t / "out.swaggifier"
+        pack = self.t / "out.hosohoso"
         before = pack.read_bytes()
         old = ModelFile(str(pack))
         convert.add_dspark(self.into_args(dspark=str(d)))
@@ -276,7 +276,7 @@ class DeepSeek41Test(unittest.TestCase):
         self.assertEqual(m.section("meta")[0] % SECTION_ALIGN, 0)
         self.assertEqual(m.read("dspark/gguf"), d.read_bytes())
         # the same records a whole conversion writes
-        whole = ModelFile(str(self.t / "whole.swaggifier"))
+        whole = ModelFile(str(self.t / "whole.hosohoso"))
         self.assertEqual(json.loads(m.read("meta")), json.loads(whole.read("meta")))
         self.assertEqual(sorted(m.names()), sorted(whole.names()))
         convert.add_dspark(self.into_args(roll_back=True))
@@ -295,8 +295,8 @@ class DeepSeek41Test(unittest.TestCase):
 
     def test_dry_run_writes_nothing_and_matches_the_build(self):
         convert.convert(self.args(dry_run=True))
-        self.assertFalse((self.t / "out.swaggifier").exists())
-        self.assertFalse((self.t / "out.swaggifier.partial").exists())
+        self.assertFalse((self.t / "out.hosohoso").exists())
+        self.assertFalse((self.t / "out.hosohoso.partial").exists())
 
     def test_missing_engram_is_refused(self):
         g = GGUFWriter()
@@ -346,11 +346,11 @@ class FromBaseTest(DeepSeek41Test):
     def test_header_only_table_comes_from_the_base(self):
         full = self.write_gguf(self.t / "full-00001-of-00001.gguf")
         d = self.drafter()
-        convert.convert(self.args(gguf=[str(full)], dspark=str(d), out=str(self.t / "base.swaggifier")))
+        convert.convert(self.args(gguf=[str(full)], dspark=str(d), out=str(self.t / "base.hosohoso")))
         short = self.t / "short-00001-of-00001.gguf"
         short.write_bytes(full.read_bytes()[:-len(self.raw["per_layer_token_embd.weight"])])
-        convert.convert(self.args(gguf=[str(short)], sections_from=str(self.t / "base.swaggifier"), out=str(self.t / "new.swaggifier")))
-        base, new = ModelFile(str(self.t / "base.swaggifier")), ModelFile(str(self.t / "new.swaggifier"))
+        convert.convert(self.args(gguf=[str(short)], sections_from=str(self.t / "base.hosohoso"), out=str(self.t / "new.hosohoso")))
+        base, new = ModelFile(str(self.t / "base.hosohoso")), ModelFile(str(self.t / "new.hosohoso"))
         for n in ("engram", "dspark/gguf", "experts", "dense", "gguf"):
             self.assertEqual(new.read(n), base.read(n), n)
             self.assertTrue(new.verify(n), n)

@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace swaggifier::prefill::detail {
+namespace hosohoso::prefill::detail {
 
 struct StreamEntry {
     int32_t l, e;
@@ -33,4 +33,4 @@ private:
     const uint32_t* counts_ = nullptr;
 };
 
-}  // namespace swaggifier::prefill::detail
+}  // namespace hosohoso::prefill::detail

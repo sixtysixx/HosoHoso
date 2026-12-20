@@ -1,18 +1,18 @@
 #include "run.hpp"
-#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
-#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
-#include "swaggifier/models/qwen4exp/decode/layout.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
-#include "swaggifier/models/qwen4exp/decode/layer.hpp"
-#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
-#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/models/qwen4exp/prefill/kernels.hpp"
+#include "hosohoso/models/qwen4exp/prefill/prefill.hpp"
+#include "hosohoso/models/qwen4exp/decode/mtp.hpp"
+#include "hosohoso/models/qwen4exp/decode/layout.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa.hpp"
+#include "hosohoso/models/qwen4exp/decode/layer.hpp"
+#include "hosohoso/models/qwen4exp/decode/native_head.hpp"
+#include "hosohoso/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/models/qwen4exp/prefill/kernels.hpp"
 #include <algorithm>
 #include <chrono>
 #include <future>
 
-namespace swaggifier::prefill {
+namespace hosohoso::prefill {
 using namespace detail;
 
 bool Prefill::Run::Chunk::inputs() {
@@ -20,8 +20,8 @@ bool Prefill::Run::Chunk::inputs() {
     // so it reaches the copy engine only when the stream does, and the expert stream's copies (started right after the
     // inputs) would be ahead of it there - the layer would wait for a whole layer of experts before its first kernel
     // ---- the QSA step records of every position in the chunk
-    for (int64_t t = 0; t < T; ++t) swaggifier::kernels::qsa_step_fill(m.steps_host.data() + t * swaggifier::kernels::kStepCount, p0 + t, s);
-    cudaMemcpyAsync(m.steps_dev, m.steps_host.data(), (size_t) T * swaggifier::kernels::kStepCount * 4,
+    for (int64_t t = 0; t < T; ++t) hosohoso::kernels::qsa_step_fill(m.steps_host.data() + t * hosohoso::kernels::kStepCount, p0 + t, s);
+    cudaMemcpyAsync(m.steps_dev, m.steps_host.data(), (size_t) T * hosohoso::kernels::kStepCount * 4,
                     cudaMemcpyHostToDevice, m.cs);
     // a chunk whose PLE gather is done (read ahead during the previous chunk) lands its rows here too, ahead of the expert
     // stream's copies: queued after them on the one H2D engine, the rows' upload would wait for all the experts they
@@ -66,7 +66,7 @@ bool Prefill::Run::Chunk::inputs() {
             const auto* scales = (const float*) (codes + wemb->codes_bytes);
             const auto* offsets = wemb->has_offset ? (const float*) (codes + wemb->codes_bytes + wemb->scales_bytes)
                                                    : nullptr;
-            swaggifier::kernels::embedding_gather_dev(codes, scales, offsets, m.tok_dev + t, (int) k, wemb->ne0,
+            hosohoso::kernels::embedding_gather_dev(codes, scales, offsets, m.tok_dev + t, (int) k, wemb->ne0,
                                                   wemb->code_bits, wemb->code_bias, wemb->group_elems,
                                                   (uint64_t) (wemb->ne0 / (8 / wemb->code_bits)),
                                                   (uint64_t) (wemb->ne0 / wemb->group_elems), m.emb + t * N, m.cs);
@@ -120,4 +120,4 @@ bool Prefill::Run::Chunk::inputs() {
     return true;
 }
 
-}  // namespace swaggifier::prefill
+}  // namespace hosohoso::prefill

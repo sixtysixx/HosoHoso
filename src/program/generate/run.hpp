@@ -1,6 +1,6 @@
 #pragma once
 
-namespace swaggifier::program::generate {
+namespace hosohoso::program::generate {
 
 int run(int argc, char** argv);
 

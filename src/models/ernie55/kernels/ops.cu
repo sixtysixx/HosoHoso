@@ -5,10 +5,10 @@
 //   - SiTU-GLU (beta * tanh(g / beta) * sigmoid(g) * linear_beta * tanh(u / linear_beta))
 //   - Split-feature MoE router (sigmoid(l0) + sigmoid(l1) + bias + top-K + renorm + learnable per-expert scale)
 //   - VHA PostMix, sigmoid output gate, LayerNorm, orthonormal Hadamard-128, weighted sum, RoPE tables
-#include "swaggifier/models/ernie55/kernels.hpp"
+#include "hosohoso/models/ernie55/kernels.hpp"
 
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/kernels/q8_1_finite.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/kernels/q8_1_finite.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -19,7 +19,7 @@
 #include <cstring>
 #include <stdexcept>
 
-namespace swaggifier::models::ernie55 {
+namespace hosohoso::models::ernie55 {
 
 // ---- RoPE tables ----------------------------------------------------------------------------------------------
 
@@ -64,7 +64,7 @@ RopeTable rope_table_yarn(float freq_base, float factor, float beta_fast, float 
 
 namespace {
 
-namespace bk = swaggifier::kernels;
+namespace bk = hosohoso::kernels;
 
 constexpr int kThreads = 256;
 constexpr int kSlots = kHcCoef + 1;
@@ -1312,4 +1312,4 @@ void merge_gate_q8(const float* src, const float* gate, int n_tokens, int n_grou
                    n_tokens, n_groups, gout, (Q81*) xq);
 }
 
-}  // namespace swaggifier::models::ernie55
+}  // namespace hosohoso::models::ernie55

@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-using swaggifier::models::inkling2::read_draft_vocab;
+using hosohoso::models::inkling2::read_draft_vocab;
 
 namespace {
 

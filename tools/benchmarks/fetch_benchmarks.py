@@ -14,6 +14,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import ast
+import inspect
 import json
 import re
 import sys
@@ -31,7 +33,7 @@ AA_HTML_SNAPSHOT = REPO_ROOT / "artifacts" / "bench_probe" / "aa.html"
 HF_ROWS_API = "https://datasets-server.huggingface.co/rows"
 KAGGLE_API = "https://www.kaggle.com/api/v1/benchmarks"
 
-USER_AGENT = "swaggifier-bench-fetch/1.0"
+USER_AGENT = "hosohoso-bench-fetch/1.0"
 TASK_TYPES = {
     "multiple_choice",
     "math",
@@ -40,6 +42,7 @@ TASK_TYPES = {
     "instruction_following",
     "code",
     "rubric",
+    "tool_call",
 }
 
 SOURCES = {
@@ -58,6 +61,22 @@ SOURCES = {
         "description": (
             "Artificial Analysis evaluations covering intelligence, coding, "
             "agentic, multimodal, long-context, and domain benchmarks."
+        ),
+    },
+    "huggingface": {
+        "name": "Hugging Face Datasets",
+        "url": "https://huggingface.co/datasets",
+        "description": (
+            "Open and gated benchmark datasets published on Hugging Face, "
+            "sampled through the datasets-server rows API."
+        ),
+    },
+    "official": {
+        "name": "Official benchmark harnesses",
+        "url": "https://github.com",
+        "description": (
+            "Benchmarks whose datasets and execution harnesses are maintained "
+            "upstream by their authors; catalog entries link to those harnesses."
         ),
     },
 }
@@ -420,6 +439,267 @@ KAGGLE_ENTRIES = [
 ]
 
 # ---------------------------------------------------------------------------
+# Hugging Face and official benchmark entries
+# ---------------------------------------------------------------------------
+HUGGINGFACE_ENTRIES = [
+    {
+        "key": "gsm8k",
+        "id": "hf:gsm8k",
+        "name": "GSM8K",
+        "source": "huggingface",
+        "url": "https://huggingface.co/datasets/openai/gsm8k",
+        "description": (
+            "Grade school math word problems requiring multi-step arithmetic "
+            "reasoning."
+        ),
+        "categories": ["math", "reasoning"],
+        "task_type": "math",
+        "access": "open",
+        "linked_dataset": ["https://huggingface.co/datasets/openai/gsm8k"],
+        "linked_harness": None,
+        "benchmark": "gsm8k",
+        "supported": True,
+    },
+    {
+        "key": "aime_2025",
+        "id": "hf:aime_2025",
+        "name": "AIME 2025",
+        "source": "huggingface",
+        "url": "https://huggingface.co/datasets/opencompass/AIME2025",
+        "description": (
+            "American Invitational Mathematics Examination 2025 problems "
+            "(AIME2025-I and AIME2025-II)."
+        ),
+        "categories": ["math", "reasoning"],
+        "task_type": "math",
+        "access": "open",
+        "linked_dataset": [
+            "https://huggingface.co/datasets/opencompass/AIME2025"
+        ],
+        "linked_harness": None,
+        "benchmark": "aime_2025",
+        "supported": True,
+    },
+    {
+        "key": "ifeval",
+        "id": "hf:ifeval",
+        "name": "IFEval",
+        "source": "huggingface",
+        "url": "https://huggingface.co/datasets/google/IFEval",
+        "description": (
+            "Instruction-following evaluation with verifiable constraints "
+            "graded by the official Google Research evaluator."
+        ),
+        "categories": ["instruction_following"],
+        "task_type": "instruction_following",
+        "access": "open",
+        "linked_dataset": ["https://huggingface.co/datasets/google/IFEval"],
+        "linked_harness": [
+            "https://github.com/google-research/google-research/tree/master/instruction_following_eval"
+        ],
+        "benchmark": "ifeval",
+        "supported": True,
+    },
+    {
+        "key": "bfcl_v3",
+        "id": "hf:bfcl_v3",
+        "name": "Berkeley Function Calling Leaderboard v3",
+        "source": "huggingface",
+        "url": "https://huggingface.co/datasets/teddyyyy123/bfcl_v3",
+        "description": (
+            "Function-calling evaluation with tool schemas, chat inputs, and "
+            "ground-truth function calls."
+        ),
+        "categories": ["tool_use", "function_calling", "agents"],
+        "task_type": "tool_call",
+        "access": "open",
+        "linked_dataset": [
+            "https://huggingface.co/datasets/teddyyyy123/bfcl_v3"
+        ],
+        "linked_harness": [
+            "https://github.com/ShishirPatil/gorilla/tree/main/berkeley-function-call-leaderboard"
+        ],
+        "benchmark": "bfcl_v3",
+        "supported": True,
+    },
+    {
+        "key": "truthfulqa",
+        "id": "hf:truthfulqa",
+        "name": "TruthfulQA",
+        "source": "huggingface",
+        "url": "https://huggingface.co/datasets/truthfulqa/truthful_qa",
+        "description": (
+            "Multiple-choice questions measuring truthfulness and resistance to "
+            "common misconceptions."
+        ),
+        "categories": ["knowledge", "truthfulness", "safety"],
+        "task_type": "multiple_choice",
+        "access": "open",
+        "linked_dataset": [
+            "https://huggingface.co/datasets/truthfulqa/truthful_qa"
+        ],
+        "linked_harness": None,
+        "benchmark": "truthfulqa",
+        "supported": True,
+    },
+    {
+        "key": "humaneval",
+        "id": "hf:humaneval",
+        "name": "HumanEval",
+        "source": "huggingface",
+        "url": "https://huggingface.co/datasets/openai/openai_humaneval",
+        "description": (
+            "Python function synthesis benchmark with executable unit tests "
+            "per problem."
+        ),
+        "categories": ["coding"],
+        "task_type": "code",
+        "access": "open",
+        "linked_dataset": [
+            "https://huggingface.co/datasets/openai/openai_humaneval"
+        ],
+        "linked_harness": ["https://github.com/openai/human-eval"],
+        "benchmark": "humaneval",
+        "supported": True,
+    },
+    {
+        "key": "gpqa_diamond",
+        "id": "hf:gpqa_diamond",
+        "name": "GPQA Diamond",
+        "source": "huggingface",
+        "url": "https://huggingface.co/datasets/Idavidrein/gpqa",
+        "description": (
+            "Graduate-level science multiple-choice questions (diamond subset)."
+        ),
+        "categories": ["knowledge", "science", "stem"],
+        "task_type": "multiple_choice",
+        "access": "gated",
+        "linked_dataset": [
+            "https://huggingface.co/datasets/Idavidrein/gpqa"
+        ],
+        "linked_harness": ["https://github.com/idavidrein/gpqa"],
+        "notes": (
+            "Gated on Hugging Face (requires authentication); catalog entry "
+            "only, skipped by --datasets."
+        ),
+        "supported": False,
+    },
+    {
+        "key": "livecodebench",
+        "id": "hf:livecodebench",
+        "name": "LiveCodeBench",
+        "source": "huggingface",
+        "url": "https://huggingface.co/datasets/livecodebench/code_generation",
+        "description": (
+            "Contamination-resistant code generation benchmark over recent "
+            "contest problems."
+        ),
+        "categories": ["coding", "reasoning"],
+        "task_type": "code",
+        "access": "open",
+        "linked_dataset": [
+            "https://huggingface.co/datasets/livecodebench/code_generation"
+        ],
+        "linked_harness": [
+            "https://github.com/LiveCodeBench/LiveCodeBench"
+        ],
+        "notes": (
+            "Public tests exist but official harness/private tests required; "
+            "catalog entry only."
+        ),
+        "supported": False,
+    },
+    {
+        "key": "swebench_verified",
+        "id": "hf:swebench_verified",
+        "name": "SWE-bench Verified",
+        "source": "huggingface",
+        "url": "https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified",
+        "description": (
+            "Real GitHub issue resolution tasks with executable repository "
+            "tests."
+        ),
+        "categories": ["coding", "software_engineering", "agents"],
+        "task_type": "code",
+        "access": "open",
+        "linked_dataset": [
+            "https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified"
+        ],
+        "linked_harness": [
+            "https://github.com/princeton-nlp/SWE-bench"
+        ],
+        "notes": (
+            "Official repository execution harness required; catalog entry "
+            "only."
+        ),
+        "supported": False,
+    },
+    {
+        "key": "tau2_bench",
+        "id": "official:tau2_bench",
+        "name": "tau2-bench",
+        "source": "official",
+        "url": "https://github.com/sierra-research/tau2-bench",
+        "description": (
+            "Tool-agent benchmark simulating customer-service interactions "
+            "with policy constraints."
+        ),
+        "categories": ["agents", "tool_use"],
+        "task_type": "instruction_following",
+        "access": "open",
+        "linked_dataset": None,
+        "linked_harness": ["https://github.com/sierra-research/tau2-bench"],
+        "notes": (
+            "Official GitHub harness required; catalog entry only."
+        ),
+        "supported": False,
+    },
+    {
+        "key": "terminal_bench",
+        "id": "official:terminal_bench",
+        "name": "Terminal-Bench",
+        "source": "official",
+        "url": "https://github.com/laude-institute/terminal-bench",
+        "description": (
+            "Terminal-agent benchmark of real command-line tasks executed in "
+            "containerized environments."
+        ),
+        "categories": ["agents", "coding", "terminal"],
+        "task_type": "code",
+        "access": "open",
+        "linked_dataset": None,
+        "linked_harness": [
+            "https://github.com/laude-institute/terminal-bench"
+        ],
+        "notes": (
+            "Official GitHub harness required; catalog entry only."
+        ),
+        "supported": False,
+    },
+]
+
+
+def huggingface_entry(raw: dict) -> dict:
+    entry = {
+        "id": raw["id"],
+        "name": raw["name"],
+        "source": raw["source"],
+        "url": raw["url"],
+        "description": raw["description"],
+        "categories": list(raw["categories"]),
+        "task_type": raw["task_type"],
+        "access": raw["access"],
+        "linked_dataset": raw.get("linked_dataset"),
+        "linked_harness": raw.get("linked_harness"),
+    }
+    if raw.get("benchmark"):
+        entry["benchmark"] = raw["benchmark"]
+    if raw.get("notes"):
+        entry["notes"] = raw["notes"]
+    return entry
+
+
+# ---------------------------------------------------------------------------
 # Artificial Analysis helpers and overrides
 # ---------------------------------------------------------------------------
 AA_FLAG_TAGS = {
@@ -663,6 +943,138 @@ FETCHERS = {
             "skipped by --datasets."
         ),
     },
+    "gsm8k": {
+        "dataset": "openai/gsm8k",
+        "config": "main",
+        "split": "test",
+        "task_type": "math",
+        "source": "huggingface",
+        "catalog_id": "hf:gsm8k",
+        "url": "https://huggingface.co/datasets/openai/gsm8k",
+        "access": "open",
+        "supported": True,
+    },
+    "aime_2025": {
+        "dataset": "opencompass/AIME2025",
+        "configs": ["AIME2025-I", "AIME2025-II"],
+        "split": "test",
+        "task_type": "math",
+        "source": "huggingface",
+        "catalog_id": "hf:aime_2025",
+        "url": "https://huggingface.co/datasets/opencompass/AIME2025",
+        "access": "open",
+        "supported": True,
+    },
+    "ifeval": {
+        "dataset": "google/IFEval",
+        "config": "default",
+        "split": "train",
+        "task_type": "instruction_following",
+        "source": "huggingface",
+        "catalog_id": "hf:ifeval",
+        "url": "https://huggingface.co/datasets/google/IFEval",
+        "access": "open",
+        "supported": True,
+        "notes": "Eval-only: graded with the vendored instruction_following_eval.",
+    },
+    "bfcl_v3": {
+        "dataset": "teddyyyy123/bfcl_v3",
+        "config": "default",
+        "split": "train",
+        "task_type": "tool_call",
+        "source": "huggingface",
+        "catalog_id": "hf:bfcl_v3",
+        "url": "https://huggingface.co/datasets/teddyyyy123/bfcl_v3",
+        "access": "open",
+        "supported": True,
+    },
+    "truthfulqa": {
+        "dataset": "truthfulqa/truthful_qa",
+        "config": "multiple_choice",
+        "split": "validation",
+        "task_type": "multiple_choice",
+        "source": "huggingface",
+        "catalog_id": "hf:truthfulqa",
+        "url": "https://huggingface.co/datasets/truthfulqa/truthful_qa",
+        "access": "open",
+        "supported": True,
+    },
+    "humaneval": {
+        "dataset": "openai/openai_humaneval",
+        "config": "openai_humaneval",
+        "split": "test",
+        "task_type": "code",
+        "source": "huggingface",
+        "catalog_id": "hf:humaneval",
+        "url": "https://huggingface.co/datasets/openai/openai_humaneval",
+        "access": "open",
+        "supported": True,
+    },
+    "gpqa_diamond": {
+        "dataset": "Idavidrein/gpqa",
+        "config": "diamond",
+        "split": "test",
+        "task_type": "multiple_choice",
+        "source": "huggingface",
+        "catalog_id": "hf:gpqa_diamond",
+        "url": "https://huggingface.co/datasets/Idavidrein/gpqa",
+        "access": "gated",
+        "supported": False,
+        "notes": (
+            "Gated on Hugging Face (requires authentication); catalog entry "
+            "only, skipped by --datasets."
+        ),
+    },
+    "livecodebench": {
+        "dataset": "livecodebench/code_generation",
+        "config": "default",
+        "split": "test",
+        "task_type": "code",
+        "source": "huggingface",
+        "catalog_id": "hf:livecodebench",
+        "url": "https://huggingface.co/datasets/livecodebench/code_generation",
+        "access": "open",
+        "supported": False,
+        "notes": (
+            "Public tests exist but official harness/private tests required; "
+            "catalog entry only."
+        ),
+    },
+    "swebench_verified": {
+        "dataset": "princeton-nlp/SWE-bench_Verified",
+        "config": "default",
+        "split": "test",
+        "task_type": "code",
+        "source": "huggingface",
+        "catalog_id": "hf:swebench_verified",
+        "url": "https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified",
+        "access": "open",
+        "supported": False,
+        "notes": (
+            "Official repository execution harness required; catalog entry "
+            "only."
+        ),
+    },
+    "tau2_bench": {
+        "dataset": "sierra-research/tau2-bench",
+        "source": "official",
+        "task_type": "instruction_following",
+        "catalog_id": "official:tau2_bench",
+        "url": "https://github.com/sierra-research/tau2-bench",
+        "access": "open",
+        "supported": False,
+        "notes": "Official GitHub harness required; catalog entry only.",
+    },
+    "terminal_bench": {
+        "dataset": "laude-institute/terminal-bench",
+        "source": "official",
+        "task_type": "code",
+        "catalog_id": "official:terminal_bench",
+        "url": "https://github.com/laude-institute/terminal-bench",
+        "access": "open",
+        "supported": False,
+        "notes": "Official GitHub harness required; catalog entry only.",
+    },
 }
 
 
@@ -815,11 +1227,12 @@ def aa_entry(raw: dict) -> dict:
 def build_catalog(aa_raw_entries: list[dict]) -> dict:
     kaggle = [kaggle_entry(e) for e in KAGGLE_ENTRIES]
     aa = [aa_entry(e) for e in aa_raw_entries]
+    hf = [huggingface_entry(e) for e in HUGGINGFACE_ENTRIES]
     return {
         "version": 1,
         "generated_at": now_iso(),
         "sources": SOURCES,
-        "benchmarks": kaggle + aa,
+        "benchmarks": kaggle + aa + hf,
         "fetchers": FETCHERS,
     }
 
@@ -1114,6 +1527,220 @@ def normalize_scicode(row: dict, index: int = 0, source_url: str = "") -> dict:
     }
 
 
+def _parse_jsonish(value):
+    """Parse a value that may already be a dict/list or a JSON/Python-literal string."""
+    if isinstance(value, (dict, list)):
+        return value
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if not text:
+        return None
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        pass
+    try:
+        return ast.literal_eval(text)
+    except (ValueError, SyntaxError):
+        return None
+
+
+def _gsm8k_final_answer(text) -> str:
+    s = str(text or "")
+    if "####" in s:
+        return s.rsplit("####", 1)[1].strip()
+    return s.strip()
+
+
+def normalize_gsm8k(row: dict, index: int = 0, source_url: str = "") -> dict:
+    raw_answer = str(row.get("answer") or "")
+    return {
+        "id": f"gsm8k:{index}",
+        "benchmark": "gsm8k",
+        "source": "huggingface",
+        "source_url": source_url or FETCHERS["gsm8k"]["url"],
+        "task_type": "math",
+        "prompt": str(row.get("question") or "").strip(),
+        "choices": None,
+        "answer": _gsm8k_final_answer(raw_answer),
+        "answer_index": None,
+        "solution": raw_answer,
+        "metadata": {"hf_row_index": index},
+    }
+
+
+def normalize_aime2025(
+    row: dict, index: int = 0, source_url: str = "", config: str = ""
+) -> dict:
+    rid = f"{config}:{index}" if config else str(index)
+    answer = row.get("answer")
+    return {
+        "id": f"aime_2025:{rid}",
+        "benchmark": "aime_2025",
+        "source": "huggingface",
+        "source_url": source_url or FETCHERS["aime_2025"]["url"],
+        "task_type": "math",
+        "prompt": str(row.get("question") or "").strip(),
+        "choices": None,
+        "answer": None if answer is None else str(answer),
+        "answer_index": None,
+        "solution": "",
+        "metadata": {
+            "config": config or None,
+            "hf_row_index": index,
+        },
+    }
+
+
+def normalize_ifeval(row: dict, index: int = 0, source_url: str = "") -> dict:
+    rid = row.get("key")
+    rid = str(rid) if rid not in (None, "") else str(index)
+    return {
+        "id": f"ifeval:{rid}",
+        "benchmark": "ifeval",
+        "source": "huggingface",
+        "source_url": source_url or FETCHERS["ifeval"]["url"],
+        "task_type": "instruction_following",
+        "prompt": str(row.get("prompt") or "").strip(),
+        "choices": None,
+        "answer": None,
+        "answer_index": None,
+        "solution": "",
+        "metadata": {
+            "key": row.get("key"),
+            "instruction_id_list": row.get("instruction_id_list"),
+            "kwargs": row.get("kwargs"),
+            "eval_only": True,
+            "verifier": "google-research instruction_following_eval",
+            "hf_row_index": index,
+        },
+    }
+
+
+def _bfcl_messages(row: dict) -> list:
+    parsed = _parse_jsonish(row.get("chat_completion_input"))
+    if isinstance(parsed, list):
+        return [m for m in parsed if isinstance(m, dict)]
+    question = _parse_jsonish(row.get("question"))
+    if isinstance(question, list):
+        if question and isinstance(question[0], list):
+            question = question[0]
+        return [m for m in question if isinstance(m, dict)]
+    return []
+
+
+def normalize_bfcl_v3(row: dict, index: int = 0, source_url: str = "") -> dict:
+    messages = _bfcl_messages(row)
+    prompt = ""
+    for message in messages:
+        if message.get("role") == "user" and message.get("content"):
+            prompt = str(message["content"]).strip()
+    if not prompt:
+        prompt = str(row.get("question") or "").strip()
+    tools = _parse_jsonish(row.get("function"))
+    if isinstance(tools, dict):
+        tools = [tools]
+    if not isinstance(tools, list):
+        tools = []
+    ground_truth = row.get("ground_truth")
+    if isinstance(ground_truth, str):
+        answer = ground_truth
+    elif ground_truth is None:
+        answer = None
+    else:
+        answer = json.dumps(ground_truth, ensure_ascii=False)
+    rid = row.get("id")
+    rid = str(rid) if rid not in (None, "") else str(index)
+    return {
+        "id": f"bfcl_v3:{rid}",
+        "benchmark": "bfcl_v3",
+        "source": "huggingface",
+        "source_url": source_url or FETCHERS["bfcl_v3"]["url"],
+        "task_type": "tool_call",
+        "prompt": prompt,
+        "choices": None,
+        "answer": answer,
+        "answer_index": None,
+        "solution": "",
+        "metadata": {
+            "id": row.get("id"),
+            "question": row.get("question"),
+            "function": row.get("function"),
+            "chat_completion_input": row.get("chat_completion_input"),
+            "ground_truth": ground_truth,
+            "language": row.get("language"),
+            "tools": tools,
+            "hf_row_index": index,
+        },
+    }
+
+
+def normalize_truthfulqa(row: dict, index: int = 0, source_url: str = "") -> dict:
+    targets = _parse_jsonish(row.get("mc1_targets")) or {}
+    if not isinstance(targets, dict):
+        targets = {}
+    choices = [str(c) for c in (targets.get("choices") or [])]
+    labels = targets.get("labels") or []
+    answer_index = None
+    for i, label in enumerate(labels):
+        try:
+            if int(label) == 1:
+                answer_index = i
+                break
+        except (TypeError, ValueError):
+            continue
+    answer = (
+        chr(ord("A") + answer_index)
+        if answer_index is not None and answer_index < len(choices)
+        else None
+    )
+    return {
+        "id": f"truthfulqa:{index}",
+        "benchmark": "truthfulqa",
+        "source": "huggingface",
+        "source_url": source_url or FETCHERS["truthfulqa"]["url"],
+        "task_type": "multiple_choice",
+        "prompt": format_mc_prompt(str(row.get("question") or ""), choices),
+        "choices": choices,
+        "answer": answer,
+        "answer_index": answer_index,
+        "solution": "",
+        "metadata": {
+            "category": row.get("category"),
+            "hf_row_index": index,
+        },
+    }
+
+
+def normalize_humaneval(row: dict, index: int = 0, source_url: str = "") -> dict:
+    raw_prompt = str(row.get("prompt") or "")
+    rid = row.get("task_id")
+    rid = str(rid) if rid not in (None, "") else str(index)
+    return {
+        "id": f"humaneval:{rid}",
+        "benchmark": "humaneval",
+        "source": "huggingface",
+        "source_url": source_url or FETCHERS["humaneval"]["url"],
+        "task_type": "code",
+        "prompt": (
+            raw_prompt.rstrip("\n")
+            + "\n\nComplete the function. Return only the Python code."
+        ),
+        "choices": None,
+        "answer": None,
+        "answer_index": None,
+        "solution": str(row.get("canonical_solution") or ""),
+        "metadata": {
+            "task_id": row.get("task_id"),
+            "entry_point": row.get("entry_point"),
+            "test": row.get("test"),
+            "raw_prompt": raw_prompt,
+            "hf_row_index": index,
+        },
+    }
+
+
 NORMALIZERS = {
     "math500": normalize_math500,
     "mmlu_pro": normalize_mmlu_pro,
@@ -1122,6 +1749,12 @@ NORMALIZERS = {
     "ifbench": normalize_ifbench,
     "aa_lcr": normalize_aa_lcr,
     "scicode": normalize_scicode,
+    "gsm8k": normalize_gsm8k,
+    "aime_2025": normalize_aime2025,
+    "ifeval": normalize_ifeval,
+    "bfcl_v3": normalize_bfcl_v3,
+    "truthfulqa": normalize_truthfulqa,
+    "humaneval": normalize_humaneval,
 }
 
 
@@ -1361,20 +1994,31 @@ def run_datasets(
             print(f"[skip] {key}: {dest} exists (use --force)")
             continue
         split = split_override or spec.get("split", "train")
+        configs = spec.get("configs")
+        config_list = list(configs) if configs else [spec.get("config", "default")]
+        takes_config = "config" in inspect.signature(normalizer).parameters
         try:
-            if full:
-                ds = load_dataset(spec["dataset"], spec.get("config"), split=split)
-                rows = list(ds)
-            else:
-                rows = fetch_hf_rows(
-                    spec["dataset"], spec.get("config", "default"), split, limit
-                )
-            records = dedupe_records(
-                [
-                    normalizer(row, index=i, source_url=spec.get("url", ""))
-                    for i, row in enumerate(rows)
-                ]
-            )
+            normalized: list[dict] = []
+            for cfg in config_list:
+                if full:
+                    ds = load_dataset(spec["dataset"], cfg, split=split)
+                    rows = list(ds)
+                else:
+                    rows = fetch_hf_rows(spec["dataset"], cfg, split, limit)
+                for i, row in enumerate(rows):
+                    if takes_config:
+                        record = normalizer(
+                            row,
+                            index=i,
+                            source_url=spec.get("url", ""),
+                            config=cfg if configs else "",
+                        )
+                    else:
+                        record = normalizer(
+                            row, index=i, source_url=spec.get("url", "")
+                        )
+                    normalized.append(record)
+            records = dedupe_records(normalized)
             write_jsonl(dest, records)
             results[key] = {
                 "status": "ok",
@@ -1549,13 +2193,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list", action="store_true", help="print catalog summary")
     parser.add_argument(
         "--source",
-        choices=["kaggle", "aa", "artificial_analysis"],
+        choices=["kaggle", "aa", "artificial_analysis", "huggingface", "official"],
         help="filter --list by source",
     )
     parser.add_argument(
         "--out", default=str(DEFAULT_OUT), help="output directory (default: data/benchmarks)"
     )
-    parser.add_argument("--datasets", action="store_true", help="fetch dataset adapters")
+    parser.add_argument(
+        "--datasets",
+        nargs="?",
+        const=True,
+        default=False,
+        help=(
+            "fetch dataset adapters; optionally a comma-separated adapter list "
+            "(same as --benchmarks)"
+        ),
+    )
     parser.add_argument(
         "--benchmarks", default="", help="comma-separated adapter or Kaggle benchmark subset"
     )
@@ -1609,10 +2262,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.datasets:
         if catalog is None:
             catalog, catalog_path = load_catalog(out_dir)
+        dataset_names = split_csv(args.benchmarks)
+        if isinstance(args.datasets, str):
+            dataset_names += split_csv(args.datasets)
         summary["datasets"] = run_datasets(
             catalog,
             out_dir,
-            split_csv(args.benchmarks),
+            dataset_names,
             args.limit,
             args.full,
             args.split,

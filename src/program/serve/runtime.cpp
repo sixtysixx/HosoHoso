@@ -2,14 +2,14 @@
 #include "state.hpp"
 #include "prompt_parts.hpp"
 
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/core/trace_recorder.hpp"
-#include "swaggifier/platform/cpu.hpp"
-#include "swaggifier/platform/process.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/core/trace_recorder.hpp"
+#include "hosohoso/platform/cpu.hpp"
+#include "hosohoso/platform/process.hpp"
 
 #include <system_error>
 
-namespace swaggifier::program::serve {
+namespace hosohoso::program::serve {
 
 Runtime::~Runtime() {
     finish_park_prefault(false);
@@ -23,11 +23,11 @@ Runtime::~Runtime() {
     if (reader_.joinable()) reader_.join();
     // a save still in flight lands before the chains it writes into are freed (members go in reverse order: `bs`
     // before the deferrals); solo_out is nulled, its request is gone; skipped when the GPU never confirmed its work
-    if (!swaggifier::core::gpu_left_running().load()) {
+    if (!hosohoso::core::gpu_left_running().load()) {
         solo_out = nullptr;
         ckd_finish();
     }
-    if (swaggifier::core::trace::Recorder::get().running()) swaggifier::core::trace::Recorder::get().stop();
+    if (hosohoso::core::trace::Recorder::get().running()) hosohoso::core::trace::Recorder::get().stop();
 }
 
 void Runtime::wake_park_prefault() {
@@ -36,7 +36,7 @@ void Runtime::wake_park_prefault() {
 }
 
 void Runtime::run_park_prefault() {
-    if (!swaggifier::platform::lower_thread_priority()) {
+    if (!hosohoso::platform::lower_thread_priority()) {
         park_prefault_disabled_.store(true);
         return;
     }
@@ -54,7 +54,7 @@ void Runtime::run_park_prefault() {
                 park_prefault_inflight_.store(0);
                 if (!filled) break;
                 if (!logged && job->full()) {
-                    swaggifier::log::info("swaggifier serve", "park KV: %zu MiB faulted ahead", job->filled_bytes() >> 20);
+                    hosohoso::log::info("hosohoso serve", "park KV: %zu MiB faulted ahead", job->filled_bytes() >> 20);
                     logged = true;
                 }
                 // Let foreground work run between batches of faults.
@@ -77,7 +77,7 @@ void Runtime::finish_park_prefault(bool keep) {
     park_prefault_job_.store(nullptr);
     park_prefault_.reset();
     if (keep) report_park_pool();
-    else if (closed_bytes != 0) swaggifier::platform::release_free_heap();
+    else if (closed_bytes != 0) hosohoso::platform::release_free_heap();
 }
 
 bool Runtime::shed_park_pool() {
@@ -92,12 +92,12 @@ bool Runtime::shed_park_pool() {
 void Runtime::report_park_pool() {
     if (!conversations) return;
     const size_t bytes = conversations->segment_pool().bytes();
-    const size_t segments = bytes / swaggifier::core::ConversationBuffer::segment_bytes;
+    const size_t segments = bytes / hosohoso::core::ConversationBuffer::segment_bytes;
     const size_t previous = park_pool_reported_segments_;
     const size_t change = std::max(segments, previous) - std::min(segments, previous);
     if (change == 0 || (change < 4 && segments != 0 && previous != 0)) return;
     park_pool_reported_segments_ = segments;
-    swaggifier::log::info("swaggifier serve", "park KV: pool %zu segments, %zu MiB", segments, bytes >> 20);
+    hosohoso::log::info("hosohoso serve", "park KV: pool %zu segments, %zu MiB", segments, bytes >> 20);
 }
 
 size_t Runtime::park_prefault_inflight_bytes() const {
@@ -105,9 +105,9 @@ size_t Runtime::park_prefault_inflight_bytes() const {
 }
 
 bool Runtime::check_park_pool_ram() {
-    swaggifier::core::Admission room;
+    hosohoso::core::Admission room;
     if (capture_admit(0, untiered_park_floor(), &room)) return true;
-    if (room.check == swaggifier::core::AdmitCheck::BelowGuard) shed_if_low();
+    if (room.check == hosohoso::core::AdmitCheck::BelowGuard) shed_if_low();
     else shed_park_pool();
     return false;
 }
@@ -138,7 +138,7 @@ void Runtime::set_park_prefault_target(int64_t positions, bool exact, int slot) 
         if (conversations->enabled()) limit = std::min(limit, conversations->prefault_room());
         if (limit == 0) return;
         auto sizes = slot_session(slot).park_prefault_sizes(positions);
-        for (size_t& n : sizes) n += std::min<size_t>(65536, swaggifier::core::ConversationBuffer::segment_bytes - n);
+        for (size_t& n : sizes) n += std::min<size_t>(65536, hosohoso::core::ConversationBuffer::segment_bytes - n);
         size_t held = 0;
         sizes.erase(std::remove_if(sizes.begin(), sizes.end(), [&](size_t n) {
             if (n > limit - held) return true;
@@ -147,7 +147,7 @@ void Runtime::set_park_prefault_target(int64_t positions, bool exact, int slot) 
         }), sizes.end());
         if (sizes.empty()) return;
         try {
-            park_prefault_ = std::make_shared<swaggifier::core::ConversationPrefault>(std::move(sizes), conversations->prefault_counter());
+            park_prefault_ = std::make_shared<hosohoso::core::ConversationPrefault>(std::move(sizes), conversations->prefault_counter());
             if (!park_prefault_worker_.joinable())
                 park_prefault_worker_ = std::thread([this] { run_park_prefault(); });
         } catch (const std::bad_alloc&) {
@@ -178,11 +178,11 @@ void Runtime::set_park_prefault_target(int64_t positions, bool exact, int slot) 
     auto& pool = conversations->segment_pool();
     pool.trim(target);
     report_park_pool();
-    const size_t base = pool.bytes() / swaggifier::core::ConversationBuffer::segment_bytes;
+    const size_t base = pool.bytes() / hosohoso::core::ConversationBuffer::segment_bytes;
     if (base == target) return;
     if (park_prefault_ && park_prefault_->target() == target) return;
     try {
-        if (!park_prefault_) park_prefault_ = std::make_shared<swaggifier::core::ConversationPrefault>(base);
+        if (!park_prefault_) park_prefault_ = std::make_shared<hosohoso::core::ConversationPrefault>(base);
         if (!park_prefault_worker_.joinable())
             park_prefault_worker_ = std::thread([this] { run_park_prefault(); });
     } catch (const std::bad_alloc&) {
@@ -232,18 +232,18 @@ int Runtime::next_idle_line(int ms) {
 }
 
 void Runtime::start_guard() {
-    swaggifier::platform::stop_memory_watchdog();
-    guard_floor = swaggifier::platform::ram_reserve();
-    if (guard_floor > 0) swaggifier::platform::start_ram_guard(guard_floor);
+    hosohoso::platform::stop_memory_watchdog();
+    guard_floor = hosohoso::platform::ram_reserve();
+    if (guard_floor > 0) hosohoso::platform::start_ram_guard(guard_floor);
     disk_floor = guard_floor + (1ull << 30);
     // what a stop's error compares against, to tell the engine's own growth from other programs'
-    ready_avail = swaggifier::platform::available_memory();
-    ready_rss = (uint64_t) swaggifier::platform::process_memory().rss_mib << 20;
+    ready_avail = hosohoso::platform::available_memory();
+    ready_rss = (uint64_t) hosohoso::platform::process_memory().rss_mib << 20;
     shed_drop = 0;
     // Shed stale RAM right after the start when the load left the box below its floor, so the
     // RAM guard does not flag a dip that the load itself caused: parked conversations,
     // checkpoint blocks kept for reuse and the free heap.
-    if (swaggifier::platform::available_memory() < guard_floor && conversations) {
+    if (hosohoso::platform::available_memory() < guard_floor && conversations) {
         shed_park_pool();
         const size_t parked = conversations->size();
         const size_t freed = conversations->clear();
@@ -253,28 +253,28 @@ void Runtime::start_guard() {
                 disk.put(std::move(sc), disk_queue_cap()))
                 ++to_disk;
         if (freed > 0)
-            swaggifier::log::info("swaggifier serve", "RAM guard at start: %zu parked conversations (%zu MiB) leave RAM, %zu of them "
+            hosohoso::log::info("hosohoso serve", "RAM guard at start: %zu parked conversations (%zu MiB) leave RAM, %zu of them "
                               "to disk", parked, freed >> 20, to_disk);
-        if (const size_t pooled = swaggifier::core::CheckpointBytes::allocator_type::release_pooled(); pooled > 0)
-            swaggifier::log::info("swaggifier serve", "RAM guard at start: freed %zu MiB of checkpoint blocks kept for reuse",
+        if (const size_t pooled = hosohoso::core::CheckpointBytes::allocator_type::release_pooled(); pooled > 0)
+            hosohoso::log::info("hosohoso serve", "RAM guard at start: freed %zu MiB of checkpoint blocks kept for reuse",
                               pooled >> 20);
-        const uint64_t before = swaggifier::platform::available_memory();
-        swaggifier::platform::release_free_heap();
-        const uint64_t after = swaggifier::platform::available_memory();
-        swaggifier::log::info("swaggifier serve", "RAM guard at start: free heap returned to the OS, %lld MiB free now (%+lld MiB)",
+        const uint64_t before = hosohoso::platform::available_memory();
+        hosohoso::platform::release_free_heap();
+        const uint64_t after = hosohoso::platform::available_memory();
+        hosohoso::log::info("hosohoso serve", "RAM guard at start: free heap returned to the OS, %lld MiB free now (%+lld MiB)",
                           (long long) (after >> 20), ((long long) after - (long long) before) / (1ll << 20));
     }
 }
 
 void Runtime::shed_if_low() {
-    if (swaggifier::platform::ram_guard_level() == swaggifier::platform::RamLevel::Ok) {
+    if (hosohoso::platform::ram_guard_level() == hosohoso::platform::RamLevel::Ok) {
         park_shed_drop_.reset();
         return;
     }
-    const uint64_t drop = swaggifier::platform::ram_guard_drops();
+    const uint64_t drop = hosohoso::platform::ram_guard_drops();
     if (shed_park_pool()) park_shed_drop_ = drop;
     if (park_shed_drop_ == drop) {
-        swaggifier::core::Admission room;
+        hosohoso::core::Admission room;
         (void) capture_admit(0, untiered_park_floor(), &room);
         if (room.available >= std::max(room.guard_floor, room.floor)) return;
     }
@@ -289,27 +289,27 @@ void Runtime::shed_if_low() {
                 disk.put(std::move(sc), disk_queue_cap()))
                 ++to_disk;
         if (freed > 0)
-            swaggifier::log::info("swaggifier serve", "RAM guard: %zu parked conversations (%zu MiB) leave RAM, %zu of them "
+            hosohoso::log::info("hosohoso serve", "RAM guard: %zu parked conversations (%zu MiB) leave RAM, %zu of them "
                               "to disk", parked, freed >> 20, to_disk);
     }
     const long long got = trim_ram();
-    swaggifier::log::info("swaggifier serve", "RAM guard: memory given back, %lld MiB free now (%+lld MiB)",
-                      (long long) (swaggifier::platform::available_memory() >> 20), got);
+    hosohoso::log::info("hosohoso serve", "RAM guard: memory given back, %lld MiB free now (%+lld MiB)",
+                      (long long) (hosohoso::platform::available_memory() >> 20), got);
 }
 
 long long Runtime::trim_ram() {
-    const uint64_t before = swaggifier::platform::available_memory();
-    swaggifier::platform::ram_guard_reclaim_now();   // the mapped experts view, whatever the reading
-    if (const size_t pooled = swaggifier::core::CheckpointBytes::allocator_type::release_pooled(); pooled > 0)
-        swaggifier::log::info("swaggifier serve", "trim: freed %zu MiB of checkpoint blocks kept for reuse", pooled >> 20);
-    swaggifier::platform::release_free_heap();
-    swaggifier::platform::trim_working_set();
-    const uint64_t after = swaggifier::platform::available_memory();
+    const uint64_t before = hosohoso::platform::available_memory();
+    hosohoso::platform::ram_guard_reclaim_now();   // the mapped experts view, whatever the reading
+    if (const size_t pooled = hosohoso::core::CheckpointBytes::allocator_type::release_pooled(); pooled > 0)
+        hosohoso::log::info("hosohoso serve", "trim: freed %zu MiB of checkpoint blocks kept for reuse", pooled >> 20);
+    hosohoso::platform::release_free_heap();
+    hosohoso::platform::trim_working_set();
+    const uint64_t after = hosohoso::platform::available_memory();
     return ((long long) after - (long long) before) / (1ll << 20);
 }
 
 std::pair<long long, long long> Runtime::trim(bool deep, const char* why) {
-    const long long before = (long long) (swaggifier::platform::available_memory() >> 20);
+    const long long before = (long long) (hosohoso::platform::available_memory() >> 20);
     (void) shed_park_pool();
     size_t parked = 0, to_disk = 0, freed = 0, live = 0;
     if (conversations) {
@@ -323,36 +323,36 @@ std::pair<long long, long long> Runtime::trim(bool deep, const char* why) {
     // between requests the live conversation also goes to the disk tier, so a restart resumes it from there
     if (deep && disk.enabled()) live = spill_to_disk(false, SIZE_MAX);
     const long long got = trim_ram();
-    const long long after = (long long) (swaggifier::platform::available_memory() >> 20);
-    swaggifier::log::info("swaggifier serve", "trim (%s): %zu parked conversations (%zu MiB) left RAM, %zu to disk, %zu live "
+    const long long after = (long long) (hosohoso::platform::available_memory() >> 20);
+    hosohoso::log::info("hosohoso serve", "trim (%s): %zu parked conversations (%zu MiB) left RAM, %zu to disk, %zu live "
                       "written to disk; %lld MiB free now (%+lld MiB, %+lld MiB from the give-backs)", why, parked,
                       freed >> 20, to_disk, live, after, after - before, got);
     return {before, after};
 }
 
-bool Runtime::admit_streamed(uint64_t need, uint64_t floor, swaggifier::core::Admission* verdict) {
+bool Runtime::admit_streamed(uint64_t need, uint64_t floor, hosohoso::core::Admission* verdict) {
     if (capture_admit(need, floor, verdict)) return true;
     if (!disk.enabled() || !conversations) return false;
     const auto t0 = Clock::now();
-    const auto beat = [] { swaggifier::core::progress_beat(); };
+    const auto beat = [] { hosohoso::core::progress_beat(); };
     // what holds RAM beside the parked conversations: the K/V kept for the next park, the images on their way to disk
     (void) conversations->take_reuse();
     for (auto& sc : conversations->take_spilled())
         if (!disk_has(sc.live.ids, sc.live.imgs, sc.checkpoints, sc.cvec)) disk.put(std::move(sc), disk_queue_cap());
     disk.flush(beat);
-    const auto moved = swaggifier::core::conversation_cache_to_store(
+    const auto moved = hosohoso::core::conversation_cache_to_store(
         *conversations, disk, std::max<int64_t>(disk_min_floor(), o.conversation_cache_min_tokens),
-        [&](const swaggifier::core::SavedConversation& c) {
+        [&](const hosohoso::core::SavedConversation& c) {
             return disk_has(c.live.ids, c.live.imgs, c.checkpoints, c.cvec);
         },
         [&] {   // with what was just given up back at the OS
-            (void) swaggifier::core::CheckpointBytes::allocator_type::release_pooled();
-            swaggifier::platform::release_free_heap();
+            (void) hosohoso::core::CheckpointBytes::allocator_type::release_pooled();
+            hosohoso::platform::release_free_heap();
             return capture_admit(need, floor, verdict);
         },
         beat);
     if (moved.left > 0)
-        swaggifier::log::info("swaggifier serve", "conversation cache: %zu parked conversations (%zu MiB) leave RAM to admit "
+        hosohoso::log::info("hosohoso serve", "conversation cache: %zu parked conversations (%zu MiB) leave RAM to admit "
                           "%llu MiB above the %llu MiB floor, %zu of them written to disk in %.0f ms", moved.left,
                           moved.bytes >> 20, (unsigned long long) (need >> 20), (unsigned long long) (floor >> 20),
                           moved.written, std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
@@ -377,15 +377,15 @@ void Runtime::ckd_finish() {
     const bool any = !keys.empty();
     if (ckd.pending() != nullptr) ok = ckd.finish(ce);
     if (ckd_peer.pending()) {
-        const swaggifier::core::OnDevice on(ckd_peer_dev);
+        const hosohoso::core::OnDevice on(ckd_peer_dev);
         ok = ckd_peer.finish(ce) && ok;
     }
     for (int i = 0; i < ckd_further_n; ++i) if (ckd_further[i].pending()) {
-        const swaggifier::core::OnDevice on(ckd_further_dev[i]);
+        const hosohoso::core::OnDevice on(ckd_further_dev[i]);
         ok = ckd_further[i].finish(ce) && ok;
     }
     if (!any || ok) return;
-    swaggifier::log::error("swaggifier serve", "%s", ce.c_str());
+    hosohoso::log::error("hosohoso serve", "%s", ce.c_str());
     // the failed checkpoint lives in one of the chains the pool trims: a turn checkpoint sits in its slot's
     std::vector<std::vector<ConvCheckpoint>*> chains{&checks};
     if (solo_out != nullptr) chains.push_back(&solo_out->checks);
@@ -414,7 +414,7 @@ void Runtime::keep_check(ConvCheckpoint&& c) {
         std::vector<uint64_t> stamps;
         stamps.reserve(checks.size());
         for (const ConvCheckpoint& k : checks) stamps.push_back(k.used);
-        const size_t victim = swaggifier::program::conv_cache::eviction_victim(stamps.data(), stamps.size(), o.prompt_cache);
+        const size_t victim = hosohoso::program::conv_cache::eviction_victim(stamps.data(), stamps.size(), o.prompt_cache);
         if (ckd_inflight(checks[victim].state_a.data())) {
             ckd_finish();   // a failed save drops its own checkpoint: look again
             continue;
@@ -424,14 +424,14 @@ void Runtime::keep_check(ConvCheckpoint&& c) {
     trim_check_pool();
 }
 
-bool Runtime::capture_check(swaggifier::model::ModelSession& s, int64_t to, ConvCheckpoint::Source source, const int32_t* ids,
+bool Runtime::capture_check(hosohoso::model::ModelSession& s, int64_t to, ConvCheckpoint::Source source, const int32_t* ids,
                             std::vector<ImgKey> imgs, ConvCheckpoint& c) {
     c.source = source;
     c.ids.assign(ids, ids + to);
     c.imgs = std::move(imgs);
-    swaggifier::core::RunningState rs;
+    hosohoso::core::RunningState rs;
     state_refused = false;
-    if (const swaggifier::model::Result r = s.running_state(to, true, rs); !r.ok()) {
+    if (const hosohoso::model::Result r = s.running_state(to, true, rs); !r.ok()) {
         err = r.message;
         state_refused = true;
         return false;
@@ -439,7 +439,7 @@ bool Runtime::capture_check(swaggifier::model::ModelSession& s, int64_t to, Conv
     c.state_a.resize(rs.bytes());
     std::memcpy(c.state_a.data(), rs.head.data(), rs.head.size());
     // each card's part on its own device
-    const std::vector<swaggifier::core::SaveSegment> seg{{c.state_a.data() + rs.head.size(), rs.regions}};
+    const std::vector<hosohoso::core::SaveSegment> seg{{c.state_a.data() + rs.head.size(), rs.regions}};
     // every caller drains the pending save first (ckd_finish), so nothing but this checkpoint's own part is in flight here
     if (!ckd.save(seg, (cudaStream_t) rs.stream, c.state_a.data(), err)) return false;
     // a later card's part can fail while an earlier one is still on its way into these bytes, and the caller destroys
@@ -448,27 +448,27 @@ bool Runtime::capture_check(swaggifier::model::ModelSession& s, int64_t to, Conv
     const auto settle = [this, key](std::string& fe) {
         if (ckd.pending() == key) ckd.finish(fe);
         if (ckd_peer.pending() == key) {
-            const swaggifier::core::OnDevice on(ckd_peer_dev);
+            const hosohoso::core::OnDevice on(ckd_peer_dev);
             ckd_peer.finish(fe);
         }
         for (int i = 0; i < kFurtherCkpt; ++i) if (ckd_further[i].pending() == key) {
-            const swaggifier::core::OnDevice on(ckd_further_dev[i]);
+            const hosohoso::core::OnDevice on(ckd_further_dev[i]);
             ckd_further[i].finish(fe);
         }
     };
     if (!rs.peer_regions.empty()) {
-        const swaggifier::core::OnDevice on(rs.peer_device);
+        const hosohoso::core::OnDevice on(rs.peer_device);
         ckd_peer_dev = rs.peer_device;
-        const std::vector<swaggifier::core::SaveSegment> ps{{c.state_a.data() + rs.head.size() + rs.regions_bytes(), rs.peer_regions}};
+        const std::vector<hosohoso::core::SaveSegment> ps{{c.state_a.data() + rs.head.size() + rs.regions_bytes(), rs.peer_regions}};
         if (!ckd_peer.save(ps, (cudaStream_t) rs.peer_stream, c.state_a.data(), err)) {
             std::string fe;
             settle(fe);
             return false;
         }
     }
-    size_t skip = rs.head.size() + rs.regions_bytes() + swaggifier::core::RunningState::sum(rs.peer_regions);
+    size_t skip = rs.head.size() + rs.regions_bytes() + hosohoso::core::RunningState::sum(rs.peer_regions);
     int fi = 0;
-    for (const swaggifier::core::RunningState::LaterCard& later : rs.further) {
+    for (const hosohoso::core::RunningState::LaterCard& later : rs.further) {
         if (later.regions.empty()) continue;
         if (fi >= kFurtherCkpt) {
             ckd_further_n = fi;
@@ -477,19 +477,19 @@ bool Runtime::capture_check(swaggifier::model::ModelSession& s, int64_t to, Conv
             settle(fe);
             return false;
         }
-        const swaggifier::core::OnDevice on(later.device);
+        const hosohoso::core::OnDevice on(later.device);
         ckd_further_dev[fi] = later.device;
-        const std::vector<swaggifier::core::SaveSegment> later_seg{{c.state_a.data() + skip, later.regions}};
+        const std::vector<hosohoso::core::SaveSegment> later_seg{{c.state_a.data() + skip, later.regions}};
         if (!ckd_further[fi].save(later_seg, (cudaStream_t) later.stream, c.state_a.data(), err)) {
             std::string fe;
             settle(fe);
             return false;
         }
-        skip += swaggifier::core::RunningState::sum(later.regions);
+        skip += hosohoso::core::RunningState::sum(later.regions);
         ++fi;
     }
     for (int i = fi; i < ckd_further_n; ++i) if (ckd_further[i].pending()) {
-        const swaggifier::core::OnDevice on(ckd_further_dev[i]);
+        const hosohoso::core::OnDevice on(ckd_further_dev[i]);
         if (!ckd_further[i].finish(err)) {
             std::string fe;
             settle(fe);
@@ -506,7 +506,7 @@ void Runtime::note_state_refused(const char* what, const std::string& why) {
     for (const std::string& k : said)
         if (k == key) return;
     said.push_back(key);
-    swaggifier::log::warn("swaggifier serve", "%s skipped: %s (the conversation is read again when it returns)", what, why.c_str());
+    hosohoso::log::warn("hosohoso serve", "%s skipped: %s (the conversation is read again when it returns)", what, why.c_str());
 }
 
 bool Runtime::slot_turn_checkpoint(int b) {
@@ -531,7 +531,7 @@ bool Runtime::slot_turn_checkpoint(int b) {
         return (int64_t) k.ids.size() == media_end && k.imgs == sl.imgs;
     });
     const size_t most =
-        swaggifier::program::conv_cache::kSlotCheckpoints + (has_media_prefix ? 1 : 0) + (has_media_end ? 1 : 0);
+        hosohoso::program::conv_cache::kSlotCheckpoints + (has_media_prefix ? 1 : 0) + (has_media_end ? 1 : 0);
     while (sl.checks.size() >= most) {
         const size_t oldest = slot_checkpoint_victim(sl.checks, media_prefix, media_end);
         sl.checks.erase(sl.checks.begin() + (std::ptrdiff_t) oldest);
@@ -565,9 +565,9 @@ void Runtime::trim_check_pool() {
             }
             held += chains[i]->size();
         }
-        const size_t most = swaggifier::program::conv_cache::pool_most(o.prompt_cache, o.batch);
+        const size_t most = hosohoso::program::conv_cache::pool_most(o.prompt_cache, o.batch);
         if (held <= most && (check_bytes == 0 || held_bytes <= check_pool * check_bytes)) return;
-        const auto [chain, at] = swaggifier::program::conv_cache::pool_victim(stamps);
+        const auto [chain, at] = hosohoso::program::conv_cache::pool_victim(stamps);
         std::vector<ConvCheckpoint>& ch = *chains[chain];
         if (ckd_inflight(ch[at].state_a.data())) {
             ckd_finish();   // a failed save drops its own checkpoint: look again
@@ -578,31 +578,31 @@ void Runtime::trim_check_pool() {
 }
 
 void Runtime::trace_error_dump() {
-    auto& rec = swaggifier::core::trace::Recorder::get();
+    auto& rec = hosohoso::core::trace::Recorder::get();
     if (!rec.running()) return;   // no recorder, or none left: a dump here would push the useful ones out
-    if (!swaggifier::core::take_last_look()) return;   // this process's one look: an exit reached after this dump (a
+    if (!hosohoso::core::take_last_look()) return;   // this process's one look: an exit reached after this dump (a
                                                    // hard_exit calling last_look) must not write a second one
     rec.stop();   // dump_now wants the recorder's thread stopped; its last drain is the rings' last
     std::string path, e;
-    if (rec.dump_now("error", path, e)) swaggifier::log::warn("swaggifier trace", "error dump %s", path.c_str());
-    else swaggifier::log::warn("swaggifier trace", "error dump failed: %s", e.c_str());
+    if (rec.dump_now("error", path, e)) hosohoso::log::warn("hosohoso trace", "error dump %s", path.c_str());
+    else hosohoso::log::warn("hosohoso trace", "error dump failed: %s", e.c_str());
 }
 
 int Runtime::execute() {
-    swaggifier::core::trace::bind_lane(0);   // this thread's events are lane 0's, the recorder's "command" lane
-    if (const double s = swaggifier::core::diagnostics().trace_ring_s; s > 0) {
+    hosohoso::core::trace::bind_lane(0);   // this thread's events are lane 0's, the recorder's "command" lane
+    if (const double s = hosohoso::core::diagnostics().trace_ring_s; s > 0) {
         std::string rerr;
-        const std::string dir = swaggifier::core::diagnostics().trace_dir.empty() ? "swaggifier-traces"
-                                                                              : swaggifier::core::diagnostics().trace_dir;
-        if (!swaggifier::core::trace::Recorder::get().start(s, dir, rerr))
-            swaggifier::log::warn("swaggifier serve", "--trace-ring ignored: %s", rerr.c_str());
-    } else if (swaggifier::core::diagnostics().trace_gap_ms > 0) {
-        swaggifier::log::warn("swaggifier serve", "--trace-gap-ms without --trace-ring: the gap trigger needs "
+        const std::string dir = hosohoso::core::diagnostics().trace_dir.empty() ? "hosohoso-traces"
+                                                                              : hosohoso::core::diagnostics().trace_dir;
+        if (!hosohoso::core::trace::Recorder::get().start(s, dir, rerr))
+            hosohoso::log::warn("hosohoso serve", "--trace-ring ignored: %s", rerr.c_str());
+    } else if (hosohoso::core::diagnostics().trace_gap_ms > 0) {
+        hosohoso::log::warn("hosohoso serve", "--trace-gap-ms without --trace-ring: the gap trigger needs "
                           "--trace-ring and stays off");
     }
     // every abrupt exit (end_engine, a GPU-left-running hard_exit, a CUDA fault) gets its one bounded last look at the
     // rings through core::last_look; with no recorder running the dump returns at once
-    swaggifier::core::last_look_fn().store(&last_look_dump);
+    hosohoso::core::last_look_fn().store(&last_look_dump);
     if (const int code = init_before_input()) { trace_error_dump(); return code; }
     if (const int code = init_protocol()) { trace_error_dump(); return code; }
     if (const int code = announce()) { trace_error_dump(); return code; }
@@ -616,12 +616,12 @@ int Runtime::run_requests() {
     for (;;) {
         const Flow flow = dispatch();
         if (flow == Flow::error) {
-            if (swaggifier::core::gpu_left_running().load()) {   // the teardown would wait for the stuck window forever
-                swaggifier::log::error("swaggifier serve", "the GPU did not finish a released window: ending without the CUDA teardown");
-                swaggifier::core::last_look("error");   // the recorder's last look before the process is gone
+            if (hosohoso::core::gpu_left_running().load()) {   // the teardown would wait for the stuck window forever
+                hosohoso::log::error("hosohoso serve", "the GPU did not finish a released window: ending without the CUDA teardown");
+                hosohoso::core::last_look("error");   // the recorder's last look before the process is gone
                 std::fflush(stdout);
-                std::fflush(swaggifier::log::stream());
-                swaggifier::platform::hard_exit(1);
+                std::fflush(hosohoso::log::stream());
+                hosohoso::platform::hard_exit(1);
             }
             return 1;
         }
@@ -644,12 +644,12 @@ bool Runtime::disk_has(const std::vector<int32_t>& ids, const std::vector<ImgKey
 }
 
 int Runtime::shutdown() {
-    if (swaggifier::core::gpu_left_running().load()) {   // the teardown would wait for unconfirmed GPU work forever
-        swaggifier::log::error("swaggifier serve", "the GPU did not confirm earlier work: ending without the CUDA teardown");
-        swaggifier::core::last_look("error");   // the recorder's last look before the process is gone
+    if (hosohoso::core::gpu_left_running().load()) {   // the teardown would wait for unconfirmed GPU work forever
+        hosohoso::log::error("hosohoso serve", "the GPU did not confirm earlier work: ending without the CUDA teardown");
+        hosohoso::core::last_look("error");   // the recorder's last look before the process is gone
         std::fflush(stdout);
-        std::fflush(swaggifier::log::stream());
-        swaggifier::platform::hard_exit(1);
+        std::fflush(hosohoso::log::stream());
+        hosohoso::platform::hard_exit(1);
     }
     (void) drain_split_pipeline();
     stop_split_pipeline();
@@ -658,7 +658,7 @@ int Runtime::shutdown() {
         const auto t0 = Clock::now();
         const size_t written = spill_to_disk(true, SIZE_MAX);
         const auto st = disk.stats();
-        swaggifier::log::info("swaggifier serve", "conversation cache: %zu conversations written to disk at exit in %.0f ms; "
+        hosohoso::log::info("hosohoso serve", "conversation cache: %zu conversations written to disk at exit in %.0f ms; "
                           "on disk %zu (%.2f GiB); since the start written %zu (%.2f GiB, %.2f GiB with the shared "
                           "files they reuse), read back %zu (%.2f GiB), evicted %zu, dropped %zu", written,
                           std::chrono::duration<double, std::milli>(Clock::now() - t0).count(), st.files,
@@ -670,4 +670,4 @@ int Runtime::shutdown() {
     return 0;
 }
 
-}  // namespace swaggifier::program::serve
+}  // namespace hosohoso::program::serve

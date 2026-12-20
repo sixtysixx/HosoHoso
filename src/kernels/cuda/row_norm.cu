@@ -1,15 +1,15 @@
 // Row norms: a weighted RMSNorm over one fp32 row per block, and the same norm fused behind the
 // hyper-connection collapse (hc_pre), so the collapsed row never makes a round trip through memory before it is
 // normalised.
-#include "swaggifier/kernels/row_norm.hpp"
+#include "hosohoso/kernels/row_norm.hpp"
 
-#include "swaggifier/kernels/mhc.hpp"
+#include "hosohoso/kernels/mhc.hpp"
 
 #include <cuda_runtime.h>
 
 #include <stdexcept>
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 constexpr int kThreads = 256;
@@ -150,4 +150,4 @@ void layernorm_affine_rows(const float* x, const float* w, const float* b, int n
     if (!stream) cudaStreamSynchronize(nullptr);
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

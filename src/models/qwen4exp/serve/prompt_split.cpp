@@ -1,17 +1,17 @@
 // src/models/qwen4exp/serve/prompt_split.cpp - request prompt_split operations.
-#include "swaggifier/core/gpu_mem_info.hpp"
-#include "swaggifier/core/device_copy.hpp"
-#include "swaggifier/models/qwen4exp/shared_names.hpp"
+#include "hosohoso/core/gpu_mem_info.hpp"
+#include "hosohoso/core/device_copy.hpp"
+#include "hosohoso/models/qwen4exp/shared_names.hpp"
 #include "qfn_read.hpp"
 
-namespace swaggifier::models::qwen4exp::serve {
+namespace hosohoso::models::qwen4exp::serve {
 
 QfnRead::SplitPlan QfnRead::split_plan(int64_t a0, int64_t b0, const char* no_split) {
     SplitPlan plan;
     if (!rt_.split_ready) return plan;   // (the start line said why)
     // every part longer than a chunk that is not read across says why, with its numbers
     auto decline = [&](const std::string& why) {
-        swaggifier::log::info("swaggifier serve", "prompt split: %lld tokens read on CUDA0 (%s)", (long long) (b0 - a0),
+        hosohoso::log::info("hosohoso serve", "prompt split: %lld tokens read on CUDA0 (%s)", (long long) (b0 - a0),
                           why.c_str());
     };
     const char* skip = no_split != nullptr ? no_split : nullptr;
@@ -37,15 +37,15 @@ QfnRead::SplitPlan QfnRead::split_plan(int64_t a0, int64_t b0, const char* no_sp
     for (int k = 1; k < stages; ++k) {
         PromptStage& st = *rt_.pstages[(size_t) (stages - 1 - k)];
         const int64_t l1 = k + 1 < stages ? cuts[(size_t) k] : rt_.g.n_layers;
-        const swaggifier::core::OnDevice on(st.dev);
+        const hosohoso::core::OnDevice on(st.dev);
         uint8_t *w_at = nullptr, *s_at = nullptr, *b_at = nullptr;
         if (!rt_.split_region(st, b0 + 64, pr.chunk, cuts[(size_t) k - 1], l1, w_at, s_at, b_at)) {
-            swaggifier::log::info("swaggifier serve", "prompt split: %lld tokens do not fit CUDA%d's slots; read on CUDA0",
+            hosohoso::log::info("hosohoso serve", "prompt split: %lld tokens do not fit CUDA%d's slots; read on CUDA0",
                               (long long) (b0 - a0), st.dev);
             return plan;
         }
     }
-    swaggifier::log::info("swaggifier serve", "prompt split: %lld tokens read across, %s", (long long) (b0 - a0),
+    hosohoso::log::info("hosohoso serve", "prompt split: %lld tokens read across, %s", (long long) (b0 - a0),
                       rt_.split_layers_text(stages, cuts).c_str());
     plan.chunk = pr.chunk;
     plan.head = pr.head;
@@ -80,9 +80,9 @@ bool QfnRead::read_split(int64_t a0, int64_t b0, const SplitPlan& plan, bool& ra
         run.push_back(st);
     }
     PromptStage& last = *run.back();
-    std::vector<swaggifier::prefill::PrefillStats> st0;
+    std::vector<hosohoso::prefill::PrefillStats> st0;
     for (PromptStage* st : run) st0.push_back(st->sp.stats());
-    const swaggifier::prefill::PrefillStats sm0 = rt_.sp.stats();
+    const hosohoso::prefill::PrefillStats sm0 = rt_.sp.stats();
     // the tiers' swaps land first: no copy may still write a slot a stage takes
     for (PromptStage* st : run) {
         st->tier->apply_pending(true);
@@ -91,7 +91,7 @@ bool QfnRead::read_split(int64_t a0, int64_t b0, const SplitPlan& plan, bool& ra
     }
     auto give_back_now = [&](PromptStage& st) {
         std::string ge;
-        const swaggifier::core::OnDevice on(st.dev);
+        const hosohoso::core::OnDevice on(st.dev);
         (void) cudaDeviceSynchronize();
         (void) cudaGetLastError();
         (void) (st.tier->give_back(st.lent, ge) && st.tier->give_back_wait(st.lent, ge));
@@ -101,8 +101,8 @@ bool QfnRead::read_split(int64_t a0, int64_t b0, const SplitPlan& plan, bool& ra
     };
     for (PromptStage* stp : run) {
         PromptStage& st = *stp;
-        const swaggifier::core::OnDevice on(st.dev);
-        const swaggifier::core::ExpertCache& pc = st.tier->cache();
+        const hosohoso::core::OnDevice on(st.dev);
+        const hosohoso::core::ExpertCache& pc = st.tier->cache();
         uint8_t *w_at = nullptr, *s_at = nullptr, *b_at = nullptr;
         if (st.l0 >= st.l1 || !rt_.split_region(st, b0 + 64, chunk, st.l0, st.l1, w_at, s_at, b_at)) {
             e = "prompt split: too few tier slots for the prompt";
@@ -118,11 +118,11 @@ bool QfnRead::read_split(int64_t a0, int64_t b0, const SplitPlan& plan, bool& ra
         }
         if (st.tier_at == 0) rt_.peer_due_lent(st.lent);
         st.buf = base + (pc.slot_offsets() ? (size_t) pc.slot_offsets()[first]
-                                           : (size_t) first * swaggifier::kernels::cpu::expert_layout().max_blob);
+                                           : (size_t) first * hosohoso::kernels::cpu::expert_layout().max_blob);
         st.buf_bytes = (uint64_t) (s_at - st.buf);
         // the stage's experts in the tier: its layers' that kept their slots
         const std::vector<int32_t>& r = st.tier->residency();
-        std::fill(st.res.begin(), st.res.end(), swaggifier::core::kNotResident);
+        std::fill(st.res.begin(), st.res.end(), hosohoso::core::kNotResident);
         std::copy(r.begin() + (std::ptrdiff_t) (st.l0 * rt_.g.n_expert), r.begin() + (std::ptrdiff_t) (st.l1 * rt_.g.n_expert),
                   st.res.begin() + (std::ptrdiff_t) (st.l0 * rt_.g.n_expert));
         if (cudaMemcpyAsync(w_at, st.image, (size_t) st.image_bytes, cudaMemcpyHostToDevice, st.stream) !=
@@ -131,16 +131,16 @@ bool QfnRead::read_split(int64_t a0, int64_t b0, const SplitPlan& plan, bool& ra
             give_back_all();
             return false;
         }
-        swaggifier::core::prompt_session_clear(st.ss, rt_.g, (void*) st.stream);
+        hosohoso::core::prompt_session_clear(st.ss, rt_.g, (void*) st.stream);
     }
     // a part after the start of the context: each stage's layers' state so far, every cell (after the clear),
     // all cards at once
     if (a0 > 0) {
         bool ok = true;
         for (PromptStage* st : run) {
-            const swaggifier::core::OnDevice on(st->dev);
+            const hosohoso::core::OnDevice on(st->dev);
             ok = ok && cudaStreamSynchronize(st->stream) == cudaSuccess &&
-                 swaggifier::core::session_copy_state(st->ss, *view, rt_.g, st->l0, st->l1, 0, a0,
+                 hosohoso::core::session_copy_state(st->ss, *view, rt_.g, st->l0, st->l1, 0, a0,
                                                   [&](void* d, const void* sr, uint64_t nb) {
                                                       return st->state_in.copy(d, sr, nb, e);
                                                   }, e,
@@ -158,7 +158,7 @@ bool QfnRead::read_split(int64_t a0, int64_t b0, const SplitPlan& plan, bool& ra
     // (relayout waits for the stream: the weights and the session are in place after it); each stage runs alone
     // until the chain is set below
     for (PromptStage* st : run) {
-        const swaggifier::core::OnDevice on(st->dev);
+        const hosohoso::core::OnDevice on(st->dev);
         st->sp.set_stage(st->l0, st == &last ? -1 : st->l1, nullptr);
         if (!st->sp.relayout(chunk, st->buf, st->buf_bytes, e)) {
             give_back_all();
@@ -206,7 +206,7 @@ bool QfnRead::read_split(int64_t a0, int64_t b0, const SplitPlan& plan, bool& ra
             at += cl[i];
         }
     }
-    const swaggifier::prefill::Prefill& before_last = run.size() >= 2 ? run[run.size() - 2]->sp : rt_.sp;
+    const hosohoso::prefill::Prefill& before_last = run.size() >= 2 ? run[run.size() - 2]->sp : rt_.sp;
     const int64_t aside_rows = std::max<int64_t>(0, before_last.hand_rows() - chunk);
     int aside_buf = 0;
     int64_t aside_at = 0;
@@ -222,7 +222,7 @@ bool QfnRead::read_split(int64_t a0, int64_t b0, const SplitPlan& plan, bool& ra
         const auto tc = Clock::now();
         bool ok = true;
         for (PromptStage* st : run)
-            ok = ok && swaggifier::core::session_copy_state(*view, st->ss, rt_.g, st->l0, st->l1, a0, c_end,
+            ok = ok && hosohoso::core::session_copy_state(*view, st->ss, rt_.g, st->l0, st->l1, a0, c_end,
                                                         [&](void* d, const void* sr, uint64_t nb) {
                                                             return st->state_back.copy(d, sr, nb, ce);
                                                         }, ce,
@@ -259,7 +259,7 @@ bool QfnRead::read_split(int64_t a0, int64_t b0, const SplitPlan& plan, bool& ra
             float* h = before_last.hand_buffer(aside_buf);
             const int64_t nr = std::min(aside_rows - aside_at, T - r);
             float* dst = h == nullptr ? nullptr : h + (size_t) (chunk + aside_at) * HCN;
-            if (dst == nullptr || swaggifier::core::device_copy(dst, R_rows + (size_t) r * HCN, (size_t) nr * HCN * sizeof(float),
+            if (dst == nullptr || hosohoso::core::device_copy(dst, R_rows + (size_t) r * HCN, (size_t) nr * HCN * sizeof(float),
                                              cudaMemcpyDeviceToHost) != cudaSuccess) {
                 ce = "prompt split: reading the draft layer's rows back failed";
                 return false;
@@ -271,7 +271,7 @@ bool QfnRead::read_split(int64_t a0, int64_t b0, const SplitPlan& plan, bool& ra
         }
         if (r0 < T && p0 >= in_place_from) {
             float* h = const_cast<float*>(last.sp.hand_in());
-            if (h == nullptr || swaggifier::core::device_copy(h + (size_t) r0 * HCN, R_rows + (size_t) r0 * HCN,
+            if (h == nullptr || hosohoso::core::device_copy(h + (size_t) r0 * HCN, R_rows + (size_t) r0 * HCN,
                                            (size_t) (T - r0) * HCN * sizeof(float),
                                            cudaMemcpyDeviceToHost) != cudaSuccess) {
                 ce = "prompt split: reading the draft layer's rows back failed";
@@ -285,8 +285,8 @@ bool QfnRead::read_split(int64_t a0, int64_t b0, const SplitPlan& plan, bool& ra
         const int64_t done = p0 + T;
         last_end.store(done);
         if (progress_) progress_(done);
-        swaggifier::core::progress_at("reading the prompt (batched), done up to token", done);
-        swaggifier::core::progress_beat();
+        hosohoso::core::progress_at("reading the prompt (batched), done up to token", done);
+        hosohoso::core::progress_beat();
         return true;
     };
     bool ok = rt_.sp.run(ids + a0, n_tok, a0, e);   // (waits for every stage's chunks)
@@ -306,11 +306,11 @@ bool QfnRead::read_split(int64_t a0, int64_t b0, const SplitPlan& plan, bool& ra
     }
     // KV streaming: the stages wrote their layers' host copies, so a block resident before may be stale
     if (given && rt_.g.n_qsa_layers() > 0 && view->qsa_states[view->qsa_primary()].kv_mode == 1) {
-        const swaggifier::core::OnDevice on0(0);
+        const hosohoso::core::OnDevice on0(0);
         const int64_t I = std::max<int64_t>(rt_.g.qsa_interval, 1);
         for (PromptStage* st : run)
             for (int64_t q = st->l0 / I; q < st->l1 / I; ++q)
-                swaggifier::kernels::kv_stream_reset(view->qsa_states[q].map, nullptr);
+                hosohoso::kernels::kv_stream_reset(view->qsa_states[q].map, nullptr);
         if (cudaStreamSynchronize(nullptr) != cudaSuccess && ok) {
             ok = false;
             e = "prompt split: resetting the streamed K/V's residency";
@@ -346,7 +346,7 @@ bool QfnRead::read_split(int64_t a0, int64_t b0, const SplitPlan& plan, bool& ra
     {
         const bool issued = refill_issue.valid() && refill_issue.get();
         for (PromptStage* st : run) {
-            const swaggifier::core::OnDevice on(st->dev);
+            const hosohoso::core::OnDevice on(st->dev);
             std::string ge;
             if (!st->lent.empty() && !(ok && issued && st->tier->give_back_wait(st->lent, ge)))
                 give_back_now(*st);   // stopped early: nothing of the stage may still write the slots
@@ -357,15 +357,15 @@ bool QfnRead::read_split(int64_t a0, int64_t b0, const SplitPlan& plan, bool& ra
     if (!rt_.drive.d.usage.empty())
         for (PromptStage* st : run) st->sp.route_hist_take(rt_.split_hist, rt_.split_hist_tokens);
     if (!ok) return false;
-    const swaggifier::prefill::PrefillStats& sm1 = rt_.sp.stats();
+    const hosohoso::prefill::PrefillStats& sm1 = rt_.sp.stats();
     std::string where, cards;
     for (size_t k = 0; k < run.size(); ++k) {
         const PromptStage& st = *run[k];
-        const swaggifier::prefill::PrefillStats& st1 = st.sp.stats();
+        const hosohoso::prefill::PrefillStats& st1 = st.sp.stats();
         size_t pfree = 0, ptotal = 0;
         {
-            const swaggifier::core::OnDevice on(st.dev);
-            if (swaggifier::core::gpu_mem_info(&pfree, &ptotal) != cudaSuccess) (void) cudaGetLastError();
+            const hosohoso::core::OnDevice on(st.dev);
+            if (hosohoso::core::gpu_mem_info(&pfree, &ptotal) != cudaSuccess) (void) cudaGetLastError();
         }
         char b[256];
         std::snprintf(b, sizeof b, "%s%lld on CUDA%d, layers %lld-%lld", k ? ", " : "",
@@ -376,7 +376,7 @@ bool QfnRead::read_split(int64_t a0, int64_t b0, const SplitPlan& plan, bool& ra
                       (long long) (st1.experts_streamed - st0[k].experts_streamed), pfree >> 20);
         cards += b;
     }
-    swaggifier::log::info("swaggifier serve", "prompt split: %lld tokens in chunks of %lld (%s), %.0f ms (setup %.1f, stages "
+    hosohoso::log::info("hosohoso serve", "prompt split: %lld tokens in chunks of %lld (%s), %.0f ms (setup %.1f, stages "
                          "%.0f, state back %.0f, draft rows %.0f); %sCUDA0 %.0f ms, %lld streamed",
                       (long long) n_tok, (long long) chunk, where.c_str(),
                       std::chrono::duration<double, std::milli>(Clock::now() - t0).count(), ms_setup, ms_stages,
@@ -390,14 +390,14 @@ bool QfnRead::read_split(int64_t a0, int64_t b0, const SplitPlan& plan, bool& ra
                                          std::chrono::duration<double, std::milli>(Clock::now() - t0).count(),
                                          st.sp.stats().ms_total - st0[0].ms_total)) {
             if (rt_.split_tuner.cut() >= rt_.g.n_layers)
-                swaggifier::log::info("swaggifier serve", "prompt split: off for subsequent reads (was layer %d; CUDA0 alone is faster)",
+                hosohoso::log::info("hosohoso serve", "prompt split: off for subsequent reads (was layer %d; CUDA0 alone is faster)",
                                   from);
             else
-                swaggifier::log::info("swaggifier serve", "prompt split: the next read's stage starts at layer %d (was %d)",
+                hosohoso::log::info("hosohoso serve", "prompt split: the next read's stage starts at layer %d (was %d)",
                                   rt_.split_tuner.cut(), from);
         }
     }
     return true;
 }
 
-}  // namespace swaggifier::models::qwen4exp::serve
+}  // namespace hosohoso::models::qwen4exp::serve

@@ -1,31 +1,31 @@
 #pragma once
 
-#include "swaggifier/core/loader.hpp"
-#include "swaggifier/model/stage_tuner.hpp"
-#include "swaggifier/models/qwen4exp/shared_names.hpp"
+#include "hosohoso/core/loader.hpp"
+#include "hosohoso/model/stage_tuner.hpp"
+#include "hosohoso/models/qwen4exp/shared_names.hpp"
 #include "dense_i8.hpp"
 #include "helpers.hpp"
-#include "swaggifier/models/qwen4exp/decode/dflash2.hpp"
-#include "swaggifier/models/qwen4exp/decode/dmtp.hpp"
+#include "hosohoso/models/qwen4exp/decode/dflash2.hpp"
+#include "hosohoso/models/qwen4exp/decode/dmtp.hpp"
 
-namespace swaggifier::models::qwen4exp::generate {
+namespace hosohoso::models::qwen4exp::generate {
 
 // Startup phases keep their resources on the stack until the following phases return.
 // This view borrows those resources without changing their construction or destruction order.
 struct Context {
     // The start's one pass: the phases decide and allocate, and queue every byte they place in `reads`; the last of them
     // (prompt_split) places the plan, then runs `after` in order: what needs the bytes landed (checks, forms made from them).
-    swaggifier::core::LoadPlan* reads = nullptr;
+    hosohoso::core::LoadPlan* reads = nullptr;
     std::vector<std::function<bool(std::string&)>>* after = nullptr;
-    swaggifier::core::Loader* loader = nullptr;   ///< the pass's, prepared before anything is sized
+    hosohoso::core::Loader* loader = nullptr;   ///< the pass's, prepared before anything is sized
     Options* o = nullptr;
     std::string* ppl_base = nullptr;
     std::string* ppl_out = nullptr;
-    std::vector<swaggifier::program::GpuCard>* chosen_cards = nullptr;
-    swaggifier::core::ModelSources* srcs = nullptr;
-    swaggifier::core::ModelFile* model_file = nullptr;
-    const swaggifier::core::PackFiles* pack_files = nullptr;
-    const swaggifier::core::ExpertFiles* expert_files = nullptr;
+    std::vector<hosohoso::program::GpuCard>* chosen_cards = nullptr;
+    hosohoso::core::ModelSources* srcs = nullptr;
+    hosohoso::core::ModelFile* model_file = nullptr;
+    const hosohoso::core::PackFiles* pack_files = nullptr;
+    const hosohoso::core::ExpertFiles* expert_files = nullptr;
     bool* split_want = nullptr;
     std::vector<int64_t>* split_at = nullptr;
     std::vector<int>* split_devs = nullptr;
@@ -36,10 +36,10 @@ struct Context {
     const bool* pipe_want = nullptr;
     const int* kPairMibLater = nullptr;
     const bool* no_spec = nullptr;
-    swaggifier::kernels::RopeScaling* rope_cfg = nullptr;
+    hosohoso::kernels::RopeScaling* rope_cfg = nullptr;
     std::string* err = nullptr;
     double* main_link_gbps = nullptr;
-    swaggifier::core::ModelGeometry* g = nullptr;
+    hosohoso::core::ModelGeometry* g = nullptr;
     int64_t* K = nullptr;
     std::set<std::string>* skip = nullptr;
     std::vector<std::pair<int32_t, int32_t>>* profile = nullptr;
@@ -56,17 +56,17 @@ struct Context {
     uint64_t* expert_total_bytes = nullptr;
     uint64_t* cuda0_fixed_bytes = nullptr;
     void ** arena = nullptr;
-    swaggifier::core::WeightTable* wt = nullptr;
+    hosohoso::core::WeightTable* wt = nullptr;
     int32_t ** d_mrope = nullptr;
     std::vector<int32_t>* mrope_host = nullptr;
     std::string* cvec_summary = nullptr;
-    swaggifier::core::SessionState* ss = nullptr;
+    hosohoso::core::SessionState* ss = nullptr;
     void ** sbuf = nullptr;
     cudaStream_t* main_stream = nullptr;
     void *const* main_cs = nullptr;
-    swaggifier::core::Doorbell* db = nullptr;
-    swaggifier::kernels::PleTable* ple_table = nullptr;
-    swaggifier::vision::CudaEncoder* vis_enc = nullptr;
+    hosohoso::core::Doorbell* db = nullptr;
+    hosohoso::kernels::PleTable* ple_table = nullptr;
+    hosohoso::vision::CudaEncoder* vis_enc = nullptr;
     float ** d_parts = nullptr;
     std::vector<std::unique_ptr<GpuStage>>* stages = nullptr;
     GpuStage *const* last_st = nullptr;
@@ -77,40 +77,40 @@ struct Context {
     std::vector<int64_t>* slot_cap = nullptr;
     uint64_t* slot_kv_cuda0 = nullptr;
     bool* slot0_is_solo = nullptr;
-    swaggifier::core::MtpDrafter* mtp = nullptr;
+    hosohoso::core::MtpDrafter* mtp = nullptr;
     const bool* mtp_on = nullptr;
-    swaggifier::core::Dflash2Drafter* dflash2 = nullptr;
+    hosohoso::core::Dflash2Drafter* dflash2 = nullptr;
     const bool* df_on = nullptr;
     uint64_t window_arena_planned = 0;   ///< the verify window's arena the auto cache was sized for (0: not sized)
-    swaggifier::core::DmtpDrafter* dmtp = nullptr;
+    hosohoso::core::DmtpDrafter* dmtp = nullptr;
     const bool* dm_on = nullptr;
-    const swaggifier::core::QsaState *const* mtp_kv = nullptr;
+    const hosohoso::core::QsaState *const* mtp_kv = nullptr;
     const int64_t* n_vocab = nullptr;
-    std::optional<swaggifier::program::grammar::PackVocab>* grammar_vocab = nullptr;
-    swaggifier::core::NativeHead* native_head = nullptr;
-    swaggifier::core::NativeHead* mtp_head = nullptr;
+    std::optional<hosohoso::program::grammar::PackVocab>* grammar_vocab = nullptr;
+    hosohoso::core::NativeHead* native_head = nullptr;
+    hosohoso::core::NativeHead* mtp_head = nullptr;
     float ** d_logits = nullptr;
-    swaggifier::core::FileExpertSource* src = nullptr;
-    swaggifier::core::ArenaExpertSource* arena_src = nullptr;
-    swaggifier::core::ExpertSource ** srcp = nullptr;
-    std::optional<swaggifier::kernels::cpu::ExpertPool>* pool_store = nullptr;
+    hosohoso::core::FileExpertSource* src = nullptr;
+    hosohoso::core::ArenaExpertSource* arena_src = nullptr;
+    hosohoso::core::ExpertSource ** srcp = nullptr;
+    std::optional<hosohoso::kernels::cpu::ExpertPool>* pool_store = nullptr;
     uint64_t* auto_resident_bytes = nullptr;
-    const swaggifier::core::FileCache* file_cache = nullptr;
+    const hosohoso::core::FileCache* file_cache = nullptr;
     std::function<uint64_t()> peer_prompt_bytes;
-    swaggifier::core::ExpertCache* xcache = nullptr;
+    hosohoso::core::ExpertCache* xcache = nullptr;
     const int64_t* kv_tail_slots = nullptr;
     uint64_t* cache_fill_bytes = nullptr;
     std::function<int64_t(int)> peer_split_bytes;
     std::function<uint64_t()> peer_expert_room;
-    swaggifier::core::PeerExperts* peer = nullptr;
-    std::vector<std::unique_ptr<swaggifier::core::PeerExperts>>* xpeers = nullptr;
+    hosohoso::core::PeerExperts* peer = nullptr;
+    std::vector<std::unique_ptr<hosohoso::core::PeerExperts>>* xpeers = nullptr;
     TierPeers* peers = nullptr;   ///< gpu-mode peer: the tiers above, behind the shared PeerHooks driver
     Drive* drive = nullptr;
     std::FILE ** routing = nullptr;
-    swaggifier::core::SessionGraphs* gr = nullptr;
+    hosohoso::core::SessionGraphs* gr = nullptr;
     float ** d_emb = nullptr;
     int ** d_next = nullptr;
-    const swaggifier::kernels::SamplerParams* sp = nullptr;
+    const hosohoso::kernels::SamplerParams* sp = nullptr;
     std::vector<int64_t>* produced = nullptr;
     double* total_ms = nullptr;
     double* prefill_ms = nullptr;
@@ -118,11 +118,11 @@ struct Context {
     double* ttft_ms = nullptr;
     const int64_t* n_prompt = nullptr;
     int64_t* tok = nullptr;
-    swaggifier::core::TokenGraph* tgraph = nullptr;
+    hosohoso::core::TokenGraph* tgraph = nullptr;
     std::vector<int32_t>* host_res = nullptr;
     std::function<cudaError_t(int32_t *)> res_put;
     int32_t ** d_res = nullptr;
-    swaggifier::core::TokenHits* thits = nullptr;
+    hosohoso::core::TokenHits* thits = nullptr;
     const bool* graph_hits = nullptr;
     double* ms_ple = nullptr;
     double* ms_embed = nullptr;
@@ -140,7 +140,7 @@ struct Context {
     const bool* adapt_fast_on = nullptr;
     int64_t* lend_from = nullptr;
     std::vector<std::pair<int32_t, int32_t>>* stage_held = nullptr;
-    swaggifier::kernels::cpu::ExpertPool* pool = nullptr;
+    hosohoso::kernels::cpu::ExpertPool* pool = nullptr;
     std::vector<std::pair<int32_t, int32_t>>* peer_only = nullptr;
     uint64_t* peer_only_bytes = nullptr;
     std::vector<std::unique_ptr<PromptStage>>* pstages = nullptr;
@@ -152,7 +152,7 @@ struct Context {
     std::function<engine_local::SplitPart(int64_t, int64_t, int64_t)> split_part;
     std::function<std::string (int, const std::vector<int> &)> split_layers_text;
     const std::vector<int>* split_cuts = nullptr;
-    swaggifier::model::StageTuner* split_tuner = nullptr;
+    hosohoso::model::StageTuner* split_tuner = nullptr;
     int* split_stages = nullptr;
     int64_t* spec_pos = nullptr;
 };

@@ -1,6 +1,6 @@
-"""`swaggifier serve` hands the Python server its arguments, with MODEL.swaggifier and the --config/--model paths made absolute.
+"""`hosohoso serve` hands the Python server its arguments, with MODEL.hosohoso and the --config/--model paths made absolute.
 
-    SWAGGIFIER_BIN=bin/swaggifier python3 -m unittest tools.test_serve_launcher
+    HOSOHOSO_BIN=bin/hosohoso python3 -m unittest tools.test_serve_launcher
 """
 import os
 import subprocess
@@ -9,16 +9,16 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ENGINE = Path(os.environ.get("SWAGGIFIER_BIN", ROOT / "bin" / "swaggifier")).resolve()
+ENGINE = Path(os.environ.get("HOSOHOSO_BIN", ROOT / "bin" / "hosohoso")).resolve()
 
 
-@unittest.skipUnless(ENGINE.is_file(), "build bin/swaggifier first")
+@unittest.skipUnless(ENGINE.is_file(), "build bin/hosohoso first")
 class ServeLauncher(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         d = Path(self.tmp.name).resolve()
         self.dir = d
-        (d / "m.swaggifier").write_text("")
+        (d / "m.hosohoso").write_text("")
         (d / "c.json").write_text("{}")
         self.out = d / "argv.txt"
         stub = d / "python"                            # records its arguments, one per line
@@ -50,11 +50,11 @@ class ServeLauncher(unittest.TestCase):
         self.assertEqual(self.served("--config", "link.json"), ["--config", str(self.dir / "link.json")])
 
     def test_joined_paths_are_made_absolute(self):
-        self.assertEqual(self.served("--config=c.json", "--model=m.swaggifier", "--parallel", "4"),
-                         ["--config", str(self.dir / "c.json"), "--model", str(self.dir / "m.swaggifier"), "--parallel", "4"])
+        self.assertEqual(self.served("--config=c.json", "--model=m.hosohoso", "--parallel", "4"),
+                         ["--config", str(self.dir / "c.json"), "--model", str(self.dir / "m.hosohoso"), "--parallel", "4"])
 
     def test_first_bare_argument_is_the_model(self):
-        self.assertEqual(self.served("m.swaggifier", "--parallel", "4"), ["--model", str(self.dir / "m.swaggifier"), "--parallel", "4"])
+        self.assertEqual(self.served("m.hosohoso", "--parallel", "4"), ["--model", str(self.dir / "m.hosohoso"), "--parallel", "4"])
 
     def test_later_bare_word_is_not_a_model(self):
         self.assertEqual(self.served("--max-context", "4096", "--parallel", "4", "--config", "c.json"),

@@ -1,13 +1,13 @@
 // src/program/load_summary.cpp - see load_summary.hpp.
-#include "swaggifier/program/load_summary.hpp"
+#include "hosohoso/program/load_summary.hpp"
 
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
 #include <cstdio>
 #include <cstdlib>
 #include <sstream>
 
-namespace swaggifier::program {
+namespace hosohoso::program {
 
 namespace {
 const char* const kClear = "\r\x1b[2K";
@@ -45,13 +45,13 @@ std::string LoadSummary::redraw(double now) {
 }
 
 std::string LoadSummary::feed(const std::string& raw, double now) {
-    static const std::string tag = "swaggifier load: ";
-    swaggifier::log::Parsed p;
-    if (swaggifier::log::parse(raw, p) && p.level != swaggifier::log::Level::info) {   // shown at once; a warning keeps its marker
+    static const std::string tag = "hosohoso load: ";
+    hosohoso::log::Parsed p;
+    if (hosohoso::log::parse(raw, p) && p.level != hosohoso::log::Level::info) {   // shown at once; a warning keeps its marker
         const std::string pre = drawn_ ? kClear : "";
         drawn_ = false;
         last_out_ = now;
-        return pre + line(std::string(p.level == swaggifier::log::Level::warning ? "engine: warning: " : "engine: ") + p.text);
+        return pre + line(std::string(p.level == hosohoso::log::Level::warning ? "engine: warning: " : "engine: ") + p.text);
     }
     if (raw.rfind(tag, 0) != 0) return "";
     std::istringstream is(raw.substr(tag.size()));
@@ -109,4 +109,4 @@ std::string LoadSummary::finish(double now, bool ready) {
     return out;
 }
 
-}  // namespace swaggifier::program
+}  // namespace hosohoso::program

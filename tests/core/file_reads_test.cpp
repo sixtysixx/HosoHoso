@@ -1,8 +1,8 @@
 // tests/core/file_reads_test.cpp - FileReads lands every blob byte for byte, whatever its alignment (no GPU).
-#include "swaggifier/core/file_reads.hpp"
+#include "hosohoso/core/file_reads.hpp"
 
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/memory.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/memory.hpp"
 
 #include <cstdio>
 #include <cstring>
@@ -10,8 +10,8 @@
 #include <string>
 #include <vector>
 
-#ifndef SWAGGIFIER_TEST_TMPDIR
-#define SWAGGIFIER_TEST_TMPDIR "."
+#ifndef HOSOHOSO_TEST_TMPDIR
+#define HOSOHOSO_TEST_TMPDIR "."
 #endif
 
 static int g_fail = 0;
@@ -23,10 +23,10 @@ static int g_fail = 0;
         }                                                              \
     } while (0)
 
-using swaggifier::core::FileReads;
+using hosohoso::core::FileReads;
 
 int main() {
-    const std::string path = std::string(SWAGGIFIER_TEST_TMPDIR) + "/file_reads_test.bin";
+    const std::string path = std::string(HOSOHOSO_TEST_TMPDIR) + "/file_reads_test.bin";
     constexpr size_t kBytes = (9u << 20) + 12345;   // not a multiple of the alignment: the last blob ends mid-page
     std::vector<uint8_t> data(kBytes);
     std::mt19937 rng(7);
@@ -36,7 +36,7 @@ int main() {
         CHECK(f && std::fwrite(data.data(), 1, data.size(), f) == data.size());
         if (f) std::fclose(f);
     }
-    const int fd = swaggifier::platform::open_fd_utf8(path);
+    const int fd = hosohoso::platform::open_fd_utf8(path);
     CHECK(fd >= 0);
     FileReads reads;
     std::string err;
@@ -68,7 +68,7 @@ int main() {
     CHECK(reads.wait(err));   // nothing out: returns at once
 
     // the direct path: 4096-aligned offsets, lengths and destinations land in place, no staging copy
-    const std::string apath = std::string(SWAGGIFIER_TEST_TMPDIR) + "/file_reads_test_aligned.bin";
+    const std::string apath = std::string(HOSOHOSO_TEST_TMPDIR) + "/file_reads_test_aligned.bin";
     constexpr size_t kABytes = 6u << 20;   // a whole number of pages: every blob can go direct
     std::vector<uint8_t> adata(kABytes);
     for (uint8_t& b : adata) b = (uint8_t) rng();
@@ -77,7 +77,7 @@ int main() {
         CHECK(f && std::fwrite(adata.data(), 1, adata.size(), f) == adata.size());
         if (f) std::fclose(f);
     }
-    const int afd = swaggifier::platform::open_fd_utf8(apath);
+    const int afd = hosohoso::platform::open_fd_utf8(apath);
     CHECK(afd >= 0);
     FileReads areads;
     CHECK(areads.open(apath, afd, err));
@@ -85,32 +85,32 @@ int main() {
     const uint64_t alens[] = {4096, (1u << 20) + 4096, 2u << 20, 2u << 20};   // multiples of 4096; the last ends at EOF
     std::vector<uint8_t*> adst;
     for (size_t i = 0; i < sizeof(alens) / sizeof(alens[0]); ++i)
-        adst.push_back((uint8_t*) swaggifier::platform::alloc_aligned(alens[i], 4096));
+        adst.push_back((uint8_t*) hosohoso::platform::alloc_aligned(alens[i], 4096));
     std::vector<FileReads::Blob> ablobs;
     for (size_t i = 0; i < adst.size(); ++i) ablobs.push_back({aoffs[i], alens[i], adst[i]});
     areads.start(ablobs);
     CHECK(areads.wait(err));
     for (size_t i = 0; i < adst.size(); ++i) {
         CHECK(std::memcmp(adst[i], adata.data() + aoffs[i], alens[i]) == 0);
-        swaggifier::platform::free_aligned(adst[i]);
+        hosohoso::platform::free_aligned(adst[i]);
     }
     // a direct candidate past the end of the file fails the batch, and the next batch works again
-    uint8_t* past_al = (uint8_t*) swaggifier::platform::alloc_aligned(8192, 4096);
+    uint8_t* past_al = (uint8_t*) hosohoso::platform::alloc_aligned(8192, 4096);
     areads.start({{kABytes - 4096, 8192, past_al}});
     CHECK(!areads.wait(err));
-    swaggifier::platform::free_aligned(past_al);
-    uint8_t* again_al = (uint8_t*) swaggifier::platform::alloc_aligned(4096, 4096);
+    hosohoso::platform::free_aligned(past_al);
+    uint8_t* again_al = (uint8_t*) hosohoso::platform::alloc_aligned(4096, 4096);
     areads.start({{0, 4096, again_al}});
     CHECK(areads.wait(err));
     CHECK(std::memcmp(again_al, adata.data(), 4096) == 0);
-    swaggifier::platform::free_aligned(again_al);
+    hosohoso::platform::free_aligned(again_al);
     // an empty batch completes at once
     areads.start({});
     CHECK(areads.wait(err));
 
-    swaggifier::platform::close_fd(afd);
+    hosohoso::platform::close_fd(afd);
     std::remove(apath.c_str());
-    swaggifier::platform::close_fd(fd);
+    hosohoso::platform::close_fd(fd);
     std::remove(path.c_str());
     if (g_fail) return 1;
     std::printf("file_reads_test: ok\n");

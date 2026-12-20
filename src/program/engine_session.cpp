@@ -1,12 +1,12 @@
 // src/program/engine_session.cpp - see engine_session.hpp.
-#include "swaggifier/log.hpp"
-#include "swaggifier/program/engine_session.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/program/engine_session.hpp"
 
 #include <filesystem>
 
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/system.hpp"
-#include "swaggifier/program/load_summary.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/system.hpp"
+#include "hosohoso/program/load_summary.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -21,7 +21,7 @@
 #include <fstream>
 #include <sstream>
 
-namespace swaggifier::program {
+namespace hosohoso::program {
 
 namespace {
 using Clock = std::chrono::steady_clock;
@@ -31,7 +31,7 @@ double secs(Clock::time_point a, Clock::time_point b) { return std::chrono::dura
 class LogFollower {
 public:
     LogFollower(const std::string& path, const std::string& label)
-        : path_(path), t0_(Clock::now()), sum_(label, swaggifier::platform::stderr_is_terminal(), 0.0),
+        : path_(path), t0_(Clock::now()), sum_(label, hosohoso::platform::stderr_is_terminal(), 0.0),
           thread_([this] { run(); }) {}
     ~LogFollower() { stop(false); }
     void stop(bool ready) {
@@ -51,7 +51,7 @@ private:
     double now() const { return secs(t0_, Clock::now()); }
     static void emit(const std::string& s) {
         if (s.empty()) return;
-        swaggifier::log::raw_text(s);
+        hosohoso::log::raw_text(s);
     }
     void poll() {
         std::ifstream f(path_, std::ios::binary);
@@ -84,7 +84,7 @@ private:
 
     std::string path_, partial_;
     Clock::time_point t0_;
-    swaggifier::program::LoadSummary sum_;
+    hosohoso::program::LoadSummary sum_;
     std::streamoff offset_ = 0;
     std::mutex mu_;
     std::condition_variable cv_;
@@ -97,8 +97,8 @@ bool Engine::start(const std::string& engine_bin, const std::vector<std::string>
                    std::string& err) {
     std::vector<std::string> argv = {engine_bin, "--serve"};
     argv.insert(argv.end(), args.begin(), args.end());
-    if (!swaggifier::platform::spawn_piped(argv, log_path, child_, err)) return false;
-    swaggifier::platform::set_stop_child(child_.child);
+    if (!hosohoso::platform::spawn_piped(argv, log_path, child_, err)) return false;
+    hosohoso::platform::set_stop_child(child_.child);
     log_path_ = log_path;
     std::string line;
     LogFollower follower(log_path, label);
@@ -240,18 +240,18 @@ void Engine::stop() {
     if (child_.child.id <= 0 && child_.child.handle == nullptr) return;
     const std::string q = "QUIT\n";
     if (child_.in_fd >= 0) {
-        (void) swaggifier::platform::pipe_write_all(child_.in_fd, q.data(), q.size());
-        swaggifier::platform::close_fd(child_.in_fd);
+        (void) hosohoso::platform::pipe_write_all(child_.in_fd, q.data(), q.size());
+        hosohoso::platform::close_fd(child_.in_fd);
         child_.in_fd = -1;
     }
     for (int i = 0; i < 600; ++i) {
-        if (swaggifier::platform::child_wait(child_.child, 100) >= 0) { finish_reap(); return; }
+        if (hosohoso::platform::child_wait(child_.child, 100) >= 0) { finish_reap(); return; }
     }
-    swaggifier::platform::child_terminate(child_.child);
+    hosohoso::platform::child_terminate(child_.child);
     reap();
 }
 
-bool Engine::write_all(const std::string& s) { return swaggifier::platform::pipe_write_all(child_.in_fd, s.data(), s.size()); }
+bool Engine::write_all(const std::string& s) { return hosohoso::platform::pipe_write_all(child_.in_fd, s.data(), s.size()); }
 
 bool Engine::read_line(std::string& line) {
     for (;;) {
@@ -263,7 +263,7 @@ bool Engine::read_line(std::string& line) {
             return true;
         }
         char tmp[65536];
-        const int64_t n = swaggifier::platform::pipe_read(child_.out_fd, tmp, sizeof tmp);
+        const int64_t n = hosohoso::platform::pipe_read(child_.out_fd, tmp, sizeof tmp);
         if (n <= 0) return false;
         buf_.append(tmp, (size_t) n);
     }
@@ -274,17 +274,17 @@ int engine_plan(const std::string& engine_bin, const std::vector<std::string>& a
     std::vector<std::string> argv = {engine_bin};
     argv.insert(argv.end(), args.begin(), args.end());
     argv.push_back("--gpu-plan");
-    swaggifier::platform::PipedChild child;
+    hosohoso::platform::PipedChild child;
     std::string err;
-    if (!swaggifier::platform::spawn_piped(argv, log_path, child, err)) return -1;
-    swaggifier::platform::close_fd(child.in_fd);
+    if (!hosohoso::platform::spawn_piped(argv, log_path, child, err)) return -1;
+    hosohoso::platform::close_fd(child.in_fd);
     char buf[4096];
     answer.clear();
-    for (int64_t n; (n = swaggifier::platform::pipe_read(child.out_fd, buf, sizeof buf)) > 0;) answer.append(buf, (size_t) n);
-    swaggifier::platform::close_fd(child.out_fd);
-    const int code = swaggifier::platform::child_wait(child.child, 20000);
-    if (code < 0) swaggifier::platform::child_terminate(child.child);
-    swaggifier::platform::child_close(child.child);
+    for (int64_t n; (n = hosohoso::platform::pipe_read(child.out_fd, buf, sizeof buf)) > 0;) answer.append(buf, (size_t) n);
+    hosohoso::platform::close_fd(child.out_fd);
+    const int code = hosohoso::platform::child_wait(child.child, 20000);
+    if (code < 0) hosohoso::platform::child_terminate(child.child);
+    hosohoso::platform::child_close(child.child);
     return code;
 }
 
@@ -314,8 +314,8 @@ std::string fixture_vocab_refusal(int64_t max_id, int64_t n_vocab, const std::st
 std::string default_engine(const std::string& self, const std::string& built) {
     if (!self.empty()) {
         const std::filesystem::path p(self);
-        const std::string beside = (p.parent_path() / ("swaggifier" + p.extension().string())).string();
-        if (swaggifier::platform::path_executable(beside)) return beside;
+        const std::string beside = (p.parent_path() / ("hosohoso" + p.extension().string())).string();
+        if (hosohoso::platform::path_executable(beside)) return beside;
     }
     return built;
 }
@@ -340,16 +340,16 @@ std::string community_refusal(const std::vector<std::string>& extra, const std::
 
 void Engine::reap() {
     // wait for it, up to the time a normal exit needs, then let go whether or not it ended
-    (void) swaggifier::platform::child_wait(child_.child, 10000);
+    (void) hosohoso::platform::child_wait(child_.child, 10000);
     finish_reap();
 }
 
 void Engine::finish_reap() {
-    if (child_.in_fd >= 0) swaggifier::platform::close_fd(child_.in_fd);
-    if (child_.out_fd >= 0) swaggifier::platform::close_fd(child_.out_fd);
+    if (child_.in_fd >= 0) hosohoso::platform::close_fd(child_.in_fd);
+    if (child_.out_fd >= 0) hosohoso::platform::close_fd(child_.out_fd);
     child_.in_fd = child_.out_fd = -1;
-    swaggifier::platform::clear_stop_child();
-    swaggifier::platform::child_close(child_.child);
+    hosohoso::platform::clear_stop_child();
+    hosohoso::platform::child_close(child_.child);
 }
 
 std::vector<std::string> split(const std::string& s, char sep) {
@@ -426,8 +426,8 @@ std::string engine_failure(const std::string& log_path) {
     while (std::getline(f, line)) {
         if (line.empty()) continue;
         lines.push_back(line);
-        swaggifier::log::Parsed p;
-        if (swaggifier::log::parse(line, p) && p.level == swaggifier::log::Level::error) errors.push_back(line);
+        hosohoso::log::Parsed p;
+        if (hosohoso::log::parse(line, p) && p.level == hosohoso::log::Level::error) errors.push_back(line);
     }
     if (errors.empty() && lines.size() > 8) lines.erase(lines.begin(), lines.end() - 8);
     std::string r;
@@ -456,4 +456,4 @@ bool read_id_lines(const std::string& path, std::vector<std::vector<int64_t>>& l
     return true;
 }
 
-}  // namespace swaggifier::program
+}  // namespace hosohoso::program

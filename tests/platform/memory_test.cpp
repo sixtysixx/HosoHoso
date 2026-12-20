@@ -1,9 +1,9 @@
 // tests/platform/memory_test.cpp - lock_resident on 256 MiB (or what the locked-memory limit allows), the RAM floor, the
 // file cache decisions and the read-ahead hint on a mapped file view (CPU only, no GPU, no model; one temp file).
-#include "swaggifier/platform/memory.hpp"
-#include "swaggifier/platform/working_set.hpp"
+#include "hosohoso/platform/memory.hpp"
+#include "hosohoso/platform/working_set.hpp"
 
-#include "swaggifier/platform/file.hpp"
+#include "hosohoso/platform/file.hpp"
 
 #include <chrono>
 #include <cstdio>
@@ -16,7 +16,7 @@
 #include <vector>
 
 #if defined(_WIN32)
-#include "swaggifier/platform/win.hpp"
+#include "hosohoso/platform/win.hpp"
 #include <psapi.h>   // QueryWorkingSetEx
 #else
 #include <fcntl.h>
@@ -32,7 +32,7 @@ uint64_t gib(double g) { return (uint64_t) (g * 1073741824.0); }
 
 // The file tier's unbuffered choice (true = the file cache keeps its reads, so they stay buffered)
 int file_cache_keeps_cases() {
-    using swaggifier::platform::file_cache_keeps;
+    using hosohoso::platform::file_cache_keeps;
     struct Case { const char* what; double avail, arena, read; bool keeps; };
     const double experts = 71.7;   // routed experts of a large model
     const Case cases[] = {
@@ -63,7 +63,7 @@ int file_cache_keeps_cases() {
 }
 // The reserve and the serve guard's decision, on injected MemAvailable readings
 int ram_reserve_cases() {
-    using namespace swaggifier::platform;
+    using namespace hosohoso::platform;
     int fail = 0;
     auto check = [&](const char* what, double got, double want) {
         const bool ok = got > want - 0.01 && got < want + 0.01;
@@ -94,7 +94,7 @@ int ram_reserve_cases() {
 // is not what the seam promises, so what is checked is that every range shape returns without faulting and that the
 // mapping's bytes stay exactly as written.
 int read_ahead_cases() {
-    using namespace swaggifier::platform;
+    using namespace hosohoso::platform;
     int fail = 0;
     const bool on = read_ahead_enabled();
     std::printf("read-ahead %-58s -> %s%s\n", "read_ahead_enabled (both platforms)", on ? "on" : "off",
@@ -104,7 +104,7 @@ int read_ahead_cases() {
     const uint64_t bytes = 256ull << 10;   // spans more than one 128 KiB hint window
     std::vector<uint8_t> pattern(bytes);
     for (uint64_t i = 0; i < bytes; ++i) pattern[i] = (uint8_t) (i * 13u + (i >> 8) * 7u);
-    const std::string path = (std::filesystem::temp_directory_path() / "swaggifier_memory_test_view.bin").string();
+    const std::string path = (std::filesystem::temp_directory_path() / "hosohoso_memory_test_view.bin").string();
     {
         std::ofstream f(path, std::ios::binary);
         f.write((const char*) pattern.data(), (std::streamsize) bytes);
@@ -116,7 +116,7 @@ int read_ahead_cases() {
     // mapped the way the engine maps its file views: whole file, read-only
     const uint8_t* base = nullptr;
 #if defined(_WIN32)
-    const std::wstring wpath = swaggifier::platform::to_wide(path);
+    const std::wstring wpath = hosohoso::platform::to_wide(path);
     if (!wpath.empty()) {
         HANDLE h = CreateFileW(wpath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -177,12 +177,12 @@ int read_ahead_cases() {
 // drop_mapped_view on a real mapped view: ranges of every shape return, bad ranges are refused, and the bytes read
 // back as written after the pages were given up (they are re-read from the file when touched again).
 int drop_view_cases() {
-    using namespace swaggifier::platform;
+    using namespace hosohoso::platform;
     int fail = 0;
     const uint64_t bytes = 1ull << 20;
     std::vector<uint8_t> pattern(bytes);
     for (uint64_t i = 0; i < bytes; ++i) pattern[i] = (uint8_t) (i * 31u + (i >> 9) * 5u);
-    const std::string path = (std::filesystem::temp_directory_path() / "swaggifier_memory_test_drop.bin").string();
+    const std::string path = (std::filesystem::temp_directory_path() / "hosohoso_memory_test_drop.bin").string();
     {
         std::ofstream f(path, std::ios::binary);
         f.write((const char*) pattern.data(), (std::streamsize) bytes);
@@ -190,7 +190,7 @@ int drop_view_cases() {
     }
     const uint8_t* base = nullptr;
 #if defined(_WIN32)
-    const std::wstring wpath = swaggifier::platform::to_wide(path);
+    const std::wstring wpath = hosohoso::platform::to_wide(path);
     HANDLE h = CreateFileW(wpath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                            nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h != INVALID_HANDLE_VALUE) {
@@ -251,12 +251,12 @@ int drop_view_cases() {
 // pages back (Windows; Linux leaves them to MemAvailable) and they read back as written; once the view is withdrawn
 // the guard leaves it alone. The floor is left at 0 afterwards, so the guard thread never reads low again.
 int guard_reclaim_cases() {
-    using namespace swaggifier::platform;
+    using namespace hosohoso::platform;
     int fail = 0;
     const uint64_t bytes = 64ull << 20;
     std::vector<uint8_t> pattern(bytes);
     for (uint64_t i = 0; i < bytes; ++i) pattern[i] = (uint8_t) (i * 29u + (i >> 10) * 3u);
-    const std::string path = (std::filesystem::temp_directory_path() / "swaggifier_memory_test_guard.bin").string();
+    const std::string path = (std::filesystem::temp_directory_path() / "hosohoso_memory_test_guard.bin").string();
     {
         std::ofstream f(path, std::ios::binary);
         f.write((const char*) pattern.data(), (std::streamsize) bytes);
@@ -264,7 +264,7 @@ int guard_reclaim_cases() {
     }
     const uint8_t* base = nullptr;
 #if defined(_WIN32)
-    const std::wstring wpath = swaggifier::platform::to_wide(path);
+    const std::wstring wpath = hosohoso::platform::to_wide(path);
     HANDLE h = CreateFileW(wpath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                            nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h != INVALID_HANDLE_VALUE) {
@@ -357,7 +357,7 @@ int guard_reclaim_cases() {
 }
 // When the guard gives the mapped view back, on injected readings
 int reclaim_due_cases() {
-    using namespace swaggifier::platform;
+    using namespace hosohoso::platform;
     int fail = 0;
     const uint64_t floor = gib(6.0), lead = gib(1.0), after = gib(7.0), step = 256ull << 20;
     auto check = [&](const char* what, bool got, bool want) {
@@ -376,7 +376,7 @@ int reclaim_due_cases() {
 }
 // The watchdog's line: the budget flag is named only when the resident copy is big enough for it to shrink.
 int exhausted_message_cases() {
-    using swaggifier::platform::ram_exhausted_message;
+    using hosohoso::platform::ram_exhausted_message;
     int fail = 0;
     const uint64_t margin = gib(4.0);
     struct Case { const char* what; bool resident; double copy_gib; bool names_budget; bool names_mmap; };
@@ -398,7 +398,7 @@ int exhausted_message_cases() {
 }
 // Without a stall reading: samples every 100 ms through BelowFloorClock into ram_level
 int ram_level_sustained_cases() {
-    using namespace swaggifier::platform;
+    using namespace hosohoso::platform;
     int fail = 0;
     const uint64_t floor = gib(3.09), hard = kRamHardFloor;
     const MemoryStalls none{false, 0.0, 0.0}, calm{true, 2.0, 0.0}, busy{true, kStallSomePct, 0.0};
@@ -452,7 +452,7 @@ int ram_level_sustained_cases() {
 }
 // The serve guard's level: below the floor a request runs on unless RAM is under the hard floor or the OS stalls on it
 int ram_level_cases() {
-    using namespace swaggifier::platform;
+    using namespace hosohoso::platform;
     int fail = 0;
     const uint64_t floor = gib(3.09), hard = kRamHardFloor;
     const MemoryStalls calm{true, 2.0, 0.0}, busy{true, kStallSomePct, 0.0}, stalled{true, 5.0, kStallFullPct},
@@ -489,7 +489,7 @@ int ram_level_cases() {
 // How long a request arriving below the floor waits
 // The guard paused (a sleeping engine) judges no reading; unpausing judges a fresh one before it returns.
 int guard_pause_cases() {
-    using namespace swaggifier::platform;
+    using namespace hosohoso::platform;
     if (available_memory() == 0) {
         std::printf("guard pause: SKIPPED, no available-RAM reading here\n");
         return 0;
@@ -518,7 +518,7 @@ int guard_pause_cases() {
     return fail;
 }
 int admit_wait_cases() {
-    using namespace swaggifier::platform;
+    using namespace hosohoso::platform;
     int fail = 0;
     auto check = [&](const char* what, bool got, bool want) {
         std::printf("admit wait %-60s %s%s\n", what, got ? "waits" : "starts", got == want ? "" : "   <-- WRONG");
@@ -546,7 +546,7 @@ int admit_wait_cases() {
 }
 // The pressure file's avg10 figures
 int stall_parse_cases() {
-    using namespace swaggifier::platform;
+    using namespace hosohoso::platform;
     int fail = 0;
     const MemoryStalls a = parse_memory_stalls("some avg10=12.34 avg60=1.00 avg300=0.10 total=123\n"
                                                "full avg10=5.60 avg60=0.50 avg300=0.05 total=45\n");
@@ -563,7 +563,7 @@ int stall_parse_cases() {
 }
 // The stop's error: the floor it fell under, and the budget flag only when the engine's own growth took the RAM
 int stop_message_cases() {
-    using namespace swaggifier::platform;
+    using namespace hosohoso::platform;
     int fail = 0;
     const uint64_t floor = 3161ull << 20, hard = kRamHardFloor;
     const MemoryStalls calm{true, 1.0, 0.0}, stalled{true, 75.0, 45.0}, none{};
@@ -648,7 +648,7 @@ int memlock_limit_cases() {
             const uint64_t bytes = 64 * MiB;
             void* p = std::malloc(bytes);
             std::memset(p, 1, bytes);
-            const swaggifier::platform::LockResult r = swaggifier::platform::lock_resident(p, bytes);
+            const hosohoso::platform::LockResult r = hosohoso::platform::lock_resident(p, bytes);
             std::printf("memlock %-28s -> ok=%d locked=%llu MiB (%s)\n", c.name, (int) r.ok,
                         (unsigned long long) (r.locked_bytes >> 20), r.note.c_str());
             std::fflush(stdout);
@@ -670,7 +670,7 @@ int memlock_limit_cases() {
 // depends on kernel policy and is not what the seam promises, so this asserts every shape returns without faulting
 // and leaves bytes intact.
 int hugepages_hint_cases() {
-    using namespace swaggifier::platform;
+    using namespace hosohoso::platform;
     int fail = 0;
     constexpr uint64_t kHuge = 2ull << 20;
     constexpr uint64_t kBytes = 2 * kHuge;
@@ -711,7 +711,7 @@ int hugepages_hint_cases() {
 // The transparent-hugepage defrag decision the huge-page requests are gated on: the mode named by a sysfs line,
 // and which of those modes put a huge-page fault on synchronous reclaim and compaction.
 int thp_defrag_cases() {
-    using namespace swaggifier::platform;
+    using namespace hosohoso::platform;
     int fail = 0;
     struct Case {
         const char* line;
@@ -754,7 +754,7 @@ int thp_defrag_cases() {
 
 // Ready-hugepage buddyinfo parsing, CMA/cgroup/margin budgeting, and multi-allocation tracker for stalling defrag.
 int thp_budget_cases() {
-    using namespace swaggifier::platform;
+    using namespace hosohoso::platform;
     constexpr uint64_t MiB = 1ull << 20;
     constexpr uint64_t GiB = 1ull << 30;
     int fail = 0;
@@ -898,7 +898,7 @@ int thp_budget_cases() {
 // Collapsing a region filled on base pages into huge pages: the bytes survive, ranges without a whole 2 MiB part are
 // left alone, and where the kernel collapses (MADV_COLLAPSE) the range's pages are huge afterwards.
 int collapse_cases() {
-    using namespace swaggifier::platform;
+    using namespace hosohoso::platform;
     constexpr uint64_t kHuge = 2ull << 20, kBytes = 8ull << 20;
     int fail = 0;
     const bool null_ok = collapse_hugepages(nullptr, kBytes) == Collapse::Unavailable;
@@ -944,7 +944,7 @@ int collapse_cases() {
 
 // The working-set minimum as regions are locked and released in any order: it follows the bytes held now.
 int working_set_ledger_cases() {
-    using swaggifier::platform::WorkingSetLedger;
+    using hosohoso::platform::WorkingSetLedger;
     constexpr uint64_t MiB = uint64_t(1) << 20, GiB = uint64_t(1) << 30, slack = WorkingSetLedger::kSlack;
     int fail = 0;
     auto check = [&](bool ok, const char* what) {
@@ -1021,7 +1021,7 @@ int main() {
     void* p = std::malloc(bytes);
     if (p == nullptr) return 2;
     std::memset(p, 1, bytes);
-    const swaggifier::platform::LockResult r = swaggifier::platform::lock_resident(p, bytes);
+    const hosohoso::platform::LockResult r = hosohoso::platform::lock_resident(p, bytes);
     std::printf("lock_resident: ok=%d locked=%llu KiB of %llu KiB (%s)\n", (int) r.ok,
                 (unsigned long long) (r.locked_bytes >> 10), (unsigned long long) (bytes >> 10), r.note.c_str());
     int fail = !(r.ok && r.locked_bytes == bytes) || fail_keeps;
@@ -1037,7 +1037,7 @@ int main() {
                 (unsigned long long) (ws_max >> 10), (int) hard_min, hard_min ? "" : "   <-- WRONG");
     fail |= r.ok && !hard_min;
 #endif
-    swaggifier::platform::unlock_resident(p, bytes);
+    hosohoso::platform::unlock_resident(p, bytes);
 #if defined(_WIN32)
     // Released, the process's own minimum is back: the locked bytes took their room with them.
     SIZE_T back_min = 0, back_max = 0;
@@ -1050,20 +1050,20 @@ int main() {
 #endif
     // With a progress callback the lock runs in chunks: the counts only rise and the last one is the whole region.
     std::vector<uint64_t> seen;
-    const swaggifier::platform::LockResult rp =
-        swaggifier::platform::lock_resident(p, bytes, [&](uint64_t done) { seen.push_back(done); });
+    const hosohoso::platform::LockResult rp =
+        hosohoso::platform::lock_resident(p, bytes, [&](uint64_t done) { seen.push_back(done); });
     bool rising = !seen.empty() && seen.back() == bytes;
     for (size_t i = 1; i < seen.size(); ++i) rising = rising && seen[i] > seen[i - 1];
     std::printf("lock_resident with progress: ok=%d %zu reports%s\n", (int) rp.ok, seen.size(),
                 rising ? "" : "   <-- WRONG");
     fail |= !(rp.ok && rp.locked_bytes == bytes && rising);
-    swaggifier::platform::unlock_resident(p, bytes);
+    hosohoso::platform::unlock_resident(p, bytes);
     std::free(p);
     std::printf("platform_memory_test: %s\n", fail ? "FAILED" : "OK");
     // Watchdog rapid start/stop/restart cycling must join cleanly without racing or leaking threads.
     for (int i = 0; i < 5; ++i) {
-        swaggifier::platform::start_memory_watchdog(1);
-        swaggifier::platform::stop_memory_watchdog();
+        hosohoso::platform::start_memory_watchdog(1);
+        hosohoso::platform::stop_memory_watchdog();
     }
     return fail;
 }

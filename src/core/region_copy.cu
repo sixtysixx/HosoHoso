@@ -1,9 +1,9 @@
-// src/core/region_copy.cu - see include/swaggifier/core/region_copy.hpp.
-#include "swaggifier/core/region_copy.hpp"
+// src/core/region_copy.cu - see include/hosohoso/core/region_copy.hpp.
+#include "hosohoso/core/region_copy.hpp"
 
 #include <algorithm>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 namespace {
 
 constexpr int kLaunchRegions = 256;   // regions one launch takes (its arguments by value)
@@ -74,4 +74,4 @@ cudaError_t regions_scatter(const std::vector<DeviceRegion>& regions, const uint
     return region_copy<false>(regions, const_cast<uint8_t*>(src), stream);
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

@@ -15,9 +15,9 @@
 // the worst-row relative error.
 // Then a microbench line: one layer at a 512-token chunk (128 experts, top 6) - gathers plus products - in us and
 // TFLOP/s.  --no-bench.  Exit 77 without a CUDA device.
-#include "swaggifier/prefill/moe_mmq.hpp"
+#include "hosohoso/prefill/moe_mmq.hpp"
 
-#include "swaggifier/ggml/ggml.h"
+#include "hosohoso/ggml/ggml.h"
 
 #include <cuda_runtime.h>
 
@@ -34,7 +34,7 @@
 #include <vector>
 
 namespace {
-namespace mmq = swaggifier::prefill::mmq;
+namespace mmq = hosohoso::prefill::mmq;
 
 constexpr int N = 5120, FF = 2304, K = 6, GROUP = 16;
 const size_t D_ROW = ggml_row_size(GGML_TYPE_MXFP4, FF);

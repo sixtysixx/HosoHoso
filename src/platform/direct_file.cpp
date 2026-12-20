@@ -1,7 +1,7 @@
-// src/platform/direct_file.cpp - see include/swaggifier/platform/direct_file.hpp.
-#include "swaggifier/platform/direct_file.hpp"
+// src/platform/direct_file.cpp - see include/hosohoso/platform/direct_file.hpp.
+#include "hosohoso/platform/direct_file.hpp"
 
-#include "swaggifier/platform/file.hpp"
+#include "hosohoso/platform/file.hpp"
 
 #include <cerrno>
 #include <chrono>
@@ -15,14 +15,14 @@
 #include <vector>
 
 #if defined(_WIN32)
-#include "swaggifier/platform/win.hpp"
+#include "hosohoso/platform/win.hpp"
 #else
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
 
-namespace swaggifier::platform {
+namespace hosohoso::platform {
 
 double now_us() {
     using namespace std::chrono;
@@ -484,4 +484,4 @@ int DirectFile::wait(Completion* out, int max, int timeout_ms) {
 }
 #endif
 
-}  // namespace swaggifier::platform
+}  // namespace hosohoso::platform

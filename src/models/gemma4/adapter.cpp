@@ -1,19 +1,19 @@
 // Gemma 4 adapter: registers the architecture, validates and describes the file from its `gemma4.*` metadata, and loads
 // the pack into a Gemma4Model.
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/core/diag.hpp"
-#include "swaggifier/core/model_file.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/model/flags.hpp"
-#include "swaggifier/models/gemma4/kernels.hpp"
-#include "swaggifier/program/options.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/core/diag.hpp"
+#include "hosohoso/core/model_file.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/model/flags.hpp"
+#include "hosohoso/models/gemma4/kernels.hpp"
+#include "hosohoso/program/options.hpp"
 #include "models/gemma4/meta.hpp"
 #include "models/gemma4/model.hpp"
 
 #include <algorithm>
 #include <cstdlib>
 
-namespace swaggifier::models::gemma4 {
+namespace hosohoso::models::gemma4 {
 namespace {
 
 // The checkpoint's tokenizer has no pre-tokenizer (its split on spaces runs after the normalizer has replaced them): a
@@ -90,7 +90,7 @@ public:
     }
     std::optional<int> finish_flags(program::CommonOptions& o) const override {
         if (!o.kv.empty() && o.kv != "fp16" && o.kv != "fp8") {
-            swaggifier::log::error("swaggifier gemma4", "--kv %s: the attention caches are fp16 (the default) or fp8", o.kv.c_str());
+            hosohoso::log::error("hosohoso gemma4", "--kv %s: the attention caches are fp16 (the default) or fp8", o.kv.c_str());
             return 2;
         }
         // the pack's assistant drafter offers its own draft count plus the anchor unless --spec caps it
@@ -103,7 +103,7 @@ public:
         if (moe && !o.kv_pool) o.batch = std::min(o.batch, kRows);
         if (!o.spec_given) o.spec = n ? std::min(kRows, (int) n->num() + 1) : 0;
         if (o.spec >= 2 && !n) {
-            swaggifier::log::warn("swaggifier gemma4", "--spec %d off: the pack has no drafter", o.spec);
+            hosohoso::log::warn("hosohoso gemma4", "--spec %d off: the pack has no drafter", o.spec);
             o.spec = 0;
         }
         return std::nullopt;
@@ -123,4 +123,4 @@ private:
 
 std::unique_ptr<model::ModelAdapter> make_adapter() { return std::make_unique<Adapter>(); }
 
-}  // namespace swaggifier::models::gemma4
+}  // namespace hosohoso::models::gemma4

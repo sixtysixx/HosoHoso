@@ -1,7 +1,7 @@
 """A DeepSeek-V4.1 pack from NVIDIA Model Optimizer's NVFP4 checkpoint (nvidia/DeepSeek-V4.1-Flash-1017-NVFP4), for
-tools/convert/convert.py --sections-from BASE.swaggifier --checkpoint DIR.
+tools/convert/convert.py --sections-from BASE.hosohoso --checkpoint DIR.
 
-  experts / experts.layout  each routed expert's NVFP4 w1 (gate) | w3 (up) | w2 (down) rows moved into Swaggifier's blocks
+  experts / experts.layout  each routed expert's NVFP4 w1 (gate) | w3 (up) | w2 (down) rows moved into HosoHoso's blocks
                             (codes and UE4M3 scales unchanged) with the FP32 tail {s_gate, s_up, s_down, 0} from
                             `weight_scale_2` (checkpoint.py's repack; `input_scale` is not used)
   gguf                      every other language-model tensor under the GGUF name BASE has it, from the checkpoint: the
@@ -534,7 +534,7 @@ class Converter:
 
 
 def build(a, Job, fingerprint, source_record) -> None:
-    """--sections-from BASE.swaggifier --checkpoint DIR for a deepseek41 BASE."""
+    """--sections-from BASE.hosohoso --checkpoint DIR for a deepseek41 BASE."""
     out, src = pathlib.Path(a.out), pathlib.Path(a.sections_from)
     if out.exists() and not a.force:
         raise SystemExit(f"convert: {out} exists (use --force to overwrite)")

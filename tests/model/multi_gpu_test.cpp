@@ -1,16 +1,16 @@
 // tests/model/multi_gpu_test.cpp - the shared multi-GPU layer over fake card tables: the shares and their defaults, a split's
 // cut from the shares, the expert deal and the prompt stages of a peer, the peer hooks' driver over a fake model, each
 // refusal's text and the start line; the split hooks' driver the same way.
-#include "swaggifier/model/multi_gpu.hpp"
-#include "swaggifier/model/peer_hooks.hpp"
-#include "swaggifier/model/split_hooks.hpp"
+#include "hosohoso/model/multi_gpu.hpp"
+#include "hosohoso/model/peer_hooks.hpp"
+#include "hosohoso/model/split_hooks.hpp"
 
 #include <cstdio>
 #include <string>
 #include <vector>
 
-using namespace swaggifier::model;
-using swaggifier::program::GpuMode;
+using namespace hosohoso::model;
+using hosohoso::program::GpuMode;
 
 static int g_fail = 0;
 #define CHECK(c)                                                              \

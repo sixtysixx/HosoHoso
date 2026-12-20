@@ -12,8 +12,8 @@
 #include <string>
 #include <vector>
 
-using namespace swaggifier;
-using namespace swaggifier::models::inkling2;
+using namespace hosohoso;
+using namespace hosohoso::models::inkling2;
 
 namespace {
 

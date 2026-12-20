@@ -1,8 +1,8 @@
-#include "swaggifier/core/gpu_mem_info.hpp"
-#include "swaggifier/models/qwen4exp/shared_names.hpp"
+#include "hosohoso/core/gpu_mem_info.hpp"
+#include "hosohoso/models/qwen4exp/shared_names.hpp"
 #include "helpers.hpp"
 
-namespace swaggifier::models::qwen4exp::generate {
+namespace hosohoso::models::qwen4exp::generate {
 
 // A byte count in GiB with one decimal, rounded down (a safe limit must not round up past itself).
 std::string gib_text(uint64_t bytes) {
@@ -11,21 +11,21 @@ std::string gib_text(uint64_t bytes) {
     return buf;
 }
 
-// A start-ending failure: one `swaggifier error:` line, which the server shows as the reason.  Returns the exit code.
+// A start-ending failure: one `hosohoso error:` line, which the server shows as the reason.  Returns the exit code.
 int fatal_start_error(const std::string& text) {
-    swaggifier::log::error("swaggifier", "%s", text.c_str());
+    hosohoso::log::error("hosohoso", "%s", text.c_str());
     return 1;
 }
-void checkpoint_parts(const swaggifier::core::ModelGeometry& g, const swaggifier::core::SessionState& ss,
+void checkpoint_parts(const hosohoso::core::ModelGeometry& g, const hosohoso::core::SessionState& ss,
                       const std::vector<std::unique_ptr<GpuStage>>& stages, uint64_t& bytes, std::vector<uint64_t>& parts) {
     bytes = 0;
     parts.clear();
-    auto add = [&](const swaggifier::core::SessionState& u) {
-        bytes += swaggifier::core::conversation_checkpoint_bytes(u, g);
-        swaggifier::core::ConversationStateSizes z;
+    auto add = [&](const hosohoso::core::SessionState& u) {
+        bytes += hosohoso::core::conversation_checkpoint_bytes(u, g);
+        hosohoso::core::ConversationStateSizes z;
         std::string ze;
-        const bool known = swaggifier::core::conversation_session_sizes(g, u, z, ze);
-        parts.push_back(known && z.gdn >= swaggifier::core::CheckpointBytes::allocator_type::kMinBytes ? (uint64_t) z.gdn : 0);
+        const bool known = hosohoso::core::conversation_session_sizes(g, u, z, ze);
+        parts.push_back(known && z.gdn >= hosohoso::core::CheckpointBytes::allocator_type::kMinBytes ? (uint64_t) z.gdn : 0);
     };
     add(ss);
     for (const auto& st : stages) add(st->ss);
@@ -35,7 +35,7 @@ void checkpoint_parts(const swaggifier::core::ModelGeometry& g, const swaggifier
 std::string vram_free_note() {
     (void) cudaGetLastError();
     size_t free_b = 0, total_b = 0;
-    if (swaggifier::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) {
+    if (hosohoso::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) {
         (void) cudaGetLastError();
         return {};
     }
@@ -46,10 +46,10 @@ std::string vram_free_note() {
 }
 
 /// Calls `f` with the tensor name of every row of a pack index (the first field of each non-comment line).
-bool for_each_index_name(const swaggifier::core::FileRange& index, const std::function<void(const std::string&)>& f) {
+bool for_each_index_name(const hosohoso::core::FileRange& index, const std::function<void(const std::string&)>& f) {
     std::vector<uint8_t> raw;
     std::string err;
-    if (!swaggifier::core::read_range(index, raw, err)) return false;
+    if (!hosohoso::core::read_range(index, raw, err)) return false;
     const std::string text(raw.begin(), raw.end());
     size_t at = 0;
     while (at < text.size()) {
@@ -104,9 +104,9 @@ int64_t stream_all_min_for_gbps(double gbps, int64_t base, int64_t cap) {
 // same.  `how` (when given) says which, for the log; 0 when neither can say.
 double link_gbps(bool reproducible, std::string* how) {
     if (!reproducible) {
-        if (how == nullptr) return swaggifier::core::probe_h2d_gbps();
+        if (how == nullptr) return hosohoso::core::probe_h2d_gbps();
         std::string bursts;
-        const double gbps = swaggifier::core::probe_h2d_gbps(&bursts);
+        const double gbps = hosohoso::core::probe_h2d_gbps(&bursts);
         *how = "best of " + bursts;
         return gbps;
     }
@@ -117,7 +117,7 @@ double link_gbps(bool reproducible, std::string* how) {
         cudaGetLastError();
         return 0.0;
     }
-    return swaggifier::core::device_rates(dev).link_bytes * kCopyShare / 1e9;
+    return hosohoso::core::device_rates(dev).link_bytes * kCopyShare / 1e9;
 }
 
 

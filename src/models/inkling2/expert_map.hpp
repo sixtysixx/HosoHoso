@@ -3,12 +3,12 @@
 // (layer, expert) pair, which the experts' plan adds to on every visit (a looped layer's three visits each count).
 #pragma once
 
-#include "swaggifier/core/expert_map.hpp"
+#include "hosohoso/core/expert_map.hpp"
 
 #include <cstdint>
 #include <vector>
 
-namespace swaggifier::models::inkling2 {
+namespace hosohoso::models::inkling2 {
 
 /// The card's running counts split by where each pair is served: `all` every lookup, `card` those of the experts on the card
 /// (`on_card(layer, expert)`), `peer` those another card computes (`on_peer`, for the experts not on the card); the rest were
@@ -92,4 +92,4 @@ private:
     std::vector<uint32_t> last_;
 };
 
-}  // namespace swaggifier::models::inkling2
+}  // namespace hosohoso::models::inkling2

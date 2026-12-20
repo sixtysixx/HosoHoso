@@ -2,8 +2,8 @@
 // keeps every slot left exactly as it was (same address, same bytes); a grow maps them again at the same addresses.
 // A slot at or past the live count rejects (null) until a grow maps it again.  Uniform and sized slots.
 // Needs a CUDA device with virtual memory management (exits 77 without one).
-#include "swaggifier/core/expert_cache.hpp"
-#include "swaggifier/core/gpu_mem_info.hpp"
+#include "hosohoso/core/expert_cache.hpp"
+#include "hosohoso/core/gpu_mem_info.hpp"
 
 #include <cuda_runtime.h>
 
@@ -19,12 +19,12 @@ int fail(const char* what, const std::string& err = "") {
 
 size_t free_vram() {
     size_t f = 0, t = 0;
-    swaggifier::core::gpu_mem_info(&f, &t);
+    hosohoso::core::gpu_mem_info(&f, &t);
     return f;
 }
 
 // slot i holds the byte (i * 7 + 1) everywhere
-bool fill(swaggifier::core::ExpertCache& c, int64_t from, int64_t to, int64_t blob) {
+bool fill(hosohoso::core::ExpertCache& c, int64_t from, int64_t to, int64_t blob) {
     std::vector<uint8_t> b((size_t) blob);
     for (int64_t i = from; i < to; ++i) {
         std::fill(b.begin(), b.end(), (uint8_t) (i * 7 + 1));
@@ -34,7 +34,7 @@ bool fill(swaggifier::core::ExpertCache& c, int64_t from, int64_t to, int64_t bl
     return true;
 }
 
-bool check(const swaggifier::core::ExpertCache& c, int64_t to, int64_t blob) {
+bool check(const hosohoso::core::ExpertCache& c, int64_t to, int64_t blob) {
     std::vector<uint8_t> b((size_t) blob);
     for (int64_t i = 0; i < to; ++i) {
         if (cudaMemcpy(b.data(), c.device_slot((int32_t) i), (size_t) blob, cudaMemcpyDeviceToHost) != cudaSuccess)
@@ -54,7 +54,7 @@ int main() {
     }
     constexpr int64_t kBlob = 1 << 20, kSlots = 96, kSeg = 8ll << 20;
     for (int sized = 0; sized < 2; ++sized) {
-        swaggifier::core::ExpertCache c;
+        hosohoso::core::ExpertCache c;
         c.set_segment_bytes(kSeg);
         std::string err;
         const bool ok = sized ? c.open_sized(std::vector<int64_t>(kSlots, kBlob), 4, 64, err)
@@ -98,7 +98,7 @@ int main() {
     }
     // the elastic tail: large head segments, granule-sized ones over the last bytes; a shrink by whole granules
     {
-        swaggifier::core::ExpertCache c;
+        hosohoso::core::ExpertCache c;
         std::string err;
         constexpr int64_t kTail = 20ll << 20;
         c.set_elastic_tail(kTail);
@@ -116,7 +116,7 @@ int main() {
         if (!check(c, keep / kBlob, kBlob)) return fail("tail head after grow");
     }
     // the default (no segment size): one allocation, shrink refused
-    swaggifier::core::ExpertCache d;
+    hosohoso::core::ExpertCache d;
     std::string err;
     if (!d.open(8, 2, 4, kBlob, err) || d.segmented() || d.shrink(0, err)) return fail("unsegmented", err);
     std::puts("expert cache segments: shrink gives VRAM back and keeps the slots, grow maps them again");

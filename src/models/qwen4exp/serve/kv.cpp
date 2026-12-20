@@ -1,13 +1,13 @@
 // src/models/qwen4exp/serve/kv.cpp - kv operations.
-#include "swaggifier/core/device_copy.hpp"
-#include "swaggifier/core/gpu_mem_info.hpp"
-#include "swaggifier/models/qwen4exp/shared_names.hpp"
+#include "hosohoso/core/device_copy.hpp"
+#include "hosohoso/core/gpu_mem_info.hpp"
+#include "hosohoso/models/qwen4exp/shared_names.hpp"
 #include "qfn_engine.hpp"
 
 #include <optional>
 #include <thread>
 
-namespace swaggifier::models::qwen4exp::serve {
+namespace hosohoso::models::qwen4exp::serve {
 
 std::optional<int64_t> QfnEngine::repro_budget(int side) const {
     if (side <= 0) return repro_kv_budget_;
@@ -15,7 +15,7 @@ std::optional<int64_t> QfnEngine::repro_budget(int side) const {
 }
 
 // a prompt part's own scratch, counted in the plan of the card whose cache the part reads beside
-void QfnEngine::repro_prompt_note(const swaggifier::core::ExpertCache* cache, uint64_t bytes) {
+void QfnEngine::repro_prompt_note(const hosohoso::core::ExpertCache* cache, uint64_t bytes) {
     if (cache == &xcache) {
         if (repro_kv_budget_) repro_prompt_bytes_.store(bytes);
         return;
@@ -28,22 +28,22 @@ int64_t QfnEngine::tracked_kv_vram(int side) const {
     if (side > 0) {   // a layer split's stage: what its own card maps after the start (no solo sets or drafter rings there)
         const size_t k = (size_t) side;
         const auto& st = *stages[k - 1];
-        uint64_t bytes = (uint64_t) st.cache.mapped_bytes() + swaggifier::core::session_kv_mapped_bytes(st.ss);
+        uint64_t bytes = (uint64_t) st.cache.mapped_bytes() + hosohoso::core::session_kv_mapped_bytes(st.ss);
         if (k < bslot_ss.size())
             for (const auto& slot : bslot_ss[k])
-                if (slot.get() != &st.ss) bytes += swaggifier::core::session_kv_mapped_bytes(*slot);
+                if (slot.get() != &st.ss) bytes += hosohoso::core::session_kv_mapped_bytes(*slot);
         bytes += st.ver.batch_graph_charge() + st.ver_b.batch_graph_charge();
         if (stage_repro_prompt_bytes_) bytes += stage_repro_prompt_bytes_[k - 1].load();
         return (int64_t) bytes;
     }
-    uint64_t bytes = (uint64_t) xcache.mapped_bytes() + swaggifier::core::session_kv_mapped_bytes(ss);
+    uint64_t bytes = (uint64_t) xcache.mapped_bytes() + hosohoso::core::session_kv_mapped_bytes(ss);
     if (!bslot_ss.empty())
         for (const auto& slot : bslot_ss[0])
-            if (slot.get() != &ss) bytes += swaggifier::core::session_kv_mapped_bytes(*slot);
+            if (slot.get() != &ss) bytes += hosohoso::core::session_kv_mapped_bytes(*slot);
     bytes += (uint64_t) ver.solo_set_count() * kSoloGraphBytes + ver.batch_graph_charge();
     bytes += repro_prompt_bytes_.load();
     if (df_on) {
-        const uint64_t gran = std::max<uint64_t>(swaggifier::core::vmm::granularity(), 1);
+        const uint64_t gran = std::max<uint64_t>(hosohoso::core::vmm::granularity(), 1);
         const uint64_t ring_charge = (dflash2.ring_set_bytes() + gran - 1) / gran * gran;
         for (int b = 0; b < std::max(o.batch, 1); ++b)
             if (dflash2.has_rings(b)) bytes += ring_charge;
@@ -55,9 +55,9 @@ int64_t QfnEngine::kv_vram_room(int side, int64_t live_free, int64_t reserve) co
     if (!o.reproducible) return live_free - reserve;
     const std::optional<int64_t> budget = repro_budget(side);
     const int64_t tracked = budget ? tracked_kv_vram(side) : 0;
-    const auto room = swaggifier::program::kv_budget_room(budget, tracked, reserve, live_free);
+    const auto room = hosohoso::program::kv_budget_room(budget, tracked, reserve, live_free);
     if (room.usable < room.planned && !repro_kv_pressure_noted_.exchange(true, std::memory_order_relaxed)) {
-        swaggifier::log::warn("swaggifier serve", "reproducible elastic KV: live room %lld bytes below plan (usable %lld bytes after reserve)",
+        hosohoso::log::warn("hosohoso serve", "reproducible elastic KV: live room %lld bytes below plan (usable %lld bytes after reserve)",
                           (long long) (room.planned - room.usable), (long long) room.usable);
     }
     return room.usable;
@@ -66,9 +66,9 @@ int64_t QfnEngine::kv_vram_room(int side, int64_t live_free, int64_t reserve) co
 int64_t QfnEngine::read_kv_vram_room(int side, int64_t reserve) const {
     // a stage's side reads its own card; side 0 reads CUDA0 even when the caller is on a stage's device
     // (kv_ceiling_note runs inside a stage's kv_fit_side / kv_release_side). One card: -1, no switch.
-    const swaggifier::core::OnDevice on(side > 0 ? stages[(size_t) side - 1]->dev : (stages.empty() ? -1 : 0));
+    const hosohoso::core::OnDevice on(side > 0 ? stages[(size_t) side - 1]->dev : (stages.empty() ? -1 : 0));
     size_t free_b = 0, total_b = 0;
-    if (swaggifier::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess && repro_budget(side)) {
+    if (hosohoso::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess && repro_budget(side)) {
         (void) cudaGetLastError();
         free_b = 0;
     }
@@ -93,7 +93,7 @@ int64_t QfnEngine::cache_floor_slots_side(const KvSide& sd) {
         if (p.cache == sd.cache) part = &p;
     if (!part) return cache_floor_slots();
     if (part->first < 0) return 0;
-    const swaggifier::core::OnDevice on(part->dev);
+    const hosohoso::core::OnDevice on(part->dev);
     const int64_t k = part_slots(*part, 256);
     int64_t f = k + 128;
     if (o.prefill_auto) f = std::max<int64_t>(f, (k * 100 + auto_lend_pct - 1) / auto_lend_pct);
@@ -108,7 +108,7 @@ QfnEngine::KvSide QfnEngine::kv_side(int k) {
     if (k < 0 || (size_t) k > stages.size()) return KvSide{};
     GpuStage& st = *stages[(size_t) (k - 1)];
     if ((size_t) (k - 1) >= stage_evicted.size()) {   // init_verify sizes it; a caller before that is a bug, so say so and repair
-        swaggifier::log::error("swaggifier serve", "elastic KV: stage %d's eviction list was not sized", k);
+        hosohoso::log::error("hosohoso serve", "elastic KV: stage %d's eviction list was not sized", k);
         stage_evicted.resize(stages.size());
     }
     return KvSide{&st.cache, st.dev, st.lb, st.le, &stage_evicted[(size_t) (k - 1)], k};
@@ -119,42 +119,42 @@ QfnEngine::KvSide QfnEngine::kv_side(int k) {
 // cache's tail down to the floor pay for (kv_fit's test; past it a request is refused) - and the VRAM backing them
 // adds.  -1 cells without an elastic KV.  On a layer split each side has its own figure and the ceiling is the least:
 // a conversation holds the same cells on every card.
-swaggifier::program::KvCeiling QfnEngine::kv_ceiling_side(const KvSide& sd, int64_t cap) {
+hosohoso::program::KvCeiling QfnEngine::kv_ceiling_side(const KvSide& sd, int64_t cap) {
     if (kv_floor <= 0) return {-1, 0};
-    const swaggifier::core::OnDevice on(sd.dev);
+    const hosohoso::core::OnDevice on(sd.dev);
     // signed, as kv_fit reads it: VRAM short of the reserve and the headroom comes back out of the cache's tail before
     // the tail pays for any cell
     int64_t spare = read_kv_vram_room(sd.idx, ((int64_t) o.vram_reserve_mib << 20) + pool_headroom());
     if (sd.cache->segmented()) {
-        const int64_t gran = (int64_t) std::max<uint64_t>(swaggifier::core::vmm::granularity(), 1);
-        spare += gran * swaggifier::program::kv_cache_spare_granules(
+        const int64_t gran = (int64_t) std::max<uint64_t>(hosohoso::core::vmm::granularity(), 1);
+        spare += gran * hosohoso::program::kv_cache_spare_granules(
                             sd.cache->mapped_bytes(), gran, std::min<int64_t>(cache_floor_slots_side(sd), sd.cache->full_slots()),
                             [&](int64_t keep) { return sd.cache->slots_after_shrink(keep); });
     }
     spare = std::max<int64_t>(0, spare);
     // the side's sessions: its solo state, and in a pool every slot's state on that side
-    swaggifier::core::SessionState* solo = sd.idx == 0 ? &ss : &stages[(size_t) (sd.idx - 1)]->ss;
-    std::vector<swaggifier::core::SessionState*> sess = {solo};
+    hosohoso::core::SessionState* solo = sd.idx == 0 ? &ss : &stages[(size_t) (sd.idx - 1)]->ss;
+    std::vector<hosohoso::core::SessionState*> sess = {solo};
     const size_t sk = (size_t) sd.idx;
     for (size_t b = 0; sk < bslot_ss.size() && b < bslot_ss[sk].size(); ++b)
         if (bslot_ss[sk][b].get() != solo) sess.push_back(bslot_ss[sk][b].get());
     std::vector<int64_t> backed, max_cells;
-    for (const swaggifier::core::SessionState* s : sess) {
-        backed.push_back(swaggifier::core::session_kv_cells(*s));
+    for (const hosohoso::core::SessionState* s : sess) {
+        backed.push_back(hosohoso::core::session_kv_cells(*s));
         max_cells.push_back(s->max_cells);
     }
-    return swaggifier::program::kv_ceiling(backed, max_cells, spare, [&](size_t i, int64_t cells) {
-        return (int64_t) swaggifier::core::session_kv_grow_bytes(*sess[i], cells);
+    return hosohoso::program::kv_ceiling(backed, max_cells, spare, [&](size_t i, int64_t cells) {
+        return (int64_t) hosohoso::core::session_kv_grow_bytes(*sess[i], cells);
     }, cap);
 }
 
 // cells: the least over the sides; grow_bytes: side 0's (the whole figure without a split)
-swaggifier::program::KvCeiling QfnEngine::kv_ceiling_fit() {
+hosohoso::program::KvCeiling QfnEngine::kv_ceiling_fit() {
     if (kv_floor <= 0) return {-1, 0};
     int64_t c = -1;
-    swaggifier::program::KvCeiling side0;
+    hosohoso::program::KvCeiling side0;
     for (int k = 0; k <= (int) stages.size(); ++k) {
-        const swaggifier::program::KvCeiling ck = kv_ceiling_side(kv_side(k));
+        const hosohoso::program::KvCeiling ck = kv_ceiling_side(kv_side(k));
         if (k == 0) side0 = ck;
         if (ck.cells >= 0) c = c < 0 ? ck.cells : std::min(c, ck.cells);
     }
@@ -185,7 +185,7 @@ bool QfnEngine::move_routed_below(int64_t first, const char* why, std::string& e
         first >= xcache.slots())
         return true;
     const auto t0 = Clock::now();
-    const auto& lay = swaggifier::kernels::cpu::expert_layout();
+    const auto& lay = hosohoso::kernels::cpu::expert_layout();
     int64_t moved = 0, routed = 0, from_ram = 0;
     std::vector<uint8_t> out_of;
     if (lent_out != nullptr && !lent_out->empty()) {
@@ -227,12 +227,12 @@ bool QfnEngine::move_routed_below(int64_t first, const char* why, std::string& e
         e = std::string("moving experts out of the cache's tail: ") + cudaGetErrorString(cudaGetLastError());
         return false;
     }
-    if (!swaggifier::core::cuda_checkpoint("moving experts out of the cache's tail")) {
+    if (!hosohoso::core::cuda_checkpoint("moving experts out of the cache's tail")) {
         e = "moving experts out of the cache's tail: the device reported an error";
         return false;
     }
     const std::string ram_note = from_ram > 0 ? std::to_string(from_ram) + " from RAM, " : std::string();
-    swaggifier::log::info("swaggifier batch", "%s: %lld of the %lld routed experts in the cache's last %lld slots moved "
+    hosohoso::log::info("hosohoso batch", "%s: %lld of the %lld routed experts in the cache's last %lld slots moved "
                          "below them (%s%.1f ms)", why, (long long) moved, (long long) routed,
                  (long long) (xcache.slots() - first), ram_note.c_str(),
                  std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
@@ -240,7 +240,7 @@ bool QfnEngine::move_routed_below(int64_t first, const char* why, std::string& e
 }
 
 bool QfnEngine::kv_drain(std::string& e) {
-    const swaggifier::core::OnDevice on0(home_dev());   // (the callers may be on a stage's device: this drain is CUDA0's)
+    const hosohoso::core::OnDevice on0(home_dev());   // (the callers may be on a stage's device: this drain is CUDA0's)
     if (!ver.wait_commit(e) || !finish_loan_return(true, e)) return false;
     apply_pending(true);
     if (!xq_drain()) { e = "elastic KV: an adaptive swap failed"; return false; }
@@ -252,7 +252,7 @@ bool QfnEngine::kv_drain(std::string& e) {
     }
     // the stages' work in flight (their cache's tail and sessions) lands before the KV moves
     for (auto& st : stages) {
-        const swaggifier::core::OnDevice on(st->dev);
+        const hosohoso::core::OnDevice on(st->dev);
         if (!st->ver.wait_commit(e)) return false;
         if (cudaDeviceSynchronize() != cudaSuccess) {
             e = std::string("elastic KV: ") + cudaGetErrorString(cudaGetLastError());
@@ -268,23 +268,23 @@ bool QfnEngine::kv_drain(std::string& e) {
 bool QfnEngine::cache_regrow(std::string& e) { return cache_regrow_side(kv_side(0), e); }
 
 bool QfnEngine::cache_regrow_side(const KvSide& sd, std::string& e) {
-    swaggifier::core::ExpertCache& xc = *sd.cache;
+    hosohoso::core::ExpertCache& xc = *sd.cache;
     if (!xc.segmented() || xc.mapped_bytes() >= xc.full_bytes()) return true;
-    std::optional<swaggifier::core::OnDevice> dev_on;   // the side's own card (side 0 is CUDA0, sd.dev < 0)
+    std::optional<hosohoso::core::OnDevice> dev_on;   // the side's own card (side 0 is CUDA0, sd.dev < 0)
     if (sd.dev >= 0) dev_on.emplace(sd.dev);
     // Wait briefly if session_kv_map just ran on a paged driver so free-VRAM telemetry includes those new KV mappings.
-    if (swaggifier::platform::gpu_memory_pages() && kv_mapped_at != decltype(kv_mapped_at){} &&
+    if (hosohoso::platform::gpu_memory_pages() && kv_mapped_at != decltype(kv_mapped_at){} &&
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - kv_mapped_at).count() < 15.0) {
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
-    const int64_t cushion = swaggifier::platform::gpu_memory_pages() ? (64LL << 20) : 0;   // absorb paged-driver jitter without thrashing
+    const int64_t cushion = hosohoso::platform::gpu_memory_pages() ? (64LL << 20) : 0;   // absorb paged-driver jitter without thrashing
     const int64_t room = read_kv_vram_room(sd.idx, ((int64_t) o.vram_reserve_mib << 20) + pool_headroom() + cushion);
     if (room <= 0) return true;
     std::string gerr;
     if (!xc.grow(xc.mapped_bytes() + room, gerr) && repro_budget(sd.idx)) {
         static std::atomic<bool> noted{false};
         if (!noted.exchange(true, std::memory_order_relaxed))
-            swaggifier::log::warn("swaggifier serve", "reproducible elastic KV: expert-cache regrow limited by driver: %s", gerr.c_str());
+            hosohoso::log::warn("hosohoso serve", "reproducible elastic KV: expert-cache regrow limited by driver: %s", gerr.c_str());
     }
     const int64_t live = xc.slots();
     auto usable = [&](int64_t j) {
@@ -310,7 +310,7 @@ bool QfnEngine::cache_regrow_side(const KvSide& sd, std::string& e) {
         if (pick < 0) continue;
         const uint8_t* b = srcp->blob(layer, pick % g.n_expert);
         if (b == nullptr || !xc.fill_slot_queued(slot, b, ferr,
-                (int64_t) swaggifier::kernels::cpu::expert_layout().blob_bytes(layer))) {
+                (int64_t) hosohoso::kernels::cpu::expert_layout().blob_bytes(layer))) {
             e = "elastic KV: refilling the cache failed: " + ferr;
             return false;
         }
@@ -319,7 +319,7 @@ bool QfnEngine::cache_regrow_side(const KvSide& sd, std::string& e) {
     sd.evicted->swap(keep_out);
     if (!xc.sync_queued(ferr)) { e = "elastic KV: " + ferr; return false; }
     {   // res_upload() and relend() work on CUDA0
-        const swaggifier::core::OnDevice on0(home_dev());
+        const hosohoso::core::OnDevice on0(home_dev());
         res_upload();
         relend();
     }
@@ -369,7 +369,7 @@ bool QfnEngine::peer_take(const std::vector<int32_t>& off, std::string& e) {
     for (const auto& d : due) want.emplace_back(d[0], d[2]);
     int64_t moved = 0;
     if (!peer.place(want, moved, e)) { e = "elastic KV: " + e; return false; }
-    swaggifier::log::info("swaggifier serve", "elastic KV: the peer took %lld of the %zu experts the KV moved off CUDA0 (%.1f ms)",
+    hosohoso::log::info("hosohoso serve", "elastic KV: the peer took %lld of the %zu experts the KV moved off CUDA0 (%.1f ms)",
                       (long long) moved, off.size(), std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
     return true;
 }
@@ -406,7 +406,7 @@ bool QfnEngine::peer_due_apply(std::string& e) {
     peer_due.clear();
     int64_t moved = 0;
     if (!want.empty() && !peer.place(want, moved, e)) { e = "elastic KV: " + e; return false; }
-    swaggifier::log::info("swaggifier serve", "elastic KV: the peer took %lld of the %lld experts the KV moved off CUDA0 (%lld "
+    hosohoso::log::info("hosohoso serve", "elastic KV: the peer took %lld of the %lld experts the KV moved off CUDA0 (%lld "
                       "with the prompt's loan, the rest in %.1f ms)", (long long) (moved + peer_due_lent_n), (long long) peer_due_off,
                       (long long) peer_due_lent_n,
                       std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
@@ -418,23 +418,23 @@ bool QfnEngine::peer_due_apply(std::string& e) {
 // `shrink` false: only VRAM that is free now (a prompt read is running beside the windows, its loan in the
 // cache's last slots) - false with `e` empty when that is not enough
 // `min_cells`: when `cells` would take the cache below its floor, as many as leave it, down to these
-bool QfnEngine::kv_fit(swaggifier::core::SessionState& s, int64_t cells, std::string& e, bool shrink, int64_t min_cells) {
+bool QfnEngine::kv_fit(hosohoso::core::SessionState& s, int64_t cells, std::string& e, bool shrink, int64_t min_cells) {
     return kv_fit_side(kv_side(0), s, cells, e, shrink, min_cells);
 }
 
-bool QfnEngine::kv_fit_side(const KvSide& sd, swaggifier::core::SessionState& s, int64_t cells, std::string& e, bool shrink, int64_t min_cells) {
-    swaggifier::core::ExpertCache& xc = *sd.cache;
+bool QfnEngine::kv_fit_side(const KvSide& sd, hosohoso::core::SessionState& s, int64_t cells, std::string& e, bool shrink, int64_t min_cells) {
+    hosohoso::core::ExpertCache& xc = *sd.cache;
     kv_short = false;
     if (kv_floor <= 0) return true;
     cells = std::min<int64_t>(o.batch > 0 ? cells : std::max<int64_t>(cells, kv_floor), s.max_cells);   // (a pool slot: what it asks)
-    int64_t add = (int64_t) swaggifier::core::session_kv_grow_bytes(s, cells);
+    int64_t add = (int64_t) hosohoso::core::session_kv_grow_bytes(s, cells);
     if (add <= 0) return true;
-    std::optional<swaggifier::core::OnDevice> dev_on;   // the side's own card (side 0 is CUDA0, sd.dev < 0)
+    std::optional<hosohoso::core::OnDevice> dev_on;   // the side's own card (side 0 is CUDA0, sd.dev < 0)
     if (sd.dev >= 0) dev_on.emplace(sd.dev);
     const auto t0 = Clock::now();
-    const int64_t had = swaggifier::core::session_kv_cells(s);
+    const int64_t had = hosohoso::core::session_kv_cells(s);
     const int64_t before = xc.slots();
-    const uint64_t kv_before = swaggifier::core::session_kv_mapped_bytes(s);
+    const uint64_t kv_before = hosohoso::core::session_kv_mapped_bytes(s);
     // a pool of slots needs window graphs (up to a few row counts at once) beyond the reserve: a slot is admitted only with
     // room left for them, so the requests past what memory admits wait instead of starving the windows
     const int64_t headroom = pool_headroom();
@@ -450,27 +450,27 @@ bool QfnEngine::kv_fit_side(const KvSide& sd, swaggifier::core::SessionState& s,
     if (add > room && o.batch > 1 && side_all_resident(sd)) {
         // a pool slot's grow asks for as many cells again as it holds: where the room is short, the most cells on the 256-cell
         // grid that fit it, down to the `min_cells` the slot needs now
-        if (min_cells > 0 && min_cells < cells && (int64_t) swaggifier::core::session_kv_grow_bytes(s, min_cells) <= room) {
+        if (min_cells > 0 && min_cells < cells && (int64_t) hosohoso::core::session_kv_grow_bytes(s, min_cells) <= room) {
             int64_t best = min_cells;
             for (int64_t lo = min_cells / 256 + 1, hi = (cells - 1) / 256; lo <= hi;) {
                 const int64_t mid = lo + (hi - lo) / 2;
-                if ((int64_t) swaggifier::core::session_kv_grow_bytes(s, mid * 256) <= room) { best = mid * 256; lo = mid + 1; }
+                if ((int64_t) hosohoso::core::session_kv_grow_bytes(s, mid * 256) <= room) { best = mid * 256; lo = mid + 1; }
                 else hi = mid - 1;
             }
             cells = best;
-            add = (int64_t) swaggifier::core::session_kv_grow_bytes(s, cells);
+            add = (int64_t) hosohoso::core::session_kv_grow_bytes(s, cells);
         }
         if (const int others = add > room ? resident_peers_side(sd, s) : 0; others > 0) {
             // Back only what the slot needs now, so one step evicts the least it can.
             if (min_cells > 0 && min_cells < cells) {
                 cells = min_cells;
-                add = (int64_t) swaggifier::core::session_kv_grow_bytes(s, cells);
+                add = (int64_t) hosohoso::core::session_kv_grow_bytes(s, cells);
             }
             int who = -1;
             for (int b = 0; b < o.batch; ++b)
                 if (&stage_state((size_t) sd.idx, b) == &s) { who = b; break; }
             const std::string who_s = who >= 0 ? "slot " + std::to_string(who) : std::string("a session");
-            swaggifier::log::info("swaggifier serve",
+            hosohoso::log::info("hosohoso serve",
                               "elastic KV: %s grows +%lld MiB past %lld MiB free beside %d other slots' cells; "
                               "taking the cache's tail toward its %lld-slot floor",
                               who_s.c_str(), (long long) (add >> 20), (long long) std::max<int64_t>(0, room) >> 20,
@@ -481,7 +481,7 @@ bool QfnEngine::kv_fit_side(const KvSide& sd, swaggifier::core::SessionState& s,
     bool drained = false;
     bool driver_oom = false;
     for (int shrink_pass = 0;; ++shrink_pass) {
-        add = (int64_t) swaggifier::core::session_kv_grow_bytes(s, cells);
+        add = (int64_t) hosohoso::core::session_kv_grow_bytes(s, cells);
         if (add <= 0) break;
         const std::string card = !stages.empty() ? " on CUDA" + std::to_string(sd.idx > 0 ? sd.dev : home_dev()) : std::string();   // a split names the card
         auto fail_room = [&] {
@@ -492,20 +492,20 @@ bool QfnEngine::kv_fit_side(const KvSide& sd, swaggifier::core::SessionState& s,
             return false;
         };
         if (add <= std::max<int64_t>(0, room) && !driver_oom) {
-            if (swaggifier::core::session_kv_map(s, cells, e)) {
+            if (hosohoso::core::session_kv_map(s, cells, e)) {
                 kv_mapped_at = std::chrono::steady_clock::now();
                 break;
             }
-            if (!shrink || !xc.segmented() || e.rfind(swaggifier::core::kKvNoVram, 0) != 0) {
-                kv_short = e.rfind(swaggifier::core::kKvNoVram, 0) == 0;   // no VRAM beyond the prediction: the request waits for room, as a refused fit
+            if (!shrink || !xc.segmented() || e.rfind(hosohoso::core::kKvNoVram, 0) != 0) {
+                kv_short = e.rfind(hosohoso::core::kKvNoVram, 0) == 0;   // no VRAM beyond the prediction: the request waits for room, as a refused fit
                 e = "elastic KV: " + e;
                 return false;
             }
-            add = (int64_t) swaggifier::core::session_kv_grow_bytes(s, cells);
+            add = (int64_t) hosohoso::core::session_kv_grow_bytes(s, cells);
             if (add <= 0) break;
             // telemetry on a paged driver can overestimate usable VRAM: force a shrink from xcache
             if (repro_budget(sd.idx))
-                swaggifier::log::warn("swaggifier serve", "reproducible elastic KV: driver refused a planned grow, reclaiming more cache");
+                hosohoso::log::warn("hosohoso serve", "reproducible elastic KV: driver refused a planned grow, reclaiming more cache");
             driver_oom = true;
             room = std::min<int64_t>(room, 0);
         }
@@ -515,13 +515,13 @@ bool QfnEngine::kv_fit_side(const KvSide& sd, swaggifier::core::SessionState& s,
             if (!kv_drain(e)) return false;
             drained = true;
         }
-        const int64_t gran = (int64_t) std::max<uint64_t>(swaggifier::core::vmm::granularity(), 1);
+        const int64_t gran = (int64_t) std::max<uint64_t>(hosohoso::core::vmm::granularity(), 1);
         auto keep_for = [&](int64_t a) {
             return std::max<int64_t>(0, (xc.mapped_bytes() - (a - room)) / gran * gran);
         };
         const int64_t floor = cache_floor_slots_side(sd);
         auto leaves_floor = [&](int64_t c) {
-            const int64_t a = (int64_t) swaggifier::core::session_kv_grow_bytes(s, c);
+            const int64_t a = (int64_t) hosohoso::core::session_kv_grow_bytes(s, c);
             return a <= room && !driver_oom ? true : xc.slots_after_shrink(keep_for(a)) >= floor;
         };
         if (!leaves_floor(cells)) {
@@ -539,14 +539,14 @@ bool QfnEngine::kv_fit_side(const KvSide& sd, swaggifier::core::SessionState& s,
                 kv_short = true;
                 const int64_t want = min_cells > 0 && min_cells < cells ? min_cells : cells;
                 e = "elastic KV: " + std::to_string(want) + " cells of KV (+" +
-                    std::to_string((int64_t) swaggifier::core::session_kv_grow_bytes(s, want) >> 20) +
+                    std::to_string((int64_t) hosohoso::core::session_kv_grow_bytes(s, want) >> 20) +
                     " MiB) would take the expert cache below the " + std::to_string(floor) +
                     " slots the next prompt chunk needs (" + std::to_string(xc.slots()) + " now, " +
                     std::to_string(room >> 20) + " MiB free above the reserve)";
                 return false;
             }
             cells = best;
-            add = (int64_t) swaggifier::core::session_kv_grow_bytes(s, cells);
+            add = (int64_t) hosohoso::core::session_kv_grow_bytes(s, cells);
         }
         // whole tail segments: everything from the first one at or past `keep` goes
         int64_t keep = keep_for(add);
@@ -573,11 +573,11 @@ bool QfnEngine::kv_fit_side(const KvSide& sd, swaggifier::core::SessionState& s,
         for (size_t i = (size_t) (sd.lb * g.n_expert), hi = std::min<size_t>((size_t) (sd.le * g.n_expert), host_res.size()); i < hi; ++i)
             if (host_res[i] >= live) {
                 sd.evicted->emplace_back((int32_t) i, host_res[i]);
-                host_res[i] = swaggifier::core::kNotResident;
+                host_res[i] = hosohoso::core::kNotResident;
                 off.push_back((int32_t) i);
             }
         {   // res_upload() and relend() work on CUDA0
-            const swaggifier::core::OnDevice on0(home_dev());
+            const hosohoso::core::OnDevice on0(home_dev());
             res_upload();
             relend();
         }
@@ -587,15 +587,15 @@ bool QfnEngine::kv_fit_side(const KvSide& sd, swaggifier::core::SessionState& s,
         driver_oom = false;
         room = read_kv_vram_room(sd.idx, reserve_b);
         // On paged drivers, allow a brief settle read if telemetry still appears short right after unmapping.
-        if (add > std::max<int64_t>(0, room) && swaggifier::platform::gpu_memory_pages()) {
+        if (add > std::max<int64_t>(0, room) && hosohoso::platform::gpu_memory_pages()) {
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
             room = read_kv_vram_room(sd.idx, reserve_b);
         }
     }
-    const int64_t mapped_delta = (int64_t) (swaggifier::core::session_kv_mapped_bytes(s) - kv_before);
+    const int64_t mapped_delta = (int64_t) (hosohoso::core::session_kv_mapped_bytes(s) - kv_before);
     ++kv_moves;
-    swaggifier::log::info("swaggifier serve", "elastic KV: %lld cells backed (+%.0f MiB), the expert cache %lld -> %lld "
-                         "slots, in %.1f ms", (long long) swaggifier::core::session_kv_cells(s),
+    hosohoso::log::info("hosohoso serve", "elastic KV: %lld cells backed (+%.0f MiB), the expert cache %lld -> %lld "
+                         "slots, in %.1f ms", (long long) hosohoso::core::session_kv_cells(s),
                  (double) mapped_delta / 1048576.0, (long long) before, (long long) xc.slots(),
                  std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
     kv_ceiling_note();
@@ -604,39 +604,39 @@ bool QfnEngine::kv_fit_side(const KvSide& sd, swaggifier::core::SessionState& s,
 
 // every expert of the side's layers has a slot in the side's cache, and the side's verifier runs the zero-doorbell windows
 bool QfnEngine::side_all_resident(const KvSide& sd) {
-    swaggifier::core::Verifier& v = sd.idx == 0 ? ver : stages[(size_t) (sd.idx - 1)]->ver;
+    hosohoso::core::Verifier& v = sd.idx == 0 ? ver : stages[(size_t) (sd.idx - 1)]->ver;
     return v.zero_doorbell() && sd.cache->segmented() && sd.cache->slots() >= (sd.le - sd.lb) * g.n_expert;
 }
 
-int QfnEngine::resident_peers_side(const KvSide& sd, const swaggifier::core::SessionState& self) {
+int QfnEngine::resident_peers_side(const KvSide& sd, const hosohoso::core::SessionState& self) {
     if (o.batch <= 1 || !side_all_resident(sd)) return 0;
     int others = 0;
     for (int b = 0; b < o.batch; ++b) {
-        const swaggifier::core::SessionState& u = stage_state((size_t) sd.idx, b);
-        if (&u != &self && swaggifier::core::session_kv_cells(u) > 0) ++others;
+        const hosohoso::core::SessionState& u = stage_state((size_t) sd.idx, b);
+        if (&u != &self && hosohoso::core::session_kv_cells(u) > 0) ++others;
     }
     return others;
 }
 
-int QfnEngine::resident_peers(const swaggifier::core::SessionState& self) { return resident_peers_side(kv_side(0), self); }
+int QfnEngine::resident_peers(const hosohoso::core::SessionState& self) { return resident_peers_side(kv_side(0), self); }
 
 // A batch window's graphs take `bytes` of device memory: with less than that above the reserve the cache's tail segments go,
 // as for a KV grow, so the graphs are counted in the same budget
-bool QfnEngine::graph_room(uint64_t bytes, std::string& e, const char* what, const swaggifier::core::SessionState* self) {
+bool QfnEngine::graph_room(uint64_t bytes, std::string& e, const char* what, const hosohoso::core::SessionState* self) {
     return graph_room_side(kv_side(0), bytes, e, what, self);
 }
 
 bool QfnEngine::graph_room_side(const KvSide& sd, uint64_t bytes, std::string& e, const char* what,
-                                const swaggifier::core::SessionState* self) {
-    swaggifier::core::ExpertCache& xc = *sd.cache;
+                                const hosohoso::core::SessionState* self) {
+    hosohoso::core::ExpertCache& xc = *sd.cache;
     kv_short = false;
     if (kv_floor <= 0) return true;
     // the side's own card, so the free memory read is that card's (side 0 is CUDA0)
-    std::optional<swaggifier::core::OnDevice> dev_on;
+    std::optional<hosohoso::core::OnDevice> dev_on;
     if (sd.dev >= 0) dev_on.emplace(sd.dev);
     size_t free_b = 0, total_b = 0;
     // a failed query is an error, not a measurement of no room
-    if (const cudaError_t me = swaggifier::core::gpu_mem_info(&free_b, &total_b); me != cudaSuccess) {
+    if (const cudaError_t me = hosohoso::core::gpu_mem_info(&free_b, &total_b); me != cudaSuccess) {
         (void) cudaGetLastError();
         e = std::string(what) + ": the free VRAM query failed (" + cudaGetErrorString(me) + ")";
         return false;
@@ -658,7 +658,7 @@ bool QfnEngine::graph_room_side(const KvSide& sd, uint64_t bytes, std::string& e
     if (!kv_drain(e)) return false;
     const auto t0 = Clock::now();
     const int64_t before = xc.slots();
-    const int64_t gran = (int64_t) std::max<uint64_t>(swaggifier::core::vmm::granularity(), 1);
+    const int64_t gran = (int64_t) std::max<uint64_t>(hosohoso::core::vmm::granularity(), 1);
     const int64_t keep = std::max<int64_t>(0, (xc.mapped_bytes() - (add - room)) / gran * gran);
     if (xc.slots_after_shrink(keep) < cache_floor_slots_side(sd)) {
         e = std::string(what) + " would take the expert cache" + card + " below the slots the next prompt chunk needs";
@@ -673,19 +673,19 @@ bool QfnEngine::graph_room_side(const KvSide& sd, uint64_t bytes, std::string& e
     for (size_t i = (size_t) (sd.lb * g.n_expert), hi = std::min<size_t>((size_t) (sd.le * g.n_expert), host_res.size()); i < hi; ++i)
         if (host_res[i] >= live) {
             sd.evicted->emplace_back((int32_t) i, host_res[i]);
-            host_res[i] = swaggifier::core::kNotResident;
+            host_res[i] = hosohoso::core::kNotResident;
             off.push_back((int32_t) i);
         }
     {   // res_upload() and relend() work on CUDA0
-        const swaggifier::core::OnDevice on0(home_dev());
+        const hosohoso::core::OnDevice on0(home_dev());
         res_upload();
         relend();
     }
-    swaggifier::log::info("swaggifier serve", "%s: +%.0f MiB, the expert cache %lld -> %lld slots, in %.1f ms", what,
+    hosohoso::log::info("hosohoso serve", "%s: +%.0f MiB, the expert cache %lld -> %lld slots, in %.1f ms", what,
                       (double) add / 1048576.0, (long long) before, (long long) xc.slots(),
                       std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
     if (planned) {
-        if (const cudaError_t me = swaggifier::core::gpu_mem_info(&free_b, &total_b); me != cudaSuccess) {
+        if (const cudaError_t me = hosohoso::core::gpu_mem_info(&free_b, &total_b); me != cudaSuccess) {
             (void) cudaGetLastError();
             e = std::string(what) + ": the free VRAM recheck failed (" + cudaGetErrorString(me) + ")";
             return false;
@@ -702,42 +702,42 @@ bool QfnEngine::graph_room_side(const KvSide& sd, uint64_t bytes, std::string& e
 bool QfnEngine::df_rings(int b, std::string& e) {
     kv_short = false;
     if (!df_on || dflash2.has_rings(b)) return true;
-    const uint64_t gran = std::max<uint64_t>(swaggifier::core::vmm::granularity(), 1);
+    const uint64_t gran = std::max<uint64_t>(hosohoso::core::vmm::granularity(), 1);
     const uint64_t charge = (dflash2.ring_set_bytes() + gran - 1) / gran * gran;
     if (graph_room(charge, e, "a slot's drafter rings", &slot_state(b)) && dflash2.rings_for(b, e)) return true;
     // the KV pool's answer to the request (wait or refusal) does not carry this reason
-    if (kv_short) swaggifier::log::info("swaggifier serve", "slot %d's request: %s", b, e.c_str());
+    if (kv_short) hosohoso::log::info("hosohoso serve", "slot %d's request: %s", b, e.c_str());
     return false;
 }
 
-bool QfnEngine::kv_release(swaggifier::core::SessionState& s, int64_t cells, std::string& e, bool regrow, bool to_zero) {
+bool QfnEngine::kv_release(hosohoso::core::SessionState& s, int64_t cells, std::string& e, bool regrow, bool to_zero) {
     return kv_release_side(kv_side(0), s, cells, e, regrow, to_zero);
 }
 
-bool QfnEngine::kv_release_side(const KvSide& sd, swaggifier::core::SessionState& s, int64_t cells, std::string& e, bool regrow, bool to_zero) {
-    swaggifier::core::ExpertCache& xc = *sd.cache;
+bool QfnEngine::kv_release_side(const KvSide& sd, hosohoso::core::SessionState& s, int64_t cells, std::string& e, bool regrow, bool to_zero) {
+    hosohoso::core::ExpertCache& xc = *sd.cache;
     if (kv_floor <= 0) return true;
     // a slot past the first gives everything back, its state too, when its conversation leaves; a pool slot keeps what it
     // holds, the solo session at least its base
     cells = to_zero ? 0 : std::min<int64_t>(o.batch > 0 ? cells : std::max<int64_t>(cells, kv_floor), s.max_cells);
-    if (swaggifier::core::session_kv_bytes_for(s, swaggifier::core::session_kv_cells(s)) <=
-        swaggifier::core::session_kv_bytes_for(s, cells)) return true;
-    std::optional<swaggifier::core::OnDevice> dev_on;   // the side's own card (side 0 is CUDA0, sd.dev < 0)
+    if (hosohoso::core::session_kv_bytes_for(s, hosohoso::core::session_kv_cells(s)) <=
+        hosohoso::core::session_kv_bytes_for(s, cells)) return true;
+    std::optional<hosohoso::core::OnDevice> dev_on;   // the side's own card (side 0 is CUDA0, sd.dev < 0)
     if (sd.dev >= 0) dev_on.emplace(sd.dev);
     const auto t0 = Clock::now();
     if (!kv_drain(e)) return false;
-    const int64_t before = xc.slots(), had = swaggifier::core::session_kv_cells(s);
-    if (!swaggifier::core::session_kv_unmap(s, cells, e)) { e = "elastic KV: " + e; return false; }
+    const int64_t before = xc.slots(), had = hosohoso::core::session_kv_cells(s);
+    if (!hosohoso::core::session_kv_unmap(s, cells, e)) { e = "elastic KV: " + e; return false; }
     if (regrow && !cache_regrow_side(sd, e)) return false;
     ++kv_moves;
     // a pool slot's turn often gives back nothing a page holds: said only when something moved
-    if (had != swaggifier::core::session_kv_cells(s) || before != xc.slots())
-    swaggifier::log::info("swaggifier serve", "elastic KV: %lld -> %lld cells backed, the expert cache %lld -> %lld "
-                         "slots, in %.1f ms", (long long) had, (long long) swaggifier::core::session_kv_cells(s),
+    if (had != hosohoso::core::session_kv_cells(s) || before != xc.slots())
+    hosohoso::log::info("hosohoso serve", "elastic KV: %lld -> %lld cells backed, the expert cache %lld -> %lld "
+                         "slots, in %.1f ms", (long long) had, (long long) hosohoso::core::session_kv_cells(s),
                  (long long) before, (long long) xc.slots(),
                  std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
     kv_ceiling_note();
     return true;
 }
 
-}  // namespace swaggifier::models::qwen4exp::serve
+}  // namespace hosohoso::models::qwen4exp::serve

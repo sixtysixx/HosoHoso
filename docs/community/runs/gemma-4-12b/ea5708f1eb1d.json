@@ -32,5 +32,5 @@
   "draft_len_struct": 5.9,
   "draft_len_prose": 2.6,
   "engine_args": "--gpu 0 --max-context 65361",
-  "notes": "Swaggifier v0.6.0 (111b050), Docker build. NAS with other apps running, GPU free. Pack Gemma-4-12B-it-F8 (jesdga/Gemma-4-Swaggifier)."
+  "notes": "HosoHoso v0.6.0 (111b050), Docker build. NAS with other apps running, GPU free. Pack Gemma-4-12B-it-F8 (jesdga/Gemma-4-HosoHoso)."
 }

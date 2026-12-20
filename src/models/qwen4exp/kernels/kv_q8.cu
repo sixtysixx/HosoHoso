@@ -1,27 +1,27 @@
-// src/models/qwen4exp/kernels/kv_q8.cu - see include/swaggifier/models/qwen4exp/kernels/kv_q8.hpp.
-#include "swaggifier/models/qwen4exp/kernels/kv_q8.hpp"
-#include "swaggifier/kernels/f16_bits.hpp"
+// src/models/qwen4exp/kernels/kv_q8.cu - see include/hosohoso/models/qwen4exp/kernels/kv_q8.hpp.
+#include "hosohoso/models/qwen4exp/kernels/kv_q8.hpp"
+#include "hosohoso/kernels/f16_bits.hpp"
 
 #include <cuda_runtime.h>
 
 #include <cstdio>
 #include <cstdlib>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 void check(const char* what) {
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "kv_q8: %s: %s", what, cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "kv_q8: %s: %s", what, cudaGetErrorString(e));
         std::exit(1);
     }
 }
 
 void validate(const QsaShapes& s, const char* what) {
     if (s.head_dim % KV_Q8_GROUP != 0 || s.n_head_kv <= 0 || s.page_size <= 0) {
-        swaggifier::log::error("swaggifier", "kv_q8: %s: head_dim %lld must be a multiple of %d", what, (long long) s.head_dim,
+        hosohoso::log::error("hosohoso", "kv_q8: %s: head_dim %lld must be a multiple of %d", what, (long long) s.head_dim,
                      KV_Q8_GROUP);
         std::exit(1);
     }
@@ -131,4 +131,4 @@ void kv_gather_q8_step(const int8_t* k_q, const int8_t* v_q, const uint16_t* k_s
     check("kv_gather_q8 launch");
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

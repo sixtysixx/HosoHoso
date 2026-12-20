@@ -1,13 +1,13 @@
 // src/models/gemma4/kernels/attn.cu - the attention's preparation, the rotary tables and the decode attention's merge
-// (swaggifier/models/gemma4/kernels.hpp; the chunks in attn_mma.cu).
+// (hosohoso/models/gemma4/kernels.hpp; the chunks in attn_mma.cu).
 //
 // A warp holds one head row: lane L the dims [L * hd / 32, (L + 1) * hd / 32), so dim i and its rotary partner i + hd / 2
 // sit in lanes L and L + 16. A rotation's cos and sin come from the rotary tables (RopeTab).
-#include "swaggifier/models/gemma4/kernels.hpp"
+#include "hosohoso/models/gemma4/kernels.hpp"
 
 #include "attn_split.cuh"
-#include "swaggifier/kernels/bf16_bits.hpp"
-#include "swaggifier/kernels/pdl.hpp"
+#include "hosohoso/kernels/bf16_bits.hpp"
+#include "hosohoso/kernels/pdl.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_fp8.h>
@@ -17,10 +17,10 @@
 #include <stdexcept>
 #include <string>
 
-namespace swaggifier::models::gemma4 {
+namespace hosohoso::models::gemma4 {
 namespace {
 
-namespace bk = swaggifier::kernels;
+namespace bk = hosohoso::kernels;
 
 void check(const char* what) {
     if (const cudaError_t e = cudaGetLastError(); e != cudaSuccess)
@@ -256,4 +256,4 @@ void attn_decode(const Attn& a, int rows, void* stream) {
     check("attn_merge");
 }
 
-}  // namespace swaggifier::models::gemma4
+}  // namespace hosohoso::models::gemma4

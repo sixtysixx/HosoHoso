@@ -5,13 +5,13 @@
 // whole, two sessions batched) give the same picks and logits; a checkpoint taken, decoded past and restored gives them
 // again.  Cuts 56, 48 and 44, fp16 and int8 KV, the block drafter on and off; with a picture's path as the second argument,
 // a picture read across the cards too.  With three GPUs the layers split over three cards give a two-card split's output to
-// the bit as well (the MTP drafter too, with a pack that carries one).  SWAGGIFIER_QWEN35_NO_ONE_CARD skips the one-card runs, for
+// the bit as well (the MTP drafter too, with a pack that carries one).  HOSOHOSO_QWEN35_NO_ONE_CARD skips the one-card runs, for
 // a pack that does not fit one card (the three-card runs then stand on a two-card one).  Needs a 27B pack (argument or
-// SWAGGIFIER_QWEN35_PACK) and two GPUs; exits 77 without them.
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/core/checkpoint_transfer.hpp"
-#include "swaggifier/core/model_file.hpp"
-#include "swaggifier/model/adapter.hpp"
+// HOSOHOSO_QWEN35_PACK) and two GPUs; exits 77 without them.
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/core/checkpoint_transfer.hpp"
+#include "hosohoso/core/model_file.hpp"
+#include "hosohoso/model/adapter.hpp"
 #include "models/qwen35/adapter.hpp"
 
 #include <cuda_runtime.h>
@@ -23,7 +23,7 @@
 #include <string>
 #include <vector>
 
-using namespace swaggifier;
+using namespace hosohoso;
 
 namespace {
 int failures = 0;
@@ -106,11 +106,11 @@ int32_t window(model::ModelSession& s, const int32_t* tok, int T, int64_t pos, O
 }
 
 // CUDA devices 0 .. n-1 in split, the cut left to the shares (a two-card --diag-gpu-cut is two_cards)
-swaggifier::model::GpuCards n_cards(int n) {
-    swaggifier::model::GpuCards c;
-    c.mode = swaggifier::program::GpuMode::Split;
+hosohoso::model::GpuCards n_cards(int n) {
+    hosohoso::model::GpuCards c;
+    c.mode = hosohoso::program::GpuMode::Split;
     for (int d = 0; d < n; ++d) {
-        swaggifier::model::GpuCards::Card k;
+        hosohoso::model::GpuCards::Card k;
         k.device = d;
         k.index = d;
         k.label = "GPU " + std::to_string(d);
@@ -120,12 +120,12 @@ swaggifier::model::GpuCards n_cards(int n) {
 }
 
 // CUDA devices 0 and 1 in `mode`, a split's cut given (0: from the shares)
-swaggifier::model::GpuCards two_cards(swaggifier::program::GpuMode mode, int cut = 0) {
-    swaggifier::model::GpuCards c;
+hosohoso::model::GpuCards two_cards(hosohoso::program::GpuMode mode, int cut = 0) {
+    hosohoso::model::GpuCards c;
     c.mode = mode;
     c.diag_cut = cut;
     for (int d = 0; d < 2; ++d) {
-        swaggifier::model::GpuCards::Card k;
+        hosohoso::model::GpuCards::Card k;
         k.device = d;
         k.index = d;
         k.label = "GPU " + std::to_string(d);
@@ -146,7 +146,7 @@ Out run(const model::ModelAdapter& a, const std::string& pack, const Setup& su) 
     if (su.three) {
         req.gpus = n_cards(3);
     } else if (su.cut) {
-        req.gpus = two_cards(swaggifier::program::GpuMode::Split, su.cut);
+        req.gpus = two_cards(hosohoso::program::GpuMode::Split, su.cut);
     }
     req.sessions = 2;
     model::Started started;
@@ -239,7 +239,7 @@ std::vector<uint64_t> vision_run(const model::ModelAdapter& a, const std::string
     req.max_context = 8192;
     req.vision = true;
     if (cut) {
-        req.gpus = two_cards(swaggifier::program::GpuMode::Split, cut);
+        req.gpus = two_cards(hosohoso::program::GpuMode::Split, cut);
     }
     model::Started started;
     if (const model::Result e = a.start(req, started); !e.ok()) die("start", e.message);
@@ -307,18 +307,18 @@ bool has_tensor(const std::string& pack, const char* name) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    const char* env = std::getenv("SWAGGIFIER_QWEN35_PACK");
+    const char* env = std::getenv("HOSOHOSO_QWEN35_PACK");
     const std::string pack = argc > 1 ? argv[1] : env ? env : "";
     int devices = 0;
     if (pack.empty() || cudaGetDeviceCount(&devices) != cudaSuccess || devices < 2) {
-        std::printf("skip: no 27B pack (argument or SWAGGIFIER_QWEN35_PACK) or fewer than two GPUs\n");
+        std::printf("skip: no 27B pack (argument or HOSOHOSO_QWEN35_PACK) or fewer than two GPUs\n");
         return 77;
     }
     core::ModelFile file;
     std::string err;
     if (!file.open(pack, err) || !file.load_meta(err) || !file.register_gguf_view(err)) die(pack.c_str(), err);
     const std::unique_ptr<model::ModelAdapter> a = models::qwen35::make_adapter();
-    const bool one_card = std::getenv("SWAGGIFIER_QWEN35_NO_ONE_CARD") == nullptr;
+    const bool one_card = std::getenv("HOSOHOSO_QWEN35_NO_ONE_CARD") == nullptr;
     if (one_card) {
         compare(*a, pack, {0, true, false, 8200}, {56, 48, 44});
         compare(*a, pack, {0, true, true, 16400}, {48});

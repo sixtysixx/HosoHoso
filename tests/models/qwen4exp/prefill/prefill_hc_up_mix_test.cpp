@@ -9,9 +9,9 @@
 //   5. unless --no-bench: us per call, TFLOP/s of the product and GB/s of the bytes moved, against the two steps.
 //
 //     build/prefill_hc_up_mix_test [--no-bench]
-#include "swaggifier/models/qwen4exp/kernels/hc_fused.hpp"
-#include "swaggifier/models/qwen4exp/prefill/gemm.hpp"
-#include "swaggifier/models/qwen4exp/prefill/kernels.hpp"
+#include "hosohoso/models/qwen4exp/kernels/hc_fused.hpp"
+#include "hosohoso/models/qwen4exp/prefill/gemm.hpp"
+#include "hosohoso/models/qwen4exp/prefill/kernels.hpp"
 
 #include <cuda_runtime.h>
 
@@ -24,8 +24,8 @@
 #include <string>
 #include <vector>
 
-namespace P = swaggifier::prefill;
-namespace K = swaggifier::kernels;
+namespace P = hosohoso::prefill;
+namespace K = hosohoso::kernels;
 
 namespace {
 

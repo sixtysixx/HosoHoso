@@ -17,9 +17,9 @@ __pycache__/
 .DS_Store
 .arive/
 .omp/
-swaggifier_config.json
-swaggifier_config.totals.json
-swaggifier_config.totals.prev.json
+hosohoso_config.json
+hosohoso_config.totals.json
+hosohoso_config.totals.prev.json
 
 # local benchmark results and cloned graders
 /results/
@@ -28,7 +28,7 @@ swaggifier_config.totals.prev.json
 
 # model artifacts that can land outside /models/
 *.gguf
-*.swaggifier
+*.hosohoso
 
 # compression tool artifacts, datasets and build outputs
 /artifacts/

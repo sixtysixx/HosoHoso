@@ -1,12 +1,12 @@
 // tests/kernels/cpu/kq_cpu_rows_test.cpp - bit-exact parity and microbenchmark for AVX2 multi-token
 // K-quant (Q2_K..Q6_K), Q5_0, Q5_1, and Q8_0 expert row kernels against ggml-cpu's single-token vec_dot.
-#include "swaggifier/kernels/cpu/expert.hpp"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/kernels/cpu/kq_avx2.hpp"
-#include "swaggifier/kernels/cpu/native_expert.hpp"
-#include "swaggifier/kernels/cpu/swiglu.hpp"
+#include "hosohoso/kernels/cpu/expert.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/kernels/cpu/kq_avx2.hpp"
+#include "hosohoso/kernels/cpu/native_expert.hpp"
+#include "hosohoso/kernels/cpu/swiglu.hpp"
 
-#include "swaggifier/ggml/ggml.h"
+#include "hosohoso/ggml/ggml.h"
 
 #include <algorithm>
 #include <chrono>
@@ -21,7 +21,7 @@
 
 namespace {
 
-using namespace swaggifier::kernels::cpu;
+using namespace hosohoso::kernels::cpu;
 
 std::vector<uint8_t> quantize_rows(ggml_type type, int rows, int cols, uint32_t seed) {
     const auto* qt = ggml_get_type_traits(type);
@@ -372,7 +372,7 @@ void run_bench() {
 }  // namespace
 
 int main(int argc, char** argv) {
-    using namespace swaggifier::kernels::cpu;
+    using namespace hosohoso::kernels::cpu;
     if (!cpu_avx2_ok()) {
         std::printf("kq_cpu_rows_test: AVX2 not present, skipped\n");
         return 77;

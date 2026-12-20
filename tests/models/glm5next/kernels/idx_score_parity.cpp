@@ -89,7 +89,7 @@ int main() {
         cudaMemcpy(d_pooled, pooled.data(), pooled.size() * 4, cudaMemcpyHostToDevice);
         cudaMemcpy(d_pos, pos, sizeof(int32_t) * n_tokens, cudaMemcpyHostToDevice);
 
-        swaggifier::models::glm5next::idx_score(d_iq, d_w, d_pooled, d_pos, d_scores, n_tokens, n_pool, g.n_head,
+        hosohoso::models::glm5next::idx_score(d_iq, d_w, d_pooled, d_pos, d_scores, n_tokens, n_pool, g.n_head,
                                             g.head_dim, g.pool, w_scale, 0);
         check(cudaGetLastError() == cudaSuccess, "idx_score launches");
         check(cudaDeviceSynchronize() == cudaSuccess, "idx_score runs");
@@ -142,7 +142,7 @@ int main() {
         std::vector<float> one(n_pool);
         float alone = 0.0f;
         for (int t = 0; t < n_tokens; ++t) {
-            swaggifier::models::glm5next::idx_score(d_iq + (size_t) t * g.n_head * g.head_dim,
+            hosohoso::models::glm5next::idx_score(d_iq + (size_t) t * g.n_head * g.head_dim,
                                                 d_w + (size_t) t * g.n_head, d_pooled, d_pos + t, d_one, 1, n_pool,
                                                 g.n_head, g.head_dim, g.pool, w_scale, 0);
             if (cudaGetLastError() != cudaSuccess || cudaDeviceSynchronize() != cudaSuccess) {

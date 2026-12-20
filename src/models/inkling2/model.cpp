@@ -1,32 +1,32 @@
 // src/models/inkling2/model.cpp - loads an Inkling 2 pack: every weight to the main card (with the layer split the later
 // layers' to the second), the embedding to mapped host memory, then the context sized from what the weights leave.
-#include "swaggifier/program/flag_rules.hpp"
-#include "swaggifier/core/gpu_mem_info.hpp"
-#include "swaggifier/core/device_copy.hpp"
-#include "swaggifier/core/device.hpp"
+#include "hosohoso/program/flag_rules.hpp"
+#include "hosohoso/core/gpu_mem_info.hpp"
+#include "hosohoso/core/device_copy.hpp"
+#include "hosohoso/core/device.hpp"
 #include "models/inkling2/caches.hpp"
 #include "models/inkling2/model.hpp"
 
-#include "swaggifier/core/expert_cache.hpp"
-#include "swaggifier/core/progress.hpp"
-#include "swaggifier/core/loader.hpp"
-#include "swaggifier/core/vmm.hpp"
-#include "swaggifier/core/window_sync.hpp"
-#include "swaggifier/ggml/ggml.h"
-#include "swaggifier/kernels/iq_kernels.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/models/inkling2/kernels.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/memory.hpp"
-#include "swaggifier/kernels/iq_kernels.hpp"
-#include "swaggifier/kernels/sampler.hpp"
-#include "swaggifier/kernels/window_gemm.hpp"
-#include "swaggifier/platform/system.hpp"
-#include "swaggifier/prefill/moe_mmq.hpp"
-#include "swaggifier/prefill/peer_share.hpp"
-#include "swaggifier/prefill/q8_gemm.hpp"
-#include "swaggifier/model/batch_driver.hpp"
-#include "swaggifier/model/multi_gpu.hpp"
+#include "hosohoso/core/expert_cache.hpp"
+#include "hosohoso/core/progress.hpp"
+#include "hosohoso/core/loader.hpp"
+#include "hosohoso/core/vmm.hpp"
+#include "hosohoso/core/window_sync.hpp"
+#include "hosohoso/ggml/ggml.h"
+#include "hosohoso/kernels/iq_kernels.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/models/inkling2/kernels.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/memory.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"
+#include "hosohoso/kernels/sampler.hpp"
+#include "hosohoso/kernels/window_gemm.hpp"
+#include "hosohoso/platform/system.hpp"
+#include "hosohoso/prefill/moe_mmq.hpp"
+#include "hosohoso/prefill/peer_share.hpp"
+#include "hosohoso/prefill/q8_gemm.hpp"
+#include "hosohoso/model/batch_driver.hpp"
+#include "hosohoso/model/multi_gpu.hpp"
 #include "models/inkling2/loan_layout.hpp"
 #include "models/inkling2/plan_charge.hpp"
 #include "models/inkling2/prompt.hpp"
@@ -45,7 +45,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace swaggifier::models::inkling2 {
+namespace hosohoso::models::inkling2 {
 // the plan's batch width and a lone slot's window follow the kernels' widths (plan_charge.hpp is CUDA-free for its test)
 static_assert(kPlanBatchRows == kBatchRows && kPlanSlotRows == kDecodeRows, "plan_charge.hpp follows kernels.hpp");
 namespace {
@@ -244,7 +244,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
     {
         const program::VramReserve reserve = program::resolve_vram_reserve(req.vram_reserve_given, req.vram_reserve_mib,
                                                                            (int) (kCardSpare / kMiB), (int) (driver_floor() / kMiB));
-        program::log_vram_reserve("swaggifier inkling2", reserve);
+        program::log_vram_reserve("hosohoso inkling2", reserve);
         spare_ = reserve.how == program::VramReserve::How::Default ? 0 : (uint64_t) reserve.mib * kMiB;   // (0: each step's own default)
     }
     cudaGetDevice(&device_);
@@ -329,7 +329,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
     // the first layer's q rows — and decode may then read them as they are (session.cpp), while every other path keeps
     // the Q8_0 copy the loader rounds from the same tensor.
     trunk_bf16_ = pack_trunk_bf16();
-    if (trunk_bf16_) log::info("swaggifier inkling2", "trunk: BF16 in the pack, decode reads it as BF16");
+    if (trunk_bf16_) log::info("hosohoso inkling2", "trunk: BF16 in the pack, decode reads it as BF16");
     for (int l = 0; l < g.n_layers; ++l) {
         LayerWeights& w = layers_[(size_t) l];
         ldev_ = card_device(card_of(l));   // the layer's weights on its card
@@ -434,7 +434,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
         }
         // the experts' layout; they load once the context has said how many stay on the card
         const ExpertLayer& el = pack_.experts[(size_t) l];
-        if (!swaggifier::kernels::native_expert_supported(el.gu_type, el.d_type, g.n_embd, g.n_ff_exp))
+        if (!hosohoso::kernels::native_expert_supported(el.gu_type, el.d_type, g.n_embd, g.n_ff_exp))
             return fail("layer " + std::to_string(l) + ": no grouped expert kernels for gate/up type " +
                         std::to_string(el.gu_type) + ", down type " + std::to_string(el.d_type));
         w.gu_type = el.gu_type;
@@ -457,12 +457,12 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
     uint64_t vision_modules = 0;
     if (req.vision) {
         size_t before = 0, after = 0, total_b = 0;
-        swaggifier::core::gpu_mem_info(&before, &total_b);
+        hosohoso::core::gpu_mem_info(&before, &total_b);
         if (!vis_.stage(pack_.vision, g.n_embd, err)) return fail("vision: " + err);
-        swaggifier::core::gpu_mem_info(&after, &total_b);
+        hosohoso::core::gpu_mem_info(&after, &total_b);
         vision_modules = std::min<uint64_t>(before > after ? before - after : 0, kCardSpare / 4);
         vis_.set_lender({[this](uint64_t bytes, std::string& e) { return lend_room(bytes, e); }, [this] { refill(); }});
-        swaggifier::log::info("swaggifier inkling2", "image encoder: %.2f GiB staged in page-locked RAM, 0 GiB of the card kept for it (its "
+        hosohoso::log::info("hosohoso inkling2", "image encoder: %.2f GiB staged in page-locked RAM, 0 GiB of the card kept for it (its "
                           "kernels' %.0f MiB inside the card's spare; a request's pictures borrow up to %.2f GiB of expert memory "
                           "and give it back)",
                           (double) vis_.weights_bytes() / (double) kGiB, (double) vision_modules / (double) kMiB,
@@ -531,7 +531,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
             for (int c = 0; c < 2; ++c) {
                 cudaSetDevice(card_device(c));
                 size_t fb = 0, tb = 0;
-                swaggifier::core::gpu_mem_info(&fb, &tb);
+                hosohoso::core::gpu_mem_info(&fb, &tb);
                 if (model::Result r = size_pool(c, fb); !r.ok()) {
                     cudaSetDevice(device_);
                     return r;
@@ -544,7 +544,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
         // go to RAM, just enough (spill.hpp). --expert-cache N keeps at most N on the card (a diagnostic).
         {
             size_t free_b = 0, total_b = 0;
-            if (const cudaError_t e = swaggifier::core::gpu_mem_info(&free_b, &total_b); e != cudaSuccess)
+            if (const cudaError_t e = hosohoso::core::gpu_mem_info(&free_b, &total_b); e != cudaSuccess)
                 return fail(std::string("cannot read the card's memory: ") + cudaGetErrorString(e));
             std::vector<uint64_t> stride;
             for (const LayerWeights& w : layers_) stride.push_back(w.expert_stride);
@@ -599,7 +599,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
                     else hi = mid - 1;
                 }
                 if (fits(lo))
-                    swaggifier::log::warn("swaggifier inkling2", "slots: %d of the %d --max-running allows fit beside one conversation of "
+                    hosohoso::log::warn("hosohoso inkling2", "slots: %d of the %d --max-running allows fit beside one conversation of "
                                       "--max-context %lld on CUDA%d; the rest are not made",
                                       lo, asked, (long long) want, device_);
                 n_sess = lo;
@@ -611,7 +611,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
             uint64_t short_b = short_now();
             const size_t first_buffer = dev_.size();
             for (int attempt = 0;; ++attempt) {
-                swaggifier::log::info("swaggifier inkling2", "card plan: %.2f GiB free; experts %.2f GiB, the slots' own %.2f GiB (%.1f MiB each), "
+                hosohoso::log::info("hosohoso inkling2", "card plan: %.2f GiB free; experts %.2f GiB, the slots' own %.2f GiB (%.1f MiB each), "
                                   "shared and spare %.2f GiB, the least pool %.2f GiB",
                                   (double) free_b / (double) kGiB, (double) full / (double) kGiB,
                                   (double) (own_on(0) * (uint64_t) n_sess) / (double) kGiB, (double) own_on(0) / (double) kMiB,
@@ -634,7 +634,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
                         heat_.start((size_t) g.n_layers * g.n_expert, g.n_expert, spill_.ram, visits);
                         uint64_t ram = 0;
                         for (int l = 0; l < g.n_layers; ++l) ram += (uint64_t) spill_.n_spill[(size_t) l] * stride[(size_t) l];
-                        swaggifier::log::info("swaggifier inkling2",
+                        hosohoso::log::info("hosohoso inkling2",
                                           "experts: %lld of %lld in RAM (%.2f GiB, the least routed%s), %.2f GiB on the card with %.0f MiB of "
                                           "prompt staging, so --max-context %lld fits",
                                           (long long) spill_.spilled, (long long) g.n_layers * g.n_expert, (double) ram / (double) kGiB,
@@ -646,14 +646,14 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
                     if (!peer_open(req.gpus, err)) return {model::Status::Error, err};
                     int64_t held = 0;
                     for (int n : peer_n_) held += n;
-                    swaggifier::log::info("swaggifier inkling2", "gpu-mode peer: %lld of the %lld experts in RAM are on CUDA%d (%.2f GiB), %lld stay on the CPU",
+                    hosohoso::log::info("hosohoso inkling2", "gpu-mode peer: %lld of the %lld experts in RAM are on CUDA%d (%.2f GiB), %lld stay on the CPU",
                                       (long long) held, (long long) spill_.spilled, peer_->device(), (double) peer_bytes_ / (double) kGiB,
                                       (long long) (spill_.spilled - held));
                 }
                 compute_prefill_arena_();
                 if (!adaptive) {
                     if (model::Result r = load_experts(reads, file, experts); !r.ok()) return r;
-                    if (const cudaError_t e = swaggifier::core::gpu_mem_info(&free_b, &total_b); e != cudaSuccess)
+                    if (const cudaError_t e = hosohoso::core::gpu_mem_info(&free_b, &total_b); e != cudaSuccess)
                         return fail(std::string("cannot read the card's memory: ") + cudaGetErrorString(e));
                     if (model::Result r = size_pool(0, free_b); !r.ok()) return r;
                     break;
@@ -661,7 +661,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
                 core::LoadPlan expert_reads;
                 const int expert_file = expert_reads.file_fd(fd_);
                 if (model::Result r = load_experts(expert_reads, expert_file, experts); !r.ok()) return r;
-                if (const cudaError_t e = swaggifier::core::gpu_mem_info(&free_b, &total_b); e != cudaSuccess)
+                if (const cudaError_t e = hosohoso::core::gpu_mem_info(&free_b, &total_b); e != cudaSuccess)
                     return fail(std::string("cannot read the card's memory: ") + cudaGetErrorString(e));
                 const model::Result budget = size_pool(0, free_b);
                 if (budget.ok()) {
@@ -671,13 +671,13 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
                 if (attempt == 3) return budget;
                 const uint64_t shortfall = kept_on(0) + pool_on(0) - free_b;
                 short_b = retry_spill_need(full, has_spill_ ? spill_.device : full, shortfall, pool_on(0));
-                swaggifier::log::warn("swaggifier inkling2",
+                hosohoso::log::warn("hosohoso inkling2",
                                   "startup placement: %llu MiB short beside the requested context; replanning fixed experts (%d/3)",
                                   (unsigned long long) ((shortfall + kMiB - 1) / kMiB), attempt + 1);
                 expert_reads = {};
                 if (model::Result r = discard_start_experts(first_buffer); !r.ok()) return r;
                 experts = 0;
-                if (const cudaError_t e = swaggifier::core::gpu_mem_info(&free_b, &total_b); e != cudaSuccess)
+                if (const cudaError_t e = hosohoso::core::gpu_mem_info(&free_b, &total_b); e != cudaSuccess)
                     return fail(std::string("cannot read the card's memory after cleanup: ") + cudaGetErrorString(e));
                 short_b = std::max(short_b, short_now());
                 if (rank.empty() && !req.expert_profile.empty()) {
@@ -698,7 +698,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
                         " MiB)");
         for (int c = 0; c < cards(); ++c)
             if (!req.kv_pool)
-                swaggifier::log::info("swaggifier inkling2", "KV%s: each of the %d slot%s holds its own %lld positions (--kv-pool off)",
+                hosohoso::log::info("hosohoso inkling2", "KV%s: each of the %d slot%s holds its own %lld positions (--kv-pool off)",
                                   cards() > 1 ? (" on CUDA" + std::to_string(card_device(c))).c_str() : "", n_sess, n_sess == 1 ? "" : "s",
                                   (long long) want);
             else
@@ -715,7 +715,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
                     return (long long) lo;
                 };
                 const long long each = reach(n_sess);
-                swaggifier::log::info("swaggifier inkling2",
+                hosohoso::log::info("hosohoso inkling2",
                                   "KV pool%s: %.0f MiB, %lld positions across the %d slot%s (%lld a slot when all are full; one slot "
                                   "can reach %lld)",
                                   cards() > 1 ? (" on CUDA" + std::to_string(card_device(c))).c_str() : "",
@@ -723,7 +723,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
                                   reach(1));
             }
     }
-    swaggifier::log::info("swaggifier inkling2", "weights on the GPU: dense %.2f GiB, experts %.2f GiB; the embedding in host memory (%.2f GiB)",
+    hosohoso::log::info("hosohoso inkling2", "weights on the GPU: dense %.2f GiB, experts %.2f GiB; the embedding in host memory (%.2f GiB)",
                       (double) dense / (double) kGiB, (double) experts / (double) kGiB,
                       (double) (n_vocab * n_embd * 2) / (double) kGiB);
     model::Result r;
@@ -922,16 +922,16 @@ model::Result InklingModel::load_experts(core::LoadPlan& reads, int file, uint64
             for (int e = 0; e < g.n_expert; ++e)
                 if (peer_held(l, e)) by_slot[(size_t) e] = -1;
             int32_t* map = reinterpret_cast<int32_t*>(device_buf((uint64_t) g.n_expert * 4));
-            if (!map || swaggifier::core::device_copy(map, by_slot.data(), (size_t) g.n_expert * 4, cudaMemcpyHostToDevice) != cudaSuccess)
+            if (!map || hosohoso::core::device_copy(map, by_slot.data(), (size_t) g.n_expert * 4, cudaMemcpyHostToDevice) != cudaSuccess)
                 return fail("out of device memory loading layer " + std::to_string(l) + "'s expert slots");
             w.slot_map = map;
             int32_t* full = reinterpret_cast<int32_t*>(device_buf((uint64_t) g.n_expert * 4));
-            if (!full || swaggifier::core::device_copy(full, slot.data(), (size_t) g.n_expert * 4, cudaMemcpyHostToDevice) != cudaSuccess)
+            if (!full || hosohoso::core::device_copy(full, slot.data(), (size_t) g.n_expert * 4, cudaMemcpyHostToDevice) != cudaSuccess)
                 return fail("out of device memory loading layer " + std::to_string(l) + "'s expert slots");
             w.slot_full = full;
         }
         if (!(w.blob_table = reinterpret_cast<unsigned long long*>(device_buf(table.size() * 8))) ||
-            swaggifier::core::device_copy(w.blob_table, table.data(), table.size() * 8, cudaMemcpyHostToDevice) != cudaSuccess)
+            hosohoso::core::device_copy(w.blob_table, table.data(), table.size() * 8, cudaMemcpyHostToDevice) != cudaSuccess)
             return fail("out of device memory loading layer " + std::to_string(l) + "'s expert table");
     }
     cudaSetDevice(device_);
@@ -987,7 +987,7 @@ model::SplitSpec InklingModel::split_spec(const model::GpuCards& c) const {
     for (const model::GpuCards::Card& card : c.cards) {
         cudaSetDevice(card.device);
         size_t free_b = 0, total_b = 0;
-        s.room.push_back(swaggifier::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess ? free_b : 0);
+        s.room.push_back(hosohoso::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess ? free_b : 0);
     }
     cudaSetDevice(device_);
     return s;
@@ -998,7 +998,7 @@ bool InklingModel::split_place(const model::SplitCut& cut, const std::vector<int
     cut_ = cut.first[1];
     second_ = devices[1];
     split_need_ = cut.need;
-    swaggifier::log::info("swaggifier inkling2", "layer split: layers 0..%d on CUDA%d, %d..%d on CUDA%d, %d hand-offs a window", cut_ - 1,
+    hosohoso::log::info("hosohoso inkling2", "layer split: layers 0..%d on CUDA%d, %d..%d on CUDA%d, %d hand-offs a window", cut_ - 1,
                       device_, cut_, g.n_layers - 1, second_, split_handoffs(g, cut_));
     return true;
 }
@@ -1046,7 +1046,7 @@ prefill::ShareRates InklingModel::peer_rates() const {
             rates_loaded_ = true;
         } else if (!rates_warned_) {   // one line per process; the latch is not set, a later read may retry
             rates_warned_ = true;
-            swaggifier::log::warn("swaggifier inkling2", "the peer prefill arena is disabled: the cards' link rates could not be read");
+            hosohoso::log::warn("hosohoso inkling2", "the peer prefill arena is disabled: the cards' link rates could not be read");
         }
     }
     const Geometry& g = pack_.geo;
@@ -1074,11 +1074,11 @@ void InklingModel::compute_prefill_arena_() {
         for (const int e : peer_run_order(held)) ram_rows.push_back(est[(size_t) e]);
         const LayerArgs args = build_layer_args(ram_rows, pairs, ram_n(l), layers_[(size_t) l].expert_stride,
                                                g.n_embd, g.n_used);
-        if (::swaggifier::models::inkling2::layer_arena(args, r).arena) arena_layer_ |= 1ull << l;   // the price took it: the arena holds the run
+        if (::hosohoso::models::inkling2::layer_arena(args, r).arena) arena_layer_ |= 1ull << l;   // the price took it: the arena holds the run
         else ++declined;
     }
     if (declined > 0)
-        swaggifier::log::info("swaggifier inkling2", "gpu-mode peer arena: %d layers declined by the price (the crossing is not the bottleneck or the win is under the margin)", declined);
+        hosohoso::log::info("hosohoso inkling2", "gpu-mode peer arena: %d layers declined by the price (the crossing is not the bottleneck or the win is under the margin)", declined);
 }
 
 void InklingModel::fill_prefill_arena() {
@@ -1102,7 +1102,7 @@ void InklingModel::fill_prefill_arena() {
         uint8_t* arena = spill_arena_[(size_t) l];
         uint8_t* base = peer_base(l);
         if (arena == nullptr || base == nullptr) {
-            swaggifier::log::warn("swaggifier inkling2", "gpu-mode peer arena: layer %d is not filled (its arena is unavailable) - prompts cross to the second card as they do today", l);
+            hosohoso::log::warn("hosohoso inkling2", "gpu-mode peer arena: layer %d is not filled (its arena is unavailable) - prompts cross to the second card as they do today", l);
             arena_layer_ &= ~(1ull << l);
             continue;
         }
@@ -1136,7 +1136,7 @@ void InklingModel::fill_prefill_arena() {
                 if (i) missing += ", ";
                 missing += std::to_string(missing_ids[i]);
             }
-            swaggifier::log::warn("swaggifier inkling2", "gpu-mode peer arena: layer %d experts %s not filled - prompts cross to the second card as they do today", l, missing.c_str());
+            hosohoso::log::warn("hosohoso inkling2", "gpu-mode peer arena: layer %d experts %s not filled - prompts cross to the second card as they do today", l, missing.c_str());
             arena_layer_ &= ~(1ull << l);   // the arena must not stand in for a layer it cannot hold whole
             continue;
         }
@@ -1149,7 +1149,7 @@ void InklingModel::fill_prefill_arena() {
     }
     cudaSetDevice(device_);
     if (filled > 0) {
-        swaggifier::log::info("swaggifier inkling2", "gpu-mode peer arena: %lld of the second card's %lld experts filled into %.2f GiB of arena; prompts run part of each arena-filled layer's rows on the main card",
+        hosohoso::log::info("hosohoso inkling2", "gpu-mode peer arena: %lld of the second card's %lld experts filled into %.2f GiB of arena; prompts run part of each arena-filled layer's rows on the main card",
                           (long long) filled, (long long) peer_total, filled_bytes / (double) kGiB);
     }
 }
@@ -1207,7 +1207,7 @@ bool InklingModel::peer_place(const model::PeerPlacement& p, std::string& err) {
             }
         peer_n_[(size_t) l] = j;   // the count is the map's own: the held run it numbered
         void* d = nullptr;
-        if (cudaMalloc(&d, (size_t) ne * 4) != cudaSuccess || swaggifier::core::device_copy(d, map.data(), (size_t) ne * 4, cudaMemcpyHostToDevice) != cudaSuccess) {
+        if (cudaMalloc(&d, (size_t) ne * 4) != cudaSuccess || hosohoso::core::device_copy(d, map.data(), (size_t) ne * 4, cudaMemcpyHostToDevice) != cudaSuccess) {
             cudaSetDevice(device_);
             err = "gpu-mode peer: out of device memory for the expert maps";
             return false;
@@ -1263,9 +1263,9 @@ model::Result InklingModel::attach(const model::LoadRequest&, std::vector<std::u
                 if (card_of(l) != c) continue;
                 LayerWeights& w = layers_[(size_t) l];
                 kernels::wgemm::q8_planes(w.proj, kProj, E, tmp, nullptr);
-                swaggifier::core::device_copy(w.proj, tmp, proj_b, cudaMemcpyDeviceToDevice);
+                hosohoso::core::device_copy(w.proj, tmp, proj_b, cudaMemcpyDeviceToDevice);
                 kernels::wgemm::q8_planes(w.out, E, 3072, tmp, nullptr);
-                swaggifier::core::device_copy(w.out, tmp, out_b, cudaMemcpyDeviceToDevice);
+                hosohoso::core::device_copy(w.out, tmp, out_b, cudaMemcpyDeviceToDevice);
                 const uint16_t* proj_sc = reinterpret_cast<const uint16_t*>(w.proj + (size_t) kProj * (size_t) E);
                 prefill::q8::transpose_scales(proj_sc, kProjQ, E, w.proj_q_sc_t, nullptr);
                 prefill::q8::transpose_scales(proj_sc + (size_t) kRowK * nb_e, kProjKV, E, w.proj_k_sc_t, nullptr);
@@ -1288,7 +1288,7 @@ model::Result InklingModel::attach(const model::LoadRequest&, std::vector<std::u
         if (cudaMalloc(&tmp, head_b) != cudaSuccess)
             return {model::Status::Error, "inkling2: out of device memory converting lm_head to q8_planes"};
         kernels::wgemm::q8_planes(head_, V, E, tmp, nullptr);
-        swaggifier::core::device_copy(head_, tmp, head_b, cudaMemcpyDeviceToDevice);
+        hosohoso::core::device_copy(head_, tmp, head_b, cudaMemcpyDeviceToDevice);
         cudaDeviceSynchronize();
         cudaFree(tmp);
     }
@@ -1299,7 +1299,7 @@ model::Result InklingModel::attach(const model::LoadRequest&, std::vector<std::u
     // that cannot be met is never silently served
     if (spare_) {
         size_t free_b = 0, total_b = 0;
-        if (swaggifier::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess && free_b < spare_) {
+        if (hosohoso::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess && free_b < spare_) {
             return {model::Status::Error,
                     "inkling2: --vram-reserve-mib " + std::to_string(spare_ / kMiB) + " MiB cannot be met after loading: only " +
                         std::to_string(free_b / kMiB) + " MiB free; lower --max-context or --spec, or use a bigger card"};
@@ -1308,7 +1308,7 @@ model::Result InklingModel::attach(const model::LoadRequest&, std::vector<std::u
     if (copies()) {   // the sessions' buffers are in place (their caches back only what the pool gave them): the RAM experts
                       // come back while the card has room beyond its spare
         size_t was_b = 0, free_b = 0, total_b = 0;
-        swaggifier::core::gpu_mem_info(&was_b, &total_b);
+        hosohoso::core::gpu_mem_info(&was_b, &total_b);
         sync_room();
         const int64_t before = card_copies();
         const uint64_t moved = promote(held_free(kCardSpare));
@@ -1317,8 +1317,8 @@ model::Result InklingModel::attach(const model::LoadRequest&, std::vector<std::u
             log_copy_change("startup failed", before);
             return {model::Status::Error, "inkling2: expert copy placement failed"};
         }
-        swaggifier::core::gpu_mem_info(&free_b, &total_b);
-        swaggifier::log::info("swaggifier inkling2", "elastic spill: %lld of %lld RAM experts copied back to the card (%.2f GiB), %.0f -> %.0f MiB "
+        hosohoso::core::gpu_mem_info(&free_b, &total_b);
+        hosohoso::log::info("hosohoso inkling2", "elastic spill: %lld of %lld RAM experts copied back to the card (%.2f GiB), %.0f -> %.0f MiB "
                           "free; they go back to RAM, the least routed first, as a conversation's caches grow",
                           (long long) promoted(), (long long) spill_.spilled, (double) moved / (double) kGiB, (double) was_b / (double) kMiB,
                           (double) free_b / (double) kMiB);
@@ -1351,7 +1351,7 @@ bool InklingModel::trim_copies() {
         if (!core::vmm::unmap(copies_va_ + (copy_maps_.size() - 1) * gran, gran, copy_maps_.back())) {
             copies_retired_ = true;
             wedge();
-            swaggifier::log::error("swaggifier inkling2", "a granule of the expert copies could not be released; restart the engine");
+            hosohoso::log::error("hosohoso inkling2", "a granule of the expert copies could not be released; restart the engine");
             return false;
         }
         copy_maps_.pop_back();
@@ -1370,7 +1370,7 @@ model::Result InklingModel::settle_start() {
         return {};
     }
     size_t free_b = 0, total_b = 0;
-    if (swaggifier::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) {   // the count stays as it was
+    if (hosohoso::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) {   // the count stays as it was
         (void) cudaGetLastError();
         return {model::Status::Error, "inkling2: the card's free memory could not be read after the server took its buffers"};
     }
@@ -1396,7 +1396,7 @@ model::Result InklingModel::settle_start() {
 
 void InklingModel::sync_room() {
     size_t free_b = 0, total_b = 0;
-    room_ = swaggifier::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess ? (int64_t) free_b : 0;
+    room_ = hosohoso::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess ? (int64_t) free_b : 0;
 }
 
 std::vector<size_t> InklingModel::copy_candidates() const {
@@ -1428,16 +1428,16 @@ bool InklingModel::join_placement() {
     // every reader of the tables and copies (the sessions' streams, the CPU experts' merge, the loan's uploads) is done
     if (cudaDeviceSynchronize() == cudaSuccess) return true;
     wedge();
-    swaggifier::log::error("swaggifier inkling2", "expert copy placement could not be confirmed; restart the engine");
+    hosohoso::log::error("hosohoso inkling2", "expert copy placement could not be confirmed; restart the engine");
     return false;
 }
 
 bool InklingModel::publish_copy(size_t pair, const void* ptr) {
     const size_t ne = geo().n_expert, l = pair / ne, e = pair % ne;
     const unsigned long long addr = ptr ? (unsigned long long) ptr : 0;
-    if (swaggifier::core::device_copy(layers_[l].blob_table + e, &addr, sizeof(addr), cudaMemcpyHostToDevice) == cudaSuccess) return true;
+    if (hosohoso::core::device_copy(layers_[l].blob_table + e, &addr, sizeof(addr), cudaMemcpyHostToDevice) == cudaSuccess) return true;
     wedge();
-    swaggifier::log::error("swaggifier inkling2", "an expert copy table update failed; restart the engine");
+    hosohoso::log::error("hosohoso inkling2", "an expert copy table update failed; restart the engine");
     return false;
 }
 
@@ -1484,7 +1484,7 @@ uint64_t InklingModel::promote_pairs(const std::vector<size_t>& pairs, uint64_t 
         }
         if (!mapped_ok && !out_of_memory) {   // the range may hold a mapping nothing tracks
             wedge();
-            swaggifier::log::error("swaggifier inkling2", "an expert copy's page could not be mapped; restart the engine");
+            hosohoso::log::error("hosohoso inkling2", "an expert copy's page could not be mapped; restart the engine");
             return moved;
         }
         if (!mapped_ok) {   // the card had less free memory than counted: the copies stop here and the count follows the card
@@ -1492,9 +1492,9 @@ uint64_t InklingModel::promote_pairs(const std::vector<size_t>& pairs, uint64_t 
             break;
         }
         uint8_t* ptr = copies_va_ + start;
-        if (swaggifier::core::device_copy(ptr, copy_source(pair), stride, cudaMemcpyDefault) != cudaSuccess) {
+        if (hosohoso::core::device_copy(ptr, copy_source(pair), stride, cudaMemcpyDefault) != cudaSuccess) {
             wedge();
-            swaggifier::log::error("swaggifier inkling2", "an expert copy upload failed; restart the engine");
+            hosohoso::log::error("hosohoso inkling2", "an expert copy upload failed; restart the engine");
             return moved;
         }
         if (!publish_copy(pair, ptr)) return moved;
@@ -1515,21 +1515,21 @@ uint64_t InklingModel::promote_pairs(const std::vector<size_t>& pairs, uint64_t 
 
 void InklingModel::note_shortage(const std::string& where) {
     if (std::exchange(map_short_, false))
-        swaggifier::log::warn("swaggifier inkling2", "elastic spill: placement changed by a memory shortage at %s", where.c_str());
+        hosohoso::log::warn("hosohoso inkling2", "elastic spill: placement changed by a memory shortage at %s", where.c_str());
 }
 
 void InklingModel::log_copy_change(const char* event, int64_t before, uint64_t to_map, bool always, bool warning) const {
     const int64_t after = card_copies();
     if (before == after && !always && !wedged()) return;
     size_t free_b = 0, total_b = 0;
-    const std::string free_mib = swaggifier::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess
+    const std::string free_mib = hosohoso::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess
         ? std::to_string(free_b / kMiB) : "unknown";
-    const auto log = warning || wedged() ? swaggifier::log::warn : swaggifier::log::info;
+    const auto log = warning || wedged() ? hosohoso::log::warn : hosohoso::log::info;
     // which experts have a copy, paid or loaned, as one number: equal runs log equal sets
     uint64_t set = 1469598103934665603ull;
     for (size_t pair = 0; pair < copy_.size(); ++pair)
         if (copy_[pair]) set = (set ^ (pair * 2 + (loan_flag_.empty() ? 0 : loan_flag_[pair]))) * 1099511628211ull;
-    log("swaggifier inkling2", "elastic spill: %s; expert copies %lld -> %lld%s (%lld loaned after); "
+    log("hosohoso inkling2", "elastic spill: %s; expert copies %lld -> %lld%s (%lld loaned after); "
         "%s MiB free, %.2f MiB paid mapped, %.2f MiB to map; copy set %016llx",
         event, (long long) before, (long long) after, wedged() ? " (tracked; placement unconfirmed)" : "",
         (long long) loaned(), free_mib.c_str(), (double) copy_maps_.size() * copy_lay_.gran / kMiB, (double) to_map / kMiB,
@@ -1665,9 +1665,9 @@ bool InklingModel::demote(uint64_t bytes, uint64_t& freed) {
         if (dst != copy_[pair]) {
             // Device copies cannot overlap; the original RAM blob is still available.
             const bool overlaps = dst + stride > static_cast<uint8_t*>(copy_[pair]);
-            if (swaggifier::core::device_copy(dst, overlaps ? copy_source(pair) : copy_[pair], stride, cudaMemcpyDefault) != cudaSuccess) {
+            if (hosohoso::core::device_copy(dst, overlaps ? copy_source(pair) : copy_[pair], stride, cudaMemcpyDefault) != cudaSuccess) {
                 wedge();
-                swaggifier::log::error("swaggifier inkling2", "expert copy compaction failed; restart the engine");
+                hosohoso::log::error("hosohoso inkling2", "expert copy compaction failed; restart the engine");
                 return false;
             }
             if (!publish_copy(pair, dst)) return false;
@@ -1699,9 +1699,9 @@ int InklingModel::rebalance(int max_swaps) {
         uint8_t* ptr = static_cast<uint8_t*>(copy_[swap.out]);
         const auto at = std::lower_bound(copy_lay_.at.begin(), copy_lay_.at.end(), (uint64_t) (ptr - copies_va_));
         if (!publish_copy(swap.out, nullptr)) break;
-        if (swaggifier::core::device_copy(ptr, copy_source(swap.in), copy_stride(swap.in), cudaMemcpyDefault) != cudaSuccess) {
+        if (hosohoso::core::device_copy(ptr, copy_source(swap.in), copy_stride(swap.in), cudaMemcpyDefault) != cudaSuccess) {
             wedge();
-            swaggifier::log::error("swaggifier inkling2", "an expert copy swap failed; restart the engine");
+            hosohoso::log::error("hosohoso inkling2", "an expert copy swap failed; restart the engine");
             break;
         }
         if (!publish_copy(swap.in, ptr)) break;
@@ -1721,7 +1721,7 @@ bool InklingModel::set_prompt_arena(uint8_t* base, uint64_t bytes) {
     if (!base) {
         // freed only once no upload writes it and no reader of a loaned copy can still run
         if (!drain_loan_upload() || !recall_loan(nullptr))
-            swaggifier::log::error("swaggifier inkling2", "the prompt arena goes while expert copies are still loaned in it");
+            hosohoso::log::error("hosohoso inkling2", "the prompt arena goes while expert copies are still loaned in it");
         if (loan_stuck_) return false;
         loan_arena_ = nullptr;
         loan_arena_bytes_ = 0;
@@ -1789,7 +1789,7 @@ bool InklingModel::queue_loan(uint64_t budget) {
         loan_inflight_ = true;
         if (cudaMemcpyAsync(ptr, copy_source(pair), stride, cudaMemcpyDefault, copy) != cudaSuccess) {
             wedge();
-            swaggifier::log::error("swaggifier inkling2", "a prompt loan upload could not be queued; restart the engine");
+            hosohoso::log::error("hosohoso inkling2", "a prompt loan upload could not be queued; restart the engine");
             return false;
         }
         ++loan_next_;
@@ -1797,7 +1797,7 @@ bool InklingModel::queue_loan(uint64_t budget) {
     }
     if (bytes > 0 && cudaEventRecord((cudaEvent_t) loan_event_, copy) != cudaSuccess) {
         wedge();
-        swaggifier::log::error("swaggifier inkling2", "a prompt loan completion event could not be queued; restart the engine");
+        hosohoso::log::error("hosohoso inkling2", "a prompt loan completion event could not be queued; restart the engine");
         return false;
     }
     return true;
@@ -1830,9 +1830,9 @@ bool InklingModel::publish_loan(void* stream, int64_t at) {
     loan_publish_at_ = -1;
     if (!queue_loan(~0ull)) return false;
     // the whole plan becomes visible here, at a position the token stream fixes, however long its uploads took
-    if (loan_inflight_ && swaggifier::core::window_sync::host_sync((cudaEvent_t) loan_event_) != cudaSuccess) {
+    if (loan_inflight_ && hosohoso::core::window_sync::host_sync((cudaEvent_t) loan_event_) != cudaSuccess) {
         wedge();
-        swaggifier::log::error("swaggifier inkling2", "a prompt loan upload failed; restart the engine");
+        hosohoso::log::error("hosohoso inkling2", "a prompt loan upload failed; restart the engine");
         return false;
     }
     loan_inflight_ = false;
@@ -1873,7 +1873,7 @@ bool InklingModel::drain_loan_upload() {
     loan_stuck_ = true;
     core::gpu_left_running().store(true);
     wedge();
-    swaggifier::log::error("swaggifier inkling2", "a prompt loan upload could not be drained; restart the engine");
+    hosohoso::log::error("hosohoso inkling2", "a prompt loan upload could not be drained; restart the engine");
     return false;
 }
 
@@ -1907,7 +1907,7 @@ bool InklingModel::recall_loan(void* stream, const std::string& event) {
     if (cudaStreamSynchronize(st) != cudaSuccess) {   // the cleared entries are not confirmed: a reader may still run
         loan_stuck_ = true;
         wedge();
-        swaggifier::log::error("swaggifier inkling2", "the prompt loan's copies could not be recalled");
+        hosohoso::log::error("hosohoso inkling2", "the prompt loan's copies could not be recalled");
         log_copy_change((event + " failed").c_str(), before);
         return false;
     }
@@ -1921,7 +1921,7 @@ bool InklingModel::recall_loan(void* stream, const std::string& event) {
     if (queued > 0) ++epoch_;
     if (loaned() > 0) {
         wedge();
-        swaggifier::log::error("swaggifier inkling2", "%lld prompt loan copies could not be recalled", (long long) loaned());
+        hosohoso::log::error("hosohoso inkling2", "%lld prompt loan copies could not be recalled", (long long) loaned());
         log_copy_change((event + " failed").c_str(), before);
         return false;
     }
@@ -1985,7 +1985,7 @@ bool InklingModel::lend_room(uint64_t bytes, std::string& err) {
     const uint64_t clamp = image_lend_clamp(spare_ != 0, elastic_keep());
     const uint64_t want = bytes + image_lend_keep(held_free(clamp), room0, clamp);
     size_t free_b = 0, total_b = 0;
-    swaggifier::core::gpu_mem_info(&free_b, &total_b);
+    hosohoso::core::gpu_mem_info(&free_b, &total_b);
     if (has_spill_ && room0 < want && promoted() > 0) {
         const int64_t before = promoted();
         const int64_t before_total = card_copies();
@@ -1998,13 +1998,13 @@ bool InklingModel::lend_room(uint64_t bytes, std::string& err) {
             err = "the expert copies could not go back to RAM for the image encoder";
             return false;
         }
-        swaggifier::core::gpu_mem_info(&free_b, &total_b);
+        hosohoso::core::gpu_mem_info(&free_b, &total_b);
     }
     for (size_t i = ranges_.size(); i-- > 0 && free_b < want;) {
         Range& r = ranges_[i];
         if (!r.handle) continue;
         std::unique_ptr<uint8_t[]> keep(new (std::nothrow) uint8_t[r.own]);
-        if (!keep || swaggifier::core::device_copy(keep.get(), r.va, r.own, cudaMemcpyDeviceToHost) != cudaSuccess) {
+        if (!keep || hosohoso::core::device_copy(keep.get(), r.va, r.own, cudaMemcpyDeviceToHost) != cudaSuccess) {
             err = "no RAM for the experts the image encoder borrows from";
             break;
         }
@@ -2014,7 +2014,7 @@ bool InklingModel::lend_room(uint64_t bytes, std::string& err) {
         }
         r.handle = 0;
         lent_ranges_.push_back({i, std::move(keep)});
-        swaggifier::core::gpu_mem_info(&free_b, &total_b);
+        hosohoso::core::gpu_mem_info(&free_b, &total_b);
     }
     lend_ms_ += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     if (free_b >= want) return true;
@@ -2031,9 +2031,9 @@ void InklingModel::refill() {
     for (auto it = lent_ranges_.rbegin(); it != lent_ranges_.rend(); ++it) {
         Range& r = ranges_[it->range];
         if (!(r.handle = core::vmm::map(r.va, r.own)) ||
-            swaggifier::core::device_copy(r.va, it->bytes.get(), r.own, cudaMemcpyHostToDevice) != cudaSuccess) {
+            hosohoso::core::device_copy(r.va, it->bytes.get(), r.own, cudaMemcpyHostToDevice) != cudaSuccess) {
             // nothing may run on these experts now: the card is out of memory it just had
-            swaggifier::log::error("swaggifier inkling2", "the experts lent to the image encoder cannot come back to the card");
+            hosohoso::log::error("hosohoso inkling2", "the experts lent to the image encoder cannot come back to the card");
             std::abort();
         }
         back += r.own;
@@ -2057,7 +2057,7 @@ void InklingModel::refill() {
     }
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     if (layers > 0 || lend_copies_ > 0)
-        swaggifier::log::info("swaggifier inkling2", "image encoder: borrowed %lld expert copies and %zu layers' experts (%.2f GiB) in %.0f ms, "
+        hosohoso::log::info("hosohoso inkling2", "image encoder: borrowed %lld expert copies and %zu layers' experts (%.2f GiB) in %.0f ms, "
                           "back in %.0f ms (%lld copies)",
                           (long long) lend_copies_, layers, (double) back / (double) kGiB, lend_ms_, ms, (long long) (promoted() - before));
     lend_ms_ = 0;
@@ -2065,4 +2065,4 @@ void InklingModel::refill() {
     lend_keep_ = 0;
 }
 
-}  // namespace swaggifier::models::inkling2
+}  // namespace hosohoso::models::inkling2

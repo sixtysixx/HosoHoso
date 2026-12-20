@@ -20,15 +20,15 @@
 // bytes 0x7F, 0xFF, bit 7 set, 0 and subnormals), all of which every path must decode alike.
 //
 // MXFP4 is checked as a down format only: its blocks take E8M0 scale bytes in the packs' range (118..123), and
-// the double reference dequantizes its down weights with swaggifier::dequantize_mxfp4.  Its GPU dequantizer is also
+// the double reference dequantizes its down weights with hosohoso::dequantize_mxfp4.  Its GPU dequantizer is also
 // checked bitwise against that host port at the E8M0 exponent edges.
 //
 // Random bytes are valid codes for every format here (all grid indices are in range); only the fp16 block scales
 // are set, small enough that the grouped path's SwiGLU output keeps a finite fp16 q8_1 scale.
-#include "swaggifier/artifact/dequant.hpp"
-#include "swaggifier/kernels/f16_bits.hpp"
-#include "swaggifier/kernels/iq_kernels.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
+#include "hosohoso/artifact/dequant.hpp"
+#include "hosohoso/kernels/f16_bits.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
 
 #include <cuda_runtime.h>
 
@@ -42,7 +42,7 @@
 #include <string>
 #include <vector>
 
-namespace k = swaggifier::kernels;
+namespace k = hosohoso::kernels;
 
 namespace {
 
@@ -155,12 +155,12 @@ std::vector<float> random_x(size_t n, std::mt19937& rng) {
     return x;
 }
 
-// The MXFP4 down rows' weights for the double reference: swaggifier::dequantize_mxfp4 (the host port of ggml's
+// The MXFP4 down rows' weights for the double reference: hosohoso::dequantize_mxfp4 (the host port of ggml's
 // dequantize_row_mxfp4 the CPU tier uses), one 17-byte block at a time
 std::vector<float> mxfp4_dequant_host(const uint8_t* w, int64_t rows, int64_t n) {
     std::vector<float> v((size_t) rows * n);
     for (int64_t b = 0; b < rows * (n / 32); ++b)
-        swaggifier::dequantize_mxfp4(w + (size_t) b * 17, v.data() + (size_t) b * 32);
+        hosohoso::dequantize_mxfp4(w + (size_t) b * 17, v.data() + (size_t) b * 32);
     return v;
 }
 
@@ -440,7 +440,7 @@ void check_grouped(int gu, int dt, int64_t H, int64_t FF, cudaStream_t s, std::m
 
 // A double-precision reference of the whole grouped expert, for the down formats the real files carry (MXFP4,
 // IQ3_S) at their real shape: gate/up and IQ3_S down dequantized with the GPU dequantizer, MXFP4 down with its
-// host port (swaggifier::dequantize_mxfp4), the GPU MXFP4 dequantizer checked bitwise against it, the same
+// host port (hosohoso::dequantize_mxfp4), the GPU MXFP4 dequantizer checked bitwise against it, the same
 // q8_1-rounded input activations the kernel quantized, the SwiGLU product and its q8_1 rounding (q8_1_store's
 // formula, as check_q8_1_finite pins it) redone on the host, all three dots accumulated in double.  Against
 // the old kernels it must still be bitwise equal.  The printed rel is the check_mmvq one, sum |err| /

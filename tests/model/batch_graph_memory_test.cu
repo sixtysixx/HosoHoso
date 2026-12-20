@@ -1,7 +1,7 @@
 // tests/model/batch_graph_memory_test.cu - a composition's graph that finds no device memory (GPU): its window already
 // ran direct, the batch goes on without a graph for that composition, and a composition captured once the card has room
 // again gets its graph.
-#include "swaggifier/model/batch_driver.hpp"
+#include "hosohoso/model/batch_driver.hpp"
 
 #include <cstdio>
 #include <vector>
@@ -17,31 +17,31 @@ constexpr int kLaunches = 4000;   // nodes: enough that instantiating the graph 
 
 __global__ void touch(int* p, int i) { p[i % 64] += 1; }
 
-class Fake final : public swaggifier::model::BatchSession {
+class Fake final : public hosohoso::model::BatchSession {
 public:
-    Fake(swaggifier::model::BatchShared* sh, cudaStream_t st, int* buf) : sh_(sh), st_(st), buf_(buf) {}
-    swaggifier::model::Result decode_window(const swaggifier::model::DecodeRequest&) override { return {}; }
-    swaggifier::model::Result prefill_chunk(const swaggifier::model::PrefillRequest&) override { return {}; }
+    Fake(hosohoso::model::BatchShared* sh, cudaStream_t st, int* buf) : sh_(sh), st_(st), buf_(buf) {}
+    hosohoso::model::Result decode_window(const hosohoso::model::DecodeRequest&) override { return {}; }
+    hosohoso::model::Result prefill_chunk(const hosohoso::model::PrefillRequest&) override { return {}; }
     int forwards = 0;
 
 protected:
     const char* batch_name() const override { return "fake"; }
     int64_t batch_context() const override { return 4096; }
-    swaggifier::model::BatchShared& batch_shared() override { return *sh_; }
+    hosohoso::model::BatchShared& batch_shared() override { return *sh_; }
     cudaStream_t batch_stream() const override { return st_; }
     int batch_rows() const override { return 16; }
-    bool batch_reserve(const swaggifier::model::DecodeRequest&, std::string&) override { return true; }
-    bool batch_stage(const swaggifier::model::BatchView&, swaggifier::model::GraphLru<swaggifier::core::CapturedGraph>::Key&, std::string&) override { return true; }
-    bool batch_forward(const swaggifier::model::BatchView&, std::string&) override {
+    bool batch_reserve(const hosohoso::model::DecodeRequest&, std::string&) override { return true; }
+    bool batch_stage(const hosohoso::model::BatchView&, hosohoso::model::GraphLru<hosohoso::core::CapturedGraph>::Key&, std::string&) override { return true; }
+    bool batch_forward(const hosohoso::model::BatchView&, std::string&) override {
         ++forwards;
         for (int i = 0; i < kLaunches; ++i) touch<<<1, 1, 0, st_>>>(buf_, i);
         return cudaGetLastError() == cudaSuccess;
     }
-    void batch_take(const swaggifier::model::BatchView&, int) override {}
-    const int32_t* batch_draw(const swaggifier::model::BatchView&, int, std::string&) override { return pick_; }
+    void batch_take(const hosohoso::model::BatchView&, int) override {}
+    const int32_t* batch_draw(const hosohoso::model::BatchView&, int, std::string&) override { return pick_; }
 
 private:
-    swaggifier::model::BatchShared* sh_;
+    hosohoso::model::BatchShared* sh_;
     cudaStream_t st_;
     int* buf_;
     int32_t pick_[4] = {7, 7, 7, 7};
@@ -50,7 +50,7 @@ private:
 }  // namespace
 
 int main() {
-    using namespace swaggifier::model;
+    using namespace hosohoso::model;
     if (cudaFree(nullptr) != cudaSuccess) {
         std::printf("skip: no CUDA device\n");
         return 77;

@@ -1,10 +1,10 @@
-// src/ngram/ple_reader.cpp - see include/swaggifier/ngram/ple_reader.hpp.
-#include "swaggifier/ngram/ple_reader.hpp"
+// src/ngram/ple_reader.cpp - see include/hosohoso/ngram/ple_reader.hpp.
+#include "hosohoso/ngram/ple_reader.hpp"
 
-#include "swaggifier/core/spin_wait.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/memory.hpp"
+#include "hosohoso/core/spin_wait.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/memory.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -19,7 +19,7 @@
 #include <unordered_map>
 #include <utility>
 
-namespace swaggifier::ngram {
+namespace hosohoso::ngram {
 
 using platform::Completion;
 using platform::DirectFile;
@@ -751,4 +751,4 @@ void PleReader::reset_stats() {
 uint64_t PleReader::cache_capacity() const { return impl_->cache.sets * WAYS; }
 uint64_t PleReader::cache_size() const { return impl_->cache.used; }
 
-}  // namespace swaggifier::ngram
+}  // namespace hosohoso::ngram

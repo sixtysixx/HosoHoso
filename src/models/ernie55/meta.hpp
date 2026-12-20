@@ -1,12 +1,12 @@
 // src/models/ernie55/meta.hpp - metadata validation and description for ERNIE-5.5-Flash packs (CPU-only, no CUDA).
 #pragma once
 
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/model/adapter.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/model/adapter.hpp"
 
 #include <string>
 
-namespace swaggifier::models::ernie55 {
+namespace hosohoso::models::ernie55 {
 
 inline uint64_t key_u(const GgufFile& g, const char* suffix) {
     const MetaValue* v = g.get(std::string("ernie55.") + suffix);
@@ -37,4 +37,4 @@ inline model::ModelDesc describe_meta(const GgufFile& g) {
     return d;
 }
 
-}  // namespace swaggifier::models::ernie55
+}  // namespace hosohoso::models::ernie55

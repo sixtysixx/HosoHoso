@@ -1,7 +1,7 @@
 // src/program/serve/batch_plan.hpp - how a round's windows share a batch's rows (header-only, no GPU).
 #pragma once
 
-#include "swaggifier/kernels/window_segs.hpp"
+#include "hosohoso/kernels/window_segs.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace swaggifier::program::serve {
+namespace hosohoso::program::serve {
 
 /// The drafts to ask for the next window: up to one more than the window just verified used (at least 2), so a chained
 /// drafter's long window grows a row at a time where its drafts pay.  A block drafter makes its whole block in one pass and
@@ -127,7 +127,7 @@ inline int full_window_rows(int cap, int slots) {
 /// order: each group starts at the first window not yet taken and takes every later one that still fits. Any window
 /// larger than `cap` runs alone in its own group rather than being dropped.
 inline std::vector<std::vector<size_t>> batch_groups(const std::vector<int>& rows, int cap,
-                                                     size_t max_segs = swaggifier::kernels::kWindowSegsMax) {
+                                                     size_t max_segs = hosohoso::kernels::kWindowSegsMax) {
     std::vector<std::vector<size_t>> out;
     const size_t seg_cap = std::max<size_t>(1, max_segs);
     std::vector<bool> taken(rows.size(), false);
@@ -499,7 +499,7 @@ private:
 /// each for 2-card split pipelining, keeping slot order inside each microbatch. Falls back to `batch_groups` when
 /// fewer than 2 windows exist or the windows do not fit into two groups.
 inline std::vector<std::vector<size_t>> split_pipeline_groups(const std::vector<int>& rows, int cap,
-                                                              size_t max_segs = swaggifier::kernels::kWindowSegsMax) {
+                                                              size_t max_segs = hosohoso::kernels::kWindowSegsMax) {
     if (rows.size() < 2) return batch_groups(rows, cap, max_segs);
     const size_t seg_cap = std::max<size_t>(1, max_segs);
     std::vector<size_t> ord(rows.size());
@@ -527,4 +527,4 @@ inline std::vector<std::vector<size_t>> split_pipeline_groups(const std::vector<
     return {std::move(g[0]), std::move(g[1])};
 }
 
-}  // namespace swaggifier::program::serve
+}  // namespace hosohoso::program::serve

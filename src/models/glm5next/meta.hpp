@@ -13,15 +13,15 @@
 // from the tensors, which the session reads.
 #pragma once
 
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/model/adapter.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/model/adapter.hpp"
 
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::glm5next {
+namespace hosohoso::models::glm5next {
 
-inline constexpr const char* kArch = "glm5next";        ///< the Swaggifier name, `meta.arch` of the pack
+inline constexpr const char* kArch = "glm5next";        ///< the HosoHoso name, `meta.arch` of the pack
 inline constexpr const char* kGgufArch = "glm5-next";   ///< the GGUF's own architecture, which the pack's gguf_kv keeps
 
 /// The metadata keys keep the GGUF's prefix, in the pack and in the source file alike.
@@ -98,4 +98,4 @@ inline model::ModelDesc describe_meta(const GgufFile& g) {
     return d;
 }
 
-}  // namespace swaggifier::models::glm5next
+}  // namespace hosohoso::models::glm5next

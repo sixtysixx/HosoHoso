@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::deepseek41::prefillp {
+namespace hosohoso::models::deepseek41::prefillp {
 
 constexpr int kMaxChunk = 16384;
 constexpr int kHomeChunk = 8192;                   // the chunk a prompt keeps at the full context beside a tier's homes
@@ -132,4 +132,4 @@ inline std::vector<size_t> engram_layer_order(const std::vector<int>& layers, in
     return order;
 }
 
-}  // namespace swaggifier::models::deepseek41::prefillp
+}  // namespace hosohoso::models::deepseek41::prefillp

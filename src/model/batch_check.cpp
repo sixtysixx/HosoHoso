@@ -1,6 +1,6 @@
 // src/model/batch_check.cpp - the batch conformance check (batch_check.hpp): solo windows against the same windows batched.
-#include "swaggifier/model/batch_check.hpp"
-#include "swaggifier/model/beside.hpp"
+#include "hosohoso/model/batch_check.hpp"
+#include "hosohoso/model/beside.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -9,7 +9,7 @@
 #include <functional>
 #include <thread>
 
-namespace swaggifier::model {
+namespace hosohoso::model {
 
 namespace {
 
@@ -283,7 +283,7 @@ Result check_mixed(ModelSession* const* ss, int n, const std::vector<int32_t>& p
         r.pos = (int64_t) lp.size() - 1;
         return s->decode_window(r);
     };
-    swaggifier::model::beside_credit().store(INT64_MAX / 2);   // the check's rounds run beside the chunks unpaced
+    hosohoso::model::beside_credit().store(INT64_MAX / 2);   // the check's rounds run beside the chunks unpaced
     if (Result r = read_long(ss[0], nullptr); !r.ok()) return r;
     Win alone;
     if (Result r = first_window(ss[0], alone); !r.ok()) return r;
@@ -361,4 +361,4 @@ Result check_mixed(ModelSession* const* ss, int n, const std::vector<int32_t>& p
     return {};
 }
 
-}  // namespace swaggifier::model
+}  // namespace hosohoso::model

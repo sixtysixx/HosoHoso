@@ -2,7 +2,7 @@
 // zero register spills), L2-blocked bf16 column-panel unpack with M-strip cache reuse, and direct fp32 weight reads.
 #include "gemm_cpu.hpp"
 
-#include "swaggifier/platform/compiler.hpp"
+#include "hosohoso/platform/compiler.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -13,7 +13,7 @@
 #include <thread>
 #include <vector>
 
-namespace swaggifier::vision {
+namespace hosohoso::vision {
 
 namespace {
 
@@ -134,7 +134,7 @@ inline int panel_tiles_for(int K) {
 }  // namespace
 
 // Probed outside the AVX-512 translation unit so hosts without AVX-512 never enter EVEX-compiled code.
-bool cpu_has_bf16() { return swaggifier::platform::cpu_has_avx512_bf16(); }
+bool cpu_has_bf16() { return hosohoso::platform::cpu_has_avx512_bf16(); }
 
 void gemm_bf16w(const float* X, const uint16_t* W, float* Y, int M, int N, int K, int threads, bool round_x) {
     if (M <= 0 || N <= 0 || K < 0) return;
@@ -217,4 +217,4 @@ void gemm_f32w(const float* X, const float* W, float* Y, int M, int N, int K, in
     });
 }
 
-}  // namespace swaggifier::vision
+}  // namespace hosohoso::vision

@@ -1,7 +1,7 @@
 // src/program/serve/request.cpp - ordered execution of one request.
 #include "request.hpp"
 
-namespace swaggifier::program::serve {
+namespace hosohoso::program::serve {
 
 Flow Request::execute() {
     struct Scope {   // what tells the idle conversations' parking where this request works, until it ends
@@ -31,4 +31,4 @@ Flow Request::execute() {
     return finish_request(complete());
 }
 
-}  // namespace swaggifier::program::serve
+}  // namespace hosohoso::program::serve

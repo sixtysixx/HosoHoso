@@ -1,15 +1,15 @@
 #include "common.hpp"
-#include "swaggifier/core/loader.hpp"
-#include "swaggifier/models/qwen4exp/decode/verify.hpp"
-#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
-#include "swaggifier/models/qwen4exp/decode/gdn_head_split.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/models/qwen4exp/kernels/hc_fused.hpp"
-#include "swaggifier/models/qwen4exp/kernels/hc_fp8_mix.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/core/progress.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/core/loader.hpp"
+#include "hosohoso/models/qwen4exp/decode/verify.hpp"
+#include "hosohoso/models/qwen4exp/decode/native_head.hpp"
+#include "hosohoso/models/qwen4exp/decode/gdn_head_split.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/models/qwen4exp/kernels/hc_fused.hpp"
+#include "hosohoso/models/qwen4exp/kernels/hc_fp8_mix.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/core/progress.hpp"
+#include "hosohoso/log.hpp"
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -17,17 +17,17 @@
 #include <utility>
 #include <vector>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 using namespace verify_detail;
 
-bool hc8_table_has(const std::string& name, int rows, int cols) { return swaggifier::core::hc8_find(name, rows, cols) != nullptr; }
+bool hc8_table_has(const std::string& name, int rows, int cols) { return hosohoso::core::hc8_find(name, rows, cols) != nullptr; }
 
 const void* hc8_table_adopt(const std::string& name, const uint16_t* w, int rows, int cols, LoadPlan& reads) {
     const Hc8Copy* c = hc8_find(name, rows, cols);
     if (c == nullptr) return nullptr;
     int8_t* q = nullptr;
     uint16_t* s = nullptr;
-    const void* key = swaggifier::kernels::hc8_register(w, rows, cols, &q, &s);
+    const void* key = hosohoso::kernels::hc8_register(w, rows, cols, &q, &s);
     if (key == nullptr || q == nullptr) return key;
     int dev = 0;
     cudaGetDevice(&dev);
@@ -70,7 +70,7 @@ void fp8_read_into(const HcFp8Copy& c, uint8_t* at, LoadPlan& reads) {
     it.bytes = (uint64_t) c.rows * 2;
     it.dev = at + fp8_codes_room(c);
     reads.add(it);
-    swaggifier::kernels::hc_fp8_mix_register(at, at, (const uint16_t*) (at + fp8_codes_room(c)));
+    hosohoso::kernels::hc_fp8_mix_register(at, at, (const uint16_t*) (at + fp8_codes_room(c)));
 }
 }  // namespace
 
@@ -145,14 +145,14 @@ uint64_t Verifier::hc8_plan_bytes(const std::function<bool(const std::string&)>&
             if (name.rfind("mtp.", 0) != 0 && has(name)) total += fp8_room(c);
         return total;
     }
-    if (!swaggifier::kernels::hc8_enabled()) return 0;
+    if (!hosohoso::kernels::hc8_enabled()) return 0;
     for (const Hc8Tensor& t : hc8_tensors(g))
         if (has(t.name)) total += hc8_copy_bytes(t);
     return total;
 }
 
 bool Verifier::prepare_hc8(const WeightTable& wt, const ModelGeometry& g, LoadPlan& reads, std::string& err) {
-    if (hc_fp8_loaded() || !swaggifier::kernels::hc8_enabled()) return true;   // (hc_fp8_place placed the FP8 rows)
+    if (hc_fp8_loaded() || !hosohoso::kernels::hc8_enabled()) return true;   // (hc_fp8_place placed the FP8 rows)
     const std::vector<Hc8Tensor> tensors = hc8_tensors(g);
     for (const Hc8Tensor& t : tensors) {
         const WeightRef* r = wt.find(t.name);
@@ -162,9 +162,9 @@ bool Verifier::prepare_hc8(const WeightTable& wt, const ModelGeometry& g, LoadPl
             return false;
         }
     }
-    swaggifier::log::info("swaggifier hc8", "8-bit hyper-connection copies, %.0f MiB of VRAM",
-                 (double) swaggifier::kernels::hc8_bytes() / 1048576.0);
+    hosohoso::log::info("hosohoso hc8", "8-bit hyper-connection copies, %.0f MiB of VRAM",
+                 (double) hosohoso::kernels::hc8_bytes() / 1048576.0);
     return true;
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

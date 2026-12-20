@@ -1,7 +1,7 @@
 // src/program/serve/prompt_parts.hpp - where a prompt's read stops for a checkpoint (header-only, no GPU).
 #pragma once
 
-#include "swaggifier/program/conv_cache.hpp"
+#include "hosohoso/program/conv_cache.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-namespace swaggifier::program::serve {
+namespace hosohoso::program::serve {
 
 /// The last complete part of a stopped prompt. The session may have advanced past it, so its running state
 /// must be mounted before its tokens can become a live conversation again.
@@ -116,7 +116,7 @@ void select_slot_checkpoints(std::vector<Checkpoint>& checks, const std::vector<
     if (on.empty()) return;
     std::stable_sort(on.begin(), on.end(),
                      [&](size_t a, size_t b) { return checks[a].ids.size() < checks[b].ids.size(); });
-    constexpr size_t most = swaggifier::program::conv_cache::kSlotCheckpoints;
+    constexpr size_t most = hosohoso::program::conv_cache::kSlotCheckpoints;
     std::vector<size_t> keep{on.front()};   // the root, then the longest ones
     for (size_t k = on.size() > most ? on.size() - (most - 1) : 1; k < on.size(); ++k) keep.push_back(on[k]);
     // Optional media anchors share the existing checkpoint pool; pressure may evict them as usual.
@@ -245,4 +245,4 @@ size_t slot_root_checkpoint(const std::vector<Checkpoint>& checks, const Checkpo
     return root;
 }
 
-}  // namespace swaggifier::program::serve
+}  // namespace hosohoso::program::serve

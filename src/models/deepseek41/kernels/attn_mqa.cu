@@ -21,9 +21,9 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-#include "swaggifier/models/deepseek41/attn.hpp"
-#include "swaggifier/models/deepseek41/attn_index.hpp"
-#include "swaggifier/kernels/mqa_chunk.cuh"
+#include "hosohoso/models/deepseek41/attn.hpp"
+#include "hosohoso/models/deepseek41/attn_index.hpp"
+#include "hosohoso/kernels/mqa_chunk.cuh"
 #include "cache_rows.cuh"
 #include "mqa_tc_helpers.cuh"
 
@@ -36,7 +36,7 @@
 #include <cmath>
 #include <stdexcept>
 
-namespace swaggifier::models::deepseek41 {
+namespace hosohoso::models::deepseek41 {
 
 // ---- RoPE tables ------------------------------------------------------------------------------------------------
 
@@ -113,7 +113,7 @@ __global__ void rope_rows_kernel(float* rows, int n_rows, int row_stride, int ro
 
 // How a row type is read (mqa_chunk.cuh): Raw4 values 4i..4i+3 (i < 128) and Raw2 values 2i, 2i+1 (i < 256) as loaded, with
 // their scale where the row has one; converted to float at use.
-namespace mqa = swaggifier::kernels::mqa;
+namespace mqa = hosohoso::kernels::mqa;
 using mqa::NoScales;
 static_assert(mqa::kChunk == kAttnChunk && mqa::kLatent == kAttnHeadDim && mqa::kThreads == kBlockThreads, "the shared chunk stage");
 struct RowF32 {
@@ -704,4 +704,4 @@ void sparse_mqa_batch(const MqaBatchArgs& a, int ws_cap, float* workspace, void*
     }
 }
 
-}  // namespace swaggifier::models::deepseek41
+}  // namespace hosohoso::models::deepseek41

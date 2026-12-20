@@ -20,14 +20,14 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-#include "swaggifier/kernels/mhc.hpp"
+#include "hosohoso/kernels/mhc.hpp"
 
 #include <cuda_runtime.h>
 
 #include <cstdint>
 #include <stdexcept>
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 constexpr int kThreads = 256;
@@ -558,4 +558,4 @@ void hc_post(const float* f, const float* x, const float* coef, int coef_stride,
     if (!stream) cudaStreamSynchronize(nullptr);
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

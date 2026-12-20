@@ -1,14 +1,14 @@
 // src/kernels/cpu/cpu_quota.cpp - the CPU quota of the process's cgroup.  See cpu_quota.hpp.
-#include "swaggifier/kernels/cpu/cpu_quota.hpp"
+#include "hosohoso/kernels/cpu/cpu_quota.hpp"
 
-#include "swaggifier/platform/system.hpp"
+#include "hosohoso/platform/system.hpp"
 
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 
-namespace swaggifier::kernels::cpu {
+namespace hosohoso::kernels::cpu {
 
 namespace {
 
@@ -92,4 +92,4 @@ double cgroup_cpu_quota(const std::string& self_cgroup_arg, const std::string& c
     return 0;
 }
 
-}  // namespace swaggifier::kernels::cpu
+}  // namespace hosohoso::kernels::cpu

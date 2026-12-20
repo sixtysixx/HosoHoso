@@ -8,10 +8,10 @@
 //   | ?[^\s\p{L}\p{N}]+[\r\n/]*|\s*[\r\n]+|\s+(?!\S)|\s+
 // The case split and digit splitting are implemented by hand, without backtracking, over code points with
 // their flags; the pieces come back as byte offsets into the UTF-8 text.
-#include "swaggifier/program/tekken_forms.hpp"
+#include "hosohoso/program/tekken_forms.hpp"
 #include "unicode_flags.hpp"
 
-namespace swaggifier::program::tokenizer {
+namespace hosohoso::program::tokenizer {
 
 namespace {
 
@@ -165,4 +165,4 @@ void pretok_tekken(const char* text, size_t size, std::vector<size_t>& ends) {
     }
 }
 
-}  // namespace swaggifier::program::tokenizer
+}  // namespace hosohoso::program::tokenizer

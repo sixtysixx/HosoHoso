@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """--gap-warnings: a bad value is refused during argument parsing, with no GPU and no model.
 
-usage: gap_warnings_flag_test.py <swaggifier engine binary>
+usage: gap_warnings_flag_test.py <hosohoso engine binary>
 
 --gap-warnings consumes the next word when it parses wholly as a number (whatever its value) or is
 `all`; the value check then wants `all` or a finite number > 0, else it names --gap-warnings on

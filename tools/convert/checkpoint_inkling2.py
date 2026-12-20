@@ -248,7 +248,7 @@ class Experts:
                         raise S.ConvertError(f"layer {l}: MXFP8 experts with NVFP4 companions")
                 if h % 128 or ff % 128:
                     raise S.ConvertError(f"layer {l}: MXFP8 experts require hidden_size and intermediate_size multiples of 128")
-                if os.environ.get("SWAGGIFIER_INKLING2_DQ8") == "1":
+                if os.environ.get("HOSOHOSO_INKLING2_DQ8") == "1":
                     blob = 2 * ff * (h // 32 * 34) + h * (ff // 32 * 34)
                     kind, gu = "mxfp8dq8", Q8_0
                 else:
@@ -843,7 +843,7 @@ def build(a, Job, fingerprint, die) -> None:
             mx = [l for l, kind, _, _, _ in experts.layers if kind == "mxfp8"]
             src_files = [p for p in ck.files if not (dflash2 and p.name == "mtp.safetensors")] + (dflash2.files if dflash2 else [])
             meta = {
-                "format": "swaggifier", "version": 2, "name": name, "arch": ARCH,
+                "format": "hosohoso", "version": 2, "name": name, "arch": ARCH,
                 "converter": {"tool": "tools/convert/convert.py"},
                 "sources": [source_entry(p) for p in src_files],
                 "gguf_kv": kv,
@@ -889,7 +889,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--checkpoint", required=True, metavar="DIR", help="Thinking Machines' Inkling 2 checkpoint directory")
     ap.add_argument("--dflash2", metavar="DIR", help="DFlash2DraftModel directory embedded as dflash2.* in place of dspark.*")
-    ap.add_argument("--out", required=True, help="the .swaggifier file to write")
+    ap.add_argument("--out", required=True, help="the .hosohoso file to write")
     ap.add_argument("--name")
     ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--force", action="store_true")

@@ -2,14 +2,14 @@
 // tensors it must hold, the draft loop, and the flags.
 #include "models/hy4flash/dfly.hpp"
 
-#include "swaggifier/core/diag.hpp"
-#include "swaggifier/core/model_file.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/model/flags.hpp"
+#include "hosohoso/core/diag.hpp"
+#include "hosohoso/core/model_file.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/model/flags.hpp"
 
 #include <cstdlib>
 
-namespace swaggifier::models::hy4flash {
+namespace hosohoso::models::hy4flash {
 
 uint64_t DflySpec::elems() const {
     uint64_t n = 1;
@@ -185,12 +185,12 @@ void dfly_finish_flags(program::CommonOptions& o) {
     if (!o.spec_given) {
         o.spec = drafter ? (o.suffix_draft > 0 ? kDflyMaxWindow : kDflyBlock) : (o.suffix_draft > 0 ? kDflyMaxWindow : 0);
         if (opened && !drafter)
-            swaggifier::log::info("swaggifier hy4flash", "no dfly section: %s", o.spec >= 2 ? "prompt lookup" : "plain decode");
+            hosohoso::log::info("hosohoso hy4flash", "no dfly section: %s", o.spec >= 2 ? "prompt lookup" : "plain decode");
     }
     if (o.spec >= 2 && o.spec_oracle.empty() && !drafter && o.suffix_draft <= 0) {
-        swaggifier::log::warn("swaggifier hy4flash", "--spec %d off: the pack has no dfly section", o.spec);
+        hosohoso::log::warn("hosohoso hy4flash", "--spec %d off: the pack has no dfly section", o.spec);
         o.spec = 0;
     }
 }
 
-}  // namespace swaggifier::models::hy4flash
+}  // namespace hosohoso::models::hy4flash

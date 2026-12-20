@@ -15,14 +15,14 @@
 // may change, the bits may not), on a fixture made from the raw generator output only, so it is the same on every
 // standard library. The AVX-512 quantizer must match to the bit and its Q2_0 rows to rounding, where the CPU has them. A token's rows must not depend on how many tokens share the call. `--print` prints the hashes,
 // `--bench` one row range per format on each build.
-#include "swaggifier/models/qwen4exp/geometry.hpp"
-#include "swaggifier/ggml/ggml.h"
-#include "swaggifier/kernels/cpu/expert.hpp"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/kernels/cpu/iq_avx2.hpp"
-#include "swaggifier/kernels/cpu/iq_avx512.hpp"
-#include "swaggifier/kernels/cpu/native_expert.hpp"
-#include "swaggifier/kernels/cpu/swiglu.hpp"
+#include "hosohoso/models/qwen4exp/geometry.hpp"
+#include "hosohoso/ggml/ggml.h"
+#include "hosohoso/kernels/cpu/expert.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/kernels/cpu/iq_avx2.hpp"
+#include "hosohoso/kernels/cpu/iq_avx512.hpp"
+#include "hosohoso/kernels/cpu/native_expert.hpp"
+#include "hosohoso/kernels/cpu/swiglu.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -35,7 +35,7 @@
 #include <string>
 #include <vector>
 
-namespace cpu = swaggifier::kernels::cpu;
+namespace cpu = hosohoso::kernels::cpu;
 
 namespace {
 

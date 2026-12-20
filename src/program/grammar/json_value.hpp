@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-namespace swaggifier::program::grammar {
+namespace hosohoso::program::grammar {
 
 struct JsonValue {
     enum class Type { Null, Bool, Number, String, Array, Object };
@@ -310,4 +310,4 @@ private:
     }
 };
 
-}  // namespace swaggifier::program::grammar
+}  // namespace hosohoso::program::grammar

@@ -1,44 +1,44 @@
-# Swaggifier GUI
+# HosoHoso GUI
 
-Desktop frontend for Swaggifier built with Wails3 (Go backend + vanilla-JS
-frontend), located at `tools/swaggifier/gui`.
+Desktop frontend for HosoHoso built with Wails3 (Go backend + vanilla-JS
+frontend), located at `tools/hosohoso/gui`.
 
 ## Prerequisites
 
 - Go 1.27+
 - [Wails3](https://v3.wails.io/) CLI (`go install github.com/wailsapp/wails/v3/cmd/wails3@latest`)
 - [Bun](https://bun.sh/) or Node for the frontend (`bun install` in
-  `tools/swaggifier/gui/frontend`)
+  `tools/hosohoso/gui/frontend`)
 - [uv](https://docs.astral.sh/uv/) (used to invoke
-  `tools/swaggifier/compression/auto_compress.py` and the Swaggifier conversion script)
+  `tools/hosohoso/compression/auto_compress.py` and the HosoHoso conversion script)
 - For llama.cpp compression: a llama.cpp directory containing
   `llama-quantize`, `llama-perplexity`, and `llama-bench`
-- For Swaggifier builds: Visual Studio 2022+ C++ workload, CUDA toolkit, CMake,
+- For HosoHoso builds: Visual Studio 2022+ C++ workload, CUDA toolkit, CMake,
   and Ninja
 
 ## Development
 
-Run from `tools/swaggifier/gui`:
+Run from `tools/hosohoso/gui`:
 
 ```sh
-cd tools/swaggifier/gui/frontend && bun install
-cd tools/swaggifier/gui && wails3 dev
+cd tools/hosohoso/gui/frontend && bun install
+cd tools/hosohoso/gui && wails3 dev
 ```
 
 ## Build
 
 ```sh
-cd tools/swaggifier/gui
+cd tools/hosohoso/gui
 wails3 build
 ```
 
-The Windows executable is written to `tools/swaggifier/gui/bin/swaggifier.exe`.
+The Windows executable is written to `tools/hosohoso/gui/bin/hosohoso.exe`.
 
 ## Script discovery
 
 `AppService` searches from the executable directory and the current working
 directory, walking up to 7 ancestor levels, for
-`tools/swaggifier/compression/auto_compress.py`, `compression/auto_compress.py`,
+`tools/hosohoso/compression/auto_compress.py`, `compression/auto_compress.py`,
 or `auto_compress.py` (first match wins). Keep the script reachable this way,
 or run the GUI from inside the repo tree.
 
@@ -50,7 +50,7 @@ Pick the source BF16 GGUF, output path, target bpw, llama.cpp directory, and
 optional imatrix/calibration inputs, then start compression. The GUI exposes
 the CLI's allocation and preprocessing options (`--speed`, `--quality-4bit`,
 `--asymmetric`, safeguards, PLE quantization, routing stats, AWQ, GPTQ stats,
-bench flash-attention/KV-cache flags). See [Swaggified Compression](compression.md) for flag
+bench flash-attention/KV-cache flags). See [HosoHoso Compression](compression.md) for flag
 details.
 
 #### Abliteration fields
@@ -72,16 +72,16 @@ pass `--abliterate-out` on the CLI to override it. See
 [abliteration.md](abliteration.md) for the formula, supported tensors, and
 direction provenance.
 
-### Swaggifier tab
+### HosoHoso tab
 
-Build, convert, serve, and bench `.swaggifier` packs from an HF checkpoint:
+Build, convert, serve, and bench `.hosohoso` packs from an HF checkpoint:
 
-- **Swaggifier source dir** and **HF checkpoint dir** (safetensors release).
-- **`SWAGGIFIER_MODELS`** value passed to the CMake build (default `all`; narrow
+- **HosoHoso source dir** and **HF checkpoint dir** (safetensors release).
+- **`HOSOHOSO_MODELS`** value passed to the CMake build (default `all`; narrow
   it to the models you build, for example `qwen4exp` or `inkling2;qwen4exp`).
 - **Pack output** path. The default pack filename is derived from the
   checkpoint directory (with a `-NVFP4-DQ8` suffix when the DQ8 option is on).
-- **DQ8** checkbox: sets `SWAGGIFIER_INKLING2_DQ8=1` during conversion, storing
+- **DQ8** checkbox: sets `HOSOHOSO_INKLING2_DQ8=1` during conversion, storing
   layers 20-23 as Q8_0 instead of MXFP8. This is required on Ada (sm_89) for
   packs whose experts would otherwise use MXFP8 (the switch is model-specific:
   Inkling-2-Mini MXFP8 experts use it; other models ignore it). Uncheck it for

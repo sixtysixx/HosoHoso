@@ -1,13 +1,13 @@
 // Adapter registry: architecture name -> ModelAdapter.
-#include "swaggifier/model/adapter.hpp"
+#include "hosohoso/model/adapter.hpp"
 
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/program/options.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/program/options.hpp"
 
 #include <algorithm>
 #include <map>
 
-namespace swaggifier::model {
+namespace hosohoso::model {
 
 std::unique_ptr<program::CommonOptions> ModelAdapter::make_options() const {
     return std::make_unique<program::CommonOptions>();
@@ -21,7 +21,7 @@ std::map<std::string, std::unique_ptr<ModelAdapter>>& table() {
     return t;
 }
 
-// SWAGGIFIER_KNOWN_MODELS (every model Swaggifier ships) and SWAGGIFIER_BUILT_MODELS (the ones this build holds) are comma lists
+// HOSOHOSO_KNOWN_MODELS (every model HosoHoso ships) and HOSOHOSO_BUILT_MODELS (the ones this build holds) are comma lists
 // that cmake/models.cmake bakes in.
 std::vector<std::string> models_of(const std::string& csv) {
     std::vector<std::string> v;
@@ -53,16 +53,16 @@ std::vector<std::string> adapter_names() {
 }
 
 std::string unavailable_architecture(const std::string& arch) {
-    const std::vector<std::string> known = models_of(SWAGGIFIER_KNOWN_MODELS);
-    const std::vector<std::string> built = models_of(SWAGGIFIER_BUILT_MODELS);
+    const std::vector<std::string> known = models_of(HOSOHOSO_KNOWN_MODELS);
+    const std::vector<std::string> built = models_of(HOSOHOSO_BUILT_MODELS);
     if (contains(known, arch) && !contains(built, arch)) {
-        // a Swaggifier model this build left out: what the build holds, and the option that adds this one
+        // a HosoHoso model this build left out: what the build holds, and the option that adds this one
         std::string held, rebuild;
         for (const std::string& m : built) held += (held.empty() ? "" : ";") + m;
         for (const std::string& m : known)
             if (m == arch || contains(built, m)) rebuild += (rebuild.empty() ? "" : ";") + m;
-        return "architecture is '" + arch + "', a Swaggifier model this build left out (built with SWAGGIFIER_MODELS=" + held +
-               "); rebuild with cmake -DSWAGGIFIER_MODELS=\"" + rebuild + "\" to load it";
+        return "architecture is '" + arch + "', a HosoHoso model this build left out (built with HOSOHOSO_MODELS=" + held +
+               "); rebuild with cmake -DHOSOHOSO_MODELS=\"" + rebuild + "\" to load it";
     }
     std::string registered;
     for (const std::string& n : adapter_names()) registered += (registered.empty() ? "" : ", ") + n;
@@ -87,4 +87,4 @@ std::string check_architecture(const GgufFile& meta) {
     return a ? a->validate(meta) : err;
 }
 
-}  // namespace swaggifier::model
+}  // namespace hosohoso::model

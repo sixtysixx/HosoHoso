@@ -181,11 +181,11 @@ def read_config(path: str) -> dict:
     if isinstance(version, bool) or not isinstance(version, int):
         raise ValueError('"version" must be a whole number')
     if version > CONFIG_VERSION:
-        raise ValueError(f"this is a v{version} config; this Swaggifier reads v{CONFIG_VERSION}")
+        raise ValueError(f"this is a v{version} config; this HosoHoso reads v{CONFIG_VERSION}")
     if version < CONFIG_VERSION or "models" not in raw or "v" in raw:
         old = Path(os.path.abspath(path))
         new = old.with_name(f"{old.stem}.v{CONFIG_VERSION}{old.suffix}")
-        raise ValueError(f"Swaggifier requires v{CONFIG_VERSION} config, please upgrade: "
+        raise ValueError(f"HosoHoso requires v{CONFIG_VERSION} config, please upgrade: "
                          f"python3 {ROOT / 'tools/migrations/config_v1_to_v2.py'} {old} -o {new}")
     extra = set(raw) - {"version", "server", "engine", "models"}
     if extra:
@@ -215,7 +215,7 @@ def load_config_file(path: str, ap: argparse.ArgumentParser) -> ConfigFile:
     for key, value in server.items():
         name = config_name(key)
         if name == "engine-bin":
-            raise ValueError("server.engine-bin: engine-bin is set by swaggifier serve")
+            raise ValueError("server.engine-bin: engine-bin is set by hosohoso serve")
         if name in ENTRY_OPTIONS or name in MODEL_OPTIONS:
             raise ValueError(f'server.{key}: a model setting, set it under "engine" or in a model entry')
         if name not in known:
@@ -634,8 +634,8 @@ def build_parser() -> argparse.ArgumentParser:
                                  allow_abbrev=False)
     ap.add_argument("--mock-engine", action="store_true",
                     help="run a scripted engine instead of the model, for clients and tests (no --model needed)")
-    ap.add_argument("--model", help="the .swaggifier model file: the engine, tokenizer, sampling and vision come from it")
-    ap.add_argument("--engine-bin", help=argparse.SUPPRESS)      # set by `swaggifier serve`
+    ap.add_argument("--model", help="the .hosohoso model file: the engine, tokenizer, sampling and vision come from it")
+    ap.add_argument("--engine-bin", help=argparse.SUPPRESS)      # set by `hosohoso serve`
     ap.add_argument("--alias", help="the model name the API reports (default: the name stored in the model file)")
     ap.add_argument("--max-running", type=running_count, metavar="N",
                     help="the most requests that run at once, "
@@ -660,8 +660,8 @@ def build_parser() -> argparse.ArgumentParser:
                          "on the main GPU while it reads an image, no standing VRAM), cpu (no VRAM, slow) or a "
                          "GPU number, as nvidia-smi numbers them: the encoder sidecar, always on that card")
     ap.add_argument("--vision-exe", metavar="PATH",
-                    help="custom path to the swaggifier-vision executable for a sidecar --vision (cpu or a GPU number); "
-                         "default: swaggifier-vision beside the engine binary")
+                    help="custom path to the hosohoso-vision executable for a sidecar --vision (cpu or a GPU number); "
+                         "default: hosohoso-vision beside the engine binary")
     ap.add_argument("--media-cache", action="store_true", default=False,
                     help="reuse in-memory image embeddings with --vision dynamic when the engine supports it")
     ap.add_argument("--image-url-host", action="append", default=[], metavar="HOST[:PORT]", type=image_url_host,

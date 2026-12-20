@@ -24,7 +24,7 @@ Each model has one page for what it computes in and what each rounding costs. Th
   its own - quality against the BF16 base, the engine measured against llama.cpp reading the same IQ1_S bytes, and the tensor audit of
   the pack beside both ([parity](../models/glm-5-3-flash.md#parity), [against the BF16
   reference](../models/glm-5-3-flash.md#against-the-bf16-reference)).
-- [NemoChonk](nemochonk.md): MXFP4 routed experts, MXFP8 trunk, int8 and fp16 KV cache at up to 1M context, Gated DeltaNet SSM states, calibration and Swaggifier quantization considerations.
+- [NemoChonk](nemochonk.md): MXFP4 routed experts, MXFP8 trunk, int8 and fp16 KV cache at up to 1M context, Gated DeltaNet SSM states, calibration and HosoHoso quantization considerations.
 - [How quality is measured](quality.md): the suite in brief, the lossy routing flags, greedy identity and wikitext KLD
   (its BF16 bases and reproduction commands).
 - [Quality suite](quality-suite.md): the quality measure. A stored BF16 reference on chat conversations, scored by KLD, top-1

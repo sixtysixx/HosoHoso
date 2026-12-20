@@ -11,7 +11,7 @@
 //   - the same experts as two batches (3 + 2, the flat path's batch edges) give bitwise the same Dm rows.
 //   - --bench: a chunk of 8192 tokens x 8 over 256 experts in two batches of 128, TOP/s.
 // Exit 77 without a GPU.
-#include "swaggifier/prefill/moe_mxfp8.hpp"
+#include "hosohoso/prefill/moe_mxfp8.hpp"
 
 #include <cuda_runtime.h>
 
@@ -24,7 +24,7 @@
 #include <random>
 #include <vector>
 
-namespace mx = swaggifier::prefill::mxfp8;
+namespace mx = hosohoso::prefill::mxfp8;
 
 namespace {
 constexpr int H = 2048, F = 512;
@@ -296,7 +296,7 @@ int main(int argc, char** argv) {
     uint32_t sentinel;
     std::memset(&sentinel, 0x7F, 4);
     // Ada sm_89's m16n8k32.e4m3 accumulates internally at ~13-bit mantissa (vs Blackwell's full 23-bit FP32).
-    const double ulp_adds = SWAGGIFIER_CUDA_CC >= 100
+    const double ulp_adds = HOSOHOSO_CUDA_CC >= 100
         ? (32.0 + F / 32.0) * std::ldexp(1.0, -23)
         : 2e-3;
     for (int j = 0; j < n; ++j) {

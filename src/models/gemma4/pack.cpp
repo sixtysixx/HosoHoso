@@ -3,7 +3,7 @@
 
 #include <sstream>
 
-namespace swaggifier::models::gemma4 {
+namespace hosohoso::models::gemma4 {
 namespace {
 
 using core::Json;
@@ -157,4 +157,4 @@ bool open_pack(const std::string& path, Pack& p, std::string& err) {
     return true;
 }
 
-}  // namespace swaggifier::models::gemma4
+}  // namespace hosohoso::models::gemma4

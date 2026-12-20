@@ -2,7 +2,7 @@
 // geometry a model reads from its own metadata (DeepSeek's `deepseek41.*`, GLM's `glm5-next.*`, including the rules that
 // refuse a file whose metadata contradicts itself). Host only: no model and no runtime are linked.
 #include "../core/gguf_fixture.hpp"
-#include "swaggifier/model/adapter.hpp"
+#include "hosohoso/model/adapter.hpp"
 #include "meta_adapters.hpp"
 
 #include <algorithm>
@@ -18,12 +18,12 @@ void check(bool ok, const char* what) {
 }  // namespace
 
 int main() {
-    using namespace swaggifier;
+    using namespace hosohoso;
     test::register_meta_adapters();
     check(model::find_adapter("qwen4exp") && model::find_adapter("deepseek41"), "both adapters registered");
     check(model::find_adapter("llama") == nullptr, "an unknown architecture has no adapter");
 
-    const auto dir = std::filesystem::temp_directory_path() / "swaggifier_adapter_registry_test";
+    const auto dir = std::filesystem::temp_directory_path() / "hosohoso_adapter_registry_test";
     std::filesystem::create_directories(dir);
     using namespace fixture;
 
@@ -78,7 +78,7 @@ int main() {
     check(models::glm5next::layer_kinds(gg).size() == 46 && models::glm5next::drafter_layers(gg) == std::vector<int>{45},
           "the layer kinds and the drafter block come from the metadata");
     std::vector<Kv> pack_named = glm;
-    pack_named.front().s = models::glm5next::kArch;   // a pack written under the Swaggifier name
+    pack_named.front().s = models::glm5next::kArch;   // a pack written under the HosoHoso name
     write(dir / "glm-pack.gguf", pack_named, {});
     check(model::check_architecture(GgufFile((dir / "glm-pack.gguf").string())).empty(),
           "the same metadata validates under either name");

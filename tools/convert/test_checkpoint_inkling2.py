@@ -21,7 +21,7 @@ import checkpoint_inkling2 as I  # noqa: E402
 import model_sections as S  # noqa: E402
 from gguf_reader import GGUFFile  # noqa: E402
 from model_file import ModelFile  # noqa: E402
-from test_checkpoint import swaggifier_values, modelopt_values, needs_regex, write_safetensors  # noqa: E402
+from test_checkpoint import hosohoso_values, modelopt_values, needs_regex, write_safetensors  # noqa: E402
 
 H, NH, NKV, HD, DREL, FF, NE = 128, 2, 1, 32, 16, 128, 4
 LAYERS, LOCAL, CORE = 3, [0, 2], (1, 2)
@@ -206,7 +206,7 @@ class ConvertTest(unittest.TestCase):
         d = Path(cls.tmp.name) / "ckpt"
         d.mkdir()
         cls.fx = Fixture(d)
-        cls.out = Path(cls.tmp.name) / "tiny.swaggifier"
+        cls.out = Path(cls.tmp.name) / "tiny.hosohoso"
         r = subprocess.run([sys.executable, str(HERE / "convert.py"), "--checkpoint", str(d), "--out", str(cls.out), "--workers", "2"],
                            capture_output=True, text=True)
         if r.returncode:
@@ -272,9 +272,9 @@ class ConvertTest(unittest.TestCase):
         for e in range(NE):
             b = np.frombuffer(experts[off + e * blob:off + (e + 1) * blob], np.uint8)
             want = modelopt_values(codes[e], scales[e])
-            np.testing.assert_array_equal(swaggifier_values(b[:gu_bytes], H), want[0::2])          # gate: the even rows
-            np.testing.assert_array_equal(swaggifier_values(b[gu_bytes:2 * gu_bytes], H), want[1::2])
-            np.testing.assert_array_equal(swaggifier_values(b[2 * gu_bytes:blob - 16], FF), modelopt_values(codes2[e], scales2[e]))
+            np.testing.assert_array_equal(hosohoso_values(b[:gu_bytes], H), want[0::2])          # gate: the even rows
+            np.testing.assert_array_equal(hosohoso_values(b[gu_bytes:2 * gu_bytes], H), want[1::2])
+            np.testing.assert_array_equal(hosohoso_values(b[2 * gu_bytes:blob - 16], FF), modelopt_values(codes2[e], scales2[e]))
             tail = np.frombuffer(b[blob - 16:].tobytes(), "<f4")
             self.assertEqual(tail.tolist(), [np.float32(amax[e]) / np.float32(den[0])] * 2 + [np.float32(amax2[e]) / np.float32(den2[0]), 0.0])
 
@@ -367,7 +367,7 @@ class TrunkBf16ConvertTest(unittest.TestCase):
         d = Path(cls.tmp.name) / "ckpt"
         d.mkdir()
         cls.fx = Fixture(d)
-        cls.out = Path(cls.tmp.name) / "tiny-trunk-bf16.swaggifier"
+        cls.out = Path(cls.tmp.name) / "tiny-trunk-bf16.hosohoso"
         r = subprocess.run([sys.executable, str(HERE / "convert.py"), "--checkpoint", str(d), "--out", str(cls.out),
                             "--trunk", "bf16", "--workers", "2"], capture_output=True, text=True)
         if r.returncode:
@@ -445,7 +445,7 @@ class DFlash2ConvertTest(unittest.TestCase):
                               "mask_token_id": len(TOKENS) - 1, "selector_rank": MRANK,
                               "selector_softcap_mode": "after_correction", "selector_top_k": 16, "target_layer_ids": [1, 4]},
         }))
-        cls.out = Path(cls.tmp.name) / "dflash2.swaggifier"
+        cls.out = Path(cls.tmp.name) / "dflash2.hosohoso"
         r = subprocess.run([sys.executable, str(HERE / "checkpoint_inkling2.py"), "--checkpoint", str(d),
                             "--dflash2", str(df), "--out", str(cls.out), "--workers", "2"], capture_output=True, text=True)
         if r.returncode:

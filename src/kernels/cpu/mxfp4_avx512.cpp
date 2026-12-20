@@ -6,13 +6,13 @@
 // blocks with one `vpdpbusd` and one `vfmadd231ps`.  Low 256 bits hold ggml's `accum1`, high 256 bits hold `accum2`,
 // and the final reduction folds them with the same `hsum_float_8(accum1 + accum2)` as `ggml_vec_dot_mxfp4_q8_0`,
 // so every output float is bitwise identical to ggml's single-token dot.
-#include "swaggifier/kernels/cpu/mxfp4_avx512.hpp"
-#include "swaggifier/kernels/cpu/swiglu.hpp"
-#include "swaggifier/platform/compiler.hpp"
+#include "hosohoso/kernels/cpu/mxfp4_avx512.hpp"
+#include "hosohoso/kernels/cpu/swiglu.hpp"
+#include "hosohoso/platform/compiler.hpp"
 
 #define GGML_COMMON_DECL_CPP
 #define GGML_COMMON_IMPL_CPP
-#include "swaggifier/ggml/ggml_common.h"
+#include "hosohoso/ggml/ggml_common.h"
 
 #include <immintrin.h>
 
@@ -20,7 +20,7 @@
 #include <cmath>
 #include <cstring>
 
-namespace swaggifier::kernels::cpu {
+namespace hosohoso::kernels::cpu {
 namespace {
 
 // E8M0 half-scales as ggml's dot decodes them (GGML_CPU_E8M0_TO_FP32_HALF). Built at compile time so no static
@@ -212,4 +212,4 @@ void mxfp4_512_down_rows(const uint8_t* w, size_t row_bytes, int n, const void* 
     }
 }
 
-}  // namespace swaggifier::kernels::cpu
+}  // namespace hosohoso::kernels::cpu

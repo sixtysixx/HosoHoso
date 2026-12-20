@@ -1,18 +1,18 @@
 // src/models/nemotron_h_moe/adapter.cpp - NemotronH ModelAdapter implementation
 #include "models/nemotron_h_moe/adapter.hpp"
 
-#include "swaggifier/model/adapter.hpp"
-#include "swaggifier/model/flags.hpp"
-#include "swaggifier/program/grammar/tool_form.hpp"
-#include "swaggifier/program/options.hpp"
-#include "swaggifier/program/qwen_forms.hpp"
-#include "swaggifier/program/tekken_forms.hpp"
+#include "hosohoso/model/adapter.hpp"
+#include "hosohoso/model/flags.hpp"
+#include "hosohoso/program/grammar/tool_form.hpp"
+#include "hosohoso/program/options.hpp"
+#include "hosohoso/program/qwen_forms.hpp"
+#include "hosohoso/program/tekken_forms.hpp"
 #include "models/nemotron_h_moe/meta.hpp"
 #include "models/nemotron_h_moe/model.hpp"
 
 #include <memory>
 
-namespace swaggifier::models::nemotron_h_moe {
+namespace hosohoso::models::nemotron_h_moe {
 namespace {
 
 class Adapter final : public model::ModelAdapter {
@@ -64,4 +64,4 @@ std::unique_ptr<model::ModelAdapter> make_adapter() {
     return std::make_unique<Adapter>();
 }
 
-}  // namespace swaggifier::models::nemotron_h_moe
+}  // namespace hosohoso::models::nemotron_h_moe

@@ -3,9 +3,9 @@
 // of one layer's router.  No GPU, no model: random BF16 rows of the model's router shape [512 x 2560], 1..8 tokens.
 //
 //     router_dot_parity
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/kernels/cpu/kq_avx1.hpp"
-#include "swaggifier/kernels/cpu/kq_avx2.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/kernels/cpu/kq_avx1.hpp"
+#include "hosohoso/kernels/cpu/kq_avx2.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -16,7 +16,7 @@
 #include <random>
 #include <vector>
 
-namespace cpu = swaggifier::kernels::cpu;
+namespace cpu = hosohoso::kernels::cpu;
 
 int main() {
     constexpr int R = 512, C = 2560, MAXT = 8;

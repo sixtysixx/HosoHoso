@@ -5,10 +5,10 @@
 //   (?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?[\p{L}\p{M}]+|\p{N}| ?[^\s\p{L}\p{M}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+
 // by hand, without backtracking. Here the code points are decoded once, with their flags, and the pieces come back as
 // byte offsets into the UTF-8 text.
-#include "swaggifier/program/qwen_forms.hpp"
+#include "hosohoso/program/qwen_forms.hpp"
 #include "unicode_flags.hpp"
 
-namespace swaggifier::program::tokenizer {
+namespace hosohoso::program::tokenizer {
 
 namespace {
 
@@ -186,4 +186,4 @@ void pretok_qwen35(const char* text, size_t size, std::vector<size_t>& ends) {
     }
 }
 
-}  // namespace swaggifier::program::tokenizer
+}  // namespace hosohoso::program::tokenizer

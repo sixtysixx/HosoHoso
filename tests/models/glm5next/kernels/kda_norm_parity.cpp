@@ -81,7 +81,7 @@ int main() {
         cudaMemcpy(d_z, z.data(), n * 4, cudaMemcpyHostToDevice);
         cudaMemcpy(d_w, w.data(), hd * 4, cudaMemcpyHostToDevice);
 
-        swaggifier::models::glm5next::kda_norm(d_o, d_z, d_w, d_out, kRows, hd, kEps, 0);
+        hosohoso::models::glm5next::kda_norm(d_o, d_z, d_w, d_out, kRows, hd, kEps, 0);
         check(cudaGetLastError() == cudaSuccess, "norm launches");
         check(cudaDeviceSynchronize() == cudaSuccess, "norm runs");
         cudaMemcpy(out_gpu.data(), d_out, n * 4, cudaMemcpyDeviceToHost);
@@ -126,7 +126,7 @@ int main() {
         float* d_one = d_alloc((size_t) hd * 4);
         std::vector<float> one(hd);
         for (int r = 0; r < kRows; ++r) {
-            swaggifier::models::glm5next::kda_norm(d_o + (size_t) r * hd, d_z + (size_t) r * hd, d_w, d_one, 1, hd, kEps,
+            hosohoso::models::glm5next::kda_norm(d_o + (size_t) r * hd, d_z + (size_t) r * hd, d_w, d_one, 1, hd, kEps,
                                                0);
             if (cudaGetLastError() != cudaSuccess || cudaDeviceSynchronize() != cudaSuccess) {
                 check(false, "a lone row runs");

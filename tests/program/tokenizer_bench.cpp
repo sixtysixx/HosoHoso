@@ -7,8 +7,8 @@
 #include <algorithm>
 #include <string>
 
-#include "swaggifier/program/tokenizer.hpp"
-namespace swaggifier::program::tokenizer { void pretok_qwen35(const char* text, size_t size, std::vector<size_t>& ends); }
+#include "hosohoso/program/tokenizer.hpp"
+namespace hosohoso::program::tokenizer { void pretok_qwen35(const char* text, size_t size, std::vector<size_t>& ends); }
 
 namespace {
 
@@ -30,10 +30,10 @@ int main(int argc, char** argv) {
                       types = read_all(dir + "/token_type.json");
     for (int a = 2; a < argc; ++a) {
         const std::string text = read_all(argv[a]);
-        swaggifier::program::Tokenizer t;
+        hosohoso::program::Tokenizer t;
         std::string err;
         auto t0 = std::chrono::steady_clock::now();
-        t.set_pretokenize(swaggifier::program::tokenizer::pretok_qwen35);
+        t.set_pretokenize(hosohoso::program::tokenizer::pretok_qwen35);
         if (!t.load(vocab, merges, types, err)) { std::fprintf(stderr, "load: %s\n", err.c_str()); return 1; }
         const double load_ms = ms_since(t0);
         std::vector<int32_t> ids;

@@ -10,10 +10,10 @@ From Google's BF16 checkpoint alone ([google/gemma-4-26b-a4b-it](https://hugging
 ```sh
 hf download google/gemma-4-26b-a4b-it --local-dir gemma4
 hf download google/gemma-4-26B-A4B-it-assistant --local-dir gemma4-assistant
-python3 tools/convert/convert.py --checkpoint gemma4 --drafter gemma4-assistant --out Gemma-4-26B-A4B-it.swaggifier --name "Gemma 4 26B A4B"
+python3 tools/convert/convert.py --checkpoint gemma4 --drafter gemma4-assistant --out Gemma-4-26B-A4B-it.hosohoso --name "Gemma 4 26B A4B"
 hf download google/gemma-4-31B-it --local-dir gemma4-31b
 hf download google/gemma-4-31B-it-assistant --local-dir gemma4-31b-assistant
-python3 tools/convert/convert.py --checkpoint gemma4-31b --drafter gemma4-31b-assistant --mlp-nvfp4 --out Gemma-4-31B-it.swaggifier --name "Gemma 4 31B"
+python3 tools/convert/convert.py --checkpoint gemma4-31b --drafter gemma4-31b-assistant --mlp-nvfp4 --out Gemma-4-31B-it.hosohoso --name "Gemma 4 31B"
 ```
 
 - `experts`, `experts.layout`: each layer's routed experts, one NVFP4 (type 40) blob per expert `[gate | up | down]` (gate the

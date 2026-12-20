@@ -7,8 +7,8 @@
 // left behind, and the small picture still reserves. With the room given back (what the expert tier's lend does), the
 // same encoder encodes both pictures bit for bit as the fresh ones did. Exit status 77 without a CUDA device, 1 when a
 // check fails.
-#include "swaggifier/core/gpu_mem_info.hpp"
-#include "swaggifier/models/deepseek41/vision.hpp"
+#include "hosohoso/core/gpu_mem_info.hpp"
+#include "hosohoso/models/deepseek41/vision.hpp"
 
 #include <cuda_runtime.h>
 
@@ -22,7 +22,7 @@
 #include <string>
 #include <vector>
 
-using namespace swaggifier::models::deepseek41;
+using namespace hosohoso::models::deepseek41;
 
 namespace {
 
@@ -129,8 +129,8 @@ struct Picture {
     std::vector<float> rows;
 };
 
-Picture picture(int w, int h, uint32_t seed, const swaggifier::vision::Mmproj& mp) {
-    swaggifier::vision::Image img;
+Picture picture(int w, int h, uint32_t seed, const hosohoso::vision::Mmproj& mp) {
+    hosohoso::vision::Image img;
     img.w = w;
     img.h = h;
     img.rgb.resize((size_t) w * h * 3);
@@ -152,8 +152,8 @@ struct Fill {
         for (;;) {
             size_t free_b = 0, total_b = 0;
             cudaMemGetInfo(&free_b, &total_b);
-            if (swaggifier::core::current_device_integrated())
-                free_b = std::min(total_b, std::max<size_t>(free_b, (size_t) swaggifier::platform::available_memory()));
+            if (hosohoso::core::current_device_integrated())
+                free_b = std::min(total_b, std::max<size_t>(free_b, (size_t) hosohoso::platform::available_memory()));
             free_after = free_b;
             if (free_b <= left) break;
             const size_t want = std::min(chunk, free_b - left);
@@ -188,8 +188,8 @@ int main() {
     const char* path = "ds41_vision_reserve_test.gguf";
     write_projector(path);
     std::string err;
-    swaggifier::vision::Mmproj mp;
-    if (!mp.open(swaggifier::core::FileRange(path), err, "deepseek41v")) { std::printf("%s\n", err.c_str()); std::remove(path); return 1; }
+    hosohoso::vision::Mmproj mp;
+    if (!mp.open(hosohoso::core::FileRange(path), err, "deepseek41v")) { std::printf("%s\n", err.c_str()); std::remove(path); return 1; }
     const Picture small = picture(100, 80, 1, mp), large = picture(1800, 1350, 2, mp);
     std::printf("small %d patches, %d rows; large %d patches, %d rows\n", small.plan.n_patches(), small.plan.n_tokens(),
                 large.plan.n_patches(), large.plan.n_tokens());

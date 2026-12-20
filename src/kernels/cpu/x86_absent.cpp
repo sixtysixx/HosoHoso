@@ -4,24 +4,24 @@
 // On Arm64 every probe says no (cpu_avx2_ok and cpu_avx512_ok read CPUID, which answers zero), so no kernel here is
 // ever reached: the "supported" and "fits" questions answer false, and a kernel that is called anyway stops the engine
 // by name rather than computing something. This keeps the dispatch files the x86 build's text.
-#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
-#include "swaggifier/kernels/cpu/expert.hpp"
-#include "swaggifier/kernels/cpu/iq_avx2.hpp"
-#include "swaggifier/kernels/cpu/iq1_avx2.hpp"
-#include "swaggifier/kernels/cpu/iq_avx512.hpp"
-#include "swaggifier/kernels/cpu/kq_avx2.hpp"
-#include "swaggifier/kernels/cpu/mxfp4_avx512.hpp"
-#include "swaggifier/kernels/cpu/nvfp4_avx2.hpp"
-#include "swaggifier/kernels/cpu/nvfp4_avx512.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/kernels/cpu/exl3_cpu.hpp"
+#include "hosohoso/kernels/cpu/expert.hpp"
+#include "hosohoso/kernels/cpu/iq_avx2.hpp"
+#include "hosohoso/kernels/cpu/iq1_avx2.hpp"
+#include "hosohoso/kernels/cpu/iq_avx512.hpp"
+#include "hosohoso/kernels/cpu/kq_avx2.hpp"
+#include "hosohoso/kernels/cpu/mxfp4_avx512.hpp"
+#include "hosohoso/kernels/cpu/nvfp4_avx2.hpp"
+#include "hosohoso/kernels/cpu/nvfp4_avx512.hpp"
+#include "hosohoso/log.hpp"
 
 #include <cstdlib>
 
-namespace swaggifier::kernels::cpu {
+namespace hosohoso::kernels::cpu {
 namespace {
 
 [[noreturn]] void absent(const char* name) {
-    swaggifier::log::error("swaggifier", "the x86 CPU kernel %s was called on an Arm64 build", name);
+    hosohoso::log::error("hosohoso", "the x86 CPU kernel %s was called on an Arm64 build", name);
     std::abort();
 }
 
@@ -132,4 +132,4 @@ void q2_0_gguf_rows_multi_avx2(const uint8_t*, size_t, int, const ActQ* const*, 
 void act_quant_q8_1(const float*, int, ActQ&) { absent("act_quant_q8_1"); }
 void act_quant_q8_1_avx2(const float*, int, ActQ&) { absent("act_quant_q8_1_avx2"); }
 
-}  // namespace swaggifier::kernels::cpu
+}  // namespace hosohoso::kernels::cpu

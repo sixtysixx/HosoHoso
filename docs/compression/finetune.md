@@ -1,14 +1,14 @@
-# Swaggified Finetune
+# HosoHoso Finetune
 
-Swaggified Finetune covers the fine-tuning and knowledge-injection workflow from benchmark-derived SFT data to a local Swaggifier pack. See the [Swaggifier component index](index.md) for the other components.
+HosoHoso Finetune covers the fine-tuning and knowledge-injection workflow from benchmark-derived SFT data to a local HosoHoso pack. See the [HosoHoso component index](index.md) for the other components.
 
-This guide covers the full path from benchmark-derived SFT data to a local Swaggifier pack:
+This guide covers the full path from benchmark-derived SFT data to a local HosoHoso pack:
 
 1. Prepare `{"text": ...}` SFT data from [Kaggle Benchmarks](https://www.kaggle.com/benchmarks) and [Artificial Analysis Evaluations](https://artificialanalysis.ai/evaluations).
 2. Fine-tune `Qwen/Qwen4-35B-A3B` with **Arcee AI DistillKit** (`DistillationTrainer`, cross-entropy SFT) and PEFT QLoRA on a Kaggle Notebook or Google Colab GPU.
 3. Export the adapter / merged checkpoint, convert to BF16 GGUF with llama.cpp.
-4. Quantize with **Swaggifier** (`tools/swaggifier/compression/auto_compress.py`).
-5. Convert the GGUF to a `.swaggifier` pack and serve it with Swaggifier.
+4. Quantize with **HosoHoso** (`tools/hosohoso/compression/auto_compress.py`).
+5. Convert the GGUF to a `.hosohoso` pack and serve it with HosoHoso.
 
 The companion notebook is [`notebooks/finetune_qwen4_distillkit_kaggle_colab.ipynb`](../../notebooks/finetune_qwen4_distillkit_kaggle_colab.ipynb). It also has a `MODEL_FAMILY` switch for NemoChonk Nano / Flash; see [NemoChonk](../guides/nemochonk.md) for that path.
 
@@ -16,7 +16,7 @@ The companion notebook is [`notebooks/finetune_qwen4_distillkit_kaggle_colab.ipy
 
 | Model                                         | Parameters                     | Context | Recommended inference hardware   | Kaggle / Colab fine-tuning note                                                                                                  |
 | --------------------------------------------- | ------------------------------ | ------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `Qwen/Qwen4-35B-A3B`                          | 35B total, 3B active MoE       | 1M      | 1 GPU (Swaggifier pack)              | QLoRA 4-bit NF4 fits a Colab L4 (24 GB) / A100 (40+ GB) or Kaggle GPU with enough VRAM. Free Colab T4 16 GB is likely too small. |
+| `Qwen/Qwen4-35B-A3B`                          | 35B total, 3B active MoE       | 1M      | 1 GPU (HosoHoso pack)              | QLoRA 4-bit NF4 fits a Colab L4 (24 GB) / A100 (40+ GB) or Kaggle GPU with enough VRAM. Free Colab T4 16 GB is likely too small. |
 | `mistralai/NemoChonk-Nano-95B-A7B-Preview`    | 95.2B total, 6.7B active MoE   | 1M      | 1x H100 / H200 (MXFP4)           | Standard Transformers/DistillKit training is not available yet; see [NemoChonk](../guides/nemochonk.md).                                   |
 | `mistralai/NemoChonk-Flash-422B-A24B-Preview` | 422.1B total, 24.1B active MoE | 1M      | 8x H100, 4x H200, 2-4x Blackwell | Large-cluster training only; see [NemoChonk](../guides/nemochonk.md).                                                                      |
 
@@ -156,7 +156,7 @@ Open [`notebooks/finetune_qwen4_distillkit_kaggle_colab.ipynb`](../../notebooks/
 
 1. Select a GPU runtime (Colab: Runtime > Change runtime type > GPU; Kaggle: Settings > Accelerator > GPU).
 2. Set `REPO_DIR` or `REPO_URL` in the config cell.
-3. Keep `MODEL_FAMILY = "qwen4"` and `DRY_RUN = False`, then run all cells. The notebook installs DistillKit, prepares data, writes the YAML config, runs the dry-run, trains, and prints the Swaggifier conversion commands.
+3. Keep `MODEL_FAMILY = "qwen4"` and `DRY_RUN = False`, then run all cells. The notebook installs DistillKit, prepares data, writes the YAML config, runs the dry-run, trains, and prints the HosoHoso conversion commands.
 
 ## 4. Export the trained model
 
@@ -173,11 +173,11 @@ merged.save_pretrained("qwen4-distillkit-merged", safe_serialization=True)
 AutoTokenizer.from_pretrained("Qwen/Qwen4-35B-A3B", trust_remote_code=True).save_pretrained("qwen4-distillkit-merged")
 ```
 
-Alternatively set `merge_dir` in the YAML and let `distillkit_sft.py` merge after training. The repo also has a plain TRL/PEFT QLoRA fallback in `tools/swaggifier/finetune/train_knowledge.py` (`--model ... --train ... --out ... --export-dir ...`).
+Alternatively set `merge_dir` in the YAML and let `distillkit_sft.py` merge after training. The repo also has a plain TRL/PEFT QLoRA fallback in `tools/hosohoso/finetune/train_knowledge.py` (`--model ... --train ... --out ... --export-dir ...`).
 
 ## 5. Convert to BF16 GGUF with llama.cpp
 
-Build llama.cpp with the tools Swaggifier needs (`llama-quantize`, `llama-imatrix`, `llama-perplexity`, `llama-bench`):
+Build llama.cpp with the tools HosoHoso needs (`llama-quantize`, `llama-imatrix`, `llama-perplexity`, `llama-bench`):
 
 ```bash
 git clone https://github.com/ggml-org/llama.cpp.git
@@ -192,9 +192,9 @@ python llama.cpp/convert_hf_to_gguf.py qwen4-distillkit-merged \
   --outfile qwen4-ft-BF16.gguf --outtype bf16
 ```
 
-If llama.cpp emits a separate multimodal projector (`mmproj`), keep it next to the text GGUF. When building the `.swaggifier` pack, `--sections-from models/Qwen4-35B-A3B-NVFP4.swaggifier` copies the tokenizer, drafter and vision sections from an existing Qwen4 pack.
+If llama.cpp emits a separate multimodal projector (`mmproj`), keep it next to the text GGUF. When building the `.hosohoso` pack, `--sections-from models/Qwen4-35B-A3B-NVFP4.hosohoso` copies the tokenizer, drafter and vision sections from an existing Qwen4 pack.
 
-## 6. Quantize with Swaggifier
+## 6. Quantize with HosoHoso
 
 Build an importance matrix (required by `--speed`) from calibration text:
 
@@ -202,42 +202,42 @@ Build an importance matrix (required by `--speed`) from calibration text:
 llama.cpp/build/bin/llama-imatrix -m qwen4-ft-BF16.gguf -f calibration.txt -o qwen4-ft-imatrix.gguf
 ```
 
-`calibration.txt` is plain text used for perplexity evaluation; any representative text works (for example extracted from the validation split). Then run Swaggifier:
+`calibration.txt` is plain text used for perplexity evaluation; any representative text works (for example extracted from the validation split). Then run HosoHoso:
 
 ```bash
 # Speed preset (requires --imatrix; ~2.6-2.7 bpw depending on model)
-python tools/swaggifier/compression/auto_compress.py \
-  --model qwen4-ft-BF16.gguf --out qwen4-ft-Swaggifier.gguf \
+python tools/hosohoso/compression/auto_compress.py \
+  --model qwen4-ft-BF16.gguf --out qwen4-ft-HosoHoso.gguf \
   --target-bpw 2.6 --speed \
   --imatrix qwen4-ft-imatrix.gguf --calibration calibration.txt \
   --llama-dir llama.cpp/build/bin
 
 # Quality-first 4-bit preset (strict >= 4-bit floor, no imatrix needed)
-python tools/swaggifier/compression/auto_compress.py \
+python tools/hosohoso/compression/auto_compress.py \
   --model qwen4-ft-BF16.gguf --out qwen4-ft-4bit.gguf \
   --quality-4bit --calibration calibration.txt \
   --llama-dir llama.cpp/build/bin
 ```
 
-Add `--dry-run` to inspect the tensor allocation first. Optional `--abliterate-direction <dirs.npy> --abliterate-layer 16 --abliterate-strength 1.5` runs refusal-direction ablation before quantization. The Wails GUI in `tools/swaggifier/gui` exposes the same options.
+Add `--dry-run` to inspect the tensor allocation first. Optional `--abliterate-direction <dirs.npy> --abliterate-layer 16 --abliterate-strength 1.5` runs refusal-direction ablation before quantization. The Wails GUI in `tools/hosohoso/gui` exposes the same options.
 
 Note: in local measurements, the `--speed` preset produced repetitive long code/reasoning output compared with the NVFP4 pack, while `--quality-4bit` trades size for quality. Choose based on your deployment target and validate on held-out prompts.
 
-## 7. Convert to `.swaggifier` and serve
+## 7. Convert to `.hosohoso` and serve
 
 ```bash
 python tools/convert/convert.py \
-  --gguf qwen4-ft-Swaggifier.gguf \
-  --sections-from models/Qwen4-35B-A3B-NVFP4.swaggifier \
+  --gguf qwen4-ft-HosoHoso.gguf \
+  --sections-from models/Qwen4-35B-A3B-NVFP4.hosohoso \
   --compat-bf16 \
-  --out models/Qwen4-35B-A3B-FT-Swaggifier.swaggifier \
+  --out models/Qwen4-35B-A3B-FT-HosoHoso.hosohoso \
   --name "Qwen4-35B-A3B-FT" --force
 ```
 
-Add the pack to `swaggifier_config.json` with `"vision": "dynamic"` (and your desired sampling settings), then serve and verify:
+Add the pack to `hosohoso_config.json` with `"vision": "dynamic"` (and your desired sampling settings), then serve and verify:
 
 ```bash
-swaggifier serve --config swaggifier_config.json
+bin/hosohoso serve --config hosohoso_config.json
 python tools/benchmarks/run_benchmarks.py --base-url http://127.0.0.1:8099/v1 \
   --model Qwen4-35B-A3B-FT --datasets math500,mmlu_pro --limit 5
 ```
@@ -246,11 +246,11 @@ The `--sections-from` pack supplies the tokenizer, drafter and vision sections; 
 
 ## NemoChonk switch
 
-To target Mistral's NemoChonk family instead of Qwen4, set `MODEL_FAMILY` in the notebook to `nemochonk-nano` or `nemochonk-flash`. Training is not yet supported by standard Transformers/DistillKit because NemoChonk uses Mistral's custom GDP + sparse-MQA + MXFP4 architecture and currently ships inference support through Mistral's vLLM fork and llama.cpp PR #35028. See [NemoChonk](../guides/nemochonk.md) for model specs, vLLM serving, GGUF conversion, Swaggifier notes, license terms, and the Swaggifier engine limitation.
+To target Mistral's NemoChonk family instead of Qwen4, set `MODEL_FAMILY` in the notebook to `nemochonk-nano` or `nemochonk-flash`. Training is not yet supported by standard Transformers/DistillKit because NemoChonk uses Mistral's custom GDP + sparse-MQA + MXFP4 architecture and currently ships inference support through Mistral's vLLM fork and llama.cpp PR #35028. See [NemoChonk](../guides/nemochonk.md) for model specs, vLLM serving, GGUF conversion, HosoHoso notes, license terms, and the HosoHoso engine limitation.
 
 ## Caveats
 
 - **Benchmark contamination:** training on benchmark items inflates exact-item scores. Keep a held-out split and report results on fresh or private data.
 - **Licenses:** benchmark datasets retain their upstream licenses. Qwen4 weights are Apache-2.0. NemoChonk weights use the Mistral 5 Ecosystem Open-Weight License.
 - **Memory:** merging a 35B model and converting to GGUF need substantial RAM/disk. Plan for tens of GB of free disk on Colab/Kaggle.
-- **Swaggifier presets:** `--speed` requires `--imatrix`; always `--dry-run` first and compare PPL / held-out benchmark results against the NVFP4 baseline.
+- **HosoHoso presets:** `--speed` requires `--imatrix`; always `--dry-run` first and compare PPL / held-out benchmark results against the NVFP4 baseline.

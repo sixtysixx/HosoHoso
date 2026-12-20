@@ -1,9 +1,9 @@
-// src/vision/encoder_region.cpp - see swaggifier/vision/encoder_region.hpp.
-#include "swaggifier/vision/encoder_region.hpp"
+// src/vision/encoder_region.cpp - see hosohoso/vision/encoder_region.hpp.
+#include "hosohoso/vision/encoder_region.hpp"
 
 #include <cuda_runtime.h>
 
-namespace swaggifier::vision {
+namespace hosohoso::vision {
 
 bool EncoderRegion::open(CudaEncoder& enc, int tokens, std::string& err) {
     drop();
@@ -42,4 +42,4 @@ void EncoderRegion::release() {
     lender_.give_back();
 }
 
-}  // namespace swaggifier::vision
+}  // namespace hosohoso::vision

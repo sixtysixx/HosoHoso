@@ -183,19 +183,45 @@ class Tokenizer:
         if missing:
             raise ValueError("GGUF is missing %s; it does not carry a tokenizer" % ", ".join(missing))
         model = md.get("tokenizer.ggml.model")
-        if model != "gpt2":
-            raise ValueError("expected a byte-level BPE tokenizer (model 'gpt2'), got %r" % model)
+        if model not in ("gpt2", "gemma4"):
+            raise ValueError("expected a byte-level BPE tokenizer (model 'gpt2' or 'gemma4'), got %r" % model)
         special = {k: int(md[k]) for k in md
                    if k.startswith("tokenizer.ggml.") and k.endswith("_token_id")}
         pre = md.get("tokenizer.ggml.pre", "qwen35")
         arch = md.get("general.architecture")
-        if pre not in PRE_PATTERNS and arch in ("nemotron_h", "nemotron_h_moe", "nemotron_h_omni"):
+        if model == "gemma4" or arch == "gemma4":
+            pre = "gemma4"
+        elif pre not in PRE_PATTERNS and arch in ("nemotron_h", "nemotron_h_moe", "nemotron_h_omni"):
             pre = "tekken"
         elif pre not in PRE_PATTERNS and arch in ("muse-glimmer", "muse_glimmer"):
             pre = "inkling2"
-        return cls(list(md["tokenizer.ggml.tokens"]), list(md["tokenizer.ggml.merges"]),
-                   list(md.get("tokenizer.ggml.token_type") or []) or None,
-                   pre, special)
+        tokens = list(md["tokenizer.ggml.tokens"])
+        merges = list(md["tokenizer.ggml.merges"])
+        types = list(md.get("tokenizer.ggml.token_type") or [])
+        if model == "gemma4":
+            # Raw GGUF SentencePiece tokens carry literal spaces (U+2581), newlines and tabs; tokenizer files are
+            # line-delimited, so spell normal tokens in GPT-2's byte alphabet as the native gemma4 pack does.
+            spelled: list[str] = []
+            raw_of: dict[str, str] = {}
+            for i, token in enumerate(tokens):
+                ty = types[i] if i < len(types) else 1
+                if ty in (3, 4, 5) or (ty == TYPE_BYTE and token.startswith("<0x")):
+                    spelled.append(token)
+                    raw_of[token] = token
+                    continue
+                raw = token.replace("\u2581", " ").encode("utf-8")
+                value = "".join(BYTE_TO_UNICODE[b] for b in raw)
+                spelled.append(value)
+                raw_of[token] = value
+            converted = []
+            for merge in merges:
+                parts = merge.split(" ")
+                if len(parts) != 2:
+                    raise ValueError("gemma4 merge is not a pair: %r" % merge)
+                left, right = raw_of.get(parts[0], parts[0]), raw_of.get(parts[1], parts[1])
+                converted.append(left + " " + right)
+            tokens, merges = spelled, converted
+        return cls(tokens, merges, types or None, pre, special)
 
     # -------------------------------------------------------------- the algorithm
     def _bpe(self, word: str) -> list[str]:

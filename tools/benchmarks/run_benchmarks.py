@@ -209,7 +209,8 @@ def extract_final_math(response):
             return line
     m = re.search(r"(?:final\s+answer|answer)\s*(?:is|:|=)\s*(.+)", s, re.I)
     if m:
-        line = m.group(1).strip().strip("*` ").splitlines()[0].strip()
+        parts = m.group(1).strip().strip("*` ").splitlines()
+        line = parts[0].strip() if parts else ""
         if line:
             return line
     lines = [ln.strip() for ln in s.strip().splitlines() if ln.strip()]
@@ -224,10 +225,144 @@ def normalize_short(text):
     return s.strip()
 
 
-def score_example(example, response):
+def _parse_tool_arguments(raw):
+    """Parse tool-call arguments into a JSON object, or None when malformed."""
+    if raw is None or raw == "":
+        return {}
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str):
+        text = raw.strip()
+        if not text:
+            return {}
+        try:
+            value = json.loads(text)
+        except json.JSONDecodeError:
+            return None
+        return value if isinstance(value, dict) else None
+    return None
+
+
+def normalize_tool_calls(raw):
+    """Normalize OpenAI tool_calls into [{name, arguments}] or None when unparseable."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        return None
+    calls = []
+    for item in raw:
+        if not isinstance(item, dict):
+            return None
+        fn = item.get("function") if isinstance(item.get("function"), dict) else item
+        name = fn.get("name")
+        if not isinstance(name, str) or not name:
+            return None
+        arguments = _parse_tool_arguments(fn.get("arguments"))
+        if arguments is None:
+            return None
+        calls.append({"name": name, "arguments": arguments})
+    return calls
+
+
+def _message_tool_calls(data: dict):
+    raw = data.get("tool_calls")
+    if raw is not None:
+        return raw
+    message = data.get("message")
+    if isinstance(message, dict) and message.get("tool_calls") is not None:
+        return message["tool_calls"]
+    choices = data.get("choices")
+    if isinstance(choices, list) and choices:
+        first = choices[0]
+        if isinstance(first, dict):
+            message = first.get("message")
+            if isinstance(message, dict):
+                return message.get("tool_calls")
+    return None
+
+
+def parse_tool_calls_from_response(response):
+    """Extract raw tool_calls from a message dict or JSON-encoded response."""
+    if isinstance(response, dict):
+        return _message_tool_calls(response)
+    if isinstance(response, str):
+        text = response.strip()
+        if not text:
+            return None
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError:
+            return None
+        if isinstance(data, dict):
+            return _message_tool_calls(data)
+        if isinstance(data, list):
+            return data
+    return None
+
+
+def expected_tool_calls(example):
+    """Parse ground-truth tool calls from answer or metadata, or None when absent/unparseable."""
+    raw = example.get("answer")
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        metadata = example.get("metadata") if isinstance(example.get("metadata"), dict) else {}
+        raw = metadata.get("ground_truth")
+    if raw is None:
+        return None
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except json.JSONDecodeError:
+            return None
+    if isinstance(raw, dict):
+        raw = [raw]
+    if not isinstance(raw, list):
+        return None
+    calls = []
+    for item in raw:
+        if not isinstance(item, dict):
+            return None
+        if "name" in item:
+            fn = item.get("function") if isinstance(item.get("function"), dict) else item
+            name = fn.get("name")
+            arguments = fn.get("arguments")
+            if not isinstance(name, str) or not name:
+                return None
+            if isinstance(arguments, str):
+                try:
+                    arguments = json.loads(arguments) if arguments.strip() else {}
+                except json.JSONDecodeError:
+                    return None
+            if arguments is None:
+                arguments = {}
+            if not isinstance(arguments, dict):
+                return None
+            calls.append({"name": name, "arguments": arguments})
+        else:
+            # BFCL ground truth shape: [{"func_name": {"arg": value}}]
+            for name, arguments in item.items():
+                if not isinstance(name, str) or not name or not isinstance(arguments, dict):
+                    return None
+                calls.append({"name": name, "arguments": arguments})
+    return calls
+
+
+def score_example(example, response, tool_calls=None):
     """Return (score, detail) where score is 1, 0, or None."""
     task_type = example.get("task_type")
     answer = example.get("answer")
+    if task_type == "tool_call":
+        expected = expected_tool_calls(example)
+        if expected is None:
+            return None, {"reason": "no_ground_truth"}
+        raw_calls = tool_calls if tool_calls is not None else parse_tool_calls_from_response(response)
+        predicted = normalize_tool_calls(raw_calls)
+        if predicted is None:
+            return 0, {"reason": "unparseable_tool_calls", "expected": expected}
+        matches = len(predicted) == len(expected) and all(
+            p["name"] == e["name"] and p["arguments"] == e["arguments"]
+            for p, e in zip(predicted, expected)
+        )
+        return (1 if matches else 0), {"predicted": predicted, "expected": expected}
     if task_type in UNSCORED_TYPES:
         return None, {"reason": "unscored task_type"}
     if task_type == "multiple_choice":
@@ -268,7 +403,7 @@ def score_example(example, response):
 # --------------------------------------------------------------------------
 # API
 # --------------------------------------------------------------------------
-def call_chat(base_url, model, prompt, api_key=None, max_tokens=1024, temperature=0.0, timeout=300):
+def call_chat(base_url, model, prompt, api_key=None, max_tokens=1024, temperature=0.0, timeout=300, tools=None):
     url = base_url.rstrip("/") + "/chat/completions"
     body = {
         "model": model,
@@ -277,6 +412,9 @@ def call_chat(base_url, model, prompt, api_key=None, max_tokens=1024, temperatur
         "temperature": temperature,
         "stream": False,
     }
+    if tools:
+        body["tools"] = [{"type": "function", "function": tool} for tool in tools]
+        body["tool_choice"] = "auto"
     headers = {"Content-Type": "application/json"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
@@ -293,7 +431,9 @@ def call_chat(base_url, model, prompt, api_key=None, max_tokens=1024, temperatur
         reasoning = message.get("reasoning_content")
         if content is None:
             content = choice.get("text") or ""
-        return {"content": content, "reasoning_content": reasoning or "", "latency_s": latency, "error": None}
+        tool_calls = message.get("tool_calls")
+        return {"content": content, "reasoning_content": reasoning or "", "tool_calls": tool_calls,
+                "latency_s": latency, "error": None}
     except Exception as exc:  # noqa: BLE001 - per-example failure must not abort the run
         latency = time.monotonic() - started
         detail = str(exc)
@@ -304,7 +444,7 @@ def call_chat(base_url, model, prompt, api_key=None, max_tokens=1024, temperatur
                 detail = f"HTTP {exc.code}: {exc.reason}"
             finally:
                 exc.close()
-        return {"content": "", "reasoning_content": "", "latency_s": latency, "error": detail}
+        return {"content": "", "reasoning_content": "", "tool_calls": None, "latency_s": latency, "error": detail}
 
 
 # --------------------------------------------------------------------------
@@ -314,12 +454,17 @@ def run_eval(args):
     paths = resolve_dataset_paths(args.datasets, args.dataset_dir)
     if not paths:
         raise FileNotFoundError(f"no benchmark JSONL files found in {args.dataset_dir}")
-    examples = load_examples(paths)
-    if args.limit and args.limit > 0:
-        examples = examples[: args.limit]
+    examples = []
+    for path in paths:
+        path_examples = load_examples([path])
+        if args.limit and args.limit > 0:
+            path_examples = path_examples[: args.limit]
+        examples.extend(path_examples)
 
     results = []
     for example in examples:
+        metadata = example.get("metadata") if isinstance(example.get("metadata"), dict) else {}
+        tools = metadata.get("tools") if isinstance(metadata.get("tools"), list) else None
         call = call_chat(
             args.base_url,
             args.model,
@@ -328,13 +473,14 @@ def run_eval(args):
             max_tokens=args.max_tokens,
             temperature=args.temperature,
             timeout=args.timeout,
+            tools=tools,
         )
         response = call["content"]
         error = call["error"]
         if error is not None:
             score, detail = None, {"reason": "request_error", "error": error}
         else:
-            score, detail = score_example(example, response)
+            score, detail = score_example(example, response, tool_calls=call.get("tool_calls"))
         results.append({
             "id": example.get("id"),
             "benchmark": example.get("benchmark"),
@@ -344,6 +490,7 @@ def run_eval(args):
             "answer_index": example.get("answer_index"),
             "response": response,
             "reasoning_content": call["reasoning_content"],
+            "tool_calls": call.get("tool_calls"),
             "score": score,
             "detail": detail,
             "latency_s": round(call["latency_s"], 4),
@@ -363,6 +510,8 @@ def run_eval(args):
             bucket["correct"] += 1 if r["score"] == 1 else 0
     for bucket in by_task.values():
         bucket["accuracy"] = (bucket["correct"] / bucket["scored"]) if bucket["scored"] else None
+    tool_bucket = by_task.get("tool_call")
+    tool_call_accuracy = tool_bucket["accuracy"] if tool_bucket and tool_bucket["scored"] else None
     summary = {
         "total": len(results),
         "scored": len(scored),
@@ -371,6 +520,7 @@ def run_eval(args):
         "accuracy": (correct / len(scored)) if scored else None,
         "errors": errors,
         "avg_latency_s": (sum(latencies) / len(latencies)) if latencies else None,
+        "tool_call_accuracy": tool_call_accuracy,
         "by_task_type": by_task,
     }
     return {
@@ -399,9 +549,12 @@ def main(argv=None):
 
     if args.dry_run:
         paths = resolve_dataset_paths(args.datasets, args.dataset_dir)
-        examples = load_examples(paths)
-        if args.limit and args.limit > 0:
-            examples = examples[: args.limit]
+        examples = []
+        for path in paths:
+            path_examples = load_examples([path])
+            if args.limit and args.limit > 0:
+                path_examples = path_examples[: args.limit]
+            examples.extend(path_examples)
         first = examples[0]["prompt"] if examples else ""
         print("DRY_RUN " + json.dumps({"requests": len(examples), "datasets": [str(p) for p in paths]}))
         print(first)

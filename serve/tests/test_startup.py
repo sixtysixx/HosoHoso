@@ -34,7 +34,7 @@ def service(name: str) -> Service:
 
 class Up(unittest.TestCase):
     """A server whose router has a registry and no model yet."""
-    names = [("Alpha", "a.swaggifier"), ("Beta", "b.swaggifier")]
+    names = [("Alpha", "a.hosohoso"), ("Beta", "b.hosohoso")]
 
     def setUp(self):
         self.registry = Registry(self.names)
@@ -126,18 +126,18 @@ class Waiting(Up):
         self.assertLess(time.monotonic() - started, 10)
 
     def test_a_model_whose_checks_failed_answers_with_the_reason(self):
-        self.registry.failed(0, "Alpha.swaggifier: no such pack")
+        self.registry.failed(0, "Alpha.hosohoso: no such pack")
         status, body, r = self.chat("Alpha")
         self.assertEqual(status, 503)
         self.assertIsNone(r.getheader("Retry-After"))
-        self.assertIn("Alpha did not start: Alpha.swaggifier: no such pack", body["error"]["message"])
+        self.assertIn("Alpha did not start: Alpha.hosohoso: no such pack", body["error"]["message"])
 
     def test_the_file_name_is_a_route_too_and_an_unknown_name_is_a_404_once_all_are_checked(self):
         self.registry.failed(1, "bad")
         self.register(0, "Alpha")
         self.registry.finish()
         self.assertEqual(self.chat("zzz")[0], 404)
-        self.assertEqual(self.chat("b.swaggifier")[0], 503)
+        self.assertEqual(self.chat("b.hosohoso")[0], 503)
 
 
 class RegistryRules(unittest.TestCase):
@@ -221,7 +221,7 @@ class BackgroundChecks(unittest.TestCase):
             out.assert_not_called()
 
     def a(self, **kw):
-        base = dict(gpu=None, gpu_mode=None, gpu_share=None, mock_engine=False, model="/m/x.swaggifier", engine_bin="/e/swaggifier",
+        base = dict(gpu=None, gpu_mode=None, gpu_share=None, mock_engine=False, model="/m/x.hosohoso", engine_bin="/e/hosohoso",
                     config="c.json", vision="off", alias="X", skipped=[], grammar=True, debug=False)
         return mock.Mock(**{**base, **kw})
 
@@ -229,7 +229,7 @@ class BackgroundChecks(unittest.TestCase):
         with mock.patch.object(server, "model_plan", side_effect=ValueError("no card")):
             plan = server.plan_of(self.a(), [], [])
         self.assertIsInstance(plan, ValueError)
-        with mock.patch("serve.engine.modelfile.model_config", return_value={"args": [], "engine_bin": "/e/swaggifier"}):
+        with mock.patch("serve.engine.modelfile.model_config", return_value={"args": [], "engine_bin": "/e/hosohoso"}):
             with self.assertRaisesRegex(server.ModelError, "no card"):
                 server.check_model(self.a(), [], [], [], set(), plan)
 
@@ -291,19 +291,19 @@ class Probes(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             conf = Path(d) / "c.json"
             conf.write_text(json.dumps({"version": 2, "engine": {"kv": "int8", "spec": 3}, "models": [
-                {"model": "a.swaggifier", "alias": "A"}, {"model": "a.swaggifier", "alias": "A2"}, {"model": "b.swaggifier", "alias": "B"}]}))
+                {"model": "a.hosohoso", "alias": "A"}, {"model": "a.hosohoso", "alias": "A2"}, {"model": "b.hosohoso", "alias": "B"}]}))
             calls, lock = [], threading.Lock()
 
             def refused(path, group):
                 with lock:
                     calls.append((Path(path).name, tuple(group)))
                 time.sleep(0.05)
-                return group[0] == "--spec" and path.endswith("b.swaggifier")
+                return group[0] == "--spec" and path.endswith("b.hosohoso")
             started = time.monotonic()
             out = config.model_settings(config.build_parser(), ["--config", str(conf)], refused)
             elapsed = time.monotonic() - started
-        self.assertEqual(sorted(calls), sorted({("a.swaggifier", ("--kv", "int8")), ("a.swaggifier", ("--spec", "3")),
-                                                ("b.swaggifier", ("--kv", "int8")), ("b.swaggifier", ("--spec", "3"))}))
+        self.assertEqual(sorted(calls), sorted({("a.hosohoso", ("--kv", "int8")), ("a.hosohoso", ("--spec", "3")),
+                                                ("b.hosohoso", ("--kv", "int8")), ("b.hosohoso", ("--spec", "3"))}))
         self.assertLess(elapsed, 0.19)
         self.assertEqual([m[0].skipped for m in out], [[], [], ["--spec"]])
         self.assertEqual(out[2][2], ["--kv", "int8"])
@@ -317,19 +317,19 @@ class ListFlags(unittest.TestCase):
 
     def test_the_flags_are_what_the_engine_prints(self):
         with self.run_engine("--kv\n--max-context\n") as run:
-            self.assertEqual(config.engine_flags_of("/e/swaggifier"), {"--kv", "--max-context"})
-        self.assertEqual(run.call_args.args[0], ["/e/swaggifier", "--list-flags"])
+            self.assertEqual(config.engine_flags_of("/e/hosohoso"), {"--kv", "--max-context"})
+        self.assertEqual(run.call_args.args[0], ["/e/hosohoso", "--list-flags"])
 
     def test_an_engine_that_cannot_list_its_flags_is_an_error_and_a_missing_one_is_unchecked(self):
         for out, code in (("", 2), ("--kv\n", 2), ("", 0)):
             with self.run_engine(out, code), self.assertRaisesRegex(ValueError, "does not list its flags"):
-                config.engine_flags_of("/e/swaggifier")
+                config.engine_flags_of("/e/hosohoso")
         self.assertIsNone(config.engine_flags_of("/no/such/engine"))
 
     def test_the_built_engine_lists_the_flags_its_parser_takes(self):
-        binary = Path(__file__).resolve().parents[2] / "bin/swaggifier"
+        binary = Path(__file__).resolve().parents[2] / "bin/hosohoso"
         if not binary.exists():
-            self.skipTest("no built bin/swaggifier")
+            self.skipTest("no built bin/hosohoso")
         known = config.engine_flags_of(str(binary))
         self.assertIn("--list-flags", known)
         self.assertIn("--gpu-plan", known)

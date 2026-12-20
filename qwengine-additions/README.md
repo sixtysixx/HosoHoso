@@ -1,11 +1,11 @@
-# qwengine additions — swaggifier script set
+# qwengine additions — hosohoso script set
 
 Drop-in Python tooling for [satellitedown/qwengine](https://github.com/satellitedown/qwengine):
-the complete swaggifier script set (GGUF auto-compression / evaluation + the
+the complete hosohoso script set (GGUF auto-compression / evaluation + the
 knowledge-injection training pipeline).
 
 ```
-tools/swaggifier/
+tools/hosohoso/
   README.md          per-script usage, flags, requirements
   scripts/           12 Python modules (see below)
   tests/             2 unittest modules (numpy-only, no torch/pyarrow needed)
@@ -14,15 +14,15 @@ tools/swaggifier/
 ## Install into the qwengine repo
 
 ```bash
-cp -r qwengine-additions/tools/swaggifier <path-to-qwengine>/tools/swaggifier
+cp -r qwengine-additions/tools/hosohoso <path-to-qwengine>/tools/hosohoso
 ```
 
 Then append the lines from `.gitignore.append` to qwengine's `.gitignore`
 (ignores the `out/` run directory: merged bf16 checkpoints and GGUF artifacts).
 
 Nothing in qwengine's C++ build, `scripts/`, or existing `tools/` is touched:
-everything lives under `tools/swaggifier/` and its tests are plain Python
-unittest (run them with `python -m unittest discover tools/swaggifier/tests`,
+everything lives under `tools/hosohoso/` and its tests are plain Python
+unittest (run them with `python -m unittest discover tools/hosohoso/tests`,
 not through qwengine's CMake `ctest`).
 
 ## What is in the set
@@ -48,7 +48,7 @@ so the Qwen4-35B-A3B GGUF exports work out of the box.
 | `scripts/knowledge_data.py`                                | SFT parquet (aya / sc2 / smoltalk) + wiki text → deduplicated, shuffled `train.jsonl` / `val.jsonl` (`{"text", "source"}` per line)                                                                             |
 | `scripts/train_knowledge.py`                               | QLoRA fine-tune of the unsloth bnb-4bit Inkling-2-Mini snapshot → LoRA adapter + merged bf16 HF checkpoint in the raw key layout llama.cpp's `convert_hf_to_gguf.py` expects, plus before/after validation loss |
 | `scripts/knowledge_pipeline.py`                            | end-to-end orchestrator: data → QLoRA train/merge → `convert_hf_to_gguf.py` (bf16) → `auto_compress.py` → `summary.json`                                                                                        |
-| `tests/test_swaggifier.py`, `tests/test_knowledge_data.py` | unit tests (17 tests, numpy-only; CLI `--help` checks prove the heavy imports are lazy)                                                                                                                         |
+| `tests/test_hosohoso.py`, `tests/test_knowledge_data.py` | unit tests (17 tests, numpy-only; CLI `--help` checks prove the heavy imports are lazy)                                                                                                                         |
 
 ## Requirements
 
@@ -68,10 +68,10 @@ so the Qwen4-35B-A3B GGUF exports work out of the box.
 
 ```bash
 cd <qwengine>
-python -m unittest discover tools/swaggifier/tests -v      # 17 tests, numpy only
-python tools/swaggifier/scripts/auto_compress.py --help
-python tools/swaggifier/scripts/knowledge_data.py --help
-python tools/swaggifier/scripts/train_knowledge.py --help  # works without torch installed
+python -m unittest discover tools/hosohoso/tests -v      # 17 tests, numpy only
+python tools/hosohoso/scripts/auto_compress.py --help
+python tools/hosohoso/scripts/knowledge_data.py --help
+python tools/hosohoso/scripts/train_knowledge.py --help  # works without torch installed
 ```
 
 ## Relationship to qwengine's NVFP4 engine
@@ -87,4 +87,4 @@ scripts here operate on **BF16 GGUF** via llama.cpp. They are complementary:
   bnb-4bit (or other trainable) HF checkpoint and to adapt the
   architecture-specific hooks in `train_knowledge.py` (`patch_inkling2_experts`,
   LoRA `target_modules`, `device_map`, the `Inkling2LoopForConditionalGeneration`
-  class import); see `tools/swaggifier/README.md` for the exact touch points.
+  class import); see `tools/hosohoso/README.md` for the exact touch points.

@@ -1,7 +1,7 @@
 name: release
 
 # A release gets one archive per platform, built from its tag and attached to it.
-# Create the release as a draft (`gh release create v0.7.2-ada.1 --draft`, with the tag already pushed):
+# Create the release as a draft (`gh release create v0.7.2-hoso.1 --draft`, with the tag already pushed):
 # the build starts when the draft is saved, and once both archives + SHA256SUMS.txt are attached the upload job
 # publishes it. workflow_dispatch rebuilds the archives of an existing release.
 on:
@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing release tag to build and attach to (v0.7.2-ada.1)"
+        description: "Existing release tag to build and attach to (v0.7.2-hoso.1)"
         required: true
         type: string
 
@@ -62,7 +62,7 @@ jobs:
           cmake -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=Release
           -DBUILD_TESTING=OFF
-          -DSWAGGIFIER_MODELS=all
+          -DHOSOHOSO_MODELS=all
           -DCMAKE_CUDA_ARCHITECTURES=${{ matrix.cuda_arch }}
           -DCMAKE_C_COMPILER_LAUNCHER=ccache
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
@@ -98,7 +98,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd dist
-          sha256sum swaggifier-* > SHA256SUMS.txt
+          sha256sum hosohoso-* > SHA256SUMS.txt
           ls -l
           gh release upload "$TAG" * --clobber --repo "$GITHUB_REPOSITORY"
       - name: Publish a draft

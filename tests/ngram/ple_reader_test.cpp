@@ -6,11 +6,11 @@
 //
 // Every row the synthetic table holds encodes its own index, so a wrong offset, a straddle mishandled or a
 // dedup slot mixed up shows as a mismatch rather than as plausible data.
-#include "swaggifier/artifact/dequant.hpp"
-#include "swaggifier/core/model_file.hpp"
-#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
-#include "swaggifier/ngram/ple_reader.hpp"
-#include "swaggifier/platform/direct_file.hpp"
+#include "hosohoso/artifact/dequant.hpp"
+#include "hosohoso/core/model_file.hpp"
+#include "hosohoso/models/qwen4exp/kernels/ngram.hpp"
+#include "hosohoso/ngram/ple_reader.hpp"
+#include "hosohoso/platform/direct_file.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -27,9 +27,9 @@
 #include <thread>
 #include <vector>
 
-namespace ng = swaggifier::ngram;
-namespace k = swaggifier::kernels;
-using swaggifier::platform::now_us;
+namespace ng = hosohoso::ngram;
+namespace k = hosohoso::kernels;
+using hosohoso::platform::now_us;
 
 namespace {
 
@@ -280,8 +280,8 @@ int real(const std::string& gguf, int n_random, const std::string& tokens_path, 
          bool direct_only, double stress_secs) {
     k::PleTable mm, direct;
     std::string err;
-    swaggifier::core::ModelFile container;   // a .swaggifier file serves its source tensors as a GGUF view
-    if (gguf.size() > 7 && gguf.compare(gguf.size() - 7, 7, ".swaggifier") == 0 &&
+    hosohoso::core::ModelFile container;   // a .hosohoso file serves its source tensors as a GGUF view
+    if (gguf.size() > 7 && gguf.compare(gguf.size() - 7, 7, ".hosohoso") == 0 &&
         (!container.open(gguf, err) || !container.load_meta(err) || !container.register_gguf_view(err))) {
         std::fprintf(stderr, "container open: %s\n", err.c_str());
         return 2;
@@ -362,7 +362,7 @@ int q8_decode_check() {
             std::memcpy(row + b * 34, &d, 2);
         }
         float got[k::PLE_HEAD_DIM];
-        for (int b = 0; b < k::PLE_HEAD_DIM / 32; ++b) swaggifier::dequantize_q8_0(row + b * 34, got + b * 32);
+        for (int b = 0; b < k::PLE_HEAD_DIM / 32; ++b) hosohoso::dequantize_q8_0(row + b * 34, got + b * 32);
         for (int i = 0; i < k::PLE_HEAD_DIM; ++i) {
             uint16_t h;
             std::memcpy(&h, row + (i / 32) * 34, 2);
@@ -394,7 +394,7 @@ int q5_1_decode_check() {
             std::memcpy(row + b * 24 + 2, &m, 2);
         }
         float got[k::PLE_HEAD_DIM];
-        for (int b = 0; b < k::PLE_HEAD_DIM / 32; ++b) swaggifier::dequantize_q5_1(row + b * 24, got + b * 32);
+        for (int b = 0; b < k::PLE_HEAD_DIM / 32; ++b) hosohoso::dequantize_q5_1(row + b * 24, got + b * 32);
         for (int i = 0; i < k::PLE_HEAD_DIM; ++i) {
             const uint8_t* blk = row + (i / 32) * 24;
             uint16_t hd, hm;
@@ -436,7 +436,7 @@ int q4_1_decode_check() {
             std::memcpy(row + b * 20 + 2, &m, 2);
         }
         float got[k::PLE_HEAD_DIM];
-        for (int b = 0; b < k::PLE_HEAD_DIM / 32; ++b) swaggifier::dequantize_q4_1(row + b * 20, got + b * 32);
+        for (int b = 0; b < k::PLE_HEAD_DIM / 32; ++b) hosohoso::dequantize_q4_1(row + b * 20, got + b * 32);
         for (int i = 0; i < k::PLE_HEAD_DIM; ++i) {
             const uint8_t* blk = row + (i / 32) * 20;
             uint16_t hd, hm;

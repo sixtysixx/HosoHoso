@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Build a self-contained NemoChonk .swaggifier pack from a GGUF.
+"""Build a self-contained NemoChonk .hosohoso pack from a GGUF.
 
 The native NemoChonk session reads the source GGUF through llama.cpp in-process.  This pack stores the GGUF
-verbatim in the `gguf.source` section, plus the `meta`, `gguf` and `tokenizer/*` sections the Swaggifier server and
+verbatim in the `gguf.source` section, plus the `meta`, `gguf` and `tokenizer/*` sections the HosoHoso server and
 registry read.  It does not copy individual tensors into `gguf`/`dense`/`experts` sections.
 
-    python tools/convert/nemochonk_pack.py --gguf models/NemoChonk-Nano-Swaggifier.gguf \
-        --out models/NemoChonk-Nano-Swaggifier.swaggifier [--name NAME] [--force]
+    python tools/convert/nemochonk_pack.py --gguf models/NemoChonk-Nano-HosoHoso.gguf \
+        --out models/NemoChonk-Nano-HosoHoso.hosohoso [--name NAME] [--force]
 """
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ def json_safe(v):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--gguf", required=True, help="source NemoChonk GGUF")
-    ap.add_argument("--out", required=True, help="output .swaggifier pack")
+    ap.add_argument("--out", required=True, help="output .hosohoso pack")
     ap.add_argument("--name", default=None, help="model name reported by the server")
     ap.add_argument("--force", action="store_true", help="overwrite --out")
     a = ap.parse_args(argv)
@@ -67,7 +67,7 @@ def main(argv=None) -> int:
         raise SystemExit(f"{gguf}: general.architecture is {kv.get('general.architecture')!r}, expected 'nemochonk'")
 
     name = a.name or "NemoChonk-Nano-95B-A7B-Preview"
-    license_path = gguf.with_name(gguf.stem.replace("-Swaggifier", "") + "-LICENSE.md")
+    license_path = gguf.with_name(gguf.stem.replace("-HosoHoso", "") + "-LICENSE.md")
     if not license_path.is_file():
         license_path = ROOT / "models" / "NemoChonk-Nano-95B-A7B-Preview-LICENSE.md"
     lic_text = license_path.read_text(encoding="utf-8") if license_path.is_file() else ""
@@ -86,7 +86,7 @@ def main(argv=None) -> int:
         w.add_bytes("gguf", b"")
         w.add_file("gguf.source", str(gguf))
         meta = {
-            "format": "swaggifier",
+            "format": "hosohoso",
             "version": 2,
             "name": name,
             "arch": "nemochonk",

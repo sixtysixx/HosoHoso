@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace swaggifier::models::inkling2 {
+namespace hosohoso::models::inkling2 {
 
 /// Taking the room: taken; refused with nothing moved; or failed, with the copies not as they were.
 enum class Take { Taken, Refused, Failed };
@@ -125,4 +125,4 @@ bool restored(const std::vector<size_t>& pairs, Has&& has, bool fenced) {
     return true;
 }
 
-}  // namespace swaggifier::models::inkling2
+}  // namespace hosohoso::models::inkling2

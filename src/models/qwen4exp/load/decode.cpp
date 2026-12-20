@@ -1,7 +1,7 @@
-#include "swaggifier/models/qwen4exp/shared_names.hpp"
+#include "hosohoso/models/qwen4exp/shared_names.hpp"
 #include "context.hpp"
 
-namespace swaggifier::models::qwen4exp::generate {
+namespace hosohoso::models::qwen4exp::generate {
 
 int decode(Context& context) {
     auto& o = *context.o;
@@ -60,12 +60,12 @@ int decode(Context& context) {
         std::vector<int64_t> oracle;
         if (const auto code = cli::load_spec_oracle(o.spec_oracle, oracle)) return *code;
         if (thits.d_res == nullptr) {
-            swaggifier::log::error("swaggifier generate", "--spec needs the device residency table (an expert profile, "
+            hosohoso::log::error("hosohoso generate", "--spec needs the device residency table (an expert profile, "
                                  "--expert-cache and the token graph)");
             return 2;
         }
-        swaggifier::core::Verifier ver;
-        swaggifier::core::VerifyHits vh;
+        hosohoso::core::Verifier ver;
+        hosohoso::core::VerifyHits vh;
         vh.d_res = thits.d_res;
         vh.h_res = host_res.empty() ? nullptr : host_res.data();
         vh.cache_base = thits.cache_base;
@@ -102,7 +102,7 @@ int decode(Context& context) {
                 cudaEventCreateWithFlags(&adapt_ev, cudaEventDisableTiming) != cudaSuccess) {
                 if (adapt_ev != nullptr) cudaEventDestroy(adapt_ev);
                 if (adapt_stream != nullptr) cudaStreamDestroy(adapt_stream);
-                swaggifier::log::error("swaggifier generate", "cannot create the refill stream");
+                hosohoso::log::error("hosohoso generate", "cannot create the refill stream");
                 return 1;
             }
         }
@@ -175,12 +175,12 @@ int decode(Context& context) {
             if ((int) swaps.size() > o.adapt_swaps) swaps.resize((size_t) o.adapt_swaps);
             const auto copy_back = [&](int32_t layer, int32_t slot, uint8_t* dst) -> bool {
                 return cudaMemcpyAsync(dst, xcache.device_slot(slot),
-                                       (size_t) swaggifier::kernels::cpu::expert_layout().blob_bytes(layer),
+                                       (size_t) hosohoso::kernels::cpu::expert_layout().blob_bytes(layer),
                                        cudaMemcpyDeviceToHost, adapt_stream) == cudaSuccess;
             };
             if (!resident_stage_swaps(src, host_res, g.n_expert, swaps, copy_back,
                                       [&]() { return cudaStreamSynchronize(adapt_stream) == cudaSuccess; })) {
-                swaggifier::log::error("swaggifier generate", "an adaptive refill failed (copying evicted experts back)");
+                hosohoso::log::error("hosohoso generate", "an adaptive refill failed (copying evicted experts back)");
                 return false;
             }
             for (const Swap& s : swaps) {
@@ -189,16 +189,16 @@ int decode(Context& context) {
                 const uint8_t* b = srcp->blob(s.layer, s.in);
                 // asynchronous: the copies run while the MTP drafts; the next window waits for them
                 if (slot < 0 || b == nullptr ||
-                    cudaMemcpyAsync(xcache.device_slot(slot), b, (size_t) swaggifier::kernels::cpu::expert_layout().blob_bytes(s.layer),
+                    cudaMemcpyAsync(xcache.device_slot(slot), b, (size_t) hosohoso::kernels::cpu::expert_layout().blob_bytes(s.layer),
                                     cudaMemcpyHostToDevice, adapt_stream) != cudaSuccess) {
                     if (!pending.empty()) {
                         cudaEventRecord(adapt_ev, adapt_stream);
                         adapt_ev_live = true;
                     }
-                    swaggifier::log::error("swaggifier generate", "an adaptive refill failed");
+                    hosohoso::log::error("hosohoso generate", "an adaptive refill failed");
                     return false;
                 }
-                host_res[out] = swaggifier::core::kNotResident;   // evicted now: the CPU computes it meanwhile
+                host_res[out] = hosohoso::core::kNotResident;   // evicted now: the CPU computes it meanwhile
                 srcp->prefetch(s.layer, s.out);   // a file-backed arena released its pages: read them back ahead
                 pending.emplace_back((int32_t) in, slot);      // resident once the copy has landed
             }
@@ -215,7 +215,7 @@ int decode(Context& context) {
         int32_t x = (int32_t) tok;
         std::vector<int32_t> drafts((size_t) o.spec, 0);
         std::vector<float> dprob((size_t) o.spec, 1.0f);
-        swaggifier::core::DraftCumAdapt cum_adapt(swaggifier::core::DraftCumTable::Mtp);
+        hosohoso::core::DraftCumAdapt cum_adapt(hosohoso::core::DraftCumTable::Mtp);
         std::vector<int64_t> window_hist((size_t) o.spec + 1, 0);
         // the first window is the last prompt token alone (it produces the first generated token and the MTP's
         // first cell)
@@ -226,11 +226,11 @@ int decode(Context& context) {
         const int S_mtp = o.mtp_max_t > 0 ? std::min(o.mtp_max_t, o.spec) : o.spec;
         if (use_mtp && S_mtp < o.spec) mtp.set_max_drafts(S_mtp - 1);
         if (use_mtp && !mtp.prewarm(err)) {
-            swaggifier::log::error("swaggifier", "mtp: capturing the draft graphs failed: %s", err.c_str());
+            hosohoso::log::error("hosohoso", "mtp: capturing the draft graphs failed: %s", err.c_str());
             return 1;
         }
-        swaggifier::spec::SuffixDrafter sfx(std::max(1, o.suffix_draft), 64, (size_t) o.max_context + 4096);
-        swaggifier::spec::DraftPolicy policy(o.spec, 0.03, false);   // MTP or lookup window (see draft_policy.hpp)
+        hosohoso::spec::SuffixDrafter sfx(std::max(1, o.suffix_draft), 64, (size_t) o.max_context + 4096);
+        hosohoso::spec::DraftPolicy policy(o.spec, 0.03, false);   // MTP or lookup window (see draft_policy.hpp)
         std::vector<int32_t> sbuf((size_t) o.spec, 0);
         int64_t sfx_windows = 0, sfx_drafts = 0, sfx_ok = 0;
         if (o.suffix_draft > 0) {
@@ -253,14 +253,14 @@ int decode(Context& context) {
                 const int k = sfx.propose(o.spec - 1, sbuf.data());
                 sfx_match = sfx.last_match();
                 if (k > 0 && (!use_mtp || sbuf[0] == drafts[0])) {
-                    const swaggifier::spec::DraftPolicy::Pick pk = policy.choose(T, k, sfx_match);
+                    const hosohoso::spec::DraftPolicy::Pick pk = policy.choose(T, k, sfx_match);
                     if (pk.lookup) { T = pk.t; from_sfx = true; }
                 }
             }
             const bool timed_round = !first_window;
             ++window_hist[(size_t) T];
             if (p + T > o.max_context) {
-                swaggifier::log::error("swaggifier generate", "ran out of context at position %lld", (long long) p);
+                hosohoso::log::error("hosohoso generate", "ran out of context at position %lld", (long long) p);
                 return 2;
             }
             window[0] = x;
@@ -281,7 +281,7 @@ int decode(Context& context) {
                 return fatal_start_error(err);
             }
             if (drive.d.failed) {
-                swaggifier::log::error("swaggifier generate", "the expert pool failed at layer %lld expert %lld: %s",
+                hosohoso::log::error("hosohoso generate", "the expert pool failed at layer %lld expert %lld: %s",
                              (long long) drive.d.fail_layer, (long long) drive.d.fail_expert,
                              drive.d.fail ? drive.d.fail : "(no message)");
                 return 1;
@@ -333,7 +333,7 @@ int decode(Context& context) {
             total_ms += round_ms;
             if (timed_round) policy.observe(from_sfx, T, a, sfx_match, round_ms);
             if (rounds % 64 == 0)
-                swaggifier::log::info("swaggifier generate", "position %lld, %lld tokens, %lld rounds", (long long) p,
+                hosohoso::log::info("hosohoso generate", "position %lld, %lld tokens, %lld rounds", (long long) p,
                              (long long) produced.size(), (long long) rounds);
         }
         // the last commit (set_commit_async) before anything reads the session again
@@ -358,10 +358,10 @@ int decode(Context& context) {
         drive.routing = nullptr;
         cli::print_routing_dump(o.dump_routing, drive.calls);
     }
-    if (o.stage_timing) swaggifier::core::stage_timing_report(g.n_layers);
+    if (o.stage_timing) hosohoso::core::stage_timing_report(g.n_layers);
 
     const double decode_ms = cli::print_generation(o, produced, n_prompt, total_ms, prefill_ms, ttft_ms);
-    if (const int rc = swaggifier::models::qwen4exp::measure::write_host_dumps({&o, &g, &ss}, err); rc != 0) return rc;
+    if (const int rc = hosohoso::models::qwen4exp::measure::write_host_dumps({&o, &g, &ss}, err); rc != 0) return rc;
 
     cli::print_stats({
         .o = o, .g = g, .drive = drive,
@@ -372,8 +372,8 @@ int decode(Context& context) {
         .ms_head = ms_head, .ms_readback = ms_readback, .ms_sample = ms_sample
     });
 
-    swaggifier::core::session_graphs_free(gr);
-    swaggifier::core::doorbell_free(db);
+    hosohoso::core::session_graphs_free(gr);
+    hosohoso::core::doorbell_free(db);
     cudaFree(d_next);
     cudaFree(d_logits);
     cudaFree(d_emb);

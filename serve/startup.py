@@ -114,7 +114,7 @@ class Registry:
         """A model row of /v1/models for a slot with no Service: straight from the config, with its state. The
         model's own facts (its effort tiers, read from its file) wait for its registration."""
         status = {"value": FAILED, "error": slot.error} if slot.state == FAILED else {"value": STARTING}
-        row = {"id": slot.name, "object": "model", "created": int(created), "owned_by": "swaggifier",
+        row = {"id": slot.name, "object": "model", "created": int(created), "owned_by": "hosohoso",
                "status": status, "meta": {"n_ctx": slot.max_context}}
         if slot.max_context:
             row["context_length"] = slot.max_context

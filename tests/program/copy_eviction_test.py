@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Where batch invariance ends for a model with experts in RAM: a conversation's cache grow evicting card copies.
 
-    copy_eviction_test.py ENGINE MODEL.swaggifier [--long N] [--tokens T] [-- ENGINE ARGS...]
+    copy_eviction_test.py ENGINE MODEL.hosohoso [--long N] [--tokens T] [-- ENGINE ARGS...]
 
 A model with an elastic spill (Inkling 2) computes a routed expert on the card when the card holds a copy of it and on the
 CPU otherwise; the two round differently. A request's tokens are the same alone and batched while its decode finds every
@@ -141,7 +141,7 @@ def main() -> int:
             eng.stop()
         return (toks, *eng.misses())
 
-    with tempfile.TemporaryDirectory(prefix="swaggifier_copy_eviction_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="hosohoso_copy_eviction_") as tmp:
         alone, lookups0, cpu0 = run("alone", [(0, args.tokens, short)], Path(tmp))
         beside, lookups1, cpu1 = run("beside", [(1, 8, long_ids), (0, args.tokens, short)], Path(tmp))
 

@@ -1,9 +1,9 @@
 #pragma once
-#include "swaggifier/model/adapter.hpp"
+#include "hosohoso/model/adapter.hpp"
 #include <memory>
 
-namespace swaggifier::models::nemotron_h_moe {
+namespace hosohoso::models::nemotron_h_moe {
 
 std::unique_ptr<model::ModelAdapter> make_adapter();
 
-} // namespace swaggifier::models::nemotron_h_moe
+} // namespace hosohoso::models::nemotron_h_moe

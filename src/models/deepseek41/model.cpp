@@ -1,23 +1,23 @@
 // src/models/deepseek41/model.cpp - loads a DeepSeek-V4.1 pack onto the GPU.
-#include "swaggifier/program/flag_rules.hpp"
-#include "swaggifier/core/device.hpp"
-#include "swaggifier/core/gpu_mem_info.hpp"
-#include "swaggifier/core/load_progress.hpp"
-#include "swaggifier/core/expert_tier.hpp"
-#include "swaggifier/core/loader.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/program/flag_rules.hpp"
+#include "hosohoso/core/device.hpp"
+#include "hosohoso/core/gpu_mem_info.hpp"
+#include "hosohoso/core/load_progress.hpp"
+#include "hosohoso/core/expert_tier.hpp"
+#include "hosohoso/core/loader.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/log.hpp"
 #include "models/deepseek41/model.hpp"
 
-#include "swaggifier/artifact/dequant.hpp"
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/ggml/ggml.h"
-#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
-#include "swaggifier/kernels/exl3_kernels.hpp"
-#include "swaggifier/kernels/iq_kernels.hpp"
-#include "swaggifier/kernels/q6k_vhead.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/memory.hpp"
+#include "hosohoso/artifact/dequant.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/ggml/ggml.h"
+#include "hosohoso/kernels/cpu/exl3_cpu.hpp"
+#include "hosohoso/kernels/exl3_kernels.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"
+#include "hosohoso/kernels/q6k_vhead.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/memory.hpp"
 #include "models/deepseek41/attn_batch.hpp"
 #include "models/deepseek41/context_policy.hpp"
 #include "models/deepseek41/dspark.hpp"
@@ -31,7 +31,7 @@
 #include <cstdio>
 #include <cstdlib>
 
-namespace swaggifier::models::deepseek41 {
+namespace hosohoso::models::deepseek41 {
 
 namespace {
 
@@ -179,7 +179,7 @@ bool DsModel::load(core::LoadPlan& plan, bool ple_ram, std::string& err) {
             cudaGetLastError();
         }
     }
-    swaggifier::log::info("swaggifier deepseek41", "%zu dense tensors, %.2f GiB on the GPU", dev_.size(),
+    hosohoso::log::info("hosohoso deepseek41", "%zu dense tensors, %.2f GiB on the GPU", dev_.size(),
                  (double) total / (1024.0 * 1024.0 * 1024.0));
 
     if (pack_.engram.present) {
@@ -233,7 +233,7 @@ core::ExpertTierSpec DsModel::tier_spec(int card) const {
     const Geometry& g = pack_.geo;
     const int lo = tier_lo_[(size_t) card], n = tier_n_[(size_t) card];
     core::ExpertTierSpec s;
-    s.area = "swaggifier deepseek41";
+    s.area = "hosohoso deepseek41";
     s.name = "deepseek41";
     s.n_layers = n;
     s.n_expert = g.n_expert;
@@ -342,7 +342,7 @@ prefillp::Dims DsModel::prompt_dims() const {
     d.engram_row_bytes = (uint64_t) pack_.engram.hash.n_cols() * pack_.engram.row_bytes;
     bool has_stq = false;
     auto is_stq_or_exl3 = [](int t) {
-        return swaggifier::kernels::cpu::exl3_supported(t) || swaggifier::kernels::cpu::stq_pair_supported(t);
+        return hosohoso::kernels::cpu::exl3_supported(t) || hosohoso::kernels::cpu::stq_pair_supported(t);
     };
     for (const ExpertLayer& e : pack_.experts) {
         d.expert_blob_bytes = std::max<uint64_t>(d.expert_blob_bytes, e.blob_bytes);
@@ -385,7 +385,7 @@ bool DsModel::resolve_context(int64_t requested, std::string& err) {
                 err = "deepseek41: card " + std::to_string(c) + ": " + p.error;
                 return false;
             }
-            if (!p.note.empty()) swaggifier::log::info("swaggifier deepseek41", "card %d: %s", c, p.note.c_str());
+            if (!p.note.empty()) hosohoso::log::info("hosohoso deepseek41", "card %d: %s", c, p.note.c_str());
             least = least == 0 ? p.context : std::min(least, p.context);
         }
         ctx_ = least;
@@ -413,7 +413,7 @@ bool DsModel::resolve_context(int64_t requested, std::string& err) {
     const uint64_t backed = ctxp::context_bytes(0, cache_ratios(g), cache_format_);
     context_room_ = full > backed ? full - backed : 0;
     core::LoadProgress::kv(core::LoadProgress::cuda(0), backed, ctx_);
-    swaggifier::log::info("swaggifier deepseek41", "context %lld tokens (caches of a full context: %.2f GiB, --kv %s)%s%s%s", (long long) ctx_,
+    hosohoso::log::info("hosohoso deepseek41", "context %lld tokens (caches of a full context: %.2f GiB, --kv %s)%s%s%s", (long long) ctx_,
                  (double) full / (1024.0 * 1024.0 * 1024.0), cache_format_ == CacheFormat::Fp8 ? "fp8" : "fp16",
                  cards() > 1 ? " (per card where they stand)" : "",
                  note.empty() ? "" : "; ", note.c_str());
@@ -509,7 +509,7 @@ model::SplitSpec DsModel::split_spec(const model::GpuCards& c) const {
                 head_side += split_dsp_head_;
             }
         } else
-            swaggifier::log::warn("swaggifier deepseek41", "the drafter's bytes cannot be counted: %s", derr.c_str());
+            hosohoso::log::warn("hosohoso deepseek41", "the drafter's bytes cannot be counted: %s", derr.c_str());
     }
     s.fixed = {kSplitPromptFloor + ws_bytes + card0_side, kSplitPromptFloor + ws_bytes + head_side};
     split_room_.clear();
@@ -517,7 +517,7 @@ model::SplitSpec DsModel::split_spec(const model::GpuCards& c) const {
     for (const model::GpuCards::Card& card : c.cards) {
         core::OnDevice here(card.device);
         size_t free_b = 0, total_b = 0;
-        const uint64_t r = swaggifier::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess ? free_b : 0;
+        const uint64_t r = hosohoso::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess ? free_b : 0;
         split_room_.push_back(r);
         room_total += r;
     }
@@ -599,7 +599,7 @@ bool DsModel::split_place(const model::SplitCut& cut, const std::vector<int>& de
         }
     }
     if (cut_l != wanted)
-        swaggifier::log::info("swaggifier deepseek41", "layer split: the cut moved from layer %d to %d: every card runs the layers that read its own caches",
+        hosohoso::log::info("hosohoso deepseek41", "layer split: the cut moved from layer %d to %d: every card runs the layers that read its own caches",
                           wanted, cut_l);
     // The drafter's card: honors explicit --drafter-device when set; otherwise the head card shares its output matrix
     // in place, and card 0 can take it with a copy when that leaves the larger expert slots per layer on the bottleneck
@@ -642,10 +642,10 @@ bool DsModel::split_place(const model::SplitCut& cut, const std::vector<int>& de
     tier_n_[0] = cut_l;
     tier_lo_[1] = cut_l;
     tier_n_[1] = g.n_layers - cut_l;
-    swaggifier::log::info("swaggifier deepseek41", "layer split: layers 0..%d on CUDA%d, %d..%d with the head on CUDA%d", cut_ - 1,
+    hosohoso::log::info("hosohoso deepseek41", "layer split: layers 0..%d on CUDA%d, %d..%d with the head on CUDA%d", cut_ - 1,
                       device_, cut_, g.n_layers - 1, second_);
     if (split_dsp_head_ > 0)
-        swaggifier::log::info("swaggifier deepseek41", "drafter card %d (%.2f GiB beside it)", drafter_card_,
+        hosohoso::log::info("hosohoso deepseek41", "drafter card %d (%.2f GiB beside it)", drafter_card_,
                           (double) (drafter_card_ == 0 ? split_dsp_card0_ : split_dsp_head_) / (1024.0 * 1024.0 * 1024.0));
     return true;
 }
@@ -691,14 +691,14 @@ model::Result DsModel::plan(const model::LoadRequest& req, core::LoadPlan& reads
     desc_.context_length = g.context_length;
     // the grouped kernels take every layer's routed pair (and every per-expert pair in a v8 pack): refuse unsupported at load
     auto check_pair = [&](int l, int gu_t, int d_t, uint64_t want_bytes, int expert_idx) -> bool {
-        const bool exl3 = swaggifier::kernels::cpu::exl3_supported(gu_t) || swaggifier::kernels::cpu::stq_pair_supported(gu_t);
-        if (!(exl3 ? swaggifier::kernels::exl3_expert_supported(gu_t, d_t, g.n_embd, g.n_ff_exp)
-                   : swaggifier::kernels::native_expert_supported(gu_t, d_t, g.n_embd, g.n_ff_exp))) {
+        const bool exl3 = hosohoso::kernels::cpu::exl3_supported(gu_t) || hosohoso::kernels::cpu::stq_pair_supported(gu_t);
+        if (!(exl3 ? hosohoso::kernels::exl3_expert_supported(gu_t, d_t, g.n_embd, g.n_ff_exp)
+                   : hosohoso::kernels::native_expert_supported(gu_t, d_t, g.n_embd, g.n_ff_exp))) {
             err = "layer " + std::to_string(l) +
                   (expert_idx >= 0 ? (" expert " + std::to_string(expert_idx)) : "") +
                   ": no grouped expert kernels for gate/up " +
-                  std::string(swaggifier::ggml_type_name((uint32_t) gu_t)) + " (" + std::to_string(gu_t) +
-                  "), down " + std::string(swaggifier::ggml_type_name((uint32_t) d_t)) + " (" + std::to_string(d_t) + ")";
+                  std::string(hosohoso::ggml_type_name((uint32_t) gu_t)) + " (" + std::to_string(gu_t) +
+                  "), down " + std::string(hosohoso::ggml_type_name((uint32_t) d_t)) + " (" + std::to_string(d_t) + ")";
             return false;
         }
         const kernels::NativeExpertLayout L = kernels::native_expert_layout(gu_t, d_t, g.n_embd, g.n_ff_exp);
@@ -734,7 +734,7 @@ model::Result DsModel::plan(const model::LoadRequest& req, core::LoadPlan& reads
     set_tiers(req);
     {
         const program::VramReserve reserve = program::resolve_vram_reserve(req.vram_reserve_given, req.vram_reserve_mib, 0, 0);
-        program::log_vram_reserve("swaggifier deepseek41", reserve);
+        program::log_vram_reserve("hosohoso deepseek41", reserve);
         tiers_.vram_reserve_mib = reserve.mib;
     }
     gpus_ = req.gpus;
@@ -812,7 +812,7 @@ model::Result DsModel::attach(const model::LoadRequest&, std::vector<std::unique
             if (e != cudaSuccess) {
                 cudaFree(head_vproxy_);
                 head_vproxy_ = nullptr;
-                swaggifier::log::warn("swaggifier deepseek41", "head vproxy pack failed: %s (falling back to exact head)",
+                hosohoso::log::warn("hosohoso deepseek41", "head vproxy pack failed: %s (falling back to exact head)",
                                   cudaGetErrorString(e));
             }
         }
@@ -828,4 +828,4 @@ model::Result DsModel::attach(const model::LoadRequest&, std::vector<std::unique
 model::PeerHooks* DsModel::peer() const { return cut_ > 0 ? nullptr : shared_tier_[0].tier.get(); }
 
 
-}  // namespace swaggifier::models::deepseek41
+}  // namespace hosohoso::models::deepseek41

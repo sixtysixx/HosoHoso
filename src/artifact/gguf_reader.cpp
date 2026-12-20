@@ -1,20 +1,20 @@
-// src/artifact/gguf_reader.cpp - the `swaggifier-gguf` CLI.  The reader itself is header-only in
-// include/swaggifier/artifact/gguf_reader.hpp; this file is just the entry point, so it cannot drift
+// src/artifact/gguf_reader.cpp - the `hosohoso-gguf` CLI.  The reader itself is header-only in
+// include/hosohoso/artifact/gguf_reader.hpp; this file is just the entry point, so it cannot drift
 // from the library it exercises.
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/model/adapter.hpp"
-#include "swaggifier/models/builtin.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/model/adapter.hpp"
+#include "hosohoso/models/builtin.hpp"
 
 #ifndef GGUF_MAIN_DISABLED
 int main(int argc, char** argv) {
-    swaggifier::models::register_builtin_models();
+    hosohoso::models::register_builtin_models();
     if (argc < 2) {
         std::printf("usage: gguf_reader <file.gguf> [--check]\n");
         return 2;
     }
     const bool check = (argc > 2 && std::string(argv[2]) == "--check");
     try {
-        swaggifier::GgufFile g(argv[1]);
+        hosohoso::GgufFile g(argv[1]);
         std::printf("%s\n", argv[1]);
         std::printf("  version %u   tensors %zu   metadata %zu   data_start %llu   size %llu\n", g.version(),
                     g.tensors().size(), g.metadata().size(), (unsigned long long)g.data_start(),
@@ -32,7 +32,7 @@ int main(int argc, char** argv) {
             // Every tensor's byte size must land inside the gap to the next tensor's offset, since
             // GGUF aligns every tensor. This bracket test
             // validates block_geometry() against the file rather than asserting it.
-            std::vector<const swaggifier::TensorInfo*> ordered;
+            std::vector<const hosohoso::TensorInfo*> ordered;
             for (const auto& t : g.tensors()) ordered.push_back(&t);
             std::sort(ordered.begin(), ordered.end(), [](auto a, auto b) { return a->offset < b->offset; });
             size_t bad = 0, unknown = 0;
@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
             for (size_t i = 0; i < ordered.size(); ++i) {
                 const auto* t = ordered[i];
                 int el = 0, by = 0;
-                if (!swaggifier::block_geometry(t->type, el, by)) {
+                if (!hosohoso::block_geometry(t->type, el, by)) {
                     ++unknown;
                     continue;
                 }
@@ -73,7 +73,7 @@ int main(int argc, char** argv) {
                 if (end < nb || end - nb >= align) ++bad;
             }
             std::printf("  geometry bracket: %zu out of range, %zu types unknown\n", bad, unknown);
-            const std::string err = swaggifier::model::check_architecture(g);
+            const std::string err = hosohoso::model::check_architecture(g);
             std::printf("  architecture guard: %s\n", err.empty() ? "PASS" : ("FAIL - " + err).c_str());
             if (bad || !err.empty()) return 1;
         }

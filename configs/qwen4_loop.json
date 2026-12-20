@@ -16,7 +16,7 @@
   "models": [
     {
       "alias": "Qwen4-35B-A3B",
-      "model": "../models/Qwen4-35B-A3B-abliterated-NVFP4.swaggifier",
+      "model": "../models/Qwen4-35B-A3B-abliterated-NVFP4.hosohoso",
       "loop": "models/loop-adapter/mlx",
       "max-running": 1,
       "max-queued": 3,

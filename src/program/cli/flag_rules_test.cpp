@@ -1,9 +1,9 @@
 // src/program/cli/flag_rules_test.cpp - the shared flag rules (no GPU).
-#include "swaggifier/program/flag_rules.hpp"
+#include "hosohoso/program/flag_rules.hpp"
 
 #include <cstdio>
 
-using namespace swaggifier::program;
+using namespace hosohoso::program;
 
 int main() {
     int failures = 0;

@@ -1,19 +1,19 @@
 # ERNIE-5.5-Flash
 
 Baidu's **ERNIE-5.5-Flash-Preview** ([Hugging Face](https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview), Apache-2.0 preview
-weights). Runs with the same command as any model: `swaggifier serve PACK`. What it supports next to the others:
+weights). Runs with the same command as any model: `bin/hosohoso serve PACK`. What it supports next to the others:
 [models](index.md). Rounding and quality: [precision](../precision/ernie55.md).
 
 The preview release is text-only (no vision encoder).
 
 ## Pack
 
-The ready-built pack `ERNIE-5.5-Flash-Preview-MXFP4.swaggifier` (`155.27 GiB` / `166.72 GB` with DSpark attached, SHA-256
+The ready-built pack `ERNIE-5.5-Flash-Preview-MXFP4.hosohoso` (`155.27 GiB` / `166.72 GB` with DSpark attached, SHA-256
 `7af8cd7a90ce86c269c4fbe5a24f0b5f40266d5f72d054ba9999a7edda088728`) is available on
 [Hugging Face](https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-Basalt):
 
 ```sh
-hf download florian862-art/ERNIE-5.5-Flash-Preview-Swaggifier ERNIE-5.5-Flash-Preview-MXFP4.swaggifier --local-dir models
+hf download florian862-art/ERNIE-5.5-Flash-Preview-HosoHoso ERNIE-5.5-Flash-Preview-MXFP4.hosohoso --local-dir models
 ```
 
 Or build it directly from Baidu's official Hugging Face checkpoint (`baidu/ERNIE-5.5-Flash-Preview`), which includes
@@ -24,11 +24,11 @@ the main weights and the bundled `model.mtp.*` DSpark drafter tensors (detailed 
 hf download baidu/ERNIE-5.5-Flash-Preview --local-dir ./ERNIE-5.5-Flash-Preview
 python3 tools/convert/convert.py \
   --checkpoint ./ERNIE-5.5-Flash-Preview \
-  --out models/ERNIE-5.5-Flash-Preview-MXFP4.swaggifier \
+  --out models/ERNIE-5.5-Flash-Preview-MXFP4.hosohoso \
   --workers 16
 python3 tools/convert/dspark_ernie55_attach.py \
   --checkpoint ./ERNIE-5.5-Flash-Preview \
-  --into models/ERNIE-5.5-Flash-Preview-MXFP4.swaggifier \
+  --into models/ERNIE-5.5-Flash-Preview-MXFP4.hosohoso \
   --workers 16
 ```
 
@@ -86,14 +86,14 @@ residuals, and hybrid attention:
   replaces a small main-card LRU with deep dynamic LRU tiers on both cards; on strongly asymmetric pairs, `peer` remains faster.
 - **`tensor`:** refused.
 
-Example `swaggifier_config.json` for two 16 GB Blackwell cards and 192 GB RAM:
+Example `hosohoso_config.json` for two 16 GB Blackwell cards and 192 GB RAM:
 
 ```json
 {
   "version": 2,
   "models": [
     {
-      "model": "models/ERNIE-5.5-Flash-Preview-MXFP4.swaggifier",
+      "model": "models/ERNIE-5.5-Flash-Preview-MXFP4.hosohoso",
       "alias": "ernie-5.5-flash-preview-mxfp4",
       "gpu": "0,1",
       "gpu-mode": "peer",
@@ -132,7 +132,7 @@ The model runs one slot and takes no slot flag (`--max-running`).
 - **Hardware:** 2× NVIDIA RTX 5070 Ti (16 GB each, SM 12.0), Intel Core Ultra 7 270K Plus (AVX2 + AVX-VNNI), 192 GB DDR5-6200
 - **Footprint:** `152.6 GiB` loaded in `37.9–46 s` (`GPU 0: 9.1 GiB`, `GPU 1: 14.6 GiB`, `RAM: 128.9 GiB`, `--gpu 0,1 --gpu-mode peer --kv fp8`)
 
-### `swaggifier-bench` (`--kv fp8`, `power limit 300 W`, `--gpu 0,1 --gpu-mode peer`)
+### `hosohoso-bench` (`--kv fp8`, `power limit 300 W`, `--gpu 0,1 --gpu-mode peer`)
 
 | Test        |        Throughput |   Accept % | Draft Len |
 | ----------- | ----------------: | ---------: | --------: |
@@ -147,8 +147,8 @@ The model runs one slot and takes no slot flag (`--max-running`).
 | Workload                                     |             Throughput | Details                                                      |
 | -------------------------------------------- | ---------------------: | ------------------------------------------------------------ |
 | **Prefill `0–8K` (`R=8192`)**                |        **836–844 t/s** | `pp=7,554` in `9.0 s`, `pp=8,192` in `10 s`                  |
-| **Prefill `16K` (16,608 tok)**               |            **751 t/s** | `swaggifier-bench pp16384` (`749 t/s` wall)                      |
-| **Prefill `64K` (66,363 tok)**               |            **621 t/s** | `swaggifier-bench pp65536` (BF16 Tensor-Core Lightning Indexer)  |
+| **Prefill `16K` (16,608 tok)**               |            **751 t/s** | `hosohoso-bench pp16384` (`749 t/s` wall)                      |
+| **Prefill `64K` (66,363 tok)**               |            **621 t/s** | `hosohoso-bench pp65536` (BF16 Tensor-Core Lightning Indexer)  |
 | **Prefill `131K` (131,072 tok)**             |            **489 t/s** | `278 s` (`ctx=262144`)                                       |
 | **Prefill `170K` (170,328 tok)**             |            **433 t/s** | `393.3 s`, `tg=27.7 t/s`, `acc=82%`, `dl=2.1` (`ctx=262144`) |
 | **Sustained Decode (`7.5K` ctx, 1,305 tok)** |           **46.4 t/s** | `acc=74%`, `dl=2.7`, `hit=28.8%`, `pcie=44.8%`               |

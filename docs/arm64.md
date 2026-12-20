@@ -1,6 +1,6 @@
 # Arm64 and the integrated Blackwell GPU
 
-Swaggifier builds for Arm64 with an integrated Blackwell GPU of compute capability 12.1: on Linux, the GB10 of the DGX Spark and the
+HosoHoso builds for Arm64 with an integrated Blackwell GPU of compute capability 12.1: on Linux, the GB10 of the DGX Spark and the
 machines built on it; on Windows on Arm, the N1X of the RTX Spark laptops. A build is for one CPU architecture and one compute
 capability. x86-64 with 12.0 is the default and is described in [platforms](platforms.md).
 
@@ -13,12 +13,12 @@ Linux needs CUDA 13, GCC 13+, CMake 3.24+ and Ninja, as on x86.
 
 ```sh
 export CUDACXX=/usr/local/cuda/bin/nvcc
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=121 -DSWAGGIFIER_MODELS=all -DBUILD_TESTING=ON
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=121 -DHOSOHOSO_MODELS=all -DBUILD_TESTING=ON
 cmake --build build
 ctest --test-dir build -L cpu -LE avx512 -j 8 --output-on-failure
 ```
 
-`-DSWAGGIFIER_MODELS="inkling2;qwen4exp"` builds only the models named, which is much quicker for a first build; `all` builds every model.
+`-DHOSOHOSO_MODELS="inkling2;qwen4exp"` builds only the models named, which is much quicker for a first build; `all` builds every model.
 
 `CUDACXX` names the toolkit's own `nvcc`: the `nvcc` of a distribution's CUDA package can stop on an SVE declaration in
 `math-vector.h` from the system's glibc. CMake picks Arm64 from the machine and defaults the architecture to 121 there, so
@@ -34,7 +34,7 @@ MSVC 19.52 are tested) and an MSVC toolchain with the Arm64 compilers. From an A
 `vcvarsarm64.bat`, as in [building on Windows](platforms.md#building-on-windows):
 
 ```bat
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=121 -DSWAGGIFIER_MODELS=all -DBUILD_TESTING=ON
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=121 -DHOSOHOSO_MODELS=all -DBUILD_TESTING=ON
 cmake --build build
 ctest --test-dir build -L cpu -LE avx512 -j 8 --output-on-failure
 ```
@@ -46,7 +46,7 @@ itself. Serve it with an Arm64 Python.
 ## What an Arm64 build changes
 
 - **CPU kernels are NEON.** The dot products and activation quantizers of every format a pack uses are generated from llama.cpp's
-  Arm code (`tools/port/extract_ggml_neon.py`), NVFP4, MXFP8 and Q2_0 rows are Swaggifier's own, and the vision encoder's CPU product folds its
+  Arm code (`tools/port/extract_ggml_neon.py`), NVFP4, MXFP8 and Q2_0 rows are HosoHoso's own, and the vision encoder's CPU product folds its
   lanes in the AVX2 file's order. They need the Armv8.2 dot product: GCC and Clang are passed `-march=armv8.2-a+dotprod`, MSVC has
   no such switch, so its gate is the run-time probe (`cpu_has_arm_dotprod`) the dispatch already consults.
 - **No fused multiply-add the source did not ask for.** The build sets `-ffp-contract=off`, so a scalar reference rounds as it does
@@ -65,10 +65,10 @@ system has available. Its allocations take the page cache back on demand, so whe
 integrated GPU's free memory as the host's available RAM (`core/gpu_mem_info.hpp`), at most the pool's total: `MemAvailable` on
 Linux, and on Windows `GlobalMemoryStatusEx`, which holds the file cache out of what it calls available and so gives the room the OS
 counts rather than the room an allocation could win back by eviction. Where NVML does report a size, each figure is at most NVML's
-and the host's is only logged. At start Swaggifier logs one line per integrated card with the driver's own figure beside the host's:
+and the host's is only logged. At start HosoHoso logs one line per integrated card with the driver's own figure beside the host's:
 
 ```
-swaggifier: gpu 0 is integrated: cudaMemGetInfo <free> MiB free of <total> MiB; host RAM <avail> MiB available of <total> MiB; --vram-reserve-mib <n>
+hosohoso: gpu 0 is integrated: cudaMemGetInfo <free> MiB free of <total> MiB; host RAM <avail> MiB available of <total> MiB; --vram-reserve-mib <n>
 ```
 
 The planner sizes the weights and caches from what is available and keeps the reserve clear of it. Anything the RAM tiers hold
@@ -84,7 +84,7 @@ driver grants, as on Linux.
 ## Benchmarks
 
 NVML reads little of an integrated GPU: on Linux its name only, no memory size, power limit or PCIe link.
-`swaggifier-bench --hardware` shows such a card as `integrated`, and an Arm CPU is named by its core types from `/proc/cpuinfo`
+`hosohoso-bench --hardware` shows such a card as `integrated`, and an Arm CPU is named by its core types from `/proc/cpuinfo`
 (`10x Cortex-A725 + 10x Cortex-X925`); Windows names it from the registry instead (`NVIDIA RTX Spark N1X, 20 cores`). A
 `--community` row records the machine's memory as the GPU's and takes its power from `--power-label W`, which it requires on an
 integrated GPU (the SoC's limit is the system's, not the GPU's) and refuses beside a discrete card.
@@ -96,11 +96,11 @@ experts are not bit-identical to an x86 build.
 
 ## Limits
 
-- Windows on Arm's quality is not measured. `swaggifier-bench --community` writes no row there: NVML gives the N1X a memory size, so
+- Windows on Arm's quality is not measured. `hosohoso-bench --community` writes no row there: NVML gives the N1X a memory size, so
   the bench takes it for a discrete card, whose power limit NVML cannot read, and `--hardware` shows the link it invents for a
   card that hangs off none (`PCIe 1.0 x1`) rather than the word `integrated`.
 - Windows on Arm: with the display off (Modern Standby) the driver moves the GPU's memory out to RAM and the page file, and a
-  running engine stalls. Keep the display on while Swaggifier serves.
+  running engine stalls. Keep the display on while HosoHoso serves.
 - The GPU kernels are the ones of the discrete card, compiled for 12.1; nothing is tuned for the integrated GPU's memory.
 - Output of the NEON kernels is not bit-identical to the x86 kernels: greedy tokens can differ from an x86 build of the same pack
   when experts run on the CPU.

@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::deepseek41 {
+namespace hosohoso::models::deepseek41 {
 
 class DsModel;
 class LayerOps;
@@ -54,4 +54,4 @@ std::unique_ptr<Prefill> make_prefill(DsModel& model, LayerOps& ops, void* strea
 std::unique_ptr<Prefill> make_prefill(DsModel& model, LayerOps* const ops[2], void* const stream[2], int max_chunk,
                                       std::string& err);
 
-}  // namespace swaggifier::models::deepseek41
+}  // namespace hosohoso::models::deepseek41

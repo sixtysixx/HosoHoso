@@ -39,5 +39,5 @@
   "draft_len_struct": 2.8,
   "draft_len_prose": 1.1,
   "engine_args": "--gpu 0,1 --gpu-mode peer --max-context 66661 --kv int8",
-  "notes": "2x RTX 5060 Ti 16 GB, gpu-mode peer; 512-wide experts fall back to system RAM (device-planned MoE tail off, swaggifier#1415); self-built main c4beef52."
+  "notes": "2x RTX 5060 Ti 16 GB, gpu-mode peer; 512-wide experts fall back to system RAM (device-planned MoE tail off, hosohoso#1415); self-built main c4beef52."
 }

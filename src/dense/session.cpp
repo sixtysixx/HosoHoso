@@ -1,23 +1,23 @@
 // src/dense/session.cpp - a conversation of the dense stack as a model::ModelSession.
-#include "swaggifier/core/device_copy.hpp"
+#include "hosohoso/core/device_copy.hpp"
 #include "internal.hpp"
 
-#include "swaggifier/core/conversation_cache.hpp"
-#include "swaggifier/core/diag.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/core/window_sync.hpp"
-#include "swaggifier/kernels/logprobs.hpp"
-#include "swaggifier/kernels/sampler.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/program/expert_spill.hpp"
-#include "swaggifier/vision/encoder_cuda.hpp"
-#include "swaggifier/vision/preprocess.hpp"
+#include "hosohoso/core/conversation_cache.hpp"
+#include "hosohoso/core/diag.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/core/window_sync.hpp"
+#include "hosohoso/kernels/logprobs.hpp"
+#include "hosohoso/kernels/sampler.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/program/expert_spill.hpp"
+#include "hosohoso/vision/encoder_cuda.hpp"
+#include "hosohoso/vision/preprocess.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 
-namespace swaggifier::dense {
+namespace hosohoso::dense {
 namespace {
 
 using model::Result;
@@ -261,7 +261,7 @@ class Session final : public model::BatchSession {
 public:
     explicit Session(Model& m) : m_(m), g_(m.g) {}
     ~Session() override {
-        if (shape_windows_) swaggifier::log::info("swaggifier dense tree", "windows %lld, nodes %lld, branches %lld", shape_windows_, shape_nodes_, shape_branches_);
+        if (shape_windows_) hosohoso::log::info("hosohoso dense tree", "windows %lld, nodes %lld, branches %lld", shape_windows_, shape_nodes_, shape_branches_);
         st_.peer.reset();
         free_state(st_);
         if (done_) cudaEventDestroy(done_);
@@ -1222,7 +1222,7 @@ public:
             return to.visit(0, to.size(), [&](uint8_t* p, size_t n, size_t at) {
                 const size_t a = at < split ? std::min(n, split - at) : 0;
                 return (a == 0 || core::cells_copy(p, (uint8_t*) dev, at, a, row, cs_now, true)) &&
-                       (a == n || swaggifier::core::device_copy(p + a, (const uint8_t*) far_buf + (at + a - split), n - a, cudaMemcpyDefault) == cudaSuccess);
+                       (a == n || hosohoso::core::device_copy(p + a, (const uint8_t*) far_buf + (at + a - split), n - a, cudaMemcpyDefault) == cudaSuccess);
             });
         };
         for (size_t i = 0; i < kv_layers() + (drafter_ ? 1 : 0); ++i) {
@@ -1272,7 +1272,7 @@ public:
             return from.size() >= bytes && from.visit(0, bytes, [&](const uint8_t* p, size_t n, size_t at) {
                 const size_t a = at < split ? std::min(n, split - at) : 0;
                 return (a == 0 || core::cells_copy(const_cast<uint8_t*>(p), (uint8_t*) dev, at, a, row, cs_now, false)) &&
-                       (a == n || swaggifier::core::device_copy((uint8_t*) far_buf + (at + a - split), p + a, n - a, cudaMemcpyDefault) == cudaSuccess);
+                       (a == n || hosohoso::core::device_copy((uint8_t*) far_buf + (at + a - split), p + a, n - a, cudaMemcpyDefault) == cudaSuccess);
             });
         };
         for (size_t i = 0; i < kv.size(); ++i) {
@@ -1365,7 +1365,7 @@ public:
     Result copy_logits(int row, float* out) override {
         if (row < 0 || row >= kWindow) return fail("copy_logits: row out of range");
         cudaStreamSynchronize(st_.stream);
-        if (swaggifier::core::device_copy(out, st_.logits + (size_t) output_row_[row] * g_.n_vocab, (size_t) g_.n_vocab * sizeof(float), cudaMemcpyDeviceToHost) != cudaSuccess)
+        if (hosohoso::core::device_copy(out, st_.logits + (size_t) output_row_[row] * g_.n_vocab, (size_t) g_.n_vocab * sizeof(float), cudaMemcpyDeviceToHost) != cudaSuccess)
             return fail("the logits copy failed");
         return {};
     }
@@ -1646,4 +1646,4 @@ std::unique_ptr<model::ModelSession> make_session(Model& m, std::string& err) {
     return s;
 }
 
-}  // namespace swaggifier::dense
+}  // namespace hosohoso::dense

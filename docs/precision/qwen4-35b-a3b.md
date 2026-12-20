@@ -74,16 +74,16 @@ The published pack over the whole quality suite (417 conversations, 205,459 assi
 
 Unsloth quotes KLD 0.0171 for its UD-Q8_K_XL GGUF of this model, as the mean over its own evaluation sets against a reference
 of its own. The same file scored by llama.cpp over the quality suite (each conversation's prompt and assistant turns read in
-ubatches of 2,048, `--kv f16`, experts and n-gram table in host memory, RTX 5060 Ti) lands where the 8-bit Swaggifier packs do, so
-the difference to the quoted figure is the method, not the weights. Swaggifier packs as in the table above (`--kv int8`,
+ubatches of 2,048, `--kv f16`, experts and n-gram table in host memory, RTX 5060 Ti) lands where the 8-bit HosoHoso packs do, so
+the difference to the quoted figure is the method, not the weights. HosoHoso packs as in the table above (`--kv int8`,
 `--ple-io ram`, RTX 5090):
 
 | Pack                             | Routed experts | Dense projections | Hyper-connections                 | Output head |        KLD mean |         Top-1 |
 | -------------------------------- | -------------- | ----------------- | --------------------------------- | ----------- | --------------: | ------------: |
 | Unsloth UD-Q8_K_XL (llama.cpp)   | Q8_0           | BF16              | BF16 up, Q8_0 down                | Q8_0        | 0.0330 ± 0.0019 | 95.78 ± 0.17% |
-| Swaggifier Q8_0 dense                | Q8_0           | Q8_0              | int8, an fp16 scale per 32 values | int8 rows   | 0.0345 ± 0.0018 | 95.69 ± 0.17% |
-| Swaggifier int8-row dense            | Q8_0           | int8 rows         | E4M3 rows                         | int8 rows   | 0.0401 ± 0.0021 |        95.27% |
-| Swaggifier MXFP8 experts, Q8_0 dense | MXFP8          | Q8_0              | int8, an fp16 scale per 32 values | int8 rows   | 0.0390 ± 0.0020 | 95.37 ± 0.19% |
+| HosoHoso Q8_0 dense                | Q8_0           | Q8_0              | int8, an fp16 scale per 32 values | int8 rows   | 0.0345 ± 0.0018 | 95.69 ± 0.17% |
+| HosoHoso int8-row dense            | Q8_0           | int8 rows         | E4M3 rows                         | int8 rows   | 0.0401 ± 0.0021 |        95.27% |
+| HosoHoso MXFP8 experts, Q8_0 dense | MXFP8          | Q8_0              | int8, an fp16 scale per 32 values | int8 rows   | 0.0390 ± 0.0020 | 95.37 ± 0.19% |
 
 The last row is the 8-bit pack `convert.py --experts-mxfp8 0-39 --dense-q8-0 --ple-q q8_0 --head-i8` builds (docs/model-file/qwen4-35b-a3b.md);
 paired on the same rows against the Q8_0-expert pack above it, the MXFP8 experts cost KLD +0.0046 ± 0.0004 (chat +0.0065,
@@ -104,8 +104,8 @@ activations, at about twice the prompt-read speed.
 
 Hyper-connection `hc_fp8` decode on Ada (`sm_89`) runs the same E4M3-activation FP8 tensor-core path as `sm_120` (native
 `mma.sync.aligned.m16n8k32...e4m3.e4m3`, `cp.async`-staged `down_small`). Paired against the previous `sm_89` scalar
-BF16-activation fallback on the same calibrated NVFP4 `hc_fp8` pack (`da-z/Qwen4-35B-A3B-Uncensored-NVFP4-Swaggifier`) over the
-`qwen4-35b-a3b/` reference in [jesdga/swaggifier-quality-v2](https://huggingface.co/datasets/jesdga/basalt-quality-v2) (410
+BF16-activation fallback on the same calibrated NVFP4 `hc_fp8` pack (`da-z/Qwen4-35B-A3B-Uncensored-NVFP4-HosoHoso`) over the
+`qwen4-35b-a3b/` reference in [jesdga/hosohoso-quality-v2](https://huggingface.co/datasets/jesdga/basalt-quality-v2) (410
 conversations up to 5,120 tokens, 201,448 assistant rows, `--expert-cache 6400 --adapt-swaps 0`, `--kv fp16`, RTX 4080 SUPER):
 
 | `sm_89` `hc_fp8` path                   |        KLD mean | KLD median | KLD p99 |         Top-1 |       PPL ratio |
@@ -127,7 +127,7 @@ BF16 comes from the NVFP4 weights, not the cache.
 
 `--kv nvfp4` against `--kv int8` on one pack converted from RadixArk's NVFP4 checkpoint before the published pack's format
 (Q6_K and Q8_0 dense projections), over the quality suite's `qwen4-35b-a3b/` reference in
-[jesdga/swaggifier-quality-v2](https://huggingface.co/datasets/jesdga/basalt-quality-v2) (410 conversations of up to 5,120 tokens,
+[jesdga/hosohoso-quality-v2](https://huggingface.co/datasets/jesdga/basalt-quality-v2) (410 conversations of up to 5,120 tokens,
 201,448 assistant rows), through the decode path with each conversation's prompt read by the prompt path, RTX PRO 4500 Blackwell
 at 200 W, all experts in VRAM:
 

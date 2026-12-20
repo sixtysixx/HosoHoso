@@ -2,7 +2,7 @@
 // Q4_1 is asymmetric (value = code * d + m with code 0..15) and Q4_0 is symmetric (value = (code - 8) * d).
 // Single reads, the batched issue/collect path and the Direct reader all read the same bits of a one-tensor
 // GGUF, whose first rows carry hand-picked patterns and whose later rows are random.
-#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
+#include "hosohoso/models/qwen4exp/kernels/ngram.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -16,7 +16,7 @@
 
 namespace {
 
-namespace k = swaggifier::kernels;
+namespace k = hosohoso::kernels;
 
 constexpr uint32_t kTypeQ4_0 = 2;
 constexpr uint32_t kTypeQ4_1 = 3;

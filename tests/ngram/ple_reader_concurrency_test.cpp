@@ -2,7 +2,7 @@
 // several threads issue and collect window-shaped and prompt-shaped tickets while the worker submits and reaps
 // reads (with the keep-alive and injected delays mixed in). Every row must equal its single-row read and the
 // table's own bytes, every ticket must be collected exactly once, and closing with tickets in flight must return.
-#include "swaggifier/ngram/ple_reader.hpp"
+#include "hosohoso/ngram/ple_reader.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -19,7 +19,7 @@
 #include <thread>
 #include <vector>
 
-namespace ng = swaggifier::ngram;
+namespace ng = hosohoso::ngram;
 
 namespace {
 
@@ -240,7 +240,7 @@ int run(const std::filesystem::path& dir, uint32_t rb) {
 
 int main() {
     const auto tag = std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
-    const std::filesystem::path dir = std::filesystem::temp_directory_path() / ("swaggifier_ple_conc_" + tag);
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / ("hosohoso_ple_conc_" + tag);
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
     if (ec) {

@@ -130,7 +130,7 @@ class ModelFileAppendUndoTest(unittest.TestCase):
     def test_append_mid_copy_failure_truncates_and_stays_appendable(self):
         with tempfile.TemporaryDirectory() as tmp:
             t = Path(tmp)
-            pack = t / "model.swaggifier"
+            pack = t / "model.hosohoso"
             self._make_pack(pack, b"A" * 1024, b'{"v":1}')
             before = pack.read_bytes()
             src = t / "extra.bin"
@@ -175,8 +175,8 @@ class ModelFileAppendUndoTest(unittest.TestCase):
     def test_undo_append_refuses_wrong_pack_and_corrupt_undo_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             t = Path(tmp)
-            pack_a = t / "a.swaggifier"
-            pack_b = t / "b.swaggifier"
+            pack_a = t / "a.hosohoso"
+            pack_b = t / "b.hosohoso"
             self._make_pack(pack_a, b"A" * 1024, b'{"id":"a"}')
             self._make_pack(pack_b, b"B" * 1024, b'{"id":"b"}')
             before_a = pack_a.read_bytes()

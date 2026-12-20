@@ -3,9 +3,9 @@
 // Adapted from Infernix (Ian Ranson and contributors), Apache-2.0: see THIRD_PARTY_LICENSES.
 #include "window_gemm_kernels.hpp"
 
-namespace swaggifier::kernels::wgemm::detail {
+namespace hosohoso::kernels::wgemm::detail {
 namespace {
-constexpr int F = (int) Format::Nvfp4, CH = 256, ST = 4, MW = 1;
+constexpr int F = (int) Format::Nvfp4, CH = 256, ST = 2, MW = 1;
 }
 
 const Kernel& nvfp4(int nt) {
@@ -20,4 +20,4 @@ const Kernel& nvfp4_swiglu(int nt) {
     return nt > 4 ? k8 : nt > 2 ? k4 : nt > 1 ? k2 : k1;
 }
 
-}  // namespace swaggifier::kernels::wgemm::detail
+}  // namespace hosohoso::kernels::wgemm::detail

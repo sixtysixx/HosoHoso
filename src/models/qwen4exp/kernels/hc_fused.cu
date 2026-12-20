@@ -1,16 +1,16 @@
-// src/models/qwen4exp/kernels/hc_fused.cu - see include/swaggifier/models/qwen4exp/kernels/hc_fused.hpp.
+// src/models/qwen4exp/kernels/hc_fused.cu - see include/hosohoso/models/qwen4exp/kernels/hc_fused.hpp.
 //
 // Built WITHOUT fast math, like fused_gr.cu, so the hc arithmetic below is fused_gr.cu's expressions compiled the
 // same way.  The router part reproduces kernels built WITH fast math (the MMVF GEMV and the native top-10): those
 // operations are spelled out as the flush-to-zero PTX instructions that build emits.
-#include "swaggifier/core/cuda_cc.hpp"
-#include "swaggifier/core/device_copy.hpp"
-#include "swaggifier/core/diag.hpp"
-#include "swaggifier/models/qwen4exp/kernels/hc_fused.hpp"
-#include "swaggifier/models/qwen4exp/kernels/hc_fp8_mix.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/kernels/q8_1_finite.hpp"
+#include "hosohoso/core/cuda_cc.hpp"
+#include "hosohoso/core/device_copy.hpp"
+#include "hosohoso/core/diag.hpp"
+#include "hosohoso/models/qwen4exp/kernels/hc_fused.hpp"
+#include "hosohoso/models/qwen4exp/kernels/hc_fp8_mix.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/kernels/q8_1_finite.hpp"
 
 #include <cooperative_groups.h>
 #include <cuda.h>
@@ -28,9 +28,9 @@
 #include <mutex>
 #include <unordered_map>
 #include <vector>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 // the widths: Flash-Next's, or another shape's where a translation unit defines them before including this file
@@ -502,7 +502,9 @@ struct CnRows {
 __device__ __forceinline__ CnRows cn_rows(const HcFusedArgs& a, int d) {
     if (d < CN_G * CN_HS) {
         const int g = d / CN_HS;
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
         if (a.i8_down != nullptr) return {a.i8_down + (size_t) g * CN_RG * D, nullptr, g * CN_RG, CN_RG, d % CN_HS};
+#endif
         return {a.q_down + (size_t) g * CN_RG * D, a.s_down + (size_t) g * CN_RG * (D / G8), g * CN_RG, CN_RG, d % CN_HS};
     }
     return {a.q_inject, a.s_inject, LR, HC, d - CN_G * CN_HS};
@@ -542,7 +544,7 @@ __device__ bool cn_issue(const HcFusedArgs& a, int d, int tid, char* smem, uint6
             asm volatile("cp.async.cg.shared.global [%0], [%1], 16;\n"
                          ::"r"(smem_u32(dst_q + c * 16)), "l"(src_q + c * 16) : "memory");
         }
-        if (lane < CN_SB / 16) {
+        if (!(w.row0 < LR && a.i8_down != nullptr) && lane < CN_SB / 16) {
             const char* src_s = reinterpret_cast<const char*>(w.s + (size_t) (4 * warp + r) * (D / G8) + w.hs * (CN_W / G8));
             char* dst_s = smem + CN_WB + warp * CN_SWT + r * CN_SB;
             asm volatile("cp.async.cg.shared.global [%0], [%1], 16;\n"
@@ -705,7 +707,13 @@ __device__ void cn_dot_i8(const HcFusedArgs& a, const CnRows& w, int tid, const 
     if (4 * warp >= w.nrows) return;
     const int row = w.row0 + 4 * warp + r;
     const float dw = s_dw != nullptr ? s_dw[row - w.row0] : __ldg(reinterpret_cast<const float*>(a.i8_down + (size_t) LR * D) + row);
+#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 900
     mbar_wait(&bars[warp], ph);
+#else
+    (void) bars; (void) ph;
+    asm volatile("cp.async.wait_group 0;\n" ::: "memory");
+    __syncwarp();
+#endif
     const int8_t* qs = reinterpret_cast<const int8_t*>(smem + CN_XQOFF);
     const float* xd = reinterpret_cast<const float*>(smem + CN_XDOFF);
     const char* wr = smem + (4 * warp + r) * CN_W;
@@ -842,7 +850,7 @@ __device__ void hc_up_tma(UpSlice sl, char* smem, uint16_t* sc, const CUtensorMa
 }
 
 // Cooperative cp.async.cg equivalent of hc_up_tma for sm_80/sm_89 (all THREADS participate).
-__device__ void hc_up_cp(const HcFusedArgs& a, UpSlice sl, int tid, char* smem, uint16_t* sc) {
+__device__ void hc_up_cp(const HcFusedArgs& a, UpSlice sl, int tid, char* smem, uint16_t* sc, bool i8 = false) {
     constexpr int NK = LR / 16;   // 16-byte k-chunks (20 for LR=320, 16 for LR=256)
     for (int idx = tid; idx < NK * HC * UPCM_SL; idx += THREADS) {
         const int k = idx / (HC * UPCM_SL);
@@ -851,7 +859,8 @@ __device__ void hc_up_cp(const HcFusedArgs& a, UpSlice sl, int tid, char* smem, 
         const int dd = slot - c * UPCM_SL;
         char* dst = smem + k * UPCM_CH + slot * 16;
         if (dd < sl.nc) {
-            const char* src = reinterpret_cast<const char*>(a.q_up + ((size_t) c * N + (sl.c0 + dd)) * LR + k * 16);
+            const int8_t* base = i8 ? a.i8_up : a.q_up;
+            const char* src = reinterpret_cast<const char*>(base + ((size_t) c * N + (sl.c0 + dd)) * LR + k * 16);
             asm volatile("cp.async.cg.shared.global [%0], [%1], 16;\n"
                          ::"r"(smem_u32(dst)), "l"(src) : "memory");
         } else {
@@ -860,7 +869,7 @@ __device__ void hc_up_cp(const HcFusedArgs& a, UpSlice sl, int tid, char* smem, 
     }
     constexpr int S16 = SU8 * 2 / 16;   // 16-byte chunks per up row's scales (2 for LR=320, 1 for LR=256)
     static_assert(SU8 * 2 % 16 == 0, "SU8 scale row must be 16-byte aligned");
-    for (int idx = tid; idx < HC * UPCM_SL * S16; idx += THREADS) {
+    if (!i8) for (int idx = tid; idx < HC * UPCM_SL * S16; idx += THREADS) {
         const int slot = idx / S16;
         const int chunk16 = idx - slot * S16;
         const int c = slot / UPCM_SL;
@@ -1274,7 +1283,7 @@ constexpr int CAND_WORDS = 2 * NE + 2 * KT;   // hc_top10's shared memory per wa
 template <int T, bool DBG, bool I8>
 __global__ void __launch_bounds__(THREADS, 1) hc_fused_kernel(const __grid_constant__ HcLaunch L) {
 #if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
-#if __CUDA_ARCH__ < 900
+#if __CUDA_ARCH__ < 800
     if constexpr (I8) {
         (void) L;
         __trap();
@@ -1354,7 +1363,7 @@ __global__ void __launch_bounds__(THREADS, 1) hc_fused_kernel(const __grid_const
 #if __CUDA_ARCH__ >= 900
             if (tid == 0) hc_up_tma(sl, smem, sc8, &tms[4], &bars[0], I8);   // ahead of R'
 #else
-            hc_up_cp(a, sl, tid, smem, sc8);
+            hc_up_cp(a, sl, tid, smem, sc8, I8);
 #endif
             if (I8 && tid < HC * UPCM_SL) {   // the slots' row scales, ahead of the wait
                 const int c = tid / UPCM_SL, dd = tid - c * UPCM_SL;
@@ -1537,7 +1546,7 @@ unsigned hc_fused_pub_arrivals() { return NRT; }
 #endif
 
 namespace {
-#if SWAGGIFIER_CUDA_CC >= 90
+#if HOSOHOSO_CUDA_CC >= 90
 
 // ---------------------------------------------------------------- a wide window in the int8-row form
 // More tokens than a tile: the read's stages as kernels over the whole window, each token's arithmetic the fused read's
@@ -1802,7 +1811,7 @@ __global__ void __launch_bounds__(256) hc_wide_upmix_kernel(const __grid_constan
 using WideXFn = void (*)(HcLaunch, WideArgs, int);
 constexpr WideXFn kWideX[MAXT] = {hc_wide_x_kernel<1>, hc_wide_x_kernel<2>, hc_wide_x_kernel<3>, hc_wide_x_kernel<4>,
                                    hc_wide_x_kernel<5>, hc_wide_x_kernel<6>, hc_wide_x_kernel<7>, hc_wide_x_kernel<8>};
-#endif  // SWAGGIFIER_CUDA_CC >= 90
+#endif  // HOSOHOSO_CUDA_CC >= 90
 
 struct DevInfo {
     std::atomic<bool> checked{false};
@@ -1842,7 +1851,7 @@ const DevInfo& dev_info() {
             cudaDeviceGetAttribute(&optin, cudaDevAttrMaxSharedMemoryPerBlockOptin, dev);
             d.major = major;
             d.sms = sms;
-            d.ok = ((major == 8 && minor >= 9) || swaggifier::core::cuda_cc_is_ours(major, minor)) && optin >= SMEM + 1024 &&
+            d.ok = ((major == 8 && minor >= 9) || hosohoso::core::cuda_cc_is_ours(major, minor)) && optin >= SMEM + 1024 &&
                    cudaMalloc((void**) &d.t10, ((size_t) NE + (size_t) sms * 2 * KT) * 4) == cudaSuccess &&
                    cudaMalloc((void**) &d.cn, (size_t) NSLOT * CN_SLOT * 4) == cudaSuccess &&
                    (major < 9 || cudaMalloc((void**) &d.wide, (size_t) kWideSlots * kWideSlotBytes) == cudaSuccess) &&
@@ -1851,12 +1860,12 @@ const DevInfo& dev_info() {
             if (d.ok) {   // distinct logits with a few ties, so the dry run takes the usual path
                 std::vector<float> f(NE);
                 for (int e = 0; e < NE; ++e) f[e] = (float) (((e * 389) % NE) / 64.0 - 4.0 + (e % 97 == 0 ? 0.0 : 0.001));
-                d.ok = swaggifier::core::device_copy(d.t10, f.data(), NE * 4, cudaMemcpyHostToDevice) == cudaSuccess;
+                d.ok = hosohoso::core::device_copy(d.t10, f.data(), NE * 4, cudaMemcpyHostToDevice) == cudaSuccess;
             }
             for (int t = 0; t < MAXT && d.ok; ++t) {
-                for (int f = 0; f < (major >= 9 ? 4 : 2) && d.ok; ++f)
+                for (int f = 0; f < (major >= 8 ? 4 : 2) && d.ok; ++f)
                     d.ok = cudaFuncSetAttribute(kKernels[f >> 1][f & 1][t], cudaFuncAttributeMaxDynamicSharedMemorySize, SMEM) == cudaSuccess;
-#if SWAGGIFIER_CUDA_CC >= 90
+#if HOSOHOSO_CUDA_CC >= 90
                 d.ok = d.ok && (major < 9 || cudaFuncSetAttribute(kWideX[t], cudaFuncAttributeMaxDynamicSharedMemorySize, SMEM) == cudaSuccess);
 #endif
             }
@@ -1946,7 +1955,7 @@ bool hc8_make(const uint16_t* w, int rows, int cols, Hc8Copy& c) {
     c.srow = srow;
     if (hc8_alloc((void**) &c.q, c.bytes) != cudaSuccess) {
         cudaGetLastError();
-        swaggifier::log::error("swaggifier hc8", "no VRAM for an 8-bit copy (%zu bytes)", c.bytes);
+        hosohoso::log::error("hosohoso hc8", "no VRAM for an 8-bit copy (%zu bytes)", c.bytes);
         return false;
     }
     c.s = reinterpret_cast<uint16_t*>(c.q + n);
@@ -2023,7 +2032,7 @@ const void* hc8_register(const uint16_t* w, int rows, int cols, int8_t** q, uint
     c.bytes = (size_t) n + (size_t) rows * c.srow * 2;
     if (hc8_alloc((void**) &c.q, c.bytes) != cudaSuccess) {
         cudaGetLastError();
-        swaggifier::log::error("swaggifier hc8", "no VRAM for an 8-bit copy (%zu bytes)", c.bytes);
+        hosohoso::log::error("hosohoso hc8", "no VRAM for an 8-bit copy (%zu bytes)", c.bytes);
         return nullptr;
     }
     c.s = reinterpret_cast<uint16_t*>(c.q + n);
@@ -2086,7 +2095,7 @@ void hc_fused_set_debug(unsigned long long* dbg) {
 #ifdef HC_FUSED_VARIANT   // another width's build keeps its copies of these to itself
 namespace {
 #endif
-#if SWAGGIFIER_CUDA_CC >= 90
+#if HOSOHOSO_CUDA_CC >= 90
 // cuTensorMapEncodeTiled from the driver; the maps of a read's 8-bit matrices, kept per q_down.
 using EncodeFn = CUresult (*)(CUtensorMap*, CUtensorMapDataType, cuuint32_t, void*, const cuuint64_t*, const cuuint64_t*,
                               const cuuint32_t*, const cuuint32_t*, CUtensorMapInterleave, CUtensorMapSwizzle,
@@ -2151,7 +2160,7 @@ bool cn_maps(const HcFusedArgs& h, CUtensorMap* tm) {
     std::copy(it->second.tm, it->second.tm + 6, tm);
     return it->second.ok;
 }
-#endif  // SWAGGIFIER_CUDA_CC >= 90
+#endif  // HOSOHOSO_CUDA_CC >= 90
 #ifdef HC_FUSED_VARIANT
 }  // namespace
 #endif
@@ -2166,7 +2175,7 @@ static void hc_fused_read_tile(const HcFusedArgs& a, void* stream, bool chain = 
         (a.w_gate_sh && (!a.w_router || !a.gate_sh || (reinterpret_cast<uintptr_t>(a.w_gate_sh) & 15u) != 0)) ||
         (a.xq_sh && !a.w_router) || (a.c_parts && (a.T != 1 || !a.apply || !a.c_w || a.c_k < 1 || a.c_k > 16)) ||
         ((a.i8_down == nullptr) != (a.i8_up == nullptr))) {
-        swaggifier::log::error("swaggifier", "hc_fused_read: invalid arguments or unsupported device");
+        hosohoso::log::error("hosohoso", "hc_fused_read: invalid arguments or unsupported device");
         std::exit(1);
     }
     HcLaunch L{};
@@ -2198,7 +2207,7 @@ static void hc_fused_read_tile(const HcFusedArgs& a, void* stream, bool chain = 
                  (a.w_inject == nullptr || (h.q_inject != nullptr && h.s_inject != nullptr));
         }
         if (!q8) {
-            swaggifier::log::error("swaggifier", "hc_fused_read: the matrices need their 8-bit copies (hc8_prepare)");
+            hosohoso::log::error("hosohoso", "hc_fused_read: the matrices need their 8-bit copies (hc8_prepare)");
             std::exit(1);
         }
         if (a.w_inject == nullptr) h.q_inject = nullptr;
@@ -2206,48 +2215,49 @@ static void hc_fused_read_tile(const HcFusedArgs& a, void* stream, bool chain = 
     L.cnp = d.cn + (size_t) L.slot * CN_SLOT;
     L.cns = L.cnp + CN_PART;
     L.lg64 = d.lg + (size_t) L.slot * MAXT * NE;
-#if SWAGGIFIER_CUDA_CC >= 90
+#if HOSOHOSO_CUDA_CC >= 90
     if (d.major >= 9) {
         CUtensorMap maps[6];
         if (!cn_maps(L.a, maps)) {
-            swaggifier::log::error("swaggifier", "hc_fused_read: the tensor maps of the 8-bit matrices failed");
+            hosohoso::log::error("hosohoso", "hc_fused_read: the tensor maps of the 8-bit matrices failed");
             std::exit(1);
         }
         std::memcpy(L.tm, maps, sizeof L.tm);
     }
 #endif
-    const bool use_i8 = d.major >= 9 && a.i8_down != nullptr;
+    const bool use_i8 = d.major >= 8 && a.i8_down != nullptr;
+    if (!use_i8) { L.a.i8_down = nullptr; L.a.i8_up = nullptr; }
     L.nu = a.xq != nullptr && a.w_router == nullptr ? CN_MIN_NU : 0;   // whole q8_1 blocks
     launch_pdl(kKernels[use_i8 ? 1 : 0][g_dbg != nullptr ? 1 : 0][a.T - 1], dim3((unsigned) L.nb), dim3(THREADS), (size_t) SMEM,
                (cudaStream_t) stream, L);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "hc_fused_read: %s", cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "hc_fused_read: %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }
 
-#if SWAGGIFIER_CUDA_CC >= 90
+#if HOSOHOSO_CUDA_CC >= 90
 // A wide window in the int8-row form (HcFusedArgs::i8_down): the stages as kernels over the whole window (hc_wide_*).
 static void hc_fused_read_wide(const HcFusedArgs& a, void* stream) {
     const DevInfo& d = dev_info();
     const cudaStream_t s = (cudaStream_t) stream;
     if (!d.ok || a.T > kHcMaxWindow || !a.R || !a.R_out || !a.w_norm || !a.lo || !a.rs || !a.mixed || !a.xn ||
         (a.w_inject && !a.inject_out) || (a.apply && (!a.bo_prev || !a.inj_prev)) || (a.apply && a.inj_prev == a.inject_out)) {
-        swaggifier::log::error("swaggifier", "hc_fused_read: invalid arguments for a wide int8-row read");
+        hosohoso::log::error("hosohoso", "hc_fused_read: invalid arguments for a wide int8-row read");
         std::exit(1);
     }
     HcLaunch L{};
     L.a = a;
     HcFusedArgs& h = L.a;
     if (a.w_inject != nullptr && h.q_inject == nullptr && !hc8_lookup(a.w_inject, &h.q_inject, &h.s_inject)) {
-        swaggifier::log::error("swaggifier", "hc_fused_read: w_inject needs its 8-bit copy (hc8_prepare)");
+        hosohoso::log::error("hosohoso", "hc_fused_read: w_inject needs its 8-bit copy (hc8_prepare)");
         std::exit(1);
     }
     if (a.w_inject == nullptr) h.q_inject = nullptr;
     CUtensorMap maps[6];
     if (!cn_maps(h, maps)) {
-        swaggifier::log::error("swaggifier", "hc_fused_read: the tensor maps of the 8-bit matrices failed");
+        hosohoso::log::error("hosohoso", "hc_fused_read: the tensor maps of the 8-bit matrices failed");
         std::exit(1);
     }
     std::memcpy(L.tm, maps, sizeof L.tm);
@@ -2276,17 +2286,17 @@ static void hc_fused_read_wide(const HcFusedArgs& a, void* stream) {
     } else {
         constexpr int kUpCols = 320;   // native_i8row_mmvq's columns a call
         for (int c0 = 0; c0 < T; c0 += kUpCols)
-            swaggifier::kernels::native_i8row_mmvq(h.i8_up, W.loq + (size_t) c0 * (LR / 32), h.xn + (size_t) c0 * D, LR, D,
+            hosohoso::kernels::native_i8row_mmvq(h.i8_up, W.loq + (size_t) c0 * (LR / 32), h.xn + (size_t) c0 * D, LR, D,
                                                std::min(kUpCols, T - c0), stream);
         launch_pdl(hc_wide_mix_kernel, dim3((unsigned) T, N / THREADS), dim3(THREADS), (size_t) 0, s, L);
     }
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "hc_fused_read (wide): %s", cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "hc_fused_read (wide): %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }
-#endif  // SWAGGIFIER_CUDA_CC >= 90
+#endif  // HOSOHOSO_CUDA_CC >= 90
 
 // A window of more tokens than a tile (MAXT: the tokens' x rows share one CTA's shared memory) runs as one read per tile
 // of MAXT tokens, each with its own counter set; every token's outputs are independent of the tile it is in.  The tiles
@@ -2302,7 +2312,7 @@ void HC_FUSED_READ(const HcFusedArgs& a, void* stream) {
     if (a.n_embd == 2048) {   // the 2048-wide shape: the pack's hc_fp8 rows read as NInfer's FP8 mix chain, else the 8-bit copies' read built at that width
         if (!hc_fp8_mix_has(a.w_down)) return hc_fused_read_a3b(a, stream);
         if (!hc_fp8_mix_read(a, stream)) {
-            swaggifier::log::error("swaggifier", "hc_fused_read: the FP8 read refused its arguments");
+            hosohoso::log::error("hosohoso", "hc_fused_read: the FP8 read refused its arguments");
             std::exit(1);
         }
         return;
@@ -2310,26 +2320,26 @@ void HC_FUSED_READ(const HcFusedArgs& a, void* stream) {
 #endif
 #ifdef HC_FUSED_VARIANT
     if (a.w_router != nullptr) {
-        swaggifier::log::error("swaggifier", "hc_fused_read: the router part is built at Flash-Next's width only");
+        hosohoso::log::error("hosohoso", "hc_fused_read: the router part is built at Flash-Next's width only");
         std::exit(1);
     }
 #endif
     if (a.n_embd != N) {
-        swaggifier::log::error("swaggifier", "hc_fused_read: built for width %d, called at %d", N, a.n_embd);
+        hosohoso::log::error("hosohoso", "hc_fused_read: built for width %d, called at %d", N, a.n_embd);
         std::exit(1);
     }
     if (a.T <= MAXT) {
         hc_fused_read_tile(a, stream);
         return;
     }
-#if SWAGGIFIER_CUDA_CC >= 90
+#if HOSOHOSO_CUDA_CC >= 90
     if (LR == THREADS && a.i8_down != nullptr && a.i8_up != nullptr && a.w_router == nullptr && a.pub_ctr == nullptr) {
         hc_fused_read_wide(a, stream);
         return;
     }
 #endif
     if (a.T > kHcMaxWindow || a.pub_ctr != nullptr) {
-        swaggifier::log::error("swaggifier", "hc_fused_read: a window of %d tokens%s", a.T, a.pub_ctr != nullptr ? " with published counts" : "");
+        hosohoso::log::error("hosohoso", "hc_fused_read: a window of %d tokens%s", a.T, a.pub_ctr != nullptr ? " with published counts" : "");
         std::exit(1);
     }
     for (int t0 = 0; t0 < a.T; t0 += MAXT) {
@@ -2384,4 +2394,4 @@ void hc_test_hold_sms(int k, int* go, int* started, void* stream) {
 #endif
 
 #endif
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

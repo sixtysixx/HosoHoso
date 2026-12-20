@@ -1,18 +1,18 @@
-// src/core/ram_table.cpp - see include/swaggifier/core/ram_table.hpp.
-#include "swaggifier/core/ram_table.hpp"
+// src/core/ram_table.cpp - see include/hosohoso/core/ram_table.hpp.
+#include "hosohoso/core/ram_table.hpp"
 
-#include "swaggifier/core/loader.hpp"
-#include "swaggifier/core/ram_load.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/memory.hpp"
+#include "hosohoso/core/loader.hpp"
+#include "hosohoso/core/ram_load.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/memory.hpp"
 
 #include <algorithm>
 #include <chrono>
 #include <thread>
 #include <vector>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 namespace {
 
 // Backs every page of a fresh region: one write per 4 KiB, on a few threads.  The memory is then taken, whatever
@@ -75,7 +75,7 @@ bool RamTable::open(const std::string& path, uint64_t offset, uint64_t bytes, co
         if (platform::hugepage_hint_withheld()) {
             const auto c0 = std::chrono::steady_clock::now();
             const platform::Collapse c = platform::collapse_hugepages(data_, span);
-            swaggifier::log::info("swaggifier", "%s %s (%.1f s)", part,
+            hosohoso::log::info("hosohoso", "%s %s (%.1f s)", part,
                               c == platform::Collapse::Done       ? "collapsed into transparent huge pages"
                               : c == platform::Collapse::Deferred ? "left to khugepaged for huge pages"
                                                                   : "stays on base pages (the kernel refused)",
@@ -84,7 +84,7 @@ bool RamTable::open(const std::string& path, uint64_t offset, uint64_t bytes, co
         held_ = hold_ram(data_, span, held_how);
         if (held_) hold_bytes_ = span;
         else
-            swaggifier::log::warn("swaggifier", "%s not held in RAM (%s); its pages stay resident but can be paged out", part,
+            hosohoso::log::warn("hosohoso", "%s not held in RAM (%s); its pages stay resident but can be paged out", part,
                               held_how.c_str());
     }
     LoadItem it;
@@ -94,7 +94,7 @@ bool RamTable::open(const std::string& path, uint64_t offset, uint64_t bytes, co
     it.host = data_;
     it.part = part;
     plan.add(it);
-    swaggifier::log::info("swaggifier", "%s %.2f GiB: its RAM taken in %.1f s (%s; %s), read in the start's pass", part, gib,
+    hosohoso::log::info("hosohoso", "%s %.2f GiB: its RAM taken in %.1f s (%s; %s), read in the start's pass", part, gib,
                       seconds_since(t0), note.c_str(), held_ ? held_how.c_str() : "not held");
     return true;
 }
@@ -112,4 +112,4 @@ void RamTable::close() {
 
 const uint8_t* RamTable::device() const { return hold_bytes_ > 0 ? held_ram_device(data_) : nullptr; }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

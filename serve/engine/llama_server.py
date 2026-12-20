@@ -1,7 +1,7 @@
-"""LlamaServerEngine: a Swaggifier Engine backed by llama.cpp's llama-server.
+"""LlamaServerEngine: a HosoHoso Engine backed by llama.cpp's llama-server.
 
-Swaggifier's C++ engine reads .swaggifier packs; NemoChonk (Mistral 5) ships as GGUF. This engine starts llama-server on a
-private loopback port and speaks its token-level /completion API, so Swaggifier's OpenAI/Anthropic front end, tokenizer,
+HosoHoso's C++ engine reads .hosohoso packs; NemoChonk (Mistral 5) ships as GGUF. This engine starts llama-server on a
+private loopback port and speaks its token-level /completion API, so HosoHoso's OpenAI/Anthropic front end, tokenizer,
 chat template and samplers keep working unchanged. One request runs at a time (batch = 0), matching the server's
 default single-slot mode.
 """
@@ -24,6 +24,7 @@ from serve.engine import lifeline
 from serve.engine.errors import EngineDied, EngineStartError
 from serve.engine.vision import load_image
 from serve.prompt import PromptText
+from serve.util.lazy import Lazy
 
 ROOT = Path(__file__).resolve().parents[2]
 LOAD_TIMEOUT_S = 600.0
@@ -79,14 +80,18 @@ class LlamaVision:
         return [load_image(src, allowed) for src in sources]
 
     def encode(self, blobs: list[bytes]) -> tuple[str, list[int]]:
-        tok = self._tok.get() if callable(self._tok) else self._tok
+        tok = self._tok
+        if isinstance(tok, Lazy):
+            tok = tok.get()
+        elif callable(tok):
+            tok = tok()
         pad_ids = tok.encode(self._pad_token, parse_special=True) if tok is not None else []
         pad_id = int(pad_ids[0]) if len(pad_ids) == 1 else None
         payload = {
             "pad_id": pad_id,
             "images": [base64.b64encode(b).decode("ascii") for b in blobs],
         }
-        fd, path = tempfile.mkstemp(prefix="swaggifier_mm_", suffix=".json")
+        fd, path = tempfile.mkstemp(prefix="hosohoso_mm_", suffix=".json")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(payload, f)
         return path, [1] * len(blobs)
@@ -95,7 +100,7 @@ class LlamaVision:
 class LlamaServerEngine:
     """Engine protocol over llama-server's /completion endpoint."""
 
-    takes_text = False          # the server tokenizes with Swaggifier's tokenizer and sends ids
+    takes_text = False          # the server tokenizes with HosoHoso's tokenizer and sends ids
     batch = 0                   # one request at a time
     asleep = False
 
@@ -118,6 +123,7 @@ class LlamaServerEngine:
         self._env = env or os.environ.copy()
         self._spawn_args: list[str] = []
         self._conn: http.client.HTTPConnection | None = None
+        self.media_marker = "<__media__>"
 
     # ---- lifecycle
     def alive(self) -> bool:
@@ -217,6 +223,14 @@ class LlamaServerEngine:
                         self.gen += 1
                         self.info = {"engine": "llama.cpp", "version": "nemochonk", "eos_ids": str(self._eos)}
                         self.last = {}
+                        try:
+                            with urllib.request.urlopen(f"http://127.0.0.1:{port}/props", timeout=2) as pr:
+                                props = json.loads(pr.read().decode("utf-8"))
+                            marker = props.get("media_marker")
+                            if isinstance(marker, str) and marker:
+                                self.media_marker = marker
+                        except Exception:  # noqa: BLE001
+                            self.media_marker = "<__media__>"
                         return
             except Exception as exc:  # noqa: BLE001
                 last_err = exc
@@ -270,7 +284,11 @@ class LlamaServerEngine:
         data = json.loads(Path(embeddings).read_text(encoding="utf-8"))
         images = data.get("images") or []
         pad_id = data.get("pad_id")
-        tok = self._tok.get() if callable(self._tok) else self._tok
+        tok = self._tok
+        if isinstance(tok, Lazy):
+            tok = tok.get()
+        elif callable(tok):
+            tok = tok()
         if tok is None or pad_id is None:
             raise ValueError("multimodal llama-server request requires a tokenizer and image pad token")
         tokens = prompt[1:] if prompt and prompt[0] == self._bos else prompt
@@ -285,7 +303,7 @@ class LlamaServerEngine:
         parts.append(tok.decode(cur) if cur else "")
         if len(parts) - 1 != len(images):
             raise ValueError(f"multimodal prompt has {len(parts) - 1} image markers for {len(images)} images")
-        return {"prompt_string": "<__media__>".join(parts), "multimodal_data": images}
+        return {"prompt_string": self.media_marker.join(parts), "multimodal_data": images}
 
     def generate(self, ids, max_new: int, sampling: dict, cancel: threading.Event, embeddings=None,
                  session: str | None = None, **kwargs):

@@ -1,10 +1,10 @@
 // tests/kernels/e4m3_producers_test.cpp - the prompt chunk's producers that round their rows to E4M3 for an F8 output
 // projection themselves (kernels::attn_gate_e4m3, gdn_recurrence's y8) give prefill::fp8::quantize's codes and scales
 // of the rows they would have written, bitwise; gdn_recurrence's yq gives prefill::i8::quantize's plane of its y16 rows.
-#include "swaggifier/kernels/dense_ops.hpp"
-#include "swaggifier/kernels/gdn_prompt.hpp"
-#include "swaggifier/prefill/fp8_gemm.hpp"
-#include "swaggifier/prefill/i8_gemm.hpp"
+#include "hosohoso/kernels/dense_ops.hpp"
+#include "hosohoso/kernels/gdn_prompt.hpp"
+#include "hosohoso/prefill/fp8_gemm.hpp"
+#include "hosohoso/prefill/i8_gemm.hpp"
 
 #include <cuda_runtime.h>
 
@@ -13,9 +13,9 @@
 #include <random>
 #include <vector>
 
-namespace fp8 = swaggifier::prefill::fp8;
-namespace i8 = swaggifier::prefill::i8;
-namespace k = swaggifier::kernels;
+namespace fp8 = hosohoso::prefill::fp8;
+namespace i8 = hosohoso::prefill::i8;
+namespace k = hosohoso::kernels;
 
 namespace {
 template <class T> T* dev(const std::vector<T>& v) {

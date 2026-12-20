@@ -20,10 +20,10 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-#include "swaggifier/models/qwen4exp/kernels/native_moe.hpp"
-#include "swaggifier/models/qwen4exp/kernels/dec_moe.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/core/diag.hpp"
+#include "hosohoso/models/qwen4exp/kernels/native_moe.hpp"
+#include "hosohoso/models/qwen4exp/kernels/dec_moe.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/core/diag.hpp"
 #include <cuda_runtime.h>
 #include <cstddef>
 #include <cstdint>
@@ -31,7 +31,7 @@
 #include <limits>
 #include <stdexcept>
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 __global__ void combine(const float* __restrict__ parts, const float* __restrict__ weights,
                         const float* __restrict__ shared, float* __restrict__ output,

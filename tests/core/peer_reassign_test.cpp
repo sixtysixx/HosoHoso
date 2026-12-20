@@ -1,7 +1,7 @@
 // A promoted expert keeps its slot reusable when the requested replacement cannot take it.
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/ggml/ggml.h"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/ggml/ggml.h"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
 
 #include <cuda_runtime.h>
 
@@ -15,7 +15,7 @@
 #include <vector>
 
 namespace {
-using namespace swaggifier::core;
+using namespace hosohoso::core;
 constexpr int dim = 256, layers = 2, experts = 5;
 
 void check(bool ok, const std::string& error) {
@@ -24,7 +24,7 @@ void check(bool ok, const std::string& error) {
 
 struct FixtureFile {
     std::filesystem::path path = std::filesystem::temp_directory_path() /
-        ("swaggifier-peer-reassign-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        ("hosohoso-peer-reassign-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     ~FixtureFile() { std::error_code e; std::filesystem::remove(path, e); }
 };
 
@@ -124,7 +124,7 @@ int main() {
     int n = 0;
     if (cudaGetDeviceCount(&n) != cudaSuccess || n < 2) return 77;
     try {
-        using namespace swaggifier::kernels::cpu;
+        using namespace hosohoso::kernels::cpu;
         NativeFmt fmt;
         std::string err;
         check(native_fmt(GGML_TYPE_Q4_K, GGML_TYPE_Q4_K, dim, dim, fmt, err), err);

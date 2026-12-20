@@ -4,8 +4,8 @@
 #include "models/hy4flash/dfly.hpp"
 #include "models/hy4flash/engram.hpp"
 
-#include "swaggifier/model/flags.hpp"
-#include "swaggifier/program/options.hpp"
+#include "hosohoso/model/flags.hpp"
+#include "hosohoso/program/options.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -16,8 +16,8 @@
 #include <string>
 #include <vector>
 
-using namespace swaggifier;
-using namespace swaggifier::models::hy4flash;
+using namespace hosohoso;
+using namespace hosohoso::models::hy4flash;
 
 static int g_fail = 0;
 #define CHECK(c)                                                                  \

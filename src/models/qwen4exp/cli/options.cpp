@@ -1,31 +1,31 @@
-#include "swaggifier/models/qwen4exp/shared_names.hpp"
+#include "hosohoso/models/qwen4exp/shared_names.hpp"
 #include "options.hpp"
 #include "../../../program/cli/help.hpp"
 
-#include "swaggifier/core/model_file.hpp"
-#include "swaggifier/model/rope_flags.hpp"
-#include "swaggifier/kernels/sampler.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/models/qwen4exp/options.hpp"
+#include "hosohoso/core/model_file.hpp"
+#include "hosohoso/model/rope_flags.hpp"
+#include "hosohoso/kernels/sampler.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/models/qwen4exp/options.hpp"
 
 #include <algorithm>
 #include <cmath>
 
-namespace swaggifier::models::qwen4exp::cli {
+namespace hosohoso::models::qwen4exp::cli {
 
-std::string profile_key(const swaggifier::core::Json& meta) {
-    using T = swaggifier::core::Json::Type;
-    const swaggifier::core::Json* kv = meta.get("gguf_kv");
-    const swaggifier::core::Json* arch = kv ? kv->get("general.architecture") : nullptr;
+std::string profile_key(const hosohoso::core::Json& meta) {
+    using T = hosohoso::core::Json::Type;
+    const hosohoso::core::Json* kv = meta.get("gguf_kv");
+    const hosohoso::core::Json* arch = kv ? kv->get("general.architecture") : nullptr;
     if (arch == nullptr || !arch->is_string() || arch->s.empty()) return {};
-    const swaggifier::core::Json* nl = kv->get(arch->s + ".block_count");
-    const swaggifier::core::Json* ne = kv->get(arch->s + ".expert_count");
+    const hosohoso::core::Json* nl = kv->get(arch->s + ".block_count");
+    const hosohoso::core::Json* ne = kv->get(arch->s + ".expert_count");
     if (nl == nullptr || ne == nullptr || nl->type != T::Int || ne->type != T::Int || nl->neg || ne->neg) return {};
     uint64_t n_layers = nl->u64();
-    const swaggifier::core::Json* nn = kv->get(arch->s + ".nextn_predict_layers");
+    const hosohoso::core::Json* nn = kv->get(arch->s + ".nextn_predict_layers");
     if (nn != nullptr && nn->type == T::Int && !nn->neg) {
         const uint64_t nextn = nn->u64();
-        const swaggifier::core::Json* iv = kv->get(arch->s + ".full_attention_interval");
+        const hosohoso::core::Json* iv = kv->get(arch->s + ".full_attention_interval");
         uint64_t interval = arch->s == "qwen4exp" ? 4 : 0;
         if (iv != nullptr && iv->type == T::Int && !iv->neg) interval = iv->u64();
         if (nextn > 0 && n_layers > nextn && (interval == 0 || (n_layers - nextn) % interval == 0))
@@ -56,11 +56,11 @@ std::optional<int> resolve_model_options(Options& o, bool multi_gpu) {
     }
     if (!o.adapt_every_given && o.serve && !multi_gpu) o.adapt_every = 1;
     if (o.mmap_experts && !o.shared_expert_arena.empty()) {
-        swaggifier::log::error("swaggifier generate", "--shared-expert-arena backs the resident arena and cannot be used with --mmap-experts");
+        hosohoso::log::error("hosohoso generate", "--shared-expert-arena backs the resident arena and cannot be used with --mmap-experts");
         return 2;
     }
     if (o.resident_cpu_experts && !o.mmap_experts) {
-        swaggifier::log::error("swaggifier generate", "--resident-cpu-experts requires --mmap-experts");
+        hosohoso::log::error("hosohoso generate", "--resident-cpu-experts requires --mmap-experts");
         return 2;
     }
     return std::nullopt;
@@ -79,7 +79,7 @@ std::optional<int> prepare_input_options(Options& o) {
         o.stop_eos = true;
     }
     if (!have_tokens) {
-        swaggifier::log::error("swaggifier generate", "--tokens is required (this build has no tokenizer; see the "
+        hosohoso::log::error("hosohoso generate", "--tokens is required (this build has no tokenizer; see the "
                              "header of src/program/generate.cpp)");
         usage();
         return 2;
@@ -87,13 +87,13 @@ std::optional<int> prepare_input_options(Options& o) {
 
     if ((o.ple_io != "direct" && o.ple_io != "ram") || o.ple_row_cache < 0 || o.ple_inflight < 1 ||
         o.ple_inflight > 1024 || !(o.ple_delay_us >= 0)) {
-        swaggifier::log::error("swaggifier generate", "invalid --ple-io/--ple-row-cache/--ple-inflight/--ple-delay-us");
+        hosohoso::log::error("hosohoso generate", "invalid --ple-io/--ple-row-cache/--ple-inflight/--ple-delay-us");
         return 2;
     }
     if (o.kv.empty()) o.kv = "fp16";
     if (o.kv == "q4") o.kv = "q4_0";
     if (o.kv != "fp16" && o.kv != "int8" && o.kv != "q4_0" && o.kv != "nvfp4" && o.kv != "k8v4" && o.kv != "k8v5") {
-        swaggifier::log::error("swaggifier generate", "--kv must be fp16, int8, q4_0, nvfp4, k8v4 or k8v5");
+        hosohoso::log::error("hosohoso generate", "--kv must be fp16, int8, q4_0, nvfp4, k8v4 or k8v5");
         return 2;
     }
     return std::nullopt;
@@ -102,31 +102,31 @@ std::optional<int> prepare_input_options(Options& o) {
 std::optional<int> validate_generation_options(const Options& o, bool multi_gpu) {
     // positions, cells and pooled-block indices are cast to int32 on the device path.
     if (o.max_context > 2147483647LL - 8) {
-        swaggifier::log::error("swaggifier generate", "--max-context must be below 2^31");
+        hosohoso::log::error("hosohoso generate", "--max-context must be below 2^31");
         return 2;
     }
     if (o.max_new <= 0 || o.max_context <= 0 || o.max_new > o.max_context ||
         o.tokens.size() > (size_t) (o.max_context - o.max_new)) {
-        swaggifier::log::error("swaggifier generate", "positive --max-new and --max-context must fit the prompt and generation");
+        hosohoso::log::error("hosohoso generate", "positive --max-new and --max-context must fit the prompt and generation");
         return 2;
     }
-    if (const auto code = swaggifier::model::check_rope_flags(o.rope, "swaggifier generate")) return code;
+    if (const auto code = hosohoso::model::check_rope_flags(o.rope, "hosohoso generate")) return code;
     if (!std::isfinite(o.temperature) || o.temperature < 0 || !std::isfinite(o.top_p) ||
         o.top_p <= 0 || o.top_p > 1 || o.top_k < 0 || o.expert_cache < -1 ||
         o.pool_workers < 0) {
-        swaggifier::log::error("swaggifier generate", "invalid sampling or resource parameter");
+        hosohoso::log::error("hosohoso generate", "invalid sampling or resource parameter");
         return 2;
     }
     if (!(o.prefill_cpu_share >= 0.0 && o.prefill_cpu_share <= 1.0)) {
-        swaggifier::log::error("swaggifier generate", "--prefill-cpu-share must be a number from 0 to 1");
+        hosohoso::log::error("hosohoso generate", "--prefill-cpu-share must be a number from 0 to 1");
         return 2;
     }
     if (o.peer_exclusive && (o.peer_device < 1 || !o.resident_cpu_experts || !o.serve)) {
-        swaggifier::log::error("swaggifier generate", "--peer-exclusive needs a second GPU (--gpu 0,1 --gpu-mode peer), --resident-experts and --serve");
+        hosohoso::log::error("hosohoso generate", "--peer-exclusive needs a second GPU (--gpu 0,1 --gpu-mode peer), --resident-experts and --serve");
         return 2;
     }
     if (o.peer_exclusive && o.peer_devices.size() > 1) {
-        swaggifier::log::error("swaggifier generate", "--peer-exclusive runs with one peer card (--gpu 0,1 --gpu-mode peer)");
+        hosohoso::log::error("hosohoso generate", "--peer-exclusive runs with one peer card (--gpu 0,1 --gpu-mode peer)");
         return 2;
     }
 
@@ -134,43 +134,43 @@ std::optional<int> validate_generation_options(const Options& o, bool multi_gpu)
     // CUDA0's own range - the answer would read another stage's state.  Refused here rather than at the call, so
     // the reason is visible before the model is loaded.
     if (multi_gpu && (o.gpu_only_full || o.gpu_stages)) {
-        swaggifier::log::error("swaggifier generate", "--gpu-only-full and --gpu-stages replay the whole model through one "
+        hosohoso::log::error("hosohoso generate", "--gpu-only-full and --gpu-stages replay the whole model through one "
                              "session, which a layer split does not have; run them on one GPU (--gpu 0)");
         return 2;
     }
     if (!o.loop_path.empty()) {
         if (o.loopcd_ref != "first" && o.loopcd_ref != "penult") {
-            swaggifier::log::error("swaggifier generate", "--loopcd-ref must be 'first' or 'penult', got '%s'",
+            hosohoso::log::error("hosohoso generate", "--loopcd-ref must be 'first' or 'penult', got '%s'",
                                o.loopcd_ref.c_str());
             return 2;
         }
         if (!std::isfinite(o.loopcd_omega)) {
-            swaggifier::log::error("swaggifier generate", "--loopcd-omega must be finite");
+            hosohoso::log::error("hosohoso generate", "--loopcd-omega must be finite");
             return 2;
         }
         if (!std::isfinite(o.loopcd_outlier_thresh) || o.loopcd_outlier_thresh < 0.0f) {
-            swaggifier::log::error("swaggifier generate", "--loopcd-outlier-thresh must be finite and >= 0");
+            hosohoso::log::error("hosohoso generate", "--loopcd-outlier-thresh must be finite and >= 0");
             return 2;
         }
         if (o.loop_depth != 0 && o.loop_depth < 2) {
-            swaggifier::log::error("swaggifier generate", "--loop-depth must be >= 2 (or 0 for adapter default)");
+            hosohoso::log::error("hosohoso generate", "--loop-depth must be >= 2 (or 0 for adapter default)");
             return 2;
         }
-        if (multi_gpu || o.gpus.mode == swaggifier::program::GpuMode::Split || o.gpus.diag_same) {
-            swaggifier::log::error("swaggifier generate", "--loop currently requires single-GPU execution without layer split");
+        if (multi_gpu || o.gpus.mode == hosohoso::program::GpuMode::Split || o.gpus.diag_same) {
+            hosohoso::log::error("hosohoso generate", "--loop currently requires single-GPU execution without layer split");
             return 2;
         }
         if (o.batch > 1) {
-            swaggifier::log::error("swaggifier generate", "--loop does not support --batch > 1 yet");
+            hosohoso::log::error("hosohoso generate", "--loop does not support --batch > 1 yet");
             return 2;
         }
         if (o.no_capture || o.gpu_only_full || o.gpu_stages || o.stage_timing || o.graph_only || o.no_pool) {
-            swaggifier::log::error("swaggifier generate", "--loop does not support --no-capture, --gpu-only-full, "
+            hosohoso::log::error("hosohoso generate", "--loop does not support --no-capture, --gpu-only-full, "
                                "--gpu-stages, --stage-timing, --graph-only, or --no-pool");
             return 2;
         }
         if (!o.serve && o.prefill_chunk <= 0 && o.tokens.size() > 1) {
-            swaggifier::log::error("swaggifier generate", "--loop with multi-token CLI prompt requires batched --prefill");
+            hosohoso::log::error("hosohoso generate", "--loop with multi-token CLI prompt requires batched --prefill");
             return 2;
         }
     }
@@ -180,7 +180,7 @@ std::optional<int> validate_generation_options(const Options& o, bool multi_gpu)
 
 std::optional<int> validate_kv_streaming(const Options& o) {
     if (o.kv_resident < 0) {
-        swaggifier::log::error("swaggifier generate", "--kv-resident must be >= 0");
+        hosohoso::log::error("hosohoso generate", "--kv-resident must be >= 0");
         return 2;
     }
     return std::nullopt;
@@ -197,7 +197,7 @@ bool normalize_speculation_options(Options& o) {
         o.dflash2.clear();
     }
     // Prompt lookup (the suffix drafter, on by default): the MTP keeps its --spec windows and a lookup window may be
-    // up to 2 tokens longer (at most the verifier width); the draft policy (swaggifier/spec/draft_policy.hpp) takes one only where it pays.
+    // up to 2 tokens longer (at most the verifier width); the draft policy (hosohoso/spec/draft_policy.hpp) takes one only where it pays.
     // --suffix-draft 0 turns it off.
     if (o.suffix_draft > 0 && o.spec >= 2 && o.mtp_max_t == 0) {
         o.mtp_max_t = o.spec;
@@ -206,8 +206,8 @@ bool normalize_speculation_options(Options& o) {
     return no_spec;
 }
 
-swaggifier::kernels::SamplerParams sampling_options(const Options& o) {
-    swaggifier::kernels::SamplerParams sp;
+hosohoso::kernels::SamplerParams sampling_options(const Options& o) {
+    hosohoso::kernels::SamplerParams sp;
     sp.greedy = o.greedy;
     sp.seed = o.seed;
     sp.top_k = o.top_k;
@@ -217,9 +217,9 @@ swaggifier::kernels::SamplerParams sampling_options(const Options& o) {
     // per request instead
     if (!o.serve) {
         if (sp.greedy || sp.temperature <= 0.0f)
-            swaggifier::log::info("swaggifier generate", "sampling greedy");
+            hosohoso::log::info("hosohoso generate", "sampling greedy");
         else
-            swaggifier::log::info("swaggifier generate", "sampling temperature=%g top_k=%d top_p=%g seed=%llu",
+            hosohoso::log::info("hosohoso generate", "sampling temperature=%g top_k=%d top_p=%g seed=%llu",
                          (double) sp.temperature, sp.top_k > 0 && sp.top_k < 64 ? sp.top_k : 64, (double) sp.top_p,
                          (unsigned long long) sp.seed);
     }
@@ -228,4 +228,4 @@ swaggifier::kernels::SamplerParams sampling_options(const Options& o) {
     return sp;
 }
 
-}  // namespace swaggifier::models::qwen4exp::cli
+}  // namespace hosohoso::models::qwen4exp::cli

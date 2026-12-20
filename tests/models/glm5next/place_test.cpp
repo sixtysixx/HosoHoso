@@ -5,9 +5,9 @@
 #include "models/glm5next/model.hpp"
 #include "models/glm5next/pack.hpp"
 
-#include "swaggifier/core/expert_tier.hpp"
-#include "swaggifier/core/loader.hpp"
-#include "swaggifier/platform/file.hpp"
+#include "hosohoso/core/expert_tier.hpp"
+#include "hosohoso/core/loader.hpp"
+#include "hosohoso/platform/file.hpp"
 
 #include <cuda_runtime.h>
 
@@ -40,7 +40,7 @@ bool file_exists(const std::string& p) {
 std::string fixture() {
     if (const char* e = std::getenv("GLM5NEXT_TINY_PACK"); e && *e && file_exists(e)) return e;
 #ifdef GLM_SRC_DIR
-    const std::string out = "/tmp/glm5next_tiny_test.swaggifier";
+    const std::string out = "/tmp/glm5next_tiny_test.hosohoso";
     const std::string cmd = "python3 '" GLM_SRC_DIR "/tools/convert/glm5next_tiny_pack.py' '" + out + "' >/dev/null 2>&1";
     if (std::system(cmd.c_str()) == 0 && file_exists(out)) return out;
 #endif
@@ -71,15 +71,15 @@ int main() {
         return 77;
     }
 
-    swaggifier::models::glm5next::GlmModel model;
-    swaggifier::core::LoadPlan reads;
-    std::vector<std::unique_ptr<swaggifier::model::ModelSession>> sessions;
-    swaggifier::model::LoadRequest req;
+    hosohoso::models::glm5next::GlmModel model;
+    hosohoso::core::LoadPlan reads;
+    std::vector<std::unique_ptr<hosohoso::model::ModelSession>> sessions;
+    hosohoso::model::LoadRequest req;
     req.paths = {path};
 
     check(model.plan(req, reads, sessions).ok(), "plan succeeds");
     std::string err;
-    swaggifier::core::Loader loader;
+    hosohoso::core::Loader loader;
     check(loader.run(reads, err), "loader places the plan");
     if (!err.empty()) std::printf("loader: %s\n", err.c_str());
 
@@ -92,12 +92,12 @@ int main() {
         std::vector<uint8_t> dev(bytes), file(bytes);
         check(cudaMemcpy(dev.data(), t->ptr, bytes, cudaMemcpyDeviceToHost) == cudaSuccess, "read device bytes");
 
-        const int fd = swaggifier::platform::open_fd_utf8(path);
+        const int fd = hosohoso::platform::open_fd_utf8(path);
         check(fd >= 0, "open pack for readback");
         if (fd >= 0) {
             const uint64_t off = model.pack().find(name)->offset;
-            const bool got = swaggifier::platform::pread_all(fd, file.data(), bytes, off);
-            swaggifier::platform::close_fd(fd);
+            const bool got = hosohoso::platform::pread_all(fd, file.data(), bytes, off);
+            hosohoso::platform::close_fd(fd);
             check(got, "read file bytes at offset");
             check(std::memcmp(dev.data(), file.data(), bytes) == 0, "device bytes == file bytes");
         }
@@ -111,16 +111,16 @@ int main() {
         check(model.attach(req, sessions).ok(), "attach opens the tier's places");
         check(model.tier() != nullptr, "a pack with routed experts opens the tier");
         check(model.has_experts(1) && !model.has_experts(0), "the dense lead routes to none, the next layer routes");
-        using Pack = swaggifier::models::glm5next::Pack;
-        using Layout = swaggifier::kernels::NativeExpertLayout;
-        using Source = swaggifier::core::ExpertTier::Source;
+        using Pack = hosohoso::models::glm5next::Pack;
+        using Layout = hosohoso::kernels::NativeExpertLayout;
+        using Source = hosohoso::core::ExpertTier::Source;
         const Pack& p = model.pack();
         const Layout& L = model.expert_layout(1);
         check(L.gu_type == p.experts[1].gu_type && L.d_type == p.experts[1].d_type && L.bytes == p.experts[1].blob_bytes,
               "the layout the card computes from is the pack's types and blob size");
         check(model.expert_layout(0).bytes == 0, "the dense lead layer has no expert layout");
 
-        const int fd = swaggifier::platform::open_fd_utf8(path);
+        const int fd = hosohoso::platform::open_fd_utf8(path);
         check(fd >= 0, "open pack for readback");
         if (model.tier() && fd >= 0) {
             // first expert of the first routed layer, last expert of the next: a missing section base, layer offset or
@@ -148,13 +148,13 @@ int main() {
                 check(read, ("read " + ctx + " back from the tier").c_str());
                 const uint64_t off = p.experts_range.offset + p.experts[layer].offset +
                                      (uint64_t) expert * p.experts[layer].blob_bytes;
-                const bool n = swaggifier::platform::pread_all(fd, file.data(), file.size(), off);
+                const bool n = hosohoso::platform::pread_all(fd, file.data(), file.size(), off);
                 check(n, ("read " + ctx + " at its experts-section offset").c_str());
                 check(read && n && std::memcmp(got.data(), file.data(), file.size()) == 0,
                       (ctx + " bytes == the experts section bytes").c_str());
             }
         }
-        if (fd >= 0) swaggifier::platform::close_fd(fd);
+        if (fd >= 0) hosohoso::platform::close_fd(fd);
     }
 
     if (g_failures != 0) {

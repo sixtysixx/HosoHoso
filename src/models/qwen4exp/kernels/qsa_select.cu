@@ -1,10 +1,10 @@
-// src/models/qwen4exp/kernels/qsa_select.cu - see include/swaggifier/models/qwen4exp/kernels/qsa_select.hpp.
+// src/models/qwen4exp/kernels/qsa_select.cu - see include/hosohoso/models/qwen4exp/kernels/qsa_select.hpp.
 #include <cstdlib>
 #include <cstring>
-#include "swaggifier/models/qwen4exp/kernels/qsa_select.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa_two_pass.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa_seg.hpp"
-#include "swaggifier/kernels/pdl.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa_select.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa_two_pass.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa_seg.hpp"
+#include "hosohoso/kernels/pdl.hpp"
 #include "smem_opt_in.cuh"
 
 #include <cuda_runtime.h>
@@ -14,9 +14,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 constexpr int IDX_DIM = 128, IDX_HEADS = 4, R = 4;
@@ -1149,7 +1149,7 @@ void qsa_block_scores(const float* pooled, int64_t pooled_stride, const float* d
         return;
     }
     if (s.idx_dim != IDX_DIM || s.idx_n_head != IDX_HEADS || s.idx_block != R || nq > 65535 || pooled_stride < IDX_DIM) {
-        swaggifier::log::error("swaggifier", "qsa_block_scores: unsupported indexer geometry or pooled row stride");
+        hosohoso::log::error("hosohoso", "qsa_block_scores: unsupported indexer geometry or pooled row stride");
         std::exit(1);
     }
     // a block past a query's n_bid returns at once: the grid need only reach the batch's largest n_bid (C-1)
@@ -1178,7 +1178,7 @@ void qsa_block_scores(const float* pooled, int64_t pooled_stride, const float* d
                        (cudaStream_t) stream, pooled, pooled_stride, dead, q_idx, steps, (int) nq, max_blocks, scores, skip_identity ? 1 : 0);
         }
         const cudaError_t e = cudaGetLastError();
-        if (e != cudaSuccess) { swaggifier::log::error("swaggifier", "qsa_block_scores rg: %s", cudaGetErrorString(e)); std::exit(1); }
+        if (e != cudaSuccess) { hosohoso::log::error("hosohoso", "qsa_block_scores rg: %s", cudaGetErrorString(e)); std::exit(1); }
         return;
     }
     const int64_t reach = active_blocks > 0 && active_blocks < max_blocks ? active_blocks : max_blocks;
@@ -1186,7 +1186,7 @@ void qsa_block_scores(const float* pooled, int64_t pooled_stride, const float* d
     block_scores_kernel<<<grid, SCORE_WARPS * 32, 0, (cudaStream_t) stream>>>(pooled, pooled_stride, dead, q_idx, steps, max_blocks,
                                                                               scores);
     const cudaError_t e = cudaGetLastError();
-    if (e != cudaSuccess) { swaggifier::log::error("swaggifier", "qsa_block_scores: %s", cudaGetErrorString(e)); std::exit(1); }
+    if (e != cudaSuccess) { hosohoso::log::error("hosohoso", "qsa_block_scores: %s", cudaGetErrorString(e)); std::exit(1); }
 }
 
 void qsa_block_scores_seg(const QsaSegTable& t, const float* q_idx, const int32_t* steps, int64_t nq, int64_t max_blocks,
@@ -1197,13 +1197,13 @@ void qsa_block_scores_seg(const QsaSegTable& t, const float* q_idx, const int32_
         return;
     }
     if (s.idx_dim != IDX_DIM || s.idx_n_head != IDX_HEADS || s.idx_block != R || nq > 65535 * MQS || t.n_rows < nq) {
-        swaggifier::log::error("swaggifier", "qsa_block_scores_seg: unsupported indexer geometry or row count");
+        hosohoso::log::error("hosohoso", "qsa_block_scores_seg: unsupported indexer geometry or row count");
         std::exit(1);
     }
     launch_pdl(block_scores_seg_kernel, dim3(256, (unsigned) ((nq + MQS - 1) / MQS)), dim3(SCORE_WARPS * 32), 0, (cudaStream_t) stream, t, q_idx, steps,
                (int) nq, max_blocks, scores, skip_identity ? 1 : 0);
     const cudaError_t e = cudaGetLastError();
-    if (e != cudaSuccess) { swaggifier::log::error("swaggifier", "qsa_block_scores_seg: %s", cudaGetErrorString(e)); std::exit(1); }
+    if (e != cudaSuccess) { hosohoso::log::error("hosohoso", "qsa_block_scores_seg: %s", cudaGetErrorString(e)); std::exit(1); }
 }
 
 namespace {
@@ -1252,7 +1252,7 @@ bool qsa_block_scores_tc(const float* pooled, int64_t pooled_stride, const float
                                                                          scores);
     block_scores_tail_kernel<<<(unsigned) nq, 32, 0, (cudaStream_t) stream>>>(dead, q_idx, steps, max_blocks, scores);
     const cudaError_t e = cudaGetLastError();
-    if (e != cudaSuccess) { swaggifier::log::error("swaggifier", "qsa_block_scores_tc: %s", cudaGetErrorString(e)); std::exit(1); }
+    if (e != cudaSuccess) { hosohoso::log::error("hosohoso", "qsa_block_scores_tc: %s", cudaGetErrorString(e)); std::exit(1); }
     return true;
 }
 
@@ -1301,7 +1301,7 @@ bool qsa_block_scores_bf16(const float* pooled, int64_t pooled_stride, const flo
         pooled, pooled_stride, q_idx, steps, nq, max_blocks, reach, scores);
     block_scores_tail_kernel<<<(unsigned) nq, 32, 0, (cudaStream_t) stream>>>(dead, q_idx, steps, max_blocks, scores);
     const cudaError_t e = cudaGetLastError();
-    if (e != cudaSuccess) { swaggifier::log::error("swaggifier", "qsa_block_scores_bf16: %s", cudaGetErrorString(e)); std::exit(1); }
+    if (e != cudaSuccess) { hosohoso::log::error("hosohoso", "qsa_block_scores_bf16: %s", cudaGetErrorString(e)); std::exit(1); }
     return true;
 }
 
@@ -1309,12 +1309,12 @@ void qsa_block_topk_ref(const float* scores, const int32_t* steps, int64_t nq, i
                         const QsaShapes& s, int32_t* ids, void* stream) {
     if (nq <= 0) return;
     if (s.idx_block != R || cap < qsa_selection_width(kTopkMaxCells, s)) {
-        swaggifier::log::error("swaggifier", "qsa_block_topk: unsupported geometry or cap");
+        hosohoso::log::error("hosohoso", "qsa_block_topk: unsupported geometry or cap");
         std::exit(1);
     }
     block_topk_kernel<<<(unsigned) nq, TOPK_T, 0, (cudaStream_t) stream>>>(scores, steps, max_blocks, cap, ids);
     const cudaError_t e = cudaGetLastError();
-    if (e != cudaSuccess) { swaggifier::log::error("swaggifier", "qsa_block_topk: %s", cudaGetErrorString(e)); std::exit(1); }
+    if (e != cudaSuccess) { hosohoso::log::error("hosohoso", "qsa_block_topk: %s", cudaGetErrorString(e)); std::exit(1); }
 }
 
 namespace {
@@ -1361,7 +1361,7 @@ bool topk_cluster_launch(const float* scores, const int32_t* steps, int64_t nq, 
         cfg.numAttrs = 2;
     }
     const cudaError_t e = cudaLaunchKernelEx(&cfg, kern, scores, steps, max_blocks, cap, ids);
-    if (e != cudaSuccess) { swaggifier::log::error("swaggifier", "qsa_block_topk cluster: %s", cudaGetErrorString(e)); std::exit(1); }
+    if (e != cudaSuccess) { hosohoso::log::error("hosohoso", "qsa_block_topk cluster: %s", cudaGetErrorString(e)); std::exit(1); }
     return true;
 }
 }  // namespace
@@ -1386,7 +1386,7 @@ void qsa_block_topk(const float* scores, const int32_t* steps, int64_t nq, int64
         return;
     }
     if (s.idx_block != R || cap < qsa_selection_width(kTopkMaxCells, s)) {
-        swaggifier::log::error("swaggifier", "qsa_block_topk: unsupported geometry or cap");
+        hosohoso::log::error("hosohoso", "qsa_block_topk: unsupported geometry or cap");
         std::exit(1);
     }
     if (reach > fit)   // past the register kernel's reach
@@ -1397,7 +1397,7 @@ void qsa_block_topk(const float* scores, const int32_t* steps, int64_t nq, int64
     else
         block_topk_reg_kernel<TK_PER_MAX><<<(unsigned) nq, TK_T, 0, (cudaStream_t) stream>>>(scores, steps, max_blocks, cap, ids);
     const cudaError_t e = cudaGetLastError();
-    if (e != cudaSuccess) { swaggifier::log::error("swaggifier", "qsa_block_topk: %s", cudaGetErrorString(e)); std::exit(1); }
+    if (e != cudaSuccess) { hosohoso::log::error("hosohoso", "qsa_block_topk: %s", cudaGetErrorString(e)); std::exit(1); }
 }
 
 
@@ -1409,7 +1409,7 @@ void qsa_block_topk(const float* scores, const int32_t* steps, int64_t nq, int64
 // whose blocks at the threshold hold their 3xTF32 scores: the same threshold, the same ties, the same cells.  The
 // row itself differs (kept blocks hold S1), so it is for qsa_block_topk only.
 namespace {
-namespace tp = swaggifier::kernels::two_pass;
+namespace tp = hosohoso::kernels::two_pass;
 
 __device__ unsigned long long g_tp_stats[tp::kStatCount];
 
@@ -2076,7 +2076,7 @@ bool qsa_two_pass_keys(const float* pooled, int64_t pooled_stride, int64_t n_blo
     float2* kn = reinterpret_cast<float2*>(static_cast<uint8_t*>(scratch) + L.kn);
     tp_keys_kernel<<<(unsigned) ((n_blocks + 7) / 8), 256, 0, (cudaStream_t) stream>>>(pooled, pooled_stride, n_blocks, kn);
     const cudaError_t e = cudaGetLastError();
-    if (e != cudaSuccess) { swaggifier::log::error("swaggifier", "qsa_two_pass_keys: %s", cudaGetErrorString(e)); std::exit(1); }
+    if (e != cudaSuccess) { hosohoso::log::error("hosohoso", "qsa_two_pass_keys: %s", cudaGetErrorString(e)); std::exit(1); }
     return true;
 }
 
@@ -2113,7 +2113,7 @@ bool qsa_block_scores_two_pass(const float* pooled, int64_t pooled_stride, const
                                                                                              scores);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "qsa_block_scores_two_pass: %s", cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "qsa_block_scores_two_pass: %s", cudaGetErrorString(e));
         std::exit(1);
     }
     return true;
@@ -2133,7 +2133,7 @@ bool qsa_two_pass_check(const float* scores, const int32_t* ids, const float* re
         reinterpret_cast<const int*>(base + L.cnt), reinterpret_cast<const int*>(base + L.ids),
         reinterpret_cast<const int*>(base + L.tiles));
     const cudaError_t e = cudaGetLastError();
-    if (e != cudaSuccess) { swaggifier::log::error("swaggifier", "qsa_two_pass_check: %s", cudaGetErrorString(e)); std::exit(1); }
+    if (e != cudaSuccess) { hosohoso::log::error("hosohoso", "qsa_two_pass_check: %s", cudaGetErrorString(e)); std::exit(1); }
     return true;
 }
 
@@ -2150,4 +2150,4 @@ bool qsa_two_pass_stats(unsigned long long* out, bool reset, void* stream) {
     return true;
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

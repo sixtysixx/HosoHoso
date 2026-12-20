@@ -1,8 +1,8 @@
 // src/core/pinned.cu - the pinned host arena.
-#include "swaggifier/core/pinned.hpp"
-#include "swaggifier/core/ram_load.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/memory.hpp"
+#include "hosohoso/core/pinned.hpp"
+#include "hosohoso/core/ram_load.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/memory.hpp"
 
 #include <cuda_runtime.h>
 
@@ -14,9 +14,9 @@
 #include <fstream>
 #include <mutex>
 #include <thread>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 
 uint64_t fnv1a64(const uint8_t* p, uint64_t n, uint64_t seed) {
     uint64_t h = seed;
@@ -49,10 +49,10 @@ PinnedArena::PinnedArena(uint64_t bytes, uint64_t slice) : PinnedArena(bytes, un
 PinnedArena::PinnedArena(uint64_t bytes, const std::vector<uint64_t>& bounds,
                          const std::string& shared_file, uint64_t shared_hash) : capacity(bytes) {
     if (bytes == 0) return;
-    swaggifier::platform::RegionBacking region_backing = swaggifier::platform::RegionBacking::NormalPages;
-    base = swaggifier::platform::alloc_region(bytes, region_backing, note, shared_file, shared_hash, mapping_base,
+    hosohoso::platform::RegionBacking region_backing = hosohoso::platform::RegionBacking::NormalPages;
+    base = hosohoso::platform::alloc_region(bytes, region_backing, note, shared_file, shared_hash, mapping_base,
                                           mapping_bytes);
-    backing = region_backing == swaggifier::platform::RegionBacking::LargePages ? PageBacking::LargePages
+    backing = region_backing == hosohoso::platform::RegionBacking::LargePages ? PageBacking::LargePages
                                                                              : PageBacking::NormalPages;
 
     // Register with CUDA BEFORE any page is touched: cudaHostRegister pins what is resident now, and a region
@@ -83,7 +83,7 @@ PinnedArena::PinnedArena(uint64_t bytes, const std::vector<uint64_t>& bounds,
 
 PinnedArena::~PinnedArena() {
     if (base) {
-        if (locked_bytes) swaggifier::platform::unlock_resident((uint8_t*) base + (slice_bytes ? registered_bytes : 0), locked_bytes);
+        if (locked_bytes) hosohoso::platform::unlock_resident((uint8_t*) base + (slice_bytes ? registered_bytes : 0), locked_bytes);
         if (slice_bytes) {
             for (uint64_t off : slice_starts) {
                 if (cudaHostUnregister((uint8_t*) base + off) != cudaSuccess) (void) cudaGetLastError();
@@ -91,7 +91,7 @@ PinnedArena::~PinnedArena() {
         } else if (registered_bytes > 0) {
             if (cudaHostUnregister(base) != cudaSuccess) (void) cudaGetLastError();
         }
-        swaggifier::platform::free_region(mapping_base ? mapping_base : base, mapping_bytes ? mapping_bytes : capacity);
+        hosohoso::platform::free_region(mapping_base ? mapping_base : base, mapping_bytes ? mapping_bytes : capacity);
         base = nullptr;
         mapping_base = nullptr;
         mapping_bytes = 0;
@@ -105,7 +105,7 @@ StreamStats stream_bandwidth(const uint8_t* src, uint64_t bytes, uint64_t chunk,
     uint8_t* dst = nullptr;
     cudaStream_t s{};
     if (cudaMalloc(&dst, (size_t) chunk) != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "stream_bandwidth: cudaMalloc failed for %llu B", (unsigned long long) chunk);
+        hosohoso::log::error("hosohoso", "stream_bandwidth: cudaMalloc failed for %llu B", (unsigned long long) chunk);
         st.seconds = -1.0;
         return st;
     }
@@ -131,4 +131,4 @@ StreamStats stream_bandwidth(const uint8_t* src, uint64_t bytes, uint64_t chunk,
     return st;
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

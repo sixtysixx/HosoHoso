@@ -23,11 +23,11 @@
 
 #include <cuda_runtime.h>
 
-#include "swaggifier/core/model_file.hpp"
-#include "swaggifier/vision/encoder_cuda.hpp"
+#include "hosohoso/core/model_file.hpp"
+#include "hosohoso/vision/encoder_cuda.hpp"
 #include "vision_kernels.cuh"
 
-using namespace swaggifier::vision;
+using namespace hosohoso::vision;
 
 namespace {
 
@@ -475,7 +475,7 @@ std::map<std::string, std::vector<float>> reference(const Image& img) {
     return tap;
 }
 
-void check_encoder(const swaggifier::core::FileRange& fr, int w, int h) {
+void check_encoder(const hosohoso::core::FileRange& fr, int w, int h) {
     Mmproj mp;
     std::string err;
     if (!mp.open(fr, err, "pooled_test")) { std::printf("open: %s\n", err.c_str()); g_fail++; return; }
@@ -572,7 +572,7 @@ int main() {
     check_qkv(60, 42);
     check_glue(7);
     check_glue(280);
-    swaggifier::core::FileRange fr;
+    hosohoso::core::FileRange fr;
     fr.path = path;
     check_encoder(fr, 48, 48);      // one cell
     check_encoder(fr, 240, 144);    // 5 x 3 cells

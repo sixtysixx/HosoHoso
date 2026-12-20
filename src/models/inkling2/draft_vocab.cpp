@@ -1,13 +1,13 @@
 // src/models/inkling2/draft_vocab.cpp - the DFlash 2 drafter's draft vocabulary file (see draft_vocab.hpp).
 #include "models/inkling2/draft_vocab.hpp"
 
-#include "swaggifier/platform/file.hpp"
+#include "hosohoso/platform/file.hpp"
 
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
 
-namespace swaggifier::models::inkling2 {
+namespace hosohoso::models::inkling2 {
 
 namespace {
 
@@ -28,7 +28,7 @@ std::string read_draft_vocab(const std::string& path, bool given, int n_vocab, i
                              std::vector<int32_t>& ids, std::string& note) {
     ids.clear();
     note.clear();
-    std::FILE* f = swaggifier::platform::open_file_utf8(path, "rb");
+    std::FILE* f = hosohoso::platform::open_file_utf8(path, "rb");
     if (!f) return given ? "cannot open" : "";
     std::string text;
     char buf[1 << 16];
@@ -99,4 +99,4 @@ std::string read_draft_vocab(const std::string& path, bool given, int n_vocab, i
     return "";
 }
 
-}  // namespace swaggifier::models::inkling2
+}  // namespace hosohoso::models::inkling2

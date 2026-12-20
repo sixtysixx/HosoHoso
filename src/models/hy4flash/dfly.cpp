@@ -1,16 +1,16 @@
 // src/models/hy4flash/dfly.cpp - the DFly2 drafter on the device: weights, the tap, and the block pass (dfly.hpp).
-#include "swaggifier/core/device_copy.hpp"
-#include "swaggifier/core/on_device.hpp"
+#include "hosohoso/core/device_copy.hpp"
+#include "hosohoso/core/on_device.hpp"
 #include "models/hy4flash/dfly.hpp"
 
-#include "swaggifier/kernels/bf16_gemv.hpp"
-#include "swaggifier/kernels/dense_ops.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/kernels/q80_screen.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/models/hy4flash/dfly_kernels.hpp"
-#include "swaggifier/models/hy4flash/kernels.hpp"
+#include "hosohoso/kernels/bf16_gemv.hpp"
+#include "hosohoso/kernels/dense_ops.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/kernels/q80_screen.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/models/hy4flash/dfly_kernels.hpp"
+#include "hosohoso/models/hy4flash/kernels.hpp"
 #include "models/hy4flash/pack.hpp"
 
 #include <cuda_runtime.h>
@@ -21,9 +21,9 @@
 #include <cstring>
 #include <stdexcept>
 
-namespace swaggifier::models::hy4flash {
+namespace hosohoso::models::hy4flash {
 namespace {
-namespace bk = swaggifier::kernels;
+namespace bk = hosohoso::kernels;
 }  // namespace
 
 // ---- weights ------------------------------------------------------------------------------------------------------------
@@ -160,7 +160,7 @@ model::Result dfly_plan(const Pack& pack, core::LoadPlan& reads, int file, int d
         it.conv = s.f32 ? core::Conv::Bf16ToF32 : s.q4 ? core::Conv::Bf16ToQ4_0 : s.q8 ? core::Conv::Bf16ToQ8_0 : core::Conv::Copy;
         reads.add(it);
     }
-    swaggifier::log::info("swaggifier hy4flash", "drafter: %d layers reading target layers %d..%d, %.2f GiB on the GPU (Q8_0 and Q4_0 projections)", d.layers,
+    hosohoso::log::info("hosohoso hy4flash", "drafter: %d layers reading target layers %d..%d, %.2f GiB on the GPU (Q8_0 and Q4_0 projections)", d.layers,
                       d.kv_layers.front(), d.kv_layers.back(), (double) w->bytes() / (double) (1ull << 30));
     out = std::move(w);
     return {};
@@ -398,7 +398,7 @@ bool DflyRunner::begin(int32_t anchor, int64_t pos, int n, const DflyTap& tap, i
             err = "no embedding row for the drafter's mask token";
             return false;
         }
-        swaggifier::core::device_copy(&p.bias, w.conf_b, 4, cudaMemcpyDeviceToHost);
+        hosohoso::core::device_copy(&p.bias, w.conf_b, 4, cudaMemcpyDeviceToHost);
         p.ready = true;
     }
     try {
@@ -646,7 +646,7 @@ model::Result DflyHook::draft_begin(int32_t anchor, int64_t pos, int n, const st
         const std::string base = dump_ + "/dfly_" + std::to_string(pos) + "_";
         auto put = [&](const std::string& name, const void* dev, size_t bytes) {
             std::vector<uint8_t> h(bytes);
-            swaggifier::core::device_copy(h.data(), dev, bytes, cudaMemcpyDeviceToHost);
+            hosohoso::core::device_copy(h.data(), dev, bytes, cudaMemcpyDeviceToHost);
             if (std::FILE* f = std::fopen((base + name).c_str(), "wb")) {
                 std::fwrite(h.data(), 1, bytes, f);
                 std::fclose(f);
@@ -697,4 +697,4 @@ model::Result DflyHook::draft_end(int32_t* ids, float* conf, int max_n, int& n, 
     return {};
 }
 
-}  // namespace swaggifier::models::hy4flash
+}  // namespace hosohoso::models::hy4flash

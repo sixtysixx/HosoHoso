@@ -6,12 +6,12 @@
 #include <string>
 #include <vector>
 
-namespace swaggifier::prefill {
+namespace hosohoso::prefill {
 class PeerShare;
 struct ShareRates;
-}  // namespace swaggifier::prefill
+}  // namespace hosohoso::prefill
 
-namespace swaggifier::models::deepseek41 {
+namespace hosohoso::models::deepseek41 {
 
 class DsModel;
 class LayerOps;
@@ -76,4 +76,4 @@ public:
 std::unique_ptr<PrefillFfn> make_prefill_ffn(const DsModel& model, LayerOps& ops, int max_tokens, std::string& err,
                                              int card = 0);
 
-}  // namespace swaggifier::models::deepseek41
+}  // namespace hosohoso::models::deepseek41

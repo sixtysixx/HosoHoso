@@ -14,11 +14,11 @@
 // Events order the reuse of each buffer, so no host thread waits; the host's per-layer tables alternate between two sets,
 // which the caller's next-but-one layer may rewrite only after `join` (each layer starts after the main card's stream
 // reached it).
-#include "swaggifier/prefill/peer_share.hpp"
+#include "hosohoso/prefill/peer_share.hpp"
 
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/kernels/elementwise.hpp"
-#include "swaggifier/prefill/moe_mmq.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/kernels/elementwise.hpp"
+#include "hosohoso/prefill/moe_mmq.hpp"
 
 #include <cuda_runtime.h>
 
@@ -29,7 +29,7 @@
 #include <mutex>
 #include <thread>
 
-namespace swaggifier::prefill {
+namespace hosohoso::prefill {
 namespace {
 
 // The main card quantizes a layer's activations this many rows at a time into its own memory and its copy engine moves
@@ -573,4 +573,4 @@ bool PeerShare::join(void* stream, std::string& err) {
     return true;
 }
 
-}  // namespace swaggifier::prefill
+}  // namespace hosohoso::prefill

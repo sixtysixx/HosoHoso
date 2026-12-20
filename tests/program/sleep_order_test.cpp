@@ -13,7 +13,7 @@ static int g_fail = 0;
         if (!(c)) { std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); ++g_fail; } \
     } while (0)
 
-using swaggifier::program::serve::sleep_or_wake;
+using hosohoso::program::serve::sleep_or_wake;
 
 namespace {
 

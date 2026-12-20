@@ -11,8 +11,8 @@
 // --bench: one launch at the largest window, timed over many launches, beside the native router.
 #include <cstddef>
 
-#include "swaggifier/models/qwen4exp/kernels/native_router.hpp"
-#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "hosohoso/models/qwen4exp/kernels/native_router.hpp"
+#include "hosohoso/models/qwen4exp/kernels/verify_kernels.hpp"
 
 #include <cuda_runtime.h>
 
@@ -25,7 +25,7 @@
 #include <string>
 #include <vector>
 
-using namespace swaggifier::kernels;
+using namespace hosohoso::kernels;
 
 int main(int argc, char** argv) {
     const bool bench = argc > 1 && std::string(argv[1]) == "--bench";

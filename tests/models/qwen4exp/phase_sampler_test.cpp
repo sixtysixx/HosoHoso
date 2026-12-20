@@ -1,9 +1,9 @@
 // tests/models/qwen4exp/phase_sampler_test.cpp - the per-phase sampler's state machine (host only, no GPU).
-#include "swaggifier/models/qwen4exp/decode/phase_sampler.hpp"
+#include "hosohoso/models/qwen4exp/decode/phase_sampler.hpp"
 
 #include <cstdio>
 
-using swaggifier::models::qwen4exp::PhaseSampler;
+using hosohoso::models::qwen4exp::PhaseSampler;
 
 static int failures = 0;
 static void check(bool ok, const char* what) {

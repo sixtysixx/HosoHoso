@@ -63,7 +63,7 @@ def put(community, r, name=None):
 
 def fresh(d, *rows):
     community = tempfile.mkdtemp(dir=d)
-    cb.write_text(os.path.join(community, cb.PRESET_FILE), cb.canonical_preset("swaggifier-bench --community"))
+    cb.write_text(os.path.join(community, cb.PRESET_FILE), cb.canonical_preset("hosohoso-bench --community"))
     for r in rows:
         put(community, r)
     return community

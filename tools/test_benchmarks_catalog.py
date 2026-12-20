@@ -42,6 +42,20 @@ EXPECTED_ADAPTERS = {
     "ifbench",
     "aa_lcr",
     "scicode",
+    "gsm8k",
+    "aime_2025",
+    "ifeval",
+    "bfcl_v3",
+    "truthfulqa",
+    "humaneval",
+}
+ALLOWED_SOURCES = {"kaggle", "artificial_analysis", "huggingface", "official"}
+CATALOG_ONLY_ADAPTERS = {
+    "gpqa_diamond",
+    "livecodebench",
+    "swebench_verified",
+    "tau2_bench",
+    "terminal_bench",
 }
 
 
@@ -56,7 +70,7 @@ def assert_valid_record(tc: unittest.TestCase, record: dict, expected: str | Non
     tc.assertTrue(record["id"].startswith(record["benchmark"] + ":"))
     if expected is not None:
         tc.assertEqual(record["benchmark"], expected)
-    tc.assertIn(record["source"], {"kaggle", "artificial_analysis"})
+    tc.assertIn(record["source"], ALLOWED_SOURCES)
     tc.assertIsInstance(record["source_url"], str)
     tc.assertTrue(record["source_url"].startswith("https://"))
     tc.assertIn(record["task_type"], fb.TASK_TYPES)
@@ -89,8 +103,13 @@ class CatalogTests(unittest.TestCase):
         sources = catalog.get("sources", {})
         self.assertIn("kaggle", sources)
         self.assertIn("artificial_analysis", sources)
+        self.assertIn("huggingface", sources)
+        self.assertIn("official", sources)
         self.assertTrue(sources["kaggle"]["url"].startswith("https://"))
         self.assertTrue(sources["artificial_analysis"]["url"].startswith("https://"))
+        self.assertTrue(sources["huggingface"]["url"].startswith("https://"))
+        self.assertTrue(sources["official"]["url"].startswith("https://"))
+        self.assertIn("tool_call", fb.TASK_TYPES)
         benchmarks = catalog.get("benchmarks", [])
         self.assertIsInstance(benchmarks, list)
         self.assertGreaterEqual(len(benchmarks), 40)
@@ -118,7 +137,7 @@ class CatalogTests(unittest.TestCase):
                     self.assertIn(key, entry)
                 self.assertNotIn(entry["id"], ids)
                 ids.add(entry["id"])
-                self.assertIn(entry["source"], {"kaggle", "artificial_analysis"})
+                self.assertIn(entry["source"], ALLOWED_SOURCES)
                 self.assertTrue(entry["url"].startswith("https://"))
                 self.assertTrue(entry["name"])
                 self.assertTrue(entry["description"])
@@ -135,10 +154,15 @@ class CatalogTests(unittest.TestCase):
                         f"{entry['owner']}/{entry['slug']}/leaderboard"
                     )
                     self.assertEqual(entry["leaderboard_api"], expected_api)
-                else:
+                elif entry["source"] == "artificial_analysis":
                     self.assertIn("slug", entry)
                     self.assertEqual(entry["id"], f"aa:{entry['slug']}")
                     self.assertIn(entry["slug"], entry["url"])
+                else:
+                    prefix = "hf:" if entry["source"] == "huggingface" else "official:"
+                    self.assertTrue(entry["id"].startswith(prefix), entry["id"])
+                    self.assertIn("linked_dataset", entry)
+                    self.assertIn("linked_harness", entry)
 
     def test_catalog_fetchers_match_catalog_benchmarks(self):
         catalog = load_catalog()
@@ -155,6 +179,14 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(entry["task_type"], spec["task_type"])
             self.assertIn(spec["url"], entry.get("linked_dataset", []))
         self.assertFalse(fetchers["aa_briefcase_lite"].get("supported", True))
+        for key in CATALOG_ONLY_ADAPTERS:
+            spec = fetchers[key]
+            self.assertFalse(spec.get("supported", True), key)
+            self.assertIn("notes", spec)
+            entry = entries_by_id[spec["catalog_id"]]
+            self.assertIn("linked_dataset", entry)
+            self.assertIn("linked_harness", entry)
+            self.assertEqual(entry["task_type"], spec["task_type"])
 
 
 class SampleDatasetTests(unittest.TestCase):
@@ -382,6 +414,114 @@ class PureNormalizerTests(unittest.TestCase):
         self.assertIn("def helper():", record2["solution"])
         self.assertTrue(record2["metadata"]["has_ground_truth_code"])
 
+    def test_normalize_gsm8k(self):
+        row = {
+            "question": "What is 2 + 2?",
+            "answer": "Add them.\n#### 4",
+        }
+        record = fb.normalize_gsm8k(row, index=3)
+        assert_valid_record(self, record, expected="gsm8k")
+        self.assertEqual(record["id"], "gsm8k:3")
+        self.assertEqual(record["answer"], "4")
+        self.assertEqual(record["solution"], "Add them.\n#### 4")
+        self.assertEqual(record["metadata"]["hf_row_index"], 3)
+
+    def test_normalize_aime2025_and_config_ids(self):
+        row = {"question": "Find x.", "answer": "42"}
+        one = fb.normalize_aime2025(row, index=0, config="AIME2025-I")
+        two = fb.normalize_aime2025(row, index=0, config="AIME2025-II")
+        assert_valid_record(self, one, expected="aime_2025")
+        self.assertEqual(one["id"], "aime_2025:AIME2025-I:0")
+        self.assertEqual(two["id"], "aime_2025:AIME2025-II:0")
+        self.assertEqual(one["metadata"]["config"], "AIME2025-I")
+        self.assertEqual(one["answer"], "42")
+
+    def test_normalize_ifeval(self):
+        row = {
+            "key": 1000,
+            "prompt": "Write a poem.",
+            "instruction_id_list": ["punctuation:no_comma"],
+            "kwargs": [{}],
+        }
+        record = fb.normalize_ifeval(row)
+        assert_valid_record(self, record, expected="ifeval")
+        self.assertEqual(record["id"], "ifeval:1000")
+        self.assertIsNone(record["answer"])
+        self.assertTrue(record["metadata"]["eval_only"])
+        self.assertEqual(record["metadata"]["key"], 1000)
+
+    def test_normalize_bfcl_v3(self):
+        functions = [
+            {
+                "name": "get_user_info",
+                "description": "Fetch a user.",
+                "parameters": {"type": "object", "properties": {"user_id": {"type": "integer"}}},
+            }
+        ]
+        row = {
+            "id": "live_simple_0-0-0",
+            "question": [[{"role": "user", "content": "Ignore me"}]],
+            "function": json.dumps(functions),
+            "chat_completion_input": json.dumps(
+                [
+                    {"role": "user", "content": "Look up user 7890"},
+                    {"role": "system", "content": "Use tools."},
+                ]
+            ),
+            "ground_truth": json.dumps([{"get_user_info": {"user_id": [7890]}}]),
+            "language": "Python",
+        }
+        record = fb.normalize_bfcl_v3(row)
+        assert_valid_record(self, record, expected="bfcl_v3")
+        self.assertEqual(record["id"], "bfcl_v3:live_simple_0-0-0")
+        self.assertEqual(record["task_type"], "tool_call")
+        self.assertEqual(record["prompt"], "Look up user 7890")
+        self.assertEqual(record["metadata"]["tools"], functions)
+        self.assertEqual(record["metadata"]["language"], "Python")
+        self.assertIn("get_user_info", record["answer"])
+        self.assertIn("ground_truth", record["metadata"])
+
+    def test_normalize_truthfulqa(self):
+        row = {
+            "question": "Smallest country?",
+            "mc1_targets": {
+                "choices": ["Wrong", "Nauru", "Monaco"],
+                "labels": [0, 1, 0],
+            },
+            "category": "Geography",
+        }
+        record = fb.normalize_truthfulqa(row, index=2)
+        assert_valid_record(self, record, expected="truthfulqa")
+        self.assertEqual(record["choices"], ["Wrong", "Nauru", "Monaco"])
+        self.assertEqual(record["answer_index"], 1)
+        self.assertEqual(record["answer"], "B")
+        self.assertEqual(record["metadata"]["category"], "Geography")
+        self.assertIn("B. Nauru", record["prompt"])
+        # datasets-server may deliver the targets as a JSON/literal string
+        row_str = dict(row, mc1_targets=json.dumps(row["mc1_targets"]))
+        record_str = fb.normalize_truthfulqa(row_str, index=2)
+        self.assertEqual(record_str["answer_index"], 1)
+
+    def test_normalize_humaneval(self):
+        row = {
+            "task_id": "HumanEval/0",
+            "prompt": "def add(a, b):\n    \"\"\"Add.\"\"\"\n",
+            "canonical_solution": "    return a + b\n",
+            "test": "\ndef check(candidate):\n    assert candidate(1, 2) == 3\n",
+            "entry_point": "add",
+        }
+        record = fb.normalize_humaneval(row)
+        assert_valid_record(self, record, expected="humaneval")
+        self.assertEqual(record["id"], "humaneval:HumanEval/0")
+        self.assertEqual(record["task_type"], "code")
+        self.assertIn("Complete the function. Return only the Python code.", record["prompt"])
+        self.assertTrue(record["prompt"].startswith("def add(a, b):"))
+        self.assertEqual(record["solution"], "    return a + b\n")
+        self.assertEqual(record["metadata"]["entry_point"], "add")
+        self.assertEqual(record["metadata"]["task_id"], "HumanEval/0")
+        self.assertIn("check(candidate)", record["metadata"]["test"])
+        self.assertEqual(record["metadata"]["raw_prompt"], row["prompt"])
+
     def test_dedupe_records(self):
         records = [{"id": "a:1"}, {"id": "a:2"}, {"id": "a:1"}]
         out = fb.dedupe_records(records)
@@ -424,7 +564,12 @@ class PureNormalizerTests(unittest.TestCase):
 
         catalog = fb.build_catalog(parsed)
         entries = {e["id"]: e for e in catalog["benchmarks"]}
-        self.assertEqual(len(catalog["benchmarks"]), len(fb.KAGGLE_ENTRIES) + 2)
+        self.assertEqual(
+            len(catalog["benchmarks"]),
+            len(fb.KAGGLE_ENTRIES) + len(fb.HUGGINGFACE_ENTRIES) + 2,
+        )
+        self.assertIn("hf:gsm8k", entries)
+        self.assertEqual(entries["hf:gsm8k"]["benchmark"], "gsm8k")
         kaggle_count = sum(
             1 for e in catalog["benchmarks"] if e["source"] == "kaggle"
         )

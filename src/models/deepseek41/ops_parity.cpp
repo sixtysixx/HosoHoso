@@ -14,7 +14,7 @@
 #include <random>
 #include <vector>
 
-using namespace swaggifier::models::deepseek41;
+using namespace hosohoso::models::deepseek41;
 using dstest::check;
 using dstest::Dev;
 

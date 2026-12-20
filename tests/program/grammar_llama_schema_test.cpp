@@ -1,12 +1,12 @@
-// tests/program/grammar_llama_schema_test.cpp - llama.cpp's tests/test-json-schema-to-grammar.cpp run against Swaggifier's
+// tests/program/grammar_llama_schema_test.cpp - llama.cpp's tests/test-json-schema-to-grammar.cpp run against HosoHoso's
 // schema converter: every case's grammar text must equal llama.cpp's expected text (up to the whitespace its own
 // trim() ignores). Cases are copied from llama.cpp (MIT, see THIRD_PARTY_LICENSES).
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
 
-#include "swaggifier/program/grammar/grammar.hpp"
-#include "swaggifier/program/grammar/schema.hpp"
+#include "hosohoso/program/grammar/grammar.hpp"
+#include "hosohoso/program/grammar/schema.hpp"
 #include "schema_internal.hpp"
 
 #include <cassert>
@@ -16,7 +16,7 @@
 #include <stdexcept>
 #include <string>
 
-using namespace swaggifier::program::grammar;
+using namespace hosohoso::program::grammar;
 
 static int g_cases = 0;
 

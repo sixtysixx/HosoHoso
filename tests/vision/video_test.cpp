@@ -6,8 +6,8 @@
 //
 // The reference numbers below come from transformers 5.22.2 with its pyav loader; the clip is tests/data/video/
 // synth.mp4 (96x64, 25 frames at 10 fps).
-#include "swaggifier/vision/ffmpeg_api.hpp"
-#include "swaggifier/vision/video.hpp"
+#include "hosohoso/vision/ffmpeg_api.hpp"
+#include "hosohoso/vision/video.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-using namespace swaggifier::vision;
+using namespace hosohoso::vision;
 
 namespace {
 int failures = 0;

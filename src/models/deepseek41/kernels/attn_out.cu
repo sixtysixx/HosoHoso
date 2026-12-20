@@ -20,14 +20,14 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/models/deepseek41/attn.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/models/deepseek41/attn.hpp"
 #include "attn_out_grouped.hpp"
 
 #include <algorithm>
 #include <stdexcept>
 
-namespace swaggifier::models::deepseek41 {
+namespace hosohoso::models::deepseek41 {
 
 constexpr int kAttnOutWidth = kAttnGroups * kAttnOutRank;   // 8192
 
@@ -65,4 +65,4 @@ void attn_out(const float* attn, const AttnOutWeights& w, int n_tokens, void* xq
     kernels::native_mmvq(w.wo_b_type, w.wo_b, xq_scratch, out, kAttnOutWidth, kAttnEmbd, n_tokens, stream);
 }
 
-}  // namespace swaggifier::models::deepseek41
+}  // namespace hosohoso::models::deepseek41

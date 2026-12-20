@@ -6,9 +6,9 @@
 //     kernels read them; a pair's rows are bitwise the same alone and in windows of 8 to 128 rows.
 //   - router and top_k: a token's rows are bitwise the same in a window of 1, 8 and 12 rows and at any position in it.
 //   - a microbench line per kernel: microseconds per call, and the weight bytes the pairs read per second.
-#include "swaggifier/kernels/expert_plan.hpp"
-#include "swaggifier/kernels/expert_rows.hpp"
-#include "swaggifier/kernels/moe_ffn.hpp"
+#include "hosohoso/kernels/expert_plan.hpp"
+#include "hosohoso/kernels/expert_rows.hpp"
+#include "hosohoso/kernels/moe_ffn.hpp"
 
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
@@ -23,7 +23,7 @@
 #include <random>
 #include <vector>
 
-namespace moe = swaggifier::kernels::moe;
+namespace moe = hosohoso::kernels::moe;
 
 namespace {
 constexpr int H = 2048, F = 512, E = 256, K = 8;
@@ -302,7 +302,7 @@ int main() {
         // rows t0 .. t0 + n of gx with the choices gi: y [n * K][H], h by pair [n * K][F] (unscrambled)
         auto run = [&](int t0, int n, const std::vector<int32_t>& gi, std::vector<float>& y, std::vector<float>& hp) {
             int32_t* dgi = up(gi);
-            swaggifier::kernels::moe_plan(dgi, n, K, E, dtb, tptr, tst, tng, tdst, ttok, nullptr);
+            hosohoso::kernels::moe_plan(dgi, n, K, E, dtb, tptr, tst, tng, tdst, ttok, nullptr);
             const moe::TilePlan tp{tptr, tst, tng, tdst, ttok, n * K};
             moe::gate_up_tile(ex, tp, dgx + (size_t) t0 * H, n, xh, th, nullptr);
             moe::down_tile(ex, tp, th, ty, nullptr);
@@ -312,7 +312,7 @@ int main() {
             const auto dst = down_(tdst, (size_t) n * K);
             hp.assign((size_t) n * K * F, 0.0f);
             for (int en = 0; en < n * K; ++en)
-                for (int r = 0; r < F; ++r) hp[(size_t) dst[(size_t) en] * F + r] = __half2float(__ushort_as_half(h16[(size_t) en * F + swaggifier::kernels::xt::xh_pos(r)]));
+                for (int r = 0; r < F; ++r) hp[(size_t) dst[(size_t) en] * F + r] = __half2float(__ushort_as_half(h16[(size_t) en * F + hosohoso::kernels::xt::xh_pos(r)]));
             cudaFree(dgi);
         };
         auto choices = [&](int n, int spread) {
@@ -380,7 +380,7 @@ int main() {
             int32_t* dgi = up(gi);
             const moe::TilePlan tp{tptr, tst, tng, tdst, ttok, rows * K};
             auto fn = [&] {
-                swaggifier::kernels::moe_plan(dgi, rows, K, E, dtb, tptr, tst, tng, tdst, ttok, nullptr);
+                hosohoso::kernels::moe_plan(dgi, rows, K, E, dtb, tptr, tst, tng, tdst, ttok, nullptr);
                 moe::gate_up_tile(ex, tp, dgx, rows, xh, th, nullptr);
                 moe::down_tile(ex, tp, th, ty, nullptr);
             };

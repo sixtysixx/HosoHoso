@@ -1,11 +1,11 @@
 // src/models/inkling2/vision_encoder.cpp - see vision_encoder.hpp.
 #include "models/inkling2/vision_encoder.hpp"
 
-#include "swaggifier/vision/mmproj.hpp"
+#include "hosohoso/vision/mmproj.hpp"
 
 #include <algorithm>
 
-namespace swaggifier::models::inkling2 {
+namespace hosohoso::models::inkling2 {
 
 namespace {
 // sized for this picture and no smaller than a typical one, so a few pictures of a request share one region
@@ -68,4 +68,4 @@ bool ImageEncoder::encode(const uint8_t* data, size_t bytes, std::vector<float>&
     return true;
 }
 
-}  // namespace swaggifier::models::inkling2
+}  // namespace hosohoso::models::inkling2

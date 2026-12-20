@@ -1,11 +1,11 @@
 # Inkling 2 Mini
 
-Thinking Machines Lab's Inkling 2 Mini (Apache-2.0). Runs with the same command as any model: `swaggifier serve PACK`. What it
+Thinking Machines Lab's Inkling 2 Mini (Apache-2.0). Runs with the same command as any model: `bin/hosohoso serve PACK`. What it
 supports next to the others: [models](index.md). Rounding and quality: [precision](../precision/inkling2.md).
 
 ## Pack
 
-The default download is `Inkling-2-Mini-NVFP4-MX8.swaggifier` (19.6 GB, SHA-256
+The default download is `Inkling-2-Mini-NVFP4-MX8.hosohoso` (19.6 GB, SHA-256
 `28ec70723feaa037942a02f55b9d5e898276f3e62a3b1fa083745f932a041b99`), built from the official release with its vision encoder
 and DSpark drafter:
 
@@ -16,7 +16,7 @@ and DSpark drafter:
   loop's small tensors F32; loop controllers BF16.
 - Vision encoder and projector (BF16, 0.6 GB) and the DSpark drafter (BF16, 0.6 GB), whole.
 
-`Inkling-2-Mini-NVFP4-DQ8.swaggifier` (19.7 GB) stores layers 20 to 23 as Q8_0 of the release's MXFP8 values,
+`Inkling-2-Mini-NVFP4-DQ8.hosohoso` (19.7 GB) stores layers 20 to 23 as Q8_0 of the release's MXFP8 values,
 everything else as above. The MX8 pack reads a prompt about 5% faster on the card, with the release's native bits on
 block-scaled MXFP8 tensor cores, at level quality ([precision](../precision/inkling2.md#against-the-reference)). Either loads.
 
@@ -27,7 +27,7 @@ the tokenizer and the template, and writes the MX8 form.
 
 Fine-tunes such as `migtissera/Tess-4.5-26B-A3B` use the `inkling2_loop` Hugging Face model type with the same
 24-layer, 2,304-wide, 128-expert Inkling 2 geometry. `tools/convert/inkling2_gguf.py` and
-`tools/convert/checkpoint_inkling2.py` translate `inkling2_loop` metadata into Swaggifier's `inkling2` architecture;
+`tools/convert/checkpoint_inkling2.py` translate `inkling2_loop` metadata into HosoHoso's `inkling2` architecture;
 use the Inkling 2 Mini conversion and serving path for those releases.
 
 ## Architecture
@@ -183,7 +183,7 @@ small or held back (a desktop, another process).
 - `--diag-gpu-cut L` (diagnostic) forces the cut at layer L.
 - **Pictures and sleep:** a picture borrows its room from the first card's experts; a sleep moves both cards' state.
 
-Decode and a 16K prompt (`swaggifier-bench`, seeded, the RTX 5090 held to 16 GB by another process, 400 W + 180 W):
+Decode and a 16K prompt (`hosohoso-bench`, seeded, the RTX 5090 held to 16 GB by another process, 400 W + 180 W):
 
 |                  | RTX 5060 Ti alone, ~1,100 experts in RAM | RTX 5090 at 16 GB + RTX 5060 Ti, split | split at 12 (`--diag-gpu-cut 12`) |
 | ---------------- | ---------------------------------------- | -------------------------------------- | --------------------------------- |
@@ -219,7 +219,7 @@ about 14,100, 13,300, 12,200 and 8,900 tok/s.
 On when the pack has the DSpark drafter. One block pass drafts up to seven tokens: three dense layers over the anchor and seven
 mask rows, reading keys and values made from the target's visits 5, 23 and 41 and its final state, then a recurrent Markov
 head over the target's head (screened through 2-bit copies of its rows). The draft policy picks each window by expected
-tokens per millisecond (`include/swaggifier/spec/draft_policy.hpp`). `--spec N` caps the window (default 8: the last accepted token
+tokens per millisecond (`include/hosohoso/spec/draft_policy.hpp`). `--spec N` caps the window (default 8: the last accepted token
 plus the block); `--spec 1` turns it off. The target checks every draft: output is plain decoding's.
 A window also takes a draft copied from an earlier repeat of at least 3 tokens of the context when the policy expects
 more from it than from the block: a 2,405-token copy prompt decodes 13 % faster. The model takes no `--suffix-draft` flag, so the
@@ -284,9 +284,9 @@ checkerboard (8 x 8 squares of 204 and 153), as the model saw in training; the m
 
 ## Speed
 
-`swaggifier-bench` (seeded, `-r 2`), RTX 5090 alone at 400 W, the pack above, drafting on:
+`hosohoso-bench` (seeded, `-r 2`), RTX 5090 alone at 400 W, the pack above, drafting on:
 
-|                      |     Inkling 2 Mini |      llama.cpp, IQ4_NL GGUF | Qwen3.8-27B (Swaggifier) |
+|                      |     Inkling 2 Mini |      llama.cpp, IQ4_NL GGUF | Qwen3.8-27B (HosoHoso) |
 | -------------------- | -----------------: | --------------------------: | -------------------: |
 | Decode: conversation |          347 tok/s |                        94.5 |                  261 |
 | Decode: struct       |          628 tok/s |                        92.5 |                  768 |

@@ -1,5 +1,5 @@
-# Writes OUT with the checkout's short commit as SWAGGIFIER_BENCH_GIT and whether tracked files differ from it as
-# SWAGGIFIER_BENCH_DIRTY.  The file is only rewritten when the commit
+# Writes OUT with the checkout's short commit as HOSOHOSO_BENCH_GIT and whether tracked files differ from it as
+# HOSOHOSO_BENCH_DIRTY.  The file is only rewritten when the commit
 # changed, so an unchanged build recompiles nothing.
 execute_process(COMMAND git -C ${SRC} rev-parse --short=10 HEAD
                 OUTPUT_VARIABLE _git OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
@@ -13,7 +13,7 @@ if(_dirty)
 else()
   set(_dirty 0)
 endif()
-set(_text "#define SWAGGIFIER_BENCH_GIT \"${_git}\"\n#define SWAGGIFIER_BENCH_DIRTY ${_dirty}\n")
+set(_text "#define HOSOHOSO_BENCH_GIT \"${_git}\"\n#define HOSOHOSO_BENCH_DIRTY ${_dirty}\n")
 set(_old "")
 if(EXISTS ${OUT})
   file(READ ${OUT} _old)

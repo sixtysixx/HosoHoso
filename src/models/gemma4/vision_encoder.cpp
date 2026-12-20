@@ -1,9 +1,9 @@
 // src/models/gemma4/vision_encoder.cpp - see vision_encoder.hpp.
 #include "models/gemma4/vision_encoder.hpp"
 
-#include "swaggifier/vision/mmproj.hpp"
+#include "hosohoso/vision/mmproj.hpp"
 
-namespace swaggifier::models::gemma4 {
+namespace hosohoso::models::gemma4 {
 
 ImageEncoder::ImageEncoder() = default;
 ImageEncoder::~ImageEncoder() = default;
@@ -63,4 +63,4 @@ bool ImageEncoder::encode(const uint8_t* data, size_t bytes, std::vector<float>&
     return true;
 }
 
-}  // namespace swaggifier::models::gemma4
+}  // namespace hosohoso::models::gemma4

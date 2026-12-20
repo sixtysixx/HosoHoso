@@ -1,4 +1,4 @@
-// src/kernels/cuda/window_gemm.cu - see include/swaggifier/kernels/window_gemm.hpp: the activation packs, the plan and the
+// src/kernels/cuda/window_gemm.cu - see include/hosohoso/kernels/window_gemm.hpp: the activation packs, the plan and the
 // dispatch to the kernel instantiations (window_gemm_f8.cu, window_gemm_nvfp4.cu).
 // Adapted from Infernix (Ian Ranson and contributors), Apache-2.0: see THIRD_PARTY_LICENSES.
 #include "window_gemm_kernels.hpp"
@@ -13,9 +13,9 @@
 #include <mutex>
 #include <utility>
 
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::kernels::wgemm {
+namespace hosohoso::kernels::wgemm {
 namespace {
 
 using detail::Args;
@@ -24,12 +24,12 @@ using detail::Kernel;
 void check(const char* what) {
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "%s: %s", what, cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "%s: %s", what, cudaGetErrorString(e));
         std::exit(1);
     }
 }
 [[noreturn]] void refuse(const char* what, const Call& c) {
-    swaggifier::log::error("swaggifier", "window gemm: %s (%lld x %lld)", what, (long long) c.m[0].rows, (long long) c.K);
+    hosohoso::log::error("hosohoso", "window gemm: %s (%lld x %lld)", what, (long long) c.m[0].rows, (long long) c.K);
     std::exit(1);
 }
 
@@ -466,4 +466,4 @@ void gemm(const Call& c, const void* act, int T, const Workspace& ws, void* stre
     check("window gemm");
 }
 
-}  // namespace swaggifier::kernels::wgemm
+}  // namespace hosohoso::kernels::wgemm

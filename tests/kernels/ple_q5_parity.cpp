@@ -1,7 +1,7 @@
 // Real-artifact Q5_0, Q5_1 or Q8_0 PLE rows against ggml's reference dequantizer.
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
-#include "swaggifier/ggml/ggml.h"
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/models/qwen4exp/kernels/ngram.hpp"
+#include "hosohoso/ggml/ggml.h"
 
 #include <algorithm>
 #include <cmath>
@@ -14,7 +14,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "usage: ple_q5_parity <gguf-containing-ple>\n");
         return 2;
     }
-    swaggifier::GgufFile gguf(argv[1]);
+    hosohoso::GgufFile gguf(argv[1]);
     const auto* tensor = gguf.find("per_layer_token_embd.weight");
     if (!tensor || (tensor->type != 6 && tensor->type != 7 && tensor->type != 8) || tensor->shape.size() != 2 || tensor->shape[0] != 160) {
         std::fprintf(stderr, "expected Q5_0, Q5_1 or Q8_0 PLE [160, N]\n");
@@ -23,9 +23,9 @@ int main(int argc, char** argv) {
     const bool q5_1 = tensor->type == 7;
     const bool q8 = tensor->type == 8;
     const size_t row_bytes = q8 ? 170 : q5_1 ? 120 : 110;
-    swaggifier::kernels::PleIoOptions options;
-    options.mode = swaggifier::kernels::PleIo::Mmap;
-    swaggifier::kernels::PleTable table;
+    hosohoso::kernels::PleIoOptions options;
+    options.mode = hosohoso::kernels::PleIo::Mmap;
+    hosohoso::kernels::PleTable table;
     std::string err;
     if (!table.open(argv[1], err, options)) {
         std::fprintf(stderr, "%s\n", err.c_str());

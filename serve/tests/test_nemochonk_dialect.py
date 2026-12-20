@@ -1,5 +1,6 @@
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -7,6 +8,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 
+from serve.config import build_parser, model_settings  # noqa: E402
+from serve.engine.flags import flag_value  # noqa: E402
 from serve.models import dialect_for  # noqa: E402
 from serve.models.nemochonk import NemoChonk, NemoParser  # noqa: E402
 
@@ -104,13 +107,33 @@ class NemoChonkDialectTests(unittest.TestCase):
         d = NemoChonk()
         self.assertIn("high", d.supported_efforts())
 
-    def test_swaggifier_config_is_nemochonk_full_context(self):
-        cfg_path = ROOT / "swaggifier_config.json"
-        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
-        self.assertEqual(cfg["engine"]["max-context"], 262144)
-        self.assertEqual(cfg["models"][0]["alias"], "NemoChonk-Nano-95B-A7B-Preview")
-        self.assertEqual(cfg["engine"]["kv"], "int8")
-        self.assertEqual(cfg["models"][0]["vision"], "dynamic")
+    def test_hosohoso_config_is_nemochonk_full_context(self):
+        # The documented local config (docs/models/nemochonk.md); hosohoso_config.json is gitignored and per-machine.
+        documented = {
+            "version": 2,
+            "server": {"host": "127.0.0.1", "port": 8099},
+            "engine": {"max-context": 262144, "kv": "int8"},
+            "models": [{
+                "model": "models/NemoChonk-Nano-HosoHoso-fixed.hosohoso",
+                "alias": "NemoChonk-Nano-95B-A7B-Preview",
+                "vision": "off",
+                "reasoning-effort": "high",
+                "temperature": 0.2,
+                "top-p": 0.95,
+                "min-p": 0.05,
+                "top-k": 40,
+                "repetition-penalty": 1.05,
+                "fit-max-tokens": True,
+            }],
+        }
+        with tempfile.TemporaryDirectory() as d:
+            cfg_path = Path(d) / "hosohoso_config.json"
+            cfg_path.write_text(json.dumps(documented), encoding="utf-8")
+            args, _, file_words, _ = model_settings(build_parser(), ["--config", str(cfg_path)])[0]
+        self.assertEqual(args.alias, "NemoChonk-Nano-95B-A7B-Preview")
+        self.assertEqual(args.vision, "off")
+        self.assertEqual(flag_value(file_words, "--max-context"), "262144")
+        self.assertEqual(flag_value(file_words, "--kv"), "int8")
 
     def test_tokenizer_matches_known_ids(self):
         tokenizer_path = ROOT / "tools" / "tokenizer.py"

@@ -8,8 +8,8 @@
 - Derived from Qwen4 weights. The direction artifact is Apache-2.0; the
   upstream scripts are MIT.
 - Recommended use: layer `16`, strength `1.5`.
-- Used by `tools/swaggifier/abliteration/abliterate.py` and
-  `tools/swaggifier/compression/auto_compress.py --abliterate-direction`. See
+- Used by `tools/hosohoso/abliteration/abliterate.py` and
+  `tools/hosohoso/compression/auto_compress.py --abliterate-direction`. See
   `docs/compression/abliteration.md`.
 
 Abliteration removes refusals and is a research/red-team tool.

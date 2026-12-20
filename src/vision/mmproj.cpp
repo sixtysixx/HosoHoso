@@ -1,8 +1,8 @@
-// src/vision/mmproj.cpp - see swaggifier/vision/mmproj.hpp.
-#include "swaggifier/vision/mmproj.hpp"
+// src/vision/mmproj.cpp - see hosohoso/vision/mmproj.hpp.
+#include "hosohoso/vision/mmproj.hpp"
 
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/memory.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/memory.hpp"
 
 #include <algorithm>
 #include <climits>
@@ -10,7 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 
-namespace swaggifier::vision {
+namespace hosohoso::vision {
 
 namespace {
 
@@ -98,7 +98,7 @@ Value read_value(Cursor& c, uint32_t t, int depth = 0) {
 }  // namespace
 
 void Mmproj::release() {
-    if (map_ && !mapped_) swaggifier::platform::free_aligned(map_);
+    if (map_ && !mapped_) hosohoso::platform::free_aligned(map_);
     mapping_.reset();
     mapped_ = false;
     map_ = nullptr;
@@ -132,17 +132,17 @@ bool Mmproj::open(const core::FileRange& range, std::string& err, const char* pr
         const int dfd = platform::open_unbuffered(path);
         void* mem = nullptr;
         if (dfd >= 0 && offset % kAlign == 0 && size_ <= SIZE_MAX - (kAlign - 1))
-            mem = swaggifier::platform::alloc_aligned((size_ + kAlign - 1) / kAlign * kAlign, kAlign);
+            mem = hosohoso::platform::alloc_aligned((size_ + kAlign - 1) / kAlign * kAlign, kAlign);
         if (mem != nullptr) {
             size_t got = 0;
             while (got < size_) {
                 const size_t want = std::min<size_t>(kChunk, (size_ - got + kAlign - 1) / kAlign * kAlign);
-                const int64_t r = swaggifier::platform::pread(dfd, (uint8_t*) mem + got, want, offset + got);
+                const int64_t r = hosohoso::platform::pread(dfd, (uint8_t*) mem + got, want, offset + got);
                 if (r <= 0) break;
                 got += (size_t) r;
             }
             if (got >= size_) { map_ = mem; mapped_ = false; }
-            else swaggifier::platform::free_aligned(mem);
+            else hosohoso::platform::free_aligned(mem);
         }
         if (dfd >= 0) platform::close_fd(dfd);
     }
@@ -297,4 +297,4 @@ const TensorRef* Mmproj::need(const std::string& name, uint32_t type, int64_t el
     return t;
 }
 
-}  // namespace swaggifier::vision
+}  // namespace hosohoso::vision

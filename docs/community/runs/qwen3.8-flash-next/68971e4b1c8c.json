@@ -39,5 +39,5 @@
   "draft_len_struct": 6.8,
   "draft_len_prose": 1.9,
   "engine_args": "--gpu 0,1 --max-context 66661 --kv int8",
-  "notes": "RTX 5080 main + RTX 4060 Ti (sm_89) peer-tier via PR #343 (PEER_ADA=ON); zero SSD spill on Windows 11."
+  "notes": "RTX 5080 main + RTX 4060 Ti (sm_89) peer-tier via PR #343 (PEER_HOSO=ON); zero SSD spill on Windows 11."
 }

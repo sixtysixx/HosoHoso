@@ -4,11 +4,11 @@
 // product_add_bf16, gdn_gating_proj, attn_qk_prepare_bf16, attn_gate_e4m3 and attn_gate_bf16.  A BF16 output's row amax
 // is the largest |value| as stored.  gdn_recurrence_bf16 (E4M3 and BF16 out) rounds its conv output to BF16, so it is
 // checked close to the FP32 path, its history bitwise.
-#include "swaggifier/kernels/dense_ops.hpp"
-#include "swaggifier/kernels/gdn_prompt.hpp"
-#include "swaggifier/kernels/gqa_attn.hpp"
-#include "swaggifier/prefill/fp4_dense.hpp"
-#include "swaggifier/prefill/fp8_gemm.hpp"
+#include "hosohoso/kernels/dense_ops.hpp"
+#include "hosohoso/kernels/gdn_prompt.hpp"
+#include "hosohoso/kernels/gqa_attn.hpp"
+#include "hosohoso/prefill/fp4_dense.hpp"
+#include "hosohoso/prefill/fp8_gemm.hpp"
 
 #include <cuda_runtime.h>
 
@@ -20,9 +20,9 @@
 #include <random>
 #include <vector>
 
-namespace k = swaggifier::kernels;
-namespace fp8 = swaggifier::prefill::fp8;
-namespace fd = swaggifier::prefill::fp4_dense;
+namespace k = hosohoso::kernels;
+namespace fp8 = hosohoso::prefill::fp8;
+namespace fd = hosohoso::prefill::fp4_dense;
 
 namespace {
 std::mt19937 rng(5);

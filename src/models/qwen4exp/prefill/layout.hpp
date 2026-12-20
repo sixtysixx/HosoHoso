@@ -1,17 +1,17 @@
 #pragma once
 
 #include "common.hpp"
-#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
-#include "swaggifier/models/qwen4exp/decode/layout.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_stream.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_q4.hpp"
-#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
-#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa_decode_attn.hpp"
+#include "hosohoso/models/qwen4exp/decode/mtp.hpp"
+#include "hosohoso/models/qwen4exp/decode/layout.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_stream.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_q4.hpp"
+#include "hosohoso/models/qwen4exp/decode/native_head.hpp"
+#include "hosohoso/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa_decode_attn.hpp"
 #include <vector>
 
-namespace swaggifier::prefill::detail {
+namespace hosohoso::prefill::detail {
 
 // Either cudaMalloc (owned, freed with the object) or a bump allocation from a borrowed region; with no base and
 // no region it only counts, which is how `bytes_needed` sizes the region.
@@ -99,13 +99,13 @@ Mx8Ptrs mx8_ptrs(void* xq, float* h, void* hq, void* gu, int64_t T);
 
 const MmqPlan& mmq_plan();
 float* grp_scales(uint8_t* grp_d);
-void take_stage(Alloc& o, const core::SessionState& ss, const swaggifier::kernels::QsaShapes& s,
-                swaggifier::kernels::KvHostPools& st, bool& ok);
-swaggifier::kernels::QsaAttnPools pools_of(const swaggifier::kernels::KvHostPools& h, const int32_t* table);
+void take_stage(Alloc& o, const core::SessionState& ss, const hosohoso::kernels::QsaShapes& s,
+                hosohoso::kernels::KvHostPools& st, bool& ok);
+hosohoso::kernels::QsaAttnPools pools_of(const hosohoso::kernels::KvHostPools& h, const int32_t* table);
 uint64_t gdn_set_bytes(size_t T);
 uint64_t hc_set_bytes(size_t T, bool hc_bf16, uint64_t moe_bytes);
 uint64_t qsa_set_bytes(size_t T, int64_t cap, int64_t max_blocks, int64_t sel_batch, int64_t attn_batch,
-                       const swaggifier::kernels::QsaShapes& s);
+                       const hosohoso::kernels::QsaShapes& s);
 uint64_t moe_set_bytes(size_t T, int64_t n_expert, bool fused, bool fp4_fused = false);
 bool fused_layout(size_t T, bool src);
 bool fp4_fused_layout(size_t T, bool src);
@@ -117,4 +117,4 @@ size_t group_rows_cap(size_t T);
 Fp4Ptrs fp4_ptrs(void* xq, void* hq, int64_t T, int64_t n_expert);
 Fp4FusedPtrs fp4_fused_ptrs(void* xq, void* hq, void* gu, int64_t T, int64_t n_expert);
 
-}  // namespace swaggifier::prefill::detail
+}  // namespace hosohoso::prefill::detail

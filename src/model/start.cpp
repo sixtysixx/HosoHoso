@@ -1,16 +1,16 @@
 // src/model/start.cpp - ModelAdapter::start, the start every session model runs (adapter.hpp).  Its own translation unit:
 // only a program that starts a model (and links core, which places the bytes) pulls it in.
-#include "swaggifier/core/load_progress.hpp"
-#include "swaggifier/core/loader.hpp"
-#include "swaggifier/core/progress.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/model/adapter.hpp"
+#include "hosohoso/core/load_progress.hpp"
+#include "hosohoso/core/loader.hpp"
+#include "hosohoso/core/progress.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/model/adapter.hpp"
 
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 
-namespace swaggifier::model {
+namespace hosohoso::model {
 
 Result ModelAdapter::start(const LoadRequest& req, Started& out) const {
     std::unique_ptr<LoadedModel> m = make_model();
@@ -38,4 +38,4 @@ Result ModelAdapter::start(const LoadRequest& req, Started& out) const {
     return {};
 }
 
-}  // namespace swaggifier::model
+}  // namespace hosohoso::model

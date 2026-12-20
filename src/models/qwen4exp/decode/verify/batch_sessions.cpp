@@ -1,25 +1,25 @@
-#include "swaggifier/core/device_copy.hpp"
+#include "hosohoso/core/device_copy.hpp"
 #include "common.hpp"
 #include "expert_plan.hpp"
-#include "swaggifier/core/load_progress.hpp"
-#include "swaggifier/models/qwen4exp/decode/verify.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/kernels/gdn_window.hpp"
-#include "swaggifier/models/qwen4exp/kernels/native_ple_postops.hpp"
-#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa_dec_fused.hpp"
-#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
-#include "swaggifier/models/qwen4exp/kernels/loop_adapter.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/core/load_progress.hpp"
+#include "hosohoso/models/qwen4exp/decode/verify.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/kernels/gdn_window.hpp"
+#include "hosohoso/models/qwen4exp/kernels/native_ple_postops.hpp"
+#include "hosohoso/models/qwen4exp/kernels/ngram.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa_dec_fused.hpp"
+#include "hosohoso/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "hosohoso/models/qwen4exp/kernels/loop_adapter.hpp"
+#include "hosohoso/log.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <string>
 #include <vector>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 using namespace verify_detail;
 
 // ================================ BATCH WINDOWS (see init_slots) ================================
@@ -30,8 +30,8 @@ namespace {
 struct SlotsArena {
     uint64_t tail_snap, segb, segf, qrows, ple_slots, ple_work, qslots, bytes;
     SlotsArena(const ModelGeometry& g, int64_t S, int64_t max_t) {
-        using namespace swaggifier::kernels;
-        const auto& la = swaggifier::kernels::loop_adapter();
+        using namespace hosohoso::kernels;
+        const auto& la = hosohoso::kernels::loop_adapter();
         const int64_t nQ_raw = la.loaded() ? la.n_qsa_virt() : g.n_qsa_layers();
         const int64_t CB = 2 + max_t, TS = (shapes_of(g).idx_block - 1) * g.idx_key_dim, nQ = std::max<int64_t>(nQ_raw, 1);
         const auto up = [](uint64_t v) { return (v + 255) & ~255ull; };
@@ -55,8 +55,8 @@ uint64_t Verifier::slots_arena_bytes(const ModelGeometry& g, const SessionState&
 bool Verifier::init_slots(const std::vector<SessionState*>& slots, std::string& err) {
     const OnDevice on_device(device_);
     if (g_ == nullptr || ss_ == nullptr) { err = "verify: init_slots before init"; return false; }
-    if (slots.empty() || (int) slots.size() > swaggifier::kernels::kMaxBatchSlots) {
-        err = "verify: init_slots needs 1.." + std::to_string(swaggifier::kernels::kMaxBatchSlots) + " sessions";
+    if (slots.empty() || (int) slots.size() > hosohoso::kernels::kMaxBatchSlots) {
+        err = "verify: init_slots needs 1.." + std::to_string(hosohoso::kernels::kMaxBatchSlots) + " sessions";
         return false;
     }
     for (SessionState* x : slots) {
@@ -66,31 +66,31 @@ bool Verifier::init_slots(const std::vector<SessionState*>& slots, std::string& 
             return false;
         }
     }
-    const swaggifier::kernels::QsaShapes s = shapes_of(*g_);
+    const hosohoso::kernels::QsaShapes s = shapes_of(*g_);
     const int64_t S = (int64_t) slots.size(), CB = 2 + max_t_;
-    const auto& la = swaggifier::kernels::loop_adapter();
+    const auto& la = hosohoso::kernels::loop_adapter();
     const int64_t TS = (s.idx_block - 1) * g_->idx_key_dim, nQ = la.loaded() ? la.n_qsa_virt() : g_->n_qsa_layers();
     void* d = nullptr;
     if (!mapped((size_t) (S * CB * 4 + 16), (void**) &h_commitb_, (void**) &m_commitb_)) {
         err = "verify: the batch commit staging failed";
         return false;
     }
-    if (!mapped((size_t) max_t_ * sizeof(swaggifier::kernels::SegRow), (void**) &h_segb_, (void**) &m_segb_)) {
+    if (!mapped((size_t) max_t_ * sizeof(hosohoso::kernels::SegRow), (void**) &h_segb_, (void**) &m_segb_)) {
         err = "verify: the batch segment staging failed";
         return false;
     }
     segf_cap_ = (int) std::min<int64_t>(max_t_, S);
-    if (!mapped((size_t) segf_cap_ * sizeof(swaggifier::kernels::SegRow), (void**) &h_segf_, (void**) &m_segf_)) {
+    if (!mapped((size_t) segf_cap_ * sizeof(hosohoso::kernels::SegRow), (void**) &h_segf_, (void**) &m_segf_)) {
         err = "verify: the batch segment head staging failed";
         return false;
     }
-    for (int i = 0; i < segf_cap_; ++i) { h_segf_[i] = swaggifier::kernels::SegRow{}; h_segf_[i].j = 1; }
-    using namespace swaggifier::kernels;
-    if (!mapped((size_t) (swaggifier::kernels::kQsaSegMaxRows + kVerifyMaxT) * sizeof(QsaSeg), (void**) &h_qseg_, (void**) &m_qseg_)) {
+    for (int i = 0; i < segf_cap_; ++i) { h_segf_[i] = hosohoso::kernels::SegRow{}; h_segf_[i].j = 1; }
+    using namespace hosohoso::kernels;
+    if (!mapped((size_t) (hosohoso::kernels::kQsaSegMaxRows + kVerifyMaxT) * sizeof(QsaSeg), (void**) &h_qseg_, (void**) &m_qseg_)) {
         err = "verify: the batch QSA table staging failed";
         return false;
     }
-    std::fill_n(h_qseg_, swaggifier::kernels::kQsaSegMaxRows + kVerifyMaxT, QsaSeg{});
+    std::fill_n(h_qseg_, hosohoso::kernels::kQsaSegMaxRows + kVerifyMaxT, QsaSeg{});
     // the QSA chain's segment kernels need INT8 K/V (unrotated, resident or streamed) or resident NVFP4 (rotated, mode 6)
     // in every slot; a batch's slots must all share one of these formats
     if (!(qsa_dec_fused_supported(s))) {
@@ -121,7 +121,7 @@ bool Verifier::init_slots(const std::vector<SessionState*>& slots, std::string& 
                 err = "verify: a batch window's FP16 K/V must be resident (drop --kv-resident)";
                 return false;
             }
-            if ((st.kv_int8 || st.kv_k8v5) && st.kv_mode == 1 && st.n_slots < swaggifier::kernels::kKvStreamMinSlots) {
+            if ((st.kv_int8 || st.kv_k8v5) && st.kv_mode == 1 && st.n_slots < hosohoso::kernels::kKvStreamMinSlots) {
                 err = "verify: a streamed slot holds too few pages for the resolve; raise --kv-resident";
                 return false;
             }
@@ -136,16 +136,16 @@ bool Verifier::init_slots(const std::vector<SessionState*>& slots, std::string& 
     arena_b_ = d;
     commitb_ = (int32_t*) d;
     tail_snap_b_ = (float*) ((uint8_t*) d + at.tail_snap);
-    segb_ = (swaggifier::kernels::SegRow*) ((uint8_t*) d + at.segb);
-    segf_ = (swaggifier::kernels::SegRow*) ((uint8_t*) d + at.segf);
+    segb_ = (hosohoso::kernels::SegRow*) ((uint8_t*) d + at.segb);
+    segf_ = (hosohoso::kernels::SegRow*) ((uint8_t*) d + at.segf);
     d_qrows_ = (QsaSeg*) ((uint8_t*) d + at.qrows);
-    d_qsegs_ = d_qrows_ + swaggifier::kernels::kQsaSegMaxRows;
+    d_qsegs_ = d_qrows_ + hosohoso::kernels::kQsaSegMaxRows;
     d_ple_slots_ = (float**) ((uint8_t*) d + at.ple_slots);
     ple_work_ = (float*) ((uint8_t*) d + at.ple_work);
     {   // static per-slot pointers: the PLE histories and, per QSA layer, the slots' caches and indexer state
         std::vector<float*> ph((size_t) S);
         for (int64_t i = 0; i < S; ++i) ph[(size_t) i] = slots[(size_t) i]->ple_hist;
-        swaggifier::core::device_copy(d_ple_slots_, ph.data(), (size_t) S * sizeof(float*), cudaMemcpyHostToDevice);
+        hosohoso::core::device_copy(d_ple_slots_, ph.data(), (size_t) S * sizeof(float*), cudaMemcpyHostToDevice);
         d_qslots_.assign((size_t) nQ, nullptr);
         QsaSegSlot* dev = (QsaSegSlot*) ((uint8_t*) d + at.qslots);
         for (int64_t l = lb_; l < le_; ++l) {
@@ -166,7 +166,7 @@ bool Verifier::init_slots(const std::vector<SessionState*>& slots, std::string& 
                 e.block_pos = st.idx_block_pos; e.max_cells = (int32_t) st.max_cells;
                 e.pooled_stride = (int32_t) st.idx_pooled_stride;
             }
-            swaggifier::core::device_copy(dev, hs.data(), (size_t) S * sizeof(QsaSegSlot), cudaMemcpyHostToDevice);
+            hosohoso::core::device_copy(dev, hs.data(), (size_t) S * sizeof(QsaSegSlot), cudaMemcpyHostToDevice);
             d_qslots_[(size_t) qi] = dev;
             dev += S;
         }
@@ -174,7 +174,7 @@ bool Verifier::init_slots(const std::vector<SessionState*>& slots, std::string& 
     slots_ = slots;
     batch_dm_ = dm_ != nullptr;
     slot_sp_.assign(slots.size(), sampling_);   // greedy until set_slot_sampling
-    swaggifier::log::info("swaggifier verify", "batch windows of up to %lld sequences (layers [%lld, %lld))%s", (long long) S,
+    hosohoso::log::info("hosohoso verify", "batch windows of up to %lld sequences (layers [%lld, %lld))%s", (long long) S,
                  (long long) lb_, (long long) le_, batch_stream_ ? ", the slots' K/V streamed from RAM" : "");
     return true;
 }
@@ -243,4 +243,4 @@ bool Verifier::warm_graphs(std::string& err) {
     return true;
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

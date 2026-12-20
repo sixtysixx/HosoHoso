@@ -1,10 +1,10 @@
-// src/models/qwen4exp/kernels/qsa_prompt_attn.cu - see include/swaggifier/models/qwen4exp/kernels/qsa_prompt_attn.hpp.
+// src/models/qwen4exp/kernels/qsa_prompt_attn.cu - see include/hosohoso/models/qwen4exp/kernels/qsa_prompt_attn.hpp.
 #include <cstdlib>
-#include "swaggifier/models/qwen4exp/kernels/qsa_prompt_attn.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_q8.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_q4.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_k8v5.hpp"
-#include "swaggifier/kernels/kv_fp4.cuh"
+#include "hosohoso/models/qwen4exp/kernels/qsa_prompt_attn.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_q8.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_q4.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_k8v5.hpp"
+#include "hosohoso/kernels/kv_fp4.cuh"
 #include "kernels/cuda/fp4_cvt.cuh"   // e2m1x8_f16x2 for the body's NVFP4 decode
 #include "fwht256.cuh"   // fwht256_regs, which the body's gated NVFP4 kernel rotates q and its output with (the body
                           // is included inside a namespace, so the header comes in here)
@@ -17,11 +17,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <type_traits>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-#include "swaggifier/models/qwen4exp/shape.hpp"
+#include "hosohoso/models/qwen4exp/shape.hpp"
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 using models::qwen4exp::kFlash;
 using models::qwen4exp::kMoe;
 using models::qwen4exp::kMoeShape;
@@ -63,4 +63,4 @@ bool qsa_prompt_attn_gated(const float* q, const QsaAttnPools& pools, const int3
     }
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

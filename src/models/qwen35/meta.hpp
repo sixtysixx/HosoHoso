@@ -2,15 +2,15 @@
 // can check it without linking the model.
 #pragma once
 
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/dense/model.hpp"
-#include "swaggifier/kernels/nvfp4_planes.hpp"
-#include "swaggifier/model/adapter.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/dense/model.hpp"
+#include "hosohoso/kernels/nvfp4_planes.hpp"
+#include "hosohoso/model/adapter.hpp"
 
 #include <initializer_list>
 #include <string>
 
-namespace swaggifier::models::qwen35 {
+namespace hosohoso::models::qwen35 {
 
 constexpr int kTypeF32 = 0, kTypeQ8_0 = 8, kTypeBf16 = 30, kTypeNvfp4 = 40, kTypeF8 = 44, kTypeNvfp4Planes = 45;
 
@@ -120,4 +120,4 @@ inline dense::Geometry geometry(const GgufFile& g, std::string& err) {
     return o;
 }
 
-}  // namespace swaggifier::models::qwen35
+}  // namespace hosohoso::models::qwen35

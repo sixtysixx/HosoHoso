@@ -15,10 +15,10 @@
 
 #include <cuda_runtime.h>
 
-#include "swaggifier/prefill/moe_mmq.hpp"
+#include "hosohoso/prefill/moe_mmq.hpp"
 #include "models/glm5next/pack.hpp"
 
-namespace swaggifier::models::glm5next {
+namespace hosohoso::models::glm5next {
 
 class GlmModel;
 
@@ -167,4 +167,4 @@ private:
     const void** rb_w_d_pin_[2] = {};
 };
 
-}  // namespace swaggifier::models::glm5next
+}  // namespace hosohoso::models::glm5next

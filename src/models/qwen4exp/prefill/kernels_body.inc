@@ -54,7 +54,7 @@ __device__ float block_sum(float v, float* sh) {
 }
 void check(const char* what) {
     const cudaError_t e = cudaGetLastError();
-    if (e != cudaSuccess) { swaggifier::log::error("swaggifier", "prefill %s: %s", what, cudaGetErrorString(e)); std::exit(1); }
+    if (e != cudaSuccess) { hosohoso::log::error("hosohoso", "prefill %s: %s", what, cudaGetErrorString(e)); std::exit(1); }
 }
 unsigned blocks_for(int64_t n, int t = 256) { return (unsigned) ((n + t - 1) / t); }
 
@@ -416,7 +416,7 @@ __global__ void gr_silu_q_kernel(const float* __restrict__ lo, int8_t* __restric
         v[i] = F8 ? y : __uint_as_float((uint32_t) bf(y) << 16);
         amax = fmaxf(amax, fabsf(v[i]));
     }
-    amax = swaggifier::prefill::i8::warp_amax(amax);
+    amax = hosohoso::prefill::i8::warp_amax(amax);
     if constexpr (F8) {
         const float scale = amax > 0.0f ? amax / 448.0f : 0.0f, inv = scale > 0.0f ? 1.0f / scale : 0.0f;
 #pragma unroll
@@ -424,10 +424,10 @@ __global__ void gr_silu_q_kernel(const float* __restrict__ lo, int8_t* __restric
             lq[t * LR + i * 32 + lane] = (int8_t) __nv_cvt_float_to_fp8(v[i] * inv, __NV_SATFINITE, __NV_E4M3);
         if (lane == 0) ls[t] = scale;
     } else {
-        const float inv = swaggifier::prefill::i8::row_inv(amax);
+        const float inv = hosohoso::prefill::i8::row_inv(amax);
 #pragma unroll
-        for (int i = 0; i < PER; ++i) lq[t * LR + i * 32 + lane] = swaggifier::prefill::i8::code(v[i], inv);
-        if (lane == 0) ls[t] = swaggifier::prefill::i8::row_scale(amax);
+        for (int i = 0; i < PER; ++i) lq[t * LR + i * 32 + lane] = hosohoso::prefill::i8::code(v[i], inv);
+        if (lane == 0) ls[t] = hosohoso::prefill::i8::row_scale(amax);
     }
 }
 // The hc read of one half for a token, all HC streams at once (a 256-thread group per stream, 8 adjacent values per
@@ -570,7 +570,7 @@ __global__ void __launch_bounds__(256 * HC) hc_read_kernel(uint16_t* __restrict_
         if (lane == 0) inj[t * HC + wg] = d;
     }
     if (xq == nullptr) return;
-    amax = swaggifier::prefill::i8::warp_amax(sh_m[lane]);
+    amax = hosohoso::prefill::i8::warp_amax(sh_m[lane]);
     if constexpr (F8) {
         const float scale = amax > 0.0f ? amax / 448.0f : 0.0f, inv = scale > 0.0f ? 1.0f / scale : 0.0f;
 #pragma unroll
@@ -591,16 +591,16 @@ __global__ void __launch_bounds__(256 * HC) hc_read_kernel(uint16_t* __restrict_
         if (threadIdx.x == 0) xs[t] = scale;
         return;
     }
-    const float inv = swaggifier::prefill::i8::row_inv(amax);
+    const float inv = hosohoso::prefill::i8::row_inv(amax);
 #pragma unroll
     for (int p = 0; p < HR_P; ++p) {
         const int i = gt + p * 256;
         if (i >= HR_V) continue;
         int8_t* q = xq + t * D + (int64_t) c * N + i * 8;
-        swaggifier::prefill::i8::codes4(q, v[p][0], v[p][1], v[p][2], v[p][3], inv);
-        swaggifier::prefill::i8::codes4(q + 4, v[p][4], v[p][5], v[p][6], v[p][7], inv);
+        hosohoso::prefill::i8::codes4(q, v[p][0], v[p][1], v[p][2], v[p][3], inv);
+        hosohoso::prefill::i8::codes4(q + 4, v[p][4], v[p][5], v[p][6], v[p][7], inv);
     }
-    if (threadIdx.x == 0) xs[t] = swaggifier::prefill::i8::row_scale(amax);
+    if (threadIdx.x == 0) xs[t] = hosohoso::prefill::i8::row_scale(amax);
 }
 __global__ void gr_silu_kernel(const float* __restrict__ lo, uint16_t* __restrict__ lo16, uint16_t* __restrict__ lo16_lo,
                                int64_t n) {
@@ -830,17 +830,17 @@ template <bool TAB>
 __global__ void rope_kernel(float* __restrict__ x, int64_t heads, int64_t dim, int64_t ld, int64_t pos0,
                             float theta_scale, float freq_scale, float corr_low, float corr_high,
                             float ext_factor, float mscale, const int32_t* __restrict__ mtab,
-                            swaggifier::kernels::RopeTab rt) {
+                            hosohoso::kernels::RopeTab rt) {
     const int64_t row = blockIdx.x;             // t * heads + h
     const int pair = threadIdx.x;               // 0..31
     const int64_t t = row / heads, h = row % heads;
     float* p = x + t * ld + h * dim;
     float c, s;
-    if (!(TAB && swaggifier::kernels::rope_tab_cs(rt, swaggifier::kernels::mrope_pos(mtab, (int) (pos0 + t), pair), pair, c,
+    if (!(TAB && hosohoso::kernels::rope_tab_cs(rt, hosohoso::kernels::mrope_pos(mtab, (int) (pos0 + t), pair), pair, c,
                                               s))) {
         const float theta_extrap =
-            (float) swaggifier::kernels::mrope_pos(mtab, (int) (pos0 + t), pair) * powf(theta_scale, (float) pair);
-        swaggifier::kernels::rope_scaled_angle(theta_extrap, freq_scale, corr_low, corr_high, ext_factor, mscale,
+            (float) hosohoso::kernels::mrope_pos(mtab, (int) (pos0 + t), pair) * powf(theta_scale, (float) pair);
+        hosohoso::kernels::rope_scaled_angle(theta_extrap, freq_scale, corr_low, corr_high, ext_factor, mscale,
                                            pair, c, s);
     }
     const float a = p[pair], b = p[pair + 32];
@@ -860,7 +860,7 @@ template <bool TAB, class ST, class DT>
 __global__ void norm_rope_kernel(const ST* __restrict__ src, int64_t s_ld, int64_t s_hs, DT* dst, int64_t d_ld,
                                  int64_t d_hs, const float* __restrict__ w, int64_t heads, float eps, int64_t pos0,
                                  float theta_scale, float freq_scale, float corr_low, float corr_high, float ext_factor,
-                                 float mscale, const int32_t* __restrict__ mtab, swaggifier::kernels::RopeTab rt) {
+                                 float mscale, const int32_t* __restrict__ mtab, hosohoso::kernels::RopeTab rt) {
     __shared__ float sh[32];
     __shared__ float row[256];
     const int64_t r = blockIdx.x, t = r / heads, h = r % heads;
@@ -874,11 +874,11 @@ __global__ void norm_rope_kernel(const ST* __restrict__ src, int64_t s_ld, int64
     if (c < 32) {
         const int pair = c;
         float cs, sn;
-        if (!(TAB && swaggifier::kernels::rope_tab_cs(rt, swaggifier::kernels::mrope_pos(mtab, (int) (pos0 + t), pair), pair, cs,
+        if (!(TAB && hosohoso::kernels::rope_tab_cs(rt, hosohoso::kernels::mrope_pos(mtab, (int) (pos0 + t), pair), pair, cs,
                                                   sn))) {
             const float theta_extrap =
-                (float) swaggifier::kernels::mrope_pos(mtab, (int) (pos0 + t), pair) * powf(theta_scale, (float) pair);
-            swaggifier::kernels::rope_scaled_angle(theta_extrap, freq_scale, corr_low, corr_high, ext_factor, mscale,
+                (float) hosohoso::kernels::mrope_pos(mtab, (int) (pos0 + t), pair) * powf(theta_scale, (float) pair);
+            hosohoso::kernels::rope_scaled_angle(theta_extrap, freq_scale, corr_low, corr_high, ext_factor, mscale,
                                                pair, cs, sn);
         }
         const float a = row[pair], b = row[pair + 32];
@@ -908,7 +908,7 @@ template <class KT>
 __global__ void kv_append_kernel(const KT* __restrict__ K, const KT* __restrict__ V, int64_t pos0,
                                  const int32_t* __restrict__ table, int64_t page_size, uint16_t* k_pool,
                                  uint16_t* v_pool, int8_t* k_q, int8_t* v_q, uint16_t* k_scale, uint16_t* v_scale,
-                                 swaggifier::kernels::KvHostPools host, swaggifier::kernels::KvHostPools stage) {
+                                 hosohoso::kernels::KvHostPools host, hosohoso::kernels::KvHostPools stage) {
     const int64_t t = blockIdx.x;
     const int kvh = blockIdx.y, g = blockIdx.z >> 1;
     const bool is_v = (blockIdx.z & 1) != 0;
@@ -970,21 +970,21 @@ __global__ void to_bf16_kernel(const float* __restrict__ x, uint16_t* __restrict
 template <class KT>
 void kv_append_t(const KT* K, const KT* V, int64_t T, int64_t pos0, const int32_t* page_table, int64_t page_size,
                uint16_t* k_pool, uint16_t* v_pool, int8_t* k_q, int8_t* v_q, uint16_t* k_scale, uint16_t* v_scale,
-               void* stream, const swaggifier::kernels::KvHostPools* host, const swaggifier::kernels::KvHostPools* stage) {
+               void* stream, const hosohoso::kernels::KvHostPools* host, const hosohoso::kernels::KvHostPools* stage) {
     if (T <= 0) return;
     kv_append_kernel<KT><<<dim3((unsigned) T, 2, 8), 64, 0, (cudaStream_t) stream>>>(
         K, V, pos0, page_table, page_size, k_pool, v_pool, k_q, v_q, k_scale, v_scale,
-        host ? *host : swaggifier::kernels::KvHostPools{}, stage ? *stage : swaggifier::kernels::KvHostPools{});
+        host ? *host : hosohoso::kernels::KvHostPools{}, stage ? *stage : hosohoso::kernels::KvHostPools{});
     check("kv_append");
 }
 void kv_append(const float* K, const float* V, int64_t T, int64_t pos0, const int32_t* page_table, int64_t page_size,
                uint16_t* k_pool, uint16_t* v_pool, int8_t* k_q, int8_t* v_q, uint16_t* k_scale, uint16_t* v_scale,
-               void* stream, const swaggifier::kernels::KvHostPools* host, const swaggifier::kernels::KvHostPools* stage) {
+               void* stream, const hosohoso::kernels::KvHostPools* host, const hosohoso::kernels::KvHostPools* stage) {
     kv_append_t(K, V, T, pos0, page_table, page_size, k_pool, v_pool, k_q, v_q, k_scale, v_scale, stream, host, stage);
 }
 void kv_append(const uint16_t* K, const uint16_t* V, int64_t T, int64_t pos0, const int32_t* page_table, int64_t page_size,
                uint16_t* k_pool, uint16_t* v_pool, int8_t* k_q, int8_t* v_q, uint16_t* k_scale, uint16_t* v_scale,
-               void* stream, const swaggifier::kernels::KvHostPools* host, const swaggifier::kernels::KvHostPools* stage) {
+               void* stream, const hosohoso::kernels::KvHostPools* host, const hosohoso::kernels::KvHostPools* stage) {
     kv_append_t(K, V, T, pos0, page_table, page_size, k_pool, v_pool, k_q, v_q, k_scale, v_scale, stream, host, stage);
 }
 void to_f16(const float* x, uint16_t* y, int64_t n, void* stream) {
@@ -1139,7 +1139,7 @@ void route(const float* logits, int32_t* ids, float* weights, int64_t T, int64_t
     // the warp kernels for 512 or 256 experts and 10 or 8 picks; any other count takes the generic top-k kernel
     const bool warp = k == 10 ? route_k<10>(logits, ids, weights, T, n_expert, stream, norm)
                     : k == 8 ? route_k<8>(logits, ids, weights, T, n_expert, stream, norm) : false;
-    if (!warp) swaggifier::kernels::router_top10(logits, (int) T, (int) n_expert, (int) k, ids, weights, stream, norm);
+    if (!warp) hosohoso::kernels::router_top10(logits, (int) T, (int) n_expert, (int) k, ids, weights, stream, norm);
     check("route");
 }
 __global__ void route_count_kernel(const int32_t* __restrict__ ids, int64_t n, uint32_t* __restrict__ hist, int n_expert) {
@@ -1216,7 +1216,7 @@ void moe_combine16(const uint16_t* Dm, const int32_t* slot, const float* w, cons
     switch (k) {
         case 10: moe_combine16_kernel<10><<<blocks_for(T * N), 256, 0, (cudaStream_t) stream>>>(Dm, slot, w, shared, sg, bo, T); break;
         case 8: moe_combine16_kernel<8><<<blocks_for(T * N), 256, 0, (cudaStream_t) stream>>>(Dm, slot, w, shared, sg, bo, T); break;
-        default: swaggifier::log::error("swaggifier", "moe_combine16: %lld picks", (long long) k); std::exit(1);
+        default: hosohoso::log::error("hosohoso", "moe_combine16: %lld picks", (long long) k); std::exit(1);
     }
     check("moe_combine16");
 }
@@ -1226,60 +1226,60 @@ void rms_rows(float* x, const float* w, int64_t rows, int64_t cols, int64_t ld, 
     check("rms_rows");
 }
 void rope(float* x, int64_t T, int64_t heads, int64_t dim, int64_t ld, int64_t pos0,
-          const swaggifier::kernels::RopeScaling& scaling, void* stream) {
+          const hosohoso::kernels::RopeScaling& scaling, void* stream) {
     // The engine validates the resolved config at startup with the same rule (src/models/qwen4exp/load/model.cpp), so this only
     // fires for a caller that bypassed it; the prompt path has no error return here, so it stops the process.
-    if (const char* why = swaggifier::kernels::rope_scaling_invalid(scaling)) {
-        swaggifier::log::error("swaggifier", "prefill rope: invalid rope scaling: %s", why);
+    if (const char* why = hosohoso::kernels::rope_scaling_invalid(scaling)) {
+        hosohoso::log::error("hosohoso", "prefill rope: invalid rope scaling: %s", why);
         std::exit(1);
     }
     const float theta_scale = powf((float) scaling.freq_base, -2.0f / 64.0f);
-    const swaggifier::kernels::RopeKernelArgs k = scaling.kernel_args(64);   // none: the identity constants
-    const swaggifier::kernels::RopeTab rt = swaggifier::kernels::rope_table_for(scaling);
+    const hosohoso::kernels::RopeKernelArgs k = scaling.kernel_args(64);   // none: the identity constants
+    const hosohoso::kernels::RopeTab rt = hosohoso::kernels::rope_table_for(scaling);
     if (rt.cos != nullptr)
         rope_kernel<true><<<(unsigned) (T * heads), 32, 0, (cudaStream_t) stream>>>(
             x, heads, dim, ld, pos0, theta_scale, k.freq_scale, k.corr_low, k.corr_high, k.ext_factor, k.attn_factor,
-            swaggifier::kernels::mrope_table(), rt);
+            hosohoso::kernels::mrope_table(), rt);
     else
         rope_kernel<false><<<(unsigned) (T * heads), 32, 0, (cudaStream_t) stream>>>(
             x, heads, dim, ld, pos0, theta_scale, k.freq_scale, k.corr_low, k.corr_high, k.ext_factor, k.attn_factor,
-            swaggifier::kernels::mrope_table(), rt);
+            hosohoso::kernels::mrope_table(), rt);
     check("rope");
 }
 template <class ST, class DT>
 void norm_rope_t(const ST* src, int64_t s_ld, int64_t s_hs, DT* dst, int64_t d_ld, int64_t d_hs, const float* w,
-               int64_t T, int64_t heads, int64_t dim, float eps, int64_t pos0, const swaggifier::kernels::RopeScaling& scaling,
+               int64_t T, int64_t heads, int64_t dim, float eps, int64_t pos0, const hosohoso::kernels::RopeScaling& scaling,
                void* stream) {
     if (T <= 0) return;
-    if (const char* why = swaggifier::kernels::rope_scaling_invalid(scaling)) {
-        swaggifier::log::error("swaggifier", "prefill rope: invalid rope scaling: %s", why);
+    if (const char* why = hosohoso::kernels::rope_scaling_invalid(scaling)) {
+        hosohoso::log::error("hosohoso", "prefill rope: invalid rope scaling: %s", why);
         std::exit(1);
     }
     if (dim < 64 || dim > 256 || dim % 32 != 0) {
-        swaggifier::log::error("swaggifier", "norm_rope: head width %lld", (long long) dim);
+        hosohoso::log::error("hosohoso", "norm_rope: head width %lld", (long long) dim);
         std::exit(1);
     }
     const float theta_scale = powf((float) scaling.freq_base, -2.0f / 64.0f);
-    const swaggifier::kernels::RopeKernelArgs k = scaling.kernel_args(64);
-    const swaggifier::kernels::RopeTab rt = swaggifier::kernels::rope_table_for(scaling);
+    const hosohoso::kernels::RopeKernelArgs k = scaling.kernel_args(64);
+    const hosohoso::kernels::RopeTab rt = hosohoso::kernels::rope_table_for(scaling);
     const unsigned rows = (unsigned) (T * heads);
     if (rt.cos != nullptr)
         norm_rope_kernel<true, ST, DT><<<rows, (unsigned) dim, 0, (cudaStream_t) stream>>>(
             src, s_ld, s_hs, dst, d_ld, d_hs, w, heads, eps, pos0, theta_scale, k.freq_scale, k.corr_low, k.corr_high,
-            k.ext_factor, k.attn_factor, swaggifier::kernels::mrope_table(), rt);
+            k.ext_factor, k.attn_factor, hosohoso::kernels::mrope_table(), rt);
     else
         norm_rope_kernel<false, ST, DT><<<rows, (unsigned) dim, 0, (cudaStream_t) stream>>>(
             src, s_ld, s_hs, dst, d_ld, d_hs, w, heads, eps, pos0, theta_scale, k.freq_scale, k.corr_low, k.corr_high,
-            k.ext_factor, k.attn_factor, swaggifier::kernels::mrope_table(), rt);
+            k.ext_factor, k.attn_factor, hosohoso::kernels::mrope_table(), rt);
     check("norm_rope");
 }
 void norm_rope(const float* src, int64_t s_ld, int64_t s_hs, float* dst, int64_t d_ld, int64_t d_hs, const float* w,
-               int64_t T, int64_t heads, int64_t dim, float eps, int64_t pos0, const swaggifier::kernels::RopeScaling& scaling,
+               int64_t T, int64_t heads, int64_t dim, float eps, int64_t pos0, const hosohoso::kernels::RopeScaling& scaling,
                void* stream) {
     norm_rope_t(src, s_ld, s_hs, dst, d_ld, d_hs, w, T, heads, dim, eps, pos0, scaling, stream);
 }
 void norm_rope(const uint16_t* src, int64_t s_ld, int64_t s_hs, uint16_t* dst, int64_t d_ld, int64_t d_hs, const float* w,
-               int64_t T, int64_t heads, int64_t dim, float eps, int64_t pos0, const swaggifier::kernels::RopeScaling& scaling,
+               int64_t T, int64_t heads, int64_t dim, float eps, int64_t pos0, const hosohoso::kernels::RopeScaling& scaling,
                void* stream) {
     norm_rope_t(src, s_ld, s_hs, dst, d_ld, d_hs, w, T, heads, dim, eps, pos0, scaling, stream);
 }

@@ -2,11 +2,11 @@
 // from the equations in dfly.hpp: the four kernels, the tap, and the whole block pass with the sequential heads on small
 // random weights (the real width E = 3072, the head screen's, with two layers, eight heads and a 300-token vocabulary) over
 // random "target" caches and selections. Synthetic: no model, no checkpoint.
-#include "swaggifier/core/device_copy.hpp"
-#include "swaggifier/core/loader.hpp"
-#include "swaggifier/kernels/f16_bits.hpp"
-#include "swaggifier/models/hy4flash/dfly_kernels.hpp"
-#include "swaggifier/models/hy4flash/kernels.hpp"
+#include "hosohoso/core/device_copy.hpp"
+#include "hosohoso/core/loader.hpp"
+#include "hosohoso/kernels/f16_bits.hpp"
+#include "hosohoso/models/hy4flash/dfly_kernels.hpp"
+#include "hosohoso/models/hy4flash/kernels.hpp"
 #include "models/hy4flash/dfly.hpp"
 
 #include <cuda_fp16.h>
@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 
-using namespace swaggifier::models::hy4flash;
+using namespace hosohoso::models::hy4flash;
 
 static int g_fail = 0;
 #define CHECK(c)                                                                      \
@@ -76,13 +76,13 @@ template <class T>
 T* upload(const std::vector<T>& h) {
     T* d = nullptr;
     cudaMalloc(&d, std::max<size_t>(h.size() * sizeof(T), 16));
-    swaggifier::core::device_copy(d, h.data(), h.size() * sizeof(T), cudaMemcpyHostToDevice);
+    hosohoso::core::device_copy(d, h.data(), h.size() * sizeof(T), cudaMemcpyHostToDevice);
     return d;
 }
 template <class T>
 std::vector<T> download(const T* d, size_t n) {
     std::vector<T> h(n);
-    swaggifier::core::device_copy(h.data(), d, n * sizeof(T), cudaMemcpyDeviceToHost);
+    hosohoso::core::device_copy(h.data(), d, n * sizeof(T), cudaMemcpyDeviceToHost);
     return h;
 }
 
@@ -300,7 +300,7 @@ struct Ref {
             for (int i = 0; i < 32; ++i) amax = std::max(amax, std::fabs((float) x[b * 32 + i]));
             const float d = amax / 127.f;
             for (int i = 0; i < 32; ++i) qx[b * 32 + i] = amax == 0.f ? 0 : (int) std::round((float) x[b * 32 + i] / d);
-            dx[b] = swaggifier::kernels::f32_from_f16(swaggifier::kernels::f16_from_f32(d));
+            dx[b] = hosohoso::kernels::f32_from_f16(hosohoso::kernels::f16_from_f32(d));
         }
         std::vector<double> y(w.rows);
         for (uint64_t r = 0; r < w.rows; ++r) {
@@ -311,7 +311,7 @@ struct Ref {
                 std::memcpy(&dh, blk, 2);
                 int dot = 0;
                 for (int i = 0; i < 32; ++i) dot += (int) (int8_t) blk[2 + i] * qx[b * 32 + i];
-                s += (double) swaggifier::kernels::f32_from_f16(dh) * dx[b] * dot;
+                s += (double) hosohoso::kernels::f32_from_f16(dh) * dx[b] * dot;
             }
             y[r] = s;
         }
@@ -332,8 +332,8 @@ struct Ref {
             }
             const float d = amax / 127.f;
             for (int i = 0; i < 32; ++i) qx[b * 32 + i] = amax == 0.f ? 0 : (int) std::round((float) x[b * 32 + i] / d);
-            dx[b] = swaggifier::kernels::f32_from_f16(swaggifier::kernels::f16_from_f32(d));
-            sx[b] = swaggifier::kernels::f32_from_f16(swaggifier::kernels::f16_from_f32((float) sum));
+            dx[b] = hosohoso::kernels::f32_from_f16(hosohoso::kernels::f16_from_f32(d));
+            sx[b] = hosohoso::kernels::f32_from_f16(hosohoso::kernels::f16_from_f32((float) sum));
         }
         std::vector<double> y(w.rows);
         for (uint64_t r = 0; r < w.rows; ++r) {
@@ -344,7 +344,7 @@ struct Ref {
                 std::memcpy(&dh, blk, 2);
                 int dot = 0;
                 for (int i = 0; i < 16; ++i) dot += (blk[2 + i] & 15) * qx[b * 32 + i] + (blk[2 + i] >> 4) * qx[b * 32 + 16 + i];
-                s += (double) swaggifier::kernels::f32_from_f16(dh) * (dx[b] * dot - 8.0 * sx[b]);
+                s += (double) hosohoso::kernels::f32_from_f16(dh) * (dx[b] * dot - 8.0 * sx[b]);
             }
             y[r] = s;
         }
@@ -387,27 +387,27 @@ void test_block() {
             std::vector<float> v((size_t) s.elems());
             const bool sink = s.name.find("sink") != std::string::npos, gate = s.name.find("gate") != std::string::npos || s.name.find("confidence") != std::string::npos;
             for (float& x : v) x = sink ? gauss(1.f) : gate ? gauss(0.3f) : 1.f + gauss(0.1f);
-            swaggifier::core::device_copy(w.slot(s.name), v.data(), v.size() * 4, cudaMemcpyHostToDevice);
+            hosohoso::core::device_copy(w.slot(s.name), v.data(), v.size() * 4, cudaMemcpyHostToDevice);
             rf[s.name] = v;
         } else {
             Mat mat = rand_mat(s.shape[0], s.shape[1], 1.0f / std::sqrt((float) s.shape[1]));
             if (s.q8) {   // what the loader makes of it (core::Conv::Bf16ToQ8_0)
                 mat.q8.resize(s.bytes());
-                swaggifier::core::quantize_bf16_q8_0(mat.bits.data(), mat.bits.size(), mat.q8.data());
-                swaggifier::core::device_copy(w.slot(s.name), mat.q8.data(), mat.q8.size(), cudaMemcpyHostToDevice);
+                hosohoso::core::quantize_bf16_q8_0(mat.bits.data(), mat.bits.size(), mat.q8.data());
+                hosohoso::core::device_copy(w.slot(s.name), mat.q8.data(), mat.q8.size(), cudaMemcpyHostToDevice);
             } else if (s.q4) {   // core::Conv::Bf16ToQ4_0
                 mat.q4.resize(s.bytes());
-                swaggifier::core::quantize_bf16_q4_0(mat.bits.data(), mat.bits.size(), mat.q4.data());
-                swaggifier::core::device_copy(w.slot(s.name), mat.q4.data(), mat.q4.size(), cudaMemcpyHostToDevice);
+                hosohoso::core::quantize_bf16_q4_0(mat.bits.data(), mat.bits.size(), mat.q4.data());
+                hosohoso::core::device_copy(w.slot(s.name), mat.q4.data(), mat.q4.size(), cudaMemcpyHostToDevice);
             } else {
-                swaggifier::core::device_copy(w.slot(s.name), mat.bits.data(), mat.bits.size() * 2, cudaMemcpyHostToDevice);
+                hosohoso::core::device_copy(w.slot(s.name), mat.bits.data(), mat.bits.size() * 2, cudaMemcpyHostToDevice);
             }
             rm[s.name] = std::move(mat);
         }
     }
     Mat head = rand_mat((uint64_t) d.vocab, (uint64_t) E, 2.0f / std::sqrt((float) E));
     head.q8.resize((size_t) d.vocab * E / 32 * 34);   // the drafts' head, as the loader rounds it (core::Conv::Bf16ToQ8_0)
-    swaggifier::core::quantize_bf16_q8_0(head.bits.data(), head.bits.size(), head.q8.data());
+    hosohoso::core::quantize_bf16_q8_0(head.bits.data(), head.bits.size(), head.q8.data());
     void* dhead_q8 = upload(head.q8);
     w.head_q8 = dhead_q8;
     CHECK(w.pack_screen(nullptr, err));

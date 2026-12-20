@@ -1,7 +1,7 @@
-// tests/program/load_summary_test.cpp - the load summary swaggifier-bench prints from the engine's `swaggifier load:` lines:
+// tests/program/load_summary_test.cpp - the load summary hosohoso-bench prints from the engine's `hosohoso load:` lines:
 // the one weights line, the total, a total that moves, an error and a warning line, the throttling and the terminal
 // mode. CPU only; the clock is passed in.
-#include "swaggifier/program/load_summary.hpp"
+#include "hosohoso/program/load_summary.hpp"
 
 #include <cstdio>
 #include <string>
@@ -17,70 +17,70 @@ void is(const std::string& got, const std::string& want, const std::string& what
 
 constexpr unsigned long long G = 1ull << 30;
 std::string ld(double done_gib, double total_gib) {
-    return "swaggifier load: weights " + std::to_string((unsigned long long) (done_gib * G)) + " " +
+    return "hosohoso load: weights " + std::to_string((unsigned long long) (done_gib * G)) + " " +
            std::to_string((unsigned long long) (total_gib * G));
 }
-std::string gb(const char* kind, double v) { return std::string("swaggifier load: ") + kind + " " + std::to_string((unsigned long long) (v * G)); }
+std::string gb(const char* kind, double v) { return std::string("hosohoso load: ") + kind + " " + std::to_string((unsigned long long) (v * G)); }
 }  // namespace
 
 int main() {
-    using swaggifier::program::LoadSummary;
+    using hosohoso::program::LoadSummary;
 
     {   // off a terminal
-        LoadSummary s("swaggifier-bench", false, 0.0);
-        is(s.feed("swaggifier: some other line", 0.1), "", "an unrelated line prints nothing");
+        LoadSummary s("hosohoso-bench", false, 0.0);
+        is(s.feed("hosohoso: some other line", 0.1), "", "an unrelated line prints nothing");
         is(s.feed(gb("total", 52.5), 0.2), "", "the total alone prints nothing");
-        is(s.feed("swaggifier load: kv cuda0 1000 4096", 0.3), "", "a kv line is skipped");
-        is(s.feed("swaggifier load: ngram 1000 3000", 0.3), "", "the n-gram table lock is not the weights");
-        is(s.feed(ld(0, 52.5), 0.5), "swaggifier-bench: loading 52.5 GiB\n",
+        is(s.feed("hosohoso load: kv cuda0 1000 4096", 0.3), "", "a kv line is skipped");
+        is(s.feed("hosohoso load: ngram 1000 3000", 0.3), "", "the n-gram table lock is not the weights");
+        is(s.feed(ld(0, 52.5), 0.5), "hosohoso-bench: loading 52.5 GiB\n",
            "the first weights line prints the header with the total");
         is(s.feed(ld(7.0, 52.5), 1.0), "", "progress prints nothing by itself");
         is(s.tick(5.0), "", "no periodic line before the period");
-        is(s.tick(10.6), "swaggifier-bench: loading 7.0 / 52.5 GiB (13%)\n", "a periodic line after 10 s gives the percent");
+        is(s.tick(10.6), "hosohoso-bench: loading 7.0 / 52.5 GiB (13%)\n", "a periodic line after 10 s gives the percent");
         is(s.tick(15.0), "", "and then waits another period");
-        is(s.feed(ld(52.5, 52.5), 21.0), "swaggifier-bench: loading weights 52.5 / 52.5 GiB done (21 s)\n",
+        is(s.feed(ld(52.5, 52.5), 21.0), "hosohoso-bench: loading weights 52.5 / 52.5 GiB done (21 s)\n",
            "the end prints a done line with the duration");
         is(s.feed(ld(52.5, 52.5), 21.1), "", "a repeated final line prints nothing more");
         is(s.tick(40.0), "", "no periodic line once done");
-        is(s.feed("swaggifier error: out of memory on cuda0", 34.0), "swaggifier-bench: engine: out of memory on cuda0\n",
+        is(s.feed("hosohoso error: out of memory on cuda0", 34.0), "hosohoso-bench: engine: out of memory on cuda0\n",
            "an error line is shown at once without its prefix");
-        is(s.feed("swaggifier generate: error: the weight arena failed", 34.5), "swaggifier-bench: engine: the weight arena failed\n",
+        is(s.feed("hosohoso generate: error: the weight arena failed", 34.5), "hosohoso-bench: engine: the weight arena failed\n",
            "a line of any area marked error is shown the same way");
-        is(s.feed("swaggifier generate: warning: the cache is short", 34.6), "swaggifier-bench: engine: warning: the cache is short\n",
+        is(s.feed("hosohoso generate: warning: the cache is short", 34.6), "hosohoso-bench: engine: warning: the cache is short\n",
            "a warning line is shown at once with its marker");
-        is(s.feed("swaggifier generate: no error here", 34.7), "", "the word error in a message is not a marker");
-        is(s.finish(80.0, true), "swaggifier-bench: engine ready in 80 s\n", "READY prints the ready line");
+        is(s.feed("hosohoso generate: no error here", 34.7), "", "the word error in a message is not a marker");
+        is(s.finish(80.0, true), "hosohoso-bench: engine ready in 80 s\n", "READY prints the ready line");
     }
     {   // lines that read done == total while the total grows (a phase decided later): the end is reported once
-        LoadSummary s("swaggifier-bench", false, 0.0);
+        LoadSummary s("hosohoso-bench", false, 0.0);
         s.feed(ld(0, 10.0), 0.0);
-        is(s.feed(ld(10.0, 10.0), 3.0), "swaggifier-bench: loading weights 10.0 / 10.0 GiB done (3 s)\n", "the first end");
+        is(s.feed(ld(10.0, 10.0), 3.0), "hosohoso-bench: loading weights 10.0 / 10.0 GiB done (3 s)\n", "the first end");
         is(s.feed(ld(10.5, 10.5), 3.25), "", "an equal line after a raised total prints nothing");
         is(s.feed(ld(11.0, 11.0), 3.5), "", "nor the next");
         is(s.feed(ld(11.0, 11.0), 3.75), "", "nor a repeat");
         is(s.tick(30.0), "", "and no periodic line follows");
     }
     {   // a failure prints no ready line
-        LoadSummary s("swaggifier-probe", false, 0.0);
+        LoadSummary s("hosohoso-probe", false, 0.0);
         is(s.finish(5.0, false), "", "a failed start prints no ready line");
-        is(s.finish(5.0, true), "swaggifier-probe: engine ready in 5 s\n", "and the label is the caller's");
+        is(s.finish(5.0, true), "hosohoso-probe: engine ready in 5 s\n", "and the label is the caller's");
     }
     {   // a terminal
-        LoadSummary s("swaggifier-bench", true, 0.0);
+        LoadSummary s("hosohoso-bench", true, 0.0);
         s.feed(gb("total", 52.0), 0.0);
         const std::string a = s.feed(ld(0, 52.0), 0.1);
-        is(a, "\r\x1b[2Kswaggifier-bench: loading weights 0.0/52.0 GiB \xC2\xB7 0% \xC2\xB7 0 s", "the first line is drawn in place");
+        is(a, "\r\x1b[2Khosohoso-bench: loading weights 0.0/52.0 GiB \xC2\xB7 0% \xC2\xB7 0 s", "the first line is drawn in place");
         is(s.feed(ld(14.0, 52.0), 0.3), "", "a redraw closer than the interval is held back");
-        is(s.tick(1.2), "\r\x1b[2Kswaggifier-bench: loading weights 14.0/52.0 GiB \xC2\xB7 26% \xC2\xB7 1 s",
+        is(s.tick(1.2), "\r\x1b[2Khosohoso-bench: loading weights 14.0/52.0 GiB \xC2\xB7 26% \xC2\xB7 1 s",
            "the clock redraws with time passing");
-        is(s.feed("swaggifier error: bad", 1.3), "\r\x1b[2Kswaggifier-bench: engine: bad\n", "an error clears the line and prints its own");
-        is(s.feed(ld(30.0, 52.0), 1.4), "\r\x1b[2Kswaggifier-bench: loading weights 30.0/52.0 GiB \xC2\xB7 57% \xC2\xB7 1 s",
+        is(s.feed("hosohoso error: bad", 1.3), "\r\x1b[2Khosohoso-bench: engine: bad\n", "an error clears the line and prints its own");
+        is(s.feed(ld(30.0, 52.0), 1.4), "\r\x1b[2Khosohoso-bench: loading weights 30.0/52.0 GiB \xC2\xB7 57% \xC2\xB7 1 s",
            "the line is drawn again after it");
-        is(s.feed("swaggifier: warning: slow", 1.5), "\r\x1b[2Kswaggifier-bench: engine: warning: slow\n", "so does a warning");
+        is(s.feed("hosohoso: warning: slow", 1.5), "\r\x1b[2Khosohoso-bench: engine: warning: slow\n", "so does a warning");
         s.feed(ld(52.0, 52.0), 2.0);
         is(s.finish(41.0, true),
-           "\r\x1b[2Kswaggifier-bench: loading weights 52.0/52.0 GiB \xC2\xB7 100% \xC2\xB7 41 s\n"
-           "swaggifier-bench: engine ready in 41 s\n",
+           "\r\x1b[2Khosohoso-bench: loading weights 52.0/52.0 GiB \xC2\xB7 100% \xC2\xB7 41 s\n"
+           "hosohoso-bench: engine ready in 41 s\n",
            "READY leaves the last status line and adds the ready line");
     }
     return failures ? 1 : 0;

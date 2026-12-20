@@ -4,11 +4,11 @@
 // with a token is one int32 sum over the whole K on the tensor cores and the row's fp32 scale and the token's scale
 // meet once, in the epilogue.  The design follows NInfer's row-scaled W8A8 projection (Apache-2.0): per-row weight
 // scales, per-token activation scales, the scales applied to the accumulator at the end.
-#include "swaggifier/models/qwen4exp/kernels/dense_tc.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/prefill/i8_gemm.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/models/qwen4exp/kernels/dense_tc.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/prefill/i8_gemm.hpp"
+#include "hosohoso/log.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -19,7 +19,7 @@
 #include <map>
 #include <mutex>
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 constexpr int kMaxTok = 1024;   // columns a call takes in one scratch
@@ -70,10 +70,10 @@ Plane& scratch_of(const void* key) {
     uint8_t*& p = pl.p;
     cudaStreamCaptureMode mode = cudaStreamCaptureModeRelaxed;   // the first call may come inside a graph capture
     cudaThreadExchangeStreamCaptureMode(&mode);
-    const bool fail = (!p && cudaMalloc(&p, swaggifier::prefill::i8::plane_bytes(kMaxTok, kMaxIn)) != cudaSuccess);
+    const bool fail = (!p && cudaMalloc(&p, hosohoso::prefill::i8::plane_bytes(kMaxTok, kMaxIn)) != cudaSuccess);
     cudaThreadExchangeStreamCaptureMode(&mode);
     if (fail) {
-        swaggifier::log::error("swaggifier", "w8a8: scratch allocation failed (%s)", cudaGetErrorString(cudaGetLastError()));
+        hosohoso::log::error("hosohoso", "w8a8: scratch allocation failed (%s)", cudaGetErrorString(cudaGetLastError()));
         std::exit(1);
     }
     return pl;
@@ -82,7 +82,7 @@ Plane& scratch_of(const void* key) {
 }  // namespace
 
 void w8a8_quantize(const float* x, const void* key, int n_in, int ncols, void* stream) {
-    namespace i8 = swaggifier::prefill::i8;
+    namespace i8 = hosohoso::prefill::i8;
     const auto s = (cudaStream_t) stream;
     Plane& pl = scratch_of(key);
     pl.n_in = n_in;
@@ -91,14 +91,14 @@ void w8a8_quantize(const float* x, const void* key, int n_in, int ncols, void* s
                i8::plane_scales(pl.p, ncols, n_in), n_in, ncols);
 }
 
-std::size_t w8a8_plane_bytes(long long n_out, int n_in) { return swaggifier::prefill::i8::plane_bytes(n_out, n_in); }
+std::size_t w8a8_plane_bytes(long long n_out, int n_in) { return hosohoso::prefill::i8::plane_bytes(n_out, n_in); }
 
 void w8a8_head_rows(const void* plane, int n_in, int n_out, const int32_t* ids, int n_rows, const void* x_q8_1, int ncols,
                     float* y, void* stream) {
-    namespace i8 = swaggifier::prefill::i8;
+    namespace i8 = hosohoso::prefill::i8;
     Plane& pl = scratch_of(x_q8_1);
     if (pl.p == nullptr || pl.n_in != n_in || pl.ncols != ncols) {
-        swaggifier::log::error("swaggifier", "w8a8_head_rows: no int8 plane quantized for this activation buffer (n_in %d, ncols %d)",
+        hosohoso::log::error("hosohoso", "w8a8_head_rows: no int8 plane quantized for this activation buffer (n_in %d, ncols %d)",
                            n_in, ncols);
         std::exit(1);
     }
@@ -108,10 +108,10 @@ void w8a8_head_rows(const void* plane, int n_in, int n_out, const int32_t* ids, 
 }
 
 void w8a8_head(const void* plane, int n_in, int n_out, const void* x_q8_1, int ncols, float* y, void* stream) {
-    namespace i8 = swaggifier::prefill::i8;
+    namespace i8 = hosohoso::prefill::i8;
     Plane& pl = scratch_of(x_q8_1);
     if (pl.p == nullptr || pl.n_in != n_in || pl.ncols != ncols) {
-        swaggifier::log::error("swaggifier", "w8a8_head: no int8 plane quantized for this activation buffer (n_in %d, ncols %d)", n_in, ncols);
+        hosohoso::log::error("hosohoso", "w8a8_head: no int8 plane quantized for this activation buffer (n_in %d, ncols %d)", n_in, ncols);
         std::exit(1);
     }
     uint8_t* act = pl.p;
@@ -119,9 +119,9 @@ void w8a8_head(const void* plane, int n_in, int n_out, const void* x_q8_1, int n
     i8::gemm_segmented(&seg, 1, n_in, act, ncols, i8::Epilogue::Store, stream);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "w8a8_head: %s", cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "w8a8_head: %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

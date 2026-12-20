@@ -1,15 +1,15 @@
-// src/core/peer_experts.cpp - see include/swaggifier/core/peer_experts.hpp.
-#include "swaggifier/core/gpu_mem_info.hpp"
-#include "swaggifier/core/load_progress.hpp"
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/core/window_clock.hpp"
+// src/core/peer_experts.cpp - see include/hosohoso/core/peer_experts.hpp.
+#include "hosohoso/core/gpu_mem_info.hpp"
+#include "hosohoso/core/load_progress.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/core/window_clock.hpp"
 
-#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/kernels/elementwise.hpp"
-#include "swaggifier/kernels/iq_kernels.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/kernels/quantize_act.hpp"
+#include "hosohoso/kernels/cpu/exl3_cpu.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/kernels/elementwise.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/kernels/quantize_act.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -19,9 +19,9 @@
 #include <cstring>
 #include <cstdlib>
 #include <stdexcept>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 
 static bool g_peer_portable = false;
 void set_peer_portable(bool on) { g_peer_portable = on; }
@@ -30,7 +30,7 @@ bool peer_portable() { return g_peer_portable; }
 namespace {
 
 constexpr int64_t kMetaMax = 1024;      // the most entries a tier can be asked to take (set_capacity)
-int64_t g_cap = swaggifier::kernels::cpu::MAXT * 16;   // entries per layer: MAXT tokens x up to 16 routed experts, unless the model asks for more
+int64_t g_cap = hosohoso::kernels::cpu::MAXT * 16;   // entries per layer: MAXT tokens x up to 16 routed experts, unless the model asks for more
 
 struct Meta {                           // one block, uploaded with one copy per layer
     unsigned long long ptr[kMetaMax];
@@ -124,7 +124,7 @@ namespace {
 size_t g_min_scratch = 0;
 
 size_t scratch_bytes(int64_t n_ff) {
-    return std::max<size_t>(g_min_scratch, swaggifier::kernels::native_expert_scratch_bytes(g_cap, n_ff));
+    return std::max<size_t>(g_min_scratch, hosohoso::kernels::native_expert_scratch_bytes(g_cap, n_ff));
 }
 
 }  // namespace
@@ -145,7 +145,7 @@ bool PeerExperts::open(int device, const std::vector<std::pair<int32_t, int32_t>
     // the pairs the primary does not hold, in rank order, as many as fit
     On on(device);
     size_t free_b = 0, total_b = 0;
-    if (!ck(swaggifier::core::gpu_mem_info(&free_b, &total_b), "cudaMemGetInfo", err)) { close(); return false; }
+    if (!ck(hosohoso::core::gpu_mem_info(&free_b, &total_b), "cudaMemGetInfo", err)) { close(); return false; }
     const uint64_t reserve = (uint64_t) std::max(reserve_mib, 128) << 20;
     const uint64_t budget = free_b > reserve ? free_b - reserve : 0;
     std::vector<std::pair<int32_t, int32_t>> pick;
@@ -162,7 +162,7 @@ bool PeerExperts::open(int device, const std::vector<std::pair<int32_t, int32_t>
 }
 
 uint64_t PeerExperts::slot_bytes(int64_t layer) {
-    const auto& lay = swaggifier::kernels::cpu::expert_layout();
+    const auto& lay = hosohoso::kernels::cpu::expert_layout();
     const uint64_t b = lay.blob_bytes(layer);
     return lay.native ? (b + 255) / 256 * 256 : lay.max_blob;
 }
@@ -171,9 +171,9 @@ bool PeerExperts::prepare(int device, ExpertSource& src, int64_t n_layers, int64
                           std::string& err) {
     close();
     // the peer path feeds q8_1 activations and has no EXL3 kernels (the load refuses these packs earlier)
-    for (const auto& f : swaggifier::kernels::cpu::expert_layout().fmt)
-        if (swaggifier::kernels::cpu::exl3_supported(f.gu_type) || swaggifier::kernels::cpu::exl3_supported(f.d_type) ||
-            swaggifier::kernels::cpu::stq_pair_supported(f.gu_type) || swaggifier::kernels::cpu::stq_pair_supported(f.d_type)) {
+    for (const auto& f : hosohoso::kernels::cpu::expert_layout().fmt)
+        if (hosohoso::kernels::cpu::exl3_supported(f.gu_type) || hosohoso::kernels::cpu::exl3_supported(f.d_type) ||
+            hosohoso::kernels::cpu::stq_pair_supported(f.gu_type) || hosohoso::kernels::cpu::stq_pair_supported(f.d_type)) {
             err = "peer experts: EXL3/STQ experts are not supported (use single GPU or --gpu-mode split)";
             return false;
         }
@@ -239,7 +239,7 @@ bool PeerExperts::open_plain(int device, int64_t n_layers, int64_t n_expert, int
         ck(cudaMalloc((void**) &d_x_, row_bytes * g_cap), "input", err) &&
         ck(cudaMalloc((void**) &d_out_, row_bytes * g_cap), "rows", err) &&
         ck(cudaMalloc((void**) &d_q8_, (size_t) g_cap * (size_t) (n_embd / 32) * 36), "q8_1 rows", err) &&
-        ck(cudaMalloc(&d_scratch_, swaggifier::kernels::native_expert_scratch_bytes((int) g_cap, n_ff)), "scratch", err);
+        ck(cudaMalloc(&d_scratch_, hosohoso::kernels::native_expert_scratch_bytes((int) g_cap, n_ff)), "scratch", err);
     if (!ok) {
         close();
         return false;
@@ -251,7 +251,7 @@ bool PeerExperts::open_plain(int device, int64_t n_layers, int64_t n_expert, int
 uint64_t PeerExperts::room() const {
     On on(device_);
     size_t free_b = 0, total_b = 0;
-    return swaggifier::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess ? (uint64_t) free_b : 0;
+    return hosohoso::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess ? (uint64_t) free_b : 0;
 }
 
 bool PeerExperts::open_slots(const std::vector<int64_t>& slot_bytes, std::string& err) {
@@ -306,7 +306,7 @@ bool PeerExperts::prepare_for_copy_pump(std::string& err) {
 }
 
 bool PeerExperts::fill(const std::vector<std::pair<int32_t, int32_t>>& pick, LoadPlan& reads, std::string& err) {
-    const auto& lay = swaggifier::kernels::cpu::expert_layout();
+    const auto& lay = hosohoso::kernels::cpu::expert_layout();
     const int device = device_;
     const int64_t n_layers = n_layers_, n_expert = n_expert_;
     ExpertSource& src = *src_;
@@ -345,7 +345,7 @@ bool PeerExperts::fill(const std::vector<std::pair<int32_t, int32_t>>& pick, Loa
 }
 
 bool PeerExperts::verify_fill(std::string& err) {
-    const auto& lay = swaggifier::kernels::cpu::expert_layout();
+    const auto& lay = hosohoso::kernels::cpu::expert_layout();
     On on(device_);
     if (!cache_.verify_slot(res_[(size_t) (first_.first * n_expert_ + first_.second)], src_->blob(first_.first, first_.second), err,
                             (int64_t) lay.blob_bytes(first_.first))) {
@@ -357,13 +357,13 @@ bool PeerExperts::verify_fill(std::string& err) {
 
 bool PeerExperts::launch(int64_t layer, const float* x, const int32_t* ids, int64_t n_tok, int64_t k,
                          const int32_t* kind, std::string& err, float* out) {
-    const auto& lay = swaggifier::kernels::cpu::expert_layout();
+    const auto& lay = hosohoso::kernels::cpu::expert_layout();
     if (!lay.native) {
         err = "peer experts: only native packs are supported";
         return false;
     }
     const auto& f = lay.fmt[(size_t) layer];
-    auto L = swaggifier::kernels::native_expert_layout(f.gu_type, f.d_type, f.n_embd, f.n_ff, f.swiglu_limit, f.up_type);
+    auto L = hosohoso::kernels::native_expert_layout(f.gu_type, f.d_type, f.n_embd, f.n_ff, f.swiglu_limit, f.up_type);
     L.gate_softcap = f.gate_softcap;
     L.up_softcap = f.up_softcap;
     L.gelu = f.gelu;
@@ -416,7 +416,7 @@ bool PeerExperts::plan(int64_t layer, const int32_t* ids, int64_t n_tok, int64_t
 namespace {
 
 /// Whether two layouts run the same grouped kernels.
-bool same_kernels(const swaggifier::kernels::NativeExpertLayout& a, const swaggifier::kernels::NativeExpertLayout& b) {
+bool same_kernels(const hosohoso::kernels::NativeExpertLayout& a, const hosohoso::kernels::NativeExpertLayout& b) {
     return a.gu_type == b.gu_type && a.up_type == b.up_type && a.d_type == b.d_type && a.n_embd == b.n_embd &&
            a.n_ff == b.n_ff && (a.swiglu_limit > 0.0f) == (b.swiglu_limit > 0.0f) &&
            (a.gate_softcap > 0.0f) == (b.gate_softcap > 0.0f) && a.gelu == b.gelu;
@@ -443,18 +443,18 @@ bool PeerExperts::arm(const kernels::NativeExpertLayout& L, const float* x, int6
     // layout's kernels first run once over an empty plan (mapped words left 0)
     if (std::none_of(loaded_.begin(), loaded_.end(), [&](const kernels::NativeExpertLayout& o) { return same_kernels(o, L); })) {
         const int32_t* none = (const int32_t*) (go_map_ + 8);
-        swaggifier::kernels::quantize_q8_1_rows_copy(x_map_, 1, n_embd_, d_q8_, nullptr, nullptr, 0, s);
-        swaggifier::kernels::native_expert_grouped(L, dm->ptr, none, none, dm->dst, dm->tok, 1, 1, d_q8_, d_scratch_, d_out_, s, 1);
-        swaggifier::kernels::scatter_rows_f32(d_out_, rows_map_, dm->out_row, 1, n_embd_, s, none);
+        hosohoso::kernels::quantize_q8_1_rows_copy(x_map_, 1, n_embd_, d_q8_, nullptr, nullptr, 0, s);
+        hosohoso::kernels::native_expert_grouped(L, dm->ptr, none, none, dm->dst, dm->tok, 1, 1, d_q8_, d_scratch_, d_out_, s, 1);
+        hosohoso::kernels::scatter_rows_f32(d_out_, rows_map_, dm->out_row, 1, n_embd_, s, none);
         loaded_.push_back(L);
     }
     // x (pinned, portable, mapped) and the plan are read where they are by the quantize launch, so the share never
     // waits behind a slot copy on the card's copy engines; the grouped kernels and the scatter read the counts
-    swaggifier::kernels::wait_word(go_map_, ++go_seq_, s);
-    swaggifier::kernels::quantize_q8_1_rows_copy(x_map_, n_tok, n_embd_, d_q8_, meta_map_, d_meta_, (int) (sizeof(Meta) / 4), s);
-    swaggifier::kernels::native_expert_grouped(L, dm->ptr, dm->start, dm->count, dm->dst, dm->tok, cap, cap, d_q8_, d_scratch_,
+    hosohoso::kernels::wait_word(go_map_, ++go_seq_, s);
+    hosohoso::kernels::quantize_q8_1_rows_copy(x_map_, n_tok, n_embd_, d_q8_, meta_map_, d_meta_, (int) (sizeof(Meta) / 4), s);
+    hosohoso::kernels::native_expert_grouped(L, dm->ptr, dm->start, dm->count, dm->dst, dm->tok, cap, cap, d_q8_, d_scratch_,
                                            d_out_, s, std::min(cap, std::max<int64_t>(1, grid_groups)));
-    swaggifier::kernels::scatter_rows_f32(d_out_, rows_map_, dm->out_row, cap, n_embd_, s, dm->count + 1);
+    hosohoso::kernels::scatter_rows_f32(d_out_, rows_map_, dm->out_row, cap, n_embd_, s, dm->count + 1);
     armed_ = queued_ = true;
     armed_tok_ = n_tok;
     armed_k_ = k;
@@ -553,10 +553,10 @@ bool PeerExperts::run_fetched(std::string& err) {
     Meta* dm = (Meta*) d_fplan_;
     if (!ck(cudaStreamWaitEvent(s, fetch_ev_, 0), "fetched experts", err)) return false;
     // the plan alone (no rows to quantize: the share left its activations on the card), read where it is
-    swaggifier::kernels::quantize_q8_1_rows_copy(nullptr, 0, n_embd_, nullptr, fplan_map_, d_fplan_, (int) (sizeof(Meta) / 4), s);
-    swaggifier::kernels::native_expert_grouped(armed_L_, dm->ptr, dm->start, dm->count, dm->dst, dm->tok, fetched_groups_, fetched_rows_,
+    hosohoso::kernels::quantize_q8_1_rows_copy(nullptr, 0, n_embd_, nullptr, fplan_map_, d_fplan_, (int) (sizeof(Meta) / 4), s);
+    hosohoso::kernels::native_expert_grouped(armed_L_, dm->ptr, dm->start, dm->count, dm->dst, dm->tok, fetched_groups_, fetched_rows_,
                                            d_q8_, d_scratch_, d_out_, s, fetched_groups_);
-    swaggifier::kernels::scatter_rows_f32(d_out_, rows_map_, dm->out_row, fetched_rows_, n_embd_, s, dm->count + 1);
+    hosohoso::kernels::scatter_rows_f32(d_out_, rows_map_, dm->out_row, fetched_rows_, n_embd_, s, dm->count + 1);
     launched_rows_ += fetched_rows_;
     queued_ = true;
     fetched_groups_ = fetched_rows_ = 0;
@@ -579,15 +579,15 @@ bool PeerExperts::launch_layout(int64_t layer, const kernels::NativeExpertLayout
     if (!ck(cudaMemcpyAsync(d_x_, direct ? x : h_x_, (size_t) (n_tok * n_embd_) * sizeof(float), cudaMemcpyHostToDevice, s), "input", err) ||
         !ck(cudaMemcpyAsync(d_meta_, h_meta_, sizeof(Meta), cudaMemcpyHostToDevice, s), "plan", err))
         return false;
-    swaggifier::kernels::quantize_q8_1_rows(d_x_, n_tok, n_embd_, d_q8_, s);
+    hosohoso::kernels::quantize_q8_1_rows(d_x_, n_tok, n_embd_, d_q8_, s);
     Meta* dm = (Meta*) d_meta_;
-    swaggifier::kernels::native_grouped_set_mma_hint(rows >= 2 * groups);   // several entries per expert
-    swaggifier::kernels::native_expert_grouped(L, dm->ptr, dm->start, dm->count, dm->dst, dm->tok, groups, rows, d_q8_,
+    hosohoso::kernels::native_grouped_set_mma_hint(rows >= 2 * groups);   // several entries per expert
+    hosohoso::kernels::native_expert_grouped(L, dm->ptr, dm->start, dm->count, dm->dst, dm->tok, groups, rows, d_q8_,
                                            d_scratch_, d_out_, s);
-    swaggifier::kernels::native_grouped_set_mma_hint(false);
+    hosohoso::kernels::native_grouped_set_mma_hint(false);
     if (direct) {   // the rows straight into the host `out` (zero-copy, coalesced float4 writes)
         try {
-            swaggifier::kernels::scatter_rows_f32(d_out_, out, dm->out_row, rows, n_embd_, s);
+            hosohoso::kernels::scatter_rows_f32(d_out_, out, dm->out_row, rows, n_embd_, s);
         } catch (const std::exception& e) { err = std::string("peer experts: scatter: ") + e.what(); return false; }
         launched_direct_ = true;
         return true;
@@ -631,7 +631,7 @@ bool PeerExperts::adapt(const float* usage, const int32_t* res0, int max_swaps, 
         inflight.assign((size_t) (n_layers_ * n_expert_), 0);
         for (const auto& p : pending_) inflight[(size_t) p.first] = 1;
     }
-    const auto& lay = swaggifier::kernels::cpu::expert_layout();
+    const auto& lay = hosohoso::kernels::cpu::expert_layout();
     struct Swap { float gain; int32_t layer, in, out; };
     std::vector<Swap> swaps;
     std::vector<std::pair<float, int32_t>> cand, vict;
@@ -742,7 +742,7 @@ bool PeerExperts::reassign(int64_t layer, int32_t in, int64_t lout, int32_t out,
         if (x.slot == slot) { ++refill_skips_.source_in_flight; return true; }  // issue_pending retires its victim
         if (x.layer == lout && x.in == out) { ++refill_skips_.destination_in_flight; return true; }
     }
-    const auto& lay = swaggifier::kernels::cpu::expert_layout();
+    const auto& lay = hosohoso::kernels::cpu::expert_layout();
     On on(device_);
     if (!ck(cudaMemcpyAsync(cache_.device_slot(slot), blob, (size_t) lay.blob_bytes(lout), cudaMemcpyHostToDevice,
                             refill_), "reassign", err))
@@ -756,7 +756,7 @@ bool PeerExperts::reassign(int64_t layer, int32_t in, int64_t lout, int32_t out,
 bool PeerExperts::copy_to(int64_t layer, int64_t expert, uint8_t* dst, cudaStream_t stream, std::string& err) {
     const uint8_t* p = slot_ptr(layer, expert);
     if (p == nullptr) { err = "peer experts: an expert to copy out is not resident"; return false; }
-    return ck(cudaMemcpyPeerAsync(dst, 0, p, device_, (size_t) swaggifier::kernels::cpu::expert_layout().blob_bytes(layer),
+    return ck(cudaMemcpyPeerAsync(dst, 0, p, device_, (size_t) hosohoso::kernels::cpu::expert_layout().blob_bytes(layer),
                                   stream), "copy to the primary", err);
 }
 
@@ -775,7 +775,7 @@ bool PeerExperts::lend(int32_t first, std::vector<std::pair<int32_t, int32_t>>& 
 
 bool PeerExperts::give_back(const std::vector<std::pair<int32_t, int32_t>>& lent, std::string& err) {
     if (lent.empty()) return true;
-    const auto& lay = swaggifier::kernels::cpu::expert_layout();
+    const auto& lay = hosohoso::kernels::cpu::expert_layout();
     On on(device_);
     for (const auto& [i, slot] : lent) {
         const int64_t l = i / n_expert_, e = i % n_expert_;
@@ -816,7 +816,7 @@ bool PeerExperts::place(const std::vector<std::pair<int32_t, int32_t>>& want, in
         if (holder[(size_t) slot] >= 0) res_[(size_t) holder[(size_t) slot]] = kNotResident;
         if (res_[(size_t) i] >= 0) res_[(size_t) i] = kNotResident;
     }
-    const auto& lay = swaggifier::kernels::cpu::expert_layout();
+    const auto& lay = hosohoso::kernels::cpu::expert_layout();
     On on(device_);
     std::vector<std::pair<int32_t, int32_t>> done;
     for (const auto& [slot, i] : change) {
@@ -858,7 +858,7 @@ bool PeerExperts::wake(std::string& err, std::function<bool(const void*, uint64_
     // every source and destination looked up here: the thread only copies
     struct Copy { const uint8_t* src; uint8_t* dst; uint64_t bytes; };
     std::vector<Copy> copies;
-    const auto& lay = swaggifier::kernels::cpu::expert_layout();
+    const auto& lay = hosohoso::kernels::cpu::expert_layout();
     for (const auto& [i, slot] : asleep_) {
         const int64_t l = i / n_expert_, e = i % n_expert_;
         const uint8_t* b = src_->blob(l, e);
@@ -902,7 +902,7 @@ bool PeerExperts::issue_pending(bool wait) {
     if (wait) cudaEventSynchronize(evict_ev_);
     else if (cudaEventQuery(evict_ev_) != cudaSuccess) return false;
     // the victims are in RAM now: they are computed from there while their slots take the incoming experts
-    const auto& lay = swaggifier::kernels::cpu::expert_layout();
+    const auto& lay = hosohoso::kernels::cpu::expert_layout();
     for (const Evict& x : evicting_) {
         const bool placed = x.off == kHasPlace;
         // the slot may have been reassigned or its victim promoted since the round was planned
@@ -918,7 +918,7 @@ bool PeerExperts::issue_pending(bool wait) {
         if (b == nullptr ||
             cudaMemcpyAsync(cache_.device_slot(x.slot), b, (size_t) lay.blob_bytes(x.layer), cudaMemcpyHostToDevice,
                             refill_) != cudaSuccess) {
-            swaggifier::log::warn("swaggifier", "peer experts: an exclusive swap failed (layer %d, expert %d)", (int) x.layer,
+            hosohoso::log::warn("hosohoso", "peer experts: an exclusive swap failed (layer %d, expert %d)", (int) x.layer,
                          (int) x.in);
             continue;
         }
@@ -945,4 +945,4 @@ void PeerExperts::apply_pending(bool wait) {
     pending_.clear();
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

@@ -1,17 +1,17 @@
 #include "experts.hpp"
-#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
-#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
-#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
-#include "swaggifier/models/qwen4exp/prefill/gemm.hpp"
-#include "swaggifier/prefill/moe_mmq.hpp"
-#include "swaggifier/prefill/moe_fp4.hpp"
-#include "swaggifier/prefill/moe_mxfp8.hpp"
-#include "swaggifier/models/qwen4exp/prefill/kernels.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/models/qwen4exp/prefill/prefill.hpp"
+#include "hosohoso/models/qwen4exp/decode/mtp.hpp"
+#include "hosohoso/models/qwen4exp/decode/native_head.hpp"
+#include "hosohoso/models/qwen4exp/prefill/gemm.hpp"
+#include "hosohoso/prefill/moe_mmq.hpp"
+#include "hosohoso/prefill/moe_fp4.hpp"
+#include "hosohoso/prefill/moe_mxfp8.hpp"
+#include "hosohoso/models/qwen4exp/prefill/kernels.hpp"
+#include "hosohoso/log.hpp"
 #include <algorithm>
 #include <cstring>
 
-namespace swaggifier::prefill {
+namespace hosohoso::prefill {
 using namespace detail;
 
 void Prefill::Run::Chunk::Experts::Group::prepare_products() {
@@ -153,4 +153,4 @@ bool Prefill::Run::Chunk::Experts::Group::compute_mmq(size_t j, const uint8_t* b
 
 }
 
-}  // namespace swaggifier::prefill
+}  // namespace hosohoso::prefill

@@ -84,7 +84,7 @@ class BudgetWrap(unittest.TestCase):
     def chat(self, stream=False, **kw):
         c = http.client.HTTPConnection("127.0.0.1", self.httpd.server_address[1], timeout=20)
         try:
-            body = {"model": "swaggifier", "messages": [{"role": "user", "content": "two plus two?"}], "stream": stream, **kw}
+            body = {"model": "hosohoso", "messages": [{"role": "user", "content": "two plus two?"}], "stream": stream, **kw}
             c.request("POST", "/v1/chat/completions", json.dumps(body), {"Content-Type": "application/json"})
             r = c.getresponse()
             text = r.read().decode()

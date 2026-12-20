@@ -1,7 +1,7 @@
 // src/models/nemotron_h_moe/session.hpp - NemotronH ModelSession definition
 #pragma once
 
-#include "swaggifier/model/adapter.hpp"
+#include "hosohoso/model/adapter.hpp"
 #include "models/nemotron_h_moe/model.hpp"
 
 #include <cuda_runtime.h>
@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::nemotron_h_moe {
+namespace hosohoso::models::nemotron_h_moe {
 
 class NemotronSession final : public model::ModelSession {
 public:
@@ -57,4 +57,4 @@ private:
     std::string last_error_;
 };
 
-}  // namespace swaggifier::models::nemotron_h_moe
+}  // namespace hosohoso::models::nemotron_h_moe

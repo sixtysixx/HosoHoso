@@ -1,18 +1,18 @@
 #include "common.hpp"
-#include "swaggifier/core/load_progress.hpp"
-#include "swaggifier/core/gpu_mem_info.hpp"
-#include "swaggifier/models/qwen4exp/decode/verify.hpp"
-#include "swaggifier/kernels/elementwise.hpp"
-#include "swaggifier/models/qwen4exp/kernels/native_qsa_indexer.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
-#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "hosohoso/core/load_progress.hpp"
+#include "hosohoso/core/gpu_mem_info.hpp"
+#include "hosohoso/models/qwen4exp/decode/verify.hpp"
+#include "hosohoso/kernels/elementwise.hpp"
+#include "hosohoso/models/qwen4exp/kernels/native_qsa_indexer.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/models/qwen4exp/kernels/ngram.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa.hpp"
+#include "hosohoso/models/qwen4exp/kernels/verify_kernels.hpp"
 #include <cmath>
 #include <exception>
 #include <string>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 using namespace verify_detail;
 
 bool Verifier::capture_batch(int R, std::string& err) {
@@ -21,11 +21,11 @@ bool Verifier::capture_batch(int R, std::string& err) {
     if (ex != nullptr) return true;
     size_t free_before = 0, total_b = 0;
     cudaDeviceSynchronize();
-    swaggifier::core::gpu_mem_info(&free_before, &total_b);
-    const bool pdl_try = swaggifier::kernels::pdl_requested() && !pdl_off_;
+    hosohoso::core::gpu_mem_info(&free_before, &total_b);
+    const bool pdl_try = hosohoso::kernels::pdl_requested() && !pdl_off_;
     // a window that does not capture or instantiate with programmatic dependent launch is captured again without it
     auto retry_plain = [&](const std::string& why) {
-        swaggifier::log::warn("swaggifier verify", "the %d-row batch window failed with programmatic dependent launch (%s): "
+        hosohoso::log::warn("hosohoso verify", "the %d-row batch window failed with programmatic dependent launch (%s): "
                              "capturing it without", R, why.c_str());
         (void) cudaGetLastError();
         pdl_off_ = true;
@@ -57,8 +57,8 @@ bool Verifier::capture_batch(int R, std::string& err) {
         return false;
     }
     size_t free_after = 0;
-    swaggifier::core::gpu_mem_info(&free_after, &total_b);
-    swaggifier::log::info("swaggifier verify", "captured the batch window for %d rows (%.1f MiB)", R,
+    hosohoso::core::gpu_mem_info(&free_after, &total_b);
+    hosohoso::log::info("hosohoso verify", "captured the batch window for %d rows (%.1f MiB)", R,
                       free_before > free_after ? (double) (free_before - free_after) / 1048576.0 : 0.0);
     return true;
 }
@@ -82,7 +82,7 @@ bool Verifier::capture_commit_batch(int R, std::string& err) {
 bool Verifier::capture_commit_side_batch(int R, std::string& err) {
     cudaGraphExec_t& cex = commit_bm_[R];
     if (cex != nullptr) return true;
-    using namespace swaggifier::kernels;
+    using namespace hosohoso::kernels;
     const ModelGeometry& g = *g_;
     const QsaShapes s = shapes_of(g);
     const int64_t ID = g.idx_key_dim, MT = max_t_;
@@ -143,7 +143,7 @@ bool Verifier::capture_commit_side_batch(int R, std::string& err) {
 bool Verifier::capture_commit_gdn_batch(int R, std::string& err) {
     cudaGraphExec_t& gex = commit_gm_[R];
     if (gex != nullptr) return true;
-    using namespace swaggifier::kernels;
+    using namespace hosohoso::kernels;
     const ModelGeometry& g = *g_;
     const int64_t C = g.ssm_conv_channels, HV = g.ssm_v_heads, MT = max_t_;
     const uint64_t gdn_floats = (uint64_t) g.ssm_state_size * g.ssm_v_heads * g.ssm_state_size +
@@ -194,8 +194,8 @@ bool Verifier::evict_batch_graph(int keep) {
     auto c = commit_bm_.find(victim);
     if (c != commit_bm_.end()) { if (c->second != nullptr) cudaGraphExecDestroy(c->second); commit_bm_.erase(c); }
     bm_used_.erase(victim);
-    swaggifier::log::info("swaggifier verify", "the device is full: the %d-row batch window's graphs are given up for the %d-row one's", victim, keep);
+    hosohoso::log::info("hosohoso verify", "the device is full: the %d-row batch window's graphs are given up for the %d-row one's", victim, keep);
     return true;
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

@@ -1,6 +1,6 @@
 // src/program/grammar/grammar.cpp - see grammar.hpp. The GBNF parser, the pushdown stacks (interned, with memoized
 // closure and character steps) and the vocabulary trie walk.
-#include "swaggifier/program/grammar/grammar.hpp"
+#include "hosohoso/program/grammar/grammar.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -11,7 +11,7 @@
 #include <stdexcept>
 #include <unordered_set>
 
-namespace swaggifier::program::grammar {
+namespace hosohoso::program::grammar {
 
 namespace {
 
@@ -1782,4 +1782,4 @@ std::vector<std::vector<Element>> GrammarState::stack_elements() const {
     return out;
 }
 
-}  // namespace swaggifier::program::grammar
+}  // namespace hosohoso::program::grammar

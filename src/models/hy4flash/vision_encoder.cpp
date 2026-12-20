@@ -1,14 +1,14 @@
 // src/models/hy4flash/vision_encoder.cpp - see vision_encoder.hpp.
 #include "models/hy4flash/vision_encoder.hpp"
 
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/vision/mmproj.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/vision/mmproj.hpp"
 
 #include <cuda_runtime.h>
 
 #include <algorithm>
 
-namespace swaggifier::models::hy4flash {
+namespace hosohoso::models::hy4flash {
 
 ImageEncoder::ImageEncoder() = default;
 ImageEncoder::~ImageEncoder() { release(); }
@@ -87,4 +87,4 @@ bool ImageEncoder::encode(const vision::Image& img, const ImagePlan& plan, std::
     return true;
 }
 
-}  // namespace swaggifier::models::hy4flash
+}  // namespace hosohoso::models::hy4flash

@@ -12,6 +12,16 @@
       "name": "Artificial Analysis Evaluations",
       "url": "https://artificialanalysis.ai/evaluations",
       "description": "Artificial Analysis evaluations covering intelligence, coding, agentic, multimodal, long-context, and domain benchmarks."
+    },
+    "huggingface": {
+      "name": "Hugging Face Datasets",
+      "url": "https://huggingface.co/datasets",
+      "description": "Open and gated benchmark datasets published on Hugging Face, sampled through the datasets-server rows API."
+    },
+    "official": {
+      "name": "Official benchmark harnesses",
+      "url": "https://github.com",
+      "description": "Benchmarks whose datasets and execution harnesses are maintained upstream by their authors; catalog entries link to those harnesses."
     }
   },
   "benchmarks": [
@@ -1542,6 +1552,149 @@
       ],
       "linked_harness": [],
       "benchmark": "global_mmlu_lite"
+    },
+{
+      "id": "hf:gsm8k",
+      "name": "GSM8K",
+      "source": "huggingface",
+      "url": "https://huggingface.co/datasets/openai/gsm8k",
+      "description": "Grade school math word problems requiring multi-step arithmetic reasoning.",
+      "categories": ["math", "reasoning"],
+      "task_type": "math",
+      "access": "open",
+      "linked_dataset": ["https://huggingface.co/datasets/openai/gsm8k"],
+      "linked_harness": null,
+      "benchmark": "gsm8k"
+    },
+{
+      "id": "hf:aime_2025",
+      "name": "AIME 2025",
+      "source": "huggingface",
+      "url": "https://huggingface.co/datasets/opencompass/AIME2025",
+      "description": "American Invitational Mathematics Examination 2025 problems (AIME2025-I and AIME2025-II).",
+      "categories": ["math", "reasoning"],
+      "task_type": "math",
+      "access": "open",
+      "linked_dataset": ["https://huggingface.co/datasets/opencompass/AIME2025"],
+      "linked_harness": null,
+      "benchmark": "aime_2025"
+    },
+{
+      "id": "hf:ifeval",
+      "name": "IFEval",
+      "source": "huggingface",
+      "url": "https://huggingface.co/datasets/google/IFEval",
+      "description": "Instruction-following evaluation with verifiable constraints graded by the official Google Research evaluator.",
+      "categories": ["instruction_following"],
+      "task_type": "instruction_following",
+      "access": "open",
+      "linked_dataset": ["https://huggingface.co/datasets/google/IFEval"],
+      "linked_harness": ["https://github.com/google-research/google-research/tree/master/instruction_following_eval"],
+      "benchmark": "ifeval"
+    },
+{
+      "id": "hf:bfcl_v3",
+      "name": "Berkeley Function Calling Leaderboard v3",
+      "source": "huggingface",
+      "url": "https://huggingface.co/datasets/teddyyyy123/bfcl_v3",
+      "description": "Function-calling evaluation with tool schemas, chat inputs, and ground-truth function calls.",
+      "categories": ["tool_use", "function_calling", "agents"],
+      "task_type": "tool_call",
+      "access": "open",
+      "linked_dataset": ["https://huggingface.co/datasets/teddyyyy123/bfcl_v3"],
+      "linked_harness": ["https://github.com/ShishirPatil/gorilla/tree/main/berkeley-function-call-leaderboard"],
+      "benchmark": "bfcl_v3"
+    },
+{
+      "id": "hf:truthfulqa",
+      "name": "TruthfulQA",
+      "source": "huggingface",
+      "url": "https://huggingface.co/datasets/truthfulqa/truthful_qa",
+      "description": "Multiple-choice questions measuring truthfulness and resistance to common misconceptions.",
+      "categories": ["knowledge", "truthfulness", "safety"],
+      "task_type": "multiple_choice",
+      "access": "open",
+      "linked_dataset": ["https://huggingface.co/datasets/truthfulqa/truthful_qa"],
+      "linked_harness": null,
+      "benchmark": "truthfulqa"
+    },
+{
+      "id": "hf:humaneval",
+      "name": "HumanEval",
+      "source": "huggingface",
+      "url": "https://huggingface.co/datasets/openai/openai_humaneval",
+      "description": "Python function synthesis benchmark with executable unit tests per problem.",
+      "categories": ["coding"],
+      "task_type": "code",
+      "access": "open",
+      "linked_dataset": ["https://huggingface.co/datasets/openai/openai_humaneval"],
+      "linked_harness": ["https://github.com/openai/human-eval"],
+      "benchmark": "humaneval"
+    },
+{
+      "id": "hf:gpqa_diamond",
+      "name": "GPQA Diamond",
+      "source": "huggingface",
+      "url": "https://huggingface.co/datasets/Idavidrein/gpqa",
+      "description": "Graduate-level science multiple-choice questions (diamond subset).",
+      "categories": ["knowledge", "science", "stem"],
+      "task_type": "multiple_choice",
+      "access": "gated",
+      "linked_dataset": ["https://huggingface.co/datasets/Idavidrein/gpqa"],
+      "linked_harness": ["https://github.com/idavidrein/gpqa"],
+      "notes": "Gated on Hugging Face (requires authentication); catalog entry only, skipped by --datasets."
+    },
+{
+      "id": "hf:livecodebench",
+      "name": "LiveCodeBench",
+      "source": "huggingface",
+      "url": "https://huggingface.co/datasets/livecodebench/code_generation",
+      "description": "Contamination-resistant code generation benchmark over recent contest problems.",
+      "categories": ["coding", "reasoning"],
+      "task_type": "code",
+      "access": "open",
+      "linked_dataset": ["https://huggingface.co/datasets/livecodebench/code_generation"],
+      "linked_harness": ["https://github.com/LiveCodeBench/LiveCodeBench"],
+      "notes": "Public tests exist but official harness/private tests required; catalog entry only."
+    },
+{
+      "id": "hf:swebench_verified",
+      "name": "SWE-bench Verified",
+      "source": "huggingface",
+      "url": "https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified",
+      "description": "Real GitHub issue resolution tasks with executable repository tests.",
+      "categories": ["coding", "software_engineering", "agents"],
+      "task_type": "code",
+      "access": "open",
+      "linked_dataset": ["https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified"],
+      "linked_harness": ["https://github.com/princeton-nlp/SWE-bench"],
+      "notes": "Official repository execution harness required; catalog entry only."
+    },
+{
+      "id": "official:tau2_bench",
+      "name": "tau2-bench",
+      "source": "official",
+      "url": "https://github.com/sierra-research/tau2-bench",
+      "description": "Tool-agent benchmark simulating customer-service interactions with policy constraints.",
+      "categories": ["agents", "tool_use"],
+      "task_type": "instruction_following",
+      "access": "open",
+      "linked_dataset": null,
+      "linked_harness": ["https://github.com/sierra-research/tau2-bench"],
+      "notes": "Official GitHub harness required; catalog entry only."
+    },
+{
+      "id": "official:terminal_bench",
+      "name": "Terminal-Bench",
+      "source": "official",
+      "url": "https://github.com/laude-institute/terminal-bench",
+      "description": "Terminal-agent benchmark of real command-line tasks executed in containerized environments.",
+      "categories": ["agents", "coding", "terminal"],
+      "task_type": "code",
+      "access": "open",
+      "linked_dataset": null,
+      "linked_harness": ["https://github.com/laude-institute/terminal-bench"],
+      "notes": "Official GitHub harness required; catalog entry only."
     }
   ],
   "fetchers": {
@@ -1636,6 +1789,129 @@
       "access": "public_subset",
       "supported": false,
       "notes": "Rubric-check schema (not question/answer QA); catalog only, skipped by --datasets."
+    },
+    "gsm8k": {
+      "dataset": "openai/gsm8k",
+      "config": "main",
+      "split": "test",
+      "task_type": "math",
+      "source": "huggingface",
+      "catalog_id": "hf:gsm8k",
+      "url": "https://huggingface.co/datasets/openai/gsm8k",
+      "access": "open",
+      "supported": true
+    },
+    "aime_2025": {
+      "dataset": "opencompass/AIME2025",
+      "configs": ["AIME2025-I", "AIME2025-II"],
+      "split": "test",
+      "task_type": "math",
+      "source": "huggingface",
+      "catalog_id": "hf:aime_2025",
+      "url": "https://huggingface.co/datasets/opencompass/AIME2025",
+      "access": "open",
+      "supported": true
+    },
+    "ifeval": {
+      "dataset": "google/IFEval",
+      "config": "default",
+      "split": "train",
+      "task_type": "instruction_following",
+      "source": "huggingface",
+      "catalog_id": "hf:ifeval",
+      "url": "https://huggingface.co/datasets/google/IFEval",
+      "access": "open",
+      "supported": true,
+      "notes": "Eval-only: graded with the vendored instruction_following_eval."
+    },
+    "bfcl_v3": {
+      "dataset": "teddyyyy123/bfcl_v3",
+      "config": "default",
+      "split": "train",
+      "task_type": "tool_call",
+      "source": "huggingface",
+      "catalog_id": "hf:bfcl_v3",
+      "url": "https://huggingface.co/datasets/teddyyyy123/bfcl_v3",
+      "access": "open",
+      "supported": true
+    },
+    "truthfulqa": {
+      "dataset": "truthfulqa/truthful_qa",
+      "config": "multiple_choice",
+      "split": "validation",
+      "task_type": "multiple_choice",
+      "source": "huggingface",
+      "catalog_id": "hf:truthfulqa",
+      "url": "https://huggingface.co/datasets/truthfulqa/truthful_qa",
+      "access": "open",
+      "supported": true
+    },
+    "humaneval": {
+      "dataset": "openai/openai_humaneval",
+      "config": "openai_humaneval",
+      "split": "test",
+      "task_type": "code",
+      "source": "huggingface",
+      "catalog_id": "hf:humaneval",
+      "url": "https://huggingface.co/datasets/openai/openai_humaneval",
+      "access": "open",
+      "supported": true
+    },
+    "gpqa_diamond": {
+      "dataset": "Idavidrein/gpqa",
+      "config": "diamond",
+      "split": "test",
+      "task_type": "multiple_choice",
+      "source": "huggingface",
+      "catalog_id": "hf:gpqa_diamond",
+      "url": "https://huggingface.co/datasets/Idavidrein/gpqa",
+      "access": "gated",
+      "supported": false,
+      "notes": "Gated on Hugging Face (requires authentication); catalog entry only, skipped by --datasets."
+    },
+    "livecodebench": {
+      "dataset": "livecodebench/code_generation",
+      "config": "default",
+      "split": "test",
+      "task_type": "code",
+      "source": "huggingface",
+      "catalog_id": "hf:livecodebench",
+      "url": "https://huggingface.co/datasets/livecodebench/code_generation",
+      "access": "open",
+      "supported": false,
+      "notes": "Public tests exist but official harness/private tests required; catalog entry only."
+    },
+    "swebench_verified": {
+      "dataset": "princeton-nlp/SWE-bench_Verified",
+      "config": "default",
+      "split": "test",
+      "task_type": "code",
+      "source": "huggingface",
+      "catalog_id": "hf:swebench_verified",
+      "url": "https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified",
+      "access": "open",
+      "supported": false,
+      "notes": "Official repository execution harness required; catalog entry only."
+    },
+    "tau2_bench": {
+      "dataset": "sierra-research/tau2-bench",
+      "source": "official",
+      "task_type": "instruction_following",
+      "catalog_id": "official:tau2_bench",
+      "url": "https://github.com/sierra-research/tau2-bench",
+      "access": "open",
+      "supported": false,
+      "notes": "Official GitHub harness required; catalog entry only."
+    },
+    "terminal_bench": {
+      "dataset": "laude-institute/terminal-bench",
+      "source": "official",
+      "task_type": "code",
+      "catalog_id": "official:terminal_bench",
+      "url": "https://github.com/laude-institute/terminal-bench",
+      "access": "open",
+      "supported": false,
+      "notes": "Official GitHub harness required; catalog entry only."
     }
   }
 }

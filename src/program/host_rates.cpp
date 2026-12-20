@@ -1,5 +1,5 @@
-// src/program/host_rates.cpp - see include/swaggifier/program/host_rates.hpp.
-#include "swaggifier/program/host_rates.hpp"
+// src/program/host_rates.cpp - see include/hosohoso/program/host_rates.hpp.
+#include "hosohoso/program/host_rates.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -12,10 +12,10 @@
 #include <sstream>
 #include <thread>
 
-#include "swaggifier/platform/cpu.hpp"
-#include "swaggifier/platform/memory.hpp"
+#include "hosohoso/platform/cpu.hpp"
+#include "hosohoso/platform/memory.hpp"
 
-namespace swaggifier::program {
+namespace hosohoso::program {
 
 namespace {
 constexpr size_t kBytes = 2ull << 30;
@@ -89,4 +89,4 @@ std::vector<std::pair<std::string, double>> parse_link_rates(const std::string& 
     return out;
 }
 
-}  // namespace swaggifier::program
+}  // namespace hosohoso::program

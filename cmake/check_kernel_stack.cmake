@@ -34,7 +34,7 @@ endif()
 
 if(DEFINED OUTPUT)
   math(EXPR limit "((${maximum} + 15) / 16) * 16")
-  file(WRITE "${OUTPUT}" "#pragma once\nnamespace swaggifier::models::qwen4exp {\n"
+  file(WRITE "${OUTPUT}" "#pragma once\nnamespace hosohoso::models::qwen4exp {\n"
     "inline constexpr unsigned kKernelStackLimitBytes = ${limit};\n}\n")
 else()
   file(READ "${HEADER}" header)

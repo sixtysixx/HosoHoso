@@ -1,4 +1,4 @@
-// src/models/qwen4exp/kernels/qsa.cu - the QSA cache, indexer and attention (see include/swaggifier/models/qwen4exp/kernels/qsa.hpp).
+// src/models/qwen4exp/kernels/qsa.cu - the QSA cache, indexer and attention (see include/hosohoso/models/qwen4exp/kernels/qsa.hpp).
 //
 // The header documents the layouts and the scope; this file documents the four decisions that are about the
 // KERNEL rather than about the interface.
@@ -40,13 +40,13 @@
 //    Every comparison still passed at any sane tolerance, the spare key landing 0.4 f32 ulp away; only a
 //    BIT-EXACT assertion plus a full-precision probe of the intermediate found it.  That is the strongest
 //    argument in this file for keeping both.
-#include "swaggifier/core/device_copy.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
+#include "hosohoso/core/device_copy.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa.hpp"
 
-#include "swaggifier/kernels/f16_bits.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_stream.hpp"
-#include "swaggifier/models/qwen4exp/kernels/rope.hpp"
-#include "swaggifier/models/qwen4exp/kernels/mrope.hpp"
+#include "hosohoso/kernels/f16_bits.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_stream.hpp"
+#include "hosohoso/models/qwen4exp/kernels/rope.hpp"
+#include "hosohoso/models/qwen4exp/kernels/mrope.hpp"
 
 #include <cuda_runtime.h>
 
@@ -55,22 +55,22 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 constexpr int THREADS = 128;
 
 void fail(const char* what) {
-    swaggifier::log::error("swaggifier", "qsa: %s", what);
+    hosohoso::log::error("hosohoso", "qsa: %s", what);
     std::exit(1);
 }
 
 void check_launch(const char* what) {
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "qsa: %s launch: %s", what, cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "qsa: %s launch: %s", what, cudaGetErrorString(e));
         std::exit(1);
     }
 }
@@ -81,7 +81,7 @@ void check_launch(const char* what) {
 void check_sync(const char* what) {
     const cudaError_t e = cudaDeviceSynchronize();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "qsa: %s (synchronise): %s", what, cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "qsa: %s (synchronise): %s", what, cudaGetErrorString(e));
         std::exit(1);
     }
 }
@@ -91,26 +91,26 @@ void check_sync(const char* what) {
 void validate(const QsaShapes& s, const char* who) {
     if (s.n_head <= 0 || s.n_head_kv <= 0 || s.head_dim <= 0 || s.idx_dim <= 0 || s.idx_n_head <= 0 ||
         s.idx_block < 2 || s.page_size < 1) {
-        swaggifier::log::error("swaggifier", "qsa: %s: geometry is not set up", who);
+        hosohoso::log::error("hosohoso", "qsa: %s: geometry is not set up", who);
         std::exit(1);
     }
     if (s.n_head % s.n_head_kv != 0) {
-        swaggifier::log::error("swaggifier", "qsa: %s: n_head %lld is not a multiple of n_head_kv %lld", who,
+        hosohoso::log::error("hosohoso", "qsa: %s: n_head %lld is not a multiple of n_head_kv %lld", who,
                      (long long) s.n_head, (long long) s.n_head_kv);
         std::exit(1);
     }
     if (s.head_dim % 4 != 0) {
-        swaggifier::log::error("swaggifier", "qsa: %s: head_dim %lld must be a multiple of 4 (the gather copies uint2)", who,
+        hosohoso::log::error("hosohoso", "qsa: %s: head_dim %lld must be a multiple of 4 (the gather copies uint2)", who,
                      (long long) s.head_dim);
         std::exit(1);
     }
     if (s.n_rot <= 0 || s.n_rot % 2 != 0 || s.n_rot > s.head_dim || s.n_rot > s.idx_dim) {
-        swaggifier::log::error("swaggifier", "qsa: %s: n_rot %lld must be even and <= head_dim %lld and idx_dim %lld", who,
+        hosohoso::log::error("hosohoso", "qsa: %s: n_rot %lld must be even and <= head_dim %lld and idx_dim %lld", who,
                      (long long) s.n_rot, (long long) s.head_dim, (long long) s.idx_dim);
         std::exit(1);
     }
     if (s.idx_n_head > 32) {
-        swaggifier::log::error("swaggifier", "qsa: %s: idx_n_head %lld > 32 (one warp per indexer head)", who,
+        hosohoso::log::error("hosohoso", "qsa: %s: idx_n_head %lld > 32 (one warp per indexer head)", who,
                      (long long) s.idx_n_head);
         std::exit(1);
     }
@@ -541,7 +541,7 @@ int32_t* step_scratch() {
     static int32_t* d_step = nullptr;
     if (d_step == nullptr) {
         if (cudaMalloc(&d_step, qsa_step_bytes()) != cudaSuccess) {
-            swaggifier::log::error("swaggifier", "qsa: step upload: cudaMalloc failed");
+            hosohoso::log::error("hosohoso", "qsa: step upload: cudaMalloc failed");
             std::exit(1);
         }
     }
@@ -550,8 +550,8 @@ int32_t* step_scratch() {
 
 void step_upload_raw(const int32_t* h_step) {
     int32_t* d = step_scratch();
-    if (swaggifier::core::device_copy(d, h_step, qsa_step_bytes(), cudaMemcpyHostToDevice) != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "qsa: step upload: cudaMemcpy failed");
+    if (hosohoso::core::device_copy(d, h_step, qsa_step_bytes(), cudaMemcpyHostToDevice) != cudaSuccess) {
+        hosohoso::log::error("hosohoso", "qsa: step upload: cudaMemcpy failed");
         std::exit(1);
     }
 }
@@ -565,7 +565,7 @@ const int32_t* step_upload(int64_t pos, int64_t n_kv_hint, const QsaShapes& s) {
     // inconsistency `qsa_step_fill` exists to make impossible, so it is worth an exit rather than a silent
     // preference for one of the two.
     if (n_kv_hint >= 0 && n_kv_hint != (int64_t) h[kStepNKv]) {
-        swaggifier::log::error("swaggifier", "qsa: step upload: n_kv %lld disagrees with pos+1 = %d", (long long) n_kv_hint,
+        hosohoso::log::error("hosohoso", "qsa: step upload: n_kv %lld disagrees with pos+1 = %d", (long long) n_kv_hint,
                      h[kStepNKv]);
         std::exit(1);
     }
@@ -629,7 +629,7 @@ void topk_512_step(const float* cell_scores, const QsaShapes& s, int64_t cap, co
     // `n_kv <= kTopkMaxCells`, so this is the most the kernel can ever write.
     const int64_t width_max = qsa_selection_width(kTopkMaxCells, s);
     if (cap < width_max) {
-        swaggifier::log::error("swaggifier", "qsa: topk_512: cap %lld < the largest possible selection width %lld",
+        hosohoso::log::error("hosohoso", "qsa: topk_512: cap %lld < the largest possible selection width %lld",
                      (long long) cap, (long long) width_max);
         std::exit(1);
     }
@@ -676,14 +676,14 @@ void qsa_attend_step(const float* q, const uint16_t* k_scratch, const uint16_t* 
         cudaGetDevice(&dev);
         cudaDeviceGetAttribute(&max_shared, cudaDevAttrMaxSharedMemoryPerBlockOptin, dev);
         if ((int) smem > max_shared) {
-            swaggifier::log::error("swaggifier", "qsa: qsa_attend: max_ids %lld needs %zu B of shared, over the %d B limit",
+            hosohoso::log::error("hosohoso", "qsa: qsa_attend: max_ids %lld needs %zu B of shared, over the %d B limit",
                          (long long) max_ids, smem, max_shared);
             std::exit(1);
         }
         const cudaError_t e =
             cudaFuncSetAttribute(qsa_attend_kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) smem);
         if (e != cudaSuccess) {
-            swaggifier::log::error("swaggifier", "qsa: qsa_attend: shared opt-in: %s", cudaGetErrorString(e));
+            hosohoso::log::error("hosohoso", "qsa: qsa_attend: shared opt-in: %s", cudaGetErrorString(e));
             std::exit(1);
         }
         s_configured = smem;
@@ -746,7 +746,7 @@ void qsa_index(const float* pooled, int64_t n_bid, const float* q_idx, const flo
     // `n_kv`, `n_bid` and `width` are DERIVED from one position, so this refuses a caller whose two arguments
     // disagree rather than launching a kernel that would score the wrong number of blocks.
     if ((n_kv / s.idx_block) != n_bid) {
-        swaggifier::log::error("swaggifier", "qsa: qsa_index: n_bid %lld is not n_kv %lld / r %lld", (long long) n_bid,
+        hosohoso::log::error("hosohoso", "qsa: qsa_index: n_bid %lld is not n_kv %lld / r %lld", (long long) n_bid,
                      (long long) n_kv, (long long) s.idx_block);
         std::exit(1);
     }
@@ -760,7 +760,7 @@ void topk_512(const float* cell_scores, int64_t n_kv, const QsaShapes& s, int64_
     validate(s, "topk_512");
     if (n_kv <= 0) return;
     if (n_kv > kTopkMaxCells) {
-        swaggifier::log::error("swaggifier", "qsa: topk_512: n_kv %lld > kTopkMaxCells %lld (one block; phase 3 replaces this)",
+        hosohoso::log::error("hosohoso", "qsa: topk_512: n_kv %lld > kTopkMaxCells %lld (one block; phase 3 replaces this)",
                      (long long) n_kv, (long long) kTopkMaxCells);
         std::exit(1);
     }
@@ -798,4 +798,4 @@ void qsa_gate_apply(const float* attn, const float* q_full, const QsaShapes& s, 
     if (stream == nullptr) check_sync("qsa_gate_apply");
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

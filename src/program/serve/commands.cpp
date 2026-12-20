@@ -4,7 +4,7 @@
 #include "trace_reply.hpp"
 #include "../cli/tokens.hpp"
 
-namespace swaggifier::program::serve {
+namespace hosohoso::program::serve {
 
 namespace {
 // the busy clock runs while a request or a batch window does
@@ -25,14 +25,14 @@ struct BusyClock {
 // arms the stall watchdog over a request, batch window, or heavy idle GPU/disk command
 struct BusyScope {
     bool prev;
-    explicit BusyScope(const char* where = "request") : prev(swaggifier::core::progress().busy.load()) {
-        swaggifier::core::progress_beat();
-        swaggifier::core::progress_at(where);
-        swaggifier::core::progress().busy.store(true);
+    explicit BusyScope(const char* where = "request") : prev(hosohoso::core::progress().busy.load()) {
+        hosohoso::core::progress_beat();
+        hosohoso::core::progress_at(where);
+        hosohoso::core::progress().busy.store(true);
     }
     ~BusyScope() {
-        swaggifier::core::progress().busy.store(prev);
-        if (!prev) swaggifier::core::progress_at("idle");
+        hosohoso::core::progress().busy.store(prev);
+        if (!prev) hosohoso::core::progress_at("idle");
     }
 };
 
@@ -65,7 +65,7 @@ bool Runtime::batch_on() { for (const BSlot& b : bs) if (b.active) return true; 
 
 void Runtime::gaps_flush() {
     trace_reply(false);   // a TRACE whose dump ended between the windows is answered here
-    for (const std::string& l : gaps.take_lines()) swaggifier::log::raw_text(l);
+    for (const std::string& l : gaps.take_lines()) hosohoso::log::raw_text(l);
     const Clock::time_point now = Clock::now();
     if (stats.on && gaps.xgap_due(now)) {
         std::fputs(gaps.xgap_line(now, gap_start, decode_busy_s, decode_tokens).c_str(), stdout);
@@ -74,17 +74,17 @@ void Runtime::gaps_flush() {
 }
 
 void Runtime::trace_reply(bool wait) {
-    auto& rec = swaggifier::core::trace::Recorder::get();
-    using swaggifier::core::trace::DumpState;
+    auto& rec = hosohoso::core::trace::Recorder::get();
+    using hosohoso::core::trace::DumpState;
     if (const uint64_t g = trace_gap_ticket_.load()) {   // a finished gap dump is said in the log, never as a TRACE
         std::string gpath, gerr;
         const DumpState gs = rec.take_result(g, gpath, gerr);
         if (gs != DumpState::pending) {   // a result dropped from the recorder's kept ones cannot come either
             trace_gap_ticket_.store(0);
             if (gs == DumpState::done) {
-                if (gerr.empty()) swaggifier::log::warn("swaggifier trace", "dump %s", gpath.c_str());
-                else swaggifier::log::warn("swaggifier trace", "dump failed: %s", gerr.c_str());
-            } else swaggifier::log::warn("swaggifier trace", "dump failed: the result is gone");
+                if (gerr.empty()) hosohoso::log::warn("hosohoso trace", "dump %s", gpath.c_str());
+                else hosohoso::log::warn("hosohoso trace", "dump failed: %s", gerr.c_str());
+            } else hosohoso::log::warn("hosohoso trace", "dump failed: the result is gone");
         }
     }
     const int st = trace_state_.load();
@@ -115,9 +115,9 @@ void Runtime::trace_reply(bool wait) {
 }
 
 void Runtime::trace_on_gap(const WindowRecord& rec) {
-    const double bar = swaggifier::core::diagnostics().trace_gap_ms;
+    const double bar = hosohoso::core::diagnostics().trace_gap_ms;
     if (rec.excluded || !(bar > 0) || !(rec.gap_ms >= bar)) return;   // cold windows (expert loads) never dump
-    auto& r = swaggifier::core::trace::Recorder::get();
+    auto& r = hosohoso::core::trace::Recorder::get();
     if (!r.running() || trace_state_.load() != 0 || trace_gap_ticket_.load() != 0) return;
     // the once-a-minute limit: the loser of this race skips
     const int64_t now_ms = (int64_t) std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -160,7 +160,7 @@ Flow Runtime::dispatch() {
         if (admit_hold) hold_r = next_line_within(line, kAdmitHoldMs);
         if (hold_r < 0) {
             if (!drain_split_pipeline()) return Flow::error;
-            swaggifier::log::info("swaggifier serve", "input pipe closed");
+            hosohoso::log::info("hosohoso serve", "input pipe closed");
             return Flow::quit;
         }
         bool held = hold_r == 1;
@@ -172,7 +172,7 @@ Flow Runtime::dispatch() {
         if (!held && !try_next_line(line)) {
             if (stdin_lost.load()) {
                 if (!drain_split_pipeline()) return Flow::error;
-                swaggifier::log::info("swaggifier serve", "input pipe closed");
+                hosohoso::log::info("hosohoso serve", "input pipe closed");
                 return Flow::quit;
             }
             const BusyScope busy_scope("batch window");
@@ -209,7 +209,7 @@ Flow Runtime::dispatch() {
         std::string pe;
         while (!asleep && !got && (disk.enabled() || parking)) {
             const int r = next_idle_line(1000);
-            if (r < 0) { swaggifier::log::info("swaggifier serve", "input pipe closed"); return Flow::quit; }
+            if (r < 0) { hosohoso::log::info("hosohoso serve", "input pipe closed"); return Flow::quit; }
             got = r == 1;
             while (!got && !(got = try_next_line(line)) && disk.enabled()) {
                 const BusyScope busy_scope("spill to disk");
@@ -226,7 +226,7 @@ Flow Runtime::dispatch() {
             prefault_during_idle();
             if (!parking) break;
         }
-        if (!got && next_idle_line(-1) < 0) { swaggifier::log::info("swaggifier serve", "input pipe closed"); return Flow::quit; }
+        if (!got && next_idle_line(-1) < 0) { hosohoso::log::info("hosohoso serve", "input pipe closed"); return Flow::quit; }
     }
     finish_park_prefault(true);
     // the slots: BSTOP <slot> ends that slot at its next batch window; BGEN <slot> <max_new> ... reads the
@@ -241,7 +241,7 @@ Flow Runtime::dispatch() {
         enc_command(line);
         return Flow::next;
     }
-    if (line.rfind("PROBE", 0) == 0) {   // between requests, not a request (swaggifier-probe's commands)
+    if (line.rfind("PROBE", 0) == 0) {   // between requests, not a request (hosohoso-probe's commands)
         std::string perr;
         if (batch_on()) perr = "PROBE: not while batch slots are decoding";
         else probe_command(line, perr);
@@ -306,7 +306,7 @@ Flow Runtime::dispatch() {
             }
             // asleep, the driver holds the engine's GPU state in RAM until the wake: the RAM guard judges no reading
             // then (no shed, no admission wait from it), and judges a fresh one at the wake
-            void pause_ram_guard(bool paused) { swaggifier::platform::ram_guard_pause(paused); }
+            void pause_ram_guard(bool paused) { hosohoso::platform::ram_guard_pause(paused); }
             void send_facts() {
                 rt.stats_tick(true);
                 rt.kv_ceiling_note();
@@ -334,7 +334,7 @@ Flow Runtime::dispatch() {
         std::fflush(stdout);
         return Flow::next;
     }
-    swaggifier::platform::ram_guard_pause(false);   // a request without a WAKE first: the guard judges again,
+    hosohoso::platform::ram_guard_pause(false);   // a request without a WAKE first: the guard judges again,
     asleep = false;                             // and the idle work runs again
     park_prefault_idle_ = false;
     admit_slot = -1;
@@ -380,4 +380,4 @@ Flow Runtime::dispatch() {
     return run_request();
 }
 
-}  // namespace swaggifier::program::serve
+}  // namespace hosohoso::program::serve

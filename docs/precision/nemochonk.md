@@ -33,9 +33,9 @@ NemoChonk supports context windows up to 1,048,576 tokens. Memory consumption fo
 
 Gated DeltaNet SSM layers maintain a fixed-size recurrent state independent of sequence length, so the per-token KV growth is driven primarily by the sparse MLA/DSA attention layers.
 
-## Calibration and Swaggifier quantization
+## Calibration and HosoHoso quantization
 
-Swaggifier (`tools/swaggifier/compression/auto_compress.py`) has a NemoChonk preset (`--nemochonk`, auto-selected when `ssm_a.weight` and `ffn_up_exps.weight` are present). It applies the same precision-preserving principle used by `abayb`'s post-training cards:
+HosoHoso (`tools/hosohoso/compression/auto_compress.py`) has a NemoChonk preset (`--nemochonk`, auto-selected when `ssm_a.weight` and `ffn_up_exps.weight` are present). It applies the same precision-preserving principle used by `abayb`'s post-training cards:
 
 - **SSM and router tensors stay high precision:** `ssm_a`, `ssm_alpha`, `ssm_beta`, `ssm_conv1d`, `ssm_dt`, `ssm_norm`, `ffn_gate_inp`, `exp_probs_b.bias`, norms, and hyper-connection `*_mix/*_read/*_write` tensors remain F32.
 - **Shared-expert latent projections:** `ffn_latent_up/down` use the `shexp` ladder (Q4_K→Q8_0).
@@ -43,7 +43,7 @@ Swaggifier (`tools/swaggifier/compression/auto_compress.py`) has a NemoChonk pre
 - **Embeddings and output:** the preset defaults `embed` to Q6_K→Q8_0; `--safeguards` pins `token_embd.weight` to BF16 and `output.weight` to Q6_K.
 - **Routed experts:** `ffn_up_exps` / `ffn_down_exps` use the IQ2_XXS→Q2_0→MXFP4→Q4_K ladder; this is the main memory lever.
 
-When re-quantizing or compressing NemoChonk weights using Swaggifier (`tools/swaggifier/compression/auto_compress.py`) or `llama-quantize`:
+When re-quantizing or compressing NemoChonk weights using HosoHoso (`tools/hosohoso/compression/auto_compress.py`) or `llama-quantize`:
 
 1. **Importance matrix calibration (`llama-imatrix`):**
    - Use high-quality multi-turn dialogue and reasoning text chunks.

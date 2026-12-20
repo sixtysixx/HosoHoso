@@ -1,17 +1,17 @@
-// src/platform/mapped_file.cpp - see include/swaggifier/platform/mapped_file.hpp.
-#include "swaggifier/platform/mapped_file.hpp"
+// src/platform/mapped_file.cpp - see include/hosohoso/platform/mapped_file.hpp.
+#include "hosohoso/platform/mapped_file.hpp"
 
-#include "swaggifier/platform/file.hpp"
+#include "hosohoso/platform/file.hpp"
 
 #if defined(_WIN32)
-#include "swaggifier/platform/win.hpp"
+#include "hosohoso/platform/win.hpp"
 #else
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
 
-namespace swaggifier::platform {
+namespace hosohoso::platform {
 
 #if defined(_WIN32)
 // --------------------------------------------------------------------------------------------- Windows
@@ -184,4 +184,4 @@ LockResult lock_view(void* p, uint64_t bytes, const LockProgress& progress) {
 
 #endif
 
-}  // namespace swaggifier::platform
+}  // namespace hosohoso::platform

@@ -3,23 +3,23 @@
 // experts, the latent rotation and the Markov and confidence heads are in dspark_kernels.cu.
 //
 // The stage structure follows llama.cpp's DeepSeek-V4.1 DSpark graph (MIT, Copyright (c) 2023-2026 The ggml authors).
-#include "swaggifier/core/gpu_mem_info.hpp"
-#include "swaggifier/core/device_copy.hpp"
+#include "hosohoso/core/gpu_mem_info.hpp"
+#include "hosohoso/core/device_copy.hpp"
 #include "models/deepseek41/dspark.hpp"
 
-#include "swaggifier/artifact/gguf_reader.hpp"
-#include "swaggifier/core/expert_cache.hpp"
-#include "swaggifier/core/loader.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/core/window_sync.hpp"
-#include "swaggifier/kernels/dense_ops.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/kernels/q6k_vhead.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/models/deepseek41/attn.hpp"
-#include "swaggifier/models/deepseek41/attn_index.hpp"
-#include "swaggifier/models/deepseek41/kernels.hpp"
+#include "hosohoso/artifact/gguf_reader.hpp"
+#include "hosohoso/core/expert_cache.hpp"
+#include "hosohoso/core/loader.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/core/window_sync.hpp"
+#include "hosohoso/kernels/dense_ops.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/kernels/q6k_vhead.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/models/deepseek41/attn.hpp"
+#include "hosohoso/models/deepseek41/attn_index.hpp"
+#include "hosohoso/models/deepseek41/kernels.hpp"
 #include "models/deepseek41/dspark_kernels.hpp"
 #include "models/deepseek41/model.hpp"
 #include "models/deepseek41/ops.hpp"
@@ -30,7 +30,7 @@
 #include <cstring>
 #include <stdexcept>
 
-namespace swaggifier::models::deepseek41 {
+namespace hosohoso::models::deepseek41 {
 namespace {
 
 constexpr int kT = kDsparkBlock;
@@ -241,14 +241,14 @@ struct DsparkDrafter::Impl {
 
     bool upload(const void* src, size_t bytes, void** dst, size_t pad = 0) {
         if (bytes == 0 || !alloc(dst, bytes + pad)) return false;
-        return swaggifier::core::device_copy(*dst, src, bytes, cudaMemcpyHostToDevice) == cudaSuccess;
+        return hosohoso::core::device_copy(*dst, src, bytes, cudaMemcpyHostToDevice) == cudaSuccess;
     }
 
     bool load(const core::FileRange& section, const std::string& ranking, int keep, std::string& err) {
         size_t free0 = 0, free1 = 0, total_b = 0;
-        swaggifier::core::gpu_mem_info(&free0, &total_b);
+        hosohoso::core::gpu_mem_info(&free0, &total_b);
         const bool ok = read(section, ranking, keep, err);
-        swaggifier::core::gpu_mem_info(&free1, &total_b);
+        hosohoso::core::gpu_mem_info(&free1, &total_b);
         bytes_taken = free0 > free1 ? (uint64_t) (free0 - free1) : 0;
         return ok;
     }
@@ -500,7 +500,7 @@ struct DsparkDrafter::Impl {
         {
             std::vector<float> rows((size_t) 4 * (kT - 1) * kN);
             for (size_t r = 0; r < (size_t) 4 * (kT - 1); ++r) std::memcpy(rows.data() + r * kN, mask_emb.data(), (size_t) kN * 4);
-            if (swaggifier::core::device_copy(x_mask, rows.data(), rows.size() * 4, cudaMemcpyHostToDevice) != cudaSuccess) {
+            if (hosohoso::core::device_copy(x_mask, rows.data(), rows.size() * 4, cudaMemcpyHostToDevice) != cudaSuccess) {
                 err = "dspark: cannot upload the mask rows";
                 return false;
             }
@@ -901,7 +901,7 @@ DsparkDrafter::DsparkDrafter(std::unique_ptr<Impl> i) : p_(std::move(i)) {}
 DsparkDrafter::~DsparkDrafter() {
     const Impl& d = *p_;
     if (d.blocks == 0) return;
-    swaggifier::log::info("swaggifier deepseek41", "drafter: %lld blocks, %.2f ms each (stages %.2f, head %.2f)", (long long) d.blocks,
+    hosohoso::log::info("hosohoso deepseek41", "drafter: %lld blocks, %.2f ms each (stages %.2f, head %.2f)", (long long) d.blocks,
                       (d.ms_body + d.ms_head) / (double) d.blocks, d.ms_body / (double) d.blocks, d.ms_head / (double) d.blocks);
 }
 
@@ -1306,4 +1306,4 @@ bool DsparkDrafter::draft_batch(const DsparkBatchItem* items, int count, DsparkD
     return true;
 }
 
-}  // namespace swaggifier::models::deepseek41
+}  // namespace hosohoso::models::deepseek41

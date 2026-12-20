@@ -2,8 +2,8 @@
 // shared expert tier (core/expert_tier.hpp). Loads through open_pack + the shared loader.
 #pragma once
 
-#include "swaggifier/model/adapter.hpp"
-#include "swaggifier/kernels/iq_kernels.hpp"   // NativeExpertLayout, the packed expert rows the card computes
+#include "hosohoso/model/adapter.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"   // NativeExpertLayout, the packed expert rows the card computes
 #include "models/glm5next/pack.hpp"
 
 #include <cstdint>
@@ -12,12 +12,12 @@
 #include <string>
 #include <vector>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 class ExpertTier;
 struct ExpertTierSpec;
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core
 
-namespace swaggifier::models::glm5next {
+namespace hosohoso::models::glm5next {
 
 /// Tokens one expert block covers: the routed experts of a window are looked up, fetched, computed and summed this
 /// many tokens at a time, which is the tier's own window (core::ExpertTier::kMaxWindow) and keeps the pinned rows the
@@ -132,4 +132,4 @@ private:
     kernels::NativeExpertLayout draft_elayout_{};         ///< the drafter block's own, empty when it cannot be used
 };
 
-}  // namespace swaggifier::models::glm5next
+}  // namespace hosohoso::models::glm5next

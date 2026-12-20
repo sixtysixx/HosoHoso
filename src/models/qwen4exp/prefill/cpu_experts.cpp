@@ -1,15 +1,15 @@
 #include "experts.hpp"
-#include "swaggifier/core/progress.hpp"
-#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
-#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
-#include "swaggifier/core/progress.hpp"
-#include "swaggifier/core/on_device.hpp"
-#include "swaggifier/kernels/cpu/expert_layout.hpp"
-#include "swaggifier/models/qwen4exp/geometry.hpp"
-#include "swaggifier/kernels/cpu/pool.hpp"
-#include "swaggifier/prefill/moe_fp4.hpp"
-#include "swaggifier/core/peer_experts.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/core/progress.hpp"
+#include "hosohoso/models/qwen4exp/prefill/prefill.hpp"
+#include "hosohoso/models/qwen4exp/decode/mtp.hpp"
+#include "hosohoso/core/progress.hpp"
+#include "hosohoso/core/on_device.hpp"
+#include "hosohoso/kernels/cpu/expert_layout.hpp"
+#include "hosohoso/models/qwen4exp/geometry.hpp"
+#include "hosohoso/kernels/cpu/pool.hpp"
+#include "hosohoso/prefill/moe_fp4.hpp"
+#include "hosohoso/core/peer_experts.hpp"
+#include "hosohoso/log.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -17,7 +17,7 @@
 #include <vector>
 #include <future>
 
-namespace swaggifier::prefill {
+namespace hosohoso::prefill {
 using namespace detail;
 
 bool Prefill::Run::Chunk::Experts::Group::cpu_download() {
@@ -71,7 +71,7 @@ void Prefill::Run::Chunk::Experts::Group::cpu_select() {
             ++n_stream;
             int fd = -1;
             uint64_t fo = 0;
-            if (c <= swaggifier::kernels::cpu::MAXT && (m.src->pinned(l, e) || !m.src->file_extent(l, e, fd, fo)))
+            if (c <= hosohoso::kernels::cpu::MAXT && (m.src->pinned(l, e) || !m.src->file_extent(l, e, fd, fo)))
                 cand.emplace_back(c, e);
         }
         std::sort(cand.begin(), cand.end());
@@ -108,8 +108,8 @@ bool Prefill::Run::Chunk::Experts::Group::cpu_start() {
             core::progress_at("reading the prompt (batched): layer", l, p0);
         }
         const int64_t r0c = T * K - rows_cpu;
-        const swaggifier::kernels::cpu::NativeFmt& cf = lay.fmt[(size_t) l];
-        namespace kc = swaggifier::kernels::cpu;
+        const hosohoso::kernels::cpu::NativeFmt& cf = lay.fmt[(size_t) l];
+        namespace kc = hosohoso::kernels::cpu;
         const bool q2 = kc::q2_native_kernels(cf.gu_type);
         if (q2 && m.cpu_actq.size() < (size_t) T) m.cpu_actq.resize((size_t) T);
         const size_t act_stride = kc::native_act_stride();   // an EXL3 layer's activation is its floats
@@ -150,4 +150,4 @@ bool Prefill::Run::Chunk::Experts::Group::cpu_start() {
     return true;
 }
 
-}  // namespace swaggifier::prefill
+}  // namespace hosohoso::prefill

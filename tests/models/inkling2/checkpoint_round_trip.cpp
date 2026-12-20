@@ -11,11 +11,11 @@
 //      token ids and confidences bit-for-bit identical to the uninterrupted conversation (proving the drafter's window
 //      spans the full restored history rather than resetting to the new turn), followed by identical greedy tokens.
 //
-// Needs an Inkling 2 pack (argument or SWAGGIFIER_INKLING2_PACK) and a GPU; exits 77 without either.
-#include "swaggifier/core/checkpoint_transfer.hpp"
-#include "swaggifier/core/conversation_cache.hpp"
-#include "swaggifier/core/model_file.hpp"
-#include "swaggifier/model/adapter.hpp"
+// Needs an Inkling 2 pack (argument or HOSOHOSO_INKLING2_PACK) and a GPU; exits 77 without either.
+#include "hosohoso/core/checkpoint_transfer.hpp"
+#include "hosohoso/core/conversation_cache.hpp"
+#include "hosohoso/core/model_file.hpp"
+#include "hosohoso/model/adapter.hpp"
 #include "models/inkling2/adapter.hpp"
 
 #include <cstdio>
@@ -25,7 +25,7 @@
 #include <string>
 #include <vector>
 
-using namespace swaggifier;
+using namespace hosohoso;
 
 namespace {
 
@@ -265,11 +265,11 @@ void round_trip(const model::ModelAdapter& a, const std::string& pack, bool draf
 }  // namespace
 
 int main(int argc, char** argv) {
-    const char* env = std::getenv("SWAGGIFIER_INKLING2_PACK");
+    const char* env = std::getenv("HOSOHOSO_INKLING2_PACK");
     const std::string pack = argc > 1 ? argv[1] : env ? env : "";
     int devices = 0;
     if (pack.empty() || cudaGetDeviceCount(&devices) != cudaSuccess || devices == 0) {
-        std::printf("skip: no Inkling 2 pack (argument or SWAGGIFIER_INKLING2_PACK) or no GPU\n");
+        std::printf("skip: no Inkling 2 pack (argument or HOSOHOSO_INKLING2_PACK) or no GPU\n");
         return 77;
     }
     core::ModelFile file;

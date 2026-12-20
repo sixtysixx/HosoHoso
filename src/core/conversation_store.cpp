@@ -1,4 +1,4 @@
-// src/core/conversation_store.cpp - see include/swaggifier/core/conversation_store.hpp.
+// src/core/conversation_store.cpp - see include/hosohoso/core/conversation_store.hpp.
 //
 // Three kinds of file share one container (little-endian, every offset a multiple of 4096):
 //   header (4096 B)       magic, version, file kind, identity, keys, geometry, counts, table and hash-table places
@@ -16,11 +16,11 @@
 // are there and writes only the new ones.  Block and state files nobody refers to are removed between writes.
 // A conversation stores the state of its root checkpoint (the end of the system prompt) and of its last kTurnStates
 // turn ends; the checkpoints a stride inside a long prompt and older turn ends are not written.
-#include "swaggifier/core/conversation_store.hpp"
+#include "hosohoso/core/conversation_store.hpp"
 
-#include "swaggifier/log.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/platform/system.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/system.hpp"
 
 #include <algorithm>
 #include <array>
@@ -32,7 +32,7 @@
 #include <limits>
 #include <new>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 
 namespace {
 
@@ -116,12 +116,12 @@ using Aligned = ConversationStoreBuffer;
 struct ReadFd {
     int fd = -1;
     explicit ReadFd(const std::string& path) {
-        fd = swaggifier::platform::open_unbuffered(path);
-        if (fd < 0) fd = swaggifier::platform::open_fd_utf8(path);
+        fd = hosohoso::platform::open_unbuffered(path);
+        if (fd < 0) fd = hosohoso::platform::open_fd_utf8(path);
     }
     ~ReadFd() { close(); }
     void close() {   // before the file is removed: an open file cannot be deleted everywhere
-        swaggifier::platform::close_fd(fd);
+        hosohoso::platform::close_fd(fd);
         fd = -1;
     }
     ReadFd(const ReadFd&) = delete;
@@ -299,13 +299,13 @@ bool hash_srcs(const Srcs& srcs, Aligned& stage, std::vector<uint64_t>& hashes) 
 
 // the temporary file a write of `path` goes through, in the same directory
 std::string temp_path(const std::string& path) {
-    return path + "." + std::to_string((long long) swaggifier::platform::process_id()) + ".tmp";
+    return path + "." + std::to_string((long long) hosohoso::platform::process_id()) + ".tmp";
 }
 
 // `tmp`, written whole, becomes `path`
 bool place(const std::string& tmp, const std::string& path, std::string& error) {
-    if (swaggifier::platform::rename_replace(tmp, path)) return true;
-    swaggifier::platform::remove_file(tmp);
+    if (hosohoso::platform::rename_replace(tmp, path)) return true;
+    hosohoso::platform::remove_file(tmp);
     error = "cannot write " + tmp;
     return false;
 }
@@ -334,14 +334,14 @@ bool write_container(const std::string& tmp, Header h, Srcs& srcs, std::vector<u
         bool whole = false;
         ~File() {
             if (fd < 0) return;
-            swaggifier::platform::close_fd(fd);
+            hosohoso::platform::close_fd(fd);
             try {   // a failed allocation leaves the file to the orphan pass of a later open
-                if (!whole) swaggifier::platform::remove_file(path);
+                if (!whole) hosohoso::platform::remove_file(path);
             } catch (const std::bad_alloc&) {
             }
         }
-    } file{swaggifier::platform::open_write_unbuffered(tmp), tmp};
-    if (file.fd < 0) file.fd = swaggifier::platform::open_write_utf8(tmp);
+    } file{hosohoso::platform::open_write_unbuffered(tmp), tmp};
+    if (file.fd < 0) file.fd = hosohoso::platform::open_write_utf8(tmp);
     const int fd = file.fd;
     if (fd < 0) { error = "cannot create " + tmp; return false; }
     std::vector<uint64_t> own;
@@ -357,7 +357,7 @@ bool write_container(const std::string& tmp, Header h, Srcs& srcs, std::vector<u
                 for (uint64_t b = 0; b < n; b += kBlock)
                     hashes[s.s.first_hash + (from + b) / kBlock] =
                         conversation_store_hash(stage.data() + b, std::min(kBlock, n - b), s.s.kind * 131 + s.s.index);
-            ok = swaggifier::platform::pwrite_all(fd, stage.data(), len, s.s.offset + from);
+            ok = hosohoso::platform::pwrite_all(fd, stage.data(), len, s.s.offset + from);
         }
     }
     const std::vector<Section> table = table_of(srcs);
@@ -373,10 +373,10 @@ bool write_container(const std::string& tmp, Header h, Srcs& srcs, std::vector<u
             std::memcpy(meta.data(), &h, sizeof h);
             std::memcpy(meta.data() + h.table_offset, table.data(), h.table_bytes);
             std::memcpy(meta.data() + h.hash_offset, hashes.data(), h.hash_count * 8);
-            ok = swaggifier::platform::pwrite_all(fd, meta.data(), payload_at, 0);
+            ok = hosohoso::platform::pwrite_all(fd, meta.data(), payload_at, 0);
         }
     }
-    file.whole = ok && swaggifier::platform::sync_fd(fd);
+    file.whole = ok && hosohoso::platform::sync_fd(fd);
     if (!file.whole) error = copied ? "cannot write " + tmp : "cannot read the state to write";
     return file.whole;
 }
@@ -441,7 +441,7 @@ struct ConversationStore::Entry {
 namespace {
 
 bool read_exact(int fd, void* dst, uint64_t n, uint64_t off) {
-    return swaggifier::platform::pread_all(fd, dst, n, off);
+    return hosohoso::platform::pread_all(fd, dst, n, off);
 }
 
 // header, table and hashes of an open file; false when any check fails
@@ -623,26 +623,26 @@ ConversationStore::~ConversationStore() {
 
 bool ConversationStore::open(const std::string& dir, uint64_t identity, uint64_t budget, std::string& error) {
     if (open_) { error = "conversation store: already open"; return false; }
-    if (dir.empty() || !swaggifier::platform::make_dirs(dir)) {
+    if (dir.empty() || !hosohoso::platform::make_dirs(dir)) {
         error = "conversation store: cannot create the directory " + dir;
         return false;
     }
     dir_ = dir;
     identity_ = identity;
     budget_ = budget;
-    std::vector<swaggifier::platform::DirFile> files;
-    if (!swaggifier::platform::list_files(dir_, files)) {
+    std::vector<hosohoso::platform::DirFile> files;
+    if (!hosohoso::platform::list_files(dir_, files)) {
         error = "conversation store: cannot list " + dir;
         return false;
     }
     std::sort(files.begin(), files.end(), [](const auto& a, const auto& b) { return a.mtime < b.mtime; });
-    const int64_t now = swaggifier::platform::file_time_now();
+    const int64_t now = hosohoso::platform::file_time_now();
     const std::string prefix = hex16(identity_) + "-";
     for (const auto& f : files) {
         const std::string path = dir_ + "/" + f.name;
         if (f.name.size() > 4 && f.name.compare(f.name.size() - 4, 4, ".tmp") == 0) {
             // a write cut short an hour ago or more (a newer one may be another process's write in progress)
-            if (now - f.mtime >= 3600) swaggifier::platform::remove_file(path);
+            if (now - f.mtime >= 3600) hosohoso::platform::remove_file(path);
             continue;
         }
         if (f.name.size() <= 4 || f.name.compare(f.name.size() - 4, 4, kExt) != 0) continue;
@@ -712,10 +712,10 @@ bool ConversationStore::open(const std::string& dir, uint64_t identity, uint64_t
                 for (int64_t c : e->checks) ok = ok && c > 0 && c <= e->head.n_ids;
             }
             if (!ok) {   // fail closed: a file of this identity that does not check out is removed
-                swaggifier::log::warn("swaggifier serve", "conversation cache: %s dropped (%s)", f.name.c_str(),
+                hosohoso::log::warn("hosohoso serve", "conversation cache: %s dropped (%s)", f.name.c_str(),
                                   why.empty() ? "its tokens do not match its key" : why.c_str());
                 rf.close();
-                swaggifier::platform::remove_file(path);
+                hosohoso::platform::remove_file(path);
                 ++stats_.dropped;
                 continue;
             }
@@ -732,9 +732,9 @@ bool ConversationStore::open(const std::string& dir, uint64_t identity, uint64_t
         bool whole = true;
         for (const auto& r : e.refs) whole = whole && parts_.count(r) != 0;
         if (!whole) {
-            swaggifier::log::warn("swaggifier serve", "conversation cache: %s dropped (a block or state file is missing)",
+            hosohoso::log::warn("hosohoso serve", "conversation cache: %s dropped (a block or state file is missing)",
                               e.name.c_str());
-            swaggifier::platform::remove_file(dir_ + "/" + e.name);
+            hosohoso::platform::remove_file(dir_ + "/" + e.name);
             entries_.erase(entries_.begin() + (std::ptrdiff_t) i);
             ++stats_.dropped;
             continue;
@@ -934,7 +934,7 @@ public:
             if (end == Read::kFault) store_.drop_read(name_, entry_id_, part, error);
             return false;
         }
-        for (const auto& f : opened_) swaggifier::platform::touch_file(store_.dir_ + "/" + f.name);
+        for (const auto& f : opened_) hosohoso::platform::touch_file(store_.dir_ + "/" + f.name);
         std::lock_guard<std::mutex> lk(store_.mu_);
         store_.stats_.read_bytes += got;
         return true;
@@ -1003,7 +1003,7 @@ void ConversationStore::drop_read(const std::string& name, uint64_t entry_id, co
     if (!part.empty()) error += " (" + part + ")";
     std::lock_guard<std::mutex> lk(mu_);
     if (!part.empty()) {
-        swaggifier::platform::remove_file(dir_ + "/" + part);
+        hosohoso::platform::remove_file(dir_ + "/" + part);
         parts_.erase(part);
     }
     bool dropped_self = false;
@@ -1140,7 +1140,7 @@ bool ConversationStore::load(const Match& m, SavedConversation& out, std::string
         f.rf = std::make_unique<ReadFd>(path);
         uint64_t file_bytes = 0;
         std::string why;
-        const bool ok = f.rf->fd >= 0 && swaggifier::platform::file_size(path, file_bytes) &&
+        const bool ok = f.rf->fd >= 0 && hosohoso::platform::file_size(path, file_bytes) &&
                         read_index(f.rf->fd, file_bytes, f.h, f.tab, f.hashes, why) && f.h.identity == identity_ &&
                         f.h.file_kind == kind && f.h.key == key;
         opened.push_back(std::move(f));
@@ -1391,7 +1391,7 @@ bool ConversationStore::load(const Match& m, SavedConversation& out, std::string
     } else {
         for (auto& f : opened) {
             f.rf->close();
-            swaggifier::platform::touch_file(dir_ + "/" + f.name);
+            hosohoso::platform::touch_file(dir_ + "/" + f.name);
         }
     }
     std::lock_guard<std::mutex> lk(mu_);
@@ -1532,7 +1532,7 @@ bool ConversationStore::put(SavedConversation&& image, uint64_t queue_cap) {
     std::unique_lock<std::mutex> lk(mu_);
     if (const uint64_t queued = queue_bytes_ + writing_bytes_; !conversation_queue_takes(queued, bytes, queue_cap)) {
         lk.unlock();
-        swaggifier::log::warn("swaggifier serve", "conversation cache: a conversation of %zu tokens (%llu MiB) is not written "
+        hosohoso::log::warn("hosohoso serve", "conversation cache: a conversation of %zu tokens (%llu MiB) is not written "
                           "to disk: %llu MiB still wait for the writer, whose queue holds %llu MiB "
                           "(--conversation-cache-disk-queue-mib)", image.live.ids.size(),
                           (unsigned long long) (bytes >> 20), (unsigned long long) (queued >> 20),
@@ -1648,7 +1648,7 @@ bool ConversationStore::write(const ConversationSource& src, std::string& error,
         ~End() {
             // a failed allocation here leaves the files to a later pass
             try {
-                if (!published && !staged.empty()) swaggifier::platform::remove_file(staged);
+                if (!published && !staged.empty()) hosohoso::platform::remove_file(staged);
             } catch (const std::bad_alloc&) {
             }
             std::lock_guard<std::mutex> lk(st.mu_);
@@ -1672,7 +1672,7 @@ bool ConversationStore::write(const ConversationSource& src, std::string& error,
     if (ok) {
         ReadFd rf(staged);
         std::vector<uint64_t> hashes;
-        ok = rf.fd >= 0 && swaggifier::platform::file_size(staged, file_bytes) &&
+        ok = rf.fd >= 0 && hosohoso::platform::file_size(staged, file_bytes) &&
              read_index(rf.fd, file_bytes, head, table, hashes, why);
         if (!ok && why.empty()) why = "cannot read " + staged;
     }
@@ -1712,7 +1712,7 @@ bool ConversationStore::write(const ConversationSource& src, std::string& error,
             why = text;
         }
     }
-    if (ok && !swaggifier::platform::rename_replace(staged, dir_ + "/" + job.name)) {
+    if (ok && !hosohoso::platform::rename_replace(staged, dir_ + "/" + job.name)) {
         ok = false;
         why = "cannot replace " + job.name;
     }
@@ -1758,7 +1758,7 @@ void ConversationStore::drop_locked(size_t index, bool keep_file) {
     } else {
         if (!keep_file) {
             if (reading_.count(e.name)) unlinked_.push_back(e.name);
-            else swaggifier::platform::remove_file(dir_ + "/" + e.name);
+            else hosohoso::platform::remove_file(dir_ + "/" + e.name);
         }
         release_locked(e.refs);
     }
@@ -1772,13 +1772,13 @@ void ConversationStore::unlink_unread_locked() {
             std::find_if(entries_.begin(), entries_.end(), [&](const auto& e) { return e->name == name; });
         // open for a read still, or queued again under the name: the next pass
         if (reading_.count(name) || (again != entries_.end() && (*again)->job)) { ++i; continue; }
-        if (again == entries_.end()) swaggifier::platform::remove_file(dir_ + "/" + name);   // else written again: its file
+        if (again == entries_.end()) hosohoso::platform::remove_file(dir_ + "/" + name);   // else written again: its file
         unlinked_.erase(unlinked_.begin() + (std::ptrdiff_t) i);
     }
 }
 
 void ConversationStore::gc_locked(int64_t min_age) {
-    const int64_t now = min_age > 0 ? swaggifier::platform::file_time_now() : 0;
+    const int64_t now = min_age > 0 ? hosohoso::platform::file_time_now() : 0;
     for (auto it = parts_.begin(); it != parts_.end();) {
         if (it->second.refs > 0 || reading_.count(it->first) || (min_age > 0 && now - it->second.mtime < min_age)) {
             ++it;
@@ -1786,7 +1786,7 @@ void ConversationStore::gc_locked(int64_t min_age) {
         }
         const std::string path = dir_ + "/" + it->first;
         uint64_t bytes = 0;
-        if (swaggifier::platform::remove_file(path) || !swaggifier::platform::file_size(path, bytes)) it = parts_.erase(it);
+        if (hosohoso::platform::remove_file(path) || !hosohoso::platform::file_size(path, bytes)) it = parts_.erase(it);
         else ++it;   // open somewhere (a read in progress): the next pass
     }
 }
@@ -1843,7 +1843,7 @@ void ConversationStore::writer() {
         std::string why;
         uint64_t wrote = 0, whole = 0;
         const bool ok = write_now(*job, image_source(job->image), wrote, whole, why, nullptr);
-        if (!ok) swaggifier::log::warn("swaggifier serve", "conversation cache: %s", why.c_str());
+        if (!ok) hosohoso::log::warn("hosohoso serve", "conversation cache: %s", why.c_str());
         std::unique_lock<std::mutex> lk(mu_);
         writing_bytes_ = 0;
         stats_.written_bytes += wrote;
@@ -1851,7 +1851,7 @@ void ConversationStore::writer() {
         for (auto& e : entries_) if (e->job == job) mine = e.get();
         if (mine == nullptr) {
             // dropped while it was being written: the file is nobody's
-            if (ok) swaggifier::platform::remove_file(dir_ + "/" + job->name);
+            if (ok) hosohoso::platform::remove_file(dir_ + "/" + job->name);
             release_locked(job->held);
         } else if (!ok) {
             for (size_t i = 0; i < entries_.size(); ++i)
@@ -1864,7 +1864,7 @@ void ConversationStore::writer() {
             ReadFd rf(dir_ + "/" + job->name);
             uint64_t file_bytes = 0;
             std::vector<uint64_t> hashes;
-            if (rf.fd >= 0 && swaggifier::platform::file_size(dir_ + "/" + job->name, file_bytes) &&
+            if (rf.fd >= 0 && hosohoso::platform::file_size(dir_ + "/" + job->name, file_bytes) &&
                 read_index(rf.fd, file_bytes, mine->head, mine->table, hashes, why2)) {
                 mine->bytes = file_bytes;
                 mine->blocks = job->blocks;
@@ -1879,7 +1879,7 @@ void ConversationStore::writer() {
                 for (size_t i = 0; i < entries_.size(); ++i)
                     if (entries_[i].get() == mine) { entries_.erase(entries_.begin() + (std::ptrdiff_t) i); break; }
                 rf.close();
-                swaggifier::platform::remove_file(dir_ + "/" + job->name);
+                hosohoso::platform::remove_file(dir_ + "/" + job->name);
                 release_locked(job->held);
                 ++stats_.dropped;
             }
@@ -1898,7 +1898,7 @@ void ConversationStore::writer() {
 // Writes `job` from `src`; false with the reason when the volume is short of room or the write failed.
 bool ConversationStore::write_now(Job& job, const ConversationSource& src, uint64_t& wrote, uint64_t& whole,
                                   std::string& why, std::string* staged) {
-    const uint64_t free_bytes = swaggifier::platform::disk_free_bytes(dir_);
+    const uint64_t free_bytes = hosohoso::platform::disk_free_bytes(dir_);
     if (free_bytes >= kSpaceFloor && job.bytes <= free_bytes - kSpaceFloor)
         return write_job(job, src, wrote, whole, why, staged);
     char text[512];
@@ -1964,7 +1964,7 @@ bool ConversationStore::write_job(Job& job, const ConversationSource& img, uint6
             }
             PartFile& p = parts_[name];
             p.refs = 1;
-            p.mtime = swaggifier::platform::file_time_now();
+            p.mtime = hosohoso::platform::file_time_now();
         }
         h.identity = identity_;
         h.key = key;
@@ -2131,7 +2131,7 @@ bool ConversationStore::takes(uint64_t bytes, uint64_t queue_cap) const {
 bool ConversationStore::within_budget(uint64_t bytes) const {
     if (bytes <= budget_) return true;
     if (!over_said_.exchange(true))
-        swaggifier::log::warn("swaggifier serve", "conversation cache: a conversation of %llu MiB is not written to disk: the "
+        hosohoso::log::warn("hosohoso serve", "conversation cache: a conversation of %llu MiB is not written to disk: the "
                           "budget is %llu MiB (--conversation-cache-disk-mib)", (unsigned long long) (bytes >> 20),
                           (unsigned long long) (budget_ >> 20));
     return false;
@@ -2140,7 +2140,7 @@ bool ConversationStore::within_budget(uint64_t bytes) const {
 bool ConversationStore::within_queue(uint64_t bytes, uint64_t queue_cap) const {
     if (bytes <= queue_cap) return true;
     if (!queue_said_.exchange(true))
-        swaggifier::log::warn("swaggifier serve", "conversation cache: a conversation of %llu MiB is not written to disk: larger "
+        hosohoso::log::warn("hosohoso serve", "conversation cache: a conversation of %llu MiB is not written to disk: larger "
                           "than the %llu MiB of RAM a write may hold (--conversation-cache-disk-queue-mib)",
                           (unsigned long long) (bytes >> 20), (unsigned long long) (queue_cap >> 20));
     return false;
@@ -2148,15 +2148,15 @@ bool ConversationStore::within_queue(uint64_t bytes, uint64_t queue_cap) const {
 
 bool ConversationStore::fits(uint64_t bytes, uint64_t queue_cap) const {
     if (!open_ || !within_budget(bytes) || !within_queue(bytes, queue_cap)) return false;
-    const uint64_t queued = queued_bytes(), free_bytes = swaggifier::platform::disk_free_bytes(dir_);
+    const uint64_t queued = queued_bytes(), free_bytes = hosohoso::platform::disk_free_bytes(dir_);
     const bool room = free_bytes >= kSpaceFloor && queued <= free_bytes - kSpaceFloor &&
                       bytes <= free_bytes - kSpaceFloor - queued;
     if (!room && !full_said_.exchange(true))
-        swaggifier::log::warn("swaggifier serve", "conversation cache: %s has %.1f GiB free, so conversations are not written "
+        hosohoso::log::warn("hosohoso serve", "conversation cache: %s has %.1f GiB free, so conversations are not written "
                           "to disk until it has room (%.0f GiB kept free)", dir_.c_str(), (double) free_bytes / 1073741824.0,
                           (double) kSpaceFloor / 1073741824.0);
     else if (room && full_said_.exchange(false))
-        swaggifier::log::info("swaggifier serve", "conversation cache: %s has room again", dir_.c_str());
+        hosohoso::log::info("hosohoso serve", "conversation cache: %s has room again", dir_.c_str());
     return room;
 }
 
@@ -2183,7 +2183,7 @@ ConversationsToStore conversation_cache_to_store(ConversationCache& cache, Conve
                 bool back = true;
                 if (image->from_slot) cache.put_slot(std::move(*image), SIZE_MAX);
                 else back = cache.put(std::move(*image));
-                swaggifier::log::warn("swaggifier serve", "conversation cache: %zu tokens not moved to disk (%s); %s", tokens,
+                hosohoso::log::warn("hosohoso serve", "conversation cache: %zu tokens not moved to disk (%s); %s", tokens,
                                   error.c_str(), back ? "they stay in RAM" : "dropped");
                 break;
             }
@@ -2199,18 +2199,18 @@ ConversationsToStore conversation_cache_to_store(ConversationCache& cache, Conve
 
 uint64_t conversation_store_hash_file(const std::string& path, uint64_t seed) {
     uint64_t h = seed, size = 0;
-    swaggifier::platform::file_size(path, size);
+    hosohoso::platform::file_size(path, size);
     h = conversation_store_hash(&size, sizeof size, h);
-    const int fd = swaggifier::platform::open_fd_utf8(path);
+    const int fd = hosohoso::platform::open_fd_utf8(path);
     std::vector<uint8_t> buf((size_t) 64 << 10);
     const uint64_t n = std::min<uint64_t>(buf.size(), size);
     for (int i = 0; i < 16 && fd >= 0 && n > 0; ++i) {
         const uint64_t off = (size - n) / 15 * (uint64_t) i;
-        if (!swaggifier::platform::pread_all(fd, buf.data(), n, off)) break;
+        if (!hosohoso::platform::pread_all(fd, buf.data(), n, off)) break;
         h = conversation_store_hash(buf.data(), (size_t) n, h);
     }
-    swaggifier::platform::close_fd(fd);
+    hosohoso::platform::close_fd(fd);
     return h;
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

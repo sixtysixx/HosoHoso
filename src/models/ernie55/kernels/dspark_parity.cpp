@@ -1,5 +1,5 @@
 // src/models/ernie55/kernels/dspark_parity.cpp - GPU vs FP64 CPU parity tests for ERNIE-5.5 DSpark kernels.
-#include "swaggifier/models/ernie55/kernels.hpp"
+#include "hosohoso/models/ernie55/kernels.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -11,7 +11,7 @@
 #include <random>
 #include <vector>
 
-using namespace swaggifier::models::ernie55;
+using namespace hosohoso::models::ernie55;
 
 namespace {
 

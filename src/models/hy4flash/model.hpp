@@ -4,15 +4,15 @@
 // card 0 runs the first layers, card 1 the rest with the output head and the drafter (cards(), card_of()).
 #pragma once
 
-#include "swaggifier/model/batch_rows.hpp"
-#include "swaggifier/core/expert_tier.hpp"
-#include "swaggifier/core/pooled_kv.hpp"
-#include "swaggifier/core/ram_table.hpp"
-#include "swaggifier/model/adapter.hpp"
-#include "swaggifier/model/batch_driver.hpp"
-#include "swaggifier/model/split_hooks.hpp"
-#include "swaggifier/program/flag_rules.hpp"
-#include "swaggifier/ngram/ple_reader.hpp"
+#include "hosohoso/model/batch_rows.hpp"
+#include "hosohoso/core/expert_tier.hpp"
+#include "hosohoso/core/pooled_kv.hpp"
+#include "hosohoso/core/ram_table.hpp"
+#include "hosohoso/model/adapter.hpp"
+#include "hosohoso/model/batch_driver.hpp"
+#include "hosohoso/model/split_hooks.hpp"
+#include "hosohoso/program/flag_rules.hpp"
+#include "hosohoso/ngram/ple_reader.hpp"
 #include "models/hy4flash/dfly.hpp"   // DFLY HOOK
 #include "models/hy4flash/pack.hpp"
 #include "models/hy4flash/vision_encoder.hpp"   // [vision]
@@ -23,7 +23,7 @@
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::hy4flash {
+namespace hosohoso::models::hy4flash {
 
 struct DevTensor {
     void* ptr = nullptr;
@@ -175,4 +175,4 @@ private:
 /// KV pool as its conversation grows (kv_back).
 std::unique_ptr<model::ModelSession> make_session(Hy4Model& model, std::string& err);
 
-}  // namespace swaggifier::models::hy4flash
+}  // namespace hosohoso::models::hy4flash

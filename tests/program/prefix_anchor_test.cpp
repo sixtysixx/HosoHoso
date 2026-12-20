@@ -8,13 +8,13 @@
 #include <string>
 #include <vector>
 
-using swaggifier::program::serve::HeldMeet;
-using swaggifier::program::serve::meet_held;
-using swaggifier::program::serve::respell_before_media;
-using swaggifier::program::serve::respell_fits;
-using swaggifier::program::serve::shared_start;
-using swaggifier::program::serve::slot_cover;
-using swaggifier::program::serve::splice_held;
+using hosohoso::program::serve::HeldMeet;
+using hosohoso::program::serve::meet_held;
+using hosohoso::program::serve::respell_before_media;
+using hosohoso::program::serve::respell_fits;
+using hosohoso::program::serve::shared_start;
+using hosohoso::program::serve::slot_cover;
+using hosohoso::program::serve::splice_held;
 using Ids = std::vector<int32_t>;
 
 namespace {

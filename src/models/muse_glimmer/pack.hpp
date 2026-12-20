@@ -1,14 +1,14 @@
-// src/models/muse_glimmer/pack.hpp - MuseGlimmer .swaggifier pack definitions
+// src/models/muse_glimmer/pack.hpp - MuseGlimmer .hosohoso pack definitions
 #pragma once
 
-#include "swaggifier/core/model_file.hpp"
+#include "hosohoso/core/model_file.hpp"
 
 #include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::muse_glimmer {
+namespace hosohoso::models::muse_glimmer {
 
 struct Geometry {
     int n_layers = 52;
@@ -76,4 +76,4 @@ struct Pack {
 
 bool open_pack(const std::string& path, Pack& p, std::string& err);
 
-}  // namespace swaggifier::models::muse_glimmer
+}  // namespace hosohoso::models::muse_glimmer

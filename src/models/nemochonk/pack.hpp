@@ -1,14 +1,14 @@
-// src/models/nemochonk/pack.hpp - NemoChonk .swaggifier pack definitions
+// src/models/nemochonk/pack.hpp - NemoChonk .hosohoso pack definitions
 #pragma once
 
-#include "swaggifier/core/model_file.hpp"
+#include "hosohoso/core/model_file.hpp"
 
 #include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::nemochonk {
+namespace hosohoso::models::nemochonk {
 
 struct Geometry {
     int n_layers = 40;
@@ -76,4 +76,4 @@ struct Pack {
 
 bool open_pack(const std::string& path, Pack& p, std::string& err);
 
-}  // namespace swaggifier::models::nemochonk
+}  // namespace hosohoso::models::nemochonk

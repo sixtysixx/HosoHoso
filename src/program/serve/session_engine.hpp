@@ -2,12 +2,12 @@
 #pragma once
 
 #include "request.hpp"
-#include "swaggifier/model/adapter.hpp"
+#include "hosohoso/model/adapter.hpp"
 
-namespace swaggifier::program::serve {
+namespace hosohoso::program::serve {
 
 /// Serves until QUIT or stdin closes; returns the process exit code.
-int run_session(CommonOptions& o, swaggifier::core::ModelFile& file, const swaggifier::model::ModelAdapter& adapter,
-                swaggifier::model::Started& started);
+int run_session(CommonOptions& o, hosohoso::core::ModelFile& file, const hosohoso::model::ModelAdapter& adapter,
+                hosohoso::model::Started& started);
 
-}  // namespace swaggifier::program::serve
+}  // namespace hosohoso::program::serve

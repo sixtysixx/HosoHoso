@@ -86,7 +86,7 @@ OWN_PAGE_ROUTES = {
     "/v1/trace": "a trace dump can be written",
 }
 _CORS_HEADER_RE = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z, ]+")
-# What this server offers beyond the OpenAI, Anthropic and llama.cpp APIs, listed under /props "swaggifier"
+# What this server offers beyond the OpenAI, Anthropic and llama.cpp APIs, listed under /props "hosohoso"
 CAPABILITIES = ["answer_now", "logprobs", "documents"]
 TURN_POLL_S = 0.5                           # how soon a request waiting for its turn notices its client left
 # The longest a connection may stay silent before its handler thread gives it up. Without one, a client whose
@@ -601,13 +601,13 @@ def make_handler(target: Service | Router):
                 self.wfile.write(body)
             elif path in ("/health", "/api/health"):
                 if router.registering and not router.services:
-                    return self._json(503, {"status": "starting", "service": "swaggifier", "api_key": bool(shared.api_key),
+                    return self._json(503, {"status": "starting", "service": "hosohoso", "api_key": bool(shared.api_key),
                                             "startup": router.registry.status()}, {"Retry-After": str(RETRY_AFTER_S)})
                 shown = router.shown()
                 load = shown.load_progress()
                 body = {"status": "ok", "max_context": shown.engine.max_context, "model": shown.model,
                         "images": shown.vision is not None, "api_key": bool(shared.api_key),
-                        "loaded": shown.loaded(), "loading": shown.loading, "service": "swaggifier",
+                        "loaded": shown.loaded(), "loading": shown.loading, "service": "hosohoso",
                         "percent": load.get("percent") if load else None, "swap": router.swap_status()}
                 if shown.loading and getattr(shared, "health_loading_503", False):
                     # --health-loading 503: a proxy in front takes any 200 as ready; this is the load, in the shape it reads
@@ -646,7 +646,7 @@ def make_handler(target: Service | Router):
                     s.pop(k, None)
                 self._json(200, s)
             elif path == "/api/extra/version":
-                self._json(200, {"result": "KoboldCpp", "version": "1.122.1-swaggifier-raw"})
+                self._json(200, {"result": "KoboldCpp", "version": "1.122.1-hosohoso-raw"})
             elif path in ("/v1/models", "/models"):
                 if self._authorized():
                     models = router.models()
@@ -665,7 +665,7 @@ def make_handler(target: Service | Router):
                     self._json(200, shown.slot_table()[0] if loaded else [])
             elif path == "/v1/status":
                 if self._authorized():
-                    status = router.shown().v1_status() if router.services else {"service": "swaggifier"}
+                    status = router.shown().v1_status() if router.services else {"service": "hosohoso"}
                     startup = {"startup": router.registry.status()} if router.registry is not None else {}
                     self._json(200, {**status, "models": router.models(), "swap": router.swap_status(), **startup})
             elif path in POST_ONLY_PATHS:
@@ -968,9 +968,9 @@ def make_handler(target: Service | Router):
                 props["model_path"] = svc.engine.model_path
             version = getattr(svc.engine, "info", {}).get("version")
             if version:
-                props["build_info"] = "swaggifier " + str(version)
+                props["build_info"] = "hosohoso " + str(version)
             # "video" only where a video can be read: image input on, a model that reads video, FFmpeg found
-            props["swaggifier"] = {"version": str(version) if version else None,
+            props["hosohoso"] = {"version": str(version) if version else None,
                                "capabilities": list(CAPABILITIES) + (["video"] if svc.video_on() else [])}
             self._json(200, props)
 
@@ -1600,7 +1600,7 @@ def make_handler(target: Service | Router):
             self.svc.reasoning_budget(req)                         # a bad value is a 400 before streaming
             checked_sampling(req)                             # likewise a sampling value out of range
             self.svc.require_more_samplers(req)              # likewise a sampler the server was not started for
-            req[LOGPROBS_KEY] = checked_logprobs(req)         # Swaggifier's logprobs, as Chat Completions takes them
+            req[LOGPROBS_KEY] = checked_logprobs(req)         # HosoHoso's logprobs, as Chat Completions takes them
             stop_strings(req)                                 # likewise a bad stop
             self._open_live("msg_" + uuid.uuid4().hex[:24], req)
             self._take_turn(bool(req.get("stream")), messages=messages)

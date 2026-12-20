@@ -1,10 +1,10 @@
 // src/models/inkling2/kernels/dflash2.cu - Inkling 2's DFlash 2 block-diffusion drafter kernels
-// (include/swaggifier/models/inkling2/dflash2_kernels.hpp).
-#include "swaggifier/models/inkling2/dflash2_kernels.hpp"
+// (include/hosohoso/models/inkling2/dflash2_kernels.hpp).
+#include "hosohoso/models/inkling2/dflash2_kernels.hpp"
 
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/kernels/q8_1_finite.hpp"
-#include "swaggifier/models/inkling2/kernels.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/kernels/q8_1_finite.hpp"
+#include "hosohoso/models/inkling2/kernels.hpp"
 
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
@@ -14,15 +14,15 @@
 #include <stdexcept>
 #include <string>
 
-namespace swaggifier::models::inkling2 {
+namespace hosohoso::models::inkling2 {
 namespace {
 
-using swaggifier::kernels::launch_pdl;
-using swaggifier::kernels::pdl_launch_dependents;
-using swaggifier::kernels::pdl_wait;
-using swaggifier::kernels::q8_1_ds;
-using swaggifier::kernels::q8_1_finite;
-using swaggifier::kernels::q8_1_quant;
+using hosohoso::kernels::launch_pdl;
+using hosohoso::kernels::pdl_launch_dependents;
+using hosohoso::kernels::pdl_wait;
+using hosohoso::kernels::q8_1_ds;
+using hosohoso::kernels::q8_1_finite;
+using hosohoso::kernels::q8_1_quant;
 
 constexpr int kThreads = 256;
 constexpr int kPer = kWidth / kThreads;   // 9
@@ -953,4 +953,4 @@ void dflash2_select(const int32_t* meta, int meta_stride, const int32_t* cand, c
     check("select");
 }
 
-}  // namespace swaggifier::models::inkling2
+}  // namespace hosohoso::models::inkling2

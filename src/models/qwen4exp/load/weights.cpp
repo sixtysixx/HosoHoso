@@ -1,15 +1,15 @@
-#include "swaggifier/core/gpu_mem_info.hpp"
-#include "swaggifier/core/device_copy.hpp"
-#include "swaggifier/models/qwen4exp/shared_names.hpp"
+#include "hosohoso/core/gpu_mem_info.hpp"
+#include "hosohoso/core/device_copy.hpp"
+#include "hosohoso/models/qwen4exp/shared_names.hpp"
 #include "../cli/loop_adapter.hpp"
 #include "context.hpp"
-#include "swaggifier/core/loader.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
+#include "hosohoso/core/loader.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
 #include <cuda_runtime.h>
-#include "swaggifier/models/qwen4exp/decode/dflash2.hpp"
-#include "swaggifier/models/qwen4exp/decode/dmtp.hpp"
+#include "hosohoso/models/qwen4exp/decode/dflash2.hpp"
+#include "hosohoso/models/qwen4exp/decode/dmtp.hpp"
 
-namespace swaggifier::models::qwen4exp::generate {
+namespace hosohoso::models::qwen4exp::generate {
 
 
 int weights(Context& context) {
@@ -28,14 +28,14 @@ int weights(Context& context) {
     // and every expert (what the RAM and VRAM checks below weigh; the start's total is what its pass places).
     uint64_t model_bytes = 0, expert_total_bytes = 0, cuda0_fixed_bytes = 0;   // the latter: all but the cache fill
     for (int64_t l = 0; l < g.n_layers; ++l)
-        expert_total_bytes += (uint64_t) g.n_expert * swaggifier::kernels::cpu::expert_layout().blob_bytes(l);
+        expert_total_bytes += (uint64_t) g.n_expert * hosohoso::kernels::cpu::expert_layout().blob_bytes(l);
     // The default expert mode copies every expert into RAM and keeps it there, so a machine that cannot hold them
     // would swap until it froze.  Refuse before anything is allocated.  (A shared arena may already be in RAM.)
     if (!o.mmap_experts && o.shared_expert_arena.empty()) {
         bool known = false;
-        const uint64_t budget = swaggifier::platform::ram_budget(&known);
+        const uint64_t budget = hosohoso::platform::ram_budget(&known);
         if (known && expert_total_bytes > budget) {
-            swaggifier::log::error("swaggifier", "the experts need %.1f GiB of RAM, %.1f GiB can be pinned; use "
+            hosohoso::log::error("hosohoso", "the experts need %.1f GiB of RAM, %.1f GiB can be pinned; use "
                                  "--resident-experts or --mmap-experts",
                          (double) expert_total_bytes / 1073741824.0,
                          (double) budget / 1073741824.0);
@@ -49,46 +49,46 @@ int weights(Context& context) {
     std::set<std::string> index_names;
     for_each_index_name(pack_files.index, [&](const std::string& n) { index_names.insert(n); });
     const bool planned =
-        swaggifier::core::NativeDense::plan_bytes(o.native_shards, true, 0, -1, dense_bytes, err) &&
-        swaggifier::core::NativeHead::plan_bytes(o.native_shards, *context.model_file, head_bytes, err) &&
+        hosohoso::core::NativeDense::plan_bytes(o.native_shards, true, 0, -1, dense_bytes, err) &&
+        hosohoso::core::NativeHead::plan_bytes(o.native_shards, *context.model_file, head_bytes, err) &&
         (o.mtp.empty() || o.spec < 2 ||
-         swaggifier::core::MtpDrafter::plan_bytes(swaggifier::core::MtpFiles::from(srcs),
-                                              swaggifier::core::MtpDrafter::draft_geometry(swaggifier::core::MtpFiles::from(srcs), g),
+         hosohoso::core::MtpDrafter::plan_bytes(hosohoso::core::MtpFiles::from(srcs),
+                                              hosohoso::core::MtpDrafter::draft_geometry(hosohoso::core::MtpFiles::from(srcs), g),
                                               mtp_bytes, err));
     uint64_t df_bytes = 0;
     if (planned && !o.dflash2.empty() && o.spec >= 2) {
-        swaggifier::core::Dflash2Config dc;
-        if (!swaggifier::core::Dflash2Config::from_meta(context.model_file->meta(), g, srcs.dflash2.bytes, dc, err)) {
-            swaggifier::log::error("swaggifier generate", "%s", err.c_str());
+        hosohoso::core::Dflash2Config dc;
+        if (!hosohoso::core::Dflash2Config::from_meta(context.model_file->meta(), g, srcs.dflash2.bytes, dc, err)) {
+            hosohoso::log::error("hosohoso generate", "%s", err.c_str());
             return 1;
         }
         uint64_t df_sec = srcs.dflash2.bytes;
-        if (const swaggifier::core::Json* dfm = context.model_file->meta().get("dflash2")) {
-            if (const swaggifier::core::Json* ts = dfm->get("tensors")) {
-                const swaggifier::core::Json* cb = ts->get("candidate_selector.predecessor_codebook");
+        if (const hosohoso::core::Json* dfm = context.model_file->meta().get("dflash2")) {
+            if (const hosohoso::core::Json* ts = dfm->get("tensors")) {
+                const hosohoso::core::Json* cb = ts->get("candidate_selector.predecessor_codebook");
                 if (cb == nullptr) cb = ts->get("selector.pred");
-                const swaggifier::core::Json* b = cb ? cb->get("bytes") : nullptr;
-                if (b != nullptr && b->type == swaggifier::core::Json::Type::Int && !b->neg &&
+                const hosohoso::core::Json* b = cb ? cb->get("bytes") : nullptr;
+                if (b != nullptr && b->type == hosohoso::core::Json::Type::Int && !b->neg &&
                     b->u64() > 0 && b->u64() % 256 == 0 && b->u64() < df_sec / 2) {
                     df_sec -= 2 * b->u64();
                 }
             }
         }
-        df_bytes = swaggifier::core::Dflash2Drafter::plan_bytes(dc, g, std::max(o.batch, 1),
-                                                            swaggifier::models::qwen4exp::window_rows(o), df_sec,
+        df_bytes = hosohoso::core::Dflash2Drafter::plan_bytes(dc, g, std::max(o.batch, 1),
+                                                            hosohoso::models::qwen4exp::window_rows(o), df_sec,
                                                             head_bytes);
     }
     // the DMTP drafter's bytes: the full-attention rings hold the context ceiling, capped at 262144 cells (v1)
     uint64_t dm_bytes = 0;
     if (planned && !o.dmtp.empty() && o.spec >= 2) {
-        swaggifier::core::DmtpConfig dc;
-        if (!swaggifier::core::DmtpConfig::from_meta(context.model_file->meta(), g, srcs.dmtp.bytes, dc, err)) {
-            swaggifier::log::error("swaggifier generate", "%s", err.c_str());
+        hosohoso::core::DmtpConfig dc;
+        if (!hosohoso::core::DmtpConfig::from_meta(context.model_file->meta(), g, srcs.dmtp.bytes, dc, err)) {
+            hosohoso::log::error("hosohoso generate", "%s", err.c_str());
             return 1;
         }
-        dm_bytes = swaggifier::core::DmtpDrafter::plan_bytes(dc, g, std::max(o.batch, 1), srcs.dmtp.bytes, head_bytes,
+        dm_bytes = hosohoso::core::DmtpDrafter::plan_bytes(dc, g, std::max(o.batch, 1), srcs.dmtp.bytes, head_bytes,
                                                          std::min(o.max_context, (int64_t) 262144),
-                                                         swaggifier::core::dmtp_weights_of(o.dmtp_weights));
+                                                         hosohoso::core::dmtp_weights_of(o.dmtp_weights));
     }
     if (planned) {
         // a layer split loads each stage's layers (the dense bytes partition) and the drafter's own copy of the head
@@ -96,14 +96,14 @@ int weights(Context& context) {
         cuda0_fixed_bytes = pool_bytes + dense_bytes + head_bytes + (draft_head ? head_bytes : 0) + mtp_bytes + df_bytes +
                             dm_bytes +
                             dense_i8.bytes(0, i8_hi, true) +
-                            swaggifier::core::Verifier::hc8_plan_bytes(
+                            hosohoso::core::Verifier::hc8_plan_bytes(
                                 [&](const std::string& n) {
-                                    return swaggifier::core::hc_fp8_loaded() ? n.rfind("blk.", 0) != 0 || std::atoll(n.c_str() + 4) < i8_hi
+                                    return hosohoso::core::hc_fp8_loaded() ? n.rfind("blk.", 0) != 0 || std::atoll(n.c_str() + 4) < i8_hi
                                                            : index_names.count(n) > 0;
                                 }, g);
         model_bytes = cuda0_fixed_bytes + expert_total_bytes;
     } else {
-        swaggifier::log::warn("swaggifier generate", "the model's size not computed: %s", err.c_str());
+        hosohoso::log::warn("hosohoso generate", "the model's size not computed: %s", err.c_str());
     }
     void* arena = nullptr;
     if (const cudaError_t ce = cudaMalloc(&arena, pool_bytes); ce != cudaSuccess) {
@@ -111,8 +111,8 @@ int weights(Context& context) {
         // missing is held by something else: say how much was free
         cudaGetLastError();
         size_t free_b = 0, total_b = 0;
-        swaggifier::core::gpu_mem_info(&free_b, &total_b);
-        swaggifier::log::error("swaggifier generate", "cudaMalloc(%llu) for the weight arena failed (%s): %llu MiB of %llu "
+        hosohoso::core::gpu_mem_info(&free_b, &total_b);
+        hosohoso::log::error("hosohoso generate", "cudaMalloc(%llu) for the weight arena failed (%s): %llu MiB of %llu "
                              "MiB VRAM free on this GPU. The arena is allocated first, before the KV and expert "
                              "caches: another program (or an engine that is still exiting) holds the rest - "
                              "nvidia-smi / rocm-smi lists them",
@@ -127,49 +127,49 @@ int weights(Context& context) {
         load_t0 = t;
         return s;
     };
-    swaggifier::core::WeightTable wt;
+    hosohoso::core::WeightTable wt;
     if (!wt.load(pack_files, arena, pool_bytes, err, skip.empty() ? nullptr : &skip, true, context.reads)) {
         return fatal_start_error(err);
     }
     // the 2048-wide shape's hyper-connection down and up matrices: the pack's FP8 copies, their only form
-    if (swaggifier::core::hc_fp8_loaded() && !swaggifier::core::hc_fp8_place(wt, 0, i8_hi, nullptr, *context.reads, err))
+    if (hosohoso::core::hc_fp8_loaded() && !hosohoso::core::hc_fp8_place(wt, 0, i8_hi, nullptr, *context.reads, err))
         return fatal_start_error(err);
     // every tensor's shape and engine form against what the kernels read (skipped rows keep their metadata)
-    if (!swaggifier::core::check_all(wt, g, err)) {
+    if (!hosohoso::core::check_all(wt, g, err)) {
         return fatal_start_error(o.model + ": " + err);
     }
-    swaggifier::log::info("swaggifier generate", "%llu MiB of weights from %s laid out in %.1f s (%zu tensors "
+    hosohoso::log::info("hosohoso generate", "%llu MiB of weights from %s laid out in %.1f s (%zu tensors "
                          "skipped: served from the source tensors)",
                  (unsigned long long) (pool_bytes >> 20), o.model.c_str(), load_s(), skip.size());
     if (!hc8_names.empty()) {
         // the matrices held only as 8-bit copies are registered from the model file's table
         for (const std::string& n : hc8_names) {
-            const swaggifier::core::WeightRef* r0 = wt.find(n);
-            const void* q = r0 ? swaggifier::core::hc8_table_adopt(n, nullptr, (int) r0->ne1, (int) r0->ne0, *context.reads) : nullptr;
+            const hosohoso::core::WeightRef* r0 = wt.find(n);
+            const void* q = r0 ? hosohoso::core::hc8_table_adopt(n, nullptr, (int) r0->ne1, (int) r0->ne0, *context.reads) : nullptr;
             if (q == nullptr || !wt.rebind(n, q)) {
-                swaggifier::log::error("swaggifier generate", "hc8: no 8-bit copy of %s", n.c_str());
+                hosohoso::log::error("hosohoso generate", "hc8: no 8-bit copy of %s", n.c_str());
                 return 1;
             }
         }
         for (const auto& kv : wt.all())   // the injections stay bf16 in the arena, with copies beside them
             if (kv.first.ends_with("_inject.weight") && kv.first.find(".hc_") != std::string::npos && kv.second.data &&
-                swaggifier::core::hc8_table_adopt(kv.first, (const uint16_t*) kv.second.data, (int) kv.second.ne1,
+                hosohoso::core::hc8_table_adopt(kv.first, (const uint16_t*) kv.second.data, (int) kv.second.ne1,
                                               (int) kv.second.ne0, *context.reads) == nullptr) {
-                swaggifier::log::error("swaggifier generate", "hc8: no 8-bit copy of %s", kv.first.c_str());
+                hosohoso::log::error("hosohoso generate", "hc8: no 8-bit copy of %s", kv.first.c_str());
                 return 1;
             }
-        swaggifier::log::info("swaggifier hc8", "%zu hyper-connection matrices held only as 8-bit copies (%.0f MiB of copies) "
+        hosohoso::log::info("hosohoso hc8", "%zu hyper-connection matrices held only as 8-bit copies (%.0f MiB of copies) "
                              "in %.1f s",
-                     hc8_names.size(), (double) swaggifier::kernels::hc8_bytes() / 1048576.0, load_s());
+                     hc8_names.size(), (double) hosohoso::kernels::hc8_bytes() / 1048576.0, load_s());
     }
 
-    swaggifier::core::NativeDense native_dense;
+    hosohoso::core::NativeDense native_dense;
     {
         if (!native_dense.load(o.native_shards, wt, err, true, 0, -1, nullptr, 0, context.reads)) {
-            swaggifier::log::error("swaggifier generate", "native dense projections: %s", err.c_str());
+            hosohoso::log::error("hosohoso generate", "native dense projections: %s", err.c_str());
             return 1;
         }
-        swaggifier::log::info("swaggifier generate", "%zu native projection matrices, %.2f MiB of weights, in %.1f s",
+        hosohoso::log::info("hosohoso generate", "%zu native projection matrices, %.2f MiB of weights, in %.1f s",
                      native_dense.tensor_count(), (double) native_dense.weight_bytes() / (1024.0 * 1024.0), load_s());
     }
 
@@ -179,28 +179,28 @@ int weights(Context& context) {
         const uint64_t bytes = dense_i8.bytes(0, i8_hi, true);
         void* block = nullptr;
         if (bytes > 0 && cudaMalloc(&block, bytes) != cudaSuccess) {
-            swaggifier::log::error("swaggifier generate", "dense_i8: no room for %.0f MiB of int8 projections", (double) bytes / 1048576.0);
+            hosohoso::log::error("hosohoso generate", "dense_i8: no room for %.0f MiB of int8 projections", (double) bytes / 1048576.0);
             return 1;
         }
         // the int8-row matrices' shared activation scratch (WeightRef::native_q8_1), as wide as the widest input
         void* i8_q8_1 = nullptr;
-        if (cudaMalloc(&i8_q8_1, swaggifier::kernels::native_q8_1_bytes(8192)) != cudaSuccess) {
-            swaggifier::log::error("swaggifier generate", "dense_i8: no room for the activation scratch");
+        if (cudaMalloc(&i8_q8_1, hosohoso::kernels::native_q8_1_bytes(8192)) != cudaSuccess) {
+            hosohoso::log::error("hosohoso generate", "dense_i8: no room for the activation scratch");
             return 1;
         }
         int dev = 0;
         cudaGetDevice(&dev);
         if (!dense_i8.place(*context.model_file, wt, (uint8_t*) block, 0, i8_hi, true, dev, i8_q8_1, *context.reads, err)) {
-            swaggifier::log::error("swaggifier generate", "%s", err.c_str());
+            hosohoso::log::error("hosohoso generate", "%s", err.c_str());
             return 1;
         }
-        swaggifier::log::info("swaggifier generate", "dense_i8: %.0f MiB of int8 projections", (double) bytes / 1048576.0);
+        hosohoso::log::info("hosohoso generate", "dense_i8: %.0f MiB of int8 projections", (double) bytes / 1048576.0);
     }
 
     // The fused hyper-connection read needs the layout where R lags by one pending write; the per-stage measurement
     // needs the unfused layout of R.
-    swaggifier::core::layer_set_fused_gr(!o.gpu_stages && !o.stage_timing);
-    // The vision path: every rope kernel reads a cell's (t, h, w) from this table (swaggifier/kernels/mrope.hpp).  It is
+    hosohoso::core::layer_set_fused_gr(!o.gpu_stages && !o.stage_timing);
+    // The vision path: every rope kernel reads a cell's (t, h, w) from this table (hosohoso/kernels/mrope.hpp).  It is
     // the identity until an image request, and it is set here, before any CUDA graph captures a rope kernel.
     int32_t* d_mrope = nullptr;
     std::vector<int32_t> mrope_host;
@@ -209,55 +209,55 @@ int weights(Context& context) {
         // other slot's rows read (a slot's rotary positions are staged as its range's offset + cell, see
         // Verifier::set_slot_rope_offset)
         const int64_t cells = o.max_context + 64;
-        const int64_t ranges = 1 + std::min<int64_t>(std::max(o.batch, 1), swaggifier::kernels::kMropeSlots);
+        const int64_t ranges = 1 + std::min<int64_t>(std::max(o.batch, 1), hosohoso::kernels::kMropeSlots);
         mrope_host.resize((size_t) (cells * ranges) * 3);
         for (int64_t c = 0; c < cells * ranges; ++c)
             mrope_host[(size_t) c * 3] = mrope_host[(size_t) c * 3 + 1] = mrope_host[(size_t) c * 3 + 2] = (int32_t) (c % cells);
         if (cudaMalloc(&d_mrope, mrope_host.size() * sizeof(int32_t)) != cudaSuccess ||
-            swaggifier::core::device_copy(d_mrope, mrope_host.data(), mrope_host.size() * sizeof(int32_t), cudaMemcpyHostToDevice) !=
+            hosohoso::core::device_copy(d_mrope, mrope_host.data(), mrope_host.size() * sizeof(int32_t), cudaMemcpyHostToDevice) !=
                 cudaSuccess) {
-            swaggifier::log::error("swaggifier generate", "cannot allocate the image position table");
+            hosohoso::log::error("hosohoso generate", "cannot allocate the image position table");
             return 1;
         }
-        swaggifier::kernels::mrope_table_set(d_mrope);
+        hosohoso::kernels::mrope_table_set(d_mrope);
     }
     // before session_init: every graph captured from here on has the vector's kernels where it applies
     std::string cvec_summary = "0";
     if (!o.cvec_files.empty()) {
         std::string ce;
         if (!cli::load_control_vectors(o, g, cvec_summary, ce)) {
-            swaggifier::log::error("swaggifier generate", "control vector: %s", ce.c_str());
+            hosohoso::log::error("hosohoso generate", "control vector: %s", ce.c_str());
             return 2;
         }
     }
     if (!o.loop_path.empty()) {
         std::string le;
         if (!cli::load_loop_adapter(o, g, le)) {
-            swaggifier::log::error("swaggifier generate", "loop adapter: %s", le.c_str());
+            hosohoso::log::error("hosohoso generate", "loop adapter: %s", le.c_str());
             return 2;
         }
     }
     if (o.max_context < (int64_t) o.tokens.size() + o.max_new) {
-        swaggifier::log::error("swaggifier generate", "--max-context %lld cannot hold %zu prompt + %lld new tokens",
+        hosohoso::log::error("hosohoso generate", "--max-context %lld cannot hold %zu prompt + %lld new tokens",
                      (long long) o.max_context, o.tokens.size(), (long long) o.max_new);
         return 2;
     }
 
-    swaggifier::core::SessionState ss;
+    hosohoso::core::SessionState ss;
     void* sbuf = nullptr;   // allocated after the layer-split search, sized to CUDA0's own layer range (the carve)
     // The engine runs its captured graphs and kernels on its own stream, not the legacy default stream: every
     // session call - `session_capture`, `session_replay`, `session_token` and `session_loop` - is handed that stream,
     // because a launch through stream 0 carries a large fixed per-launch cost.
     cudaStream_t main_stream = nullptr;
     if (cudaStreamCreateWithFlags(&main_stream, cudaStreamNonBlocking) != cudaSuccess) {
-        swaggifier::log::error("swaggifier generate", "cannot create the main stream");
+        hosohoso::log::error("hosohoso generate", "cannot create the main stream");
         return 1;
     }
     void* const main_cs = (void*) main_stream;
 
-    swaggifier::core::Doorbell db;
-    if (swaggifier::core::doorbell_init(g, K, db) == 0) {
-        swaggifier::log::error("swaggifier generate", "doorbell_init failed");
+    hosohoso::core::Doorbell db;
+    if (hosohoso::core::doorbell_init(g, K, db) == 0) {
+        hosohoso::log::error("hosohoso generate", "doorbell_init failed");
         return 1;
     }
     ss.db = &db;

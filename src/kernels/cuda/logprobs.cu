@@ -1,11 +1,11 @@
 // src/kernels/cuda/logprobs.cu - a pick's log probability and its row's likeliest tokens (see the header).
-#include "swaggifier/kernels/logprobs.hpp"
+#include "hosohoso/kernels/logprobs.hpp"
 
 #include <cuda_runtime.h>
 
 #include <cmath>
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 constexpr int kThreads = 256;
@@ -187,4 +187,4 @@ void row_logprobs(const float* logits, int n_rows, int n_vocab, const int32_t* p
     merge_kernel<<<n_rows, kThreads, 0, st>>>(logits, n_vocab, picks, top, out, scratch);
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

@@ -22,7 +22,7 @@ class Utf8Streams(unittest.TestCase):
         try:
             with mock.patch.object(sys, "stdout", out), \
                  mock.patch.object(sys, "stderr", err), \
-                 mock.patch.object(sys, "argv", ["server.py", "--model", "nonexistent_utf8_check.swaggifier"]):
+                 mock.patch.object(sys, "argv", ["server.py", "--model", "nonexistent_utf8_check.hosohoso"]):
                 with self.assertRaises(SystemExit) as cm:
                     server.main()
                 self.assertEqual(cm.exception.code, 2)

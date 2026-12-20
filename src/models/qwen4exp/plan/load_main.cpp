@@ -1,11 +1,11 @@
-// src/models/qwen4exp/plan/load_main.cpp - `swaggifier-load`: the expert arena load, measurable at any scale.
+// src/models/qwen4exp/plan/load_main.cpp - `hosohoso-load`: the expert arena load, measurable at any scale.
 //
 // It loads with several threads in large chunks and checksums each layer.  The size is a FLAG rather than hard-coded because the honest way to measure a 34 GB
 // load is to measure a smaller one first and project - and because pinning 34 GB evicts every page of page
 // cache on the machine, which is not something a test should do while other work is running.
-#include "swaggifier/core/pinned.hpp"
-#include "swaggifier/core/loader.hpp"
-#include "swaggifier/platform/file.hpp"
+#include "hosohoso/core/pinned.hpp"
+#include "hosohoso/core/loader.hpp"
+#include "hosohoso/platform/file.hpp"
 
 #include <chrono>
 #include <cstdio>
@@ -15,7 +15,7 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
 int main(int argc, char** argv) {
     std::string path;
@@ -29,7 +29,7 @@ int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         auto val = [&]() -> const char* {
-            if (i + 1 >= argc) { swaggifier::log::error("swaggifier", "%s needs a value", a.c_str()); std::exit(2); }
+            if (i + 1 >= argc) { hosohoso::log::error("hosohoso", "%s needs a value", a.c_str()); std::exit(2); }
             return argv[++i];
         };
         if (a == "--file") path = val();
@@ -38,21 +38,21 @@ int main(int argc, char** argv) {
         else if (a == "--no-pin") pin = false;
         else if (a == "--stream") stream = true;
         else if (a == "--help" || a == "-h") {
-            std::printf("usage: swaggifier-load --file experts.bin [--layers N] [--threads N]\n"
+            std::printf("usage: hosohoso-load --file experts.bin [--layers N] [--threads N]\n"
                         "                   [--no-pin]\n");
             return 0;
         } else {
-            swaggifier::log::error("swaggifier", "unknown argument: %s", a.c_str());
+            hosohoso::log::error("hosohoso", "unknown argument: %s", a.c_str());
             return 2;
         }
     }
-    if (path.empty()) { swaggifier::log::error("swaggifier", "--file is required"); return 2; }
-    if (layers == 0) { swaggifier::log::error("swaggifier", "--layers must be >= 1"); return 2; }
-    if (threads < 1) { swaggifier::log::error("swaggifier", "--threads must be >= 1"); return 2; }
+    if (path.empty()) { hosohoso::log::error("hosohoso", "--file is required"); return 2; }
+    if (layers == 0) { hosohoso::log::error("hosohoso", "--layers must be >= 1"); return 2; }
+    if (threads < 1) { hosohoso::log::error("hosohoso", "--threads must be >= 1"); return 2; }
 
     const uint64_t layer_bytes = blobs_per_layer * blob_bytes;
     if (layers > (std::numeric_limits<uint64_t>::max)() / layer_bytes) {
-        swaggifier::log::error("swaggifier", "--layers overflows arena byte size");
+        hosohoso::log::error("hosohoso", "--layers overflows arena byte size");
         return 2;
     }
     const uint64_t bytes = layers * layer_bytes;
@@ -60,36 +60,36 @@ int main(int argc, char** argv) {
                 (unsigned long long) blobs_per_layer, (unsigned long long) blob_bytes,
                 (double) bytes / (1024.0 * 1024 * 1024));
 
-    std::optional<swaggifier::core::PinnedArena> arena;
+    std::optional<hosohoso::core::PinnedArena> arena;
     std::unique_ptr<uint8_t, decltype(&std::free)> raw(nullptr, &std::free);
     uint8_t* dst = nullptr;
     if (pin) {
         arena.emplace(bytes);
         std::printf("backing: %s\n", arena->note.c_str());
-        if (!arena->valid()) { swaggifier::log::error("swaggifier", "arena allocation failed"); return 1; }
+        if (!arena->valid()) { hosohoso::log::error("hosohoso", "arena allocation failed"); return 1; }
         dst = arena->data();
     } else {
         raw.reset((uint8_t*) std::malloc((size_t) bytes));
-        if (!raw) { swaggifier::log::error("swaggifier", "malloc failed"); return 1; }
+        if (!raw) { hosohoso::log::error("hosohoso", "malloc failed"); return 1; }
         dst = raw.get();
         std::printf("backing: malloc, NOT pinned (--no-pin)\n");
     }
 
-    swaggifier::core::LoadPlan plan;
+    hosohoso::core::LoadPlan plan;
     const int file = plan.file(path);
     for (uint64_t l = 0; l < layers; ++l) {
-        swaggifier::core::LoadItem it;
+        hosohoso::core::LoadItem it;
         it.file = file;
         it.off = l * layer_bytes;
         it.bytes = layer_bytes;
         it.host = dst + (size_t) (l * layer_bytes);
         plan.add(it);
     }
-    swaggifier::core::Loader loader(threads);
+    hosohoso::core::Loader loader(threads);
     std::string err;
     const auto t0 = std::chrono::steady_clock::now();
     if (!loader.run(plan, err)) {
-        swaggifier::log::error("swaggifier", "loading the experts failed: %s", err.c_str());
+        hosohoso::log::error("hosohoso", "loading the experts failed: %s", err.c_str());
         return 1;
     }
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
@@ -97,11 +97,11 @@ int main(int argc, char** argv) {
 
     std::printf("loaded %.3f GiB in %.3f s with %d threads and %llu MiB chunks  ->  %.2f GiB/s\n",
                 (double) bytes / (1024.0 * 1024 * 1024), seconds, threads,
-                (unsigned long long) (swaggifier::core::Loader::kChunk >> 20), gib_per_s);
+                (unsigned long long) (hosohoso::core::Loader::kChunk >> 20), gib_per_s);
     std::printf("per-layer checksums (FNV-1a 64):\n");
     for (uint64_t i = 0; i < layers && i < 4; ++i) {
         std::printf("  layer %llu  %016llx\n", (unsigned long long) i,
-                    (unsigned long long) swaggifier::core::fnv1a64(dst + (size_t) (i * layer_bytes), layer_bytes));
+                    (unsigned long long) hosohoso::core::fnv1a64(dst + (size_t) (i * layer_bytes), layer_bytes));
     }
     if (layers > 4) {
         std::printf("  ... %llu more (all layers loaded)\n", (unsigned long long) layers - 4);
@@ -116,8 +116,8 @@ int main(int argc, char** argv) {
             const uint64_t g = granularities[i];
             if (g == 0 || g > bytes) continue;
             const int iters = (int) (g >= bytes ? 3 : (bytes / g >= 8 ? 8 : 3));
-            const swaggifier::core::StreamStats ss =
-                swaggifier::core::stream_bandwidth(dst, (bytes / g) * g, g, iters);
+            const hosohoso::core::StreamStats ss =
+                hosohoso::core::stream_bandwidth(dst, (bytes / g) * g, g, iters);
             if (ss.seconds < 0) continue;
             std::printf("  %-18s chunk %8.2f MB  %6.2f GB/s  (%.3f GiB in %.3f s)\n", names[i],
                         (double) g / 1e6, ss.gib_per_second() * 1.073741824,
@@ -128,10 +128,10 @@ int main(int argc, char** argv) {
         (void) best;
         std::printf("\nper-token expert stream at E = 663.6 MB and hit rate h (VRAM-resident fraction):\n");
         std::printf("  %-8s %-14s %-14s %s\n", "h", "miss MB/token", "ms at 1 blob", "tok/s ceiling");
-        const swaggifier::core::StreamStats one = swaggifier::core::stream_bandwidth(dst, blob_bytes, blob_bytes, 64);
+        const hosohoso::core::StreamStats one = hosohoso::core::stream_bandwidth(dst, blob_bytes, blob_bytes, 64);
         const double one_gbps = one.gib_per_second() * 1.073741824;
         if (one.seconds <= 0.0 || one_gbps <= 0.0) {
-            swaggifier::log::warn("swaggifier", "1-blob stream measurement failed; skipping projection table");
+            hosohoso::log::warn("hosohoso", "1-blob stream measurement failed; skipping projection table");
         } else {
             for (double h : {0.0, 0.5, 0.833, 0.9, 0.95}) {
                 const double miss_mb = (1.0 - h) * 663.6;

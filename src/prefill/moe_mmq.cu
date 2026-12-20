@@ -1,6 +1,6 @@
-// src/prefill/moe_mmq.cu - see include/swaggifier/prefill/moe_mmq.hpp.  llama.cpp's MMQ (ggml-cuda, MIT) lives in
+// src/prefill/moe_mmq.cu - see include/hosohoso/prefill/moe_mmq.hpp.  llama.cpp's MMQ (ggml-cuda, MIT) lives in
 // src/prefill/mmq/; mmq_host.cu supplies the host symbols it references.
-#include "swaggifier/prefill/moe_mmq.hpp"
+#include "hosohoso/prefill/moe_mmq.hpp"
 
 #include "mmq/mmq.cuh"
 #include "mmq/quantize.cuh"
@@ -8,14 +8,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <type_traits>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::prefill::mmq {
+namespace hosohoso::prefill::mmq {
 namespace {
 
 void ck(cudaError_t e, const char* what) {
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "prefill mmq: %s: %s", what, cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "prefill mmq: %s: %s", what, cudaGetErrorString(e));
         std::exit(1);
     }
 }
@@ -175,7 +175,7 @@ void with_type(ggml_type t, F&& f) {
         case GGML_TYPE_Q6_K: f(std::integral_constant<ggml_type, GGML_TYPE_Q6_K>{}); break;
         case GGML_TYPE_NVFP4: f(std::integral_constant<ggml_type, GGML_TYPE_NVFP4>{}); break;
         default:
-            swaggifier::log::error("swaggifier", "prefill mmq: type %d is not covered", (int) t);
+            hosohoso::log::error("hosohoso", "prefill mmq: type %d is not covered", (int) t);
             std::exit(1);
     }
 }
@@ -220,7 +220,7 @@ bool fits(int t, int64_t w_rows) {
             static bool said[GGML_TYPE_COUNT] = {};
             if (t >= 0 && t < GGML_TYPE_COUNT && !said[t]) {
                 said[t] = true;
-                swaggifier::log::warn("swaggifier", "prompt kernels: llama.cpp's MMQ has no tile for %s (%lld rows) on GPU %d "
+                hosohoso::log::warn("hosohoso", "prompt kernels: llama.cpp's MMQ has no tile for %s (%lld rows) on GPU %d "
                                      "(%zu bytes of shared memory per block): that product takes the non-MMQ path ", ggml_type_name((ggml_type) t), (long long) w_rows, id, smpbo);
             }
             return false;
@@ -410,4 +410,4 @@ void iota(int32_t* dst, int64_t n, void* stream) {
     ck(cudaGetLastError(), "iota");
 }
 
-}  // namespace swaggifier::prefill::mmq
+}  // namespace hosohoso::prefill::mmq

@@ -1,13 +1,13 @@
 // tests/program/grammar_schema_test.cpp - schema-to-GBNF and the tool-call grammar, checked by running JSON text and
 // tool-call text through the parsed grammar.
 #include "tool_form_fixture.hpp"
-#include "swaggifier/program/grammar/grammar.hpp"
-#include "swaggifier/program/grammar/schema.hpp"
+#include "hosohoso/program/grammar/grammar.hpp"
+#include "hosohoso/program/grammar/schema.hpp"
 
 #include <cstdio>
 #include <string>
 
-using namespace swaggifier::program::grammar;
+using namespace hosohoso::program::grammar;
 
 static int g_fail = 0;
 #define CHECK(c)                                                              \
@@ -161,7 +161,7 @@ static void test_tools() {
     CHECK(call_ok(g, "<tool_call>\n<function=ping>\n</function>\n</tool_call>\n<tool_call>\n<function=ping>\n</function>\n</tool_call>"));
     // stays inactive until the trigger
     Triggers tr;
-    tr.words = {swaggifier::program::grammar::tool_form().trigger};
+    tr.words = {hosohoso::program::grammar::tool_form().trigger};
     GrammarState s(g, tr);
     CHECK(!s.active());
     CHECK(s.accept("I will check the weather. Let me <call"));

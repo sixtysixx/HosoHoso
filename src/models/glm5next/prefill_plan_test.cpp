@@ -8,8 +8,8 @@
 
 #include <cstdio>
 
-using namespace swaggifier::models::glm5next;
-using namespace swaggifier::models::glm5next::prefillp;
+using namespace hosohoso::models::glm5next;
+using namespace hosohoso::models::glm5next::prefillp;
 
 namespace {
 

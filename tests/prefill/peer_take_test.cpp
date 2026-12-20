@@ -1,10 +1,10 @@
 // tests/prefill/peer_take_test.cpp - the split of a layer's RAM experts between the main card and a second card (host only).
-#include "swaggifier/prefill/peer_share.hpp"
+#include "hosohoso/prefill/peer_share.hpp"
 
 #include <cstdio>
 
-using swaggifier::prefill::peer_take;
-using swaggifier::prefill::ShareRates;
+using hosohoso::prefill::peer_take;
+using hosohoso::prefill::ShareRates;
 
 static int g_fail = 0;
 #define CHECK(c)                                                          \

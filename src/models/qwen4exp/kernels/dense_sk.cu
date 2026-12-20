@@ -9,10 +9,10 @@
 // logical warp's blocks added in order (acc = fmaf(d_x, dot, acc)), the logical warps' sums in dense_tc's order, the row
 // scale last.  Logical warp w = 4 q + h owns blocks 16 c + 4 h .. + 3 of the 512-value chunks c = q, q + Q, .. (Q = 2
 // at K = 2048, the pair kernel; 6 at K = 4096, the one-matrix kernel's 24 logical warps).
-#include "swaggifier/models/qwen4exp/kernels/dense_tc.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/models/qwen4exp/kernels/dense_tc.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/log.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -21,7 +21,7 @@
 #include <cstdint>
 #include <cstdlib>
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 constexpr int kRowsPerCta = 8;   // a warp a row
@@ -414,9 +414,9 @@ void dense_sk(const void* w0, float* y0, int n_out0, const void* w1, float* y1, 
     else launch_ch<8>(ncols, w0, y0, n_out0, w1, y1, w1 ? n_out1 : 0, x_q8_1, s);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "dense_sk: %s", cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "dense_sk: %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

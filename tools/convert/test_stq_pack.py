@@ -67,14 +67,14 @@ def test_stq_pack_roundtrip() -> None:
 
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
-        base_path = root / "base.swaggifier"
+        base_path = root / "base.hosohoso"
         stq_lo = root / "stq_lo"
         stq_hi = root / "stq_hi"
-        out_path = root / "out.swaggifier"
+        out_path = root / "out.hosohoso"
         stq_lo.mkdir()
         stq_hi.mkdir()
 
-        # Build synthetic base .swaggifier with F32 routers & biases in section 'gguf'
+        # Build synthetic base .hosohoso with F32 routers & biases in section 'gguf'
         gguf_buf = bytearray()
         tensors_meta = {}
         base_routers = []

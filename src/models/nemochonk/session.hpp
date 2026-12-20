@@ -1,7 +1,7 @@
 // src/models/nemochonk/session.hpp - NemoChonk ModelSession definition
 #pragma once
 
-#include "swaggifier/model/adapter.hpp"
+#include "hosohoso/model/adapter.hpp"
 #include "models/nemochonk/model.hpp"
 
 #include <cuda_runtime.h>
@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::nemochonk {
+namespace hosohoso::models::nemochonk {
 
 class NemoSession final : public model::ModelSession {
 public:
@@ -57,4 +57,4 @@ private:
     std::string last_error_;
 };
 
-}  // namespace swaggifier::models::nemochonk
+}  // namespace hosohoso::models::nemochonk

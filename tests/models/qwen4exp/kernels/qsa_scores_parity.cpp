@@ -4,9 +4,9 @@
 // identical to the reference top-k on continuous, tied and equal scores; then a microbench line per kernel with the keys
 // warm in L2 and flushed from it.
 //   qsa_scores_parity [iters]
-#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa_seg.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa_select.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa_seg.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa_select.hpp"
 
 #include <cuda_runtime.h>
 
@@ -19,7 +19,7 @@
 #include <random>
 #include <vector>
 
-namespace k = swaggifier::kernels;
+namespace k = hosohoso::kernels;
 
 namespace {
 void ck(cudaError_t e, const char* w) {

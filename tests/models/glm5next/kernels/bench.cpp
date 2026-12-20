@@ -97,7 +97,7 @@ int main() {
         return 77;
     }
 
-    namespace g = swaggifier::models::glm5next;
+    namespace g = hosohoso::models::glm5next;
     constexpr int kHeads = 64, kHd = 128, kC = kHeads * kHd;  // 8192 channels a KDA stream
     constexpr int kKv = 512, kKpool = 4;
     constexpr int kIdxHeads = 32, kIdxDim = 128;

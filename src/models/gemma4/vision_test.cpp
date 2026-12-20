@@ -8,8 +8,8 @@
 #include <cstdio>
 #include <string>
 
-using namespace swaggifier;
-using namespace swaggifier::models::gemma4;
+using namespace hosohoso;
+using namespace hosohoso::models::gemma4;
 
 namespace {
 

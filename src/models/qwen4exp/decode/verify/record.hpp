@@ -1,21 +1,21 @@
 #pragma once
 
-#include "swaggifier/models/qwen4exp/shape.hpp"
+#include "hosohoso/models/qwen4exp/shape.hpp"
 #include "common.hpp"
-#include "swaggifier/models/qwen4exp/decode/verify.hpp"
-#include "swaggifier/models/qwen4exp/kernels/hc_fused.hpp"
-#include "swaggifier/models/qwen4exp/kernels/gr.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
-#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
-#include "swaggifier/models/qwen4exp/kernels/dec_moe.hpp"
-#include "swaggifier/models/qwen4exp/kernels/fused_gr.hpp"
-#include "swaggifier/models/qwen4exp/kernels/loop_adapter.hpp"
+#include "hosohoso/models/qwen4exp/decode/verify.hpp"
+#include "hosohoso/models/qwen4exp/kernels/hc_fused.hpp"
+#include "hosohoso/models/qwen4exp/kernels/gr.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/models/qwen4exp/kernels/ngram.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa.hpp"
+#include "hosohoso/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "hosohoso/models/qwen4exp/kernels/dec_moe.hpp"
+#include "hosohoso/models/qwen4exp/kernels/fused_gr.hpp"
+#include "hosohoso/models/qwen4exp/kernels/loop_adapter.hpp"
 #include <string>
 #include <vector>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 
 struct Verifier::WindowRecorder {
     WindowRecorder(Verifier& v, int T, cudaStream_t cs, std::string& err) : v_(v), T(T), cs(cs), err(err) {}
@@ -63,13 +63,13 @@ struct Verifier::WindowRecorder {
     // (the fused read is built for Flash-Next's widths only)
     // the fused read: Flash-Next's widths, and the 2048-wide shape's build of it (no router there)
     const bool dec_hc = kernels::hc_fused_supported() && !g.dense() &&
-                        (swaggifier::models::qwen4exp::shape_is_flash() ||
-                         swaggifier::models::qwen4exp::shape_index() == swaggifier::models::qwen4exp::kA3bShape);
+                        (hosohoso::models::qwen4exp::shape_is_flash() ||
+                         hosohoso::models::qwen4exp::shape_index() == hosohoso::models::qwen4exp::kA3bShape);
     // on sm_89 (no PDL), fusing the FFN read + router on 512-expert Flash-Next delays shared_expert fork; on
     // 256-expert Qwen4-35B-A3B the FFN read has no fused router so shared_expert still forks immediately after it.
     const bool dec_hc_ffn = dec_hc && [] (int64_t ne) {
-        if (const char* e = std::getenv("SWAGGIFIER_HC_FFN")) return e[0] != '0';
-        return (SWAGGIFIER_CUDA_CC >= 90) || (ne != 512);
+        if (const char* e = std::getenv("HOSOHOSO_HC_FFN")) return e[0] != '0';
+        return (HOSOHOSO_CUDA_CC >= 90) || (ne != 512);
     }(NE);
     // the dense chain's kernels (pdl.hpp) may start during the previous kernel's tail.  Only where that previous kernel
     // is one of them or another plain kernel; never with the profile's stamps.
@@ -99,4 +99,4 @@ struct Verifier::WindowRecorder {
     bool fuse_head_gr = false;
 };
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

@@ -2,21 +2,21 @@
 #include "models/inkling2/dflash2.hpp"
 #include "models/inkling2/draft_vocab.hpp"
 
-#include "swaggifier/core/device_copy.hpp"
-#include "swaggifier/kernels/dense_ops.hpp"
-#include "swaggifier/kernels/gqa_attn.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/kernels/nvfp4_planes.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/kernels/row_norm.hpp"
-#include "swaggifier/kernels/window_gemm.hpp"
-#include "swaggifier/prefill/fp4_dense.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/models/inkling2/dflash2_kernels.hpp"
-#include "swaggifier/models/inkling2/dspark_kernels.hpp"
-#include "swaggifier/models/inkling2/kernels.hpp"
-#include "swaggifier/prefill/moe_mmq.hpp"
+#include "hosohoso/core/device_copy.hpp"
+#include "hosohoso/kernels/dense_ops.hpp"
+#include "hosohoso/kernels/gqa_attn.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/kernels/nvfp4_planes.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/kernels/row_norm.hpp"
+#include "hosohoso/kernels/window_gemm.hpp"
+#include "hosohoso/prefill/fp4_dense.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/models/inkling2/dflash2_kernels.hpp"
+#include "hosohoso/models/inkling2/dspark_kernels.hpp"
+#include "hosohoso/models/inkling2/kernels.hpp"
+#include "hosohoso/prefill/moe_mmq.hpp"
 
 #include <cuda_runtime.h>
 
@@ -27,11 +27,11 @@
 #include <cstring>
 #include <stdexcept>
 
-namespace swaggifier::models::inkling2 {
+namespace hosohoso::models::inkling2 {
 namespace {
 
-namespace bk = swaggifier::kernels;
-namespace bp = swaggifier::prefill;
+namespace bk = hosohoso::kernels;
+namespace bp = hosohoso::prefill;
 
 constexpr int kTypeF32 = 0;
 constexpr int kTypeQ8_0 = 8;
@@ -68,7 +68,7 @@ void ws_need(const Dflash2Geometry& d, int n_vocab, size_t& partial, size_t& tic
     need(wg::Format::Nvfp4, kDf2Q, {kE}, wg::Epilogue::Store);
     need(wg::Format::Nvfp4, kE, {d.n_ff, d.n_ff}, wg::Epilogue::SwiGLU);
     need(wg::Format::Nvfp4, d.n_ff, {kE}, wg::Epilogue::Store);
-#if SWAGGIFIER_CUDA_CC < 100
+#if HOSOHOSO_CUDA_CC < 100
     need(wg::Format::Q8, kE, {n_vocab}, wg::Epilogue::Store);
 #else
     (void) n_vocab;
@@ -115,14 +115,14 @@ model::Result load_draft_vocab(int n_vocab, std::vector<int32_t>& ids) {
     std::string path = dflash2_vocab_file();
     const bool given = !path.empty();
     if (path == "none") return {};
-    if (!given) path = swaggifier::platform::install_root() + "/data/draft-vocab/inkling2-dflash2.txt";
+    if (!given) path = hosohoso::platform::install_root() + "/data/draft-vocab/inkling2-dflash2.txt";
     std::string note;
     const std::string err = inkling2::read_draft_vocab(path, given, n_vocab, kDf2TopChunk, kDf2Rescore, ids, note);
     if (!err.empty()) return {model::Status::Error, "inkling2: dflash2 drafter: --draft-vocab " + path + ": " + err};
     if (!note.empty())
-        swaggifier::log::info("swaggifier inkling2", "drafter head: whole vocabulary (%s is %s)", path.c_str(), note.c_str());
+        hosohoso::log::info("hosohoso inkling2", "drafter head: whole vocabulary (%s is %s)", path.c_str(), note.c_str());
     else if (!ids.empty())
-        swaggifier::log::info("swaggifier inkling2", "drafter head: %d of %d tokens (%s)", (int) ids.size(), n_vocab, path.c_str());
+        hosohoso::log::info("hosohoso inkling2", "drafter head: %d of %d tokens (%s)", (int) ids.size(), n_vocab, path.c_str());
     return {};
 }
 
@@ -221,7 +221,7 @@ model::Result dflash2_plan(const Pack& pack, core::LoadPlan& reads, int file, in
         L.fp4_scale = (float*) w->dev(kFp4Mats * 4, ok);
     }
 
-#if SWAGGIFIER_CUDA_CC < 100
+#if HOSOHOSO_CUDA_CC < 100
     w->head_cols = g.n_vocab;
     w->head_rows = g.n_vocab;
     w->pred = bf16("dflash2.selector.pred", (uint64_t) g.n_vocab * kDf2Rank);
@@ -278,7 +278,7 @@ model::Result dflash2_plan(const Pack& pack, core::LoadPlan& reads, int file, in
 #endif
     if (!ok) return fail(err.empty() ? "out of device memory" : err);
 
-    swaggifier::log::info("swaggifier inkling2",
+    hosohoso::log::info("hosohoso inkling2",
                       "drafter: DFlash 2, %d non-causal sliding-window layers (window %d) reading target visits %d, %d, %d, "
                       "%.2f GiB on the GPU (NVFP4 block/head/KV planes, Q8 convs & fc, rank-%d selector)",
                       d.n_layers, d.window, d.targets[0], d.targets[1], d.targets[2],
@@ -321,7 +321,7 @@ model::Result Dflash2Weights::finish(const void* head_q8, const uint16_t* emb, c
               "converting DFlash 2 planes");
         dflash2_split_fc_q8(tmp, fc_q8, s);
 
-#if SWAGGIFIER_CUDA_CC >= 100
+#if HOSOHOSO_CUDA_CC >= 100
         {   // the head's planes from a copy padded with zero rows to whole tiles, in mapped host memory (read once); with a
             // shortlist, its rows gathered from a copy of the whole head
             struct Pinned {   // a pinned host buffer freed once the stream has finished with it, however finish() ends
@@ -403,8 +403,7 @@ model::Result Dflash2Weights::finish(const void* head_q8, const uint16_t* emb, c
                 freed += q8_b - fp4_b;
             }
         }
-        check(cudaStreamSynchronize(s), "converting DFlash 2 planes failed");
-        swaggifier::log::info("swaggifier inkling2", "drafter: DFlash 2 block products in NVFP4 planes, %.1f MiB freed",
+        hosohoso::log::info("hosohoso inkling2", "drafter: DFlash 2 block products in NVFP4 planes, %.1f MiB freed",
                           (double) freed / (double) (1ull << 20));
     } catch (const std::exception& e) {
         return {model::Status::Error, std::string("inkling2: dflash2 drafter: ") + e.what()};
@@ -445,7 +444,7 @@ const Dflash2Weights::SharedScratch* Dflash2Weights::ensure_shared_scratch(std::
     s.ring_bounds = (int32_t*) alloc_z(2 * 4);
     if (ok) {
         const int32_t rb[2] = {0, (int32_t) cells};
-        if (swaggifier::core::device_copy(s.ring_bounds, rb, sizeof(rb), cudaMemcpyHostToDevice) != cudaSuccess) ok = false;
+        if (hosohoso::core::device_copy(s.ring_bounds, rb, sizeof(rb), cudaMemcpyHostToDevice) != cudaSuccess) ok = false;
     }
 
     s.x = f(R * E);
@@ -473,7 +472,7 @@ const Dflash2Weights::SharedScratch* Dflash2Weights::ensure_shared_scratch(std::
     s.hq = alloc_z(bk::native_q8_1_bytes(kE, (int) D));
     s.top_scr = alloc_z(dflash2_top16_scratch_bytes((int) D, head_cols));
     s.cand = (int32_t*) alloc_z(D * 2 * kDf2TopK * 4);
-#if SWAGGIFIER_CUDA_CC >= 100
+#if HOSOHOSO_CUDA_CC >= 100
     s.hd = f(D * E);   // the head's screen: the draft rows as NVFP4 against the NVFP4 head
     s.head_gs = f(D);
     s.head_act = alloc_z(bp::fp4_dense::act_bytes((int) D, kE));
@@ -597,14 +596,14 @@ void Dflash2Hook::commit(const int32_t* pos_d, int rows, void* stream, int row0)
     }
 }
 
-void Dflash2Hook::commit_prompt(const int32_t* pos_d, int rows, swaggifier::prefill::mmq::Context& mmq,
+void Dflash2Hook::commit_prompt(const int32_t* pos_d, int rows, hosohoso::prefill::mmq::Context& mmq,
                                 const DsparkHook::PromptScratch& ps, void* stream) {
     if (!w_ || rows <= 0) return;
     if (rows <= kSoloCommitMax) {
         commit(pos_d, rows, stream);
         return;
     }
-    namespace pm = swaggifier::prefill::mmq;
+    namespace pm = hosohoso::prefill::mmq;
     const Dflash2Geometry& d = w_->geo;
     const auto& scr = w_->shared_scr_;
     const int64_t cap = cache_[0].cap;
@@ -758,7 +757,7 @@ void Dflash2Hook::stage(int k, int n, void* stream) {
         return;
     }
 
-#if SWAGGIFIER_CUDA_CC < 100
+#if HOSOHOSO_CUDA_CC < 100
     dflash2_norm_draft_pack(s.x, w.norm, d.rms_eps, kDf2Block, 1, n, s.act_a, s.hq, nullptr, stream);
     wg::Call hc;
     hc.fmt = wg::Format::Q8;
@@ -815,7 +814,7 @@ bool Dflash2Hook::stage_graph(int k, int n, void* stream) {
         if (ci != cudaSuccess) {
             (void) cudaGetLastError();
             g = nullptr;
-            swaggifier::log::warn("swaggifier inkling2", "dflash2: block graph failed (%s); running without graphs",
+            hosohoso::log::warn("hosohoso inkling2", "dflash2: block graph failed (%s); running without graphs",
                               cudaGetErrorString(ci));
             return false;
         }
@@ -1023,7 +1022,7 @@ void* Dflash2Batch::dev(size_t bytes, bool& ok) {
 }
 
 bool Dflash2Batch::init(const Dflash2Weights* w, int max_sessions, int max_rows, int tap_rows, float* tap, std::string& err) {
-#if SWAGGIFIER_CUDA_CC < 100
+#if HOSOHOSO_CUDA_CC < 100
     (void) w; (void) max_sessions; (void) max_rows; (void) tap_rows; (void) tap; (void) err;
     return true;   // Dflash2Batch uses Blackwell fp4_dense; fall back to per-slot Dflash2Hook on Ada sm_89
 #endif
@@ -1315,4 +1314,4 @@ model::Result Dflash2Batch::take(int slot, int pending, int32_t* ids, float* con
     return {};
 }
 
-}  // namespace swaggifier::models::inkling2
+}  // namespace hosohoso::models::inkling2

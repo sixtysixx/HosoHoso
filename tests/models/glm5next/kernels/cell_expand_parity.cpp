@@ -30,7 +30,7 @@ void* d_alloc(size_t bytes) {
 void run_case(const char* name, int n_tokens, int n_pool, int kpool, int n_top_pool, bool use_tail, Lcg& rng) {
     const int n_cells = n_pool * kpool;
     const int sentinel = n_cells;  // a value pool_idxs/tail_idxs use for a padded/missing entry
-    const int n_sel = swaggifier::models::glm5next::cell_expand_n_sel(kpool, n_top_pool, use_tail);
+    const int n_sel = hosohoso::models::glm5next::cell_expand_n_sel(kpool, n_top_pool, use_tail);
 
     std::vector<int32_t> top_pools((size_t) n_tokens * n_top_pool, -1);
     std::vector<int32_t> nvisible(n_tokens);
@@ -56,7 +56,7 @@ void run_case(const char* name, int n_tokens, int n_pool, int kpool, int n_top_p
     // A slot the pass never writes is a bug, not a zero: poison the output so an early return cannot read as a match.
     cudaMemset(d_out, 0x5a, gpu.size() * 4);
 
-    swaggifier::models::glm5next::cell_expand(d_tp, d_pi, d_ti, sentinel, d_out, n_tokens, n_pool, kpool, n_top_pool,
+    hosohoso::models::glm5next::cell_expand(d_tp, d_pi, d_ti, sentinel, d_out, n_tokens, n_pool, kpool, n_top_pool,
                                           use_tail, 0);
     check(cudaGetLastError() == cudaSuccess, "cell_expand launches");
     check(cudaDeviceSynchronize() == cudaSuccess, "cell_expand runs");
@@ -112,7 +112,7 @@ void run_case(const char* name, int n_tokens, int n_pool, int kpool, int n_top_p
         cudaMemcpy(d_tp_w, tp_w.data(), tp_w.size() * 4, cudaMemcpyHostToDevice);
         cudaMemcpy(d_ti_w, ti_w.data(), ti_w.size() * 4, cudaMemcpyHostToDevice);
         cudaMemset(d_out_w, 0x5a, out_w.size() * 4);
-        swaggifier::models::glm5next::cell_expand(d_tp_w, d_pi, d_ti_w, sentinel, d_out_w, wide, n_pool, kpool,
+        hosohoso::models::glm5next::cell_expand(d_tp_w, d_pi, d_ti_w, sentinel, d_out_w, wide, n_pool, kpool,
                                               n_top_pool, use_tail, 0);
         check(cudaGetLastError() == cudaSuccess, "cell_expand launches in the wider window");
         check(cudaDeviceSynchronize() == cudaSuccess, "cell_expand runs in the wider window");
@@ -139,7 +139,7 @@ void run_overlap_case(const char* name, const std::vector<int32_t>& top, const s
                       const std::vector<int32_t>& want) {
     const int kpool = 4, n_pool = 2, n_tokens = 1, sentinel = n_pool * kpool;
     const int n_top_pool = (int) top.size();
-    const int n_sel = swaggifier::models::glm5next::cell_expand_n_sel(kpool, n_top_pool, true);
+    const int n_sel = hosohoso::models::glm5next::cell_expand_n_sel(kpool, n_top_pool, true);
     std::vector<int32_t> pool_idxs((size_t) kpool * n_pool), ids((size_t) n_sel, -7);
     for (int p = 0; p < n_pool; ++p)
         for (int s = 0; s < kpool; ++s) pool_idxs[(size_t) s * n_pool + p] = (int32_t) (p * kpool + s);
@@ -150,7 +150,7 @@ void run_overlap_case(const char* name, const std::vector<int32_t>& top, const s
     cudaMemcpy(d_tp, top.data(), top.size() * 4, cudaMemcpyHostToDevice);
     cudaMemcpy(d_pi, pool_idxs.data(), pool_idxs.size() * 4, cudaMemcpyHostToDevice);
     cudaMemcpy(d_ti, tail.data(), tail.size() * 4, cudaMemcpyHostToDevice);
-    swaggifier::models::glm5next::cell_expand(d_tp, d_pi, d_ti, sentinel, d_out, n_tokens, n_pool, kpool, n_top_pool, true, 0);
+    hosohoso::models::glm5next::cell_expand(d_tp, d_pi, d_ti, sentinel, d_out, n_tokens, n_pool, kpool, n_top_pool, true, 0);
     check(cudaGetLastError() == cudaSuccess, "cell_expand launches (overlap)");
     check(cudaDeviceSynchronize() == cudaSuccess, "cell_expand runs (overlap)");
     cudaMemcpy(ids.data(), d_out, ids.size() * 4, cudaMemcpyDeviceToHost);

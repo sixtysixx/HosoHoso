@@ -79,7 +79,7 @@ int main() {
         cudaMemcpy(d_gate, gate.data(), n_pk * 4, cudaMemcpyHostToDevice);
         cudaMemcpy(d_ape, ape.data(), (size_t) kpool * hd * 4, cudaMemcpyHostToDevice);
 
-        swaggifier::models::glm5next::kpool_compress(d_key, d_gate, d_ape, d_out, kPools, kpool, hd, 0);
+        hosohoso::models::glm5next::kpool_compress(d_key, d_gate, d_ape, d_out, kPools, kpool, hd, 0);
         check(cudaGetLastError() == cudaSuccess, "kpool launches");
         check(cudaDeviceSynchronize() == cudaSuccess, "kpool runs");
         cudaMemcpy(out_gpu.data(), d_out, n_pk * 4, cudaMemcpyDeviceToHost);

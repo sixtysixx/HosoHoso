@@ -1,5 +1,5 @@
 // src/program/grammar/guard.cpp - the pack's vocabulary and the per-request window check.
-#include "swaggifier/program/grammar/guard.hpp"
+#include "hosohoso/program/grammar/guard.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -7,11 +7,11 @@
 #include <cstdio>
 #include <unordered_map>
 
-#include "swaggifier/program/grammar/schema.hpp"
-#include "swaggifier/program/json_scan.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/program/grammar/schema.hpp"
+#include "hosohoso/program/json_scan.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::program::grammar {
+namespace hosohoso::program::grammar {
 
 namespace {
 
@@ -535,7 +535,7 @@ Redraw Guard::redraw(const std::vector<float>& user_bias, const DrawFn& draw, co
         return r;
     };
     const auto dead = [&] {
-        swaggifier::log::error("swaggifier grammar", "no token is allowed here (%s); the reply ends", describe().c_str());
+        hosohoso::log::error("hosohoso grammar", "no token is allowed here (%s); the reply ends", describe().c_str());
         on_ = false;
         return done(Redraw::dead);
     };
@@ -545,7 +545,7 @@ Redraw Guard::redraw(const std::vector<float>& user_bias, const DrawFn& draw, co
     int32_t t = 0;
     if (!draw(bits, n_words, t)) return done(Redraw::failed);
     if (feed(t)) { token = t; return done(Redraw::drawn); }
-    swaggifier::log::warn("swaggifier grammar", "a masked draw was refused by the grammar (token %d, %s); drawing again", (int) t,
+    hosohoso::log::warn("hosohoso grammar", "a masked draw was refused by the grammar (token %d, %s); drawing again", (int) t,
                       describe().c_str());
     if (!mask_bits(user_bias, false, bits, n_words)) return dead();
     if (!draw(bits, n_words, t)) return done(Redraw::failed);
@@ -568,7 +568,7 @@ Redraw Guard::redraw(const std::vector<float>& user_bias, const DrawFn& draw, co
         }
     }
     if (cand.empty()) {
-        swaggifier::log::error("swaggifier grammar", "every allowed token has a non-finite logit (%s); the reply ends",
+        hosohoso::log::error("hosohoso grammar", "every allowed token has a non-finite logit (%s); the reply ends",
                            describe().c_str());
         on_ = false;
         return done(Redraw::dead);
@@ -580,10 +580,10 @@ Redraw Guard::redraw(const std::vector<float>& user_bias, const DrawFn& draw, co
         if (!feed((int32_t) cand[i])) continue;
         token = (int32_t) cand[i];
         ++fallbacks_;
-        swaggifier::log::warn("swaggifier grammar", "the draw was refused again; token %d is the likeliest the grammar accepts", (int) token);
+        hosohoso::log::warn("hosohoso grammar", "the draw was refused again; token %d is the likeliest the grammar accepts", (int) token);
         return done(Redraw::fallback);
     }
     return dead();
 }
 
-}  // namespace swaggifier::program::grammar
+}  // namespace hosohoso::program::grammar

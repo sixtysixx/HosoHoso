@@ -1,5 +1,5 @@
 // tests/core/tier_policy_test.cpp - the tier admission and placement rules on synthetic id streams.
-#include "swaggifier/core/tier_policy.hpp"
+#include "hosohoso/core/tier_policy.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -7,7 +7,7 @@
 #include <functional>
 #include <vector>
 
-using namespace swaggifier::core::policy;
+using namespace hosohoso::core::policy;
 
 static int g_fail = 0;
 #define CHECK(c)                                                          \

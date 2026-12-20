@@ -379,12 +379,12 @@ class Lifecycle(unittest.TestCase):
             return response.status, data if "event-stream" in response.headers.get("Content-Type", "") else json.loads(data)
 
     def test_discover_chat_unload_and_stream_reload(self):
-        self.assertEqual(self.request("/api/health")[1]["service"], "swaggifier")
+        self.assertEqual(self.request("/api/health")[1]["service"], "hosohoso")
         self.assertFalse(self.request("/v1/status")[1]["loaded"])
         self.assertEqual(self.request("/v1/models")[1]["data"][0]["status"]["value"], "unloaded")
         self.assertTrue(self.request("/props")[1]["models_autoload"])
         self.assertEqual(self.engine.starts, 0)
-        chat = {"model": "swaggifier", "messages": [{"role": "user", "content": "Hello"}], "max_tokens": 32, "reasoning_effort": "none"}
+        chat = {"model": "hosohoso", "messages": [{"role": "user", "content": "Hello"}], "max_tokens": 32, "reasoning_effort": "none"}
         for _ in range(2):
             code, answer = self.request("/v1/chat/completions", chat)
             self.assertEqual(code, 200)
@@ -401,7 +401,7 @@ class Lifecycle(unittest.TestCase):
             log = Path(d) / "engine.log"
             engine = ProcessEngine(str(Path(d) / "no-such-engine"), [], log=str(log), lazy=True)
             self.svc.engine = engine
-            chat = {"model": "swaggifier", "messages": [{"role": "user", "content": "Hello"}], "max_tokens": 32, "reasoning_effort": "none"}
+            chat = {"model": "hosohoso", "messages": [{"role": "user", "content": "Hello"}], "max_tokens": 32, "reasoning_effort": "none"}
             with mock.patch("serve.engine.process.narrate_start", lambda *a, **k: None):
                 for stream in (False, True):
                     with self.subTest(stream=stream):
@@ -429,7 +429,7 @@ class Lifecycle(unittest.TestCase):
         def died():
             raise EngineDied("the engine ended while it started")
         self.engine.restart = died
-        code, body = self.request("/v1/chat/completions", {"model": "swaggifier", "messages": [{"role": "user", "content": "Hello"}]})
+        code, body = self.request("/v1/chat/completions", {"model": "hosohoso", "messages": [{"role": "user", "content": "Hello"}]})
         self.assertEqual(code, 503)
         self.assertIn("the next request restarts it", body["error"]["message"])
 

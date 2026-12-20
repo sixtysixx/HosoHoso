@@ -5,7 +5,7 @@
 // owns everything the forward needs so plan() can hand a ready session to the engine.
 #pragma once
 
-#include "swaggifier/model/adapter.hpp"
+#include "hosohoso/model/adapter.hpp"
 #include "models/glm5next/cache_buf.hpp"
 
 #include <cuda_runtime.h>
@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::glm5next {
+namespace hosohoso::models::glm5next {
 
 class GlmModel;
 class GlmForward;
@@ -130,4 +130,4 @@ private:
 std::unique_ptr<model::ModelSession> make_session_impl(GlmModel& model, const CacheDims& dims,
                                                        uint64_t context, int n_seq, std::string& err);
 
-}  // namespace swaggifier::models::glm5next
+}  // namespace hosohoso::models::glm5next

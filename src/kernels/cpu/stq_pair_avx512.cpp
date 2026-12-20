@@ -1,5 +1,5 @@
 // src/kernels/cpu/stq_pair_avx512.cpp - the STQ-Trellis (PAIR1) rows on AVX-512 (F + BW + VL + VNNI + VBMI).
-// See include/swaggifier/kernels/cpu/exl3_cpu.hpp for the format and stq_pair_avx2.cpp for the pure-integer arithmetic.
+// See include/hosohoso/kernels/cpu/exl3_cpu.hpp for the format and stq_pair_avx2.cpp for the pure-integer arithmetic.
 // Compiled for AVX-512 only and reached behind cpu_avx512_ok(), so nothing here can fault on an older CPU.
 //
 // 512-bit ZMM pure-integer + AVX-512 VNNI path (bit-exact with stq_pair_avx2.cpp and stq_pair_avx2_vnni.cpp):
@@ -14,18 +14,18 @@
 //    equivalence with AVX2 / AVX-VNNI.
 // 4. Pair-major band-group hoisting (up to 4 band-pairs = 128 output rows per `prep_block_q512`) amortizes
 //    activation packing across 128 rows and keeps the inner decode loop compact in L1i / uop-cache.
-#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
-#include "swaggifier/log.hpp"
-#include "swaggifier/platform/compiler.hpp"
+#include "hosohoso/kernels/cpu/exl3_cpu.hpp"
+#include "hosohoso/log.hpp"
+#include "hosohoso/platform/compiler.hpp"
 
 #include <cstdlib>
 #include <cstring>
 #include <immintrin.h>
 
-namespace swaggifier::kernels::cpu::exl3_detail {
+namespace hosohoso::kernels::cpu::exl3_detail {
 namespace {
 
-#define STQ512_FORCEINLINE SWAGGIFIER_FORCEINLINE
+#define STQ512_FORCEINLINE HOSOHOSO_FORCEINLINE
 
 struct OddGroup512 {
     alignas(64) uint8_t bctl[64];
@@ -93,7 +93,7 @@ inline OddTables512 make_odd_tables512(int n) {
         for (int u = 0; u < 16; u += t.share) ok = ok && place(u, t.share, false);
         if (ok) break;
         if (t.share == 1) {
-            swaggifier::log::error("swaggifier", "stq pair avx512 tables: no window fits rate n=%d", n);
+            hosohoso::log::error("hosohoso", "stq pair avx512 tables: no window fits rate n=%d", n);
             std::abort();
         }
     }
@@ -494,4 +494,4 @@ void stq_rows_avx512(int n, const uint8_t* w, int n_in, const Exl3Act* const* a,
     else stq_rows_sh512<1>(n, w, n_in, a, nt, out, r0, r1);
 }
 
-}  // namespace swaggifier::kernels::cpu::exl3_detail
+}  // namespace hosohoso::kernels::cpu::exl3_detail

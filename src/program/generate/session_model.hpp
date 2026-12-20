@@ -1,11 +1,11 @@
 #pragma once
 
-#include "swaggifier/model/adapter.hpp"
-#include "swaggifier/program/options.hpp"
+#include "hosohoso/model/adapter.hpp"
+#include "hosohoso/program/options.hpp"
 
-namespace swaggifier::program::generate {
+namespace hosohoso::program::generate {
 
 /// A model served through its sessions, to its exit code.
-int run_session_model(swaggifier::program::CommonOptions& o, const swaggifier::model::ModelAdapter& adapter);
+int run_session_model(hosohoso::program::CommonOptions& o, const hosohoso::model::ModelAdapter& adapter);
 
-}  // namespace swaggifier::program::generate
+}  // namespace hosohoso::program::generate

@@ -4,7 +4,7 @@
 // issue/collect path and the Direct reader all read the same bits of the same one-tensor GGUF, whose first rows
 // carry hand-picked patterns (all-zero codes, max codes 31, m = 0, negative d and m, d = 0, max finite d, the
 // smallest normal d) and whose later rows are random.
-#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
+#include "hosohoso/models/qwen4exp/kernels/ngram.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -18,7 +18,7 @@
 
 namespace {
 
-namespace k = swaggifier::kernels;
+namespace k = hosohoso::kernels;
 
 constexpr uint32_t kTypeQ5_1 = 7;              // the ggml type id this reader names "Q5_1"
 constexpr uint32_t kRows = 4096;               // 480 KB of rows: a small table with a real header

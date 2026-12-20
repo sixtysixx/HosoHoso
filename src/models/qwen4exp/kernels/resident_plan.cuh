@@ -2,10 +2,10 @@
 // of kResidentPlanMax threads (resident_plan in verify_kernels.hpp describes the layout); shared by resident_plan's own
 // kernel and the router that plans its rows itself (native_router_plan).
 #pragma once
-#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "hosohoso/models/qwen4exp/kernels/verify_kernels.hpp"
 #include <cstdint>
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 
 // a block of kResidentPlanMax threads plans up to kResidentPlanEntries entries (kVerifyMaxT tokens x top-8): one warp
 // ranks the window's entries in order, so an expert's entries keep their order, and its groups follow the order of the
@@ -155,4 +155,4 @@ __device__ __forceinline__ void resident_plan_block(int tid, const int32_t* __re
     }
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

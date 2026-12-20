@@ -1,5 +1,5 @@
 // src/kernels/cuda/window_gemm.cuh - the decode window products' kernel for NVFP4, BF16 and Q8 matrices (see
-// include/swaggifier/kernels/window_gemm.hpp; FP8 runs window_gemm_sliced.cuh).  No kernel is instantiated here.
+// include/hosohoso/kernels/window_gemm.hpp; FP8 runs window_gemm_sliced.cuh).  No kernel is instantiated here.
 //
 // A work item is RS rows of each of NM matrices (NM 2: a SwiGLU pair, gate rows in the first warps, up rows in the
 // others) over one slice of K; a warp owns 16 MW rows.  The grid is at most one wave of blocks, each taking items
@@ -16,15 +16,15 @@
 // see THIRD_PARTY_LICENSES): weights staged before the PDL wait, dependents started once the weights are read.
 #pragma once
 
-#include "swaggifier/kernels/narrow_bf16.cuh"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/kernels/window_gemm.hpp"
+#include "hosohoso/kernels/narrow_bf16.cuh"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/kernels/window_gemm.hpp"
 
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
 
-namespace swaggifier::kernels::wgemm::detail {
+namespace hosohoso::kernels::wgemm::detail {
 
 struct Args {
     const uint8_t* w[kMaxMatrices];
@@ -94,7 +94,7 @@ __device__ __forceinline__ unsigned s8x2_bf16(unsigned x) {
     return h;
 }
 __device__ __forceinline__ unsigned bf16x2_mul(unsigned a, unsigned b) {
-    return swaggifier::kernels::bf16x2_mul(a, b);
+    return hosohoso::kernels::bf16x2_mul(a, b);
 }
 __device__ __forceinline__ uint4 ld_nc16(const void* p) {
     uint4 v;
@@ -446,4 +446,4 @@ struct Kernel {
     int threads = 0, smem = 0, rs = 0, ch = 0, nm = 1;
 };
 
-}  // namespace swaggifier::kernels::wgemm::detail
+}  // namespace hosohoso::kernels::wgemm::detail

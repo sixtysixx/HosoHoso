@@ -1,6 +1,6 @@
 """Prometheus text exposition format (0.0.4) for GET /metrics.
 
-Every metric is named swaggifier_* in Prometheus's own convention (underscores, the unit in the name, _total on counters);
+Every metric is named hosohoso_* in Prometheus's own convention (underscores, the unit in the name, _total on counters);
 a dashboard built for another engine's names maps onto them with relabeling rules.
 """
 from __future__ import annotations
@@ -183,66 +183,66 @@ def render_prometheus(entries: list[tuple[dict, dict]]) -> str:
         # ---- requests and tokens: gauges and counters ----
         running = int(slots.get("active") or 0)
         waiting = int(live.get("queued") or 0)
-        b.add("swaggifier_requests_running", "gauge", "Number of requests currently running.", ml, running)
-        b.add("swaggifier_requests_waiting", "gauge", "Number of requests waiting to be processed.", ml, waiting)
+        b.add("hosohoso_requests_running", "gauge", "Number of requests currently running.", ml, running)
+        b.add("hosohoso_requests_waiting", "gauge", "Number of requests waiting to be processed.", ml, waiting)
 
         prompt_tok = int(totals.get("prompt") or 0)
         reused_tok = int(totals.get("reused") or 0)
         gen_tok = int(totals.get("written") or 0)
-        b.add("swaggifier_prompt_tokens_total", "counter", "Number of prefill tokens processed.", ml, prompt_tok)
-        b.add("swaggifier_generation_tokens_total", "counter", "Number of generation tokens processed.", ml, gen_tok)
-        b.add("swaggifier_prefix_cache_hit_tokens_total", "counter", "Number of prefix cache hit tokens.", ml, reused_tok)
-        b.add("swaggifier_prefix_cache_query_tokens_total", "counter", "Number of prefix cache queried tokens.", ml, prompt_tok)
+        b.add("hosohoso_prompt_tokens_total", "counter", "Number of prefill tokens processed.", ml, prompt_tok)
+        b.add("hosohoso_generation_tokens_total", "counter", "Number of generation tokens processed.", ml, gen_tok)
+        b.add("hosohoso_prefix_cache_hit_tokens_total", "counter", "Number of prefix cache hit tokens.", ml, reused_tok)
+        b.add("hosohoso_prefix_cache_query_tokens_total", "counter", "Number of prefix cache queried tokens.", ml, prompt_tok)
 
         finished = p.get("finished") or {}
         for reason, count in sorted(finished.items()):
-            b.add("swaggifier_requests_finished_total", "counter", "Count of finished requests by finish reason.",
+            b.add("hosohoso_requests_finished_total", "counter", "Count of finished requests by finish reason.",
                   ml + [("finished_reason", reason)], count)
 
-        b.add("swaggifier_draft_tokens_total", "counter",
+        b.add("hosohoso_draft_tokens_total", "counter",
               "Total number of speculative draft tokens proposed.", ml, int(p.get("drafts_offered") or 0))
-        b.add("swaggifier_draft_tokens_accepted_total", "counter",
+        b.add("hosohoso_draft_tokens_accepted_total", "counter",
               "Total number of speculative draft tokens accepted.", ml, int(p.get("drafts_accepted") or 0))
 
         # ---- latency histograms ----
-        b.add_histogram("swaggifier_time_to_first_token_seconds", "Histogram of time to first token in seconds.", ml, p["ttft"])
-        b.add_histogram("swaggifier_request_duration_seconds", "Histogram of end to end request latency in seconds.", ml, p["e2e"])
-        b.add_histogram("swaggifier_time_per_output_token_seconds", "Histogram of time per output token in seconds.", ml, p["tpot"])
+        b.add_histogram("hosohoso_time_to_first_token_seconds", "Histogram of time to first token in seconds.", ml, p["ttft"])
+        b.add_histogram("hosohoso_request_duration_seconds", "Histogram of end to end request latency in seconds.", ml, p["e2e"])
+        b.add_histogram("hosohoso_time_per_output_token_seconds", "Histogram of time per output token in seconds.", ml, p["tpot"])
 
-        # ---- Swaggifier-specific engine metrics ----
+        # ---- HosoHoso-specific engine metrics ----
         cur_state = str(live.get("state") or "idle")
         for st in STATES:
-            b.add("swaggifier_model_state", "gauge", "Current model state (1 for active state).",
+            b.add("hosohoso_model_state", "gauge", "Current model state (1 for active state).",
                   ml + [("state", st)], 1 if cur_state == st else 0)
-        b.add("swaggifier_decode_tokens_per_second", "gauge", "Current live decode throughput in tokens per second.",
+        b.add("hosohoso_decode_tokens_per_second", "gauge", "Current live decode throughput in tokens per second.",
               ml, float(live.get("tok_s") or 0.0))
-        b.add("swaggifier_prefill_tokens_per_second", "gauge", "Current live prefill throughput in tokens per second.",
+        b.add("hosohoso_prefill_tokens_per_second", "gauge", "Current live prefill throughput in tokens per second.",
               ml, float(live.get("prefill_tok_s_mean") or 0.0))
-        b.add("swaggifier_max_context_tokens", "gauge", "Configured maximum context length in tokens.",
+        b.add("hosohoso_max_context_tokens", "gauge", "Configured maximum context length in tokens.",
               ml, int(engine.get("max_context") or 0))
-        b.add("swaggifier_prompt_seconds_total", "counter", "Total time spent in prompt processing in seconds.",
+        b.add("hosohoso_prompt_seconds_total", "counter", "Total time spent in prompt processing in seconds.",
               ml, float(totals.get("prompt_ms") or 0.0) / 1000.0)
-        b.add("swaggifier_decode_seconds_total", "counter", "Total time spent in token generation in seconds.",
+        b.add("hosohoso_decode_seconds_total", "counter", "Total time spent in token generation in seconds.",
               ml, float(totals.get("decode_ms") or 0.0) / 1000.0)
         spill = engine.get("spill")
         spill_bytes = spill.get("bytes") if isinstance(spill, dict) else None
         if isinstance(spill, dict):
             spill = spill.get("experts")
         if spill is not None:
-            b.add("swaggifier_experts_spilled", "gauge", "Number of routed experts spilled to disk.",
+            b.add("hosohoso_experts_spilled", "gauge", "Number of routed experts spilled to disk.",
                   ml, int(spill))
         if spill_bytes is not None:
-            b.add("swaggifier_experts_spilled_bytes", "gauge", "Bytes of routed experts spilled to disk.",
+            b.add("hosohoso_experts_spilled_bytes", "gauge", "Bytes of routed experts spilled to disk.",
                   ml, int(spill_bytes))
         if engine.get("expert_total") is not None:
-            b.add("swaggifier_experts", "gauge", "Total number of routed experts.",
+            b.add("hosohoso_experts", "gauge", "Total number of routed experts.",
                   ml, int(engine["expert_total"]))
 
         lookups = p.get("expert_lookups")
         if isinstance(lookups, dict):
             for tier in ("vram", "peer", "ram", "ssd"):
                 if lookups.get(tier) is not None:
-                    b.add("swaggifier_expert_lookups_total", "counter",
+                    b.add("hosohoso_expert_lookups_total", "counter",
                           "Total routed expert lookups served by tier since the engine started.",
                           ml + [("tier", tier)], int(lookups[tier]))
 
@@ -250,58 +250,58 @@ def render_prometheus(entries: list[tuple[dict, dict]]) -> str:
         if accept_pos:
             for pos, (acc, off) in enumerate(accept_pos, start=1):
                 pl = ml + [("position", str(pos))]
-                b.add("swaggifier_draft_position_offered_total", "counter",
+                b.add("hosohoso_draft_position_offered_total", "counter",
                       "Total speculative draft tokens proposed at each 1-based draft position since the engine started.",
                       pl, int(off))
-                b.add("swaggifier_draft_position_accepted_total", "counter",
+                b.add("hosohoso_draft_position_accepted_total", "counter",
                       "Total speculative draft tokens accepted at each 1-based draft position since the engine started.",
                       pl, int(acc))
 
         conv = m.get("conversation") or {}
         if conv.get("parked") is not None:
-            b.add("swaggifier_conversation_cache_parked", "gauge",
+            b.add("hosohoso_conversation_cache_parked", "gauge",
                   "Number of conversations currently parked in the conversation cache.", ml, int(conv["parked"]))
         if conv.get("bytes") is not None:
-            b.add("swaggifier_conversation_cache_bytes", "gauge",
+            b.add("hosohoso_conversation_cache_bytes", "gauge",
                   "Bytes currently held in the conversation cache.", ml, int(conv["bytes"]))
         if conv.get("evictions") is not None:
-            b.add("swaggifier_conversation_cache_evictions_total", "counter",
+            b.add("hosohoso_conversation_cache_evictions_total", "counter",
                   "Conversations evicted from the conversation cache since the engine started.",
                   ml, int(conv["evictions"]))
         if conv.get("refused") is not None:
-            b.add("swaggifier_conversation_parking_refused_total", "counter",
+            b.add("hosohoso_conversation_parking_refused_total", "counter",
                   "Conversation-cache parkings refused by RAM admission since the engine started.",
                   ml, int(conv["refused"]))
         ct = p.get("conversation_totals")
         if isinstance(ct, dict):
-            b.add("swaggifier_conversation_cache_restores_total", "counter",
+            b.add("hosohoso_conversation_cache_restores_total", "counter",
                   "Conversation-cache restores since the engine started.", ml, int(ct.get("restores") or 0))
-            b.add("swaggifier_conversation_cache_restored_tokens_total", "counter",
+            b.add("hosohoso_conversation_cache_restored_tokens_total", "counter",
                   "Total tokens restored from the conversation cache since the engine started.",
                   ml, int(ct.get("restored_tokens") or 0))
-            b.add("swaggifier_conversation_cache_restore_seconds_total", "counter",
+            b.add("hosohoso_conversation_cache_restore_seconds_total", "counter",
                   "Total time spent restoring from the conversation cache in seconds since the engine started.",
                   ml, float(ct.get("restored_ms") or 0.0) / 1000.0)
 
         gaps = m.get("gaps")
         if isinstance(gaps, dict):
             for cause, count in (gaps.get("counts") or {}).items():
-                b.add("swaggifier_decode_gaps_over_bar_total", "counter",
+                b.add("hosohoso_decode_gaps_over_bar_total", "counter",
                       "Decode gaps over the bar by cause since the engine started.", ml + [("cause", str(cause))],
                       int(count))
             for slot, gap in (gaps.get("slots") or {}).items():
-                b.add("swaggifier_decode_gap_last_ms", "gauge", "The slot's last decode gap in milliseconds.",
+                b.add("hosohoso_decode_gap_last_ms", "gauge", "The slot's last decode gap in milliseconds.",
                       ml + [("slot", str(slot))], float(gap))
-            b.add("swaggifier_decode_gap_max_ms", "gauge",
+            b.add("hosohoso_decode_gap_max_ms", "gauge",
                   "The largest decode gap over the bar since the engine started, in milliseconds.",
                   ml, float(gaps.get("gap_max_ms") or 0.0))
-            b.add("swaggifier_engine_decode_busy_seconds_total", "counter",
+            b.add("hosohoso_engine_decode_busy_seconds_total", "counter",
                   "Engine time inside the model's decode calls, in seconds: the decode windows only (no prompt reads, "
-                  "no first window of a request, no waits or writes). With swaggifier_engine_decode_tokens_total it gives "
+                  "no first window of a request, no waits or writes). With hosohoso_engine_decode_tokens_total it gives "
                   "the decode rate of the windows.",
                   ml, float(gaps.get("decode_busy_s") or 0.0))
-            b.add("swaggifier_engine_decode_tokens_total", "counter",
-                  "Tokens from the windows counted in swaggifier_engine_decode_busy_seconds_total.",
+            b.add("hosohoso_engine_decode_tokens_total", "counter",
+                  "Tokens from the windows counted in hosohoso_engine_decode_busy_seconds_total.",
                   ml, int(gaps.get("decode_tokens") or 0))
 
         # ---- Per-model GPU memory breakdown and expert slots ----
@@ -311,13 +311,13 @@ def render_prometheus(entries: list[tuple[dict, dict]]) -> str:
             gname = g.get("name") or (hw_static_gpus[i].get("name") if i < len(hw_static_gpus) else None) or f"gpu{i}"
             mgl = ml + [("gpu", str(i)), ("name", str(gname))]
             if g.get("expert_slots") is not None:
-                b.add("swaggifier_gpu_expert_slots", "gauge",
+                b.add("hosohoso_gpu_expert_slots", "gauge",
                       "Number of routed expert slots currently held on the GPU.", mgl, int(g["expert_slots"]))
             vp = g.get("vram_parts")
             if isinstance(vp, dict):
                 for part in ("experts", "kv", "other"):
                     if vp.get(part) is not None:
-                        b.add("swaggifier_gpu_memory_part_bytes", "gauge",
+                        b.add("hosohoso_gpu_memory_part_bytes", "gauge",
                               "GPU memory breakdown in bytes by part.", mgl + [("part", part)], int(vp[part]))
 
         # ---- Host / GPU hardware metrics (emitted once per scrape) ----
@@ -326,20 +326,20 @@ def render_prometheus(entries: list[tuple[dict, dict]]) -> str:
                 gname = g.get("name") or (hw_static_gpus[i].get("name") if i < len(hw_static_gpus) else None) or f"gpu{i}"
                 gl = [("gpu", str(i)), ("name", str(gname))]
                 if g.get("mem_used") is not None:
-                    b.add("swaggifier_gpu_memory_used_bytes", "gauge", "GPU memory used in bytes.", gl, int(g["mem_used"]))
+                    b.add("hosohoso_gpu_memory_used_bytes", "gauge", "GPU memory used in bytes.", gl, int(g["mem_used"]))
                 if g.get("mem_total") is not None:
-                    b.add("swaggifier_gpu_memory_total_bytes", "gauge", "GPU memory total in bytes.", gl, int(g["mem_total"]))
+                    b.add("hosohoso_gpu_memory_total_bytes", "gauge", "GPU memory total in bytes.", gl, int(g["mem_total"]))
                 if g.get("util") is not None:
-                    b.add("swaggifier_gpu_utilization_ratio", "gauge", "GPU utilization ratio (0 to 1).",
+                    b.add("hosohoso_gpu_utilization_ratio", "gauge", "GPU utilization ratio (0 to 1).",
                           gl, float(g["util"]) / 100.0)
                 if g.get("temp") is not None:
-                    b.add("swaggifier_gpu_temperature_celsius", "gauge", "GPU temperature in Celsius.", gl, float(g["temp"]))
+                    b.add("hosohoso_gpu_temperature_celsius", "gauge", "GPU temperature in Celsius.", gl, float(g["temp"]))
                 if g.get("power") is not None:
-                    b.add("swaggifier_gpu_power_watts", "gauge", "GPU power draw in Watts.", gl, float(g["power"]))
+                    b.add("hosohoso_gpu_power_watts", "gauge", "GPU power draw in Watts.", gl, float(g["power"]))
             if hw.get("ram_used") is not None:
-                b.add("swaggifier_ram_used_bytes", "gauge", "Host RAM used in bytes.", [], int(hw["ram_used"]))
+                b.add("hosohoso_ram_used_bytes", "gauge", "Host RAM used in bytes.", [], int(hw["ram_used"]))
             if hw.get("ram_total") is not None:
-                b.add("swaggifier_ram_total_bytes", "gauge", "Host RAM total in bytes.", [], int(hw["ram_total"]))
+                b.add("hosohoso_ram_total_bytes", "gauge", "Host RAM total in bytes.", [], int(hw["ram_total"]))
             hw_emitted = True
 
     # Host RAM breakdown (emitted once per scrape, preferring a loaded model's ram_parts)
@@ -352,7 +352,7 @@ def render_prometheus(entries: list[tuple[dict, dict]]) -> str:
     if isinstance(ram_parts, dict):
         for part in ("experts", "page_cache", "other"):
             if ram_parts.get(part) is not None:
-                b.add("swaggifier_ram_part_bytes", "gauge",
+                b.add("hosohoso_ram_part_bytes", "gauge",
                       "Host RAM breakdown in bytes by part.", [("part", part)], int(ram_parts[part]))
 
     return b.render()

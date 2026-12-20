@@ -7,7 +7,7 @@
 #include <memory>
 #include <string>
 
-namespace swaggifier::models::inkling2 {
+namespace hosohoso::models::inkling2 {
 
 class InklingModel;
 
@@ -54,4 +54,4 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace swaggifier::models::inkling2
+}  // namespace hosohoso::models::inkling2

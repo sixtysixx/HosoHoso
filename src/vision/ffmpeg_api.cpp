@@ -1,13 +1,13 @@
-// src/vision/ffmpeg_api.cpp - see swaggifier/vision/ffmpeg_api.hpp.
-#include "swaggifier/vision/ffmpeg_api.hpp"
+// src/vision/ffmpeg_api.cpp - see hosohoso/vision/ffmpeg_api.hpp.
+#include "hosohoso/vision/ffmpeg_api.hpp"
 
 #include <iterator>
 #include <mutex>
 #include <type_traits>
 
-#include "swaggifier/platform/dynlib.hpp"
+#include "hosohoso/platform/dynlib.hpp"
 
-namespace swaggifier::vision {
+namespace hosohoso::vision {
 
 namespace {
 
@@ -143,4 +143,4 @@ std::string video_line() {
     return f != nullptr ? "VIDEO on " + f->version + (f->path.empty() ? "" : " from " + f->path) : "VIDEO off " + why;
 }
 
-}  // namespace swaggifier::vision
+}  // namespace hosohoso::vision

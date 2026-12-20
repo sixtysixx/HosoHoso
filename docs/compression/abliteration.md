@@ -1,6 +1,6 @@
 # Abliteration (refusal-direction removal)
 
-Swaggifier can remove a model's refusal direction from a GGUF before type
+HosoHoso can remove a model's refusal direction from a GGUF before type
 allocation and quantization. The stage is optional and runs before
 `llama-quantize`, so the abliterated weights are quantized as usual.
 
@@ -78,7 +78,7 @@ norm it measured before normalization. `--layer` defaults to `16`.
 Standalone:
 
 ```bash
-uv run --with numpy python tools/swaggifier/abliteration/abliterate.py \
+uv run --with numpy python tools/hosohoso/abliteration/abliterate.py \
   --model path/to/model-BF16.gguf \
   --out path/to/model-abliterated.gguf \
   --direction data/abliteration/qwen4_refusal_dirs.npy \
@@ -109,9 +109,9 @@ Pass `--abliterate-direction` to run the ablation automatically before
 allocation and quantization:
 
 ```bash
-uv run --with numpy python tools/swaggifier/compression/auto_compress.py \
+uv run --with numpy python tools/hosohoso/compression/auto_compress.py \
   --model path/to/model-BF16.gguf \
-  --out model-Swaggifier-2.6bpw.gguf \
+  --out model-HosoHoso-2.6bpw.gguf \
   --target-bpw 2.6 \
   --llama-dir /path/to/llama.cpp \
   --imatrix imatrix.gguf \
@@ -129,11 +129,73 @@ Integrated flags:
 - `--abliterate-out PATH`: abliterated GGUF path (default
   `<out stem>.abliterated.gguf`).
 
-When the direction is set, `auto_compress.py` invokes `tools/swaggifier/abliteration/abliterate.py`
+When the direction is set, `auto_compress.py` invokes `tools/hosohoso/abliteration/abliterate.py`
 via `sys.executable` before allocation/quantize, then quantizes the abliterated
 GGUF. An existing abliterated output is reused and logged. `--dry-run` skips
 abliteration with a note. In the GUI these map to the Abliteration direction,
 Abliteration layer, and Abliteration strength fields (see [GUI](gui.md)).
+
+## Optional automatic uncensoring with Oathburn
+
+[Oathburn](https://github.com/Oathbreaker-AI/oathburn) is a maintained fork of
+Heretic (AGPL-3.0) that finds refusal directions automatically and saves an
+abliterated Hugging Face checkpoint without training. HosoHoso invokes it as
+an optional external stage; it is not vendored and is only needed when you
+choose `--uncensor oathburn`.
+
+Install it in a PyTorch environment:
+
+```bash
+pip install -U oathburn
+```
+
+Standalone stage (writes a headless config, progress JSONL, report JSON and log
+beside the saved checkpoint):
+
+```bash
+python tools/hosohoso/abliteration/oathburn_stage.py \
+  --model path/to/hf-checkpoint-or-repo-id \
+  --out-dir path/to/uncensored-hf-checkpoint \
+  --trials 20 \
+  --time-limit 1800 \
+  --quantization bnb_4bit
+```
+
+- `--trials N`: Oathburn optimization trials (default `20`; Oathburn's own
+  default is `100`).
+- `--time-limit S`: stop starting new trials after S seconds (optional).
+- `--quantization none|bnb_4bit`: `bnb_4bit` lowers load memory.
+- `--force`: rerun even when `--out-dir` already holds a saved checkpoint;
+  otherwise an existing checkpoint is reused.
+- `--dry-run`: print the generated config and command without running.
+- `--oathburn-bin`: executable override (`OATHBURN_BIN` also works).
+
+Native `.hosohoso` pack conversion can run the stage automatically before
+conversion:
+
+```bash
+python tools/convert/convert.py \
+  --checkpoint path/to/hf-checkpoint \
+  --uncensor oathburn \
+  --oathburn-dir path/to/uncensored-hf-checkpoint \
+  --oathburn-trials 20 \
+  --out model-uncensored.hosohoso
+```
+
+Integrated flags: `--uncensor oathburn`, `--oathburn-dir DIR` (default
+`<out stem>.oathburn`), `--oathburn-trials N`, `--oathburn-time-limit S`,
+`--oathburn-quantization none|bnb_4bit`, `--oathburn-force`, and
+`--oathburn-bin BIN`. The saved Hugging Face checkpoint replaces
+`--checkpoint` for the rest of the conversion.
+
+For the GGUF compression pipeline, run `oathburn_stage.py` first, convert the
+saved Hugging Face checkpoint to a BF16 GGUF with llama.cpp's
+`convert_hf_to_gguf.py`, and pass that GGUF to
+`tools/hosohoso/compression/auto_compress.py` (optionally with the
+direction-based `--abliterate-direction` stage above).
+
+> **License note:** Oathburn is AGPL-3.0. It runs as a separate program invoked
+> by the stage; review its license before redistributing combined works.
 
 ## Qwen4 direction provenance
 

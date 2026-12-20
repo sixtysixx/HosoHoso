@@ -91,7 +91,7 @@ class ReadyContext(unittest.TestCase):
             real = subprocess.Popen
             with mock.patch.object(subprocess, "Popen",
                                    lambda cmd, **kw: real([sys.executable, str(script), *cmd[1:]], **kw)):
-                engine = ProcessEngine("swaggifier", args)
+                engine = ProcessEngine("hosohoso", args)
             self.addCleanup(engine.close)
             return engine
 

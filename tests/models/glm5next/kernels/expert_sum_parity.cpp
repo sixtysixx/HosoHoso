@@ -86,15 +86,15 @@ int main() {
             cudaMemcpy(d_row[e], rows_h.data() + (size_t) e * g.n, (size_t) g.n * sizeof(float),
                        cudaMemcpyHostToDevice);
         }
-        swaggifier::models::glm5next::RowPtrs rows;
+        hosohoso::models::glm5next::RowPtrs rows;
         for (int e = 0; e < nk; ++e) rows.p[e] = d_row[e];
-        for (int e = nk; e < swaggifier::models::glm5next::kMaxSumRows; ++e) rows.p[e] = d_row[0];
+        for (int e = nk; e < hosohoso::models::glm5next::kMaxSumRows; ++e) rows.p[e] = d_row[0];
 
         float* d_w = d_alloc(nk * sizeof(float));
         cudaMemcpy(d_w, w_h.data(), nk * sizeof(float), cudaMemcpyHostToDevice);
         const size_t out_n = (size_t) g.n_tokens * g.n;
         float* d_out = d_alloc(out_n * sizeof(float));
-        swaggifier::models::glm5next::weighted_sum_block(rows, d_w, g.n_tokens, g.k, g.n, d_out, 0);
+        hosohoso::models::glm5next::weighted_sum_block(rows, d_w, g.n_tokens, g.k, g.n, d_out, 0);
         check(cudaGetLastError() == cudaSuccess, "weighted_sum_block launches");
         check(cudaDeviceSynchronize() == cudaSuccess, "weighted_sum_block runs");
         std::vector<float> out(out_n);
@@ -132,7 +132,7 @@ int main() {
                 w_h[other * g.k + kk] = w_h[kk];
             }
             cudaMemcpy(d_w, w_h.data(), nk * sizeof(float), cudaMemcpyHostToDevice);
-            swaggifier::models::glm5next::weighted_sum_block(rows, d_w, g.n_tokens, g.k, g.n, d_out, 0);
+            hosohoso::models::glm5next::weighted_sum_block(rows, d_w, g.n_tokens, g.k, g.n, d_out, 0);
             check(cudaDeviceSynchronize() == cudaSuccess, "the rerun runs");
             cudaMemcpy(out.data(), d_out, out_n * sizeof(float), cudaMemcpyDeviceToHost);
             same_row = std::memcmp(out.data(), out.data() + (size_t) other * g.n, g.n * sizeof(float)) == 0;
@@ -148,11 +148,11 @@ int main() {
     // kernel-free read-back right after the call must see them.
     {
         Lcg plan_rng;
-        std::vector<int> host(swaggifier::models::glm5next::kPlanWords);
+        std::vector<int> host(hosohoso::models::glm5next::kPlanWords);
         for (int& v : host) v = (int) (plan_rng() * 100000.f);
         std::vector<int> back(host.size(), 0);
         void* d_words = d_alloc(host.size() * sizeof(int));
-        swaggifier::models::glm5next::put_words(host.data(), d_words, (int) host.size(), 0);
+        hosohoso::models::glm5next::put_words(host.data(), d_words, (int) host.size(), 0);
         check(cudaGetLastError() == cudaSuccess, "put_words launches");
         check(cudaDeviceSynchronize() == cudaSuccess, "put_words runs");
         cudaMemcpy(back.data(), d_words, host.size() * sizeof(int), cudaMemcpyDeviceToHost);

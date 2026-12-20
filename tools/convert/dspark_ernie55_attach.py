@@ -1,11 +1,11 @@
 """Attach the bundled ERNIE-5.5-Flash DSpark speculative drafter (`model.mtp.*`) to an existing
-ernie55 `.swaggifier` pack as the `dspark` section, without reconverting the main model weights.
+ernie55 `.hosohoso` pack as the `dspark` section, without reconverting the main model weights.
 
 Usage:
     python3 tools/convert/dspark_ernie55_attach.py \\
-        --checkpoint HF_DIR --into PACK.swaggifier [--undo-dir DIR] [--workers N]
+        --checkpoint HF_DIR --into PACK.hosohoso [--undo-dir DIR] [--workers N]
     python3 tools/convert/dspark_ernie55_attach.py \\
-        --roll-back --into PACK.swaggifier --undo-dir DIR
+        --roll-back --into PACK.hosohoso --undo-dir DIR
 
 Layout of the `dspark` section:
   1. Dense / attention / mHC / Markov / confidence tensors (each 64-byte aligned), indexed in
@@ -535,9 +535,9 @@ def attach_dspark(checkpoint_dir: str | pathlib.Path, pack_path: str | pathlib.P
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Attach ERNIE-5.5 DSpark drafter (`model.mtp.*`) to an ernie55 .swaggifier pack")
+    ap = argparse.ArgumentParser(description="Attach ERNIE-5.5 DSpark drafter (`model.mtp.*`) to an ernie55 .hosohoso pack")
     ap.add_argument("--checkpoint", help="HF snapshot directory containing config.json and model-*.safetensors")
-    ap.add_argument("--into", required=True, help="Existing ernie55 .swaggifier pack")
+    ap.add_argument("--into", required=True, help="Existing ernie55 .hosohoso pack")
     ap.add_argument("--undo-dir", help="Directory to store rollback state (created new); optional for attach, required for --roll-back")
     ap.add_argument("--roll-back", action="store_true", help="Restore the pack bit-for-bit using --undo-dir")
     ap.add_argument("--workers", type=int, default=min(16, os.cpu_count() or 4), help="Worker processes (default: min(16, cpu_count))")

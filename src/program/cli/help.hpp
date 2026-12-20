@@ -1,7 +1,7 @@
 #pragma once
 
-namespace swaggifier::program::cli {
+namespace hosohoso::program::cli {
 
 void usage();
 
-}  // namespace swaggifier::program::cli
+}  // namespace hosohoso::program::cli

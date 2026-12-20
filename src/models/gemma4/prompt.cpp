@@ -1,29 +1,29 @@
 // src/models/gemma4/prompt.cpp - the prompt path of a Gemma 4 session (prompt.hpp).
 #include "models/gemma4/prompt.hpp"
 
-#include "swaggifier/model/beside.hpp"
+#include "hosohoso/model/beside.hpp"
 
-#include "swaggifier/kernels/dense_ops.hpp"
-#include "swaggifier/kernels/expert_plan.hpp"
-#include "swaggifier/kernels/iq_kernels.hpp"
-#include "swaggifier/kernels/router.hpp"
-#include "swaggifier/kernels/row_norm.hpp"
-#include "swaggifier/prefill/fp4_dense.hpp"
-#include "swaggifier/prefill/fp8_gemm.hpp"
-#include "swaggifier/prefill/moe_fp4.hpp"
-#include "swaggifier/prefill/moe_mxfp8.hpp"
+#include "hosohoso/kernels/dense_ops.hpp"
+#include "hosohoso/kernels/expert_plan.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"
+#include "hosohoso/kernels/router.hpp"
+#include "hosohoso/kernels/row_norm.hpp"
+#include "hosohoso/prefill/fp4_dense.hpp"
+#include "hosohoso/prefill/fp8_gemm.hpp"
+#include "hosohoso/prefill/moe_fp4.hpp"
+#include "hosohoso/prefill/moe_mxfp8.hpp"
 #include "models/gemma4/experts.hpp"
 #include "models/gemma4/model.hpp"
 
 #include <algorithm>
 
-namespace swaggifier::models::gemma4 {
+namespace hosohoso::models::gemma4 {
 
-namespace bk = swaggifier::kernels;
-namespace fp8 = swaggifier::prefill::fp8;
-namespace fp4 = swaggifier::prefill::fp4;
-namespace mx8 = swaggifier::prefill::mxfp8;
-namespace fp4d = swaggifier::prefill::fp4_dense;
+namespace bk = hosohoso::kernels;
+namespace fp8 = hosohoso::prefill::fp8;
+namespace fp4 = hosohoso::prefill::fp4;
+namespace mx8 = hosohoso::prefill::mxfp8;
+namespace fp4d = hosohoso::prefill::fp4_dense;
 
 constexpr int kTypeMxfp8 = 46;
 
@@ -360,4 +360,4 @@ void PromptPath::layers(int rows, int64_t pos0, bool span, const std::vector<Seg
     }
 }
 
-}  // namespace swaggifier::models::gemma4
+}  // namespace hosohoso::models::gemma4

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stream-pack DeepSeek-V4.1 STQ-Trellis (PAIR1) routed experts into an existing .swaggifier pack.
+"""Stream-pack DeepSeek-V4.1 STQ-Trellis (PAIR1) routed experts into an existing .hosohoso pack.
 
 Copies all non-expert sections (tokenizer/*, dense, dense.index, vision/mmproj, dspark/gguf,
 engram, gguf) 1:1 bit-identically from `--base`, replaces `experts`, `experts.layout` (v8),
@@ -558,8 +558,8 @@ def build_pack(
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Pack DeepSeek-V4.1 STQ-Trellis experts into a .swaggifier file")
-    ap.add_argument("--base", required=True, type=Path, help="Existing DeepSeek-V4.1 .swaggifier pack (dense/gguf/engram/dspark/mmproj)")
+    ap = argparse.ArgumentParser(description="Pack DeepSeek-V4.1 STQ-Trellis experts into a .hosohoso file")
+    ap.add_argument("--base", required=True, type=Path, help="Existing DeepSeek-V4.1 .hosohoso pack (dense/gguf/engram/dspark/mmproj)")
     ap.add_argument("--stq", required=True, type=Path, help="Primary STQ-Trellis directory (e.g. STQ-1.75bpw)")
     ap.add_argument("--stq-hi", type=Path, default=None, help="Higher-rate STQ-Trellis directory (e.g. STQ-2.7bpw) for hybrid modes")
     ap.add_argument(
@@ -568,9 +568,9 @@ def main(argv: list[str] | None = None) -> int:
         default="none",
         help="Hybrid bit-budget mode (default: none)",
     )
-    ap.add_argument("--engram-from", type=Path, default=None, help="Optional alternate .swaggifier pack to pull the 'engram' section from")
+    ap.add_argument("--engram-from", type=Path, default=None, help="Optional alternate .hosohoso pack to pull the 'engram' section from")
     ap.add_argument("--name", type=str, default=None, help="Override meta.name in output pack")
-    ap.add_argument("--out", type=Path, default=None, help="Output .swaggifier path (required unless --dry-run)")
+    ap.add_argument("--out", type=Path, default=None, help="Output .hosohoso path (required unless --dry-run)")
     ap.add_argument("--dry-run", action="store_true", help="Verify router bijections, shapes, and byte budget without writing")
     ap.add_argument("--verify", action="store_true", help="Re-read output file and verify every section SHA-256")
     args = ap.parse_args(argv)

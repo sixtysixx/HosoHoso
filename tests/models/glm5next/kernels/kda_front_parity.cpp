@@ -92,7 +92,7 @@ int main() {
     copy_h2d(d_x, x); copy_h2d(d_hist, hist); copy_h2d(d_conv, conv); copy_h2d(d_a, a); copy_h2d(d_dt, dt);
     copy_h2d(d_aneg, a_neg); copy_h2d(d_braw, b_raw);
 
-    swaggifier::models::glm5next::kda_front(d_x, n, d_hist, d_conv, d_a, d_dt, d_aneg, d_braw, d_qn, d_kn, d_v, d_g, d_beta,
+    hosohoso::models::glm5next::kda_front(d_x, n, d_hist, d_conv, d_a, d_dt, d_aneg, d_braw, d_qn, d_kn, d_v, d_g, d_beta,
                                         kHeads, kHc, 0);
     check(cudaGetLastError() == cudaSuccess, "front launches");
     check(cudaDeviceSynchronize() == cudaSuccess, "front runs");
@@ -131,14 +131,14 @@ int main() {
         }
         float aq = 0.0f, ak = 0.0f;
         for (int w = 0; w < kHc / 32; ++w) { aq += sq[w]; ak += sk[w]; }
-        const float norm_q = 1.0f / std::sqrt(aq + swaggifier::models::glm5next::kL2Eps),
-                    norm_k = 1.0f / std::sqrt(ak + swaggifier::models::glm5next::kL2Eps);
+        const float norm_q = 1.0f / std::sqrt(aq + hosohoso::models::glm5next::kL2Eps),
+                    norm_k = 1.0f / std::sqrt(ak + hosohoso::models::glm5next::kL2Eps);
         for (int ch = 0; ch < kHc; ++ch) {
             const int c = h * kHc + ch;
             qn_cpu[c] = y0[ch] * norm_q * qscale;
             kn_cpu[c] = y1[ch] * norm_k;
             v_cpu[c] = y2[ch];
-            const float gr = swaggifier::models::glm5next::kGateLowerBound /
+            const float gr = hosohoso::models::glm5next::kGateLowerBound /
                              (1.0f + std::exp(a_neg[h] * (a[c] + dt[c])));  // lb * sigmoid(-(a_neg * S))
             g_cpu[c] = std::exp(gr);
         }
@@ -182,7 +182,7 @@ int main() {
         for (size_t i = 0; i < n; ++i) x2[s * stride + i] = x[s * n + i];
     float* d_x2 = d_alloc(x2.size() * 4);
     copy_h2d(d_x2, x2);
-    swaggifier::models::glm5next::kda_front(d_x2, stride, d_hist, d_conv, d_a, d_dt, d_aneg, d_braw, d_qn, d_kn, d_v,
+    hosohoso::models::glm5next::kda_front(d_x2, stride, d_hist, d_conv, d_a, d_dt, d_aneg, d_braw, d_qn, d_kn, d_v,
                                         d_g, d_beta, kHeads, kHc, 0);
     check(cudaGetLastError() == cudaSuccess && cudaDeviceSynchronize() == cudaSuccess, "strided front runs");
     std::vector<float> qn2(n), kn2(n), v2(n), g2(n);

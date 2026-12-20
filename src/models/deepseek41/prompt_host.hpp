@@ -1,14 +1,14 @@
 // src/models/deepseek41/prompt_host.hpp - the host memory prompts and images take at their peak, allocated once at start.
 #pragma once
 
-#include "swaggifier/vision/preprocess.hpp"
+#include "hosohoso/vision/preprocess.hpp"
 #include "models/deepseek41/pack.hpp"
 
 #include <cstdint>
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::deepseek41 {
+namespace hosohoso::models::deepseek41 {
 
 class DsModel;
 
@@ -60,4 +60,4 @@ private:
     uint64_t pinned_ = 0, bytes_ = 0;
 };
 
-}  // namespace swaggifier::models::deepseek41
+}  // namespace hosohoso::models::deepseek41

@@ -1,11 +1,11 @@
-// src/kernels/cuda/q6k_vhead.cu - see include/swaggifier/kernels/q6k_vhead.hpp.
+// src/kernels/cuda/q6k_vhead.cu - see include/hosohoso/kernels/q6k_vhead.hpp.
 //
 // Built with --use_fast_math like native_mmvq.cu, whose Q6_K x q8_1 dot this repeats on rescored rows.
-#include "swaggifier/kernels/q6k_vhead.hpp"
-#include "swaggifier/kernels/dp4a.hpp"
-#include "swaggifier/kernels/head_proxy.cuh"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/log.hpp"
+#include "hosohoso/kernels/q6k_vhead.hpp"
+#include "hosohoso/kernels/dp4a.hpp"
+#include "hosohoso/kernels/head_proxy.cuh"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/log.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -15,7 +15,7 @@
 #include <cstdlib>
 #include <mutex>
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 constexpr int QK = 256, Q8K = 32, WARP = 32;
@@ -401,7 +401,7 @@ int cur_device() {
     int dev = 0;
     cudaGetDevice(&dev);
     if (dev < 0 || dev >= 64) {
-        swaggifier::log::error("swaggifier", "q6k_vhead: device %d out of range", dev);
+        hosohoso::log::error("hosohoso", "q6k_vhead: device %d out of range", dev);
         std::abort();
     }
     return dev;
@@ -463,7 +463,7 @@ void vhead_dispatch(const void* proxy, const void* weights, const void* x_q8_1, 
             const cudaError_t ae = cudaFuncSetAttribute(
                 q6k_vrescore_kernel<BPR>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) vrescore_smem<BPR>(8));
             if (ae != cudaSuccess) {
-                swaggifier::log::error("swaggifier", "q6k_vhead: shared-memory opt-in failed: %s", cudaGetErrorString(ae));
+                hosohoso::log::error("hosohoso", "q6k_vhead: shared-memory opt-in failed: %s", cudaGetErrorString(ae));
                 std::abort();
             }
             if (sms[dev] <= 0) sms[dev] = 1;
@@ -499,7 +499,7 @@ size_t q6k_vproxy_bytes(int n_in, int64_t n) {
 void q6k_vproxy_pack(const void* q6k_rows, int n_in, int64_t n, void* proxy, void* stream) {
     const int bpr = vhead_bpr(n_in);
     if (!bpr || n <= 0 || n % 16 != 0) {
-        swaggifier::log::error("swaggifier", "q6k_vproxy_pack: unsupported shape (n_in %d, rows %lld)", n_in, (long long) n);
+        hosohoso::log::error("hosohoso", "q6k_vproxy_pack: unsupported shape (n_in %d, rows %lld)", n_in, (long long) n);
         std::exit(1);
     }
     const auto s = (cudaStream_t) stream;
@@ -507,7 +507,7 @@ void q6k_vproxy_pack(const void* q6k_rows, int n_in, int64_t n, void* proxy, voi
     else vproxy_pack_dispatch<20>(q6k_rows, n, proxy, s);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "q6k_vproxy_pack: %s", cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "q6k_vproxy_pack: %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }
@@ -523,7 +523,7 @@ void q6k_vhead(const void* proxy, const void* weights, const void* x_q8_1, float
                void* scratch, void* stream, const int* col_from) {
     const int bpr = vhead_bpr(n_in);
     if (!q6k_vhead_supported(n_in, n_out, ncols) || !proxy || !weights || !x_q8_1 || !y || !scratch) {
-        swaggifier::log::error("swaggifier", "q6k_vhead: unsupported shape (n_in %d, n_out %d, ncols %d)", n_in, n_out, ncols);
+        hosohoso::log::error("hosohoso", "q6k_vhead: unsupported shape (n_in %d, n_out %d, ncols %d)", n_in, n_out, ncols);
         std::exit(1);
     }
     const auto s = (cudaStream_t) stream;
@@ -532,9 +532,9 @@ void q6k_vhead(const void* proxy, const void* weights, const void* x_q8_1, float
     else vhead_dispatch<20>(proxy, weights, x_q8_1, y, n_out, ncols, vs, col_from, s);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "q6k_vhead: %s", cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "q6k_vhead: %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

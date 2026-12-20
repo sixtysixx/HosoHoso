@@ -1,5 +1,5 @@
 // qsa_prompt_attn_body.inc - the code of qsa_prompt_attn.cu, included once per shape: Q4_NS names the namespace of the copy and Q4_SHAPE the
-// shape its constants come from (include/swaggifier/models/qwen4exp/shape.hpp).
+// shape its constants come from (include/hosohoso/models/qwen4exp/shape.hpp).
 namespace Q4_NS {
 namespace {
 
@@ -1177,7 +1177,7 @@ bool launch_warp(const float* q, const QsaAttnPools& pools, const int32_t* ids, 
     }
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "qsa_prompt_attn_batch: %s", cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "qsa_prompt_attn_batch: %s", cudaGetErrorString(e));
         std::exit(1);
     }
     return true;
@@ -1208,7 +1208,7 @@ bool launch(const float* q, const QsaAttnPools& pools, const int32_t* ids, const
     }
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        swaggifier::log::error("swaggifier", "qsa_prompt_attn_batch: %s", cudaGetErrorString(e));
+        hosohoso::log::error("hosohoso", "qsa_prompt_attn_batch: %s", cudaGetErrorString(e));
         std::exit(1);
     }
     return true;

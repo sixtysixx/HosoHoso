@@ -13,9 +13,9 @@
 #include <cstdint>
 #include <vector>
 
-#include "swaggifier/prefill/peer_share.hpp"
+#include "hosohoso/prefill/peer_share.hpp"
 
-namespace swaggifier::models::inkling2 {
+namespace hosohoso::models::inkling2 {
 
 /// The arena's margin: the rates are peak-rate estimates, so a marginal win does not justify
 /// committing the arena. A named constant, not a tuning knob.
@@ -191,4 +191,4 @@ inline std::vector<uint8_t> want_slots(const std::vector<int32_t>& ids, const st
     return out;
 }
 
-}  // namespace swaggifier::models::inkling2
+}  // namespace hosohoso::models::inkling2

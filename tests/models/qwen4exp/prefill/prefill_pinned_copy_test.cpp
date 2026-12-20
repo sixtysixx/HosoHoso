@@ -4,8 +4,8 @@
 #include <string>
 #include <string_view>
 
-using swaggifier::prefill::detail::PinnedCopyDecision;
-using swaggifier::prefill::detail::StreamEntry;
+using hosohoso::prefill::detail::PinnedCopyDecision;
+using hosohoso::prefill::detail::StreamEntry;
 
 namespace {
 

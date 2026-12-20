@@ -1,15 +1,15 @@
 #pragma once
 
 #include "common.hpp"
-#include "swaggifier/models/qwen4exp/decode/verify.hpp"
-#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
-#include "swaggifier/kernels/cpu/expert.hpp"
-#include "swaggifier/models/qwen4exp/geometry.hpp"
-#include "swaggifier/kernels/cpu/pool.hpp"
+#include "hosohoso/models/qwen4exp/decode/verify.hpp"
+#include "hosohoso/models/qwen4exp/decode/native_head.hpp"
+#include "hosohoso/kernels/cpu/expert.hpp"
+#include "hosohoso/models/qwen4exp/geometry.hpp"
+#include "hosohoso/kernels/cpu/pool.hpp"
 #include <atomic>
 #include <vector>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 
 // The CPU tier's cache warm-up.  After layer l's doorbell the parked pool workers score layer l + 1's router on layer
 // l's FFN input (the ring's q8_1 rows; the router in 4-bit with one scale per 32 values, a prediction only: half the
@@ -41,4 +41,4 @@ bool router_codes(const WeightTable& wt, const ModelGeometry& g, std::vector<int
 bool warm_router(const std::vector<int8_t>& q, const std::vector<float>& sc, int8_t** rq, float** rs);
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

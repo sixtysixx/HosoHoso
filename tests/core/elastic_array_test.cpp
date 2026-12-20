@@ -1,7 +1,7 @@
 // core::ElasticArray: growing by steps keeps every byte already backed at its address, zeroes the new bytes, and `growth`
 // names exactly what a grow maps; a trim followed by a grow zeroes again. Needs a CUDA device; skips (77) without one.
-#include "swaggifier/core/elastic_array.hpp"
-#include "swaggifier/core/vmm.hpp"
+#include "hosohoso/core/elastic_array.hpp"
+#include "hosohoso/core/vmm.hpp"
 
 #include <cuda_runtime.h>
 
@@ -20,7 +20,7 @@ void check(bool ok, const char* what) {
 }
 
 // the bytes [from, to) of the array, read back
-std::vector<uint8_t> read(const swaggifier::core::ElasticArray& a, uint64_t from, uint64_t to) {
+std::vector<uint8_t> read(const hosohoso::core::ElasticArray& a, uint64_t from, uint64_t to) {
     std::vector<uint8_t> h(to - from);
     if (cudaMemcpy(h.data(), a.data() + from, h.size(), cudaMemcpyDeviceToHost) != cudaSuccess) h.clear();
     return h;
@@ -31,13 +31,13 @@ uint8_t pattern(uint64_t i) { return (uint8_t) (i * 131u + 7u); }
 
 int main() {
     int n = 0;
-    if (cudaGetDeviceCount(&n) != cudaSuccess || n == 0 || !swaggifier::core::vmm::supported()) {
+    if (cudaGetDeviceCount(&n) != cudaSuccess || n == 0 || !hosohoso::core::vmm::supported()) {
         cudaGetLastError();
         std::puts("no CUDA device with virtual memory management: skipped");
         return 77;
     }
-    using swaggifier::core::ElasticArray;
-    const uint64_t gran = swaggifier::core::vmm::granularity();
+    using hosohoso::core::ElasticArray;
+    const uint64_t gran = hosohoso::core::vmm::granularity();
     const uint64_t step = gran * 4;
     ElasticArray a;
     std::string err;

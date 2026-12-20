@@ -1,6 +1,6 @@
 // ple_dev_q4_parity [q4_1|q4_0]: the device PLE gather (ple_dev.hpp) against PleTable::gather_batch,
 // bit for bit, on a synthetic 4096-row Q4_1 or Q4_0 GGUF.
-#include "swaggifier/models/qwen4exp/kernels/ple_dev.hpp"
+#include "hosohoso/models/qwen4exp/kernels/ple_dev.hpp"
 
 #include <cuda_runtime.h>
 #include <cstdint>
@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-using namespace swaggifier::kernels;
+using namespace hosohoso::kernels;
 
 namespace {
 

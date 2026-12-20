@@ -20,15 +20,15 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/kernels/q8_1_fm.cuh"
-#include "swaggifier/models/deepseek41/attn.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/kernels/q8_1_fm.cuh"
+#include "hosohoso/models/deepseek41/attn.hpp"
 
 #include <cuda_runtime.h>
 
 #include <stdexcept>
 
-namespace swaggifier::models::deepseek41 {
+namespace hosohoso::models::deepseek41 {
 namespace {
 
 // y = x * rsqrt(mean(x^2) + eps) * w, in place, one block per row, and y's q8_1 blocks (n is a multiple of 32: a warp
@@ -78,4 +78,4 @@ void q_path(const void* x_q8_1, const QPathWeights& w, int n_tokens, const int32
     q_heads(w, n_tokens, pos, rope, qr_q8_1, q, stream);
 }
 
-}  // namespace swaggifier::models::deepseek41
+}  // namespace hosohoso::models::deepseek41

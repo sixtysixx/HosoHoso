@@ -5,22 +5,22 @@
 #include "logprobs.hpp"
 #include "state.hpp"
 
-#include "swaggifier/core/diag.hpp"
-#include "swaggifier/core/trace.hpp"
-#include "swaggifier/core/window_clock.hpp"
-#include "swaggifier/model/batch_driver.hpp"
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/protocol.hpp"
+#include "hosohoso/core/diag.hpp"
+#include "hosohoso/core/trace.hpp"
+#include "hosohoso/core/window_clock.hpp"
+#include "hosohoso/model/batch_driver.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/protocol.hpp"
 
 #include <cstdlib>
 #include <iterator>
 
-namespace swaggifier::program::serve {
+namespace hosohoso::program::serve {
 
-// A/B switch while the draft cost model is measured: SWAGGIFIER_EXP_DRAFT_COST=1 prices a round's draft rows (DraftCost)
+// A/B switch while the draft cost model is measured: HOSOHOSO_EXP_DRAFT_COST=1 prices a round's draft rows (DraftCost)
 static bool draft_cost_on() {
     static const bool on = [] {
-        const char* v = std::getenv("SWAGGIFIER_EXP_DRAFT_COST");
+        const char* v = std::getenv("HOSOHOSO_EXP_DRAFT_COST");
         return v != nullptr && v[0] == '1';
     }();
     return on;
@@ -34,9 +34,9 @@ struct SlotWin {
     int n_neural = 0;            // leading drafts in win[1..n_neural] that came from the neural drafter
     int match = 0;
     std::vector<int32_t> win, out, history;
-    float chance[swaggifier::spec::DraftPolicy::kMaxT] = {};
+    float chance[hosohoso::spec::DraftPolicy::kMaxT] = {};
     Clock::time_point round0, tw0, tw1;
-    swaggifier::model::DecodeRequest d;
+    hosohoso::model::DecodeRequest d;
     // set by slot_window_accept: the accepted drafts, the rows the slot keeps, the tokens' line, the finish reason, the
     // drafts to start next
     int a = 0;
@@ -53,14 +53,14 @@ struct SlotWin {
     // the decode gap warnings: the window's Scope time and the model's parts over it
     double win_ms = 0;
     bool have_parts = false;
-    swaggifier::core::WindowParts parts{};
+    hosohoso::core::WindowParts parts{};
 };
 
 // The slot's next window: its anchor and the drafts its drafter left (as many as the draft policy takes, as its drafter's
 // own length rule keeps, or in a confident window as many as the limit).
 void Runtime::slot_window_begin(int b, SlotWin& w, int limit) {
     BSlot& sl = bs[(size_t) b];
-    swaggifier::model::ModelSession& s = slot_session(b);
+    hosohoso::model::ModelSession& s = slot_session(b);
     w.reading = !sl.pend.empty();
     if (w.reading) {   // forced rows as the solo request reads them (SessionRequest::read_windows): the anchor and the next ones
         w.T = (int) std::min<int64_t>((int64_t) s.max_window(), (int64_t) sl.pend.size());
@@ -93,9 +93,9 @@ void Runtime::slot_window_begin(int b, SlotWin& w, int limit) {
     if (sl.sfx && most >= 2) {   // a lookup proposal, as in the solo loop; a lone slot's long match may take the window from the drafts
         const int k = sl.sfx->propose(most - 1, sl.sbuf);
         w.match = sl.sfx->last_match();
-        const bool allow_override = lone_round && w.match >= swaggifier::spec::SuffixDrafter::LONG_ORDER && (is_tree || sl.n_dr == 0 || sl.dprob[0] < 0.85f);
+        const bool allow_override = lone_round && w.match >= hosohoso::spec::SuffixDrafter::LONG_ORDER && (is_tree || sl.n_dr == 0 || sl.dprob[0] < 0.85f);
         if (k > 0 && (sl.n_dr == 0 || sl.sbuf[0] == sl.dr[0] || allow_override)) {
-            const swaggifier::spec::DraftPolicy::Pick pk = own > 0 || is_tree ? bpolicy->choose(w.T, k, w.match)
+            const hosohoso::spec::DraftPolicy::Pick pk = own > 0 || is_tree ? bpolicy->choose(w.T, k, w.match)
                                                            : bpolicy->choose_window(sl.dprob, std::min(sl.n_dr, most - 1), k, w.match);
             if (pk.lookup) {
                 w.T = std::min(pk.t, most);
@@ -108,7 +108,7 @@ void Runtime::slot_window_begin(int b, SlotWin& w, int limit) {
     w.win.assign((size_t) std::max(T, most), 0);
     w.win[0] = sl.x;
     std::copy(w.from_sfx ? sl.sbuf : sl.dr, (w.from_sfx ? sl.sbuf : sl.dr) + (T - 1), w.win.begin() + 1);
-    swaggifier::kernels::SamplerParams& sp = slot_sampling[(size_t) b];
+    hosohoso::kernels::SamplerParams& sp = slot_sampling[(size_t) b];
     bool grammar_added = false;
     w.n_neural = w.from_sfx ? 0 : (T - 1);
     if (sl.guard != nullptr && sl.guard->on() && most >= 2 && !(is_tree && !w.from_sfx)) {
@@ -145,7 +145,7 @@ void Runtime::slot_window_begin(int b, SlotWin& w, int limit) {
     w.d.drawn_drafts = !w.from_sfx && !grammar_added && T > 1;
     if (sl.pen_n > 0) {
         w.history.resize((size_t) T * sl.pen_n);
-        swaggifier::kernels::penalty_rows(sl.ids.data(), (int64_t) sl.ids.size(), w.win.data(), T, sl.pen_n, w.history.data());
+        hosohoso::kernels::penalty_rows(sl.ids.data(), (int64_t) sl.ids.size(), w.win.data(), T, sl.pen_n, w.history.data());
         w.d.history = w.history.data();
         w.d.history_len = sl.pen_n;
     }
@@ -156,18 +156,18 @@ void Runtime::slot_window_begin(int b, SlotWin& w, int limit) {
 // slot's next drafts (made while the tokens go out), and its end.
 bool Runtime::slot_window_finish(int b, SlotWin& w) {
     if (!slot_window_accept(b, w)) return false;
-    swaggifier::model::ModelSession* s = &slot_session(b);
+    hosohoso::model::ModelSession* s = &slot_session(b);
     const Clock::time_point kept0 = Clock::now();
-    if (const swaggifier::model::Result r = s->decode_kept(&s, &w.kept, 1); !r.ok()) {
+    if (const hosohoso::model::Result r = s->decode_kept(&s, &w.kept, 1); !r.ok()) {
         std::printf("ERR %s\n", r.message.c_str());
         return false;
     }
     gap_work_ms += std::chrono::duration<double, std::milli>(Clock::now() - kept0).count();
     if (w.want > 0) {
         const Clock::time_point draft0 = Clock::now();
-        const swaggifier::model::Result r = s->draft_begin(bs[(size_t) b].x, bs[(size_t) b].p, w.want);
+        const hosohoso::model::Result r = s->draft_begin(bs[(size_t) b].x, bs[(size_t) b].p, w.want);
         gap_work_ms += std::chrono::duration<double, std::milli>(Clock::now() - draft0).count();
-        if (!r.ok() && r.status != swaggifier::model::Status::NotImplemented) {
+        if (!r.ok() && r.status != hosohoso::model::Status::NotImplemented) {
             std::printf("ERR %s\n", r.message.c_str());
             return false;
         }
@@ -202,7 +202,7 @@ bool Runtime::slot_window_accept(int b, SlotWin& w) {
         return false;
     };
     BSlot& sl = bs[(size_t) b];
-    swaggifier::model::ModelSession& s = slot_session(b);
+    hosohoso::model::ModelSession& s = slot_session(b);
     const int T = w.T;
     std::vector<int32_t>& win_ = w.win;
     std::vector<int32_t>& out_ = w.out;
@@ -218,7 +218,7 @@ bool Runtime::slot_window_accept(int b, SlotWin& w) {
         if (!sl.script_guard.check_window(
                 script_vocab.get(), out_.data(), 0, emit_a, a, max_emit, o.eos_ids, sl.bias,
                 [&](int miss, const std::vector<float>& bias, int32_t& t) {
-                    const swaggifier::model::Result r = s.resample_row(miss, nullptr, bias.data(), t);
+                    const hosohoso::model::Result r = s.resample_row(miss, nullptr, bias.data(), t);
                     if (!r.ok()) why = r.message;
                     return r.ok();
                 }))
@@ -241,7 +241,7 @@ bool Runtime::slot_window_accept(int b, SlotWin& w) {
         const float* redraw_bias = (script_bias_on && g_bias_ptr->size() == (size_t) n_vocab)
                                        ? g_bias_ptr->data()
                                        : nullptr;
-        const swaggifier::kernels::SamplerParams& sp = slot_sampling[(size_t) b];
+        const hosohoso::kernels::SamplerParams& sp = slot_sampling[(size_t) b];
         const bool cont_ok = w.tree_acc < 0 && (!w.d.drawn_drafts || sp.greedy || sp.temperature <= 0.0f);
         int scan_from = 0;
         bool first_scan = true;
@@ -261,22 +261,22 @@ bool Runtime::slot_window_accept(int b, SlotWin& w) {
             if (miss < 0) break;
             int32_t y = -1;
             std::string why;
-            const swaggifier::program::grammar::Redraw verdict = sl.guard->redraw(
+            const hosohoso::program::grammar::Redraw verdict = sl.guard->redraw(
                 *g_bias_ptr,
                 [&](const uint32_t* allow_mask, size_t, int32_t& t) {
-                    const swaggifier::model::Result r = s.resample_row(miss, allow_mask, redraw_bias, t);
+                    const hosohoso::model::Result r = s.resample_row(miss, allow_mask, redraw_bias, t);
                     if (!r.ok()) why = r.message;
                     return r.ok();
                 },
                 [&](std::vector<float>& lg) {
                     lg.resize((size_t) n_vocab);
-                    const swaggifier::model::Result r = s.copy_logits(miss, lg.data());
+                    const hosohoso::model::Result r = s.copy_logits(miss, lg.data());
                     if (!r.ok()) why = r.message;
                     return r.ok();
                 },
                 y);
-            if (verdict == swaggifier::program::grammar::Redraw::failed) return failed(why.empty() ? "the masked draw failed" : why);
-            if (verdict == swaggifier::program::grammar::Redraw::dead) {
+            if (verdict == hosohoso::program::grammar::Redraw::failed) return failed(why.empty() ? "the masked draw failed" : why);
+            if (verdict == hosohoso::program::grammar::Redraw::dead) {
                 grammar_dead = true;
                 emit_a = miss - 1;
                 a = std::max(0, miss - 1);
@@ -303,15 +303,15 @@ bool Runtime::slot_window_accept(int b, SlotWin& w) {
     const char* fin = nullptr;
     const int64_t sent0 = sl.produced;
     if (sl.lp_top >= 0 && emit_a >= 0) {   // the kept rows' logprobs, read before the drafts touch the head
-        lp_rows.resize((size_t) (emit_a + 1) * swaggifier::kernels::kLogprobStride);
-        if (const swaggifier::model::Result r = s.row_logprobs(0, emit_a + 1, out_.data(), sl.lp_top, lp_rows.data()); !r.ok())
+        lp_rows.resize((size_t) (emit_a + 1) * hosohoso::kernels::kLogprobStride);
+        if (const hosohoso::model::Result r = s.row_logprobs(0, emit_a + 1, out_.data(), sl.lp_top, lp_rows.data()); !r.ok())
             return failed(r.message);
     }
     for (int i = 0; i <= emit_a && fin == nullptr; ++i) {
         const int32_t y = out_[(size_t) i];
         if (sl.lp_top >= 0)   // ahead of the BT line
-            swaggifier::protocol::emit_text("BP " + std::to_string(b) +
-                                        logprob_fields(lp_rows.data() + (size_t) i * swaggifier::kernels::kLogprobStride, y, sl.lp_top) + "\n");
+            hosohoso::protocol::emit_text("BP " + std::to_string(b) +
+                                        logprob_fields(lp_rows.data() + (size_t) i * hosohoso::kernels::kLogprobStride, y, sl.lp_top) + "\n");
         sl.ids.push_back(i == 0 ? win_[0] : (w.tree_acc >= 0 ? out_[(size_t) i - 1] : win_[(size_t) i]));
         ++sl.produced;
         ++sl.p;
@@ -340,7 +340,7 @@ bool Runtime::slot_window_accept(int b, SlotWin& w) {
     if (w.want > 0 && sl.sfx && lone_round) {
         const int k = sl.sfx->propose(s.max_window() - 1, sl.sbuf);
         const int m = sl.sfx->last_match();
-        if (m >= 2 * swaggifier::spec::SuffixDrafter::LONG_ORDER && k >= swaggifier::spec::SuffixDrafter::LONG_ORDER && bpolicy->lookup_rate(m) >= 0.90)
+        if (m >= 2 * hosohoso::spec::SuffixDrafter::LONG_ORDER && k >= hosohoso::spec::SuffixDrafter::LONG_ORDER && bpolicy->lookup_rate(m) >= 0.90)
             w.want = 0;
     }
     w.drafting = false;
@@ -353,8 +353,8 @@ void Runtime::slot_window_emit(int b, SlotWin& w) {
     w.emitted = true;
     double emit_ms_w = 0;
     {
-        const swaggifier::core::trace::Scope es(swaggifier::core::trace::Site::emit, &emit_ms_w);
-        if (!w.line.empty()) swaggifier::protocol::emit_text(w.line + "\n");
+        const hosohoso::core::trace::Scope es(hosohoso::core::trace::Site::emit, &emit_ms_w);
+        if (!w.line.empty()) hosohoso::protocol::emit_text(w.line + "\n");
     }
     gap_emit_ms += emit_ms_w;
     if (auto& timing = bs[(size_t) b].decode_timing) timing->emit_ms += emit_ms_w;
@@ -363,7 +363,7 @@ void Runtime::slot_window_emit(int b, SlotWin& w) {
 // The tokens go out while the drafts run; then the drafts are read, and the slot ends or goes on.
 bool Runtime::slot_window_end(int b, SlotWin& w) {
     BSlot& sl = bs[(size_t) b];
-    swaggifier::model::ModelSession& s = slot_session(b);
+    hosohoso::model::ModelSession& s = slot_session(b);
     const int T = w.T, a = w.a;
     const char* fin = w.fin;
     if (w.reading) {   // the prompt read: its turn checkpoint, as the solo request takes it
@@ -402,7 +402,7 @@ bool Runtime::slot_window_end(int b, SlotWin& w) {
         rec.have_parts = w.have_parts;
         rec.parts = w.parts;
         rec.excluded = s.window_cold();
-        if (gaps.on_window(rec)) swaggifier::core::trace::mark(swaggifier::core::trace::Site::gap_over_bar, (int64_t) rec.gap_ms);
+        if (gaps.on_window(rec)) hosohoso::core::trace::mark(hosohoso::core::trace::Site::gap_over_bar, (int64_t) rec.gap_ms);
         trace_on_gap(rec);   // --trace-gap-ms: a gap this long dumps the flight recorder
         sl.last_emit = now;
         sl.idle0 = gap_idle_ms;
@@ -413,12 +413,12 @@ bool Runtime::slot_window_end(int b, SlotWin& w) {
         sl.gap_armed = true;
         if (!w.line.empty()) decode_tokens += w.kept;   // an empty line: the grammar's dead end on row 0 sent no token
     }
-    swaggifier::core::progress_beat();
+    hosohoso::core::progress_beat();
     if (w.drafting) {
         const int max_n = std::min(s.max_window() - 1, (int) std::size(sl.dr));
         const auto need = [&](const float* c, int j, int m) { return (j == 0 && sl.sfx) || w.confident || bpolicy->may_verify(c, j, m); };
         const Clock::time_point draft0 = Clock::now();
-        if (const swaggifier::model::Result r = s.draft_end(sl.dr, sl.dprob, max_n, sl.n_dr, need); !r.ok()) {
+        if (const hosohoso::model::Result r = s.draft_end(sl.dr, sl.dprob, max_n, sl.n_dr, need); !r.ok()) {
             std::printf("ERR %s\n", r.message.c_str());
             return false;
         }
@@ -453,8 +453,8 @@ bool Runtime::slot_window_end(int b, SlotWin& w) {
     } else {
         sl.n_dr = 0;   // drafts are the next window's only: a round that drafted nothing leaves none behind
     }
-    if (!swaggifier::core::diagnostics().draft_log.empty()) {
-        static FILE* const f = swaggifier::platform::open_file_utf8(swaggifier::core::diagnostics().draft_log, "a");
+    if (!hosohoso::core::diagnostics().draft_log.empty()) {
+        static FILE* const f = hosohoso::platform::open_file_utf8(hosohoso::core::diagnostics().draft_log, "a");
         if (f != nullptr) {
             const auto msd = [](Clock::time_point x, Clock::time_point y) {
                 return std::chrono::duration<double, std::milli>(y - x).count();
@@ -475,8 +475,8 @@ bool Runtime::slot_window_end(int b, SlotWin& w) {
 
 void Runtime::end_slot(int b, const char* fin) {
     BSlot& sl = bs[(size_t) b];
-    for (const std::string& l : gaps.take_lines()) swaggifier::log::raw_text(l);   // the last gap warning lines first
-    if (const std::string sum = gaps.take_request_summary(b); !sum.empty()) swaggifier::log::raw_text(sum);
+    for (const std::string& l : gaps.take_lines()) hosohoso::log::raw_text(l);   // the last gap warning lines first
+    if (const std::string sum = gaps.take_request_summary(b); !sum.empty()) hosohoso::log::raw_text(sum);
     // the request's expert lookups (hits, lookups, offloaded): the windows it ran in, shared ones counted for each slot
     const SlotTally* tl = stats.slot(b);
     const LookupCounts lc = tl != nullptr ? tl->look : LookupCounts{};
@@ -488,10 +488,10 @@ void Runtime::end_slot(int b, const char* fin) {
         const auto& timing = *sl.decode_timing;
         const auto adapt = slot_session(b).decode_adapt_stats();
         const double w = (double) sl.windows;
-        swaggifier::log::info("swaggifier decode timing", "%lld windows, slot %d, avg T %.2f, %.2f tokens/window, "
+        hosohoso::log::info("hosohoso decode timing", "%lld windows, slot %d, avg T %.2f, %.2f tokens/window, "
                           "%.2f ms/window: shared verify %.2f", (long long) sl.windows, b, timing.rows / w,
                           (sl.produced - timing.first_tokens) / w, ms / w, timing.verify_ms / w);
-        swaggifier::log::info("swaggifier decode host", "ms/window: shared graph launch %.3f, shared verify host %.3f, "
+        hosohoso::log::info("hosohoso decode host", "ms/window: shared graph launch %.3f, shared verify host %.3f, "
                           "emit %.3f; shared adapt thread %.3f; shared swaps copied %.1f MiB in, %.1f MiB out",
                           timing.launch_ms / w, timing.host_ms / w, timing.emit_ms / w,
                           (double) (adapt.worker_ns - timing.adapt0.worker_ns) / (w * 1e6),
@@ -500,7 +500,7 @@ void Runtime::end_slot(int b, const char* fin) {
     }
     if (!sl.sum_prompt.empty()) {   // the request's summary, as a solo request prints it
         const double all_ms = sl.sum_ms + ms;
-        swaggifier::log::info("swaggifier serve", "%s, %lld generated in %.0f ms (%.1f tok/s), drafts accepted %lld of %lld, %zu checkpoints%s",
+        hosohoso::log::info("hosohoso serve", "%s, %lld generated in %.0f ms (%.1f tok/s), drafts accepted %lld of %lld, %zu checkpoints%s",
                           sl.sum_prompt.c_str(), (long long) sl.produced, all_ms, all_ms > 0 ? 1000.0 * sl.produced / all_ms : 0.0,
                           (long long) (sl.sum_drafts_accepted + sl.drafts_accepted), (long long) (sl.sum_drafts_offered + sl.drafts_offered),
                           sl.checks.size(), std::strcmp(fin, "cancel") == 0 ? " (cancelled)" : "");
@@ -543,14 +543,14 @@ namespace {
 struct SplitPipeJob {
     std::vector<int> slots;
     std::vector<SlotWin> wins;
-    std::vector<swaggifier::model::ModelSession*> ss;
-    std::vector<swaggifier::model::DecodeRequest> rq;
+    std::vector<hosohoso::model::ModelSession*> ss;
+    std::vector<hosohoso::model::DecodeRequest> rq;
     Clock::time_point t0{};
     int spec_cap = 0;
     int per_slot_cap = 0;
     int n_act = 0;
     bool confident = false;
-    swaggifier::model::Result res{};
+    hosohoso::model::Result res{};
 };
 
 void rebind_win_ptrs(SlotWin& w) {
@@ -661,7 +661,7 @@ void Runtime::stop_split_pipeline() {
 namespace {
 
 struct DraftPlan {
-    std::vector<swaggifier::model::ModelSession*> ds;
+    std::vector<hosohoso::model::ModelSession*> ds;
     std::vector<int32_t> anchors;
     std::vector<int64_t> dpos;
     std::vector<int> dn;
@@ -698,14 +698,14 @@ bool Runtime::drain_split_pipeline() {
             dp.dn.push_back(job->wins[k].want);
         }
     }
-    if (const swaggifier::model::Result r = job->ss[0]->decode_kept(job->ss.data(), kept.data(), (int) job->ss.size()); !r.ok()) {
+    if (const hosohoso::model::Result r = job->ss[0]->decode_kept(job->ss.data(), kept.data(), (int) job->ss.size()); !r.ok()) {
         std::printf("ERR %s\n", r.message.c_str());
         return false;
     }
     if (!dp.ds.empty()) {
-        const swaggifier::model::Result r =
+        const hosohoso::model::Result r =
             dp.ds[0]->draft_batch(dp.ds.data(), dp.anchors.data(), dp.dpos.data(), dp.dn.data(), (int) dp.ds.size());
-        if (!r.ok() && r.status != swaggifier::model::Status::NotImplemented) {
+        if (!r.ok() && r.status != hosohoso::model::Status::NotImplemented) {
             std::printf("ERR %s\n", r.message.c_str());
             return false;
         }
@@ -864,7 +864,7 @@ bool Runtime::batch_round() {
                 dp.dn.push_back(job.wins[k].want);
             }
         }
-        if (const swaggifier::model::Result r = job.ss[0]->decode_kept(job.ss.data(), kept.data(), (int) job.ss.size()); !r.ok())
+        if (const hosohoso::model::Result r = job.ss[0]->decode_kept(job.ss.data(), kept.data(), (int) job.ss.size()); !r.ok())
             return failed(r.message);
         stats_lookups_end();
         return true;
@@ -872,11 +872,11 @@ bool Runtime::batch_round() {
     // Phase B of completing a finished stage-1 job (runs on card 0 concurrently with the next microbatch's card-1 stage 1).
     const auto draft_and_end_job = [&](SplitPipeJob& job, DraftPlan& dp, bool card1_busy) -> bool {
         if (!dp.ds.empty()) {
-            for (swaggifier::model::ModelSession* s : dp.ds) s->set_split_pipeline_overlap(card1_busy);
-            const swaggifier::model::Result r =
+            for (hosohoso::model::ModelSession* s : dp.ds) s->set_split_pipeline_overlap(card1_busy);
+            const hosohoso::model::Result r =
                 dp.ds[0]->draft_batch(dp.ds.data(), dp.anchors.data(), dp.dpos.data(), dp.dn.data(), (int) dp.ds.size());
-            for (swaggifier::model::ModelSession* s : dp.ds) s->set_split_pipeline_overlap(false);
-            if (!r.ok() && r.status != swaggifier::model::Status::NotImplemented) return failed(r.message);
+            for (hosohoso::model::ModelSession* s : dp.ds) s->set_split_pipeline_overlap(false);
+            if (!r.ok() && r.status != hosohoso::model::Status::NotImplemented) return failed(r.message);
             for (size_t k = 0; k < job.slots.size(); ++k) job.wins[k].drafting = r.ok() && job.wins[k].want > 0;
         }
         for (size_t k = 0; k < job.slots.size(); ++k)
@@ -918,7 +918,7 @@ bool Runtime::batch_round() {
                 std::vector<SlotWin> one_win(1);
                 slot_window_begin(next_b, one_win[0], 1 << 20);
                 auto next_job = make_job(one_slot, one_win, {0}, 1 << 20, 1 << 20, 1, false);
-                const swaggifier::model::Result r0 =
+                const hosohoso::model::Result r0 =
                     next_job->ss[0]->decode_batch_stage0(next_job->ss.data(), next_job->rq.data(), 1);
                 std::unique_ptr<SplitPipeJob> prev = split_pipe_->wait_stage1();
                 if (!r0.ok()) return failed(r0.message);
@@ -945,7 +945,7 @@ bool Runtime::batch_round() {
             if (groups.size() == 1) {
                 auto next_job = make_job(avail, wins, groups[0], spec_cap, per_slot_cap, total_act, confident);
                 // Run stage 0 of `avail` on card 0 concurrently with the in-flight stage 1 on card 1.
-                const swaggifier::model::Result r0 =
+                const hosohoso::model::Result r0 =
                     next_job->ss[0]->decode_batch_stage0(next_job->ss.data(), next_job->rq.data(), (int) next_job->ss.size());
                 std::unique_ptr<SplitPipeJob> prev = split_pipe_->wait_stage1();
                 if (!r0.ok()) return failed(r0.message);
@@ -1004,10 +1004,10 @@ bool Runtime::batch_round() {
             auto job_a = make_job(sa, wa, {0}, 1 << 20, 1 << 20, 1, false);
             auto job_b = make_job(sb, wb, {0}, 1 << 20, 1 << 20, 1, false);
             stats_lookups_begin();
-            if (const swaggifier::model::Result r0 = job_a->ss[0]->decode_batch_stage0(job_a->ss.data(), job_a->rq.data(), 1); !r0.ok())
+            if (const hosohoso::model::Result r0 = job_a->ss[0]->decode_batch_stage0(job_a->ss.data(), job_a->rq.data(), 1); !r0.ok())
                 return failed(r0.message);
             split_pipe_->launch(std::move(job_a));
-            const swaggifier::model::Result r0b = job_b->ss[0]->decode_batch_stage0(job_b->ss.data(), job_b->rq.data(), 1);
+            const hosohoso::model::Result r0b = job_b->ss[0]->decode_batch_stage0(job_b->ss.data(), job_b->rq.data(), 1);
             std::unique_ptr<SplitPipeJob> done_a = split_pipe_->wait_stage1();
             if (!r0b.ok()) return failed(r0b.message);
             DraftPlan dp;
@@ -1023,7 +1023,7 @@ bool Runtime::batch_round() {
             return draft_and_end_job(*done_a, dp, /*card1_busy=*/true);
         }
         // the model's work between rounds (an adaptive tier follows what the slots route), as before a batch round's windows
-        if (const swaggifier::model::Result r = slot_session(act[0]).round_begin((int) act.size()); !r.ok()) {
+        if (const hosohoso::model::Result r = slot_session(act[0]).round_begin((int) act.size()); !r.ok()) {
             std::printf("ERR %s\n", r.message.c_str());
             return false;
         }
@@ -1032,15 +1032,15 @@ bool Runtime::batch_round() {
             w.round0 = Clock::now();
             slot_window_begin(b, w, 1 << 20);
             stats_lookups_begin();
-            swaggifier::core::WindowParts wp0{}, wp1{};
+            hosohoso::core::WindowParts wp0{}, wp1{};
             w.have_parts = slot_session(b).window_parts(wp0);
             double win_ms = 0;
             w.tw0 = Clock::now();
             {
-                const swaggifier::core::window_clock::Owner owner;   // this thread owns the window: its timers fill the parts
+                const hosohoso::core::window_clock::Owner owner;   // this thread owns the window: its timers fill the parts
                 {
-                    const swaggifier::core::trace::Scope ws(swaggifier::core::trace::Site::batch_window, &win_ms);
-                    if (const swaggifier::model::Result r = slot_session(b).decode_window(w.d); !r.ok()) return failed(r.message);
+                    const hosohoso::core::trace::Scope ws(hosohoso::core::trace::Site::batch_window, &win_ms);
+                    if (const hosohoso::model::Result r = slot_session(b).decode_window(w.d); !r.ok()) return failed(r.message);
                 }
                 w.tw1 = Clock::now();
                 if (w.have_parts) slot_session(b).window_parts(wp1);   // while the window is still owned: the parts are this thread's own
@@ -1058,7 +1058,7 @@ bool Runtime::batch_round() {
         return true;
     }
     const int n_act = (int) act.size();
-    if (const swaggifier::model::Result r = slot_session(act[0]).round_begin(n_act); !r.ok()) {
+    if (const hosohoso::model::Result r = slot_session(act[0]).round_begin(n_act); !r.ok()) {
         std::printf("ERR %s\n", r.message.c_str());
         return false;
     }
@@ -1087,12 +1087,12 @@ bool Runtime::batch_round() {
             auto job_a = make_job(act, wins, pgroups[0], spec_cap, per_slot_cap, n_act, confident);
             auto job_b = make_job(act, wins, pgroups[1], spec_cap, per_slot_cap, n_act, confident);
             stats_lookups_begin();
-            if (const swaggifier::model::Result r0 =
+            if (const hosohoso::model::Result r0 =
                     job_a->ss[0]->decode_batch_stage0(job_a->ss.data(), job_a->rq.data(), (int) job_a->ss.size());
                 !r0.ok())
                 return failed(r0.message);
             split_pipe_->launch(std::move(job_a));
-            const swaggifier::model::Result r0b =
+            const hosohoso::model::Result r0b =
                 job_b->ss[0]->decode_batch_stage0(job_b->ss.data(), job_b->rq.data(), (int) job_b->ss.size());
             std::unique_ptr<SplitPipeJob> done_a = split_pipe_->wait_stage1();
             if (!r0b.ok()) return failed(r0b.message);
@@ -1111,7 +1111,7 @@ bool Runtime::batch_round() {
     }
 
     const std::vector<std::vector<size_t>> groups =
-        measured ? gpolicy.groups(rows, batch_cap, swaggifier::kernels::kWindowSegsMax) : batch_groups(rows, batch_cap);
+        measured ? gpolicy.groups(rows, batch_cap, hosohoso::kernels::kWindowSegsMax) : batch_groups(rows, batch_cap);
     // each group's rows down to a count whose graphs the model captured ahead: the longest decoding windows give up their
     // last draft rows first (a slot keeps its row; a slot reading its prompt is not trimmed)
     for (const std::vector<size_t>& group : groups) {
@@ -1136,9 +1136,9 @@ bool Runtime::batch_round() {
     last_round_rows = 0;
     for (const int r : rows) last_round_rows += r;
     if (measured && n_act > 1 && ++gp_rounds_ % 256 == 0)
-        swaggifier::log::info("swaggifier batch", "round groups: %s; tokens a ms by slot class with drafts and without:%s",
+        hosohoso::log::info("hosohoso batch", "round groups: %s; tokens a ms by slot class with drafts and without:%s",
                           gpolicy.describe().c_str(), spolicy.describe().c_str());
-    if (draft_cost_on() && ++dc_rounds_ % 256 == 0) swaggifier::log::info("swaggifier batch", "draft cost: %s", dcost.describe().c_str());
+    if (draft_cost_on() && ++dc_rounds_ % 256 == 0) hosohoso::log::info("hosohoso batch", "draft cost: %s", dcost.describe().c_str());
     int round_tokens = 0;
     double round_win_ms = 0.0, round_draft_ms = 0.0;
     int round_win_rows = 0;
@@ -1150,9 +1150,9 @@ bool Runtime::batch_round() {
     for (const std::vector<size_t>& group : groups) {
         const Clock::time_point t0 = Clock::now();
         stats_lookups_begin();
-        std::vector<swaggifier::model::ModelSession*> ss;
+        std::vector<hosohoso::model::ModelSession*> ss;
         for (const size_t i : group) ss.push_back(&slot_session(act[i]));
-        swaggifier::core::WindowParts wp0{}, wp1{};
+        hosohoso::core::WindowParts wp0{}, wp1{};
         const bool have_parts = ss[0]->window_parts(wp0);
         double win_ms = 0;
         int group_rows = 0;
@@ -1160,16 +1160,16 @@ bool Runtime::batch_round() {
         const Clock::time_point tw0 = Clock::now();
         Clock::time_point tw1;   // set inside the Owner block below: the per-slot loop after it reads it
         {
-            const swaggifier::core::window_clock::Owner owner;   // this thread owns the group's window: its timers fill the parts
+            const hosohoso::core::window_clock::Owner owner;   // this thread owns the group's window: its timers fill the parts
             {
                 if (group.size() == 1) {
-                    const swaggifier::core::trace::Scope ws(swaggifier::core::trace::Site::batch_window, &win_ms);
-                    if (const swaggifier::model::Result r = ss[0]->decode_window(wins[group[0]].d); !r.ok()) return failed(r.message);
+                    const hosohoso::core::trace::Scope ws(hosohoso::core::trace::Site::batch_window, &win_ms);
+                    if (const hosohoso::model::Result r = ss[0]->decode_window(wins[group[0]].d); !r.ok()) return failed(r.message);
                 } else {
-                    std::vector<swaggifier::model::DecodeRequest> rq;
+                    std::vector<hosohoso::model::DecodeRequest> rq;
                     for (const size_t i : group) rq.push_back(wins[i].d);
-                    const swaggifier::core::trace::Scope ws(swaggifier::core::trace::Site::batch_window, &win_ms);
-                    if (const swaggifier::model::Result r = ss[0]->decode_batch(ss.data(), rq.data(), (int) group.size()); !r.ok()) return failed(r.message);
+                    const hosohoso::core::trace::Scope ws(hosohoso::core::trace::Site::batch_window, &win_ms);
+                    if (const hosohoso::model::Result r = ss[0]->decode_batch(ss.data(), rq.data(), (int) group.size()); !r.ok()) return failed(r.message);
                 }
             }
             tw1 = Clock::now();
@@ -1179,7 +1179,7 @@ bool Runtime::batch_round() {
         for (const size_t i : group) group_busy = group_busy || !wins[i].reading;
         if (group_busy) decode_busy_s += win_ms / 1000;
         gap_work_ms += win_ms;   // once per call: a group counts once, not once per slot
-        swaggifier::core::WindowParts gp{};   // the group's parts: one difference for all of its slots
+        hosohoso::core::WindowParts gp{};   // the group's parts: one difference for all of its slots
         if (have_parts) gp = parts_diff(wp1, wp0);
         for (const size_t i : group) {
             wins[i].win_ms = win_ms;
@@ -1194,7 +1194,7 @@ bool Runtime::batch_round() {
         // every slot's tokens and the rows each keeps, then the group's drafts as one pass, then each slot's tokens out
         // and drafts read
         std::vector<int> kept;
-        std::vector<swaggifier::model::ModelSession*> ds;
+        std::vector<hosohoso::model::ModelSession*> ds;
         std::vector<int32_t> anchors;
         std::vector<int64_t> dpos;
         std::vector<int> dn;
@@ -1221,28 +1221,28 @@ bool Runtime::batch_round() {
             }
         }
         const Clock::time_point kept0 = Clock::now();
-        if (const swaggifier::model::Result r = ss[0]->decode_kept(ss.data(), kept.data(), (int) ss.size()); !r.ok()) return failed(r.message);
+        if (const hosohoso::model::Result r = ss[0]->decode_kept(ss.data(), kept.data(), (int) ss.size()); !r.ok()) return failed(r.message);
         gap_work_ms += ms_since(kept0);
         // the drafts and their reads are many short launches: a prompt chunk reading beside holds its next layers meanwhile
-        swaggifier::model::beside_yield().store(true, std::memory_order_release);
+        hosohoso::model::beside_yield().store(true, std::memory_order_release);
         struct Resume {
-            ~Resume() { swaggifier::model::beside_yield().store(false, std::memory_order_release); }
+            ~Resume() { hosohoso::model::beside_yield().store(false, std::memory_order_release); }
         } resume;
         // the tokens go out while the drafter runs (a model whose drafts are read lazily leaves it running to here)
         for (const size_t i : group) slot_window_emit(act[i], wins[i]);
         if (!ds.empty()) {
             const Clock::time_point draft0 = Clock::now();
-            const swaggifier::model::Result r = ds[0]->draft_batch(ds.data(), anchors.data(), dpos.data(), dn.data(), (int) ds.size());
+            const hosohoso::model::Result r = ds[0]->draft_batch(ds.data(), anchors.data(), dpos.data(), dn.data(), (int) ds.size());
             const double draft_ms = ms_since(draft0);
             gap_work_ms += draft_ms;
             round_draft_ms += draft_ms;
-            if (!r.ok() && r.status != swaggifier::model::Status::NotImplemented) return failed(r.message);
+            if (!r.ok() && r.status != hosohoso::model::Status::NotImplemented) return failed(r.message);
             for (const size_t i : group) wins[i].drafting = r.ok() && wins[i].want > 0;
         }
         stats_lookups_end();
         for (const size_t i : group)
             if (!slot_window_end(act[i], wins[i])) return false;
-        swaggifier::model::beside_yield().store(false, std::memory_order_release);
+        hosohoso::model::beside_yield().store(false, std::memory_order_release);
     }
     // (a round that reads prompt rows is not the steady state the group means follow: they stay out of them)
     if (measured && n_act > 1 && !any_reading) gpolicy.observe_round(round_win_rows, round_win_ms);
@@ -1252,4 +1252,4 @@ bool Runtime::batch_round() {
     return true;
 }
 
-}  // namespace swaggifier::program::serve
+}  // namespace hosohoso::program::serve

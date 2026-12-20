@@ -2,12 +2,12 @@
 // maximum and the free memory (host only).
 #include "models/deepseek41/context_policy.hpp"
 
-#include "swaggifier/program/options.hpp"
+#include "hosohoso/program/options.hpp"
 
 #include <cstdio>
 
-using namespace swaggifier::models::deepseek41::ctxp;
-using swaggifier::models::deepseek41::CacheFormat;
+using namespace hosohoso::models::deepseek41::ctxp;
+using hosohoso::models::deepseek41::CacheFormat;
 
 static int g_fail = 0;
 #define CHECK(c)                                                          \
@@ -20,7 +20,7 @@ static int g_fail = 0;
 
 namespace {
 Plan plan_context_f(int64_t requested, int64_t native, uint64_t free_bytes, const std::vector<int>& ratios) {
-    return plan_context(requested, native, free_bytes, ratios, swaggifier::models::deepseek41::CacheFormat::Fp8);
+    return plan_context(requested, native, free_bytes, ratios, hosohoso::models::deepseek41::CacheFormat::Fp8);
 }
 
 // ops_kernels.cpp's layer role: the kv source whose compressed rows a layer reads.
@@ -119,8 +119,8 @@ int main() {
     }
 
     // the shared default and an explicit value are honoured from kMinContext up to the model's maximum
-    Plan p = plan_context_f(swaggifier::program::kDefaultContext, kNative, 20 * GiB, ratios);
-    CHECK(p.error.empty() && p.context == swaggifier::program::kDefaultContext && p.note.empty());
+    Plan p = plan_context_f(hosohoso::program::kDefaultContext, kNative, 20 * GiB, ratios);
+    CHECK(p.error.empty() && p.context == hosohoso::program::kDefaultContext && p.note.empty());
     p = plan_context_f(32768, kNative, 20 * GiB, ratios);
     CHECK(p.error.empty() && p.context == 32768 && p.note.empty());
     p = plan_context_f(kNative, kNative, 20 * GiB, ratios);

@@ -1,11 +1,11 @@
-// src/kernels/cuda/dense_ops.cu - see include/swaggifier/kernels/dense_ops.hpp.
-#include "swaggifier/kernels/dense_ops.hpp"
-#include "swaggifier/kernels/gqa_attn.hpp"
-#include "swaggifier/kernels/kv_cells.cuh"
-#include "swaggifier/kernels/kv_fp4.cuh"
-#include "swaggifier/kernels/pdl.hpp"
+// src/kernels/cuda/dense_ops.cu - see include/hosohoso/kernels/dense_ops.hpp.
+#include "hosohoso/kernels/dense_ops.hpp"
+#include "hosohoso/kernels/gqa_attn.hpp"
+#include "hosohoso/kernels/kv_cells.cuh"
+#include "hosohoso/kernels/kv_fp4.cuh"
+#include "hosohoso/kernels/pdl.hpp"
 #define GGML_COMMON_DECL_CUDA
-#include "swaggifier/ggml/ggml_common.h"
+#include "hosohoso/ggml/ggml_common.h"
 #include "philox.cuh"
 
 #include <cooperative_groups.h>
@@ -19,16 +19,16 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include "swaggifier/log.hpp"
+#include "hosohoso/log.hpp"
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 namespace {
 
 constexpr int HD = 256;   // attention head width
 
 void check(const char* what) {
     const cudaError_t e = cudaGetLastError();
-    if (e != cudaSuccess) { swaggifier::log::error("swaggifier", "%s: %s", what, cudaGetErrorString(e)); std::exit(1); }
+    if (e != cudaSuccess) { hosohoso::log::error("hosohoso", "%s: %s", what, cudaGetErrorString(e)); std::exit(1); }
 }
 
 unsigned blocks_for(int64_t n, int t = 256) { return (unsigned) ((n + t - 1) / t); }
@@ -397,7 +397,7 @@ __global__ void __launch_bounds__(128) f32_rows_dot_kernel(const float* __restri
 // bf16_gdn_gating_proj_gemm_mma fuses the same gating into the a/b projection's epilogue over a split K.
 constexpr int GP_AHEAD = 1;   // K / GP_S must be a multiple of 32 GP_AHEAD
 constexpr int GP_TT = 64;
-#if SWAGGIFIER_CUDA_CC >= 90
+#if HOSOHOSO_CUDA_CC >= 90
 constexpr int GP_S = 8;
 // In: FP32 x (two BF16 terms) or BF16 x (exact: one term); GP_HV the value heads (48 or 32)
 template <class In, int GP_HV>
@@ -604,7 +604,7 @@ __global__ void __launch_bounds__(128)
         beta[t * GP_HV + h] = 1.0f / (1.0f + __expf(-b));
     }
 }
-#endif  // SWAGGIFIER_CUDA_CC >= 90
+#endif  // HOSOHOSO_CUDA_CC >= 90
 
 // Block (row t, head j): j < n_head a query head, else a key/value head; one thread per head dim.
 __device__ __forceinline__ float ldf(const float* p) { return *p; }
@@ -1115,7 +1115,7 @@ void swiglu_clamped(const float* g, const float* u, float limit, float* h, int64
 
 void bf16_rows_dot(const float* x, const uint16_t* w, float* y, int64_t T, int64_t N, int64_t K, void* stream, bool tiles) {
     if (T <= 0) return;
-    if (K % 8 != 0) { swaggifier::log::error("swaggifier", "bf16_rows_dot: K %lld", (long long) K); std::exit(1); }
+    if (K % 8 != 0) { hosohoso::log::error("hosohoso", "bf16_rows_dot: K %lld", (long long) K); std::exit(1); }
     if (tiles && N <= 64 && K >= 1024 && K % RT_KC == 0) {   // few outputs over a long K: a warp per 8 outputs, x staged once
         bf16_rows_dot_tiles_kernel<<<dim3((unsigned) ((T + RD_T - 1) / RD_T), (unsigned) ((N + 8 * RT_W - 1) / (8 * RT_W))), 32 * RT_W, 0,
                                      (cudaStream_t) stream>>>(x, w, y, T, N, K);
@@ -1129,7 +1129,7 @@ void bf16_rows_dot(const float* x, const uint16_t* w, float* y, int64_t T, int64
 
 void f32_rows_dot(const float* x, const float* w, float* y, int64_t T, int64_t N, int64_t K, void* stream) {
     if (T <= 0) return;
-    if (K % FD_K != 0) { swaggifier::log::error("swaggifier", "f32_rows_dot: K %lld", (long long) K); std::exit(1); }
+    if (K % FD_K != 0) { hosohoso::log::error("hosohoso", "f32_rows_dot: K %lld", (long long) K); std::exit(1); }
     if (K % 32 == 0 && (((uintptr_t) x | (uintptr_t) w) & 15) == 0) {
         if (T < 1024) {
             f32_rows_dot_cpasync_kernel<16, 32, 32, 3, 8, 8, 6>
@@ -1151,9 +1151,9 @@ void f32_rows_dot(const float* x, const float* w, float* y, int64_t T, int64_t N
 void gdn_gating_proj(const float* x, const uint16_t* w_ab, const float* dt, const float* ssm_a, float* gate, float* beta,
                      int64_t T, int64_t HV, int64_t K, void* stream) {
     if (T <= 0) return;
-#if SWAGGIFIER_CUDA_CC >= 90
+#if HOSOHOSO_CUDA_CC >= 90
     if ((HV != 48 && HV != 32) || K % (32 * GP_AHEAD * GP_S) != 0) {
-        swaggifier::log::error("swaggifier", "gdn_gating_proj: HV %lld K %lld", (long long) HV, (long long) K);
+        hosohoso::log::error("hosohoso", "gdn_gating_proj: HV %lld K %lld", (long long) HV, (long long) K);
         std::exit(1);
     }
     const dim3 grid((unsigned) ((T + GP_TT - 1) / GP_TT), 1, GP_S);
@@ -1162,7 +1162,7 @@ void gdn_gating_proj(const float* x, const uint16_t* w_ab, const float* dt, cons
     check("gdn_gating_proj");
 #else
     if ((HV != 48 && HV != 32) || K % (32 * GP_AHEAD) != 0) {
-        swaggifier::log::error("swaggifier", "gdn_gating_proj: HV %lld K %lld", (long long) HV, (long long) K);
+        hosohoso::log::error("hosohoso", "gdn_gating_proj: HV %lld K %lld", (long long) HV, (long long) K);
         std::exit(1);
     }
     const dim3 grid((unsigned) ((T + GP_TT - 1) / GP_TT));
@@ -1174,9 +1174,9 @@ void gdn_gating_proj(const float* x, const uint16_t* w_ab, const float* dt, cons
 void gdn_gating_proj(const uint16_t* x, const uint16_t* w_ab, const float* dt, const float* ssm_a, float* gate, float* beta,
                      int64_t T, int64_t HV, int64_t K, void* stream) {
     if (T <= 0) return;
-#if SWAGGIFIER_CUDA_CC >= 90
+#if HOSOHOSO_CUDA_CC >= 90
     if ((HV != 48 && HV != 32) || K % (32 * GP_AHEAD * GP_S) != 0) {
-        swaggifier::log::error("swaggifier", "gdn_gating_proj: HV %lld K %lld", (long long) HV, (long long) K);
+        hosohoso::log::error("hosohoso", "gdn_gating_proj: HV %lld K %lld", (long long) HV, (long long) K);
         std::exit(1);
     }
     const dim3 grid((unsigned) ((T + GP_TT - 1) / GP_TT), 1, GP_S);
@@ -1186,7 +1186,7 @@ void gdn_gating_proj(const uint16_t* x, const uint16_t* w_ab, const float* dt, c
     check("gdn_gating_proj");
 #else
     if ((HV != 48 && HV != 32) || K % (32 * GP_AHEAD) != 0) {
-        swaggifier::log::error("swaggifier", "gdn_gating_proj: HV %lld K %lld", (long long) HV, (long long) K);
+        hosohoso::log::error("hosohoso", "gdn_gating_proj: HV %lld K %lld", (long long) HV, (long long) K);
         std::exit(1);
     }
     const dim3 grid((unsigned) ((T + GP_TT - 1) / GP_TT));
@@ -1228,7 +1228,7 @@ void attn_qk_prepare(const float* q_full, const float* k, const float* v, const 
                      int64_t cap, const int32_t* cell0_dev, KvInt8 q8, KvFar far_kv) {
     if (T <= 0) return;
     if (rope.rot <= 0 || rope.rot > hd || rope.rot % 2 || (hd != 128 && hd != 256)) {
-        swaggifier::log::error("swaggifier", "attn_qk_prepare: a rotary width of %d in %d-wide heads", rope.rot, hd);
+        hosohoso::log::error("hosohoso", "attn_qk_prepare: a rotary width of %d in %d-wide heads", rope.rot, hd);
         std::exit(1);
     }
     const dim3 grid((unsigned) T, (unsigned) (n_head + n_kv));
@@ -1249,7 +1249,7 @@ void attn_qk_prepare_segs_dev(const float* q_full, const float* k, const float* 
                               float eps, const RopeSpec& rope, const int32_t* pos, int rows, int n_head, int n_kv,
                               float* q_out, const AttnBatchMeta* meta, const AttnSegKv* kv, int kv_stride, void* stream) {
     if (rows <= 0 || !meta || !kv || kv_stride < 1 || rope.rot <= 0 || rope.rot > 256 || rope.rot % 2) {
-        swaggifier::log::error("swaggifier", "attn_qk_prepare_segs_dev: invalid arguments");
+        hosohoso::log::error("hosohoso", "attn_qk_prepare_segs_dev: invalid arguments");
         std::exit(1);
     }
     const dim3 grid((unsigned) rows, (unsigned) (n_head + n_kv));
@@ -1266,7 +1266,7 @@ void attn_qk_prepare_segs(const float* q_full, const float* k, const float* v, c
                           const PrepSegs& segs, void* stream, int hd, bool gated, int64_t cap) {
     if (segs.n < 1 || segs.n > kWindowSegsMax || segs.row0[segs.n] <= 0 || rope.rot <= 0 || rope.rot > hd || rope.rot % 2 ||
         (hd != 128 && hd != 256)) {
-        swaggifier::log::error("swaggifier", "attn_qk_prepare_segs: invalid arguments");
+        hosohoso::log::error("hosohoso", "attn_qk_prepare_segs: invalid arguments");
         std::exit(1);
     }
     const dim3 grid((unsigned) segs.row0[segs.n], (unsigned) (n_head + n_kv));
@@ -1288,7 +1288,7 @@ void attn_qk_prepare_bf16(const uint16_t* q_full, const uint16_t* k, const uint1
                           int64_t cell0, void* stream, KvInt8 q8, uint16_t* k_cache, uint16_t* v_cache, KvFar far_kv) {
     if (T <= 0) return;
     if (rope.rot <= 0 || rope.rot > 256 || rope.rot % 2) {
-        swaggifier::log::error("swaggifier", "attn_qk_prepare_bf16: a rotary width of %d", rope.rot);
+        hosohoso::log::error("hosohoso", "attn_qk_prepare_bf16: a rotary width of %d", rope.rot);
         std::exit(1);
     }
     const dim3 grid((unsigned) T, (unsigned) (n_head + n_kv));
@@ -1331,7 +1331,7 @@ void candidate_path(const float* lp_rows, int stride, int top, const float* h, c
                     void* stream, const float* u_scale, const float* c_scale, float* pairs, const SelectorRows& sel) {
     if (n <= 0) return;
     if (top <= 0 || top > 64 || rank <= 0 || rank % 32 || rank > 1024) {
-        swaggifier::log::error("swaggifier", "candidate_path: %d candidates of rank %d", top, rank);
+        hosohoso::log::error("hosohoso", "candidate_path: %d candidates of rank %d", top, rank);
         std::exit(1);
     }
     const cudaStream_t st = (cudaStream_t) stream;
@@ -1355,7 +1355,7 @@ void candidate_path_slots(const float* lp_rows, int stride, int top, const float
                           const SelectorRows& sel, const CandidateDraw* draws) {
     if (n <= 0 || nslots <= 0) return;
     if (top <= 0 || top > 64 || rank <= 0 || rank % 32 || rank > 1024) {
-        swaggifier::log::error("swaggifier", "candidate_path_slots: %d candidates of rank %d", top, rank);
+        hosohoso::log::error("hosohoso", "candidate_path_slots: %d candidates of rank %d", top, rank);
         std::exit(1);
     }
     candidate_path_kernel<<<nslots, rank, 0, (cudaStream_t) stream>>>(
@@ -1522,7 +1522,7 @@ void candidate_tree(const float* lp_rows, int stride, int top, const float* h, c
                     int rank, const int32_t* anchor, int max_depth, int n_nodes, DraftTree* out, void* stream,
                     const float* u_scale, const float* c_scale) {
     if (n_nodes <= 0 || n_nodes > 32 || top <= 0 || top > 64 || rank <= 0 || rank % 32 || rank > 1024) {
-        swaggifier::log::error("swaggifier", "candidate_tree: invalid n_nodes=%d top=%d rank=%d", n_nodes, top, rank);
+        hosohoso::log::error("hosohoso", "candidate_tree: invalid n_nodes=%d top=%d rank=%d", n_nodes, top, rank);
         std::exit(1);
     }
     candidate_tree_kernel<<<1, rank, (size_t) rank * sizeof(float), (cudaStream_t) stream>>>(
@@ -1776,7 +1776,7 @@ void attn_gate(const float* attn, const float* q_full, float* out, int64_t T, in
 void attn_gate_e4m3(const float* attn, const float* q_full, int64_t T, int n_head, uint8_t* codes, float* scales, void* stream) {
     if (T <= 0) return;
     if (n_head * HD > 256 * 4 * 8) {
-        swaggifier::log::error("swaggifier", "attn_gate_e4m3: %d heads", n_head);
+        hosohoso::log::error("hosohoso", "attn_gate_e4m3: %d heads", n_head);
         std::abort();
     }
     attn_gate_token_kernel<float><<<(unsigned) T, 256, 0, (cudaStream_t) stream>>>(attn, q_full, n_head, codes, scales);
@@ -1786,7 +1786,7 @@ void attn_gate_e4m3(const uint16_t* attn, const uint16_t* q_full, int64_t T, int
                     void* stream) {
     if (T <= 0) return;
     if (n_head * HD > 256 * 4 * 8) {
-        swaggifier::log::error("swaggifier", "attn_gate_e4m3: %d heads", n_head);
+        hosohoso::log::error("hosohoso", "attn_gate_e4m3: %d heads", n_head);
         std::abort();
     }
     attn_gate_token_kernel<__nv_bfloat16, __nv_bfloat16><<<(unsigned) T, 256, 0, (cudaStream_t) stream>>>(
@@ -1796,7 +1796,7 @@ void attn_gate_e4m3(const uint16_t* attn, const uint16_t* q_full, int64_t T, int
 void attn_gate_e4m3(const float* attn, const uint16_t* q_full, int64_t T, int n_head, uint8_t* codes, float* scales, void* stream) {
     if (T <= 0) return;
     if (n_head * HD > 256 * 4 * 8) {
-        swaggifier::log::error("swaggifier", "attn_gate_e4m3: %d heads", n_head);
+        hosohoso::log::error("hosohoso", "attn_gate_e4m3: %d heads", n_head);
         std::abort();
     }
     attn_gate_token_kernel<__nv_bfloat16><<<(unsigned) T, 256, 0, (cudaStream_t) stream>>>(
@@ -1807,7 +1807,7 @@ void attn_gate_bf16(const uint16_t* attn, const uint16_t* q_full, int64_t T, int
                     void* stream) {
     if (T <= 0) return;
     if (n_head * HD > 256 * 4 * 8) {
-        swaggifier::log::error("swaggifier", "attn_gate_bf16: %d heads", n_head);
+        hosohoso::log::error("hosohoso", "attn_gate_bf16: %d heads", n_head);
         std::abort();
     }
     attn_gate_token_kernel<__nv_bfloat16, __nv_bfloat16, false><<<(unsigned) T, 256, 0, (cudaStream_t) stream>>>(
@@ -1819,7 +1819,7 @@ void attn_gate_bf16(const float* attn, const uint16_t* q_full, int64_t T, int n_
                     void* stream) {
     if (T <= 0) return;
     if (n_head * HD > 256 * 4 * 8) {
-        swaggifier::log::error("swaggifier", "attn_gate_bf16: %d heads", n_head);
+        hosohoso::log::error("hosohoso", "attn_gate_bf16: %d heads", n_head);
         std::abort();
     }
     attn_gate_token_kernel<__nv_bfloat16, float, false><<<(unsigned) T, 256, 0, (cudaStream_t) stream>>>(
@@ -1847,4 +1847,4 @@ void dequant_q8_1_rows(const void* xq, float* out, int64_t n, void* stream) {
     check("dequant_q8_1_rows");
 }
 
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

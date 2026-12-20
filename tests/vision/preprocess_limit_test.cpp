@@ -3,10 +3,10 @@
 // A PNG's IHDR alone says how many pixels the file claims, so the refusal happens without allocating a pixel buffer.
 // The IDAT below is a stored deflate block of the one row a 1x1 image has, which keeps the accepted case a real
 // decode rather than a header-only file.
-#include "swaggifier/platform/file.hpp"
-#include "swaggifier/vision/encoder_cpu.hpp"
-#include "swaggifier/vision/mmproj.hpp"
-#include "swaggifier/vision/preprocess.hpp"
+#include "hosohoso/platform/file.hpp"
+#include "hosohoso/vision/encoder_cpu.hpp"
+#include "hosohoso/vision/mmproj.hpp"
+#include "hosohoso/vision/preprocess.hpp"
 
 #include <cstdint>
 #include <cstdio>
@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-using namespace swaggifier::vision;
+using namespace hosohoso::vision;
 
 namespace {
 
@@ -123,7 +123,7 @@ int main() {
 
     // Malformed GGUF projector files must be refused cleanly (no div-by-zero, wraparound OOB, or stack overflow).
     auto write_gguf = [](const std::string& path, const std::vector<uint8_t>& data) {
-        std::FILE* f = swaggifier::platform::open_file_utf8(path, "wb");
+        std::FILE* f = hosohoso::platform::open_file_utf8(path, "wb");
         if (!f) return false;
         const bool ok = std::fwrite(data.data(), 1, data.size(), f) == data.size();
         std::fclose(f);
@@ -167,7 +167,7 @@ int main() {
         kv_f32_3("clip.vision.image_std", std0, 0.5f, 0.5f);
         return b;
     };
-    const std::string tmp = swaggifier::platform::temp_dir() + "/swaggifier_mmproj_bad_test.gguf";
+    const std::string tmp = hosohoso::platform::temp_dir() + "/hosohoso_mmproj_bad_test.gguf";
     {
         // Case 1: general.alignment == 0
         auto b = make_base_gguf(0, 1);
@@ -176,7 +176,7 @@ int main() {
         check(write_gguf(tmp, b), "wrote alignment=0 fixture");
         Mmproj mp;
         err.clear();
-        check(!mp.open(swaggifier::core::FileRange(tmp), err) && !err.empty(), "mmproj refuses alignment == 0");
+        check(!mp.open(hosohoso::core::FileRange(tmp), err) && !err.empty(), "mmproj refuses alignment == 0");
     }
     {
         // Case 2: tensor offset 64-bit wraparound
@@ -186,7 +186,7 @@ int main() {
         check(write_gguf(tmp, b), "wrote wraparound tensor fixture");
         Mmproj mp;
         err.clear();
-        check(!mp.open(swaggifier::core::FileRange(tmp), err) && !err.empty(), "mmproj refuses wrapping tensor offset");
+        check(!mp.open(hosohoso::core::FileRange(tmp), err) && !err.empty(), "mmproj refuses wrapping tensor offset");
     }
     {
         // Case 3: deeply nested metadata array
@@ -198,7 +198,7 @@ int main() {
         check(write_gguf(tmp, b), "wrote nested array fixture");
         Mmproj mp;
         err.clear();
-        check(!mp.open(swaggifier::core::FileRange(tmp), err) && !err.empty(), "mmproj refuses deeply nested arrays");
+        check(!mp.open(hosohoso::core::FileRange(tmp), err) && !err.empty(), "mmproj refuses deeply nested arrays");
     }
     {
         // Case 4: zero image_std
@@ -207,7 +207,7 @@ int main() {
         check(write_gguf(tmp, b), "wrote zero std fixture");
         Mmproj mp;
         err.clear();
-        check(!mp.open(swaggifier::core::FileRange(tmp), err) && !err.empty(), "mmproj refuses zero image_std");
+        check(!mp.open(hosohoso::core::FileRange(tmp), err) && !err.empty(), "mmproj refuses zero image_std");
     }
     std::remove(tmp.c_str());
 

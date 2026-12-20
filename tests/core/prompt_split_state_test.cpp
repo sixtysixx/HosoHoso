@@ -3,14 +3,14 @@
 // (session_copy_state through StagedCopy), the range's new cells back, and the range into a whole-model checkpoint
 // (conversation_checkpoint_save_layers). Every byte is checked against the source, the rest against what was there.
 // With KV streaming the whole session's cells are its host copy.
-#include "swaggifier/models/qwen4exp/decode/conversation_snapshot.hpp"
-#include "swaggifier/models/qwen4exp/decode/layer.hpp"
-#include "swaggifier/models/qwen4exp/decode/session.hpp"
-#include "swaggifier/core/staged_copy.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_k8v5.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_q4.hpp"
-#include "swaggifier/models/qwen4exp/kernels/kv_q8.hpp"
-#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
+#include "hosohoso/models/qwen4exp/decode/conversation_snapshot.hpp"
+#include "hosohoso/models/qwen4exp/decode/layer.hpp"
+#include "hosohoso/models/qwen4exp/decode/session.hpp"
+#include "hosohoso/core/staged_copy.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_k8v5.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_q4.hpp"
+#include "hosohoso/models/qwen4exp/kernels/kv_q8.hpp"
+#include "hosohoso/models/qwen4exp/kernels/qsa.hpp"
 
 #include <cuda_runtime.h>
 
@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 
-using namespace swaggifier::core;
+using namespace hosohoso::core;
 
 namespace {
 int g_fail = 0;
@@ -60,14 +60,14 @@ std::vector<uint8_t> get_arr(const Arr& a, uint64_t bytes) {
 }
 
 std::vector<Arr> arrays(const QsaState& st, const ModelGeometry& g) {
-    swaggifier::kernels::QsaShapes s = swaggifier::kernels::qsa_real_shapes();
+    hosohoso::kernels::QsaShapes s = hosohoso::kernels::qsa_real_shapes();
     s.n_head_kv = g.n_head_kv;
     s.head_dim = g.head_dim;
     const uint64_t pr = (uint64_t) s.n_head_kv * s.page_size, n = (uint64_t) st.n_pages;
-    const uint64_t code = pr * s.head_dim, scale = pr * (s.head_dim / swaggifier::kernels::KV_Q8_GROUP) * 2;
-    const uint64_t q4 = pr * swaggifier::kernels::kv_q4_bytes_per_head((int) s.head_dim);
-    const uint64_t k80 = pr * swaggifier::kernels::kv_k8v5_key_bytes_per_head((int) s.head_dim);
-    const uint64_t q51 = pr * swaggifier::kernels::kv_k8v5_value_bytes_per_head((int) s.head_dim);
+    const uint64_t code = pr * s.head_dim, scale = pr * (s.head_dim / hosohoso::kernels::KV_Q8_GROUP) * 2;
+    const uint64_t q4 = pr * hosohoso::kernels::kv_q4_bytes_per_head((int) s.head_dim);
+    const uint64_t k80 = pr * hosohoso::kernels::kv_k8v5_key_bytes_per_head((int) s.head_dim);
+    const uint64_t q51 = pr * hosohoso::kernels::kv_k8v5_value_bytes_per_head((int) s.head_dim);
     const bool h = st.kv_mode == 1;
     const uint64_t mul = (!h && st.page_mul > 1 && st.kv_group != nullptr) ? (uint64_t) st.page_mul : 1;
     std::vector<Arr> v;
@@ -160,7 +160,7 @@ void run_format(const char* name, bool int8, bool q4, bool hybrid, int dst_dev, 
     CHECK(session_copy_state(ps, ss, g, lb, g.n_layers, 0, a0, copy_in, err, copy_in_2d) && in.wait(err));
     CHECK(get(ps.gdn_state, ps.gdn_alloc * gdn_row) ==
           get((const uint8_t*) ss.gdn_state + g0 * gdn_row, ps.gdn_alloc * gdn_row));
-    swaggifier::kernels::QsaShapes s = swaggifier::kernels::qsa_real_shapes();
+    hosohoso::kernels::QsaShapes s = hosohoso::kernels::qsa_real_shapes();
     for (int64_t q = q0; q < g.n_qsa_layers(); ++q) {
         const std::vector<Arr> from = arrays(ss.qsa_states[q], g), to = arrays(ps.qsa_states[q], g);
         CHECK(from.size() == to.size());

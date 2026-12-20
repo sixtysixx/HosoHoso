@@ -1,13 +1,13 @@
 // src/models/inkling2/kernels/dflash2_parity.cpp - CPU vs GPU parity & solo/batched bit-identity tests for Inkling 2's
 // DFlash 2 block-diffusion drafter kernels (dflash2_kernels.hpp), both plain and inside PdlScope. Exit 77 without a GPU.
-#include "swaggifier/core/device_copy.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/kernels/nvfp4_planes.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/kernels/window_gemm.hpp"
-#include "swaggifier/prefill/fp4_dense.hpp"
-#include "swaggifier/models/inkling2/dflash2_kernels.hpp"
-#include "swaggifier/models/inkling2/kernels.hpp"
+#include "hosohoso/core/device_copy.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/kernels/nvfp4_planes.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/kernels/window_gemm.hpp"
+#include "hosohoso/prefill/fp4_dense.hpp"
+#include "hosohoso/models/inkling2/dflash2_kernels.hpp"
+#include "hosohoso/models/inkling2/kernels.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -22,7 +22,7 @@
 #include <random>
 #include <vector>
 
-using namespace swaggifier::models::inkling2;
+using namespace hosohoso::models::inkling2;
 
 namespace {
 
@@ -61,7 +61,7 @@ std::vector<uint16_t> bf16s(const std::vector<float>& v) {
 template <class T> T* dev(const std::vector<T>& h) {
     T* p = nullptr;
     cudaMalloc(&p, std::max<size_t>(h.size() * sizeof(T), 16));
-    swaggifier::core::device_copy(p, h.data(), h.size() * sizeof(T), cudaMemcpyHostToDevice);
+    hosohoso::core::device_copy(p, h.data(), h.size() * sizeof(T), cudaMemcpyHostToDevice);
     return p;
 }
 
@@ -76,7 +76,7 @@ template <class T> T* zeros(size_t n) {
 template <class T> std::vector<T> host(const T* d, size_t n) {
     std::vector<T> h(n);
     cudaDeviceSynchronize();
-    swaggifier::core::device_copy(h.data(), d, n * sizeof(T), cudaMemcpyDeviceToHost);
+    hosohoso::core::device_copy(h.data(), d, n * sizeof(T), cudaMemcpyDeviceToHost);
     return h;
 }
 
@@ -102,16 +102,16 @@ void test_pack_tap_and_split_fc() {
 
     float* tap_d = dev(tap_h);
     float* cat_d = dev(cat_h);
-    const size_t q81_b = swaggifier::kernels::native_q8_1_bytes(kDf2Targets * E, rows);
+    const size_t q81_b = hosohoso::kernels::native_q8_1_bytes(kDf2Targets * E, rows);
     uint8_t *got_d = zeros<uint8_t>(q81_b), *ref_d = zeros<uint8_t>(q81_b);
     uint16_t *bf_got_d = zeros<uint16_t>((size_t) rows * kDf2Targets * E);
     uint16_t *bf_ref_d = zeros<uint16_t>((size_t) rows * kDf2Targets * E);
     cudaStream_t st = nullptr;
     cudaStreamCreate(&st);
     dflash2_pack_tap_bf16(tap_d, (int64_t) tap_rows * E, rows, bf_got_d, st);
-    swaggifier::kernels::wgemm::pack(cat_d, kDf2Targets * E, kDf2Targets * E, rows, bf_ref_d, st);
+    hosohoso::kernels::wgemm::pack(cat_d, kDf2Targets * E, kDf2Targets * E, rows, bf_ref_d, st);
     dflash2_pack_tap_q8_1(tap_d, (int64_t) tap_rows * E, rows, got_d, st);
-    swaggifier::kernels::native_quantize_q8_1(cat_d, ref_d, kDf2Targets * E, rows, st);
+    hosohoso::kernels::native_quantize_q8_1(cat_d, ref_d, kDf2Targets * E, rows, st);
     cudaStreamSynchronize(st);
 
     const bool ok_bf = (host(bf_got_d, (size_t) rows * kDf2Targets * E) == host(bf_ref_d, (size_t) rows * kDf2Targets * E));
@@ -190,10 +190,10 @@ void test_conv2_and_qk_prep() {
     uint16_t *act_d = zeros<uint16_t>((size_t) R * E);
     uint16_t *act_sep_d = zeros<uint16_t>((size_t) R * E), *act_fus_d = zeros<uint16_t>((size_t) R * E);
     {
-        swaggifier::kernels::PdlScope pdl(true);
+        hosohoso::kernels::PdlScope pdl(true);
         dflash2_conv2_pack(z_d, dyn_d, kDf2Dyn, base_d, B, count, act_d, y_d, nullptr);
         dflash2_conv2_add(z_d, dyn_d, kDf2Dyn, base_d, B, count, x_d, nullptr);
-        swaggifier::kernels::wgemm::norm_pack(x_d, nw_d, 1e-6f, E, R, act_sep_d, xn_sep_d, nullptr);
+        hosohoso::kernels::wgemm::norm_pack(x_d, nw_d, 1e-6f, E, R, act_sep_d, xn_sep_d, nullptr);
         dflash2_conv2_add_norm_pack(z_d, dyn_d, kDf2Dyn, base_d, B, count, x2_d, nw_d, 1e-6f, act_fus_d, xn_fus_d,
                                     nullptr);
     }
@@ -245,12 +245,12 @@ void test_conv2_and_qk_prep() {
     if (!qk_id) ++failures;
 
     const int D = count * kDf2Drafts;
-    const size_t hq_b = swaggifier::kernels::native_q8_1_bytes(E, D);
+    const size_t hq_b = hosohoso::kernels::native_q8_1_bytes(E, D);
     uint16_t *nd_act_b = zeros<uint16_t>((size_t) D * E), *nd_act_s = zeros<uint16_t>((size_t) D * E);
     uint8_t *nd_hq_b = zeros<uint8_t>(hq_b), *nd_hq_s = zeros<uint8_t>(hq_b);
     float* nd_f_b = zeros<float>((size_t) D * E);
     dflash2_norm_draft_pack(z_d, nw_d, 1e-6f, B, count, kDf2Drafts, nd_act_b, nd_hq_b, nd_f_b, nullptr);
-    const size_t hq_one = swaggifier::kernels::native_q8_1_bytes(E, kDf2Drafts);
+    const size_t hq_one = hosohoso::kernels::native_q8_1_bytes(E, kDf2Drafts);
     for (int s = 0; s < count; ++s) {
         dflash2_norm_draft_pack(z_d + (size_t) s * B * E, nw_d, 1e-6f, B, 1, kDf2Drafts,
                                 nd_act_s + (size_t) s * kDf2Drafts * E, nd_hq_s + s * hq_one, nullptr, nullptr);
@@ -984,7 +984,7 @@ void test_top16_cutoffs() {
 // candidates to dflash2_top16, which rescores them on the Q8 head), and a row's logits bitwise the same in calls of 1, 64
 // and 320 rows. `bench`: us a call at 200064 rows for 4, 64, 256 and 320 draft rows.
 void test_head_screen(bool bench) {
-    namespace fd = swaggifier::prefill::fp4_dense;
+    namespace fd = hosohoso::prefill::fp4_dense;
     constexpr int kE = kWidth;
     const int V = 128 * 64, D = 320;
     std::vector<uint8_t> q8((size_t) V * (kE / 32) * 34);
@@ -1003,9 +1003,9 @@ void test_head_screen(bool bench) {
             }
         }
     uint8_t* d_q8 = dev(q8);
-    void* planes = zeros<uint8_t>(swaggifier::kernels::nvfp4p::bytes(V, kE));
+    void* planes = zeros<uint8_t>(hosohoso::kernels::nvfp4p::bytes(V, kE));
     float* scale = zeros<float>(1);
-    swaggifier::kernels::nvfp4p::from_q8(d_q8, V, kE, planes, scale, nullptr);
+    hosohoso::kernels::nvfp4p::from_q8(d_q8, V, kE, planes, scale, nullptr);
     const std::vector<float> x = randn((size_t) D * kE, 1.f);
     float* dx = dev(x);
     void* act = zeros<uint8_t>(fd::act_bytes(D, kE));
@@ -1037,8 +1037,8 @@ void test_head_screen(bool bench) {
     if (!same) ++failures;
     if (bench) {
         const int VB = 200064;
-        void* pb = zeros<uint8_t>(swaggifier::kernels::nvfp4p::bytes(VB, kE));
-        cudaMemset(pb, 0x22, swaggifier::kernels::nvfp4p::bytes(VB, kE));   // finite codes and scales
+        void* pb = zeros<uint8_t>(hosohoso::kernels::nvfp4p::bytes(VB, kE));
+        cudaMemset(pb, 0x22, hosohoso::kernels::nvfp4p::bytes(VB, kE));   // finite codes and scales
         float* lb = zeros<float>((size_t) D * VB);
         for (const int n : {4, 64, 256, 320}) {
             cudaEvent_t e0, e1;
@@ -1053,7 +1053,7 @@ void test_head_screen(bool bench) {
             cudaEventElapsedTime(&ms, e0, e1);
             const double us = 1e3 * ms / 20;
             std::printf("  bench head screen %d x %d: %.1f us, %.0f TFLOP/s, %.0f GB/s of planes\n", VB, n, us,
-                        2.0 * VB * kE * n / (us * 1e6), (double) swaggifier::kernels::nvfp4p::bytes(VB, kE) / (us * 1e3));
+                        2.0 * VB * kE * n / (us * 1e6), (double) hosohoso::kernels::nvfp4p::bytes(VB, kE) / (us * 1e3));
         }
     }
 }

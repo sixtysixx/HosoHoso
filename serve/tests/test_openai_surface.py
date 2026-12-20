@@ -30,7 +30,7 @@ class FinishReason(unittest.TestCase):
 class Surface(unittest.TestCase):
     def setUp(self):
         tok = ByteTokenizer()
-        self.httpd = serve(Service(MockEngine(tok, "Thinking.</think>answer of swaggifier", max_context=4096), tok, TEMPLATE),
+        self.httpd = serve(Service(MockEngine(tok, "Thinking.</think>answer of hosohoso", max_context=4096), tok, TEMPLATE),
                            port=0)
         self.port = self.httpd.server_address[1]
 
@@ -67,18 +67,18 @@ class Surface(unittest.TestCase):
     def test_n_other_than_one_is_a_400(self):
         for n in (2, 0, -1, True, "2"):
             with self.subTest(n=n):
-                status, raw = self.post("/v1/chat/completions", {"model": "swaggifier", "messages": MSGS, "n": n})
+                status, raw = self.post("/v1/chat/completions", {"model": "hosohoso", "messages": MSGS, "n": n})
                 self.assertEqual(status, 400, raw)
                 self.assertIn("n: only 1 choice per request", json.loads(raw)["error"]["message"])
 
     def test_n_of_one_is_accepted(self):
-        status, raw = self.post("/v1/chat/completions", {"model": "swaggifier", "messages": MSGS, "n": 1})
+        status, raw = self.post("/v1/chat/completions", {"model": "hosohoso", "messages": MSGS, "n": 1})
         self.assertEqual(status, 200, raw)
         self.assertEqual(len(json.loads(raw)["choices"]), 1)
 
     # --- stream_options
     def test_include_usage_ends_the_stream_with_the_counts(self):
-        chunks = self.stream({"model": "swaggifier", "messages": MSGS, "stream_options": {"include_usage": True}})
+        chunks = self.stream({"model": "hosohoso", "messages": MSGS, "stream_options": {"include_usage": True}})
         self.assertEqual(chunks[-1]["choices"], [])
         self.assertGreater(chunks[-1]["usage"]["prompt_tokens"], 0)
         self.assertEqual(chunks[-1]["usage"]["total_tokens"],
@@ -88,12 +88,12 @@ class Surface(unittest.TestCase):
         self.assertIsNone(finish["usage"])                    # OpenAI's shape: counts in the last chunk alone
 
     def test_a_stream_without_the_flag_reports_usage_on_its_finish_chunk(self):
-        chunks = self.stream({"model": "swaggifier", "messages": MSGS})
+        chunks = self.stream({"model": "hosohoso", "messages": MSGS})
         self.assertTrue(all(c["choices"] for c in chunks))
         self.assertGreater(chunks[-1]["usage"]["total_tokens"], 0)
 
     def test_include_usage_does_not_change_a_non_streaming_reply(self):
-        status, raw = self.post("/v1/chat/completions", {"model": "swaggifier", "messages": MSGS,
+        status, raw = self.post("/v1/chat/completions", {"model": "hosohoso", "messages": MSGS,
                                                          "stream_options": {"include_usage": True}})
         self.assertEqual(status, 200, raw)
         self.assertGreater(json.loads(raw)["usage"]["total_tokens"], 0)
@@ -101,7 +101,7 @@ class Surface(unittest.TestCase):
     def test_bad_stream_options_is_a_400(self):
         for options in ([], {"include_usage": "yes"}, {"include_usage": 1}):
             with self.subTest(options=options):
-                status, raw = self.post("/v1/chat/completions", {"model": "swaggifier", "messages": MSGS,
+                status, raw = self.post("/v1/chat/completions", {"model": "hosohoso", "messages": MSGS,
                                                                  "stream_options": options})
                 self.assertEqual(status, 400, raw)
 
@@ -148,7 +148,7 @@ class Surface(unittest.TestCase):
                              ("/v1/videos", "/v1/videos"),
                              ("/v1/webhooks", "/v1/webhooks")):
             with self.subTest(family=family, path=path):
-                status, raw = self.post(path, {"model": "swaggifier", "input": "hi"})
+                status, raw = self.post(path, {"model": "hosohoso", "input": "hi"})
                 self.assertEqual(status, 501, raw)
                 error = json.loads(raw)["error"]
                 self.assertEqual((error["code"], error["type"]), ("unsupported_endpoint", "unsupported"))
@@ -165,12 +165,12 @@ class Surface(unittest.TestCase):
         # the last two are a subpath of a family this server does serve, and a name that only looks like one
         for path in ("/v1/filestore", "/v1/fil", "/v1/no-such-route", "/v1/chat/completions/cs_1"):
             with self.subTest(path=path):
-                status, raw = self.post(path, {"model": "swaggifier"})
+                status, raw = self.post(path, {"model": "hosohoso"})
                 self.assertEqual(status, 404, raw)
                 self.assertEqual(json.loads(raw)["error"]["code"], "unknown_url")
 
     def test_an_unknown_v1_url_is_openais_not_found(self):
-        status, raw = self.post("/v1/no-such-route", {"model": "swaggifier"})
+        status, raw = self.post("/v1/no-such-route", {"model": "hosohoso"})
         self.assertEqual(status, 404, raw)
         error = json.loads(raw)["error"]
         self.assertEqual((error["code"], error["type"]), ("unknown_url", "invalid_request_error"))

@@ -1,12 +1,12 @@
 // src/models/registry_table.cpp - the one list of every supported model: its name, architecture and shape fingerprint (see
-// swaggifier/program/model_registry.hpp for what matches against it). It names every model whether or not the build has it, so a
+// hosohoso/program/model_registry.hpp for what matches against it). It names every model whether or not the build has it, so a
 // build with one model still reads another's pack the same way.
-#include "swaggifier/models/builtin.hpp"
-#include "swaggifier/program/model_registry.hpp"
+#include "hosohoso/models/builtin.hpp"
+#include "hosohoso/program/model_registry.hpp"
 
 #include <cstddef>
 
-namespace swaggifier::models {
+namespace hosohoso::models {
 
 namespace {
 
@@ -41,4 +41,4 @@ const ModelShape kShapes[] = {
 
 void register_model_table() { program::register_model_shapes(kShapes, sizeof(kShapes) / sizeof(kShapes[0])); }
 
-}  // namespace swaggifier::models
+}  // namespace hosohoso::models

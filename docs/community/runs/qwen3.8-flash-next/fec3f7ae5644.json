@@ -37,5 +37,5 @@
   "draft_len_struct": 6.9,
   "draft_len_prose": 2.0,
   "engine_args": "--gpu 0,1 --gpu-mode peer --max-context 66661 --kv int8",
-  "notes": "Ubuntu 26.04 LTS; P2P enabled, both cards PCIe 5.0 x16; VRAM OC 17800-18000 MHz both cards; Swaggifier 0.5.7, NVMe APST off, host idle."
+  "notes": "Ubuntu 26.04 LTS; P2P enabled, both cards PCIe 5.0 x16; VRAM OC 17800-18000 MHz both cards; HosoHoso 0.5.7, NVMe APST off, host idle."
 }

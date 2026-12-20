@@ -1,20 +1,20 @@
 // src/models/qwen4exp/serve/probe_peer.cpp - the peer path `PROBE rates` measures: dec_moe_parity's host-rung rings on a
 // small synthetic expert set on the peer card, so no tier's residency or cache is read or written.
-#include "swaggifier/core/device_copy.hpp"
-#include "swaggifier/models/qwen4exp/shared_names.hpp"
-#include "swaggifier/program/probe_rates.hpp"
+#include "hosohoso/core/device_copy.hpp"
+#include "hosohoso/models/qwen4exp/shared_names.hpp"
+#include "hosohoso/program/probe_rates.hpp"
 
-#include "swaggifier/kernels/iq_kernels.hpp"
-#include "swaggifier/models/qwen4exp/kernels/dec_moe.hpp"
+#include "hosohoso/kernels/iq_kernels.hpp"
+#include "hosohoso/models/qwen4exp/kernels/dec_moe.hpp"
 
 #include <algorithm>
 #include <memory>
 
-namespace swaggifier::models::qwen4exp {
+namespace hosohoso::models::qwen4exp {
 
-using namespace swaggifier::models::qwen4exp;
-namespace K = swaggifier::kernels;
-namespace C = swaggifier::kernels::cpu;
+using namespace hosohoso::models::qwen4exp;
+namespace K = hosohoso::kernels;
+namespace C = hosohoso::kernels::cpu;
 
 namespace {
 
@@ -51,8 +51,8 @@ public:
                 pt[(size_t) e] = (unsigned long long) ((uint8_t*) blob.p + (size_t) e * L.bytes);
             ok = cudaMemset(blob.p, 0, L.bytes * kExperts) == cudaSuccess &&
                  cudaMemset(scr.p, 0, K::dec_moe_peer_scratch_bytes((int) f.n_embd, (int) f.n_ff)) == cudaSuccess &&
-                 swaggifier::core::device_copy(ptab.p, pt.data(), nexp * 8, cudaMemcpyHostToDevice) == cudaSuccess &&
-                 swaggifier::core::device_copy(lay.p, &L, sizeof L, cudaMemcpyHostToDevice) == cudaSuccess;
+                 hosohoso::core::device_copy(ptab.p, pt.data(), nexp * 8, cudaMemcpyHostToDevice) == cudaSuccess &&
+                 hosohoso::core::device_copy(lay.p, &L, sizeof L, cudaMemcpyHostToDevice) == cudaSuccess;
         }
         const unsigned fl = cudaHostAllocMapped | cudaHostAllocPortable;
         ok = ok && ring_buf.alloc(sizeof(K::DmRing) * kRings + 256, fl) && xq.alloc(xq_stride * kRings + 256, fl) &&
@@ -125,4 +125,4 @@ public:
 
 std::shared_ptr<ProbePeerPath> make_probe_peer_path() { return std::make_shared<DecMoeRings>(); }
 
-}  // namespace swaggifier::models::qwen4exp
+}  // namespace hosohoso::models::qwen4exp

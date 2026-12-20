@@ -5,7 +5,7 @@
 
 #include <cstdio>
 
-using namespace swaggifier::models::inkling2;
+using namespace hosohoso::models::inkling2;
 
 namespace {
 int failures = 0;

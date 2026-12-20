@@ -12,7 +12,7 @@
 
 #include "schema_internal.hpp"
 
-namespace swaggifier::program::grammar {
+namespace hosohoso::program::grammar {
 
 namespace {
 
@@ -1541,4 +1541,4 @@ std::string schema_document_to_gbnf(const SchemaDocument& doc) {
     return converter.format_grammar();
 }
 
-}  // namespace swaggifier::program::grammar
+}  // namespace hosohoso::program::grammar

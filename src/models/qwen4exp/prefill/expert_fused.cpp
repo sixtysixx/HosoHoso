@@ -1,19 +1,19 @@
 #include "experts.hpp"
-#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
-#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
-#include "swaggifier/models/qwen4exp/prefill/moe_fused.hpp"
-#include "swaggifier/models/qwen4exp/prefill/moe_fused_iq.hpp"
-#include "swaggifier/core/peer_experts.hpp"
+#include "hosohoso/models/qwen4exp/prefill/prefill.hpp"
+#include "hosohoso/models/qwen4exp/decode/mtp.hpp"
+#include "hosohoso/models/qwen4exp/prefill/moe_fused.hpp"
+#include "hosohoso/models/qwen4exp/prefill/moe_fused_iq.hpp"
+#include "hosohoso/core/peer_experts.hpp"
 #include <algorithm>
 #include <cmath>
 
-namespace swaggifier::prefill {
+namespace hosohoso::prefill {
 using namespace detail;
 
 bool Prefill::Run::Chunk::Experts::fused() {
     if (static bool said = false; !said) {
         said = true;
-        swaggifier::log::info("swaggifier", "prompt experts on the fused int8 kernels");
+        hosohoso::log::info("hosohoso", "prompt experts on the fused int8 kernels");
     }
     // the layer's input to int8 once per token; the rows of each expert from the router's ids
     if (fused_nat) fused::quantize_act_native(m.mixed32(T, m.cs), T, N, m.Xq, m.cs);
@@ -67,4 +67,4 @@ bool Prefill::Run::Chunk::Experts::fused() {
     return true;
 }
 
-}  // namespace swaggifier::prefill
+}  // namespace hosohoso::prefill

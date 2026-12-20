@@ -3,7 +3,7 @@
 
 #include <cstdio>
 
-using namespace swaggifier::models::hy4flash::ctxp;
+using namespace hosohoso::models::hy4flash::ctxp;
 
 int main() {
     int failures = 0;

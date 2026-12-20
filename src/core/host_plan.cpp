@@ -1,14 +1,14 @@
-// src/core/host_plan.cpp - see include/swaggifier/core/host_plan.hpp.
-#include "swaggifier/core/host_plan.hpp"
+// src/core/host_plan.cpp - see include/hosohoso/core/host_plan.hpp.
+#include "hosohoso/core/host_plan.hpp"
 
-#include "swaggifier/platform/memory.hpp"
+#include "hosohoso/platform/memory.hpp"
 
 #include <cstring>
 #include <mutex>
 #include <utility>
 #include <vector>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 
 namespace {
 std::mutex g_mu;
@@ -61,4 +61,4 @@ uint64_t host_plan_release() {
     return n;
 }
 
-}  // namespace swaggifier::core
+}  // namespace hosohoso::core

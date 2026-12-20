@@ -3,6 +3,6 @@
 #include "dec_moe_peer.cuh"
 #include "dec_moe_peer.hpp"
 
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 const void* dm_peer_fn_q0_m1() { return (const void*) dm_peer_kernel<false, true>; }
-}  // namespace swaggifier::kernels
+}  // namespace hosohoso::kernels

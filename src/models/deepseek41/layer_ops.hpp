@@ -2,18 +2,18 @@
 // experts and the shared expert. The layer loop calls these; the default implementation reports what is missing.
 #pragma once
 
-#include "swaggifier/core/checkpoint_regions.hpp"
-#include "swaggifier/core/conversation_cache.hpp"
+#include "hosohoso/core/checkpoint_regions.hpp"
+#include "hosohoso/core/conversation_cache.hpp"
 
 #include <cstdint>
 #include <memory>
 #include <string>
 
-namespace swaggifier::core {
+namespace hosohoso::core {
 class ExpertTier;
 }
 
-namespace swaggifier::models::deepseek41 {
+namespace hosohoso::models::deepseek41 {
 
 class DsModel;
 
@@ -135,4 +135,4 @@ public:
 /// every layer, the way a single card runs them.
 std::unique_ptr<LayerOps> make_kernel_ops(const DsModel& model, std::string& err, int card = 0, uint64_t extra_fixed = 0);
 
-}  // namespace swaggifier::models::deepseek41
+}  // namespace hosohoso::models::deepseek41

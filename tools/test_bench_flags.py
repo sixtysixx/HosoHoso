@@ -1,6 +1,6 @@
-"""Every flag the engine lists in its help reaches the engine through swaggifier-bench.
+"""Every flag the engine lists in its help reaches the engine through hosohoso-bench.
 
-    SWAGGIFIER_BIN=bin/swaggifier SWAGGIFIER_BENCH_BIN=bin/swaggifier-bench python3 -m unittest tools.test_bench_flags
+    HOSOHOSO_BIN=bin/hosohoso HOSOHOSO_BENCH_BIN=bin/hosohoso-bench python3 -m unittest tools.test_bench_flags
 """
 import json
 import os
@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ENGINE = Path(os.environ.get("SWAGGIFIER_BIN", ROOT / "bin" / "swaggifier"))
-BENCH = Path(os.environ.get("SWAGGIFIER_BENCH_BIN", ROOT / "bin" / "swaggifier-bench"))
+ENGINE = Path(os.environ.get("HOSOHOSO_BIN", ROOT / "bin" / "hosohoso"))
+BENCH = Path(os.environ.get("HOSOHOSO_BENCH_BIN", ROOT / "bin" / "hosohoso-bench"))
 # bench's own options that share an engine flag's name
 BENCH_OWNED = {"--help", "--model", "--engine", "--spec", "--set", "--seed", "--gpu", "--gpu-mode", "--gpu-share"}
 
@@ -22,7 +22,7 @@ def engine_flags() -> list[str]:
     return sorted(set(re.findall(r"^\s+(--[a-z0-9][a-z0-9-]*)", out, re.M)))
 
 
-@unittest.skipUnless(ENGINE.is_file() and BENCH.is_file(), "build bin/swaggifier and bin/swaggifier-bench first")
+@unittest.skipUnless(ENGINE.is_file() and BENCH.is_file(), "build bin/hosohoso and bin/hosohoso-bench first")
 class BenchFlags(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -36,7 +36,7 @@ class BenchFlags(unittest.TestCase):
         self.tmp.cleanup()
 
     def command(self, *extra: str) -> list[str]:
-        r = subprocess.run([str(BENCH), "--engine", str(ENGINE), "--model", "m.swaggifier", "--fixtures", str(self.fixtures),
+        r = subprocess.run([str(BENCH), "--engine", str(ENGINE), "--model", "m.hosohoso", "--fixtures", str(self.fixtures),
                             "--print-command", *extra], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout.split()
@@ -84,7 +84,7 @@ class BenchFlags(unittest.TestCase):
         cmd = self.command("--seed", "7")
         self.assertNotIn("--seed", cmd)
         for bad in ("0", "-3", "x"):
-            r = subprocess.run([str(BENCH), "--model", "m.swaggifier", "--seed", bad], capture_output=True, text=True)
+            r = subprocess.run([str(BENCH), "--model", "m.hosohoso", "--seed", bad], capture_output=True, text=True)
             self.assertEqual(r.returncode, 2)
 
     def test_built_ins_are_minimal(self):
@@ -101,7 +101,7 @@ class BenchFlags(unittest.TestCase):
         cmd_off = self.command("-t", "grammar", "--grammar", "off")
         self.assertEqual(cmd_off.count("--grammar"), 1)
         self.assertEqual(cmd_off[cmd_off.index("--grammar") + 1], "off")
-        r = subprocess.run([str(BENCH), "--model", "m.swaggifier", "--community", "-t", "grammar"],
+        r = subprocess.run([str(BENCH), "--model", "m.hosohoso", "--community", "-t", "grammar"],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)
         self.assertIn("incomparable", r.stderr)
@@ -115,7 +115,7 @@ class BenchFlags(unittest.TestCase):
         self.assertNotIn("--spec", cmd)
 
     def command_community(self) -> list[str]:
-        r = subprocess.run([str(BENCH), "--model", "m.swaggifier", "--fixtures", str(self.fixtures), "--print-command",
+        r = subprocess.run([str(BENCH), "--model", "m.hosohoso", "--fixtures", str(self.fixtures), "--print-command",
                             "--community", "--submitter", "test"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout.split()
@@ -127,7 +127,7 @@ class BenchFlags(unittest.TestCase):
                       ["--kld-base", "base.kld"], ["--kld-t", "5"], ["--seed", "7"],
                       ["--set", "--kv int8"], ["-o", "json"], ["--engine", "x"], ["--", "--spec", "3"]):
             with self.subTest(extra=extra):
-                r = subprocess.run([str(BENCH), "--model", "m.swaggifier", "--community", *extra],
+                r = subprocess.run([str(BENCH), "--model", "m.hosohoso", "--community", *extra],
                                    capture_output=True, text=True)
                 self.assertEqual(r.returncode, 2)
                 self.assertIn("incomparable", r.stderr)
@@ -135,13 +135,13 @@ class BenchFlags(unittest.TestCase):
     def test_community_refuses_a_submitter_the_table_checker_rejects(self):
         for name in ("two words", "x" * 41, "tab\tname"):
             with self.subTest(name=name):
-                r = subprocess.run([str(BENCH), "--model", "m.swaggifier", "--community", "--submitter", name],
+                r = subprocess.run([str(BENCH), "--model", "m.hosohoso", "--community", "--submitter", name],
                                    capture_output=True, text=True)
                 self.assertEqual(r.returncode, 2)
                 self.assertIn("--submitter", r.stderr)
 
     def test_community_takes_the_users_cards_and_mode(self):
-        base = [str(BENCH), "--model", "m.swaggifier", "--fixtures", str(self.fixtures), "--print-command", "--community", "--submitter", "test"]
+        base = [str(BENCH), "--model", "m.hosohoso", "--fixtures", str(self.fixtures), "--print-command", "--community", "--submitter", "test"]
         r = subprocess.run([*base, "--gpu", "0"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         cmd = r.stdout.split()
@@ -156,13 +156,13 @@ class BenchFlags(unittest.TestCase):
         self.assertIn('gpu "auto": expected a card number like 0, a list like 0,1 (the first is the main card), or all; see docs/configuration/gpus.md', r.stderr)
 
     def test_a_card_list_needs_a_mode(self):
-        r = subprocess.run([str(BENCH), "--model", "m.swaggifier", "--print-command", "--gpu", "0,1"], capture_output=True, text=True)
+        r = subprocess.run([str(BENCH), "--model", "m.hosohoso", "--print-command", "--gpu", "0,1"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)
         self.assertIn("gpu 0,1 names 2 cards: set gpu-mode to peer, split or tensor; see docs/configuration/gpus.md" if "names 2" in r.stderr else "gpu 1: ", r.stderr)
 
     def test_help_lists_the_engine_flags(self):
         r = subprocess.run([str(BENCH), "--help", "--engine", str(ENGINE)], capture_output=True, text=True)
-        self.assertIn("Engine flags (passed to swaggifier):", r.stdout)
+        self.assertIn("Engine flags (passed to hosohoso):", r.stdout)
         self.assertIn("--max-context", r.stdout)
         self.assertIn("--quality FILE", r.stdout)
         self.assertIn("--smoke", r.stdout)
@@ -192,11 +192,11 @@ class BenchFlags(unittest.TestCase):
                     ["--quality", "ref.safetensors", "--quality-boot", "-1"],
                     ["--kld", "--kld-t", "0"]):
             with self.subTest(bad=bad):
-                r = subprocess.run([str(BENCH), "--engine", str(ENGINE), "--model", "m.swaggifier", *bad],
+                r = subprocess.run([str(BENCH), "--engine", str(ENGINE), "--model", "m.hosohoso", *bad],
                                    capture_output=True, text=True)
                 self.assertEqual(r.returncode, 2)
         # --kld without --kld-base is refused
-        r = subprocess.run([str(BENCH), "--engine", str(ENGINE), "--model", "m.swaggifier", "--kld"],
+        r = subprocess.run([str(BENCH), "--engine", str(ENGINE), "--model", "m.hosohoso", "--kld"],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 2)
         self.assertIn("--kld-base", r.stderr)

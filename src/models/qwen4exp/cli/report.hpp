@@ -1,13 +1,13 @@
 #pragma once
 
-#include "swaggifier/models/qwen4exp/shared_names.hpp"
+#include "hosohoso/models/qwen4exp/shared_names.hpp"
 #include <cstdint>
 #include <string>
 #include <vector>
 
-namespace swaggifier::models::qwen4exp { struct Options; }
-namespace swaggifier::models::qwen4exp::engine_local { struct Drive; }
-namespace swaggifier::core {
+namespace hosohoso::models::qwen4exp { struct Options; }
+namespace hosohoso::models::qwen4exp::engine_local { struct Drive; }
+namespace hosohoso::core {
 struct ModelGeometry;
 struct TokenGraph;
 struct SessionGraphs;
@@ -17,23 +17,23 @@ class ExpertCache;
 class Verifier;
 class MtpDrafter;
 }
-namespace swaggifier::kernels {
+namespace hosohoso::kernels {
 class PleTable;
 namespace cpu { class ExpertPool; }
 }
 
-namespace swaggifier::models::qwen4exp::cli {
+namespace hosohoso::models::qwen4exp::cli {
 
 struct StatsReport {
     const Options& o;
-    const swaggifier::core::ModelGeometry& g;
+    const hosohoso::core::ModelGeometry& g;
     const engine_local::Drive& drive;
-    const swaggifier::kernels::cpu::ExpertPool& pool;
-    const swaggifier::kernels::PleTable& ple_table;
-    const swaggifier::core::ExpertSource* srcp;
-    const swaggifier::core::ExpertCache& xcache;
-    const swaggifier::core::TokenGraph& tgraph;
-    const swaggifier::core::SessionGraphs& gr;
+    const hosohoso::kernels::cpu::ExpertPool& pool;
+    const hosohoso::kernels::PleTable& ple_table;
+    const hosohoso::core::ExpertSource* srcp;
+    const hosohoso::core::ExpertCache& xcache;
+    const hosohoso::core::TokenGraph& tgraph;
+    const hosohoso::core::SessionGraphs& gr;
     double decode_ms;
     int64_t phase_tokens;
     double ms_ple;
@@ -46,13 +46,13 @@ struct StatsReport {
 
 struct SpeculationReport {
     const Options& o;
-    const swaggifier::core::ModelGeometry& g;
+    const hosohoso::core::ModelGeometry& g;
     const engine_local::Drive& drive;
-    const swaggifier::kernels::cpu::ExpertPool& pool;
-    const swaggifier::core::FileExpertSource& src;
-    const swaggifier::core::ExpertSource* srcp;
-    const swaggifier::core::Verifier& ver;
-    const swaggifier::core::MtpDrafter& mtp;
+    const hosohoso::kernels::cpu::ExpertPool& pool;
+    const hosohoso::core::FileExpertSource& src;
+    const hosohoso::core::ExpertSource* srcp;
+    const hosohoso::core::Verifier& ver;
+    const hosohoso::core::MtpDrafter& mtp;
     int64_t rounds;
     int64_t drafts_ok;
     int64_t drafts_total;
@@ -79,4 +79,4 @@ void print_routing_dump(const std::string& path, int64_t records);
 double print_generation(const Options& o, const std::vector<int64_t>& produced, int64_t n_prompt,
                         double total_ms, double prefill_ms, double ttft_ms);
 
-}  // namespace swaggifier::models::qwen4exp::cli
+}  // namespace hosohoso::models::qwen4exp::cli

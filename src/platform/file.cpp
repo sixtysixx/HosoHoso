@@ -1,8 +1,8 @@
-// src/platform/file.cpp - see include/swaggifier/platform/file.hpp.
+// src/platform/file.cpp - see include/hosohoso/platform/file.hpp.
 //
 // One implementation per platform behind one spelling per call. The Linux half is the plain POSIX call the engine
 // made there before; the Windows half is the wide-call form of it, plus what reading a CRT descriptor needs there.
-#include "swaggifier/platform/file.hpp"
+#include "hosohoso/platform/file.hpp"
 
 #include <cerrno>
 #include <chrono>
@@ -12,7 +12,7 @@
 #include <system_error>
 
 #if defined(_WIN32)
-#include "swaggifier/platform/win.hpp"
+#include "hosohoso/platform/win.hpp"
 #include <direct.h>   // _wchdir, _wfullpath
 #include <fcntl.h>    // _O_RDONLY, _O_BINARY
 #include <io.h>       // _wopen, _waccess, _close, _fileno, _get_osfhandle
@@ -26,7 +26,7 @@
 #include <unistd.h>   // ::open, ::close, ::pread, ::access, ::chdir, ::readlink, fileno
 #endif
 
-namespace swaggifier::platform {
+namespace hosohoso::platform {
 
 #if defined(_WIN32)
 // --------------------------------------------------------------------------------------------- Windows
@@ -520,4 +520,4 @@ std::string install_root() {
     return dir;
 }
 
-}  // namespace swaggifier::platform
+}  // namespace hosohoso::platform

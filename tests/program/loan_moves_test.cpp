@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-using namespace swaggifier::models::qwen4exp::serve;
+using namespace hosohoso::models::qwen4exp::serve;
 
 static int g_fail = 0;
 #define CHECK(c)                                                                         \

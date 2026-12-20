@@ -1,6 +1,6 @@
 // tests/models/qwen4exp/dmtp_forward_test.cpp - the DMTP block drafter's forward against tools/dmtp_reference.py.
 //
-//     qwen4exp_dmtp_forward_test MINI_PACK.swaggifier CASE.bin OUT.bin
+//     qwen4exp_dmtp_forward_test MINI_PACK.hosohoso CASE.bin OUT.bin
 //
 // The pack holds two sections: `meta` (with meta.dmtp as dmtp_attach.py writes it) and `dmtp` (the drafter's safetensors,
 // stored whole).  The case is the reference's (tools/dmtp_reference.py --make-case) in a plain binary form, the same arrays
@@ -10,8 +10,8 @@
 // (draft_core: no embedding table, no head), and OUT.bin takes int32 rows, int32 n_embd, then the scored hidden rows
 // [rows][n_embd] and the conditioner's delta [n_embd], float32.  The Python test diffs them against the reference.
 
-#include "swaggifier/core/loader.hpp"
-#include "swaggifier/models/qwen4exp/decode/dmtp.hpp"
+#include "hosohoso/core/loader.hpp"
+#include "hosohoso/models/qwen4exp/decode/dmtp.hpp"
 
 #include <cuda_runtime.h>
 
@@ -25,7 +25,7 @@
 #include <string>
 #include <vector>
 
-using namespace swaggifier::core;
+using namespace hosohoso::core;
 
 namespace {
 
@@ -88,7 +88,7 @@ int main(int argc, char** argv) {
         else pos.push_back(argv[i]);
     }
     if (pos.size() != 3 || (weights != "bf16" && weights != "nvfp4"))
-        return fail("usage: dmtp_forward_test MINI_PACK.swaggifier CASE.bin OUT.bin [--weights bf16|nvfp4]");
+        return fail("usage: dmtp_forward_test MINI_PACK.hosohoso CASE.bin OUT.bin [--weights bf16|nvfp4]");
     const std::string pack = pos[0], case_path = pos[1], out_path = pos[2];
     Case c;
     if (!read_case(case_path, c)) return fail("the case file is not a DMTP case (tools/dmtp_reference.py's arrays)");

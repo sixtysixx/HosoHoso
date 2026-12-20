@@ -4,10 +4,10 @@
 // kbx; warp 0 adds warps 1, 2, 3 in order; then the warp butterfly). A block takes R rows of a matrix with every load
 // of its weights issued before pdl_wait (they are constant), so a short row (1024 values: one load a thread) keeps
 // enough bytes in flight, and a launch carries up to kQ8xMats matrices that read the same width.
-#include "swaggifier/kernels/dp4a.hpp"
-#include "swaggifier/kernels/native_mmvq.hpp"
-#include "swaggifier/kernels/pdl.hpp"
-#include "swaggifier/models/ernie55/kernels.hpp"
+#include "hosohoso/kernels/dp4a.hpp"
+#include "hosohoso/kernels/native_mmvq.hpp"
+#include "hosohoso/kernels/pdl.hpp"
+#include "hosohoso/models/ernie55/kernels.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -15,10 +15,10 @@
 #include <stdexcept>
 #include <string>
 
-namespace swaggifier::models::ernie55 {
+namespace hosohoso::models::ernie55 {
 namespace {
 
-namespace bk = swaggifier::kernels;
+namespace bk = hosohoso::kernels;
 
 struct Q80B {
     half d;
@@ -201,4 +201,4 @@ void q8_mmvq(const Q8xMat* mats, int n, int n_in, int ncols, void* stream) {
     q8x_mmvq(mats, n, n_in, ncols, stream);
 }
 
-}  // namespace swaggifier::models::ernie55
+}  // namespace hosohoso::models::ernie55

@@ -12,7 +12,7 @@ and the row's likeliest tokens (logprobs=K), so both builds are asked the same q
 distributions are compared token by token.
 
 Usage:
-  python3 tools/distribution_agreement.py REF_BIN NEW_BIN --model FILE.swaggifier --tokens-file F [--tokens N]
+  python3 tools/distribution_agreement.py REF_BIN NEW_BIN --model FILE.hosohoso --tokens-file F [--tokens N]
       [-- --engine args]
 """
 from __future__ import annotations
@@ -98,7 +98,7 @@ def main() -> int:
 
     ids = read_ids(Path(a.tokens_file))
     import tempfile
-    with tempfile.TemporaryDirectory(prefix="swaggifier-distagr") as tmp:
+    with tempfile.TemporaryDirectory(prefix="hosohoso-distagr") as tmp:
         scratch = Path(tmp)
         ref = run_one(a.ref, args, ids, a.tokens, a.top, scratch / "distagr-ref.err")
         if not ref:
