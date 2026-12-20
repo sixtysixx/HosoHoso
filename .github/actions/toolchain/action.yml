@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-action.json
 name: toolchain
 description: CUDA 13 toolkit, the MSVC environment on Windows and the ccache cache, as the build jobs of ci and release use them.
 
