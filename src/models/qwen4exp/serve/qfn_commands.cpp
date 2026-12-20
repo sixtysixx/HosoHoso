@@ -203,6 +203,21 @@ void QfnSession::before_request() {
     e_.save_profile("periodic");
 }
 
+void QfnEngine::dump_routing_counts() {
+    if (o.dump_routing.empty() || routing_counts.empty()) return;
+    const uint32_t hdr[3] = {1u, (uint32_t) g.n_layers, (uint32_t) g.n_expert};
+    std::FILE* f = std::fopen(o.dump_routing.c_str(), "wb");
+    if (f == nullptr) {
+        basalt::log::error("basalt serve", "cannot write %s", o.dump_routing.c_str());
+        return;
+    }
+    const bool ok = std::fwrite(hdr, sizeof hdr, 1, f) == 1 &&
+                    std::fwrite(routing_counts.data(), sizeof(uint64_t), routing_counts.size(), f) == routing_counts.size();
+    std::fclose(f);
+    if (!ok) basalt::log::error("basalt serve", "the routing counts could not be written to %s", o.dump_routing.c_str());
+    else basalt::log::info("basalt serve", "routing counts: %zu entries written to %s", routing_counts.size(), o.dump_routing.c_str());
+}
+
 void QfnEngine::at_exit() {
     std::string e;
     (void) finish_loan_return(true, e);
@@ -211,6 +226,7 @@ void QfnEngine::at_exit() {
     (void) xq_drain();
     for (int st = 0; st < std::max(n_stages, 1); ++st)
         for (const std::string& r : stage_ver(st).route_report()) basalt::log::info("basalt serve", "%s", r.c_str());
+    dump_routing_counts();
     save_profile("exit");   // QUIT, or the server closed stdin
 }
 

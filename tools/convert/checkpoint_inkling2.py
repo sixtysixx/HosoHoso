@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import multiprocessing
 import pathlib
 import re
@@ -247,8 +248,12 @@ class Experts:
                         raise S.ConvertError(f"layer {l}: MXFP8 experts with NVFP4 companions")
                 if h % 128 or ff % 128:
                     raise S.ConvertError(f"layer {l}: MXFP8 experts require hidden_size and intermediate_size multiples of 128")
-                blob = 2 * ff * (h // 128 * 132) + h * (ff // 128 * 132)
-                kind, gu = "mxfp8", MXFP8
+                if os.environ.get("BASALT_INKLING2_DQ8") == "1":
+                    blob = 2 * ff * (h // 32 * 34) + h * (ff // 32 * 34)
+                    kind, gu = "mxfp8dq8", Q8_0
+                else:
+                    blob = 2 * ff * (h // 128 * 132) + h * (ff // 128 * 132)
+                    kind, gu = "mxfp8", MXFP8
             self.layers.append((l, kind, gu, offset, blob))
             offset += blob * E
         self.total = offset
@@ -272,6 +277,37 @@ class Experts:
                 raise S.ConvertError(b)
             yield b
 
+
+def _e4m3_decode(codes):
+    """E4M3 bytes -> float32 values (OCP E4M3, bias 7; NaN codes excluded by caller)."""
+    b = codes.astype(np.int32)
+    sign = np.where(b & 0x80, -1.0, 1.0).astype(np.float32)
+    exp = (b >> 3) & 0xF
+    man = (b & 0x7).astype(np.float32)
+    vals = np.where(exp > 0, (1.0 + man / 8.0) * np.ldexp(1.0, exp - 7), (man / 8.0) * np.ldexp(1.0, -6))
+    return sign * vals.astype(np.float32)
+
+
+def _mxfp8_decode_rows(codes, scales):
+    """MXFP8 [rows, cols] codes + [rows, cols/32] UE8M0 scales -> float32 [rows, cols]."""
+    rows, cols = codes.shape
+    vals = _e4m3_decode(codes).reshape(rows, cols // 32, 32)
+    mult = np.ldexp(1.0, scales.astype(np.int32) - 127).astype(np.float32)
+    return (vals * mult[:, :, None]).reshape(rows, cols)
+
+
+def _q8_0_rows(vals):
+    """float32 [rows, cols] (cols % 32 == 0) -> ggml Q8_0 blocks (fp16 scale + 32 int8 per block)."""
+    rows, cols = vals.shape
+    b = vals.reshape(rows, cols // 32, 32)
+    amax = np.abs(b).max(axis=2)
+    scale = np.where(amax > 0, amax / 127.0, 0.0).astype(np.float32)
+    q = np.where(scale[:, :, None] > 0, np.rint(b / np.where(scale[:, :, None] > 0, scale[:, :, None], 1.0)), 0.0)
+    q = np.clip(q, -127, 127).astype(np.int8)
+    out = np.empty((rows, cols // 32, 34), dtype=np.uint8)
+    out[:, :, :2] = scale.astype("<f2").view(np.uint8).reshape(rows, cols // 32, 2)
+    out[:, :, 2:] = q.view(np.uint8)
+    return out.reshape(-1)
 
 def _expert_blobs(kind, src, h, ff, e0, n) -> bytes:
     """Blobs of experts [e0, e0 + n) of one layer."""
@@ -307,9 +343,14 @@ def _expert_blobs(kind, src, h, ff, e0, n) -> bytes:
     for e in range(n):
         if ((c13[e] & 0x7F) == 0x7F).any() or ((c2[e] & 0x7F) == 0x7F).any():
             return f"expert {e0 + e}: an E4M3 NaN code"
-        out.append(C.mxfp8_rows(c13[e, 0::2], s13[e, 0::2]).tobytes())   # gate: the even rows of w13
-        out.append(C.mxfp8_rows(c13[e, 1::2], s13[e, 1::2]).tobytes())   # up: the odd rows
-        out.append(C.mxfp8_rows(c2[e], s2[e]).tobytes())
+        if kind == "mxfp8dq8":
+            out.append(_q8_0_rows(_mxfp8_decode_rows(c13[e, 0::2], s13[e, 0::2])).tobytes())
+            out.append(_q8_0_rows(_mxfp8_decode_rows(c13[e, 1::2], s13[e, 1::2])).tobytes())
+            out.append(_q8_0_rows(_mxfp8_decode_rows(c2[e], s2[e])).tobytes())
+        else:
+            out.append(C.mxfp8_rows(c13[e, 0::2], s13[e, 0::2]).tobytes())   # gate: the even rows of w13
+            out.append(C.mxfp8_rows(c13[e, 1::2], s13[e, 1::2]).tobytes())   # up: the odd rows
+            out.append(C.mxfp8_rows(c2[e], s2[e]).tobytes())
     return b"".join(out)
 
 

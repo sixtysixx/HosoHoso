@@ -1,0 +1,346 @@
+#!/usr/bin/env python3
+"""Tests for tools/benchmarks/run_benchmarks.py and make_finetune_data.py."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parent.parent
+BENCH_DIR = ROOT / "tools" / "benchmarks"
+sys.path.insert(0, str(BENCH_DIR))
+
+import make_finetune_data as mfd  # noqa: E402
+import run_benchmarks as rb  # noqa: E402
+
+
+class _FakeHandler(BaseHTTPRequestHandler):
+    requests = []
+    fail_on = "TRIGGER_ERROR"
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        body = json.loads(self.rfile.read(length).decode("utf-8"))
+        type(self).requests.append({
+            "path": self.path,
+            "authorization": self.headers.get("Authorization"),
+            "body": body,
+        })
+        prompt = body["messages"][0]["content"]
+        if self.fail_on and self.fail_on in prompt:
+            payload = json.dumps({"error": "boom"}).encode("utf-8")
+            self.send_response(500)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+        if "What is 1/2?" in prompt:
+            content = r"\boxed{\frac{1}{2}}"
+            reasoning = "half"
+        elif "Capital of France?" in prompt:
+            content = "Paris"
+            reasoning = ""
+        else:
+            content = "Answer: B"
+            reasoning = "B is right"
+        payload = json.dumps({
+            "id": "chatcmpl-test",
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": content,
+                                                  "reasoning_content": reasoning}}],
+        }).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def log_message(self, *args):
+        pass
+
+
+class Scoring(unittest.TestCase):
+    def test_multiple_choice_letter_extraction(self):
+        ex = {"task_type": "multiple_choice", "answer": "B", "answer_index": 1}
+        for resp in ("Answer: B", "B", "(B)", "The answer is B.", r"\boxed{B}", "Option B is correct"):
+            score, detail = rb.score_example(ex, resp)
+            self.assertEqual(score, 1, (resp, detail))
+        score, detail = rb.score_example(ex, "Answer: C")
+        self.assertEqual(score, 0)
+        self.assertEqual(detail["predicted"], "C")
+        # answer_index only
+        ex2 = {"task_type": "multiple_choice", "answer": None, "answer_index": 0}
+        self.assertEqual(rb.score_example(ex2, "A")[0], 1)
+        self.assertIsNone(rb.score_example({"task_type": "multiple_choice", "answer": None}, "A")[0])
+
+    def test_math_normalization_and_boxed(self):
+        self.assertTrue(rb.math_equal(r"\boxed{\frac{1}{2}}", r"\frac{1}{2}"))
+        self.assertTrue(rb.math_equal("0.5", r"\dfrac{1}{2}"))
+        self.assertTrue(rb.math_equal("  x + 1 ", "x+1"))
+        self.assertTrue(rb.math_equal("3", "3"))
+        self.assertFalse(rb.math_equal("4", "3"))
+        ex = {"task_type": "math", "answer": r"\frac{1}{2}"}
+        score, detail = rb.score_example(ex, "Step 1...\nFinal answer: 0.5")
+        self.assertEqual(score, 1)
+        score, _ = rb.score_example(ex, r"So the answer is \boxed{\dfrac{1}{2}}")
+        self.assertEqual(score, 1)
+        score, _ = rb.score_example(ex, "2")
+        self.assertEqual(score, 0)
+
+    def test_short_answer(self):
+        ex = {"task_type": "short_answer", "answer": "Paris"}
+        self.assertEqual(rb.score_example(ex, "Paris.")[0], 1)
+        self.assertEqual(rb.score_example(ex, "The capital is Paris")[0], 1)
+        self.assertEqual(rb.score_example(ex, "London")[0], 0)
+        self.assertIsNone(rb.score_example({"task_type": "short_answer", "answer": None}, "x")[0])
+
+    def test_unscored_task_types(self):
+        for tt in ("long_context", "instruction_following", "code", "rubric"):
+            score, _ = rb.score_example({"task_type": tt, "answer": "x"}, "x")
+            self.assertIsNone(score, tt)
+
+
+class EvalAPI(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = HTTPServer(("127.0.0.1", 0), _FakeHandler)
+        cls.port = cls.server.server_address[1]
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def setUp(self):
+        _FakeHandler.requests = []
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.dataset = self.dir / "mixed.jsonl"
+        records = [
+            {"id": "mc:1", "benchmark": "mmlu_pro", "source": "kaggle",
+             "task_type": "multiple_choice", "prompt": "Which is a fruit?", "choices": ["A. rock", "B. apple"],
+             "answer": "B", "answer_index": 1},
+            {"id": "math:1", "benchmark": "math500", "source": "artificial_analysis",
+             "task_type": "math", "prompt": "What is 1/2?", "answer": r"\frac{1}{2}"},
+            {"id": "sa:1", "benchmark": "aa_omniscience", "source": "artificial_analysis",
+             "task_type": "short_answer", "prompt": "Capital of France?", "answer": "Paris"},
+            {"id": "err:1", "benchmark": "err", "source": "kaggle",
+             "task_type": "short_answer", "prompt": "TRIGGER_ERROR please", "answer": "x"},
+            {"id": "lc:1", "benchmark": "aa_lcr", "source": "artificial_analysis",
+             "task_type": "long_context", "prompt": "Long text", "answer": None},
+        ]
+        with open(self.dataset, "w", encoding="utf-8") as fh:
+            for rec in records:
+                fh.write(json.dumps(rec) + "\n")
+        self.out = self.dir / "out" / "eval.json"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_eval_end_to_end_and_error_handling(self):
+        args = SimpleNamespace(
+            base_url=f"http://127.0.0.1:{self.port}/v1", model="test-model", api_key="secret",
+            datasets=str(self.dataset), dataset_dir=str(self.dir), limit=0,
+            max_tokens=64, temperature=0.0, timeout=10, out=str(self.out), dry_run=False,
+        )
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = rb.main([
+                "--base-url", args.base_url, "--model", args.model, "--api-key", args.api_key,
+                "--datasets", args.datasets, "--dataset-dir", args.dataset_dir,
+                "--max-tokens", "64", "--timeout", "10", "--out", str(self.out),
+            ])
+        self.assertEqual(rc, 0)
+        self.assertTrue(self.out.is_file())
+        report = json.loads(self.out.read_text(encoding="utf-8"))
+        summary = report["summary"]
+        self.assertEqual(summary["total"], 5)
+        self.assertEqual(summary["correct"], 3)
+        self.assertEqual(summary["scored"], 3)
+        self.assertEqual(summary["unscored"], 2)
+        self.assertEqual(summary["errors"], 1)
+        self.assertAlmostEqual(summary["accuracy"], 1.0)
+        self.assertIn("EVAL_DONE ", buf.getvalue())
+
+        by_id = {r["id"]: r for r in report["results"]}
+        self.assertEqual(by_id["mc:1"]["score"], 1)
+        self.assertEqual(by_id["mc:1"]["reasoning_content"], "B is right")
+        self.assertEqual(by_id["math:1"]["score"], 1)
+        self.assertEqual(by_id["sa:1"]["score"], 1)
+        self.assertIsNone(by_id["err:1"]["score"])
+        self.assertIn("HTTP 500", by_id["err:1"]["error"])
+        self.assertIsNone(by_id["lc:1"]["score"])
+
+        # request shape and auth
+        self.assertEqual(len(_FakeHandler.requests), 5)
+        first = _FakeHandler.requests[0]
+        self.assertEqual(first["path"], "/v1/chat/completions")
+        self.assertEqual(first["authorization"], "Bearer secret")
+        self.assertEqual(first["body"]["model"], "test-model")
+        self.assertEqual(first["body"]["stream"], False)
+        self.assertEqual(first["body"]["max_tokens"], 64)
+        self.assertEqual(first["body"]["temperature"], 0.0)
+        self.assertEqual(first["body"]["messages"], [{"role": "user", "content": "Which is a fruit?"}])
+
+    def test_limit_and_dry_run(self):
+        args = SimpleNamespace(
+            base_url=f"http://127.0.0.1:{self.port}/v1", model="m", api_key=None,
+            datasets=str(self.dataset), dataset_dir=str(self.dir), limit=2,
+            max_tokens=16, temperature=0.0, timeout=10, out=str(self.out), dry_run=False,
+        )
+        report = rb.run_eval(args)
+        self.assertEqual(report["summary"]["total"], 2)
+        self.assertEqual(len(_FakeHandler.requests), 2)
+        self.assertIsNone(_FakeHandler.requests[0]["authorization"])
+
+        _FakeHandler.requests = []
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = rb.main([
+                "--base-url", args.base_url, "--model", "m", "--datasets", str(self.dataset),
+                "--limit", "2", "--dry-run",
+            ])
+        self.assertEqual(rc, 0)
+        self.assertEqual(_FakeHandler.requests, [])
+        output = buf.getvalue()
+        self.assertIn("DRY_RUN ", output)
+        self.assertIn('"requests": 2', output)
+        self.assertIn("Which is a fruit?", output)
+        self.assertFalse(self.out.exists())
+
+
+class FinetuneData(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.in_dir = Path(self.tmp.name) / "datasets"
+        self.out_dir = Path(self.tmp.name) / "finetune"
+        self.in_dir.mkdir()
+        mc_records = [
+            {"id": "mmlu_pro:1", "benchmark": "mmlu_pro", "source": "kaggle",
+             "task_type": "multiple_choice", "prompt": "Q1 A. x B. y",
+             "choices": ["x", "y"], "answer": "B", "answer_index": 1, "solution": "Because y."},
+            {"id": "mmlu_pro:2", "benchmark": "mmlu_pro", "source": "kaggle",
+             "task_type": "multiple_choice", "prompt": "Q2 A. x B. y",
+             "choices": ["x", "y"], "answer": "A", "answer_index": 0, "solution": ""},
+            {"id": "mmlu_pro:dup", "benchmark": "mmlu_pro", "source": "kaggle",
+             "task_type": "multiple_choice", "prompt": "Q2 A. x B. y",
+             "choices": ["x", "y"], "answer": "A", "answer_index": 0, "solution": ""},
+            {"id": "mmlu_pro:3", "benchmark": "mmlu_pro", "source": "kaggle",
+             "task_type": "multiple_choice", "prompt": "Q3 A. x B. y",
+             "choices": ["x", "y"], "answer": "B", "answer_index": 1, "solution": ""},
+        ]
+        math_records = [
+            {"id": "math500:1", "benchmark": "math500", "source": "artificial_analysis",
+             "task_type": "math", "prompt": "1+1", "answer": "2", "solution": "Add."},
+            {"id": "math500:2", "benchmark": "math500", "source": "artificial_analysis",
+             "task_type": "math", "prompt": "2+2", "answer": "4", "solution": ""},
+        ]
+        other_records = [
+            {"id": "aa:1", "benchmark": "aa_omniscience", "source": "artificial_analysis",
+             "task_type": "short_answer", "prompt": "Capital?", "answer": "Paris", "solution": ""},
+            {"id": "if:1", "benchmark": "ifbench", "source": "kaggle",
+             "task_type": "instruction_following", "prompt": "Do X", "answer": None, "solution": ""},
+            {"id": "lc:1", "benchmark": "aa_lcr", "source": "artificial_analysis",
+             "task_type": "long_context", "prompt": "Long", "answer": "something", "solution": ""},
+            {"id": "miss:1", "benchmark": "aa_omniscience", "source": "artificial_analysis",
+             "task_type": "short_answer", "prompt": "No answer", "answer": None, "solution": ""},
+        ]
+        for name, recs in (("mmlu_pro", mc_records), ("math500", math_records), ("misc", other_records)):
+            with open(self.in_dir / f"{name}.jsonl", "w", encoding="utf-8") as fh:
+                for rec in recs:
+                    fh.write(json.dumps(rec) + "\n")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_text_generation_formats(self):
+        mc = {"task_type": "multiple_choice", "prompt": "Q A. x B. y", "answer": "B",
+              "solution": "Because y."}
+        self.assertEqual(
+            mfd.render_text(mc, "plain"),
+            "Q A. x B. y\n\nReasoning:\nBecause y.\n\nAnswer: B",
+        )
+        mc_nosol = {"task_type": "multiple_choice", "prompt": "Q A. x B. y", "answer": "A", "solution": ""}
+        self.assertEqual(mfd.render_text(mc_nosol, "plain"), "Q A. x B. y\n\nAnswer: A")
+        math = {"task_type": "math", "prompt": "1+1", "answer": "2", "solution": "Add."}
+        self.assertEqual(
+            mfd.render_text(math, "plain"),
+            "Problem: 1+1\n\nSolution:\nAdd.\n\nFinal answer: 2",
+        )
+        sa = {"task_type": "short_answer", "prompt": "Capital?", "answer": "Paris", "solution": ""}
+        self.assertEqual(mfd.render_text(sa, "plain"), "Question: Capital?\nAnswer: Paris")
+        code = {"task_type": "code", "prompt": "Write f", "answer": None, "solution": "def f(): pass"}
+        self.assertEqual(mfd.render_text(code, "plain"), "Write f\n\nSolution:\ndef f(): pass")
+        chat = mfd.render_text(mc_nosol, "chatml")
+        self.assertEqual(
+            chat,
+            "<|im_start|>user\nQ A. x B. y<|im_end|>\n<|im_start|>assistant\nAnswer: A<|im_end|>",
+        )
+
+    def test_build_dataset_skips_eval_only_and_dedupes(self):
+        paths = mfd.discover_inputs(str(self.in_dir))
+        records = mfd.load_records(paths)
+        deduped, skipped = mfd.build_dataset(records, include_eval_only=False)
+        texts = [t for _r, t in deduped]
+        self.assertEqual(len(texts), len(set(texts)))
+        # 4 mc - 1 duplicate = 3, 2 math, 1 short_answer; ifbench/lc/missing skipped
+        self.assertEqual(len(deduped), 6)
+        self.assertEqual(skipped["duplicate"], 1)
+        self.assertEqual(skipped["eval_only_task_type"], 2)
+        self.assertEqual(skipped["missing_answer"], 1)
+        self.assertFalse(any("Do X" in t or "Long" in t or "No answer" in t for t in texts))
+
+        included, _ = mfd.build_dataset(records, include_eval_only=True)
+        self.assertEqual(len(included), 9)
+
+        capped, cap_skipped = mfd.build_dataset(records, include_eval_only=False, max_per_benchmark=1)
+        self.assertEqual(len(capped), 3)
+        self.assertEqual(cap_skipped["max_per_benchmark"], 4)
+
+    def test_split_and_cli_outputs(self):
+        paths = mfd.discover_inputs(str(self.in_dir), "mmlu_pro,math500")
+        records = mfd.load_records(paths)
+        deduped, _ = mfd.build_dataset(records)
+        train, val = mfd.split_dataset(deduped, val_frac=0.5, seed=7)
+        self.assertEqual(len(train) + len(val), len(deduped))
+        self.assertGreater(len(val), 0)
+        self.assertGreater(len(train), 0)
+        train2, val2 = mfd.split_dataset(deduped, val_frac=0.5, seed=7)
+        self.assertEqual([t for _, t in train], [t for _, t in train2])
+        self.assertEqual([t for _, t in val], [t for _, t in val2])
+        no_val_train, no_val = mfd.split_dataset(deduped, val_frac=0.0)
+        self.assertEqual(no_val, [])
+        self.assertEqual(len(no_val_train), len(deduped))
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = mfd.main([
+                "--in-dir", str(self.in_dir), "--out-dir", str(self.out_dir),
+                "--benchmarks", "mmlu_pro,math500", "--val-frac", "0.25", "--seed", "0",
+            ])
+        self.assertEqual(rc, 0)
+        output = buf.getvalue()
+        self.assertIn("FINETUNE_DATA_DONE ", output)
+        train_lines = [json.loads(l) for l in (self.out_dir / "train.jsonl").read_text(encoding="utf-8").splitlines() if l]
+        val_lines = [json.loads(l) for l in (self.out_dir / "val.jsonl").read_text(encoding="utf-8").splitlines() if l]
+        self.assertTrue(all(set(row.keys()) == {"text"} for row in train_lines + val_lines))
+        self.assertEqual(len(train_lines) + len(val_lines), 5)
+        self.assertGreater(len(val_lines), 0)
+        self.assertEqual(len(train_lines), 5 - len(val_lines))
+        summary = json.loads(output.split("FINETUNE_DATA_DONE ", 1)[1].strip())
+        self.assertEqual(summary["train"], len(train_lines))
+        self.assertEqual(summary["val"], len(val_lines))
+        self.assertEqual(summary["sources"], {"math500": 2, "mmlu_pro": 3})
+
+
+if __name__ == "__main__":
+    unittest.main()

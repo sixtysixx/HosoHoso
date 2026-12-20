@@ -5,14 +5,14 @@ What the `qwen35moe` model computes in, where it rounds, and how far that is fro
 
 ## Weights
 
-| Tensors | Stored as |
-| --- | --- |
-| Routed experts (256 a layer, 8 used) | NVFP4 blobs: gate, up and down as 64 values in 36 bytes (four UE4M3 scales, 32 code bytes), then a 16-byte FP32 tail {s_gate, s_up, s_down, 0} |
-| Attention, GDN and shared-expert matrices | Q8_0 |
-| Router, shared-expert gate | BF16 |
-| Output head | F8_E4M3 rows with an FP32 scale per row |
-| Token embedding, norms | BF16, FP32 |
-| MTP layer | the base model's (drafting only: it cannot change output) |
+| Tensors                                   | Stored as                                                                                                                                      |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Routed experts (256 a layer, 8 used)      | NVFP4 blobs: gate, up and down as 64 values in 36 bytes (four UE4M3 scales, 32 code bytes), then a 16-byte FP32 tail {s_gate, s_up, s_down, 0} |
+| Attention, GDN and shared-expert matrices | Q8_0                                                                                                                                           |
+| Router, shared-expert gate                | BF16                                                                                                                                           |
+| Output head                               | F8_E4M3 rows with an FP32 scale per row                                                                                                        |
+| Token embedding, norms                    | BF16, FP32                                                                                                                                     |
+| MTP layer                                 | the base model's (drafting only: it cannot change output)                                                                                      |
 
 ## Where the experts round
 
@@ -35,10 +35,10 @@ What the `qwen35moe` model computes in, where it rounds, and how far that is fro
 Real experts from the first layer, random tokens routed as in a chunk, against a double-precision reference (dequantize the blob,
 add in double). Relative RMS of the routed output (`qwen35_moe_parity_test`):
 
-| Path | Against the double reference | Against the decode path |
-| --- | --- | --- |
-| FP16 activations, tensor cores (decode) | 0.035% | |
-| FP4, two terms (prompt chunks) | 1.5% | 1.5% |
+| Path                                    | Against the double reference | Against the decode path |
+| --------------------------------------- | ---------------------------- | ----------------------- |
+| FP16 activations, tensor cores (decode) | 0.035%                       |                         |
+| FP4, two terms (prompt chunks)          | 1.5%                         | 1.5%                    |
 
 The FP4 path is noisier per product than the decode path. The quality suite's conversations are read as prompts of 64 or more rows in a layer,
 so its scores include it.

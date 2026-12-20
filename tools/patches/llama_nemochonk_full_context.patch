@@ -1,0 +1,15 @@
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 2b9b66df7..cf5a70f35 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -463,9 +463,7 @@ llama_context::llama_context(
+         }
+     }
+ 
+-    if (model.arch == LLM_ARCH_NEMOCHONK && cparams.n_ctx_seq > hparams.indexer_top_k) {
+-        throw std::runtime_error(format("NemoChonk: sparse attention is not implemented, use -c %u or less", hparams.indexer_top_k));
+-    }
++    // patched: allow NemoChonk context above indexer_top_k (dense attention fallback for testing)
+ 
+     LLAMA_LOG_INFO("%s: n_seq_max             = %u\n",   __func__, cparams.n_seq_max);
+     LLAMA_LOG_INFO("%s: n_ctx                 = %u\n",   __func__, cparams.n_ctx);

@@ -33,17 +33,17 @@ The generator is fixed when a build folder is first configured: to change it, co
 `-DBASALT_MODELS=<ids>` is a semicolon list of architecture ids, or `all`, which builds every model, including any added later. The option is required: a configure that leaves it out stops and says so. A model left out is not compiled at
 all: its C++ and CUDA sources, its kernels and its tests are skipped, which is most of the build time for DeepSeek.
 
-| Model | Id |
-| --- | --- |
-| Qwen3.8-Flash-Next, Qwen4-35B-A3B | `qwen4exp` |
-| DeepSeek-V4.1-Flash | `deepseek41` |
-| Qwen3.8-27B | `qwen35` |
-| Qwen3.6-35B-A3B | `qwen35moe` |
-| Hy4-flash | `hy4flash` |
-| Inkling 2 Mini | `inkling2` |
-| ERNIE-5.5-Flash | `ernie55` |
-| Gemma 4 | `gemma4` |
-| GLM-5.3-Flash | `glm5next` |
+| Model                             | Id           |
+| --------------------------------- | ------------ |
+| Qwen3.8-Flash-Next, Qwen4-35B-A3B | `qwen4exp`   |
+| DeepSeek-V4.1-Flash               | `deepseek41` |
+| Qwen3.8-27B                       | `qwen35`     |
+| Qwen3.6-35B-A3B                   | `qwen35moe`  |
+| Hy4-flash                         | `hy4flash`   |
+| Inkling 2 Mini                    | `inkling2`   |
+| ERNIE-5.5-Flash                   | `ernie55`    |
+| Gemma 4                           | `gemma4`     |
+| GLM-5.3-Flash                     | `glm5next`   |
 
 ```sh
 cmake -S . -B build -DBASALT_MODELS=qwen4exp                  # Flash-Next and Qwen4-35B-A3B only

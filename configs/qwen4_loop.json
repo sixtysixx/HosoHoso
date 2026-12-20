@@ -6,23 +6,22 @@
     "request-lines": false
   },
   "engine": {
-    "max-context": 131072,
+    "max-context": 262144,
     "kv": "nvfp4",
-    "vram-reserve-mib": 1536,
-    "ram-reserve-mib": 3072,
+    "vram-reserve-mib": 2048,
+    "ram-reserve-mib": 2048,
     "pool-workers": 12,
     "resident-budget-gib": 6
   },
   "models": [
     {
-      "alias": "Qwen4-35B-A3B-Looped",
-      "model": "../models/Qwen4-35B-A3B-NVFP4.basalt",
+      "alias": "Qwen4-35B-A3B",
+      "model": "../models/Qwen4-35B-A3B-abliterated-NVFP4.basalt",
       "loop": "models/loop-adapter/mlx",
       "max-running": 1,
       "max-queued": 3,
       "gpu": "0",
       "reasoning-effort": "medium",
-      "reasoning-budget-tokens": 2048,
       "temperature": 0.8,
       "top-p": 0.95,
       "top-k": 20,

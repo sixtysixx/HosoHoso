@@ -6,11 +6,30 @@ and starts the next, or [parks](#parking-models-in-ram) it.
 ```json
 {
   "version": 2,
-  "engine": { "conversation-cache-disk-mib": 32768, "idle-sleep": 300, "vram-reserve-mib": 500 },
+  "engine": {
+    "conversation-cache-disk-mib": 32768,
+    "idle-sleep": 300,
+    "vram-reserve-mib": 500
+  },
   "models": [
-    { "alias": "Flash-Next", "model": "flash-next.basalt", "gpu": "all", "gpu-mode": "peer", "kv": "int8", "max-context": 262144, "max-running": 4,
-      "vision": "dynamic" },
-    { "alias": "DeepSeek", "model": "deepseek.basalt", "gpu": "all", "gpu-mode": "peer", "max-context": 1048576, "vision": "dynamic" }
+    {
+      "alias": "Flash-Next",
+      "model": "flash-next.basalt",
+      "gpu": "all",
+      "gpu-mode": "peer",
+      "kv": "int8",
+      "max-context": 262144,
+      "max-running": 4,
+      "vision": "dynamic"
+    },
+    {
+      "alias": "DeepSeek",
+      "model": "deepseek.basalt",
+      "gpu": "all",
+      "gpu-mode": "peer",
+      "max-context": 1048576,
+      "vision": "dynamic"
+    }
   ],
   "server": { "host": "127.0.0.1", "port": 8080 }
 }
@@ -30,11 +49,11 @@ and starts the next, or [parks](#parking-models-in-ram) it.
 
 Each entry is checked before anything loads, by the engine's own rules:
 
-| | Model entry or command line | Top-level `engine` |
-|---|---|---|
-| Flag the model does not have | stops the start | left out for that model; a start line says so |
-| Value the model refuses (`max-context` past its maximum) | stops the start | stops the start |
-| Unknown name | stops the start | stops the start |
+|                                                          | Model entry or command line | Top-level `engine`                            |
+| -------------------------------------------------------- | --------------------------- | --------------------------------------------- |
+| Flag the model does not have                             | stops the start             | left out for that model; a start line says so |
+| Value the model refuses (`max-context` past its maximum) | stops the start             | stops the start                               |
+| Unknown name                                             | stops the start             | stops the start                               |
 
 `kv` takes each model's own values (`fp8` or `fp16` for DeepSeek); another value stops the start. Two aliases that are the same, or two entries sharing a cache
 directory, stop the start too.
@@ -65,13 +84,13 @@ Clients wait through a swap; they do not get a 503 for it. A streamed response s
 
 ## What a swap keeps
 
-| | Across a swap |
-|---|---|
-| Conversations on disk | kept in each model's folder |
+|                                | Across a swap                                                                    |
+| ------------------------------ | -------------------------------------------------------------------------------- |
+| Conversations on disk          | kept in each model's folder                                                      |
 | Conversations in RAM and slots | written to disk at exit when `conversation-cache-disk-mib` is on; otherwise lost |
-| Sleeping engine | wakes on the next request for it |
-| `POST /v1/vram` | the machine's; applies to each model that can resize its tier |
-| Metrics | per model (`GET /metrics?model=NAME`) |
+| Sleeping engine                | wakes on the next request for it                                                 |
+| `POST /v1/vram`                | the machine's; applies to each model that can resize its tier                    |
+| Metrics                        | per model (`GET /metrics?model=NAME`)                                            |
 
 `POST /v1/load` with `{"model": NAME}` swaps ahead of a request. `/health` and `/metrics` show the swap's progress. The console prints
 `[server] swap: Flash-Next -> DeepSeek, 2 waiting`.

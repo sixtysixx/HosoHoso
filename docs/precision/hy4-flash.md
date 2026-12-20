@@ -17,31 +17,31 @@ Method: the [quality suite](quality-suite.md) (preferred). The KLD, PPL and top-
 The published pack, from Tencent's BF16 checkpoint ([model file](../model-file/hy4-flash.md#hy4-flash-nvfp4-pack)). Every rounding is
 deterministic and runs once in the converter; `convert.py --verify` repeats it and compares the bytes.
 
-| Tensors | Stored as | From the BF16 checkpoint |
-| --- | --- | --- |
-| Routed experts (layers 1 to 41) | NVFP4 (E2M1, a UE4M3 scale per 16 values, an FP32 scale per matrix) | tensor scale amax / (6 x 448); per 16 values the UE4M3 scale with the least squared error among half to four times amax / 6 (the 27B pack's rounding) |
-| Attention, latent, shared-expert, dense-FFN, Engram and indexer projections; token embedding | Q8_0 | ggml's reference rounding, byte for byte AngelSlim's Q8_0 tensors |
-| Output head | BF16 | as stored; the engine rounds it to Q8_0 as it loads (ggml's reference rounding) |
-| Norms, hyper-connections, router, biases | F32 | as stored |
-| Engram table | E4M3 codes, no scale | each BF16 value to the nearest code, ties to even; few of the values are E4M3 already (9% exact, 2.7% RMS error) |
-| Vision encoder and projector | BF16 (convolutions and position table F32) | as stored |
-| DFly2 drafter | BF16 in the file; projections rounded as they load, the attention's gate and output and the MLP to Q4_0 and the rest to Q8_0 (ggml's reference roundings; `kv_b` stays BF16), vectors widened to FP32; the drafts pick from the target's Q8_0 head through a 2-bit copy of its rows, the rows near the copy's best scored exactly | drafting only: cannot change output |
+| Tensors                                                                                      | Stored as                                                                                                                                                                                                                                                                                                                         | From the BF16 checkpoint                                                                                                                              |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Routed experts (layers 1 to 41)                                                              | NVFP4 (E2M1, a UE4M3 scale per 16 values, an FP32 scale per matrix)                                                                                                                                                                                                                                                               | tensor scale amax / (6 x 448); per 16 values the UE4M3 scale with the least squared error among half to four times amax / 6 (the 27B pack's rounding) |
+| Attention, latent, shared-expert, dense-FFN, Engram and indexer projections; token embedding | Q8_0                                                                                                                                                                                                                                                                                                                              | ggml's reference rounding, byte for byte AngelSlim's Q8_0 tensors                                                                                     |
+| Output head                                                                                  | BF16                                                                                                                                                                                                                                                                                                                              | as stored; the engine rounds it to Q8_0 as it loads (ggml's reference rounding)                                                                       |
+| Norms, hyper-connections, router, biases                                                     | F32                                                                                                                                                                                                                                                                                                                               | as stored                                                                                                                                             |
+| Engram table                                                                                 | E4M3 codes, no scale                                                                                                                                                                                                                                                                                                              | each BF16 value to the nearest code, ties to even; few of the values are E4M3 already (9% exact, 2.7% RMS error)                                      |
+| Vision encoder and projector                                                                 | BF16 (convolutions and position table F32)                                                                                                                                                                                                                                                                                        | as stored                                                                                                                                             |
+| DFly2 drafter                                                                                | BF16 in the file; projections rounded as they load, the attention's gate and output and the MLP to Q4_0 and the rest to Q8_0 (ggml's reference roundings; `kv_b` stays BF16), vectors widened to FP32; the drafts pick from the target's Q8_0 head through a 2-bit copy of its rows, the rows near the copy's best scored exactly | drafting only: cannot change output                                                                                                                   |
 
 The routed experts' weight RMS error is 0.081 in NVFP4 (the Q4_K_M test pack: 0.071 gate and up, 0.077 Q4_K down, 0.018 Q6_K
 down on 19 layers).
 
 ## Where each stage rounds
 
-| Stage | Format | Arithmetic |
-| --- | --- | --- |
-| Routed experts | NVFP4 | q8_1 activations on the GPU, Q8_0 on the CPU; prompt chunks of 256+ rows with all layer experts on the GPU run two-term FP4 activations on FP4 block-scaled tensor cores (fp16 SwiGLU and down intermediates, clamped SwiGLU limit 10, fp32 accumulation); shorter chunks and partial-GPU layers fall back to MMQ (int8 mma) |
-| Q8_0 projections | Q8_0 | q8_1 activations (decode); MMQ (prompt) |
-| Output head | Q8_0 | q8_1 activations, fp32 logits |
-| Engram rows | E4M3 | decoded to fp32; the per-head norms and everything after in fp32, every norm with FP32's machine epsilon ([below](#the-engram-gates-epsilon)) |
-| Norms, router, hyper-connections | F32 | fp32 |
-| Sparse layers' rows | fp16 (`--kv fp8`: FP8 row, [below](#attention-caches)) | decode: fp32 scores, softmax and accumulation; prompt: fp16 tensor cores, fp32 accumulation |
-| Window layers' rings | fp16 | as the sparse layers' rows |
-| Indexer pooled keys | fp16 | a prompt scores them on tensor cores with the query in two fp16 halves |
+| Stage                            | Format                                                 | Arithmetic                                                                                                                                                                                                                                                                                                                   |
+| -------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Routed experts                   | NVFP4                                                  | q8_1 activations on the GPU, Q8_0 on the CPU; prompt chunks of 256+ rows with all layer experts on the GPU run two-term FP4 activations on FP4 block-scaled tensor cores (fp16 SwiGLU and down intermediates, clamped SwiGLU limit 10, fp32 accumulation); shorter chunks and partial-GPU layers fall back to MMQ (int8 mma) |
+| Q8_0 projections                 | Q8_0                                                   | q8_1 activations (decode); MMQ (prompt)                                                                                                                                                                                                                                                                                      |
+| Output head                      | Q8_0                                                   | q8_1 activations, fp32 logits                                                                                                                                                                                                                                                                                                |
+| Engram rows                      | E4M3                                                   | decoded to fp32; the per-head norms and everything after in fp32, every norm with FP32's machine epsilon ([below](#the-engram-gates-epsilon))                                                                                                                                                                                |
+| Norms, router, hyper-connections | F32                                                    | fp32                                                                                                                                                                                                                                                                                                                         |
+| Sparse layers' rows              | fp16 (`--kv fp8`: FP8 row, [below](#attention-caches)) | decode: fp32 scores, softmax and accumulation; prompt: fp16 tensor cores, fp32 accumulation                                                                                                                                                                                                                                  |
+| Window layers' rings             | fp16                                                   | as the sparse layers' rows                                                                                                                                                                                                                                                                                                   |
+| Indexer pooled keys              | fp16                                                   | a prompt scores them on tensor cores with the query in two fp16 halves                                                                                                                                                                                                                                                       |
 
 A decode row's arithmetic does not depend on how many rows share its window.
 
@@ -101,10 +101,10 @@ rows with `--kv fp8`) changes only which drafts are accepted.
 Reference: [quality](quality.md#the-bf16-reference), `hy4flash-bf16-base.kld` (base PPL 18.416, FP32 epsilon). 100 chunks, 25,500 rows, RTX 5090,
 `--expert-cache 4800`, T 1:
 
-| Engram gate epsilon | PPL | KLD mean | Top-1 |
-|---|---:|---:|---:|
-| FP32 (the engine's) | 17.484 | 0.209 | 86.14% |
-| bf16 | 17.565 | 0.782 | 76.77% |
+| Engram gate epsilon |    PPL | KLD mean |  Top-1 |
+| ------------------- | -----: | -------: | -----: |
+| FP32 (the engine's) | 17.484 |    0.209 | 86.14% |
+| bf16                | 17.565 |    0.782 | 76.77% |
 
 The base was built with FP32's epsilon in the llama.cpp port's Engram gate ([below](#the-engram-gates-epsilon)). An earlier
 base (sha abab2c9f…, base PPL 18.572) kept bf16's. The tables below that were measured against it (`--kv fp8`, the output
@@ -115,12 +115,12 @@ head, the lossy routing flags) compare their rows with each other, not with the 
 Measured against the FP32-epsilon base (`hy4flash-bf16-base.kld`, base PPL 18.4162, 100 chunks, 25,500 rows, T 1, `--kv fp8`,
 dual 16 GB Blackwell split):
 
-| Pack | Disk | RAM loaded (tot.) | Mean KLD | Median KLD | p99 KLD | Top-1 | Mean `\|dlogp\|` |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 25L-Q6_K / 16L-NVFP4 | 169.6 GiB | 100.0 GiB (107.2) | 0.13973 | 0.01590 | 2.4752 | 89.29% | 0.21104 |
-| 25L-Q5_K / 16L-Q4_K-Q5_K | 159.7 GiB | 91.0 GiB (98.2) | 0.14435 | 0.01673 | 2.4083 | 88.86% | 0.21779 |
-| Official NVFP4 (above) | 147.8 GiB | 77.8 GiB (85.4) | 0.209 | - | ~3.21 | 86.14% | - |
-| 25L-Q4_K / 16L-Q3_K | 139.7 GiB | 71.0 GiB (78.2) | 0.23735 | 0.03671 | 3.7949 | 85.08% | 0.32346 |
+| Pack                     |      Disk | RAM loaded (tot.) | Mean KLD | Median KLD | p99 KLD |  Top-1 | Mean `\|dlogp\|` |
+| ------------------------ | --------: | ----------------: | -------: | ---------: | ------: | -----: | ---------------: |
+| 25L-Q6_K / 16L-NVFP4     | 169.6 GiB | 100.0 GiB (107.2) |  0.13973 |    0.01590 |  2.4752 | 89.29% |          0.21104 |
+| 25L-Q5_K / 16L-Q4_K-Q5_K | 159.7 GiB |   91.0 GiB (98.2) |  0.14435 |    0.01673 |  2.4083 | 88.86% |          0.21779 |
+| Official NVFP4 (above)   | 147.8 GiB |   77.8 GiB (85.4) |    0.209 |          - |   ~3.21 | 86.14% |                - |
+| 25L-Q4_K / 16L-Q3_K      | 139.7 GiB |   71.0 GiB (78.2) |  0.23735 |    0.03671 |  3.7949 | 85.08% |          0.32346 |
 
 ### The Engram gate's epsilon
 
@@ -141,12 +141,12 @@ epsilon and 0 in 48 with FP32's.
 The head reads 742 MB as BF16 and 394 MB as Q8_0; the room goes to the expert tier (on an RTX 5090, 137 instead of 133 copies
 a layer). Measured through the gate above (T 1, tiers frozen), against the same build with the BF16 head:
 
-| Head | Placement | Chunks | PPL | KLD mean | Top-1 |
-|---|---|---:|---:|---:|---:|
-| BF16 | pinned, 130 copies a layer | 50 | 14.5744 | 0.21232 | 85.99% |
-| Q8_0 | pinned, 130 copies a layer | 50 | 14.5743 | 0.21233 | 85.96% |
-| BF16 | auto (133) | 100 | 17.5916 | 0.20600 | 86.03% |
-| Q8_0 | auto (137) | 100 | 17.4626 | 0.20485 | 86.14% |
+| Head | Placement                  | Chunks |     PPL | KLD mean |  Top-1 |
+| ---- | -------------------------- | -----: | ------: | -------: | -----: |
+| BF16 | pinned, 130 copies a layer |     50 | 14.5744 |  0.21232 | 85.99% |
+| Q8_0 | pinned, 130 copies a layer |     50 | 14.5743 |  0.21233 | 85.96% |
+| BF16 | auto (133)                 |    100 | 17.5916 |  0.20600 | 86.03% |
+| Q8_0 | auto (137)                 |    100 | 17.4626 |  0.20485 | 86.14% |
 
 At one placement the head moves mean KLD by +0.00001 and top-1 by 0.03 points (the largest change of one row's NLL 0.077). Placement
 alone moves more: the same 50 chunks with the BF16 head score 0.21549 at 133 copies against 0.21232 at 130.
@@ -160,16 +160,16 @@ Two cards (400 W + 180 W), the default placement, the BF16 head. Speed: `basalt-
 --seed 1`, one cold run each (off twice, before and after the rest); ms a window is the step time. CPU and bus picks: the run's `TIER final` line. Quality: the gate at 50
 chunks against the bf16-epsilon BF16 base (12,750 rows).
 
-| Flags | CPU / bus picks | conv tok/s, ms/w | struct tok/s, ms/w | prose tok/s, ms/w | KLD | Same top-1 |
-|---|---:|---:|---:|---:|---:|---:|
-| off | 6.9% / 2.7% | 86.2, 24.79 | 173.8, 33.48 | 85.4, 20.22 | 0.2069 | 86.10% |
-| `--route-tail-skip 15` | 6.0% / 2.2% | 97.8, 23.77 | 180.7, 32.04 | 86.9, 19.36 | 0.2056 | 86.07% |
-| `--route-tail-skip 12` | 4.2% / 1.2% | 110.8, 20.50 | 208.4, 28.37 | 102.8, 17.40 | 0.2373 | 85.57% |
-| `--route-tail-skip 8` | 2.2% / 0.4% | 126.1, 17.64 | 228.6, 25.86 | 111.2, 15.93 | 0.2826 | 83.94% |
-| `--route-prior 0.01` | 4.4% / 1.4% | 108.1, 21.84 | 200.5, 29.27 | 98.9, 18.33 | 0.2212 | 85.70% |
-| `--route-prior 0.03` | 2.6% / 0.7% | 116.5, 19.43 | 219.1, 26.76 | 108.4, 16.60 | 0.2465 | 85.33% |
-| `--route-prior 0.1` | 1.0% / 0.2% | 129.9, 18.65 | 224.2, 26.42 | 115.6, 15.85 | 0.2941 | 83.82% |
-| both (0.1, 12) | 1.0% / 0.2% | 130.6, 18.50 | 224.6, 26.37 | 110.0, 16.08 | 0.2965 | 83.83% |
+| Flags                  | CPU / bus picks | conv tok/s, ms/w | struct tok/s, ms/w | prose tok/s, ms/w |    KLD | Same top-1 |
+| ---------------------- | --------------: | ---------------: | -----------------: | ----------------: | -----: | ---------: |
+| off                    |     6.9% / 2.7% |      86.2, 24.79 |       173.8, 33.48 |       85.4, 20.22 | 0.2069 |     86.10% |
+| `--route-tail-skip 15` |     6.0% / 2.2% |      97.8, 23.77 |       180.7, 32.04 |       86.9, 19.36 | 0.2056 |     86.07% |
+| `--route-tail-skip 12` |     4.2% / 1.2% |     110.8, 20.50 |       208.4, 28.37 |      102.8, 17.40 | 0.2373 |     85.57% |
+| `--route-tail-skip 8`  |     2.2% / 0.4% |     126.1, 17.64 |       228.6, 25.86 |      111.2, 15.93 | 0.2826 |     83.94% |
+| `--route-prior 0.01`   |     4.4% / 1.4% |     108.1, 21.84 |       200.5, 29.27 |       98.9, 18.33 | 0.2212 |     85.70% |
+| `--route-prior 0.03`   |     2.6% / 0.7% |     116.5, 19.43 |       219.1, 26.76 |      108.4, 16.60 | 0.2465 |     85.33% |
+| `--route-prior 0.1`    |     1.0% / 0.2% |     129.9, 18.65 |       224.2, 26.42 |      115.6, 15.85 | 0.2941 |     83.82% |
+| both (0.1, 12)         |     1.0% / 0.2% |     130.6, 18.50 |       224.6, 26.37 |      110.0, 16.08 | 0.2965 |     83.83% |
 
 Decode here waits on the CPU's experts and the bus copies, so dropping them pays directly: `--route-tail-skip 15` (12% of the misses
 dropped) costs nothing the gate sees for 4% of conv's window, 12 (44% dropped) cuts it by 17% for +0.030 KLD, 8 (76%) by 29% for

@@ -7,14 +7,14 @@ Method: the [quality suite](quality-suite.md) (preferred). The KLD, PPL and top-
 
 The published pack, from QUASAR's quantization-aware checkpoint ([model file](../model-file/qwen38-27b.md)):
 
-| Tensors | Stored as | From QUASAR's checkpoint |
-| --- | --- | --- |
-| MLP gate, up, down; GDN qkv, z, out; attention q, k, v, o | NVFP4_PLANES (E2M1, UE4M3 per 16, FP32 per matrix) | bit for bit (the FP32 scale is 1 / weight_global_scale, rounded once) |
-| Output head | F8_E4M3 rows (E4M3 codes, FP32 per row: amax / 448) | its BF16 values rounded once to nearest |
-| GDN a, b | BF16 | its NVFP4 values rounded once to nearest (within 2^-9 relative) |
-| GDN conv; norms | BF16, F32 | as stored (norms with the offset folded in, exact) |
-| Token embedding | BF16, in page-locked RAM | as stored |
-| MTP layer, block drafter | Q8_0 from BF16; the block drafter's projections rounded to NVFP4 at load (its conv stays Q8_0) | drafting only: cannot change output |
+| Tensors                                                   | Stored as                                                                                      | From QUASAR's checkpoint                                              |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| MLP gate, up, down; GDN qkv, z, out; attention q, k, v, o | NVFP4_PLANES (E2M1, UE4M3 per 16, FP32 per matrix)                                             | bit for bit (the FP32 scale is 1 / weight_global_scale, rounded once) |
+| Output head                                               | F8_E4M3 rows (E4M3 codes, FP32 per row: amax / 448)                                            | its BF16 values rounded once to nearest                               |
+| GDN a, b                                                  | BF16                                                                                           | its NVFP4 values rounded once to nearest (within 2^-9 relative)       |
+| GDN conv; norms                                           | BF16, F32                                                                                      | as stored (norms with the offset folded in, exact)                    |
+| Token embedding                                           | BF16, in page-locked RAM                                                                       | as stored                                                             |
+| MTP layer, block drafter                                  | Q8_0 from BF16; the block drafter's projections rounded to NVFP4 at load (its conv stays Q8_0) | drafting only: cannot change output                                   |
 
 A pack converted from NVIDIA's checkpoint holds its MLP and output head as NVFP4_PLANES and its GDN and attention projections
 as F8_E4M3 (E4M3 codes, FP32 per matrix), both bit for bit; the rest as above.
@@ -72,17 +72,17 @@ as F8_E4M3 (E4M3 codes, FP32 per matrix), both bit for bit; the rest as above.
 
 Reference: [quality](quality.md#the-bf16-reference). 100 chunks, 25,500 rows, one RTX 5090 at 400 W.
 
-| Pack | PPL | KLD mean | KLD median | KLD p99 | Top-1 |
-|---|---:|---:|---:|---:|---:|
-| QUASAR, every projection NVFP4, the head FP8 rows (the published pack), `--kv fp16` | 6.8388 | 0.0262 | 0.0119 | 0.252 | 92.82% |
-| The same, `--kv int8` | 6.8260 | 0.0259 | 0.0118 | 0.252 | 92.89% |
-| The same, `--kv nvfp4` | 6.8600 | 0.0283 | 0.0134 | 0.267 | 92.69% |
-| The same, `--kv k8v5` | 6.8333 | 0.0259 | 0.0120 | 0.252 | 92.90% |
-| QUASAR with the head rounded to NVFP4 (`--head nvfp4`), `--kv fp16` | 6.8622 | 0.0312 | 0.0168 | 0.265 | 91.83% |
-| The same, `--kv int8` | 6.8498 | 0.0308 | 0.0168 | 0.267 | 91.87% |
-| NVIDIA's checkpoint: NVFP4 MLP and head, F8_E4M3 GDN and attention, `--kv fp16` | 6.7843 | 0.0239 | 0.0128 | 0.209 | 92.52% |
-| The same, `--kv int8` | 6.7814 | 0.0240 | 0.0129 | 0.203 | 92.56% |
-| Reference (a converter experiment, FP32 prompt rows): QUASAR with the head Q8_0, near its BF16 values, `--kv fp16` | 6.8335 | 0.0256 | 0.0111 | 0.257 | 93.13% |
+| Pack                                                                                                               |    PPL | KLD mean | KLD median | KLD p99 |  Top-1 |
+| ------------------------------------------------------------------------------------------------------------------ | -----: | -------: | ---------: | ------: | -----: |
+| QUASAR, every projection NVFP4, the head FP8 rows (the published pack), `--kv fp16`                                | 6.8388 |   0.0262 |     0.0119 |   0.252 | 92.82% |
+| The same, `--kv int8`                                                                                              | 6.8260 |   0.0259 |     0.0118 |   0.252 | 92.89% |
+| The same, `--kv nvfp4`                                                                                             | 6.8600 |   0.0283 |     0.0134 |   0.267 | 92.69% |
+| The same, `--kv k8v5`                                                                                              | 6.8333 |   0.0259 |     0.0120 |   0.252 | 92.90% |
+| QUASAR with the head rounded to NVFP4 (`--head nvfp4`), `--kv fp16`                                                | 6.8622 |   0.0312 |     0.0168 |   0.265 | 91.83% |
+| The same, `--kv int8`                                                                                              | 6.8498 |   0.0308 |     0.0168 |   0.267 | 91.87% |
+| NVIDIA's checkpoint: NVFP4 MLP and head, F8_E4M3 GDN and attention, `--kv fp16`                                    | 6.7843 |   0.0239 |     0.0128 |   0.209 | 92.52% |
+| The same, `--kv int8`                                                                                              | 6.7814 |   0.0240 |     0.0129 |   0.203 | 92.56% |
+| Reference (a converter experiment, FP32 prompt rows): QUASAR with the head Q8_0, near its BF16 values, `--kv fp16` | 6.8335 |   0.0256 |     0.0111 |   0.257 | 93.13% |
 
 The head carries most of QUASAR's gap: rounding its BF16 head to NVFP4 costs KLD 0.0058 over a Q8_0 head, and FP8 rows (an
 FP32 scale per row) win back most of it at 0.55 GB more on the card. Against NVIDIA's pack, QUASAR's has the higher top-1 and
@@ -113,10 +113,10 @@ defaults, beta 32 and 1 over the trained 262,144), takes 1/F of it (pairs 22 to 
 prompt chunks and decode windows rotate by the same table. Every position turns the scaled way, short ones too, which costs a
 little there (the gate on 20 chunks, `--kv int8`; llama.cpp's YaRN on unsloth's Q4_K_M, same text, for scale):
 
-| | PPL | KLD mean | Top-1 | llama.cpp PPL |
-| --- | ---: | ---: | ---: | ---: |
-| Off | 7.0321 | 0.0257 | 93.14% | 6.9154 |
-| `--rope-scaling yarn --rope-scale 2` | 7.0708 | 0.0274 | 92.73% | 6.9339 |
+|                                      |    PPL | KLD mean |  Top-1 | llama.cpp PPL |
+| ------------------------------------ | -----: | -------: | -----: | ------------: |
+| Off                                  | 7.0321 |   0.0257 | 93.14% |        6.9154 |
+| `--rope-scaling yarn --rope-scale 2` | 7.0708 |   0.0274 | 92.73% |        6.9339 |
 
 Past the trained length, a passphrase hidden at 10%, 50% and 90% of a 380,541-token prompt (synthetic filler, `--max-context
 400000 --kv int8`, YaRN x2) was found at every depth, and at 25% and 75% of 500,573 tokens (`--max-context 524288
@@ -149,10 +149,10 @@ seed use the rejection sampler described above, with 64 selector candidates.
 On 100 fixed wikitext chunks (25,500 scored rows, int8 KV), T=3 teacher-forced windows routed through the ancestry kernels
 against the same rows with linear verification:
 
-| Verifier | Mean KLD | Top-1 | PPL / BF16 PPL |
-| --- | ---: | ---: | ---: |
-| Linear | 0.025851 | 92.890% | 1.012593 |
-| Ancestry | 0.025724 | 92.863% | 1.012512 |
+| Verifier | Mean KLD |   Top-1 | PPL / BF16 PPL |
+| -------- | -------: | ------: | -------------: |
+| Linear   | 0.025851 | 92.890% |       1.012593 |
+| Ancestry | 0.025724 | 92.863% |       1.012512 |
 
 Paired differences, with 95% intervals from 10,000 whole-chunk bootstrap samples: KLD -0.000126
 [-0.000336, +0.000013], top-1 -0.027 percentage points [-0.102, +0.047], PPL ratio 0.999919
@@ -170,12 +170,12 @@ Four short prompts (5, 15, 21 and 60 tokens; the last a chat-templated question)
 path against Hugging Face transformers' own Qwen3.5 modules run in fp32 on the CPU, with NVIDIA's pack's NVFP4 and FP8 weights
 dequantized (`basalt --diag-serial-prompt --diag-logits`):
 
-| Prompt | Positions | Top-1 agreement | Mean KL | Max KL |
-| --- | --- | --- | --- | --- |
-| 0 | 5 | 5 of 5 | 0.0001 | 0.0001 |
-| 1 | 15 | 15 of 15 | < 0.0001 | 0.0001 |
-| 2 | 21 | 21 of 21 | < 0.0001 | 0.0002 |
-| 3 (chat) | 60 | 59 of 60 | 0.0010 | 0.013 |
+| Prompt   | Positions | Top-1 agreement | Mean KL  | Max KL |
+| -------- | --------- | --------------- | -------- | ------ |
+| 0        | 5         | 5 of 5          | 0.0001   | 0.0001 |
+| 1        | 15        | 15 of 15        | < 0.0001 | 0.0001 |
+| 2        | 21        | 21 of 21        | < 0.0001 | 0.0002 |
+| 3 (chat) | 60        | 59 of 60        | 0.0010   | 0.013  |
 
 The prompt path's last position has the same top-1 on all four, KL at most 0.001 on the plain text and 0.11 on the chat
 prompt, where the prompt MLP reads its rows in FP4. For scale, the same reference run on the BF16

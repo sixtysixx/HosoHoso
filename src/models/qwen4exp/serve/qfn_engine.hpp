@@ -294,6 +294,10 @@ private:
     // --expert-profile-save: what the adaptive tier learned, kept across restarts (opt-in; off: `heat` stays empty
     // and nothing below runs).  It needs the adaptive tier's counts and the residency table.
     std::vector<double> heat{};
+    // --dump-routing on the serve path: per-(layer, expert) prompt routing counts summed over requests
+    std::vector<uint64_t> routing_counts{};
+    bool warming{};   // warm_prompt_path's internal prompts are not calibration prompts
+    void dump_routing_counts();
     Clock::time_point profile_saved_at{};
     cudaStream_t adapt_stream{};
     // swaps in flight - (residency index, slot) admitted when adapt_ev has completed

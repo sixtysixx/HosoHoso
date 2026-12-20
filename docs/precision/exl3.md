@@ -23,24 +23,24 @@ the layer. [File layout](../model-file/qwen38-flash-next.md#flash-next-exl3-pack
 
 Basalt refuses EXL3 experts on Arm64 builds and with a second GPU in peer or split mode.
 
-| Path | Weights | Activations and accumulation |
-|---|---|---|
-| GPU decode | Exact fp16 codebook values | fp32 transform per expert and matrix. A power-of-two scale per 128 inputs and two fp16 values (`hi + lo`). Tensor-core MMA in fp32 with separate `hi` and `lo` sums. |
-| CPU | Codebook's affine form before rounding to fp16 | fp32 transform per expert and matrix. Int16 activations with one scale per 128 inputs. Exact int32 sums per block, combined in fp32. |
-| Prompt | `W` in the original basis, computed in fp32 and rounded once to fp16 | fp16 GEMM. |
+| Path       | Weights                                                              | Activations and accumulation                                                                                                                                         |
+| ---------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GPU decode | Exact fp16 codebook values                                           | fp32 transform per expert and matrix. A power-of-two scale per 128 inputs and two fp16 values (`hi + lo`). Tensor-core MMA in fp32 with separate `hi` and `lo` sums. |
+| CPU        | Codebook's affine form before rounding to fp16                       | fp32 transform per expert and matrix. Int16 activations with one scale per 128 inputs. Exact int32 sums per block, combined in fp32.                                 |
+| Prompt     | `W` in the original basis, computed in fp32 and rounded once to fp16 | fp16 GEMM.                                                                                                                                                           |
 
 Both decode paths treat a transformed block of 128 inputs with `amax < 2^-100` as zeros.
 
 ## Other tensors
 
-| Tensor | Pack format |
-|---|---|
-| Dense projections, shared experts | Reconstruct `W` in double. Use Q8_0 when source EXL3 K > 6. For K ≤ 6, use Q6_K on rows made of whole 256-value blocks and Q8_0 elsewhere. `--dense-q8-0` forces Q8_0 for all these projections. |
-| Output head, token embedding | Q8_0. |
-| Indexer q/k projections, router, hyper-connection matrices, GDN alpha/beta, PLE key/value projections | BF16. |
-| Norms, GDN state tensors, convolution weights | F32 or F16. |
-| N-gram table | With `ngram_embedding.safetensors` in the checkpoint: its EXL3 rows and head biases, as stored ([below](#n-gram-table)). Otherwise, or with `--ngram-from-base`, the base pack's. |
-| Tokenizer, drafter, vision | Copied from the base pack. |
+| Tensor                                                                                                | Pack format                                                                                                                                                                                      |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Dense projections, shared experts                                                                     | Reconstruct `W` in double. Use Q8_0 when source EXL3 K > 6. For K ≤ 6, use Q6_K on rows made of whole 256-value blocks and Q8_0 elsewhere. `--dense-q8-0` forces Q8_0 for all these projections. |
+| Output head, token embedding                                                                          | Q8_0.                                                                                                                                                                                            |
+| Indexer q/k projections, router, hyper-connection matrices, GDN alpha/beta, PLE key/value projections | BF16.                                                                                                                                                                                            |
+| Norms, GDN state tensors, convolution weights                                                         | F32 or F16.                                                                                                                                                                                      |
+| N-gram table                                                                                          | With `ngram_embedding.safetensors` in the checkpoint: its EXL3 rows and head biases, as stored ([below](#n-gram-table)). Otherwise, or with `--ngram-from-base`, the base pack's.                |
+| Tokenizer, drafter, vision                                                                            | Copied from the base pack.                                                                                                                                                                       |
 
 ## N-gram table
 
@@ -67,10 +67,10 @@ EXL3R_8 table (Qwen3.8-FN-EXL3-3.68-ng8). Quality is the [wikitext KLD](quality.
 both at the same expert placement (`pcie_frac` 0.55). Speed is `basalt-bench -t conv,struct,prose -p 16384 --seed 1` at a 396 W power
 limit on an RTX 5080, one build and session, two alternating rounds (first / second).
 
-| Table | Table size (B) | Mean KLD | Top-1 agreement | PPL | 16K prompt (tok/s) | conv (tok/s) | struct (tok/s) | prose (tok/s) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Base's Q8_0 | 54,400,261,120 | 0.06300 | 91.99% | 3.3182 | 2,971 / 2,977 | 69 / 70 | 106 / 108 | 75 / 74 |
-| Checkpoint's EXL3R_8 | 51,840,248,832 | 0.06090 | 92.06% | 3.3091 | 2,948 / 2,951 | 73 / 72 | 108 / 108 | 73 / 73 |
+| Table                | Table size (B) | Mean KLD | Top-1 agreement |    PPL | 16K prompt (tok/s) | conv (tok/s) | struct (tok/s) | prose (tok/s) |
+| -------------------- | -------------: | -------: | --------------: | -----: | -----------------: | -----------: | -------------: | ------------: |
+| Base's Q8_0          | 54,400,261,120 |  0.06300 |          91.99% | 3.3182 |      2,971 / 2,977 |      69 / 70 |      106 / 108 |       75 / 74 |
+| Checkpoint's EXL3R_8 | 51,840,248,832 |  0.06090 |          92.06% | 3.3091 |      2,948 / 2,951 |      73 / 72 |      108 / 108 |       73 / 73 |
 
 Paired over the same rows, the checkpoint's table lowers mean KLD by 0.0021 (95% interval 0.0010 to 0.0033, bootstrap over
 chunks); top-1 agreement is the same within +0.07 points (-0.17 to +0.32). The engine decodes a row to fp32 where ExLlamaV3
@@ -81,11 +81,11 @@ and to `tools/convert/exl3.py`'s checksums): passes.
 
 [Wikitext KLD](quality.md#wikitext-kld) gate, 100 chunks, `--t 3`. BF16 PPL 3.2733.
 
-| Pack | Mean KLD | Median KLD | KLD p99 | Top-1 agreement | PPL |
-|---|---:|---:|---:|---:|---:|
-| EXL3 3.18 bpw | 0.09678 | 0.02094 | 1.1101 | 90.00% | 3.3464 |
-| EXL3 3.68 bpw | 0.06239 | 0.01338 | 0.7550 | 91.95% | 3.3154 |
-| NVFP4-DQ8 | 0.05580 | 0.01207 | 0.6404 | 92.15% | 3.2886 |
+| Pack          | Mean KLD | Median KLD | KLD p99 | Top-1 agreement |    PPL |
+| ------------- | -------: | ---------: | ------: | --------------: | -----: |
+| EXL3 3.18 bpw |  0.09678 |    0.02094 |  1.1101 |          90.00% | 3.3464 |
+| EXL3 3.68 bpw |  0.06239 |    0.01338 |  0.7550 |          91.95% | 3.3154 |
+| NVFP4-DQ8     |  0.05580 |    0.01207 |  0.6404 |          92.15% | 3.2886 |
 
 ### Speed
 
@@ -97,12 +97,12 @@ The EXL3 rows below predate the prompt dequantizer's four-expert launch, which o
 prompt from 4,830 to 5,108 tok/s at the default chunk and from 4,058 to 4,403 with `--prefill 8192`, leaving decode as
 it was. Their prompt column is therefore low by about 5%.
 
-| Pack | 16K prompt (tok/s) | conv (tok/s) | struct (tok/s) | prose (tok/s) | Experts on the SSD |
-|---|---:|---:|---:|---:|---:|
-| EXL3 3.18 bpw | 3,017 / 3,131 | 104 / 104 | 171 / 172 | 107 / 109 | none |
-| EXL3 3.68 bpw | 2,952 / 3,104 | 87 / 88 | 136 / 136 | 92 / 92 | none |
-| UD-IQ4_XS | 887 / 916 | 74 / 74 | 107 / 107 | 77 / 78 | 0.7 GiB |
-| NVFP4-DQ8 | 1,103 / 1,203 | 52 / 51 | 74 / 72 | 49 / 47 | 13 GiB |
+| Pack          | 16K prompt (tok/s) | conv (tok/s) | struct (tok/s) | prose (tok/s) | Experts on the SSD |
+| ------------- | -----------------: | -----------: | -------------: | ------------: | -----------------: |
+| EXL3 3.18 bpw |      3,017 / 3,131 |    104 / 104 |      171 / 172 |     107 / 109 |               none |
+| EXL3 3.68 bpw |      2,952 / 3,104 |      87 / 88 |      136 / 136 |       92 / 92 |               none |
+| UD-IQ4_XS     |          887 / 916 |      74 / 74 |      107 / 107 |       77 / 78 |            0.7 GiB |
+| NVFP4-DQ8     |      1,103 / 1,203 |      52 / 51 |        74 / 72 |       49 / 47 |             13 GiB |
 
 With about 57 GiB of RAM free at start, both EXL3 packs hold every expert the GPU does not in RAM. The 3.68 bpw pack is
 at the limit: with a little less, the RAM budget has no room for the adaptive tier's swap places (the start log says
@@ -119,22 +119,22 @@ from the per-window line divided by its tokens: `pool` is the host's expert-pool
 experts' CPU decode), `wait` is the host waiting for the GPU to reach the next layer, `draft` is the MTP window. Every
 ms of a window is one of these: the host alternates between the pool and waiting for the GPU.
 
-| Pack | fixture | ms/token | pool | wait | draft | tokens/window |
-|---|---|---:|---:|---:|---:|---:|
-| EXL3 3.68 | conv | 5.00 | 2.58 | 1.91 | 0.23 | 2.48 of 3.23 rows |
-| NVFP4-DQ8 | conv | 4.68 | 2.45 | 1.62 | 0.21 | 2.82 of 3.46 rows |
-| EXL3 3.68 | prose | 4.90 | 2.16 | 2.21 | 0.24 | 2.21 of 2.94 rows |
-| NVFP4-DQ8 | prose | 4.09 | 1.55 | 1.96 | 0.24 | 2.25 of 2.87 rows |
+| Pack      | fixture | ms/token | pool | wait | draft |     tokens/window |
+| --------- | ------- | -------: | ---: | ---: | ----: | ----------------: |
+| EXL3 3.68 | conv    |     5.00 | 2.58 | 1.91 |  0.23 | 2.48 of 3.23 rows |
+| NVFP4-DQ8 | conv    |     4.68 | 2.45 | 1.62 |  0.21 | 2.82 of 3.46 rows |
+| EXL3 3.68 | prose   |     4.90 | 2.16 | 2.21 |  0.24 | 2.21 of 2.94 rows |
+| NVFP4-DQ8 | prose   |     4.09 | 1.55 | 1.96 |  0.24 | 2.25 of 2.87 rows |
 
 The pool is at least half of every row, and it is where EXL3 loses. Two things scale it: how many experts a layer must
 decode on the CPU, and what one costs.
 
-| Pack | cache | bytes per slot | misses per layer-window (conv / prose) | pool per miss (conv / prose) |
-|---|---:|---:|---:|---:|
-| EXL3 3.68 | 10,575 slots, 21.84 GiB | 2.21 MB | 1.95 / 1.36 | 68 / 73 µs |
-| NVFP4-DQ8 | 8,743 slots, 22.51 GiB | 2.64 MB | 2.97 / 1.57 | 48 / 46 µs |
+| Pack      |                   cache | bytes per slot | misses per layer-window (conv / prose) | pool per miss (conv / prose) |
+| --------- | ----------------------: | -------------: | -------------------------------------: | ---------------------------: |
+| EXL3 3.68 | 10,575 slots, 21.84 GiB |        2.21 MB |                            1.95 / 1.36 |                   68 / 73 µs |
+| NVFP4-DQ8 |  8,743 slots, 22.51 GiB |        2.64 MB |                            2.97 / 1.57 |                   48 / 46 µs |
 
-EXL3's blobs are *smaller* and it misses *less*, and it still pays 1.5 to 1.6x per miss: 32 GB/s of blob against
+EXL3's blobs are _smaller_ and it misses _less_, and it still pays 1.5 to 1.6x per miss: 32 GB/s of blob against
 NVFP4's 55 GB/s, because a trellis expert costs about 550 µs of one core (see [CPU kernel time](#cpu-kernel-time);
 331 µs when the expert serves a single token, see below) while an i-quant one is a shift-and-multiply, and this class
 of CPU has no AVX-512 to widen either. The pool is
@@ -175,11 +175,11 @@ activation and output rows moving as `memmove` 3.2%, `wait_ready` 9.1%, and the 
 `exl3_cpu_parity --bench` on this machine (Core Ultra 9 285K, no AVX-512), 3.5 bpw, one thread, one expert:
 
 | tokens | µs per expert | GB/s of weights | marginal µs a token |
-|---:|---:|---:|---:|
-| 1 | 330.7 | 6.56 | 331 |
-| 2 | 393.1 | 5.52 | 62 |
-| 3 | 448.0 | 4.84 | 55 |
-| 4 | 500.9 | 4.33 | 53 |
+| -----: | ------------: | --------------: | ------------------: |
+|      1 |         330.7 |            6.56 |                 331 |
+|      2 |         393.1 |            5.52 |                  62 |
+|      3 |         448.0 |            4.84 |                  55 |
+|      4 |         500.9 |            4.33 |                  53 |
 
 The first token costs 331 µs and every further one only 53 to 62, so **83% of a one-token miss is the per-expert
 trellis state decode** — the part that does not depend on how many tokens the expert serves: 276 µs shared, 55 µs a
@@ -228,11 +228,11 @@ to +0.0014) and top-1 +0.12 points (-0.09 to +0.33).
 Decode parity uses Flash-Next expert geometry and a double-precision reference. Aggregate relative error is
 `sum(abs(got - ref)) / sum(abs(ref))`.
 
-| Path | Coverage | Pass condition |
-|---|---|---|
-| GPU decode | All 11 K values and 7 mixed gate/down pairs | Aggregate relative error < 1e-4 and element relative error < 1e-3. Bit-identical across pass widths and positions. |
-| GPU prompt dequantization | EXL3 weights reconstructed to fp16 | Within 0.52 ulp of the double-precision weights. |
-| CPU decode | All 11 K values, scalar and AVX2 | Aggregate relative error < 1e-3 and per-row error < 1e-2. AVX2 bit-identical to scalar, and across batch positions. |
+| Path                      | Coverage                                    | Pass condition                                                                                                      |
+| ------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| GPU decode                | All 11 K values and 7 mixed gate/down pairs | Aggregate relative error < 1e-4 and element relative error < 1e-3. Bit-identical across pass widths and positions.  |
+| GPU prompt dequantization | EXL3 weights reconstructed to fp16          | Within 0.52 ulp of the double-precision weights.                                                                    |
+| CPU decode                | All 11 K values, scalar and AVX2            | Aggregate relative error < 1e-3 and per-row error < 1e-2. AVX2 bit-identical to scalar, and across batch positions. |
 
 There is no AVX-512 kernel: AVX-512 CPUs run the AVX2 one.
 
@@ -241,8 +241,8 @@ There is no AVX-512 kernel: AVX-512 CPUs run the AVX2 one.
 One expert (gate, up and down at that K), 4 tokens, one thread, AVX2 on a Ryzen 9 5900X, median of 5 runs
 (`exl3_cpu_parity --bench`).
 
-| K | Time per expert (µs) |
-|---:|---:|
-| 3.0 | 538.0 |
-| 3.5 | 547.5 |
-| 4.0 | 551.8 |
+|   K | Time per expert (µs) |
+| --: | -------------------: |
+| 3.0 |                538.0 |
+| 3.5 |                547.5 |
+| 4.0 |                551.8 |

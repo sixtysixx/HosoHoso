@@ -1,0 +1,3 @@
+# swaggifier tools: run outputs (merged bf16 checkpoints, GGUF artifacts, logs)
+/out/
+/tools/swaggifier/out/

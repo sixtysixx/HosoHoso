@@ -57,7 +57,7 @@ Check a real pack with `model_registry_test PACK`, which prints the model and qu
   home, a stage's image) as memory sources; nothing is placed yet. The start announces the plan's bytes as the one total, places
   them in one unbuffered pass on a thread pool (the ranges bound for a card first, the main card then the others, each streamed
   through small pinned staging; then the ranges bound for RAM; the one bar names the stage and its own part: `loading model
-  weights: cuda0 3.1/12.5`, ..., `ram`; each destination's share is summed from the plan and the result line splits the
+weights: cuda0 3.1/12.5`, ..., `ram`; each destination's share is summed from the plan and the result line splits the
   total by it: `loaded 76.8GiB 30.1s  cuda0=12.5GiB ram=64.3GiB`), then calls the model's `attach`: what needs the bytes landed (packed forms,
   checks, timing a peer's cards) and the sessions, when nothing was sized after them. A model makes its sessions in
   `plan` instead when a cache or tier sizes itself from the memory they leave. `core/ram_load` allocates and pins the RAM tier:

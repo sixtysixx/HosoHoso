@@ -94,7 +94,7 @@ Pin it when the number has to be read across runs:
 
 The same holds for every tiered model; GLM only shows it more plainly because its experts are quantized so hard.
 
-Within one process a pin fixes only the *starting* placement - the tier keeps adapting as it goes - so it is not
+Within one process a pin fixes only the _starting_ placement - the tier keeps adapting as it goes - so it is not
 enough for comparing two requests inside a run. Measured with the cap on: two prefills of one 512-token chunk in
 the same process differ at 162 of the 255 scored rows by more than 0.01 nats (worst 1.23), while their means
 agree to 0.01 nats; the aggregate is stable and the individual row is not. Two separate processes with either
@@ -159,9 +159,9 @@ move (Parity), which is what makes the offload worth having; whether the cap fla
 run's 12.5%.** `bin/basalt-bench -t conv,prose --seed 7` over two 1,200-token fixtures, one process per measurement,
 arms alternated one card, peer, peer, one card, both at the engine's defaults (`--max-context 8192`, no tier flag):
 
-| fixture | one card | peer | | ms a window |
-| --- | ---: | ---: | ---: | ---: |
-| tg conv | 15.22 (15.20, 15.25) | **20.11** (20.07, 20.15) | +32.1% | 65.7 → 49.7 |
+| fixture  |             one card |                     peer |        | ms a window |
+| -------- | -------------------: | -----------------------: | -----: | ----------: |
+| tg conv  | 15.22 (15.20, 15.25) | **20.11** (20.07, 20.15) | +32.1% | 65.7 → 49.7 |
 | tg prose | 16.78 (16.67, 16.90) | **23.16** (22.85, 23.47) | +38.0% | 59.6 → 43.2 |
 
 `TIER final` reads `46.9% VRAM, 0.0% second card, 18.1% bus copy, 35.0% CPU` on one card against
@@ -195,11 +195,11 @@ not what makes the peer look good; prose reads larger only because the cap costs
   Basalt's decode path and not the quantisation. `tools/ppl_gate.py`, 20 chunks of wikitext-2, 255 scored rows
   each, the tier pinned (`--diag-tier-vram 8`), the drafter off the scored rows:
 
-  | | PPL | KLD mean (median, p99) | top-1 vs the base |
-  | --- | --- | --- | --- |
-  | llama.cpp's own rows (the base file) | 5.5144 ± 0.1813 | - | - |
-  | Basalt, IQ1_S pack | **5.5217 ± 0.1821** | 0.0447 (0.0179, 0.378) | 91.84% |
-  | Basalt, IQ1_S pack, peer on an RTX 4070 Ti SUPER | 5.5328 ± 0.1827 | 0.0464 (0.0198, 0.3688) | 91.57% |
+  |                                                  | PPL                 | KLD mean (median, p99)  | top-1 vs the base |
+  | ------------------------------------------------ | ------------------- | ----------------------- | ----------------- |
+  | llama.cpp's own rows (the base file)             | 5.5144 ± 0.1813     | -                       | -                 |
+  | Basalt, IQ1_S pack                               | **5.5217 ± 0.1821** | 0.0447 (0.0179, 0.378)  | 91.84%            |
+  | Basalt, IQ1_S pack, peer on an RTX 4070 Ti SUPER | 5.5328 ± 0.1827     | 0.0464 (0.0198, 0.3688) | 91.57%            |
 
   A perplexity 0.13% off llama.cpp's, and per chunk between ×0.94 and ×1.04 with no trend: the decode path
   reproduces the other engine's distribution over the same weights. The 91.84% is agreement between two
@@ -207,7 +207,7 @@ not what makes the peer look good; prose reads larger only because the cap costs
   pack sits from the original model is a separate measurement against a BF16 base: [against the BF16
   reference](#against-the-bf16-reference).
 
-  The peer row is the gate's control for *where* an expert gets computed: the second card took 51.6% of the main
+  The peer row is the gate's control for _where_ an expert gets computed: the second card took 51.6% of the main
   tier's 2.69M lookups ([two cards](#two-cards)) and perplexity stayed inside the noise of the tier itself. Two
   one-card runs of these rows - a fresh process, same arguments - agree on 92.55% of chunk 0's picks and differ by
   0.137 nats a row on average; the peer arm against the one-card arm agrees on 94.90% and differs by 0.110. A row
@@ -217,7 +217,7 @@ not what makes the peer look good; prose reads larger only because the cap costs
   Reproduce it with
   `python3 tools/ppl_gate.py --model GLM5.3-Flash-UD-IQ1_S.basalt --base <llama.cpp's .kld> --out <dir> --architecture other --chunks 20`
   and the engine's own flags after it, which the gate hands to the engine: `--gpu 0 --vram-reserve-mib 512
-  --diag-tier-vram 8` for the run above. Name the card even when one is enough: the gate puts the model on
+--diag-tier-vram 8` for the run above. Name the card even when one is enough: the gate puts the model on
   `--gpu 0,1 --gpu-mode peer` by itself when it sees two cards. The rows above give the gate the main card on its own
   for the first Basalt arm, and that card first with `--gpu-mode peer` for the peer arm, both with
   `--vram-reserve-mib 512`.
@@ -230,12 +230,12 @@ sha256 `374d93d6e2719f2de50cfb0076d2c040f9039f1ad6fb0e029cf8bc073f98de48`). Its 
 the 25,500 rows the gate scores: `tools/ppl_gate.py --base-stats` reading the file on its own, which is the figure the
 engine's own base column reproduces.
 
-| Pack | PPL | KLD mean | KLD median | KLD p99 | Top-1 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| UD-IQ1_S (100 chunks, base 3.2260) | 6.3141 ± 0.0958 | 0.75052 | 0.26630 | 6.0599 | 69.35% |
-| UD-IQ3_XXS (20 chunks, base 2.2714, peer, `--diag-tier-frozen`) | 2.9342 ± 0.0821 | 0.34626 | 0.05611 | 3.9366 | 83.10% |
-| Q4_K_M (20 chunks, base 2.2714) | 2.3693 ± 0.0609 | 0.08056 | 0.00806 | 1.1767 | 92.75% |
-| NVFP4 (`nvidia/GLM-5.3-Flash-NVFP4`, 20 chunks, base 2.2714) | 2.4069 ± 0.0618 | 0.10742 | 0.01206 | 1.4997 | 91.49% |
+| Pack                                                            |             PPL | KLD mean | KLD median | KLD p99 |  Top-1 |
+| --------------------------------------------------------------- | --------------: | -------: | ---------: | ------: | -----: |
+| UD-IQ1_S (100 chunks, base 3.2260)                              | 6.3141 ± 0.0958 |  0.75052 |    0.26630 |  6.0599 | 69.35% |
+| UD-IQ3_XXS (20 chunks, base 2.2714, peer, `--diag-tier-frozen`) | 2.9342 ± 0.0821 |  0.34626 |    0.05611 |  3.9366 | 83.10% |
+| Q4_K_M (20 chunks, base 2.2714)                                 | 2.3693 ± 0.0609 |  0.08056 |    0.00806 |  1.1767 | 92.75% |
+| NVFP4 (`nvidia/GLM-5.3-Flash-NVFP4`, 20 chunks, base 2.2714)    | 2.4069 ± 0.0618 |  0.10742 |    0.01206 |  1.4997 | 91.49% |
 
 An NVFP4 pack (170.1 GiB, 159.5 GiB routed experts) can be built from `nvidia/GLM-5.3-Flash-NVFP4` against any existing
 `glm5next` base pack with:
@@ -271,20 +271,20 @@ not depend on which base it is read against, so the two runs reproduce to the la
 `--max-context 32768 -p 16384 -t conv,prose --seed 7`, one run, the routed experts 52.6% main card, 24.6% second card,
 8.5% bus copy and 14.3% CPU over the decode fixtures:
 
-| test | t/s |
-| --- | ---: |
-| pp16384 | 1275 |
-| tg conv | 35.2 |
+| test     |  t/s |
+| -------- | ---: |
+| pp16384  | 1275 |
+| tg conv  | 35.2 |
 | tg prose | 40.2 |
 
 `GLM-5.3-Flash-NVFP4.basalt` on an RTX 5090 alone at 475 W, `-t conv,struct,prose -r 1 --seed 7`, decode only (its
 prompt speed on the prompt path above is not measured here):
 
-| test | t/s | ms a window |
-| --- | ---: | ---: |
-| tg conv | 16.6 | 60.2 |
-| tg struct | 16.8 | 59.5 |
-| tg prose | 19.0 | 52.6 |
+| test      |  t/s | ms a window |
+| --------- | ---: | ----------: |
+| tg conv   | 16.6 |        60.2 |
+| tg struct | 16.8 |        59.5 |
+| tg prose  | 19.0 |        52.6 |
 
 Decode is bound by the experts that live in RAM, not by the card. On the NVFP4 pack a token is 58.1 ms of wall time,
 17.9 ms of it kernels and most of the rest the host waiting behind expert copies: a token promotes 1.53 GiB over a bus

@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8099,
+    "request-lines": false
+  },
+  "engine": {
+    "max-context": 262144,
+    "kv": "nvfp4",
+    "vram-reserve-mib": 2048,
+    "ram-reserve-mib": 2048,
+    "pool-workers": 12,
+    "resident-budget-gib": 6
+  },
+  "models": [
+    {
+      "alias": "Qwen4-35B-A3B-Abliterated",
+      "model": "models/Qwen4-35B-A3B-abliterated-Swaggifier-2.6bpw.basalt",
+      "vision": "dynamic",
+      "max-running": 1,
+      "max-queued": 3,
+      "gpu": "0",
+      "reasoning-effort": "medium",
+      "temperature": 0.8,
+      "top-p": 0.95,
+      "top-k": 20,
+      "presence-penalty": 0.0,
+      "repetition-penalty": 1.05,
+      "fit-max-tokens": true
+    }
+  ]
+}

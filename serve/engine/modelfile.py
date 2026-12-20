@@ -114,7 +114,9 @@ def model_config(spec: ModelSpec, engine_bin: str) -> dict:
            "arch": (meta.get("gguf_kv") or {}).get("general.architecture"),
            "chat_protocol": chat_protocol(meta.get("gguf_kv") or {}), "log": str(cdir / "engine.log"),
            "tokenizer": tokenizer_files(mf)}
-    if vision and dialect_for(cfg["arch"]).in_engine_vision:
+    template = cfg["tokenizer"].get("chat_template.jinja")
+    if vision and dialect_for(cfg["arch"], template.decode("utf-8") if template else None,
+                              cfg["chat_protocol"]).in_engine_vision:
         if vision != "dynamic":
             raise ValueError(f"this model's images are encoded in the engine: --vision dynamic, not {vision}")
         if "vision/mmproj" not in mf.sections:

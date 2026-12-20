@@ -10,11 +10,11 @@ Built from Google's BF16 checkpoint and, for drafting, its assistant drafter by
 `tools/convert/convert.py --checkpoint DIR [--drafter DIR] [--experts-mxfp8 LAYERS] [--mlp-nvfp4]`
 ([model file](../model-file/gemma4.md)):
 
-| Model | Checkpoint, drafter | Layers (window, full) | Width, MLP | Pack |
-| --- | --- | --- | --- | --- |
-| 26B A4B | `google/gemma-4-26B-A4B-it`, `-assistant` | 30 (25, 5) | 2,816, 2,112 + 128 experts of 704, top 8 | 17.2 GiB with vision (16.0 without) |
-| 31B | `google/gemma-4-31B-it`, `-assistant` | 60 (50, 10) | 5,376, 21,504 | 24.3 GiB with `--mlp-nvfp4`, vision included |
-| 12B | `google/gemma-4-12B-it`, `-assistant` | 48 (40, 8) | 3,840, 15,360 | 13.4 GiB, text only |
+| Model   | Checkpoint, drafter                       | Layers (window, full) | Width, MLP                               | Pack                                         |
+| ------- | ----------------------------------------- | --------------------- | ---------------------------------------- | -------------------------------------------- |
+| 26B A4B | `google/gemma-4-26B-A4B-it`, `-assistant` | 30 (25, 5)            | 2,816, 2,112 + 128 experts of 704, top 8 | 17.2 GiB with vision (16.0 without)          |
+| 31B     | `google/gemma-4-31B-it`, `-assistant`     | 60 (50, 10)           | 5,376, 21,504                            | 24.3 GiB with `--mlp-nvfp4`, vision included |
+| 12B     | `google/gemma-4-12B-it`, `-assistant`     | 48 (40, 8)            | 3,840, 15,360                            | 13.4 GiB, text only                          |
 
 - Routed experts: NVFP4 rounded once from BF16, the router's per-expert scale folded into each expert's down scale. The layers
   `--experts-mxfp8` names hold MXFP8 instead (E4M3, a power-of-two scale per 32 values, the per-expert scale folded into the
@@ -96,13 +96,13 @@ between the windows). One request runs at a time unless `--max-running N` asks f
 `--no-kv-pool` the `--max-running N` slots (up to 16 for the 26B A4B) each take their own caches. What fits beside the weights
 (one slot, the drafter loaded, vision on for the 26B A4B and the 31B, as the engine plans it at start):
 
-| Model | Card | Weights on the card | fp16 caches | `--kv fp8` |
-| --- | --- | --- | --- | --- |
-| 26B A4B | 32 GB | 14.6 GiB, every expert | 262,144 (11.9 GiB left free) | 262,144 (12.9 GiB left free) |
+| Model   | Card  | Weights on the card              | fp16 caches                                                            | `--kv fp8`                            |
+| ------- | ----- | -------------------------------- | ---------------------------------------------------------------------- | ------------------------------------- |
+| 26B A4B | 32 GB | 14.6 GiB, every expert           | 262,144 (11.9 GiB left free)                                           | 262,144 (12.9 GiB left free)          |
 | 26B A4B | 16 GB | 2.6 GiB and the experts that fit | 262,144 with 71 of each layer's 128 experts on the card (104 at 8,192) | 262,144 with 83 of 128 (108 at 8,192) |
-| 31B | 32 GB | 20.6 GiB | about 123,600 | about 238,200 |
-| 12B | 32 GB | 11.5 GiB | 262,144 (15.2 GiB left free) | 262,144 (16.4 GiB left free) |
-| 12B | 16 GB | 11.5 GiB | about 73,700 | about 192,500 |
+| 31B     | 32 GB | 20.6 GiB                         | about 123,600                                                          | about 238,200                         |
+| 12B     | 32 GB | 11.5 GiB                         | 262,144 (15.2 GiB left free)                                           | 262,144 (16.4 GiB left free)          |
+| 12B     | 16 GB | 11.5 GiB                         | about 73,700                                                           | about 192,500                         |
 
 The 31B's weights do not fit a 16 GB card.
 
@@ -132,11 +132,11 @@ An RTX 5090 at 400 W, `--kv fp8`, drafting on, one slot, vision on for the 26B A
 three chat requests (thinking off: an explanation at temperature 0.6, a JSON list at 0 and an essay at 0.6) and a 16K-token
 prompt:
 
-| Model | Context | Explanation | JSON | Essay | Prompt read, 16K |
-| --- | --- | ---: | ---: | ---: | ---: |
-| 26B A4B | 262,144 | 438 tok/s | 705 | 380 | 21,882 tok/s |
-| 31B | 229,376 | 165 tok/s | 263 | 125 | 5,526 tok/s |
-| 12B | 262,144 | 259 tok/s | 485 | 223 | 10,922 tok/s |
+| Model   | Context | Explanation | JSON | Essay | Prompt read, 16K |
+| ------- | ------- | ----------: | ---: | ----: | ---------------: |
+| 26B A4B | 262,144 |   438 tok/s |  705 |   380 |     21,882 tok/s |
+| 31B     | 229,376 |   165 tok/s |  263 |   125 |      5,526 tok/s |
+| 12B     | 262,144 |   259 tok/s |  485 |   223 |     10,922 tok/s |
 
 An RTX 5060 Ti alone at 180 W with a Ryzen 9 9950X (`basalt-bench`, fp16 caches, a context sized to its fixtures): the
 26B A4B with 24 of each layer's 128 experts in RAM decodes the three fixtures at 144, 218 and 128 tok/s and reads a 16K

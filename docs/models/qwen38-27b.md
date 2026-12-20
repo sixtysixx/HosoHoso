@@ -47,13 +47,13 @@ width from the pack; the GDN and attention kernels are shared with Flash-Next.
   One RTX 5090 at 400 W on a PCIe 5.0 x8 link (28.8 GB/s measured host to card), `--kv int8`, a 250,038-token prompt
   (repeating text, which drafts well), 64 to 256 tokens decoded:
 
-  | Positions in RAM | Prompt read | Decode, `--spec 0` | Decode, drafted |
-  | --- | --- | --- | --- |
-  | none (`--kv-resident 0`) | 4,345 tok/s | 45.4 tok/s | 79.0 tok/s |
-  | 32K | 4,251 tok/s | 14.6 tok/s | |
-  | 64K | 4,212 tok/s | 8.6 tok/s | 15.7 tok/s |
-  | 128K | 4,183 tok/s | 4.7 tok/s | 8.4 tok/s |
-  | 200K | 4,171 tok/s | 3.1 tok/s | |
+  | Positions in RAM         | Prompt read | Decode, `--spec 0` | Decode, drafted |
+  | ------------------------ | ----------- | ------------------ | --------------- |
+  | none (`--kv-resident 0`) | 4,345 tok/s | 45.4 tok/s         | 79.0 tok/s      |
+  | 32K                      | 4,251 tok/s | 14.6 tok/s         |                 |
+  | 64K                      | 4,212 tok/s | 8.6 tok/s          | 15.7 tok/s      |
+  | 128K                     | 4,183 tok/s | 4.7 tok/s          | 8.4 tok/s       |
+  | 200K                     | 4,171 tok/s | 3.1 tok/s          |                 |
 
   Each position in RAM costs a token 33 KiB of bus reads (`--kv fp16`: 64 KiB; 60K positions at a 120K prompt decode at
   6.3 tok/s against 59.9). Decode reads them at about 24 GB/s of the link's 28.8, so the link sets the speed.
@@ -61,6 +61,7 @@ width from the pack; the GDN and attention kernels are shared with Flash-Next.
   (default drafting, a book's summary, an RTX 5090 at 400 W, interleaved runs): 108 to 122 tok/s at
   131K and 70 to 86 at 250K with `--kv int8`, 107 to 116 at 131K with `--kv fp16`; `--spec 0` at 250K, 44 to 51. The tokens are
   identical.
+
 - **Slots:** one request runs at a time unless `--max-running N` asks for up to 64; served on one card or with a peer, a slot's
   cells and recurrent state come from the KV pool while it holds a conversation, beside one conversation of the whole context,
   and the window scratch is sized for N slots ([running](../running.md#concurrent-requests)). With `split` each slot holds the whole context's cells on every card: `--max-running N` sets the slots.
@@ -90,11 +91,11 @@ greedy output ([precision](../precision/qwen38-27b.md#ubtree-verification)).
 One RTX 5090 at 475 W, int8 KV, default windows, ABBA followed by BAAB (four cold engine runs per pack,
 standard fixture order), mean tok/s and sample standard deviation:
 
-| Fixture | DFlash 2 | UBTree |
-| --- | ---: | ---: |
-| Conversation | 299 ± 22 | 311 ± 7 |
-| Structured | 809 ± 7 | 810 ± 11 |
-| Prose | 216 ± 3 | 226 ± 9 |
+| Fixture      | DFlash 2 |   UBTree |
+| ------------ | -------: | -------: |
+| Conversation | 299 ± 22 |  311 ± 7 |
+| Structured   |  809 ± 7 | 810 ± 11 |
+| Prose        |  216 ± 3 |  226 ± 9 |
 
 Structured throughput is tied within the observed spread. A small reasoning spot check, the first four
 `HuggingFaceH4/MATH-500` test problems (revision `6e4ed1a2`), thinking enabled, greedy, stop at EOS, cap 8,192,
@@ -108,10 +109,10 @@ generated lengths differed. This spot check is not a full MATH-500 evaluation.
 `tensor`. With `gpu` unset and several cards visible, the model runs on GPU 0 and the start
 warns once.
 
-| Mode | What the second card does | When to use it |
-| --- | --- | --- |
-| `peer` | reads the last layers of long prompts as a pipeline beside the main card; decode stays on the main card | the model, the context and the slots fit the main card |
-| `split` | holds the later layers with their KV cache and recurrent state and runs them in every window and prompt chunk | they do not fit the main card |
+| Mode    | What the second card does                                                                                     | When to use it                                         |
+| ------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `peer`  | reads the last layers of long prompts as a pipeline beside the main card; decode stays on the main card       | the model, the context and the slots fit the main card |
+| `split` | holds the later layers with their KV cache and recurrent state and runs them in every window and prompt chunk | they do not fit the main card                          |
 
 Both give the same tokens as one card (greedy, checked at 65,536 context on conversation, struct, prose and a 16,672-token prompt).
 `--kv nvfp4` refuses a second card in either mode, and `--kv-resident` below the context refuses `peer`.
@@ -169,11 +170,11 @@ What a split costs per window on an RTX 5090 (400 W) with an RTX 5060 Ti (180 W)
 cold, three runs each: about 0.37 ms per layer the 5060 Ti runs. ms per window, `--spec 0` / drafted (`--spec 16`):
 
 | Layers on the 5060 Ti | `--spec 0` | `--spec 16` |
-| --- | ---: | ---: |
-| none (one card) | 11.2 | 14.4 |
-| 8 (cut 56) | 13.9 | 17.4 |
-| 16 (cut 48) | 17.2 | 20.6 |
-| 20 (cut 44) | 18.8 | 22.4 |
+| --------------------- | ---------: | ----------: |
+| none (one card)       |       11.2 |        14.4 |
+| 8 (cut 56)            |       13.9 |        17.4 |
+| 16 (cut 48)           |       17.2 |        20.6 |
+| 20 (cut 44)           |       18.8 |        22.4 |
 
 ## Images and video
 
@@ -191,12 +192,12 @@ for Flash-Next ([video](../running.md#video)); frames decode on the CPU.
 
 `basalt-bench` on an RTX 5090 at 400 W, `--kv fp16` unless stated, the pack with the block drafter, cold first runs (one card except the last three rows):
 
-| | Result |
-| --- | --- |
-| Prompt read, 4k / 16k / 32k / 64k tokens | 12,735 / 10,850 / 8,751 / 6,201 tok/s |
-| Decode, plain (`--spec 0`, conversation) | 90 tok/s |
-| Decode, drafted (conversation, struct, prose) | 262, 776, 194 tok/s |
-| Decode, 2 / 4 slots, every slot on the same chat, all slots together | 408 / 566 tok/s |
-| Prompt read, 8k / 16k / 32k / 64k, one card, then with an RTX 5060 Ti (180 W) as the prompt split's stage | 12,072 / 10,716 / 8,654 / 6,137, then 13,606 / 12,699 / 10,518 / 7,570 tok/s (+13% / +19% / +22% / +23%) |
-| The same with `--kv int8` | 12,822 / 12,070 / 10,644 / 8,637, then 14,610 / 14,828 / 13,214 / 10,991 tok/s (+14% / +23% / +24% / +27%) |
+|                                                                                                                                                                                | Result                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Prompt read, 4k / 16k / 32k / 64k tokens                                                                                                                                       | 12,735 / 10,850 / 8,751 / 6,201 tok/s                                                                                      |
+| Decode, plain (`--spec 0`, conversation)                                                                                                                                       | 90 tok/s                                                                                                                   |
+| Decode, drafted (conversation, struct, prose)                                                                                                                                  | 262, 776, 194 tok/s                                                                                                        |
+| Decode, 2 / 4 slots, every slot on the same chat, all slots together                                                                                                           | 408 / 566 tok/s                                                                                                            |
+| Prompt read, 8k / 16k / 32k / 64k, one card, then with an RTX 5060 Ti (180 W) as the prompt split's stage                                                                      | 12,072 / 10,716 / 8,654 / 6,137, then 13,606 / 12,699 / 10,518 / 7,570 tok/s (+13% / +19% / +22% / +23%)                   |
+| The same with `--kv int8`                                                                                                                                                      | 12,822 / 12,070 / 10,644 / 8,637, then 14,610 / 14,828 / 13,214 / 10,991 tok/s (+14% / +23% / +24% / +27%)                 |
 | Prompt read, 4k / 16k / 32k / 64k, `--kv int8`, split across the RTX 5090 and an RTX 5060 Ti at layer 56, then 48 ([split](#split-later-layers-when-they-do-not-fit-one-card)) | 12,272 / 13,245 / 11,883 / 9,682, then 9,824 / 13,238 / 12,557 / 10,558 tok/s (a 4k prompt is one chunk: nothing overlaps) |

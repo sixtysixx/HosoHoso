@@ -4,11 +4,11 @@ A message can carry a document, as on the hosted APIs: a PDF, an Office file or 
 every model and every API. Claude Code's Read tool sends a PDF this way, so asking Claude Code to read a paper, a datasheet or a spec
 works against Basalt.
 
-| API | Part | Bytes |
-|---|---|---|
-| Anthropic Messages | `{"type": "document", "source": {...}, "title": "...", "context": "..."}` | `source` of type `base64` (PDF or text), `text`, `content` or `url` |
-| Chat Completions | `{"type": "file", "file": {"filename": "...", "file_data": "data:application/pdf;base64,..."}}` | `file_data` |
-| Responses | `{"type": "input_file", "filename": "...", "file_data": "data:application/pdf;base64,..."}` | `file_data` or `file_url` |
+| API                | Part                                                                                            | Bytes                                                               |
+| ------------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Anthropic Messages | `{"type": "document", "source": {...}, "title": "...", "context": "..."}`                       | `source` of type `base64` (PDF or text), `text`, `content` or `url` |
+| Chat Completions   | `{"type": "file", "file": {"filename": "...", "file_data": "data:application/pdf;base64,..."}}` | `file_data`                                                         |
+| Responses          | `{"type": "input_file", "filename": "...", "file_data": "data:application/pdf;base64,..."}`     | `file_data` or `file_url`                                           |
 
 A `url` source or a `file_url` is an `http(s)` URL, a `file:` URL or a path, read under the same rules as an image named that way
 ([image sources](image-sources.md)): from this machine any of them, from elsewhere only hosts and directories the server allows. A
@@ -28,7 +28,7 @@ pages 40-55 of a long manual without parsing it.
   (`[page K: scanned, as an image]`). A page with under 200 characters of text (a slide, a stamped scan) gives its text and then its
   largest image, when that has at least 512 x 512 pixels (`[page K, with its image]`). Images need `--vision`; a system prompt cannot
   hold one. A page with neither text nor image says `[page K: no text]`.
-- A Word (`.docx`) file is its paragraphs and tables (cells split by ` | `), a PowerPoint (`.pptx`) file its slides' text in
+- A Word (`.docx`) file is its paragraphs and tables (cells split by `|`), a PowerPoint (`.pptx`) file its slides' text in
   presentation order (`[slide K]`, `slides="N"`), an Excel (`.xlsx`) file each sheet's rows (`[sheet NAME]`, `sheets="N"`).
 - A text document (`text/*`, JSON, YAML, XML) is its text. A `content` document (Anthropic) is its own text and image blocks.
 

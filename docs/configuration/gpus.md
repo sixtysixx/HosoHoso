@@ -6,11 +6,11 @@ the proportions, and a mode the model cannot run, or a card that would hold noth
 They mean the same in the server (`"gpu"`, `"gpu-mode"` and `"gpu-share"` in a model entry, or `--gpu`, `--gpu-mode`, `--gpu-share`),
 in `basalt` itself, in `basalt-bench` and in `basalt-probe`. The server also supports `gpu-mode pool`.
 
-| Setting | Values | Default |
-| --- | --- | --- |
-| `gpu` | a number (`0`), a list (`0,1`, `1,0,2`) or `all` | GPU 0 alone; one warning at start names the other visible cards (only when `gpu` is unset) |
-| `gpu-mode` | `peer`, `split`, `tensor`, `pool` (server) | none; required when `gpu` names two or more cards, an error with one |
-| `gpu-share` | one positive number per card, in the order of `gpu` (`3,1`) | by the mode ([shares](#shares)); an error with one card |
+| Setting     | Values                                                      | Default                                                                                    |
+| ----------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `gpu`       | a number (`0`), a list (`0,1`, `1,0,2`) or `all`            | GPU 0 alone; one warning at start names the other visible cards (only when `gpu` is unset) |
+| `gpu-mode`  | `peer`, `split`, `tensor`, `pool` (server)                  | none; required when `gpu` names two or more cards, an error with one                       |
+| `gpu-share` | one positive number per card, in the order of `gpu` (`3,1`) | by the mode ([shares](#shares)); an error with one card                                    |
 
 - Cards are numbered as `nvidia-smi` numbers them. The first card listed is the main card; `all` is every visible card in order, so
   GPU 0 is the main card. When `CUDA_VISIBLE_DEVICES` is set, the numbers count within its list.
@@ -18,7 +18,7 @@ in `basalt` itself, in `basalt-bench` and in `basalt-probe`. The server also sup
   `-DPEER_ADA=ON` ([older peer card](#an-older-peer-card)).
 - A number past the visible cards or a card listed twice stops the start with an error.
 - **Idle cards:** with `gpu` unset and more cards visible, every model warns once at start (`GPU 1 (RTX 5060 Ti) unused; to use
-  more cards set gpu (0,1 or all) and gpu-mode`), in the CLI, the server and the bench. It is a warning, not an error. Naming a
+more cards set gpu (0,1 or all) and gpu-mode`), in the CLI, the server and the bench. It is a warning, not an error. Naming a
   card (`gpu 0`) is a choice and prints nothing.
 - **Refused values:** `gpu: auto`, a `gpu` list without a `gpu-mode`, and per-card tuning flags are errors, with the
   valid forms in the message ([upgrading](../changelog/0.5.7.md#upgrading)).
@@ -38,15 +38,15 @@ the shares, and checks the model's modes without loading it.
   recurrent state, and a window or prompt chunk crosses from one card to the next. The cut follows the shares.
 - **tensor:** every layer sharded across the cards. The name is reserved; no model runs it.
 
-| Model | peer | split | tensor |
-| --- | --- | --- | --- |
-| [Qwen3.8-Flash-Next](../models/qwen38-flash-next.md#memory) | up to 4 cards: experts and prompt layers | up to 8 cards | refused |
-| [DeepSeek-V4.1-Flash](../models/deepseek41.md#cards) | up to 5 cards: experts, a block of layers each | 2 cards | refused |
-| [Hy4-flash](../models/hy4-flash.md#cards) | up to 4 cards: experts, a block of layers each | 2 cards: layers up to a cut, the rest with the head | refused |
-| [Qwen3.8-27B](../models/qwen38-27b.md#cards) | 2 cards: the last layers of long prompts | up to 8 cards | refused |
-| [Inkling 2 Mini](../models/inkling2.md#two-cards) | 2 cards: the experts that spill from the main card | 2 cards | refused |
-| [ERNIE-5.5-Flash](../models/ernie55.md#cards) | up to 4 cards: experts, a block of layers each | 2 cards | refused |
-| [GLM-5.3-Flash](../models/glm-5-3-flash.md#two-cards) | 2 cards: experts, a block of layers sized to the peer's room; an sm_89 peer with `-DPEER_ADA=ON` | refused | refused |
+| Model                                                       | peer                                                                                             | split                                               | tensor  |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------- | ------- |
+| [Qwen3.8-Flash-Next](../models/qwen38-flash-next.md#memory) | up to 4 cards: experts and prompt layers                                                         | up to 8 cards                                       | refused |
+| [DeepSeek-V4.1-Flash](../models/deepseek41.md#cards)        | up to 5 cards: experts, a block of layers each                                                   | 2 cards                                             | refused |
+| [Hy4-flash](../models/hy4-flash.md#cards)                   | up to 4 cards: experts, a block of layers each                                                   | 2 cards: layers up to a cut, the rest with the head | refused |
+| [Qwen3.8-27B](../models/qwen38-27b.md#cards)                | 2 cards: the last layers of long prompts                                                         | up to 8 cards                                       | refused |
+| [Inkling 2 Mini](../models/inkling2.md#two-cards)           | 2 cards: the experts that spill from the main card                                               | 2 cards                                             | refused |
+| [ERNIE-5.5-Flash](../models/ernie55.md#cards)               | up to 4 cards: experts, a block of layers each                                                   | 2 cards                                             | refused |
+| [GLM-5.3-Flash](../models/glm-5-3-flash.md#two-cards)       | 2 cards: experts, a block of layers sized to the peer's room; an sm_89 peer with `-DPEER_ADA=ON` | refused                                             | refused |
 
 A mode a model refuses is an error that names the modes it runs, for example `gpu-mode split: DeepSeek-V4.1-Flash does not run it; it runs
 peer`. More cards than a mode takes is refused with the most it takes. One mode per run.
@@ -69,12 +69,12 @@ GPU and state. When the router switches to another configured model, it waits fo
 
 Shares are normalized to sum to 1 and stay fixed for the run. What a share divides depends on the mode:
 
-| Mode, part | What the share divides | Default without `gpu-share` |
-| --- | --- | --- |
-| split | each card's bytes: its layers' weights plus their KV and state at the context and slots, and what the card holds whatever its layers; the cut is the layer nearest the shares. Without `gpu-share`, a part that does not fit moves layers onto a card with room. With `gpu-share`, a part that does not fit is refused | free VRAM at start |
-| peer, experts | the experts the main card does not hold, dealt hottest first to the peers; the main card fills first | free VRAM of the peers |
-| peer, prompt layers | the layers of a long prompt's chunk: the main card reads the first part, each card the next by share | memory bandwidth |
-| peer, the main card's hot share | only with `gpu-share`: Flash-Next interleaves the hottest experts between the main card and a peer by share | off: the main card keeps the hottest |
+| Mode, part                      | What the share divides                                                                                                                                                                                                                                                                                                 | Default without `gpu-share`          |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| split                           | each card's bytes: its layers' weights plus their KV and state at the context and slots, and what the card holds whatever its layers; the cut is the layer nearest the shares. Without `gpu-share`, a part that does not fit moves layers onto a card with room. With `gpu-share`, a part that does not fit is refused | free VRAM at start                   |
+| peer, experts                   | the experts the main card does not hold, dealt hottest first to the peers; the main card fills first                                                                                                                                                                                                                   | free VRAM of the peers               |
+| peer, prompt layers             | the layers of a long prompt's chunk: the main card reads the first part, each card the next by share                                                                                                                                                                                                                   | memory bandwidth                     |
+| peer, the main card's hot share | only with `gpu-share`: Flash-Next interleaves the hottest experts between the main card and a peer by share                                                                                                                                                                                                            | off: the main card keeps the hottest |
 
 A part that still does not fit its card is refused with the numbers (what it needs, what is free); lower that card's `gpu-share`,
 `max-context` or `max-running`. A split cut that already fits is left as the share of every byte. Without `gpu-share`, one that does

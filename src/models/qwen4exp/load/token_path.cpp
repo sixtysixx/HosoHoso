@@ -92,7 +92,7 @@ int token_path(Context& context) {
     // Refusing is the fix.
     if (const int rc = basalt::models::qwen4exp::measure::arm_stage_timing(o); rc != 0) return rc;
     std::FILE* routing = nullptr;
-    if (!o.dump_routing.empty()) {
+    if (!o.dump_routing.empty() && !o.serve) {   // --serve writes per-(layer, expert) prompt counts (qfn_commands.cpp)
         if (o.no_pool) {
             basalt::log::error("basalt generate", "--dump-routing needs the expert pool; the routed ids reach "
                                  "the host through the doorbell the pool reads. Drop --no-pool.");

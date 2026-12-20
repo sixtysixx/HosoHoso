@@ -16,14 +16,14 @@ are in `tools/quality_suite/`. The KLD numbers on some model pages come from [wi
 - **Test:** the model under test is run over the same token streams (teacher-forced) and its log-probabilities at the stored ids are
   compared with the reference's.
 
-| Kind | Conversations | Source |
-| --- | --- | --- |
-| chat | 150 | `HuggingFaceH4/ultrachat_200k` (MIT), half with a second user turn |
-| code | 80 | `ise-uiuc/Magicoder-OSS-Instruct-75K` (MIT) |
-| reasoning | 60 | `openai/gsm8k` (MIT), "Think step by step." |
-| multilingual | 70 | `OpenAssistant/oasst1` (Apache-2.0), non-English root prompts in 20 languages |
-| tools | 50 | `glaiveai/glaive-function-calling-v2` (Apache-2.0), rendered with the checkpoint's tool format |
-| long | 7 | `abisee/cnn_dailymail` 3.0.0 (Apache-2.0), 8K to 31K tokens: many articles and one question |
+| Kind         | Conversations | Source                                                                                         |
+| ------------ | ------------- | ---------------------------------------------------------------------------------------------- |
+| chat         | 150           | `HuggingFaceH4/ultrachat_200k` (MIT), half with a second user turn                             |
+| code         | 80            | `ise-uiuc/Magicoder-OSS-Instruct-75K` (MIT)                                                    |
+| reasoning    | 60            | `openai/gsm8k` (MIT), "Think step by step."                                                    |
+| multilingual | 70            | `OpenAssistant/oasst1` (Apache-2.0), non-English root prompts in 20 languages                  |
+| tools        | 50            | `glaiveai/glaive-function-calling-v2` (Apache-2.0), rendered with the checkpoint's tool format |
+| long         | 7             | `abisee/cnn_dailymail` 3.0.0 (Apache-2.0), 8K to 31K tokens: many articles and one question    |
 
 Token ids are exact. Prompt ids come from the chat template (thinking off, so the empty thought header is part of the prompt) and the
 generated ids are appended as vLLM produced them; nothing is re-tokenized. Assistant turns are capped at 500 to 900 new tokens, so

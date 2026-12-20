@@ -1,0 +1,1847 @@
+{
+  "rows": [
+    {
+      "modelVersionName": "Claude Opus 5.5",
+      "modelVersionSlug": "claude-opus-5-5-default",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "ELO-Ranking",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "confidenceIntervalNullable": 8.7,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1584.6,
+              "confidenceInterval": 8.7,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "confidenceIntervalNullable": 8.7,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1584.6,
+              "confidenceInterval": 8.7,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:17.3538893Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "floatCounts",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Raw Score",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.3345,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.3345,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:17.8081091Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersion",
+      "modelVersionConfigName": "",
+      "hasModelVersionConfigName": false,
+      "modelVersionConfigSlug": "",
+      "hasModelVersionConfigSlug": false,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionName": "GPT-5.5",
+      "modelVersionSlug": "gpt-5.5-2026-04-23",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "ELO-Ranking",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "confidenceIntervalNullable": 12.0,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1570.5,
+              "confidenceInterval": 12.0,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "confidenceIntervalNullable": 12.0,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1570.5,
+              "confidenceInterval": 12.0,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:18.2140827Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "floatCounts",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Raw Score",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.3429,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.3429,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:18.6192556Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersion",
+      "modelVersionConfigName": "",
+      "hasModelVersionConfigName": false,
+      "modelVersionConfigSlug": "",
+      "hasModelVersionConfigSlug": false,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionName": "GPT-6 Astra",
+      "modelVersionSlug": "gpt-6-astra",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "ELO-Ranking",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "confidenceIntervalNullable": 10.0,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1565.4,
+              "confidenceInterval": 10.0,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "confidenceIntervalNullable": 10.0,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1565.4,
+              "confidenceInterval": 10.0,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:18.9884536Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "floatCounts",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Raw Score",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.2893,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.2893,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:19.3702769Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersion",
+      "modelVersionConfigName": "",
+      "hasModelVersionConfigName": false,
+      "modelVersionConfigSlug": "",
+      "hasModelVersionConfigSlug": false,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionName": "GPT-5.6 Sol",
+      "modelVersionSlug": "gpt-5.6-sol",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "ELO-Ranking",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "confidenceIntervalNullable": 9.5,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1547.9,
+              "confidenceInterval": 9.5,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "confidenceIntervalNullable": 9.5,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1547.9,
+              "confidenceInterval": 9.5,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:19.7896018Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "floatCounts",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Raw Score",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.2333,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.2333,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:20.210802Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersion",
+      "modelVersionConfigName": "",
+      "hasModelVersionConfigName": false,
+      "modelVersionConfigSlug": "",
+      "hasModelVersionConfigSlug": false,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionName": "GPT-6 Sol",
+      "modelVersionSlug": "gpt-6-sol",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "ELO-Ranking",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "confidenceIntervalNullable": 9.6,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1546.1,
+              "confidenceInterval": 9.6,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "confidenceIntervalNullable": 9.6,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1546.1,
+              "confidenceInterval": 9.6,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:20.5690625Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "floatCounts",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Raw Score",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.2512,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.2512,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:20.8639712Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersion",
+      "modelVersionConfigName": "",
+      "hasModelVersionConfigName": false,
+      "modelVersionConfigSlug": "",
+      "hasModelVersionConfigSlug": false,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionName": "Claude Opus 5",
+      "modelVersionSlug": "claude-opus-5-default",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "ELO-Ranking",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "confidenceIntervalNullable": 10.0,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1543.0,
+              "confidenceInterval": 10.0,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "confidenceIntervalNullable": 10.0,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1543.0,
+              "confidenceInterval": 10.0,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:21.17672Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "floatCounts",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Raw Score",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.2571,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.2571,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:21.4755304Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersion",
+      "modelVersionConfigName": "",
+      "hasModelVersionConfigName": false,
+      "modelVersionConfigSlug": "",
+      "hasModelVersionConfigSlug": false,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionName": "Gemini 4 Argon",
+      "modelVersionSlug": "gemini-4-argon",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "ELO-Ranking",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "confidenceIntervalNullable": 13.8,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1538.8,
+              "confidenceInterval": 13.8,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "confidenceIntervalNullable": 13.8,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1538.8,
+              "confidenceInterval": 13.8,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:21.6227727Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "floatCounts",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Raw Score",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.3095,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.3095,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:21.8471032Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersion",
+      "modelVersionConfigName": "",
+      "hasModelVersionConfigName": false,
+      "modelVersionConfigSlug": "",
+      "hasModelVersionConfigSlug": false,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionName": "Claude Fable 5.1",
+      "modelVersionSlug": "claude-fable-5-1-default",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "ELO-Ranking",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "confidenceIntervalNullable": 7.7,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1536.1,
+              "confidenceInterval": 7.7,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "confidenceIntervalNullable": 7.7,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1536.1,
+              "confidenceInterval": 7.7,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:22.2446Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "floatCounts",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Raw Score",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.1964,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.1964,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:22.5533056Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersion",
+      "modelVersionConfigName": "",
+      "hasModelVersionConfigName": false,
+      "modelVersionConfigSlug": "",
+      "hasModelVersionConfigSlug": false,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionName": "Qwen 3.8 Max",
+      "modelVersionSlug": "qwen3.8-max",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "ELO-Ranking",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "confidenceIntervalNullable": 11.3,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1532.9,
+              "confidenceInterval": 11.3,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "confidenceIntervalNullable": 11.3,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1532.9,
+              "confidenceInterval": 11.3,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:22.7890399Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "floatCounts",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Raw Score",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.2071,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.2071,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:23.1848555Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersion",
+      "modelVersionConfigName": "",
+      "hasModelVersionConfigName": false,
+      "modelVersionConfigSlug": "",
+      "hasModelVersionConfigSlug": false,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionName": "GLM-5.3",
+      "modelVersionSlug": "glm-5.3",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "ELO-Ranking",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "confidenceIntervalNullable": 12.4,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1495.9,
+              "confidenceInterval": 12.4,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "confidenceIntervalNullable": 12.4,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1495.9,
+              "confidenceInterval": 12.4,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:23.4922503Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "floatCounts",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Raw Score",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.144,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.144,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:23.7143041Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersion",
+      "modelVersionConfigName": "",
+      "hasModelVersionConfigName": false,
+      "modelVersionConfigSlug": "",
+      "hasModelVersionConfigSlug": false,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionName": "Kimi K3",
+      "modelVersionSlug": "kimi-k3",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "ELO-Ranking",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "confidenceIntervalNullable": 11.3,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1481.1,
+              "confidenceInterval": 11.3,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "confidenceIntervalNullable": 11.3,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1481.1,
+              "confidenceInterval": 11.3,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:24.0227275Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "floatCounts",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Raw Score",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.1036,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.1036,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:24.2271166Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersion",
+      "modelVersionConfigName": "",
+      "hasModelVersionConfigName": false,
+      "modelVersionConfigSlug": "",
+      "hasModelVersionConfigSlug": false,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionName": "Gemini 3.7 Flash",
+      "modelVersionSlug": "gemini-3.7-flash",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "ELO-Ranking",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "confidenceIntervalNullable": 13.1,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1477.4,
+              "confidenceInterval": 13.1,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "confidenceIntervalNullable": 13.1,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1477.4,
+              "confidenceInterval": 13.1,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:24.3765198Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "floatCounts",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Raw Score",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.1179,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.1179,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:24.5164567Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersion",
+      "modelVersionConfigName": "",
+      "hasModelVersionConfigName": false,
+      "modelVersionConfigSlug": "",
+      "hasModelVersionConfigSlug": false,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionName": "Deepseek V4 Flash 0731",
+      "modelVersionSlug": "deepseek-v4-flash-0731",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "ELO-Ranking",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "confidenceIntervalNullable": 10.6,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1472.3,
+              "confidenceInterval": 10.6,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "confidenceIntervalNullable": 10.6,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1472.3,
+              "confidenceInterval": 10.6,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:24.6596936Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "floatCounts",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Raw Score",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.094,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.094,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:24.8136758Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersion",
+      "modelVersionConfigName": "",
+      "hasModelVersionConfigName": false,
+      "modelVersionConfigSlug": "",
+      "hasModelVersionConfigSlug": false,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionName": "GPT-6 Luna",
+      "modelVersionSlug": "gpt-6-luna",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "ELO-Ranking",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "confidenceIntervalNullable": 10.7,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1468.9,
+              "confidenceInterval": 10.7,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "confidenceIntervalNullable": 10.7,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1468.9,
+              "confidenceInterval": 10.7,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:24.9592656Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "floatCounts",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Raw Score",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.0798,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.0798,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:25.1339879Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersion",
+      "modelVersionConfigName": "",
+      "hasModelVersionConfigName": false,
+      "modelVersionConfigSlug": "",
+      "hasModelVersionConfigSlug": false,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionName": "GLM-5.3-Flash",
+      "modelVersionSlug": "glm-5.3-flash",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "ELO-Ranking",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "confidenceIntervalNullable": 14.1,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1466.9,
+              "confidenceInterval": 14.1,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "confidenceIntervalNullable": 14.1,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1466.9,
+              "confidenceInterval": 14.1,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:25.287186Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "floatCounts",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Raw Score",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.0893,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.0893,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:25.4279166Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersion",
+      "modelVersionConfigName": "",
+      "hasModelVersionConfigName": false,
+      "modelVersionConfigSlug": "",
+      "hasModelVersionConfigSlug": false,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionName": "Gemini 3.1 Pro Preview",
+      "modelVersionSlug": "gemini-3.1-pro-preview",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "ELO-Ranking",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "confidenceIntervalNullable": 12.9,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1454.1,
+              "confidenceInterval": 12.9,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "confidenceIntervalNullable": 12.9,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1454.1,
+              "confidenceInterval": 12.9,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:25.5676013Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "floatCounts",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Raw Score",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.0833,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.0833,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:25.7786349Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersion",
+      "modelVersionConfigName": "",
+      "hasModelVersionConfigName": false,
+      "modelVersionConfigSlug": "",
+      "hasModelVersionConfigSlug": false,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionName": "Grok 4.6",
+      "modelVersionSlug": "grok-4.6",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "ELO-Ranking",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "confidenceIntervalNullable": 10.2,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1449.5,
+              "confidenceInterval": 10.2,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "confidenceIntervalNullable": 10.2,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1449.5,
+              "confidenceInterval": 10.2,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:26.0987033Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "floatCounts",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Raw Score",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.069,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.069,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:26.2521517Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersion",
+      "modelVersionConfigName": "",
+      "hasModelVersionConfigName": false,
+      "modelVersionConfigSlug": "",
+      "hasModelVersionConfigSlug": false,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionName": "Gemini 3.8 Flash",
+      "modelVersionSlug": "gemini-3.8-flash",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "ELO-Ranking",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "confidenceIntervalNullable": 12.9,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1439.7,
+              "confidenceInterval": 12.9,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "confidenceIntervalNullable": 12.9,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1439.7,
+              "confidenceInterval": 12.9,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:26.7447169Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "floatCounts",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Raw Score",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.0655,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.0655,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:27.0917608Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersion",
+      "modelVersionConfigName": "",
+      "hasModelVersionConfigName": false,
+      "modelVersionConfigSlug": "",
+      "hasModelVersionConfigSlug": false,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionName": "Deepseek V4 Pro",
+      "modelVersionSlug": "deepseek-v4-pro-0813",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "ELO-Ranking",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "confidenceIntervalNullable": 16.3,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1387.2,
+              "confidenceInterval": 16.3,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "confidenceIntervalNullable": 16.3,
+              "hasUnevenConfidenceInterval": false,
+              "value": 1387.2,
+              "confidenceInterval": 16.3,
+              "hasConfidenceInterval": true,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:27.2349604Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "floatCounts",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Raw Score",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.0393,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.0393,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-10-22T04:05:27.3820926Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersion",
+      "modelVersionConfigName": "",
+      "hasModelVersionConfigName": false,
+      "modelVersionConfigSlug": "",
+      "hasModelVersionConfigSlug": false,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    }
+  ]
+}

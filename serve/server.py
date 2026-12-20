@@ -216,7 +216,7 @@ def check_settings(a, file_engine: list[str], cli_engine: list[str]) -> None:
 def plan_of(a, file_engine: list[str], cli_engine: list[str]):
     """The engine's gpu plan for a model (see model_plan), or the ValueError it gave; None for a model with no engine to
     ask. It runs the engine, so the models' plans are asked for at once."""
-    if not pack_model(a) or a.mock_engine:
+    if not pack_model(a) or a.mock_engine or (a.model and a.model.lower().endswith(".gguf")):
         return None
     try:
         if gpu_text(a.gpu_mode) == "pool":
@@ -231,6 +231,14 @@ def check_model(a, file_engine: list[str], cli_engine: list[str], used_argv: lis
     `plan` (plan_of) is the engine's answer. ModelError for what keeps the model from starting."""
     cfg = {}                                            # what the model file implies
     lines = cfg["start_lines"] = []                     # printed with the model's other lines once all are checked
+    if a.model and a.model.lower().endswith(".gguf"):
+        from serve.engine import gguf_model
+        try:
+            cfg.update(gguf_model.model_config(a, file_engine + cli_engine))
+        except (OSError, ValueError, KeyError) as e:
+            raise ModelError(f"{a.model}: {e}") from None
+        cfg["items"] = start_items(file_engine, cli_engine, None, a.debug)
+        return cfg
     pack = pack_model(a)
     if pack:
         from serve.engine import modelfile
@@ -374,6 +382,42 @@ def build_model(a, cfg: dict, logs, multi: bool, known) -> Service:
         tok = tokenizer_of(files)
     has_grammar = False
     more_samplers, gbnf_grammar = a.more_samplers == "on", a.gbnf_grammar == "on"
+    if cfg.get("backend") == "llama.cpp":
+        from serve.engine.llama_server import LlamaServerEngine, LlamaVision
+        env = child_env(cfg)
+        sampling_defaults = {**sampling_defaults_from_config(cfg), **a.sampling_launch}
+        shown = [x for x in cfg.get("items", []) if x not in cfg.get("shared_items", ())]
+        shown += sampling_items(sampling_defaults)
+        if cfg.get("vision"):
+            shown.append(f"vision={cfg['vision'].get('mode', 'dynamic')}")
+        print(model_line(cfg.get("model_name", "basalt"), cfg.get("name_width", 0), shown), flush=True)
+        for line in cfg.get("start_lines", []):
+            print(line, flush=True)
+        template = files["chat_template.jinja"].decode("utf-8") if "chat_template.jinja" in files else \
+            (ROOT / "serve/chat_template.jinja").read_text(encoding="utf-8")
+        dialect = dialect_for(cfg.get("arch"), template, cfg.get("chat_protocol"))
+        engine = LlamaServerEngine(cfg, log=cfg.get("log"), env=env, tok=tok)
+        vision = LlamaVision(cfg["vision"], tok=tok, pad_token=dialect.image_pad) if cfg.get("vision") else None
+        svc = Service(engine, tok, Lazy(lambda: dialect.template(template)),
+                      model_name=cfg.get("model_name", "basalt"), vision=vision,
+                      sampling_defaults=sampling_defaults, fit_max_tokens=a.fit_max_tokens, grammar=False,
+                      grammar_engine=False, dialect=dialect, video_max_tokens=a.video_max_tokens or dialect.video_max_tokens or VIDEO_MAX_TOKENS,
+                      more_samplers=False, gbnf_grammar=False)
+        svc.logs = logs
+        svc.idle_unload_s = a.idle_unload or 0
+        svc.max_queued = a.max_queued
+        svc.idle_sleep_s = a.idle_sleep or 0
+        svc.min_free_vram_mib = a.min_free_vram_mib or 0
+        svc.reasoning_budget_tokens = a.reasoning_budget_tokens or 0
+        svc.answer_room = a.answer_room
+        svc.reasoning_effort = a.reasoning_effort
+        svc.thinking_loop_tokens = a.thinking_loop_tokens
+        svc.thinking_max_codeblocks = a.thinking_max_codeblocks
+        svc.force_call_on_reopen = a.force_call_on_reopen
+        svc.gpu_indices, svc.gpu_index = [], 0
+        if multi:
+            svc.start_tries = SWAP_START_TRIES
+        return svc
     if not a.mock_engine:
         vision = None
         env = child_env(cfg)

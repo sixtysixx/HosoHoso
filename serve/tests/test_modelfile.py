@@ -202,6 +202,17 @@ class Vision(Tmp):
         self.assertEqual(cfg["vision"]["engine_bin"], cfg["engine_bin"])   # the encoder is the engine process
         self.assertEqual(cfg["vision"]["mode"], "dynamic")
 
+    def test_qwen4_vision_is_in_engine_only(self):
+        meta = {**META, "gguf_kv": {"general.architecture": "qwen4exp",
+                                     "tokenizer.chat_protocol": "qwen4"}}
+        path = self.build(vision=True, meta=meta)
+        with self.assertRaisesRegex(ValueError,
+                "this model's images are encoded in the engine: --vision dynamic"):
+            modelfile.model_config(modelfile.ModelSpec(path, vision="1"), str(self.engine_bin))
+        cfg = modelfile.model_config(modelfile.ModelSpec(path, vision="dynamic"), str(self.engine_bin))
+        self.assertEqual(cfg["vision"], {"mode": "dynamic", "gpu": True, "engine_bin": cfg["engine_bin"]})
+        self.assertEqual(cfg["args"], ["--model", path, "--vision"])
+
     def test_error_when_the_sidecar_is_missing(self):
         path = self.build(vision=True)
         with self.assertRaisesRegex(ValueError, "basalt-vision"):

@@ -153,16 +153,17 @@ small or held back (a desktop, another process).
   - Speed (RTX 5090 at 400 W, RTX 5060 Ti at 180 W, `--max-context 262144 --kv fp8`, ABBA x1, one card with the CPU experts against
     the peer, with `--expert-cache` forcing the spill):
 
-    | | 1,572 spilled (`--expert-cache 1500`) | 672 spilled (`--expert-cache 2400`) |
-    | --- | --- | --- |
-    | Prompt read, 16K | 6,234 against 7,445 tok/s | 9,855 against 10,393 |
-    | Prompt read, 64K | 5,670 against 6,560 | 8,514 against 8,488 |
-    | Conversation | 116.5 against 290.5 | 244 against 345.5 |
-    | Struct | 112.5 against 404 | 246.5 against 597.5 |
-    | Prose | 128.5 against 254.5 | 242 against 297.5 |
+    |                  | 1,572 spilled (`--expert-cache 1500`) | 672 spilled (`--expert-cache 2400`) |
+    | ---------------- | ------------------------------------- | ----------------------------------- |
+    | Prompt read, 16K | 6,234 against 7,445 tok/s             | 9,855 against 10,393                |
+    | Prompt read, 64K | 5,670 against 6,560                   | 8,514 against 8,488                 |
+    | Conversation     | 116.5 against 290.5                   | 244 against 345.5                   |
+    | Struct           | 112.5 against 404                     | 246.5 against 597.5                 |
+    | Prose            | 128.5 against 254.5                   | 242 against 297.5                   |
 
     At 1M tokens, where the elastic copies bring all 1,938 spilled experts back, one card reads 8,992 tok/s and decodes 365, 650 and
     313 (conversation, struct, prose) and the peer 8,895 and 357, 645 and 311: the peer buys nothing there.
+
   - Quality: with the experts on the peer the BF16 KLD is level with the CPU's (`--expert-cache 1500`: 0.00440 and 97.25% top-1
     against 0.00444 and 97.15% on one card, 100 chunks of wikitext KLD). A peer's prompt differs from a resident card's at summation-order rounding
     (about 0.01 KLD on `--diag-gpu-check`, the same as reordering any expert sum); its decode rows are exact, and with every spilled
@@ -184,12 +185,12 @@ small or held back (a desktop, another process).
 
 Decode and a 16K prompt (`basalt-bench`, seeded, the RTX 5090 held to 16 GB by another process, 400 W + 180 W):
 
-| | RTX 5060 Ti alone, ~1,100 experts in RAM | RTX 5090 at 16 GB + RTX 5060 Ti, split | split at 12 (`--diag-gpu-cut 12`) |
-| --- | --- | --- | --- |
-| Conversation | 59.8 tok/s | 246 | 176 |
-| Struct | 109 | 430 | 323 |
-| Prose | 49.1 | 209 | 142 |
-| Prompt read, 16K | 2,770 tok/s | 9,140 | 6,180 |
+|                  | RTX 5060 Ti alone, ~1,100 experts in RAM | RTX 5090 at 16 GB + RTX 5060 Ti, split | split at 12 (`--diag-gpu-cut 12`) |
+| ---------------- | ---------------------------------------- | -------------------------------------- | --------------------------------- |
+| Conversation     | 59.8 tok/s                               | 246                                    | 176                               |
+| Struct           | 109                                      | 430                                    | 323                               |
+| Prose            | 49.1                                     | 209                                    | 142                               |
+| Prompt read, 16K | 2,770 tok/s                              | 9,140                                  | 6,180                             |
 
 From the two cuts, two RTX 5060 Ti (each layer on a 5060 Ti, 2 crossings) would decode conversation at about 120 tok/s,
 struct 245 and prose 95, and read a 16K prompt at about 4,100 tok/s: an estimate, not a run. An RTX 5090 next to an
@@ -285,12 +286,12 @@ checkerboard (8 x 8 squares of 204 and 153), as the model saw in training; the m
 
 `basalt-bench` (seeded, `-r 2`), RTX 5090 alone at 400 W, the pack above, drafting on:
 
-| | Inkling 2 Mini | llama.cpp, IQ4_NL GGUF | Qwen3.8-27B (Basalt) |
-| --- | ---: | ---: | ---: |
-| Decode: conversation | 347 tok/s | 94.5 | 261 |
-| Decode: struct | 628 tok/s | 92.5 | 768 |
-| Decode: prose | 296 tok/s | 94.5 | 192 |
-| Prompt read | 15,820 tok/s (16K) | 3,093 (`llama-bench` pp512) | 10,757 (16K) |
+|                      |     Inkling 2 Mini |      llama.cpp, IQ4_NL GGUF | Qwen3.8-27B (Basalt) |
+| -------------------- | -----------------: | --------------------------: | -------------------: |
+| Decode: conversation |          347 tok/s |                        94.5 |                  261 |
+| Decode: struct       |          628 tok/s |                        92.5 |                  768 |
+| Decode: prose        |          296 tok/s |                        94.5 |                  192 |
+| Prompt read          | 15,820 tok/s (16K) | 3,093 (`llama-bench` pp512) |         10,757 (16K) |
 
 Drafts accepted: conversation 68.0 %, struct 97.5 %, prose 50.7 %. llama.cpp (29b52d398, `-fa 1`, full offload, no drafting)
 ran the same token ids through `llama-server` with the same lengths and temperatures; `llama-bench` tg128 reads 96.3 tok/s.

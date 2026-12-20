@@ -1,0 +1,6 @@
+tensor=blk.0.attn_q.weight AutoImp type=Q8_0
+W shape=(3072, 2304) H diag len=2304 mean=0.838731
+MSE plain RTN (gguf-py Q8_0): 0.0754263
+MSE diagonal-weighted:        0.0676524
+reduction: 10.307%
+GAIN_GE_1PCT

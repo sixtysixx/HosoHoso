@@ -1409,7 +1409,8 @@ def from_checkpoint(a) -> None:
         is_dense = ck.text.get("model_type") in Q4.DENSE_TYPES      # the dense architecture: a gated MLP, no routed experts
         if is_dense and base is not None:
             die("a dense qwen4 checkpoint takes no BASE: it has no drafter or vision sections to copy")
-        experts = None if is_dense else C.CheckpointExperts(ck, a.expert_stats, a.expert_device, a.expert_batch)
+        experts = None if is_dense else C.CheckpointExperts(ck, a.expert_stats, a.expert_device, a.expert_batch,
+                                                            prune_k=a.prune_experts)
         mx8 = None       # --experts-mxfp8: every layer's experts rounded once from BF16 to MXFP8, in place of experts' NVFP4
         if a.experts_mxfp8:
             if experts is None:
@@ -1423,7 +1424,7 @@ def from_checkpoint(a) -> None:
             dsrc, dcfg = Path(a.drafter) / "model.safetensors", Path(a.drafter) / "config.json"
             if not dsrc.is_file() or not dcfg.is_file():
                 die(f"{a.drafter}: expected model.safetensors and config.json")
-        dense_src = C.CheckpointDense(ck, q6k)
+        dense_src = C.CheckpointDense(ck, q6k, prune_kept=None if experts is None else experts.kept)
         dense_i8 = C.DenseInt8(dense_src, a.dense_i8_scale) if a.dense_i8 else None
         # --dense-i8 only: the int8 copy is the only one; the projections it stands in for leave gguf
         dropped = set(dense_i8.replaced) if a.dense_i8 == "only" else set()
@@ -1435,6 +1436,8 @@ def from_checkpoint(a) -> None:
         if len(ples) > 1 and base is not None:
             die("a BASE has one n-gram table")
         kv = C.model_kv(ck, 18 if q6k else 7, a.name)
+        if experts is not None and experts.kept is not None:
+            kv["qwen4exp.expert_count"] = experts.n_kept
         dense = S.Dense(dense_src, False)
     except (S.ConvertError, Q4.SpecError) as e:
         die(str(e))
@@ -1963,6 +1966,10 @@ def main():
                          "qwen4_expert_stats.py; see checkpoint.expert_stats): mean squares weigh each column's error, "
                          "and second moments, when the file has them, feed each column's error forward (GPTQ); a BF16 or "
                          "FP8 checkpoint")
+    ap.add_argument("--prune-experts", type=int, metavar="K",
+                    help="keep only the K most-routed experts per layer (by n_l in --expert-stats): writes K expert "
+                         "blobs per layer, slices each ffn_gate_inp.weight router to the kept rows in the same order, "
+                         "and sets qwen4exp.expert_count to K; needs --expert-stats")
     ap.add_argument("--expert-device", choices=("cpu", "cuda"), default="cpu",
                     help="where a BF16 or FP8 checkpoint's routed experts are rounded to NVFP4: cpu (the default) or "
                          "cuda (torch on the GPU, a layer at a time, --expert-batch experts at once; the same rule, its "

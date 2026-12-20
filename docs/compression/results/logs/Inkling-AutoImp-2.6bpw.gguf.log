@@ -1,0 +1,127 @@
+$ ../localai/baseline-inkling2/llama\llama-quantize.exe --tensor-type-file Inkling-AutoImp-2.6bpw.gguf.types.txt --imatrix imatrix240.gguf Inkling-2-Mini-BF16.gguf Inkling-AutoImp-2.6bpw.gguf IQ2_XXS 12
+rc=0 181.6s
+load_imatrix: imatrix datasets=['calibration.txt']
+load_imatrix: loaded 392 importance matrix entries from imatrix240.gguf computed on 720 chunks
+
+llama_quantize: quantize time = 180779.55 ms
+llama_quantize:    total time = 180779.55 ms
+
+B -> 0.90 MiB
+[ 690/ 704] blk.23.attn_rel_bias.weight          - [    16,   1024,      1,      1], type =    f32, size = 0.06 MiB
+[ 691/ 704] blk.23.attn_rel_clip.weight          - [    16,     24,      1,      1], type =    f32, size = 0.00 MiB
+[ 692/ 704] blk.23.attn_res_query.weight         - [  2304,      3,      1,      1], type =    f32, size = 0.03 MiB
+[ 693/ 704] blk.23.attn_sink_proj.weight         - [  2304,     24,      1,      1], type =   bf16, size = 0.11 MiB
+[ 694/ 704] blk.23.attn_v.weight                 - [  2304,   1024,      1,      1], type =   bf16, converting to    q8_0 size = 4.50 MiB -> 2.39 MiB
+[ 695/ 704] blk.23.attn_v_conv.weight            - [     4,   1024,      1,      1], type =    f32, size = 0.02 MiB
+[ 696/ 704] blk.23.attn_v_conv_proj.weight       - [  2304,     32,      1,      1], type =   bf16, size = 0.14 MiB
+[ 697/ 704] blk.23.attn_v_inp_norm.weight        - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 698/ 704] blk.23.exp_probs_b.bias              - [   128,      1,      1,      1], type =    f32, size = 0.00 MiB
+[ 699/ 704] blk.23.ffn_down_exps.weight          - [  1152,   2304,    128,      1], type =   bf16, converting to    q2_0 size = 648.00 MiB -> 91.12 MiB
+[ 700/ 704] blk.23.ffn_gate_inp.weight           - [  2304,    128,      1,      1], type =    f32, size = 1.12 MiB
+[ 701/ 704] blk.23.ffn_gate_up_exps.weight       - [  2304,   2304,    128,      1], type =   bf16, converting to   iq2_s size = 1296.00 MiB -> 207.56 MiB
+[ 702/ 704] blk.23.ffn_norm.weight               - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+[ 703/ 704] blk.23.ffn_post_conv.weight          - [     4,   2304,      1,      1], type =    f32, size = 0.04 MiB
+[ 704/ 704] blk.23.ffn_res_query.weight          - [  2304,      1,      1,      1], type =    f32, size = 0.01 MiB
+llama_model_quantize_impl: model size  = 49795.66 MiB (16.0226 BPW)
+llama_model_quantize_impl: quant size  =  8198.64 MiB ( 2.6381 BPW)
+
+$ ../localai/baseline-inkling2/llama\llama-perplexity.exe -m Inkling-AutoImp-2.6bpw.gguf -f Inkling-AutoImp-2.6bpw.gguf.ppl.txt -c 2048 -ngl 99
+rc=0 26.8s
+0.45 minutes
+[1]11.5573,[2]11.7716,[3]10.9294,[4]10.9652,[5]10.4041,[6]10.4175,[7]9.3985,[8]8.8749,[9]8.6028,[10]8.3744,[11]8.6173,[12]8.6885,[13]8.6950,[14]8.7600,[15]8.7405,[16]8.9390,[17]8.8097,[18]8.6291,[19]8.6437,[20]8.6967,[21]8.7141,[22]8.7374,[23]8.7729,
+
+
+0.00.999.235 W load: special_eos_id is not in special_eog_ids - the tokenizer config may be incorrect
+0.05.505.407 I cmn          init: llama threadpool init, n_threads = 12
+0.05.790.721 I 
+0.05.790.905 I system_info: n_threads = 12 (n_threads_batch = 12) / 24 | CUDA : ARCHS = 500,610,700,750,800,860,890,900 | USE_GRAPHS = 1 | FA_QUANTS = q4_0-q4_0,q8_0-q8_0,f16-f16,bf16-bf16,f8_e4m3-f8_e4m3 | NATIVE_FP8 = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | AVX512 = 1 | AVX512_VBMI = 1 | AVX512_VNNI = 1 | AVX512_BF16 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.05.791.034 I perplexity: tokenizing the input ..
+0.05.825.094 I perplexity: tokenization took 34.052 ms
+0.05.825.263 I perplexity: calculating perplexity over 23 chunks, n_ctx=2048, batch_size=2048, n_seq=1
+0.07.039.055 I perplexity: 1.21 seconds per pass - ETA 0.25.784.160 I Final estimate: PPL = 8.7729 +/- 0.14212
+0.25.785.443 W ~llama_context:      CUDA0 compute buffer size of 798.3829 MiB, does not match expectation of 792.3633 MiB
+
+$ ../localai/baseline-inkling2/llama\llama-bench.exe -m Inkling-AutoImp-2.6bpw.gguf -d 2048 -p 512 -n 128 -r 3 -o json
+rc=0 10.2s
+"n_gpu_layers": -1,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "auto",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 512,
+    "n_gen": 0,
+    "n_depth": 2048,
+    "test_time": "2026-12-16T01:23:45Z",
+    "avg_ns": 193170766,
+    "stddev_ns": 8536597,
+    "avg_ts": 2653.890782,
+    "stddev_ts": 114.951378,
+    "samples_ns": [ 202811200, 190130900, 186570200 ],
+    "samples_ts": [ 2524.52, 2692.88, 2744.28 ]
+  },
+  {
+    "build_commit": "c873d177e",
+    "build_number": 13335,
+    "cpu_info": "AMD Ryzen 9 7900X 12-Core Processor            ",
+    "gpu_info": "NVIDIA GeForce RTX 4080 SUPER",
+    "backends": "CUDA",
+    "model_filename": "Inkling-AutoImp-2.6bpw.gguf",
+    "model_type": "inkling2_loop ?B IQ2_XXS - 2.0625 bpw",
+    "model_size": 8596895232,
+    "model_n_params": 26070385152,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 12,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": -1,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "auto",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 0,
+    "n_gen": 128,
+    "n_depth": 2048,
+    "test_time": "2026-12-16T01:23:47Z",
+    "avg_ns": 1320675433,
+    "stddev_ns": 15664445,
+    "avg_ts": 96.929249,
+    "stddev_ts": 1.156561,
+    "samples_ns": [ 1332285900, 1302858900, 1326881500 ],
+    "samples_ts": [ 96.0755, 98.2455, 96.4668 ]
+  }
+]
+
+ggml_cuda_init: found 1 CUDA devices (Total VRAM: 16375 MiB):
+  Device 0: NVIDIA GeForce RTX 4080 SUPER, compute capability 8.9, VMM: yes, VRAM: 16375 MiB
+load_backend: loaded CUDA backend from C:\Users\sixxx\Documents\development\localai\baseline-inkling2\llama\ggml-cuda.dll
+load_backend: loaded RPC backend from C:\Users\sixxx\Documents\development\localai\baseline-inkling2\llama\ggml-rpc.dll
+load_backend: loaded CPU backend from C:\Users\sixxx\Documents\development\localai\baseline-inkling2\llama\ggml-cpu-zen4.dll
+

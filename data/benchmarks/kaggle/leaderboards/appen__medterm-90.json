@@ -1,0 +1,1750 @@
+{
+  "rows": [
+    {
+      "modelVersionConfigNameNullable": "Gemini 4 Neon High Reasoning",
+      "modelVersionConfigSlugNullable": "gemini-4-neon-high-reasoning",
+      "modelVersionName": "Gemini 4 Neon",
+      "modelVersionSlug": "gemini-4-neon",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "(Overall)",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.944426,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.944426,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:00:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawValues",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 2,
+          "benchmarkTaskName": "MedTerm-90 Recall",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 2,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.944426,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.944426,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:00:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawPercentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "Gemini 4 Neon High Reasoning",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "gemini-4-neon-high-reasoning",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "Hydrogen High Reasoning",
+      "modelVersionConfigSlugNullable": "gemini-4-hydrogen-high-reasoning",
+      "modelVersionName": "Gemini 4 Hydrogen",
+      "modelVersionSlug": "gemini-4-hydrogen",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "(Overall)",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.931134,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.931134,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-23T18:01:38.825178Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawValues",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 2,
+          "benchmarkTaskName": "MedTerm-90 Recall",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 2,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.931134,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.931134,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-23T18:01:38.825178Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawPercentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "Hydrogen High Reasoning",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "gemini-4-hydrogen-high-reasoning",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "Muse Wonder 1.0 (Low Reasoning)",
+      "modelVersionConfigSlugNullable": "muse-wonder-1.0-low-reasoning",
+      "modelVersionName": "Muse Wonder 1.0",
+      "modelVersionSlug": "muse-wonder-1.0",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "(Overall)",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.92078,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.92078,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:00:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawValues",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 2,
+          "benchmarkTaskName": "MedTerm-90 Recall",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 2,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.92078,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.92078,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:00:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawPercentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "Muse Wonder 1.0 (Low Reasoning)",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "muse-wonder-1.0-low-reasoning",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "GPT-Audio",
+      "modelVersionConfigSlugNullable": "gpt-audio",
+      "modelVersionName": "GPT-Audio",
+      "modelVersionSlug": "gpt-audio",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "(Overall)",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.889386,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.889386,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:00:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawValues",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 2,
+          "benchmarkTaskName": "MedTerm-90 Recall",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 2,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.889386,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.889386,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:00:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawPercentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "GPT-Audio",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "gpt-audio",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "ElevenLabs Scribe v3",
+      "modelVersionConfigSlugNullable": "elevenlabs-scribe-v3",
+      "modelVersionName": "ElevenLabs Scribe v3",
+      "modelVersionSlug": "elevenlabs-scribe-v3",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "(Overall)",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.876361,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.876361,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:35:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawValues",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 2,
+          "benchmarkTaskName": "MedTerm-90 Recall",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 2,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.876361,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.876361,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:35:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawPercentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "ElevenLabs Scribe v3",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "elevenlabs-scribe-v3",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "ElevenLabs Scribe v2 Medical",
+      "modelVersionConfigSlugNullable": "elevenlabs-scribe-v2-medical",
+      "modelVersionName": "ElevenLabs Scribe v2 Medical",
+      "modelVersionSlug": "elevenlabs-scribe-v2-medical",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "(Overall)",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.875726,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.875726,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:30:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawValues",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 2,
+          "benchmarkTaskName": "MedTerm-90 Recall",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 2,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.875726,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.875726,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:30:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawPercentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "ElevenLabs Scribe v2 Medical",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "elevenlabs-scribe-v2-medical",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "Qwen3.8 Omni Flash",
+      "modelVersionConfigSlugNullable": "qwen3.8-omni-flash",
+      "modelVersionName": "Qwen3.8 Omni Flash",
+      "modelVersionSlug": "qwen3.8-omni-flash",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "(Overall)",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.874658,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.874658,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:00:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawValues",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 2,
+          "benchmarkTaskName": "MedTerm-90 Recall",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 2,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.874658,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.874658,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:00:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawPercentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "Qwen3.8 Omni Flash",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "qwen3.8-omni-flash",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "ElevenLabs Scribe v2",
+      "modelVersionConfigSlugNullable": "elevenlabs-scribe-v2",
+      "modelVersionName": "ElevenLabs Scribe v2",
+      "modelVersionSlug": "elevenlabs-scribe-v2",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "(Overall)",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.841393,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.841393,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:30:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawValues",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 2,
+          "benchmarkTaskName": "MedTerm-90 Recall",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 2,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.841393,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.841393,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:30:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawPercentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "ElevenLabs Scribe v2",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "elevenlabs-scribe-v2",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "MAI-Transcribe-2",
+      "modelVersionConfigSlugNullable": "mai-transcribe-2",
+      "modelVersionName": "MAI-Transcribe-2",
+      "modelVersionSlug": "mai-transcribe-2",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "(Overall)",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.837085,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.837085,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:30:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawValues",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 2,
+          "benchmarkTaskName": "MedTerm-90 Recall",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 2,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.837085,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.837085,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:30:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawPercentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "MAI-Transcribe-2",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "mai-transcribe-2",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "Gemini 3.1 Flash-Lite High Reasoning",
+      "modelVersionConfigSlugNullable": "gemini-3.1-flash-lite-high-reasoning",
+      "modelVersionName": "Gemini 3.1 Flash-Lite Preview",
+      "modelVersionSlug": "gemini-3.1-flash-lite-preview",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "(Overall)",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.835148,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.835148,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:00:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawValues",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 2,
+          "benchmarkTaskName": "MedTerm-90 Recall",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 2,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.835148,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.835148,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:00:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawPercentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "Gemini 3.1 Flash-Lite High Reasoning",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "gemini-3.1-flash-lite-high-reasoning",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "GPT-Transcribe",
+      "modelVersionConfigSlugNullable": "gpt-transcribe",
+      "modelVersionName": "GPT-Transcribe",
+      "modelVersionSlug": "gpt-transcribe",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "(Overall)",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.826097,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.826097,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:30:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawValues",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 2,
+          "benchmarkTaskName": "MedTerm-90 Recall",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 2,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.826097,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.826097,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:30:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawPercentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "GPT-Transcribe",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "gpt-transcribe",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "GPT-Audio Mini",
+      "modelVersionConfigSlugNullable": "gpt-audio-mini",
+      "modelVersionName": "GPT-Audio Mini",
+      "modelVersionSlug": "gpt-audio-mini",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "(Overall)",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.825663,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.825663,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:00:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawValues",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 2,
+          "benchmarkTaskName": "MedTerm-90 Recall",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 2,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.825663,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.825663,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:00:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawPercentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "GPT-Audio Mini",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "gpt-audio-mini",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "Gemini 3.5 Transcribe",
+      "modelVersionConfigSlugNullable": "gemini-3.5-transcribe",
+      "modelVersionName": "Gemini 3.5 Transcribe",
+      "modelVersionSlug": "gemini-3.5-transcribe",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "(Overall)",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.809599,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.809599,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:30:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawValues",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 2,
+          "benchmarkTaskName": "MedTerm-90 Recall",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 2,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.809599,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.809599,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:30:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawPercentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "Gemini 3.5 Transcribe",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "gemini-3.5-transcribe",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "Muse Voice Transcribe 1.0",
+      "modelVersionConfigSlugNullable": "muse-voice-transcribe-1.0",
+      "modelVersionName": "Muse Voice Transcribe 1.0",
+      "modelVersionSlug": "muse-voice-transcribe-1.0",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "(Overall)",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.786487,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.786487,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:30:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawValues",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 2,
+          "benchmarkTaskName": "MedTerm-90 Recall",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 2,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.786487,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.786487,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:30:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawPercentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "Muse Voice Transcribe 1.0",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "muse-voice-transcribe-1.0",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "Muse Ember 1.0 (Low Reasoning)",
+      "modelVersionConfigSlugNullable": "muse-ember-1.0-low-reasoning",
+      "modelVersionName": "Muse Ember 1.0",
+      "modelVersionSlug": "muse-ember-1.0",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "(Overall)",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.75369,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.75369,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:00:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawValues",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 2,
+          "benchmarkTaskName": "MedTerm-90 Recall",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 2,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.75369,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.75369,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:00:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawPercentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "Muse Ember 1.0 (Low Reasoning)",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "muse-ember-1.0-low-reasoning",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "Nemotron 3.5 Transcribe",
+      "modelVersionConfigSlugNullable": "nemotron-3.5-transcribe",
+      "modelVersionName": "Nemotron 3.5 Transcribe",
+      "modelVersionSlug": "nemotron-3.5-transcribe",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "(Overall)",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.730145,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.730145,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:35:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawValues",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 2,
+          "benchmarkTaskName": "MedTerm-90 Recall",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 2,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.730145,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.730145,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:35:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawPercentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "Nemotron 3.5 Transcribe",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "nemotron-3.5-transcribe",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "Gemini 3.5 Flash-Lite High Reasoning",
+      "modelVersionConfigSlugNullable": "gemini-3-5-flash-lite-high-reasoning",
+      "modelVersionName": "Gemini 3.5 Flash-Lite",
+      "modelVersionSlug": "gemini-3.5-flash-lite",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "(Overall)",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.673369,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.673369,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:00:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawValues",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 2,
+          "benchmarkTaskName": "MedTerm-90 Recall",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 2,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.673369,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.673369,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:00:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawPercentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "Gemini 3.5 Flash-Lite High Reasoning",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "gemini-3-5-flash-lite-high-reasoning",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "Grok STT 2.0",
+      "modelVersionConfigSlugNullable": "grok-stt-2.0",
+      "modelVersionName": "Grok STT 2.0",
+      "modelVersionSlug": "grok-stt-2.0",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "(Overall)",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.637499,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.637499,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:30:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawValues",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 2,
+          "benchmarkTaskName": "MedTerm-90 Recall",
+          "benchmarkTaskSlug": "",
+          "taskVersion": 2,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.637499,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.637499,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:30:00Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "rawPercentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "Grok STT 2.0",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "grok-stt-2.0",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    }
+  ]
+}

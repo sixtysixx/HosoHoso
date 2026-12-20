@@ -60,14 +60,14 @@ python3 tools/convert/convert.py --checkpoint Qwen4-35B-A3B --experts-mxfp8 0-39
     --drafter Qwen4-35B-A3B-Dflash2 --out Qwen4-35B-A3B-MXFP8.basalt
 ```
 
-| Part | Form |
-| --- | --- |
-| Routed experts | MXFP8 (type 46), every layer, rounded once from BF16 (as `--splice --experts-mxfp8` above) |
+| Part                                         | Form                                                                                                         |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Routed experts                               | MXFP8 (type 46), every layer, rounded once from BF16 (as `--splice --experts-mxfp8` above)                   |
 | Attention, GDN and shared-expert projections | Q8_0 blocks in `gguf` (`--dense-q8-0`), the prompt path on the int8 tensor cores, per-32 activation rounding |
-| Hyper-connections | `hc8`: int8 codes with an fp16 scale per 32 values, from the BF16 matrices |
-| Output head | `head_i8` (`--head-i8`), beside the Q8_0 `output.weight` |
-| n-gram table | Q8_0 (`--ple-q q8_0`) |
-| Drafters | the MTP layer from the checkpoint's `mtp.*` tensors, DFlash 2 as `dflash2` (`--drafter`) |
+| Hyper-connections                            | `hc8`: int8 codes with an fp16 scale per 32 values, from the BF16 matrices                                   |
+| Output head                                  | `head_i8` (`--head-i8`), beside the Q8_0 `output.weight`                                                     |
+| n-gram table                                 | Q8_0 (`--ple-q q8_0`)                                                                                        |
+| Drafters                                     | the MTP layer from the checkpoint's `mtp.*` tensors, DFlash 2 as `dflash2` (`--drafter`)                     |
 
 A checkpoint revision that changes only the MTP weights is built from a directory that links the base shards and holds the new
 ones. The pack runs on one GPU like every MXFP8 pack; its experts are 33.2 GB, and what the card cannot hold streams over PCIe.

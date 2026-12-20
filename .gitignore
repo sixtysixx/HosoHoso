@@ -16,6 +16,7 @@ __pycache__/
 /.ccache/
 .DS_Store
 .arive/
+.omp/
 basalt_config.json
 basalt_config.totals.json
 basalt_config.totals.prev.json
@@ -29,5 +30,24 @@ basalt_config.totals.prev.json
 *.gguf
 *.basalt
 
+# compression tool artifacts, datasets and build outputs
+/artifacts/
+/out/
+/calibration.txt
+/wiki.train.tokens
+/orig/
+/qwen4-src/
+/*.gguf.log
+/*.gguf.ppl.txt
+/*.gguf.types.txt
 *.types.txt
+node_modules/
+*.syso
+/tools/compress/gui/bin/
+/tools/compress/gui/.task/
+/tools/compress/gui/frontend/dist/
 
+# compression evidence under docs/ is tracked despite *.log
+!/docs/compression/results/**
+!/docs/compression/results/**/*.log
+.omp

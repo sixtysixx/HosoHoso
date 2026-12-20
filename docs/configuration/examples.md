@@ -7,7 +7,9 @@ Start with `bin/basalt serve --config basalt_config.json`. Model paths are relat
 ```json
 {
   "version": 2,
-  "models": [{ "model": "model.basalt", "gpu": "0", "max-context": 262144, "kv": "int8" }],
+  "models": [
+    { "model": "model.basalt", "gpu": "0", "max-context": 262144, "kv": "int8" }
+  ],
   "engine": { "resident-experts": true, "vram-reserve-mib": 700 },
   "server": { "host": "127.0.0.1", "port": 8080 }
 }
@@ -24,7 +26,14 @@ The whole model sits on the card; the context takes what the weights leave ([gui
 ```json
 {
   "version": 2,
-  "models": [{ "model": "Inkling-2-Mini-NVFP4-MX8.basalt", "gpu": "0", "max-context": 262144, "vision": "dynamic" }],
+  "models": [
+    {
+      "model": "Inkling-2-Mini-NVFP4-MX8.basalt",
+      "gpu": "0",
+      "max-context": 262144,
+      "vision": "dynamic"
+    }
+  ],
   "server": { "host": "127.0.0.1", "port": 8080 }
 }
 ```

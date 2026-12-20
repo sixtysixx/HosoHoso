@@ -14,14 +14,14 @@ slots still depend on when each arrives.
 
 ## Settings
 
-| Setting | Default | Trade-off |
-| --- | --- | --- |
-| `adapt-every` | 1 on a server, 4 with `gpu-mode split` | Fewer, later rounds cost less link, but a topic change or a fresh engine waits N windows. |
-| `adapt-swaps` | 96 | Bigger rounds catch up faster and move more bytes (about 2.6 MiB per NVFP4 expert each way). The RAM copy keeps four times N free places for the evicted experts; when the RAM has no room beside the experts, the copy gives back the coldest ones to keep them and warns when it cannot. |
-| `peer-adapt-swaps` | `adapt-swaps` | Same, on the peer's link. `0` freezes the peer tier. |
-| `adapt-decay` | 0.85 (0.7 with `gpu-mode split`) | Lower follows topic changes sooner. Higher keeps a long-run placement. |
-| `expert-profile-save` | off | Saves the placement; a continuing workload starts on it, a different one starts wrong. |
-| `expert-profile-save-every` | 10 minutes | With a save path and adaptive swapping enabled, the next generation request after this interval saves the learned placement before reading its prompt. Use `0` to save only on shutdown. |
+| Setting                     | Default                                | Trade-off                                                                                                                                                                                                                                                                                  |
+| --------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `adapt-every`               | 1 on a server, 4 with `gpu-mode split` | Fewer, later rounds cost less link, but a topic change or a fresh engine waits N windows.                                                                                                                                                                                                  |
+| `adapt-swaps`               | 96                                     | Bigger rounds catch up faster and move more bytes (about 2.6 MiB per NVFP4 expert each way). The RAM copy keeps four times N free places for the evicted experts; when the RAM has no room beside the experts, the copy gives back the coldest ones to keep them and warns when it cannot. |
+| `peer-adapt-swaps`          | `adapt-swaps`                          | Same, on the peer's link. `0` freezes the peer tier.                                                                                                                                                                                                                                       |
+| `adapt-decay`               | 0.85 (0.7 with `gpu-mode split`)       | Lower follows topic changes sooner. Higher keeps a long-run placement.                                                                                                                                                                                                                     |
+| `expert-profile-save`       | off                                    | Saves the placement; a continuing workload starts on it, a different one starts wrong.                                                                                                                                                                                                     |
+| `expert-profile-save-every` | 10 minutes                             | With a save path and adaptive swapping enabled, the next generation request after this interval saves the learned placement before reading its prompt. Use `0` to save only on shutdown.                                                                                                   |
 
 An idle server does not wake up to write a profile. The periodic check waits for routing counts from earlier work.
 Graceful shutdown still saves the profile even when the interval has not elapsed.

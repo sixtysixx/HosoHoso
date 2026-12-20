@@ -60,13 +60,13 @@ The [quality suite](quality-suite.md) subset (chat, multilingual and 20 code con
 only in their experts' rounding and the n-gram table's format. The reference is the vLLM BF16 model. `unsloth UD-Q4_K_XL` is
 the GGUF scored on the same rows. Its experts average about 5.3 bits per weight (Q4_K to Q6_K by layer), against NVFP4's 4.5.
 
-| Experts | n-gram table | KLD mean | Top-1 | chat KLD | multi KLD | code KLD |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Model Optimizer's rule (scale amax / 6) | Q8_0 | 0.1191 | 90.87% | 0.1230 | 0.1488 | 0.0197 |
-| least-squares scales | Q8_0 | 0.1037 | 91.43% | 0.1074 | 0.1288 | 0.0178 |
-| weighted scales | Q8_0 | 0.1016 | 91.56% | 0.1055 | 0.1255 | 0.0171 |
-| weighted scales | IQ4_NL | 0.1029 | 91.56% | 0.1064 | 0.1281 | 0.0176 |
-| error feedback (gate/up layer H, down own H) | IQ4_NL | 0.0966 | 91.86% | 0.0980 | 0.1256 | 0.0157 |
-| unsloth UD-Q4_K_XL | IQ4_NL | 0.0675 | 93.30% | 0.0683 | 0.0881 | 0.0108 |
+| Experts                                      | n-gram table | KLD mean |  Top-1 | chat KLD | multi KLD | code KLD |
+| -------------------------------------------- | ------------ | -------: | -----: | -------: | --------: | -------: |
+| Model Optimizer's rule (scale amax / 6)      | Q8_0         |   0.1191 | 90.87% |   0.1230 |    0.1488 |   0.0197 |
+| least-squares scales                         | Q8_0         |   0.1037 | 91.43% |   0.1074 |    0.1288 |   0.0178 |
+| weighted scales                              | Q8_0         |   0.1016 | 91.56% |   0.1055 |    0.1255 |   0.0171 |
+| weighted scales                              | IQ4_NL       |   0.1029 | 91.56% |   0.1064 |    0.1281 |   0.0176 |
+| error feedback (gate/up layer H, down own H) | IQ4_NL       |   0.0966 | 91.86% |   0.0980 |    0.1256 |   0.0157 |
+| unsloth UD-Q4_K_XL                           | IQ4_NL       |   0.0675 | 93.30% |   0.0683 |    0.0881 |   0.0108 |
 
 Paired against the first row, error feedback lowers KLD by 0.0225 ± 0.0013 and raises top-1 by 0.99 ± 0.08 points.

@@ -23,19 +23,19 @@ build. Geometry: 2560 hidden, 4 hyper-connection streams, 48 layers (36 GDN, 12 
 
 ## Where each stage rounds
 
-| Stage | Format | Arithmetic |
-|---|---|---|
-| Routed experts (GGUF packs) | GGUF blocks, byte for byte; mixed types across layers, and within one (UD-IQ1_S: IQ2_S gate, IQ2_XXS up) | q8_1 activations, dp4a or int8 mma, fp32 scales |
-| Routed experts (NVFP4) | NVIDIA's E2M1 codes and UE4M3 scales, 4.5 bits/weight; FP32 tail `{s_gate, s_up, s_down}` | q8_1 activations, exact int32 per 16-value sub-block, fp32 scales; tails applied in fp32 |
-| Routed experts ([EXL3 packs](exl3.md)) | Checkpoint mul1 trellises and fp16 sign-and-scale vectors | fp32 Hadamard transforms per expert and matrix. The GPU uses fp16 hi/lo activations and fp32 MMA sums. The CPU uses int16 activations and int32 block sums. |
-| Dense projections (attention, GDN qkv/z/out, QSA) | Q8_0 (or Q6_K in the NVFP4 pack; Q4_K/Q5_K/Q6_K in others) | q8_1 activations, int8 tensor-core dot, exact int32 per 32 block |
-| Router, GDN alpha/beta, indexer, PLE key/value | BF16 as stored | fp32 activations and sums |
-| Hyper-connections | int8 copy, one fp16 scale per 32 inputs (`hc8`); the hc read takes fp32 activations | fp32 sums; the up product uses fp16 hi/lo mma |
-| Token embedding | GGUF type; one row dequantized to fp32 per token | fp32 |
-| Output head | Q8_0 (NVFP4 pack) or Q6_K (IQ3_S pack) | two-stage in verify, see [head](#two-stage-verify-head) |
-| Drafter | Q8_0 and BF16 dense; Q2_0 experts in VRAM | proposes only; verify decides |
-| KV cache | fp16 (default), int8 (fp16 scale per 64), q4_0, k8v4, k8v5 (experimental) | K/V dequantized to fp32; scores and softmax fp32 |
-| GDN state and conv history | fp32 | fp32 |
+| Stage                                             | Format                                                                                                   | Arithmetic                                                                                                                                                  |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Routed experts (GGUF packs)                       | GGUF blocks, byte for byte; mixed types across layers, and within one (UD-IQ1_S: IQ2_S gate, IQ2_XXS up) | q8_1 activations, dp4a or int8 mma, fp32 scales                                                                                                             |
+| Routed experts (NVFP4)                            | NVIDIA's E2M1 codes and UE4M3 scales, 4.5 bits/weight; FP32 tail `{s_gate, s_up, s_down}`                | q8_1 activations, exact int32 per 16-value sub-block, fp32 scales; tails applied in fp32                                                                    |
+| Routed experts ([EXL3 packs](exl3.md))            | Checkpoint mul1 trellises and fp16 sign-and-scale vectors                                                | fp32 Hadamard transforms per expert and matrix. The GPU uses fp16 hi/lo activations and fp32 MMA sums. The CPU uses int16 activations and int32 block sums. |
+| Dense projections (attention, GDN qkv/z/out, QSA) | Q8_0 (or Q6_K in the NVFP4 pack; Q4_K/Q5_K/Q6_K in others)                                               | q8_1 activations, int8 tensor-core dot, exact int32 per 32 block                                                                                            |
+| Router, GDN alpha/beta, indexer, PLE key/value    | BF16 as stored                                                                                           | fp32 activations and sums                                                                                                                                   |
+| Hyper-connections                                 | int8 copy, one fp16 scale per 32 inputs (`hc8`); the hc read takes fp32 activations                      | fp32 sums; the up product uses fp16 hi/lo mma                                                                                                               |
+| Token embedding                                   | GGUF type; one row dequantized to fp32 per token                                                         | fp32                                                                                                                                                        |
+| Output head                                       | Q8_0 (NVFP4 pack) or Q6_K (IQ3_S pack)                                                                   | two-stage in verify, see [head](#two-stage-verify-head)                                                                                                     |
+| Drafter                                           | Q8_0 and BF16 dense; Q2_0 experts in VRAM                                                                | proposes only; verify decides                                                                                                                               |
+| KV cache                                          | fp16 (default), int8 (fp16 scale per 64), q4_0, k8v4, k8v5 (experimental)                                | K/V dequantized to fp32; scores and softmax fp32                                                                                                            |
+| GDN state and conv history                        | fp32                                                                                                     | fp32                                                                                                                                                        |
 
 `q4_0` fuses K/V post-processing (norm, RoPE, the Hadamard rotation and the Q4_0 pack) and uses the same decode
 attention launches as `int8`. Attention copies packed rows directly into shared memory, then unpacks in registers
@@ -64,15 +64,15 @@ scores the decode path. A solo request reads a part of up to `--short-read` toke
 every part batched, so a short prompt rounds differently solo and in a slot (about 1e-3 relative in the GDN state). Decode rows
 themselves have the same bits solo and batched ([greedy identity](quality.md#greedy-identity)).
 
-| Path | Format | Rounding |
-|---|---|---|
-| Dense projections | fp16 weights and activations, cuBLAS, fp32 accumulate | fp16 activations |
-| Routed experts, MMQ | q8_1 activations, int8 mma | int8 activation rounding (every MMQ format) |
-| Routed experts, FP4 tensor cores (NVFP4, chunks of 1,024 or more) | E2M1 activations with a UE4M3 scale per 16 values and one fp32 scale per token; `mma kind::mxf4nvf4` | W4A4; numerics change against MMQ |
+| Path                                                                                                                                                                      | Format                                                                                                                      | Rounding                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Dense projections                                                                                                                                                         | fp16 weights and activations, cuBLAS, fp32 accumulate                                                                       | fp16 activations                                                                                                           |
+| Routed experts, MMQ                                                                                                                                                       | q8_1 activations, int8 mma                                                                                                  | int8 activation rounding (every MMQ format)                                                                                |
+| Routed experts, FP4 tensor cores (NVFP4, chunks of 1,024 or more)                                                                                                         | E2M1 activations with a UE4M3 scale per 16 values and one fp32 scale per token; `mma kind::mxf4nvf4`                        | W4A4; numerics change against MMQ                                                                                          |
 | Routed experts, fused int8 (native packs, chunks of 6,144 or more): IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS or IQ3_S gate/up with one format for gate and up, Q2_0 or IQ4_NL down | weights decoded to their exact int8 values in the mma fragments, int8 activations, int32 dot products, fp32 scales and sums | the same int8 activation rounding as MMQ, summed in another order (rel RMS 3e-5 to 6e-5 against the earlier fused kernels) |
-| Routed experts, CPU pool (chunks under 6,144 tokens) | ggml dot products, the same as decode's RAM tier | the CPU rounding above |
-| Attention | int8 and fp16 KV: q and p in fp16, one fp16 mma, fp32 accumulate (q4_0 KV: hi + lo fp16 parts) | output within 1.5e-3 of an FP64 reference |
-| GDN | chunked delta rule, 16 tokens per chunk; state and gates fp32; BF16 and TF32 tensor cores | output depends on where the 16-token grid falls (about 1e-3 relative) |
+| Routed experts, CPU pool (chunks under 6,144 tokens)                                                                                                                      | ggml dot products, the same as decode's RAM tier                                                                            | the CPU rounding above                                                                                                     |
+| Attention                                                                                                                                                                 | int8 and fp16 KV: q and p in fp16, one fp16 mma, fp32 accumulate (q4_0 KV: hi + lo fp16 parts)                              | output within 1.5e-3 of an FP64 reference                                                                                  |
+| GDN                                                                                                                                                                       | chunked delta rule, 16 tokens per chunk; state and gates fp32; BF16 and TF32 tensor cores                                   | output depends on where the 16-token grid falls (about 1e-3 relative)                                                      |
 
 Rounding moves with the chunking: the K/V rounding follows the chunk boundaries, and `--prefill auto` picks the chunk cap from the
 placement (16,384 tokens on one card that holds every expert in VRAM, up to 65,536 when experts stream from RAM;
@@ -81,14 +81,14 @@ Split reads across cards match a main-card read: KLD mean 0.0008 (65,535 tokens)
 
 Measured prefill numbers (NVIDIA-checkpoint NVFP4 pack, 400 W + 180 W, T 3, int8 KV, 100-chunk gate unless noted):
 
-| Measurement | Result |
-|---|---|
-| FP4 tensor cores vs MMQ, 2,049-token prompts, 24 chunks | KLD 0.0455 against 0.0437 (+0.0018 [+0.0002, +0.0035]); top-1 -0.19 points |
-| FP4 vs MMQ, 8,193-token prompts, 6 chunks | KLD +0.0008 [-0.0015, +0.0030]; not resolved at 6 chunks |
-| FP4 vs MMQ speed, 400 W + 180 W, cold | MMQ 17 to 19% slower: 16K 6,456 against 7,807 tok/s; 64K 8,201 against 10,126 tok/s |
-| CPU share 0 (all GPU) against 1 (all CPU), NVFP4 DQ6_K, 20 chunks | PPL 2.3046 / 2.3068, KLD 0.07337 / 0.07085, top-1 93.04% / 93.12%; paired +0.0025 [-0.0005, +0.0055] |
-| Fused int8 kernels for every format of a native pack, against the earlier kernels (GSQ-RCO IQ3_XXS, RTX 5080, 360 W; wikitext-2 KLD against llama.cpp on the same GGUF, 4 chunks of 16,384, 8,192 prefilled, paired) | KLD +0.00003 [-0.00032, +0.00035]; top-1 -0.09 points [-0.27, +0.12]; within noise |
-| K-quant MMQ against the FP16 path | rel RMS 1.08e-2 against 5e-4 (MMQ carries int8 activation rounding); 100-chunk gate within run noise |
+| Measurement                                                                                                                                                                                                          | Result                                                                                               |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| FP4 tensor cores vs MMQ, 2,049-token prompts, 24 chunks                                                                                                                                                              | KLD 0.0455 against 0.0437 (+0.0018 [+0.0002, +0.0035]); top-1 -0.19 points                           |
+| FP4 vs MMQ, 8,193-token prompts, 6 chunks                                                                                                                                                                            | KLD +0.0008 [-0.0015, +0.0030]; not resolved at 6 chunks                                             |
+| FP4 vs MMQ speed, 400 W + 180 W, cold                                                                                                                                                                                | MMQ 17 to 19% slower: 16K 6,456 against 7,807 tok/s; 64K 8,201 against 10,126 tok/s                  |
+| CPU share 0 (all GPU) against 1 (all CPU), NVFP4 DQ6_K, 20 chunks                                                                                                                                                    | PPL 2.3046 / 2.3068, KLD 0.07337 / 0.07085, top-1 93.04% / 93.12%; paired +0.0025 [-0.0005, +0.0055] |
+| Fused int8 kernels for every format of a native pack, against the earlier kernels (GSQ-RCO IQ3_XXS, RTX 5080, 360 W; wikitext-2 KLD against llama.cpp on the same GGUF, 4 chunks of 16,384, 8,192 prefilled, paired) | KLD +0.00003 [-0.00032, +0.00035]; top-1 -0.09 points [-0.27, +0.12]; within noise                   |
+| K-quant MMQ against the FP16 path                                                                                                                                                                                    | rel RMS 1.08e-2 against 5e-4 (MMQ carries int8 activation rounding); 100-chunk gate within run noise |
 
 ## QAD checkpoint
 
@@ -96,11 +96,11 @@ The [QAD pack](../model-file/qwen38-flash-next.md#flash-next-qad-pack) keeps the
 MXFP8 projections and NVFP4 shared experts to Q6_K. Gate: 100 chunks, 400 W + 180 W, tiers pinned, int8 KV; decode is
 `basalt-bench` on two cards, int8 KV.
 
-| Pack | PPL | KLD mean | same top-1 | decode |
-| --- | --- | --- | --- | --- |
-| NVFP4 | 3.3076 | 0.0628 | 91.55% | 484 tok/s |
-| QAD | 3.1516 | 0.0833 | 90.49% | 470 tok/s |
-| QAD, Q8_0 dense | 3.1552 | 0.0794 | 90.78% | 469 tok/s |
+| Pack            | PPL    | KLD mean | same top-1 | decode    |
+| --------------- | ------ | -------- | ---------- | --------- |
+| NVFP4           | 3.3076 | 0.0628   | 91.55%     | 484 tok/s |
+| QAD             | 3.1516 | 0.0833   | 90.49%     | 470 tok/s |
+| QAD, Q8_0 dense | 3.1552 | 0.0794   | 90.78%     | 469 tok/s |
 
 QAD against NVFP4, paired: dKLD +0.0205 [+0.0175, +0.0236], dNLL -0.048 [-0.055, -0.041]. The Q6_K re-quantization is
 +0.0039 [+0.0025, +0.0053] of that KLD; the rest is the checkpoint, which the distillation made sharper on wikitext and
@@ -112,27 +112,27 @@ Gate: 100 chunks, 400 W + 180 W, tiers pinned. Paired against the default (Q6_K 
 the mean over chunks with a 95% interval. **Lossless** means the interval contains 0 or the output is bitwise equal. **Measurable**
 means it excludes 0.
 
-| Switch | Paired dKLD [95% CI] | Top-1 points | Verdict |
-|---|---|---|---|
-| Q6_K dense projections, against BF16 dense | -0.0072 [-0.0086, -0.0058] | +0.82 | measurable |
-| Q6_K dense, against Q8_0 dense | -0.0059 [-0.0074, -0.0043] | +0.55 | measurable |
-| Q8_0 dense, against BF16 dense | -0.0014 [-0.0025, -0.0003] | +0.27 | measurable |
-| int8 hc copy (`hc8`) in decode | -0.0002 [-0.0014, +0.0011] | +0.02 | lossless |
-| int8 activations into GDN and QSA projections | -0.0004 [-0.0014, +0.0006] | -0.04 | lossless |
-| int8 activations into the shared expert | +0.0005 [-0.0004, +0.0014] | -0.02 | lossless |
-| int8 activations into the head | -0.00009 [-0.00012, -0.00005] | 0.00 | measurable, 0.1% of KLD |
-| int8 activations into routed experts (W4A8) | +0.0002 [-0.0008, +0.0012] | -0.15 | lossless |
-| fast math and approximate intrinsics | -0.0003 [-0.0012, +0.0006] | +0.11 | lossless |
-| int8 KV against fp16 KV | +0.0000 [-0.0010, +0.0010] | +0.15 | lossless |
-| fp16 KV prompt attention, one fp16 mma against hi + lo parts | -0.0003 [-0.0012, +0.0006] | -0.09 | lossless |
-| k8v4 KV | +0.0056 [+0.0038, +0.0073] | -0.20 | measurable |
-| q4_0 KV | +0.0093 [+0.0074, +0.0112] | -0.38 | measurable |
-| CPU tier against GPU tiers (98.8% of rows on the CPU) | -0.0005 [-0.0015, +0.0005] | +0.28 | lossless |
-| prompt path against decode | -0.0000 [-0.0010, +0.0009] | +0.13 | lossless |
-| verify window width, T 1 against T 3 | 0 | 0 | lossless, 5,100 of 5,100 rows bitwise equal |
-| fp16 against fp32 indexer keys (below 2,048 tokens) | 0 | 0 | no effect, 25,500 of 25,500 rows equal |
-| Q5_0 down layers on MMQ prefill and the device-planned decode tail, against the dequant GEMM and the host-planned tail: UD-Q3_K_XL (20 such layers) | -0.0005 [-0.0014, +0.0005] | +0.17 | lossless |
-| the same on UD-Q2_K_XL (one such layer) | +0.0004 [-0.0006, +0.0013] | -0.03 | lossless |
+| Switch                                                                                                                                              | Paired dKLD [95% CI]          | Top-1 points | Verdict                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------ | ------------------------------------------- |
+| Q6_K dense projections, against BF16 dense                                                                                                          | -0.0072 [-0.0086, -0.0058]    | +0.82        | measurable                                  |
+| Q6_K dense, against Q8_0 dense                                                                                                                      | -0.0059 [-0.0074, -0.0043]    | +0.55        | measurable                                  |
+| Q8_0 dense, against BF16 dense                                                                                                                      | -0.0014 [-0.0025, -0.0003]    | +0.27        | measurable                                  |
+| int8 hc copy (`hc8`) in decode                                                                                                                      | -0.0002 [-0.0014, +0.0011]    | +0.02        | lossless                                    |
+| int8 activations into GDN and QSA projections                                                                                                       | -0.0004 [-0.0014, +0.0006]    | -0.04        | lossless                                    |
+| int8 activations into the shared expert                                                                                                             | +0.0005 [-0.0004, +0.0014]    | -0.02        | lossless                                    |
+| int8 activations into the head                                                                                                                      | -0.00009 [-0.00012, -0.00005] | 0.00         | measurable, 0.1% of KLD                     |
+| int8 activations into routed experts (W4A8)                                                                                                         | +0.0002 [-0.0008, +0.0012]    | -0.15        | lossless                                    |
+| fast math and approximate intrinsics                                                                                                                | -0.0003 [-0.0012, +0.0006]    | +0.11        | lossless                                    |
+| int8 KV against fp16 KV                                                                                                                             | +0.0000 [-0.0010, +0.0010]    | +0.15        | lossless                                    |
+| fp16 KV prompt attention, one fp16 mma against hi + lo parts                                                                                        | -0.0003 [-0.0012, +0.0006]    | -0.09        | lossless                                    |
+| k8v4 KV                                                                                                                                             | +0.0056 [+0.0038, +0.0073]    | -0.20        | measurable                                  |
+| q4_0 KV                                                                                                                                             | +0.0093 [+0.0074, +0.0112]    | -0.38        | measurable                                  |
+| CPU tier against GPU tiers (98.8% of rows on the CPU)                                                                                               | -0.0005 [-0.0015, +0.0005]    | +0.28        | lossless                                    |
+| prompt path against decode                                                                                                                          | -0.0000 [-0.0010, +0.0009]    | +0.13        | lossless                                    |
+| verify window width, T 1 against T 3                                                                                                                | 0                             | 0            | lossless, 5,100 of 5,100 rows bitwise equal |
+| fp16 against fp32 indexer keys (below 2,048 tokens)                                                                                                 | 0                             | 0            | no effect, 25,500 of 25,500 rows equal      |
+| Q5_0 down layers on MMQ prefill and the device-planned decode tail, against the dequant GEMM and the host-planned tail: UD-Q3_K_XL (20 such layers) | -0.0005 [-0.0014, +0.0005]    | +0.17        | lossless                                    |
+| the same on UD-Q2_K_XL (one such layer)                                                                                                             | +0.0004 [-0.0006, +0.0013]    | -0.03        | lossless                                    |
 
 All roundings off at once (BF16 dense, fp32 activations everywhere, fp16 KV, exact math): PPL 3.2866 against 3.2975 default,
 KLD 0.05308 against 0.06213, top-1 92.55% against 91.59%. Removing every rounding lowers KLD by about 0.009 (15%). The Q8_0-dense
@@ -144,12 +144,12 @@ pack alone gives -0.0059 of that. The Q8_0-dense pack is about 7% slower on pros
 chunks of 512 tokens, T 3 verify windows, `--spec 5`, adaptation off, and `--expert-cache 9000` pinned: without a fixed slot
 count the automatic tier sizes itself from free VRAM, placement moves between processes, and rows stop being comparable.
 
-| Format | KLD mean | KLD p99.9 | Top-1 | PPL | KV pool |
-|---|---:|---:|---:|---:|---:|
-| fp16 | 0.06231 | 1.888 | 91.74% | 3.3008 | 2,048 B/cell |
-| int8 | 0.06198 | 1.767 | 91.76% | 3.3050 | 1,056 B/cell |
-| k8v5 | 0.06267 | 1.955 | 91.64% | 3.3068 | 928 B/cell |
-| k8v4 | 0.06775 | 1.813 | 91.33% | 3.3173 | 816 B/cell |
+| Format | KLD mean | KLD p99.9 |  Top-1 |    PPL |      KV pool |
+| ------ | -------: | --------: | -----: | -----: | -----------: |
+| fp16   |  0.06231 |     1.888 | 91.74% | 3.3008 | 2,048 B/cell |
+| int8   |  0.06198 |     1.767 | 91.76% | 3.3050 | 1,056 B/cell |
+| k8v5   |  0.06267 |     1.955 | 91.64% | 3.3068 |   928 B/cell |
+| k8v4   |  0.06775 |     1.813 | 91.33% | 3.3173 |   816 B/cell |
 
 Paired over the 100 chunks, 95% chunk-bootstrap interval:
 
@@ -186,12 +186,12 @@ stores them as Q8_0. Each tensor is quantized once from NVIDIA's BF16, never fro
 
 Speed, 400 W + 180 W, ABBA, 6 fresh processes per arm:
 
-| Test | 8-bit dense tok/s | 6-bit dense tok/s | Change |
-|---|---:|---:|---:|
-| prose | 213.4 | 229.9 | +7.8% |
-| conversation | 251.0 | 265.1 | +5.6% |
-| structured | 420.4 | 463.5 | +10.2% |
-| prefill 8K and 32K | 3,806 and 7,791 | 3,845 and 7,856 | +1% |
+| Test               | 8-bit dense tok/s | 6-bit dense tok/s | Change |
+| ------------------ | ----------------: | ----------------: | -----: |
+| prose              |             213.4 |             229.9 |  +7.8% |
+| conversation       |             251.0 |             265.1 |  +5.6% |
+| structured         |             420.4 |             463.5 | +10.2% |
+| prefill 8K and 32K |   3,806 and 7,791 |   3,845 and 7,856 |    +1% |
 
 Quality: the Q6_K against Q8_0 dense row of [measured costs](#measured-costs).
 
@@ -222,10 +222,10 @@ formats, the quality gate, batch slots and tool-name tokens stay exact.
 
 Replay, per generated token (TV = mean total-variation per token; gain = extra tokens per window):
 
-| Model | Temperature | Exact accept | P = 0.5 gain / TV | P = 0.3 gain / TV | P = 0.2 gain / TV |
-|---|---|---|---|---|---|
-| IQ3_S, natural prompts | 1.0 | 62.3% | +7.1% / 0.042 | +11.9% / 0.072 | +14.7% / 0.089 |
-| IQ3_XXS, natural prompts | 1.0 | 62.9% | +6.6% / 0.043 | +12.1% / 0.073 | +15.2% / 0.089 |
+| Model                    | Temperature | Exact accept | P = 0.5 gain / TV | P = 0.3 gain / TV | P = 0.2 gain / TV |
+| ------------------------ | ----------- | ------------ | ----------------- | ----------------- | ----------------- |
+| IQ3_S, natural prompts   | 1.0         | 62.3%        | +7.1% / 0.042     | +11.9% / 0.072    | +14.7% / 0.089    |
+| IQ3_XXS, natural prompts | 1.0         | 62.9%        | +6.6% / 0.043     | +12.1% / 0.073    | +15.2% / 0.089    |
 
 Speed, 400 W + 180 W, IQ3_XXS, prose and natural prompts at temperature 1.0, two seeds: exact 332.5 tok/s, P = 0.5 366.9 (+10.3%), P = 0.3 385.5 (+15.9%),
 P = 0.2 399.1 (+20.0%). Greedy struct is unchanged.
@@ -287,15 +287,15 @@ MoE tail, and `--route-prior` adds LAMBDA to the router logit (the log probabili
 
 Quality gate (100 chunks, 400 W + 180 W, int8 KV, both flags together) and prose decode:
 
-| Pack | Flags | PPL | KLD mean | Same top-1 | Prose tok/s |
-|---|---|---:|---:|---:|---:|
-| IQ3_S | off | 3.382 | 0.1499 | 87.54% | 341.1 |
-| IQ3_S | 1.5 / 7 | 3.437 | 0.1828 | 86.55% | 314.1 |
-| NVFP4 | off | 3.304 | 0.0614 | 91.81% | 281.6 |
-| NVFP4 | 1.5 / 7 | 3.616 | 0.2240 | 85.00% | 289.0 |
-| NVFP4 | 16 / 1 | 4.422 | 0.4800 | 78.72% | 329.0 |
-| Q8_0 | off | 3.282 | 0.0197 | 95.39% | 112.4 |
-| Q8_0 | 16 / 1 | 8.873 | 1.2338 | 62.26% | 274.9 |
+| Pack  | Flags   |   PPL | KLD mean | Same top-1 | Prose tok/s |
+| ----- | ------- | ----: | -------: | ---------: | ----------: |
+| IQ3_S | off     | 3.382 |   0.1499 |     87.54% |       341.1 |
+| IQ3_S | 1.5 / 7 | 3.437 |   0.1828 |     86.55% |       314.1 |
+| NVFP4 | off     | 3.304 |   0.0614 |     91.81% |       281.6 |
+| NVFP4 | 1.5 / 7 | 3.616 |   0.2240 |     85.00% |       289.0 |
+| NVFP4 | 16 / 1  | 4.422 |   0.4800 |     78.72% |       329.0 |
+| Q8_0  | off     | 3.282 |   0.0197 |     95.39% |       112.4 |
+| Q8_0  | 16 / 1  | 8.873 |   1.2338 |     62.26% |       274.9 |
 
 The flags' speed comes from fewer misses, so it grows with the share
 of experts outside VRAM, and so does the error. The bare defaults are not measured.

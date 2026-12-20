@@ -123,7 +123,6 @@ lines from `/api/logs/stream`, reconnects from its last cursor, and reports serv
 bounded buffer. Both log endpoints require the API key when one is configured; the page sends it in the Authorization
 header. The top of the page always shows:
 
-
 - Decode and prefill: the live rate with a 60 s chart; when idle, the last request's decode and the last prompt read of at least 512
   new tokens (a cached follow-up has no meaningful read rate). The decode number's tooltip has the best decode and the conversation
   cache; the prefill number's has the last prompt, its prefix cache hit and the best prefill (the fastest read listed when the
@@ -144,7 +143,7 @@ Under it, four tabs (keys `1` to `4`, `L` for the logs, or `#tab=req|slots|hw|lo
 - Hardware: each card's load, power, temperature, VRAM and PCIe traffic, and the CPU, RAM, disk reads, experts in VRAM, driver and
   uptime.
 - Logs: the console lines, all or warnings only. The engine's long cache lines are shown short (`cache: restored 187k tokens in
-  912 ms`); the log and `/api/logs` keep the raw line. The footer always shows the newest line and the request and token totals.
+912 ms`); the log and `/api/logs` keep the raw line. The footer always shows the newest line and the request and token totals.
 
 The engine's own figures, which the server asks for with `STATS` once the engine is ready:
 
@@ -300,12 +299,12 @@ identical embeddings. All of them read the projector in place from the model fil
 differ between modes: the sidecar's VRAM cost shrinks the expert cache, and which experts run on the GPU or the CPU shifts the
 last bits of the logits, so a greedy answer can fork after some tokens (`dynamic` does the same with a different cache size).
 
-| Mode | Encoder runs | VRAM cost | Fresh-image latency |
-| --- | --- | --- | --- |
-| `off` | none | none | |
-| GPU number | sidecar `bin/basalt-vision` on that card | a slice of its expert cache | GPU encode |
-| `dynamic` | inside the engine, on the main GPU | none at rest (some pinned RAM) | GPU encode |
-| `cpu` | sidecar on the CPU | none | much slower |
+| Mode       | Encoder runs                             | VRAM cost                      | Fresh-image latency |
+| ---------- | ---------------------------------------- | ------------------------------ | ------------------- |
+| `off`      | none                                     | none                           |                     |
+| GPU number | sidecar `bin/basalt-vision` on that card | a slice of its expert cache    | GPU encode          |
+| `dynamic`  | inside the engine, on the main GPU       | none at rest (some pinned RAM) | GPU encode          |
+| `cpu`      | sidecar on the CPU                       | none                           | much slower         |
 
 `--vision-exe PATH` (config: `"vision-exe"` in a model entry) names the sidecar executable of a GPU-number or `cpu` mode; the
 default is `basalt-vision` (with the engine's suffix, `.exe` on Windows) beside the engine binary.
@@ -326,11 +325,11 @@ images a request may name: [image sources](configuration/image-sources.md). An i
 With image input on, Qwen4-35B-A3B, Qwen3.8-Flash-Next and Qwen3.8-27B read video (DeepSeek, Hy4-flash, Inkling 2 Mini, ERNIE-5.5-Flash and Gemma 4 do not). A user message names a video as it names an image, from
 the same [sources](configuration/image-sources.md):
 
-| API | Part |
-| --- | --- |
+| API         | Part                                                                                                                       |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------- |
 | OpenAI chat | `{"type": "video_url", "video_url": {"url": "..."}}`; llama.cpp's `{"type": "input_video", "input_video": {"url": "..."}}` |
-| Responses | `{"type": "input_video", "video_url": "..."}` |
-| Anthropic | `{"type": "video", "source": {"type": "base64", "media_type": "video/mp4", "data": "..."}}`, or a `url` source |
+| Responses   | `{"type": "input_video", "video_url": "..."}`                                                                              |
+| Anthropic   | `{"type": "video", "source": {"type": "base64", "media_type": "video/mp4", "data": "..."}}`, or a `url` source             |
 
 Frames are sampled as the model's own processor samples them: 2 a second, 4 to 768, evenly spaced. A part may set `fps` (up to 60)
 and `max_frames` (4 to 768). All frames are scaled to one size so the whole video fits `video-max-tokens` (default the model's own

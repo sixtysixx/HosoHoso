@@ -1,0 +1,1907 @@
+{
+  "rows": [
+    {
+      "modelVersionConfigNameNullable": "Claude Opus 5.5 Max Reasoning",
+      "modelVersionConfigSlugNullable": "claude-opus-5.5-max-reasoning",
+      "modelVersionName": "Claude Opus 5.5",
+      "modelVersionSlug": "claude-opus-5-5-default",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.4476190476190476,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.4476190476190476,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:16:35.9519952Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.8426852737688973,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.8426852737688973,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:16:35.9519952Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.4878048780487805,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.4878048780487805,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:16:35.9519952Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.8438950221246547,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.8438950221246547,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:16:35.9519952Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "Claude Opus 5.5 Max Reasoning",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "claude-opus-5.5-max-reasoning",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "Gemini 4 Neon High Reasoning",
+      "modelVersionConfigSlugNullable": "gemini-4-neon-high-reasoning",
+      "modelVersionName": "Gemini 4 Neon",
+      "modelVersionSlug": "gemini-4-neon",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.4095238095238095,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.4095238095238095,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-12-04T02:08:16.596052Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7661396837145361,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7661396837145361,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-12-04T02:08:16.596052Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.4444444444444444,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.4444444444444444,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-12-04T00:06:48.6784644Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7702070284670514,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7702070284670514,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-12-04T00:06:48.6784644Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "Gemini 4 Neon High Reasoning",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "gemini-4-neon-high-reasoning",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "Gemini 4 Carbon High Reasoning",
+      "modelVersionConfigSlugNullable": "gemini-4-carbon-high-reasoning",
+      "modelVersionName": "Gemini 4 Carbon",
+      "modelVersionSlug": "gemini-4-carbon",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.4056603773584906,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.4056603773584906,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:39:29.995129Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7568940675898586,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7568940675898586,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:39:29.995129Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.4268292682926829,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.4268292682926829,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:38:42.1565474Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7538733164497734,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7538733164497734,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:38:42.1565474Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "Gemini 4 Carbon High Reasoning",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "gemini-4-carbon-high-reasoning",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "GPT-6.2 Astra Max Reasoning",
+      "modelVersionConfigSlugNullable": "gpt-6.2-astra-max-reasoning",
+      "modelVersionName": "GPT-6.2 Astra",
+      "modelVersionSlug": "gpt-6.2-astra",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.4,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.4,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-12-01T03:08:42.1574548Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7860562992553954,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7860562992553954,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-12-01T03:08:42.1574548Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.45679012345679015,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.45679012345679015,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-12-01T03:08:42.1574548Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.8264800896491983,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.8264800896491983,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-12-01T03:08:42.1574548Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "GPT-6.2 Astra Max Reasoning",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "gpt-6.2-astra-max-reasoning",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "Claude Opus 5 Max Reasoning",
+      "modelVersionConfigSlugNullable": "claude-opus-5-max-reasoning",
+      "modelVersionName": "Claude Opus 5",
+      "modelVersionSlug": "claude-opus-5-default",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.38095238095238093,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.38095238095238093,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:12:12.1209334Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7789936236585031,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7789936236585031,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:12:12.1209334Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.4268292682926829,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.4268292682926829,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:12:12.1209334Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7806887134023072,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7806887134023072,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:12:12.1209334Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "Claude Opus 5 Max Reasoning",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "claude-opus-5-max-reasoning",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "GPT-6 Astra Max Reasoning",
+      "modelVersionConfigSlugNullable": "gpt-6-astra-max-reasoning",
+      "modelVersionName": "GPT-6 Astra",
+      "modelVersionSlug": "gpt-6-astra",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.38095238095238093,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.38095238095238093,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:16:14.4463285Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7564549447228007,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7564549447228007,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:16:14.4463285Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.46913580246913583,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.46913580246913583,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:16:14.4463285Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7924252609802488,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7924252609802488,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:16:14.4463285Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "GPT-6 Astra Max Reasoning",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "gpt-6-astra-max-reasoning",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "GPT-6.2 Sol Max Reasoning",
+      "modelVersionConfigSlugNullable": "gpt-6.2-sol-max-reasoning",
+      "modelVersionName": "GPT-6.2 Sol",
+      "modelVersionSlug": "gpt-6.2-sol",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.34615384615384615,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.34615384615384615,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-12-01T11:42:16.9275156Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7343980204339049,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7343980204339049,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-12-01T11:42:16.9275156Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.375,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.375,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-12-01T11:42:16.9275156Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7460427144014002,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7460427144014002,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-12-01T11:42:16.9275156Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "GPT-6.2 Sol Max Reasoning",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "gpt-6.2-sol-max-reasoning",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "Hydrogen High Reasoning",
+      "modelVersionConfigSlugNullable": "gemini-4-hydrogen-high-reasoning",
+      "modelVersionName": "Gemini 4 Hydrogen",
+      "modelVersionSlug": "gemini-4-hydrogen",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.330188679245283,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.330188679245283,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:39:04.2679759Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7133472180841893,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7133472180841893,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:39:04.2679759Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.3536585365853659,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.3536585365853659,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:39:04.2679759Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.707211322698305,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.707211322698305,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T22:39:04.2679759Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "Hydrogen High Reasoning",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "gemini-4-hydrogen-high-reasoning",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "Claude Opus 5 High Reasoning",
+      "modelVersionConfigSlugNullable": "claude-opus-5-default-high-reasoning",
+      "modelVersionName": "Claude Opus 5",
+      "modelVersionSlug": "claude-opus-5-default",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.3113207547169811,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.3113207547169811,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:10:33.7982526Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7466103730765485,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7466103730765485,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:10:33.7982526Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.34146341463414637,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.34146341463414637,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:10:33.7982526Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.761490344663142,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.761490344663142,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:10:33.7982526Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "Claude Opus 5 High Reasoning",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "claude-opus-5-default-high-reasoning",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "Claude Opus 5 Medium Reasoning",
+      "modelVersionConfigSlugNullable": "claude-opus-5-medium-reasoning",
+      "modelVersionName": "Claude Opus 5",
+      "modelVersionSlug": "claude-opus-5-default",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.2884615384615385,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.2884615384615385,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:00:02.5548422Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7063141774974285,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7063141774974285,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:00:02.5548422Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.3375,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.3375,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:00:02.5548422Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7188862023374695,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.7188862023374695,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:00:02.5548422Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "Claude Opus 5 Medium Reasoning",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "claude-opus-5-medium-reasoning",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    },
+    {
+      "modelVersionConfigNameNullable": "Muse Spark 1.3 Xhigh Reasoning",
+      "modelVersionConfigSlugNullable": "muse-spark-1.3-xhigh-reasoning",
+      "modelVersionName": "Muse Spark 1.3",
+      "modelVersionSlug": "muse-spark-1.3",
+      "taskResults": [
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.24761904761904763,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.24761904761904763,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:09:09.134354Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.5885676358734078,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.5885676358734078,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:09:09.134354Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Binary Accuracy",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-binary-accuracy/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.2962962962962963,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.2962962962962963,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:02:14.1036549Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        },
+        {
+          "taskVersionNullable": 1,
+          "benchmarkTaskName": "Offline Partial Score",
+          "benchmarkTaskSlug": "/benchmarks/kaggle/osworld-2-1-offline-partial-score/versions/1",
+          "taskVersion": 1,
+          "hasTaskVersion": true,
+          "result": {
+            "hasNumericResult": true,
+            "numericResultNullable": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.5892460998586079,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "hasNumericResultPrivate": false,
+            "hasNumericResultPublic": false,
+            "hasEvaluationDate": true,
+            "taskVersionId": 0,
+            "hasTaskVersionId": false,
+            "numericResult": {
+              "hasUnevenConfidenceInterval": false,
+              "value": 0.5892460998586079,
+              "confidenceInterval": 0.0,
+              "hasConfidenceInterval": false,
+              "standardDeviation": 0.0,
+              "hasStandardDeviation": false
+            },
+            "booleanResult": false,
+            "hasBooleanResult": false,
+            "customAdditionalResults": [],
+            "evaluationDate": "2026-11-30T23:02:14.1036549Z",
+            "resultCase": "numericResult"
+          },
+          "displayType": "percentages",
+          "resultType": "task"
+        }
+      ],
+      "candidateClass": "modelVersionConfig",
+      "modelVersionConfigName": "Muse Spark 1.3 Xhigh Reasoning",
+      "hasModelVersionConfigName": true,
+      "modelVersionConfigSlug": "muse-spark-1.3-xhigh-reasoning",
+      "hasModelVersionConfigSlug": true,
+      "agentName": "",
+      "hasAgentName": false,
+      "agentSlug": "",
+      "hasAgentSlug": false,
+      "harnessName": "",
+      "hasHarnessName": false,
+      "harnessSlug": "",
+      "hasHarnessSlug": false
+    }
+  ]
+}

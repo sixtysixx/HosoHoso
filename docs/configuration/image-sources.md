@@ -3,10 +3,10 @@
 A request names an image as a `data:` URL, `http(s)` URL, `file:` URL or path. What the server reads depends on whether the request is
 from this machine. A [document](documents.md) named by URL or path follows the same rules.
 
-| Source | From this machine | From anywhere else |
-|---|---|---|
-| `data:` URL | yes | yes |
-| `http(s)` URL | yes, any host | only a host named with `--image-url-host` |
+| Source              | From this machine                        | From anywhere else                              |
+| ------------------- | ---------------------------------------- | ----------------------------------------------- |
+| `data:` URL         | yes                                      | yes                                             |
+| `http(s)` URL       | yes, any host                            | only a host named with `--image-url-host`       |
 | path or `file:` URL | yes, any file the server's user can read | only under a directory named with `--image-dir` |
 
 Limits for every source: 32 MiB and 64 megapixels per image, 60 s per read, regular files only, 1 GiB of files per request.

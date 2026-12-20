@@ -286,16 +286,27 @@ def expert_stats(path: str, n_layers: int, n_expert: int, hidden: int, ff: int):
     except (OSError, ValueError) as err:
         raise S.ConvertError(f"--expert-stats {path}: {err}")
     full, own = "cx_0" in z, "hh_0" in z
+    counts_only = "x2_0" not in z and "h2_0" not in z     # a routing-only file (n_l): uniform column weights
     out = ([], [], [] if full else None, [] if own else None)
     for l in range(n_layers):
         try:
-            x2, h2, n = (np.asarray(z[f"{k}_{l}"], np.float64) for k in ("x2", "h2", "n"))
+            n = np.asarray(z[f"n_{l}"], np.float64)
+            x2 = None if counts_only else np.asarray(z[f"x2_{l}"], np.float64)
+            h2 = None if counts_only else np.asarray(z[f"h2_{l}"], np.float64)
         except KeyError as err:
             raise S.ConvertError(f"--expert-stats {path}: no {err.args[0]}")
-        if x2.shape != (n_expert, hidden) or h2.shape != (n_expert, ff) or n.shape != (n_expert,):
-            raise S.ConvertError(f"--expert-stats {path}: layer {l} has shapes {x2.shape} {h2.shape} {n.shape}")
-        if not (np.isfinite(x2).all() and np.isfinite(h2).all()) or (x2 < 0).any() or (h2 < 0).any() or n.sum() <= 0:
+        if n.shape != (n_expert,) or (x2 is not None and x2.shape != (n_expert, hidden)) or \
+                (h2 is not None and h2.shape != (n_expert, ff)):
+            raise S.ConvertError(f"--expert-stats {path}: layer {l} has shapes "
+                                 f"{x2.shape if x2 is not None else None} {h2.shape if h2 is not None else None} {n.shape}")
+        if not np.isfinite(n).all() or (n < 0).any() or n.sum() <= 0 or \
+                (x2 is not None and (not np.isfinite(x2).all() or (x2 < 0).any())) or \
+                (h2 is not None and (not np.isfinite(h2).all() or (h2 < 0).any())):
             raise S.ConvertError(f"--expert-stats {path}: layer {l} has a negative or non-finite sum, or no tokens")
+        if counts_only:
+            out[0].append(np.ones((n_expert, hidden), np.float32))
+            out[1].append(np.ones((n_expert, ff), np.float32))
+            continue
         for s, dst in ((x2, out[0]), (h2, out[1])):
             c = (s + STATS_PRIOR * s.sum(0) / n.sum()) / (n + STATS_PRIOR)[:, None]
             dst.append((c / c.mean(1, keepdims=True)).astype(np.float32))
@@ -316,6 +327,26 @@ def expert_stats(path: str, n_layers: int, n_expert: int, hidden: int, ff: int):
             out[3].append((hh + np.float32(STATS_PRIOR) * mean) / (n + STATS_PRIOR).astype(np.float32)[:, None, None])
     return out
 
+def prune_kept_from_stats(path: str, n_layers: int, n_expert: int, k: int) -> list[list[int]]:
+    """The top-k expert indices per layer by routed token count `n_l` in a stats .npz (see expert_stats), ascending
+    per layer so blob order and the sliced router rows agree."""
+    if not 1 <= k <= n_expert:
+        raise S.ConvertError(f"--prune-experts {k}: keep between 1 and {n_expert} experts per layer")
+    try:
+        z = np.load(path)
+    except (OSError, ValueError) as err:
+        raise S.ConvertError(f"--expert-stats {path}: {err}")
+    kept = []
+    for l in range(n_layers):
+        try:
+            n = np.asarray(z[f"n_{l}"], np.float64)
+        except KeyError as err:
+            raise S.ConvertError(f"--expert-stats {path}: no {err.args[0]}")
+        if n.shape != (n_expert,) or not np.isfinite(n).all() or (n < 0).any() or n.sum() <= 0:
+            raise S.ConvertError(f"--expert-stats {path}: n_{l} has shape {n.shape}, expected [{n_expert}] routed counts")
+        kept.append(sorted(int(e) for e in np.argsort(-n, kind="stable")[:k]))
+    return kept
+
 
 class CheckpointExperts:
     """The `experts` section from the checkpoint's per-expert NVFP4 tensors (`input_scale` is not used), kept as
@@ -324,7 +355,8 @@ class CheckpointExperts:
 
     ROLES = ("gate_proj", "up_proj", "down_proj")
 
-    def __init__(self, ck: Checkpoint, stats: str | None = None, device: str = "cpu", batch: int = 32):
+    def __init__(self, ck: Checkpoint, stats: str | None = None, device: str = "cpu", batch: int = 32,
+                 prune_k: int | None = None):
         tc = ck.text
         self.ck = ck
         self.n_layers, self.n_expert = int(tc["num_hidden_layers"]), int(tc["num_experts"])
@@ -361,15 +393,22 @@ class CheckpointExperts:
                     ex.append(((w[0], w[1], w[3]), sc, (t[0], t[1])))
                 layer.append(ex)
             self.entries.append(layer)
-        self.layout = [(l, self.gu_type, self.d_type, l * self.blob * self.n_expert, self.blob)
-                       for l in range(self.n_layers)]
-        self.total = self.n_layers * self.n_expert * self.blob
         self.stats = None if stats is None else expert_stats(stats, self.n_layers, self.n_expert, h, ff)
         if self.stats is not None and not self.quantized:
             raise S.ConvertError("--expert-stats weighs the rounding of BF16 or FP8 experts; these experts are NVFP4 already")
         self.device, self.batch = device, batch
         if device == "cuda" and not self.quantized:
             raise S.ConvertError("--expert-device cuda rounds BF16 or FP8 experts; these experts are NVFP4 already")
+        if prune_k is None:
+            self.kept, self.n_kept = None, self.n_expert
+        else:
+            if stats is None:
+                raise S.ConvertError("--prune-experts needs --expert-stats (the routing counts that rank the experts)")
+            self.kept = prune_kept_from_stats(stats, self.n_layers, self.n_expert, prune_k)
+            self.n_kept = prune_k
+        self.layout = [(l, self.gu_type, self.d_type, l * self.blob * self.n_kept, self.blob)
+                       for l in range(self.n_layers)]
+        self.total = self.n_layers * self.n_kept * self.blob
 
     def _bf16_source(self, shapes):
         """The experts of a BF16 checkpoint, to be quantized to NVFP4 here: per-expert `{e}.{role}.weight` BF16 matrices,
@@ -461,18 +500,21 @@ class CheckpointExperts:
                 + ": matrix scale amax / (6 * 448), " + rule)
 
     def layout_text(self) -> bytes:
-        return S.nvfp4_layout_text(self.n_expert, self.total, self.layout)
+        return S.nvfp4_layout_text(self.n_kept, self.total, self.layout)
 
     def jobs(self, group: int):
         for l in range(self.n_layers):
-            for s in range(0, self.n_expert, group):
-                n = min(group, self.n_expert - s)
+            kept = list(range(self.n_expert)) if self.kept is None else self.kept[l]
+            for s in range(0, len(kept), group):
+                idx = kept[s:s + group]
+                n = len(idx)
                 if self.stats is None:
-                    yield self.entries[l][s:s + n], n
+                    yield [self.entries[l][e] for e in idx], n
                     continue
-                w = [(self.stats[0][l][e], self.stats[1][l][e]) for e in range(s, s + n)]
-                yield (self.entries[l][s:s + n], n, w, None if self.stats[2] is None else self.stats[2][l],
-                       None if self.stats[3] is None else self.stats[3][l][s:s + n])
+                w = [(self.stats[0][l][e], self.stats[1][l][e]) for e in idx]
+                yield ([self.entries[l][e] for e in idx], n, w,
+                       None if self.stats[2] is None else self.stats[2][l],
+                       None if self.stats[3] is None else np.stack([self.stats[3][l][e] for e in idx]))
 
     def chunks(self, pool, group: int | None = None, depth: int = 32):
         if self.device == "cuda":
@@ -490,29 +532,30 @@ class CheckpointExperts:
         import nvfp4_gptq_cuda as G
         st = self.stats
         for l in range(self.n_layers):
-            got = [[None] * 3 for _ in range(self.n_expert)]
+            kept = list(range(self.n_expert)) if self.kept is None else self.kept[l]
+            got = [[None] * 3 for _ in kept]
             for r in range(3):
-                for s in range(0, self.n_expert, self.batch):
-                    ex = range(s, min(s + self.batch, self.n_expert))
-                    xs = list(pool.imap(_source_matrix, [self.entries[l][e][r] for e in ex]))
+                for s in range(0, len(kept), self.batch):
+                    idx = kept[s:s + self.batch]
+                    xs = list(pool.imap(_source_matrix, [self.entries[l][e][r] for e in idx]))
                     for x in xs:
                         if isinstance(x, str):
                             raise S.ConvertError(x)
                     cw = h = corr = None
                     if st is not None:
-                        cw = np.stack([st[r // 2][l][e] for e in ex])
+                        cw = np.stack([st[r // 2][l][e] for e in idx])
                         if r == 2 and st[3] is not None:
-                            h = st[3][l][s:s + len(ex)]
+                            h = np.stack([st[3][l][e] for e in idx])
                         elif st[2] is not None:
                             corr = st[2][l][r // 2]
-                    for e, q in zip(ex, G.quantize(np.stack(xs), cw, h, corr)):
-                        got[e][r] = q
+                    for j, q in enumerate(G.quantize(np.stack(xs), cw, h, corr)):
+                        got[s + j][r] = q
             out = []
-            for e in range(self.n_expert):
-                t = np.array([q[2] for q in got[e]] + [0.0], dtype="<f4")
+            for j, e in enumerate(kept):
+                t = np.array([q[2] for q in got[j]] + [0.0], dtype="<f4")
                 if not (np.isfinite(t).all() and (t[:3] > 0).all()):
                     raise S.ConvertError(f"layer {l} expert {e}: a matrix scale that is not finite and positive")
-                out.append(np.concatenate([nvfp4_rows(q[0], q[1]) for q in got[e]]).tobytes())
+                out.append(np.concatenate([nvfp4_rows(q[0], q[1]) for q in got[j]]).tobytes())
                 out.append(t.tobytes())
             yield b"".join(out)
 
@@ -704,9 +747,10 @@ class CheckpointDense:
     `bytes(name)` the stored bytes of a float tensor and `chunks(name, pool)` the streamed bytes of a quantized one.
     `where` and `bytes` are what model_sections.Dense reads."""
 
-    def __init__(self, ck: Checkpoint, q6k: bool = True, require_complete: bool = True):
+    def __init__(self, ck: Checkpoint, q6k: bool = True, require_complete: bool = True,
+                 prune_kept: list[list[int]] | None = None):
         tc = ck.text
-        self.ck, self.q6k = ck, q6k
+        self.ck, self.q6k, self.prune_kept = ck, q6k, prune_kept
         self.gdn = (int(tc["linear_num_key_heads"]), int(tc["linear_num_value_heads"]), int(tc["linear_key_head_dim"]))
         if int(tc["linear_value_head_dim"]) != self.gdn[2] or self.gdn[1] % self.gdn[0]:
             raise S.ConvertError("the GDN heads: key and value heads must share a width, value heads a multiple of key heads")
@@ -743,6 +787,8 @@ class CheckpointDense:
                 # an NVFP4 source stores two values per byte: its file shape is [rows, columns / 2]
                 ne = [shape[1] * 2, shape[0]] if qsrc is not None and qsrc["kind"] == "nvfp4" \
                     else list(reversed(shape))
+            if self.prune_kept is not None and name.endswith(".ffn_gate_inp.weight"):
+                ne[1] = len(self.prune_kept[int(name.split(".")[1])])
             if ty == "MAT":
                 ty = self._mat_type(k, ne)
             if ty in ("Q8_0", "Q6_K") and (len(ne) != 2 or ne[0] % 32):
@@ -858,6 +904,8 @@ class CheckpointDense:
                 raise S.ConvertError(f"{t.src} is quantized and has {len(shape)} dimensions; the reader takes 2")
             cols = shape[1] * 2 if t.qsrc["kind"] == "nvfp4" else shape[1]
             x = _source_rows(t.qsrc, cols, shape[0], np.arange(shape[0]))
+        if self.prune_kept is not None and t.name.endswith(".ffn_gate_inp.weight"):
+            x = x[self.prune_kept[int(t.name.split(".")[1])]]
         if t.how in ("conv", "gconv"):
             x = x[:, 0, :]
         if t.how == "split":

@@ -580,6 +580,12 @@ void QfnSession::end_prompt() {
     std::vector<uint32_t> hist;
     int64_t hist_tokens = 0;
     if (!e_.read_finish(b_, hist, hist_tokens, err)) basalt::log::warn("basalt serve", "the prompt path's buffers: %s", err.c_str());
+    // --dump-routing on the serve path: the prompt's routed-entry counts per (layer, expert), summed over requests
+    if (!hist.empty() && !e_.o.dump_routing.empty() && !e_.warming) {
+        if (e_.routing_counts.size() != hist.size()) e_.routing_counts.assign(hist.size(), 0);
+        for (size_t i = 0; i < hist.size(); ++i) e_.routing_counts[i] += hist[i];
+        e_.dump_routing_counts();
+    }
     // the prompt's pictures are read: the slot's text cells rotate by the shifted identity rows, and its range of the
     // image position table is the next picture read's
     if (!e_.mrope_host.empty()) (void) e_.vis_set(b_, e_.vis_slot[(size_t) b_].imgs, false, err);

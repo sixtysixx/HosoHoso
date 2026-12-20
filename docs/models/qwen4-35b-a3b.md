@@ -60,15 +60,15 @@ frames a second; `--video-max-tokens` sets another budget, up to 262,144. Qwen's
 
 Given on the command line or in a config file ([configuration](../configuration/index.md)):
 
-| Setting | What it does here |
-| --- | --- |
-| `--ple-io direct` or `ram` | `direct` (the default) reads the n-gram table's rows from the SSD, so it takes no RAM of its own; `ram` locks the table in RAM at start and reads its rows faster. A rotational disk needs `ram`. |
-| `--kv` | `fp16` (default) or `int8` (recommended). `nvfp4`, `q4_0`, `k8v4` and `k8v5` are accepted as on Flash-Next and are not measured on this model. |
-| `--max-context` | Default 8,192, up to 1,048,576. |
-| `--drafter`, `--spec` | `dflash2` (the default on one card) or `mtp`; `--spec` default 8, `0` turns drafting off ([drafting](#drafting)). |
-| `--max-running` | The most requests that run at once, 1 to 64, default 1 (continuous batching: every slot's cells and state come from the KV pool; the batch windows are sized for N). |
-| `gpu`, `gpu-mode`, `gpu-share` | Cards and what they do together: `peer` and `split` as on Flash-Next, and the server's `pool` (one engine per card). One card by default. |
-| `--vision`, `--video-max-tokens` | Images and video ([images and video](#images-and-video)). |
+| Setting                          | What it does here                                                                                                                                                                                 |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--ple-io direct` or `ram`       | `direct` (the default) reads the n-gram table's rows from the SSD, so it takes no RAM of its own; `ram` locks the table in RAM at start and reads its rows faster. A rotational disk needs `ram`. |
+| `--kv`                           | `fp16` (default) or `int8` (recommended). `nvfp4`, `q4_0`, `k8v4` and `k8v5` are accepted as on Flash-Next and are not measured on this model.                                                    |
+| `--max-context`                  | Default 8,192, up to 1,048,576.                                                                                                                                                                   |
+| `--drafter`, `--spec`            | `dflash2` (the default on one card) or `mtp`; `--spec` default 8, `0` turns drafting off ([drafting](#drafting)).                                                                                 |
+| `--max-running`                  | The most requests that run at once, 1 to 64, default 1 (continuous batching: every slot's cells and state come from the KV pool; the batch windows are sized for N).                              |
+| `gpu`, `gpu-mode`, `gpu-share`   | Cards and what they do together: `peer` and `split` as on Flash-Next, and the server's `pool` (one engine per card). One card by default.                                                         |
+| `--vision`, `--video-max-tokens` | Images and video ([images and video](#images-and-video)).                                                                                                                                         |
 
 ```sh
 bin/basalt serve Qwen4-35B-A3B-NVFP4.basalt --kv int8 --max-context 262144 --ple-io ram --vision dynamic
@@ -133,21 +133,21 @@ Decode windows run the routed experts with 16-bit activations; prompt reads of 1
 RTX 5090 at 400 W, `--kv int8`, `--ple-io ram`, `--max-context 262144`, one request at a time (`bench.sh`, the second of two runs).
 Decode, tok/s:
 
-| Test | Drafter off (`--spec 0`) | MTP (`--drafter mtp`) | DFlash 2 (the default on one card) |
-| --- | ---: | ---: | ---: |
-| Conversation | 313 | 392 | 445 |
-| Structured output | 313 | 529 | 1,080 |
-| Prose | 313 | 346 | 369 |
+| Test              | Drafter off (`--spec 0`) | MTP (`--drafter mtp`) | DFlash 2 (the default on one card) |
+| ----------------- | -----------------------: | --------------------: | ---------------------------------: |
+| Conversation      |                      313 |                   392 |                                445 |
+| Structured output |                      313 |                   529 |                              1,080 |
+| Prose             |                      313 |                   346 |                                369 |
 
 Prompt read, tok/s (one request through the server, the second of two):
 
-| Prompt | tok/s |
-| --- | ---: |
+| Prompt     |  tok/s |
+| ---------- | -----: |
 | 16K tokens | 32,715 |
 | 32K tokens | 31,173 |
 
 Concurrent structured-output requests of 4096 tokens each (DFlash 2, `--max-context 16384`), aggregate tok/s while all run:
 
-| Requests | 1 | 4 | 8 | 32 |
-| --- | ---: | ---: | ---: | ---: |
+| Requests      |     1 |     4 |     8 |    32 |
+| ------------- | ----: | ----: | ----: | ----: |
 | Qwen4-35B-A3B | 1,059 | 2,398 | 3,386 | 5,581 |
