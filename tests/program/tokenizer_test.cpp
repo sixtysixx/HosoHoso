@@ -10,6 +10,7 @@
 #include <string>
 
 #include "basalt/program/glm_forms.hpp"
+#include "basalt/program/tekken_forms.hpp"
 #include "basalt/program/tokenizer.hpp"
 #include "unicode_flags.hpp"
 
@@ -30,6 +31,7 @@ constexpr PreTok kJoyai = nullptr;
 #endif
 constexpr PreTok kQwen35 = basalt::program::tokenizer::pretok_qwen35;
 constexpr PreTok kGlm4 = basalt::program::tokenizer::pretok_glm4;
+constexpr PreTok kTekken = basalt::program::tokenizer::pretok_tekken_num3;
 }  // namespace
 
 namespace {
@@ -226,6 +228,48 @@ void glm4_pieces() {
     }
 }
 
+// The pieces the tekken-num3 expression fixes, taken from the reference expression in tools/tokenizer.py.
+void tekken_pieces() {
+    struct Case { const char* text; std::vector<std::string> pieces; };
+    const std::vector<Case> cases = {
+        {"Hello, world! It's 2026 \xe2\x80\x94 don't you agree?",
+         {"Hello", ",", " world", "!", " It", "'s", " ", "2", "026", " \xe2\x80\x94", " don", "'t", " you", " agree", "?"}},
+        {"HELLO Hello hello HeLLo ABCdef abcDEF", {"HELLO", " Hello", " hello", " He", "LLo", " ABCdef", " abc", "DEF"}},
+        {"123456789 12345 1234 123 12 1", {"123", "456", "789", " ", "12", "345", " ", "1", "234", " ", "123", " ", "12", " ", "1"}},
+        {"a  b   c  ", {"a", " ", " b", "  ", " c", "  "}},
+        {"  \n \t \n  ", {"  \n \t \n", "  "}},
+        {"v1.2.3 3.14159 42 7", {"v", "1", ".", "2", ".", "3", " ", "3", ".", "14", "159", " ", "42", " ", "7"}},
+        {"foo/bar\r\nbaz", {"foo", "/bar", "\r\n", "baz"}},
+        {"caf\xc3\xa9 au lait  ", {"caf\xc3\xa9", " au", " lait", "  "}},
+        {"e\xcc\x81" "e\xcc\x81" "fa\xc3\xa7 ca", {"e\xcc\x81" "e\xcc\x81" "fa\xc3\xa7", " ca"}},
+        {"don't stop believing", {"don", "'t", " stop", " believing"}},
+        {"  blank  ", {" ", " blank", "  "}},
+        {"a\n\nb", {"a", "\n\n", "b"}},
+        {"line1\r\nline2", {"line", "1", "\r\n", "line", "2"}},
+        {"trailing spaces   ", {"trailing", " spaces", "   "}},
+        {"tab\tsep\tvals", {"tab", "\tsep", "\tvals"}},
+        {"\xf0\x9f\x8e\x89 emoji \xf0\x9f\x8e\x89", {"\xf0\x9f\x8e\x89", " emoji", " \xf0\x9f\x8e\x89"}},
+        {"<|user|>\nhello\n", {"<|", "user", "|>\n", "hello", "\n"}},
+        {"...!?  ok", {"...!?", " ", " ok"}},
+        {"-42 +17", {"-", "42", " +", "17"}},
+    };
+    for (const Case& c : cases) {
+        std::vector<size_t> ends;
+        kTekken(c.text, std::string(c.text).size(), ends);
+        std::vector<std::string> got;
+        size_t from = 0;
+        for (size_t e : ends) { got.push_back(std::string(c.text).substr(from, e - from)); from = e; }
+        if (got != c.pieces) {
+            std::fprintf(stderr, "FAIL tekken '%s':", c.text);
+            for (const std::string& p : got) std::fprintf(stderr, " [%s]", p.c_str());
+            std::fprintf(stderr, " want");
+            for (const std::string& p : c.pieces) std::fprintf(stderr, " [%s]", p.c_str());
+            std::fprintf(stderr, "\n");
+            ++failures;
+        }
+    }
+}
+
 int parity(const std::string& dir, const std::string& golden) {
     Tokenizer t;
     std::string err;
@@ -236,6 +280,7 @@ int parity(const std::string& dir, const std::string& golden) {
                        : cfg.find("\"pre\": \"hy_v4\"") != std::string::npos      ? kJoyai
                        : cfg.find("\"pre\": \"glm4\"") != std::string::npos       ? kGlm4
                        : cfg.find("\"pre\": \"glm5\"") != std::string::npos       ? kGlm4
+                       : cfg.find("\"pre\": \"tekken-num3\"") != std::string::npos ? kTekken
                        : kQwen35;
     if (pre == nullptr) {
         std::fprintf(stderr, "the pre-tokenizer of this pack belongs to a model this build left out\n");
@@ -323,6 +368,7 @@ int parity(const std::string& dir, const std::string& golden) {
 int main(int argc, char** argv) {
     synthetic();
     glm4_pieces();
+    tekken_pieces();
     if (failures) return 1;
     if (argc >= 3) return parity(argv[1], argv[2]);
     std::printf("tokenizer_test: synthetic checks passed\n");

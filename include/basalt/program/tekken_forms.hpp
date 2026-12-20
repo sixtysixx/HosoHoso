@@ -1,0 +1,12 @@
+// include/basalt/program/tekken_forms.hpp - Mistral Tekken pre-tokenizer forms.
+#pragma once
+
+#include <cstddef>
+#include <vector>
+
+namespace basalt::program::tokenizer {
+
+/// Splits `text` (UTF-8) into the pieces the `tekken-num3` pre-tokenizer yields and appends each piece's end byte offset.
+void pretok_tekken_num3(const char* text, size_t size, std::vector<size_t>& ends);
+
+}  // namespace basalt::program::tokenizer
