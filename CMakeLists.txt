@@ -726,6 +726,57 @@ target_compile_definitions(model_nemochonk PRIVATE LLAMA_SHARED)
 target_link_libraries(model_nemochonk PUBLIC model tokenizer core expert_tier warnings ${_gpu_runtime_target} "${_basalt_llama_lib}")
 endif()
 
+if(BASALT_MODEL_NEMOTRON_H_MOE)
+# Nemotron-Labs Cascade-3 (nemotron_h_moe): 52-layer Mamba2/MoE/attention hybrid, run through llama.cpp in-process.
+set(BASALT_LLAMA_BUILD "${CMAKE_CURRENT_SOURCE_DIR}/artifacts/llama.cpp/build-ada" CACHE PATH
+    "llama.cpp build tree whose llama library backs the native NemotronH session")
+if(WIN32)
+  set(_basalt_llama_lib "${BASALT_LLAMA_BUILD}/src/llama.lib")
+else()
+  set(_basalt_llama_lib "${BASALT_LLAMA_BUILD}/src/libllama.so")
+endif()
+if(NOT EXISTS "${_basalt_llama_lib}")
+  message(FATAL_ERROR "model_nemotron_h_moe: ${_basalt_llama_lib} not found; build llama.cpp in ${BASALT_LLAMA_BUILD} or set -DBASALT_LLAMA_BUILD=...")
+endif()
+add_library(model_nemotron_h_moe STATIC
+    src/models/nemotron_h_moe/adapter.cpp
+    src/models/nemotron_h_moe/pack.cpp
+    src/models/nemotron_h_moe/model.cpp
+    src/models/nemotron_h_moe/session.cpp)
+target_include_directories(model_nemotron_h_moe PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src
+    PRIVATE ${_gpu_include_directories}
+            "${CMAKE_CURRENT_SOURCE_DIR}/artifacts/llama.cpp/include"
+            "${CMAKE_CURRENT_SOURCE_DIR}/artifacts/llama.cpp/ggml/include")
+target_compile_definitions(model_nemotron_h_moe PRIVATE LLAMA_SHARED)
+target_link_libraries(model_nemotron_h_moe PUBLIC model tokenizer core expert_tier warnings ${_gpu_runtime_target} "${_basalt_llama_lib}")
+endif()
+
+if(BASALT_MODEL_MUSE_GLIMMER)
+# Muse-Glimmer 1.5 (muse-glimmer): 52-layer dense sliding/full attention model, run through llama.cpp in-process.
+set(BASALT_LLAMA_BUILD "${CMAKE_CURRENT_SOURCE_DIR}/artifacts/llama.cpp/build-ada" CACHE PATH
+    "llama.cpp build tree whose llama library backs the native Muse-Glimmer session")
+if(WIN32)
+  set(_basalt_llama_lib "${BASALT_LLAMA_BUILD}/src/llama.lib")
+else()
+  set(_basalt_llama_lib "${BASALT_LLAMA_BUILD}/src/libllama.so")
+endif()
+if(NOT EXISTS "${_basalt_llama_lib}")
+  message(FATAL_ERROR "model_muse_glimmer: ${_basalt_llama_lib} not found; build llama.cpp in ${BASALT_LLAMA_BUILD} or set -DBASALT_LLAMA_BUILD=...")
+endif()
+add_library(model_muse_glimmer STATIC
+    src/models/muse_glimmer/adapter.cpp
+    src/models/muse_glimmer/pack.cpp
+    src/models/muse_glimmer/model.cpp
+    src/models/muse_glimmer/session.cpp
+    src/models/muse_glimmer/pretok_muse.cpp)
+target_include_directories(model_muse_glimmer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src
+    PRIVATE ${_gpu_include_directories}
+            "${CMAKE_CURRENT_SOURCE_DIR}/artifacts/llama.cpp/include"
+            "${CMAKE_CURRENT_SOURCE_DIR}/artifacts/llama.cpp/ggml/include")
+target_compile_definitions(model_muse_glimmer PRIVATE LLAMA_SHARED)
+target_link_libraries(model_muse_glimmer PUBLIC model tokenizer core expert_tier warnings ${_gpu_runtime_target} "${_basalt_llama_lib}")
+endif()
+
 if(BASALT_MODEL_QWEN35MOE)
 # qwen35moe: the dense stack's routed-expert layers, registered from the qwen35 library (one adapter, two architecture ids)
 add_library(model_qwen35moe INTERFACE)
@@ -1342,14 +1393,15 @@ target_link_libraries(grammar PRIVATE warnings)
 # the C++ byte-level BPE tokenizer the engine runs on request text (CPU only)
 add_library(tokenizer STATIC src/program/tokenizer/bpe.cpp
             src/program/tokenizer/unicode_flags.cpp src/program/tokenizer/pretok_qwen35.cpp
-            src/program/tokenizer/pretok_glm4.cpp src/program/tokenizer/pretok_tekken_num3.cpp)
+            src/program/tokenizer/pretok_glm4.cpp src/program/tokenizer/pretok_tekken.cpp
+            src/program/tokenizer/pretok_tekken_num3.cpp)
 target_include_directories(tokenizer PUBLIC include PRIVATE src/program/tokenizer)
 target_link_libraries(tokenizer PRIVATE warnings)
 if(BUILD_TESTING)
   # built from the tokenizer sources with the standard library range checks on, so an out-of-range index aborts the test
   add_executable(tokenizer_test tests/program/tokenizer_test.cpp src/program/tokenizer/bpe.cpp
                  src/program/tokenizer/pretok_qwen35.cpp src/program/tokenizer/pretok_glm4.cpp
-                 src/program/tokenizer/pretok_tekken_num3.cpp
+                 src/program/tokenizer/pretok_tekken.cpp src/program/tokenizer/pretok_tekken_num3.cpp
                  src/program/tokenizer/unicode_flags.cpp)
   if(BASALT_MODEL_DEEPSEEK41)
     target_sources(tokenizer_test PRIVATE src/models/deepseek41/tokenizer/pretok_joyai.cpp)
