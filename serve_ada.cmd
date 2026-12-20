@@ -1,28 +1,34 @@
 @echo off
-rem Serve a .basalt pack through the OpenAI/Anthropic-compatible server.
+rem Ada server launcher.
 rem
-rem   serve_ada.cmd                       uses basalt_config.json
-rem   serve_ada.cmd --config FILE ...     any other config, plus engine flags
+rem   serve_ada.cmd                     basalt serve --config basalt_config.json (NemoChonk Nano, full 1M context)
+rem   serve_ada.cmd --basalt            basalt serve --config configs\qwen4_ada.json (Qwen4 .basalt pack)
+rem   serve_ada.cmd --config FILE ...   any Basalt v2 JSON config; extra flags go to basalt serve
 rem
-rem Engine flags go after --config (they are forwarded to basalt.exe serve):
-rem   serve_ada.cmd --config basalt_config.json --expert-cache 900 --spec 0
 setlocal
 set "CUDA_PATH=C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.5"
 set "PATH=%CUDA_PATH%\bin\x64;%CUDA_PATH%\bin;%PATH%"
 cd /d "%~dp0"
 
-if not exist bin\basalt.exe (
-  echo serve_ada: bin\basalt.exe not found - run build_ada.cmd build
-  exit /b 1
+if exist ".venv\Scripts\python.exe" (
+  ".venv\Scripts\python.exe" tools\serve_ada.py %*
+  exit /b %errorlevel%
 )
-echo %* | findstr /C:"--config" >nul
-if errorlevel 1 (
-  if not exist basalt_config.json (
-    echo serve_ada: basalt_config.json is missing - pass --config FILE
-    exit /b 1
+
+where py >nul 2>nul
+if not errorlevel 1 (
+  py -3 -c "import sys" >nul 2>nul
+  if not errorlevel 1 (
+    py -3 tools\serve_ada.py %*
+    exit /b %errorlevel%
   )
-  bin\basalt.exe serve --config basalt_config.json %*
-) else (
-  bin\basalt.exe serve %*
 )
-exit /b %errorlevel%
+
+where python >nul 2>nul
+if not errorlevel 1 (
+  python tools\serve_ada.py %*
+  exit /b %errorlevel%
+)
+
+echo serve_ada: Python not found - install Python 3.12+ or run setup_ada.cmd
+exit /b 1
