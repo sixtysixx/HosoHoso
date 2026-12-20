@@ -32,3 +32,10 @@ answers and what it does not is on its [page](glm-5-3-flash.md), in
 [Not measured](glm-5-3-flash.md#not-measured) - including its number in the [BF16 gate](../precision/quality.md) next to
 the engine measured against llama.cpp over the same IQ1_S bytes, and what its expert tier does to the
 reproducibility of any measurement in this table.
+## NemoChonk serving and native adapter status
+
+NemoChonk-Nano-95B-A7B-Preview (`nemochonk` arch id) is Mistral AI's 95B-parameter hybrid model featuring 40 layers (hidden dimension 3,072), 512 routed experts per layer (top-10 active) plus 1 shared expert, Gated DeltaNet SSM / linear-attention layers combined with sparse MLA/DSA attention, and a Pixtral vision encoder.
+
+Two serving modes are available in Basalt:
+1. **GGUF serving via llama.cpp backend:** Basalt's server runs NemoChonk GGUF checkpoints (e.g. `AtomicChat/NemoChonk-Nano-95B-A7B-Preview-GGUF` at `models/NemoChonk-Nano-95B-A7B-Preview-IQ2_XXS.gguf`) using an internal `llama-server` process driven over its token-level `/completion` API. The default `basalt_config.json` configures full 1M (`1048576`) context with `int8` / `fp16` KV cache and `--vision dynamic` with the companion Pixtral `mmproj` artifact.
+2. **Native C++/.basalt architecture:** The native `nemochonk` architecture (`basalt::models::nemochonk` in `src/models/nemochonk/` and `src/models/registry_table.cpp`) provides direct `.basalt` pack loading, fused Gated DeltaNet SSM + sparse MLA/DSA attention, and routed expert execution in MXFP4. For details on building packs and precision, see the [NemoChonk model guide](nemochonk.md), the [.basalt pack layout](../model-file/nemochonk.md), and [NemoChonk precision](../precision/nemochonk.md).

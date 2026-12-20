@@ -9,6 +9,7 @@ __pycache__/
 .pytest_cache/
 *.pyc
 /.venv/
+/.venv-torch/
 /models/
 /packs/
 /mtp/
@@ -17,6 +18,7 @@ __pycache__/
 .arive/
 basalt_config.json
 basalt_config.totals.json
+basalt_config.totals.prev.json
 
 # local benchmark results and cloned graders
 /results/
@@ -26,3 +28,5 @@ basalt_config.totals.json
 # model artifacts that can land outside /models/
 *.gguf
 *.basalt
+
+*.types.txt
