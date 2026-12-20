@@ -124,6 +124,12 @@ def dialect_for(arch: str | None, template: str | None = None, protocol: str | N
     if arch == "inkling2":
         from serve.models.inkling2 import Inkling2
         return Inkling2()
+    if arch in ("nemotron_h", "nemotron_h_moe", "nemotron_h_omni"):
+        from serve.models.nemotron import Nemotron
+        return Nemotron()
+    if arch in ("muse-glimmer", "muse_glimmer"):
+        from serve.models.muse_glimmer import MuseGlimmer
+        return MuseGlimmer()
     if arch in ("qwen4exp", "qwen35", "qwen35moe", None):
         from serve.models.qwen import Qwen
         from serve.models.qwen4 import QWEN4_PROTOCOL, Qwen4, is_qwen4_template

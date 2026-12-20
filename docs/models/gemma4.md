@@ -29,6 +29,14 @@ Built from Google's BF16 checkpoint and, for drafting, its assistant drafter by
   (Gemma 4 Unified) has no tower but a patch embedder straight into the text model, and an audio projection: neither is
   converted, so its pack reads text only.
 
+## Related Gemma 4 releases
+
+NVIDIA's Nemotron 3.5 Bolt E2B (`nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16`, 35 layers, 1,536 wide) and E4B
+(`nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`, 42 layers, 2,560 wide) are dense Gemma 4 models under the
+`gemma4` architecture. They are listed in [models.json](models.json) as `Nemotron-3.5-Bolt-E2B` and
+`Nemotron-3.5-Bolt-E4B`; convert them with the Gemma 4 checkpoint converter and serve the resulting pack like
+any other Gemma 4 model.
+
 ## Architecture
 
 The `gemma4` architecture (code in `src/models/gemma4`):

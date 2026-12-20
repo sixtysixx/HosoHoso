@@ -70,6 +70,11 @@ int main(int argc, char** argv) {
         {"DeepSeek-V4.1-Flash", "deepseek41", "deepseek41", 40, 5120, 384, "fp8"}, {"Hy4-flash", "hy4flash", "hy_v4_flash", 42, 3072, 512, ""},
         {"ERNIE-5.5-Flash", "ernie55", "ernie55", 43, 4096, 512, "fp8"},       {"GLM-5.3-Flash", "glm5next", "glm5-next", 46, 4096, 288, ""},
         {"NemoChonk-Nano-95B-A7B-Preview", "nemochonk", "nemochonk", 40, 3072, 512, ""},
+        {"Nemotron-Labs-Cascade-3-30B-A3B", "nemotron_h_moe", "nemotron_h_moe", 52, 2688, 128, ""},
+        {"Nemotron-3.5-Bolt-E2B", "gemma4", "gemma4", 35, 1536, -1, ""},
+        {"Nemotron-3.5-Bolt-E4B", "gemma4", "gemma4", 42, 2560, -1, ""},
+        {"Muse-Glimmer-1.5-30B", "muse-glimmer", "muse-glimmer", 52, 6656, -1, ""},
+        {"Nemotron-3.5-Bolt-74B-A9B", "nemotron_h_moe", "nemotron_h_moe", 88, 4096, -1, ""},
     };
     basalt::models::register_model_table();
     size_t n = 0;

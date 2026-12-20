@@ -32,6 +32,24 @@ answers and what it does not is on its [page](glm-5-3-flash.md), in
 [Not measured](glm-5-3-flash.md#not-measured) - including its number in the [BF16 gate](../precision/quality.md) next to
 the engine measured against llama.cpp over the same IQ1_S bytes, and what its expert tier does to the
 reproducibility of any measurement in this table.
+## Nemotron-Labs-Cascade-3-30B-A3B
+
+Nemotron-Labs-Cascade-3-30B-A3B (`nemotron_h_moe` architecture) is NVIDIA's 30B-A3B hybrid: 52 layers (23 Mamba2,
+23 MoE, 6 attention), hidden width 2,688, 128 routed experts with top-6 selection plus one shared expert, and a
+1,048,576-token context. It is text-only and uses ChatML turns with `<think>...</think>` reasoning and
+`<tool_call><function=...>` tool calls. Basalt runs GGUF checkpoints through its llama.cpp backend and supports a
+`.basalt` pack built with `tools/convert/nemotronh_pack.py`; the native pack uses the in-process llama.cpp bridge.
+See the [Nemotron-Labs-Cascade-3 guide](nemotron-cascade-3.md). Nemotron 3.5 Lightning 30B-A3B shares the same
+`nemotron_h_moe` geometry; Nemotron 3.5 Bolt E2B/E4B are Gemma 4 models listed under [Gemma 4](gemma4.md).
+
+Muse-Glimmer 1.5 30B (`muse-glimmer`) is a 52-layer dense sliding/full-attention model with a perception encoder.
+Basalt serves it through the GGUF backend and an in-process llama.cpp `.basalt` bridge; see the
+[Muse-Glimmer guide](muse-glimmer.md).
+
+The Nemotron 3.5 Omni models (`NVIDIA-Nemotron-3.5-Bolt-74B-A9B`, `Super-VL-120B-A12B`) use the `nemotron_h_omni`
+model type with a `nemotron_h_moe` text trunk and a `nemotron_omni` vision projector; see the
+[Nemotron Omni guide](nemotron-omni.md).
+
 ## NemoChonk serving and native adapter status
 
 NemoChonk-Nano-95B-A7B-Preview (`nemochonk` arch id) is Mistral AI's 95B-parameter hybrid model featuring 40 layers (hidden dimension 3,072), 512 routed experts per layer (top-10 active) plus 1 shared expert, Gated DeltaNet SSM / linear-attention layers combined with sparse MLA/DSA attention, and a Pixtral vision encoder.
