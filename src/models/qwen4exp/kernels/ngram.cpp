@@ -1,14 +1,14 @@
 // src/models/qwen4exp/kernels/ngram.cpp - the PLE n-gram hash and the IQ4_NL table read.
 //
-// See include/basalt/models/qwen4exp/kernels/ngram.hpp for the semantics, the rival readings, and the note on MADV_RANDOM.
-#include "basalt/models/qwen4exp/kernels/ngram.hpp"
-#include "basalt/artifact/gguf_reader.hpp"
-#include "basalt/artifact/dequant.hpp"
-#include "basalt/core/loader.hpp"
-#include "basalt/core/ram_table.hpp"
-#include "basalt/kernels/cpu/exl3_cpu.hpp"
-#include "basalt/kernels/f16_bits.hpp"
-#include "basalt/ngram/ple_reader.hpp"
+// See include/swaggifier/models/qwen4exp/kernels/ngram.hpp for the semantics, the rival readings, and the note on MADV_RANDOM.
+#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
+#include "swaggifier/artifact/gguf_reader.hpp"
+#include "swaggifier/artifact/dequant.hpp"
+#include "swaggifier/core/loader.hpp"
+#include "swaggifier/core/ram_table.hpp"
+#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
+#include "swaggifier/kernels/f16_bits.hpp"
+#include "swaggifier/ngram/ple_reader.hpp"
 
 #include <cerrno>
 #include <cmath>
@@ -17,7 +17,7 @@
 #include <algorithm>
 #include <atomic>
 #include <bit>
-#ifdef BASALT_PLE_CAPTURE_SEAM
+#ifdef SWAGGIFIER_PLE_CAPTURE_SEAM
 #include <chrono>
 #endif
 #include <condition_variable>
@@ -26,10 +26,10 @@
 #include <thread>
 #include <vector>
 #include <stdexcept>
-#include "basalt/log.hpp"
+#include "swaggifier/log.hpp"
 
 
-namespace basalt::kernels {
+namespace swaggifier::kernels {
 
 PleConsts ple_artifact_consts() {
     // the GGUF metadata, verbatim.  Written once here rather than derived, because `head_offsets` is
@@ -174,13 +174,13 @@ struct PleTable::Impl {
     // Direct mode: the mapping above is released after the header parse and every row comes
     // from an SSD read into `raw` (see PleReader).
     PleIo mode = PleIo::Mmap;
-    basalt::ngram::PleReader reader;
-    basalt::core::RamTable ram;   // --ple-io ram: the table whole in memory
+    swaggifier::ngram::PleReader reader;
+    swaggifier::core::RamTable ram;   // --ple-io ram: the table whole in memory
     // `ring_mu` guards the single-token slot (ticket, pending, rows) and the prefetch ring (n_prefetch,
     // prefetch_tickets, prefetch_keys). It is held only to read or change those fields, never across a reader
     // wait or an SSD read. The ring and the slot belong to the decode path; the prompt path uses `gather_rows`.
     std::mutex ring_mu;
-    basalt::ngram::PleReader::Ticket ticket;
+    swaggifier::ngram::PleReader::Ticket ticket;
     bool pending = false;
     bool locked = false;
     uint32_t rows[PLE_N_HEADS] = {};
@@ -190,7 +190,7 @@ struct PleTable::Impl {
     static constexpr size_t kMaxPrefetch = 64;
     size_t n_prefetch = 0;
     size_t n_tickets = 0;
-    basalt::ngram::PleReader::Ticket prefetch_tickets[kMaxPrefetch] = {};
+    swaggifier::ngram::PleReader::Ticket prefetch_tickets[kMaxPrefetch] = {};
     uint32_t prefetch_keys[kMaxPrefetch * PLE_N_HEADS] = {};
     uint8_t prefetch_raw[kMaxPrefetch * PLE_N_HEADS * PLE_ROW_BYTES_MAX] = {};
     /// Appends `n` tokens' rows to the ring as one reader request (`ring_mu` held, room checked by the caller).
@@ -219,19 +219,19 @@ struct PleTable::Impl {
             else exl3_ring_dequant_row(row, exl3_k, bias_of(index), out160, hd);
             break;
         case PleFormat::Q4_0:
-            for (int b = 0; b < hd / 32; ++b) basalt::dequantize_q4_0(row + (size_t) b * 18, out160 + b * 32);
+            for (int b = 0; b < hd / 32; ++b) swaggifier::dequantize_q4_0(row + (size_t) b * 18, out160 + b * 32);
             break;
         case PleFormat::Q4_1:
-            for (int b = 0; b < hd / 32; ++b) basalt::dequantize_q4_1(row + (size_t) b * 20, out160 + b * 32);
+            for (int b = 0; b < hd / 32; ++b) swaggifier::dequantize_q4_1(row + (size_t) b * 20, out160 + b * 32);
             break;
         case PleFormat::Q5_0:
-            for (int b = 0; b < hd / 32; ++b) basalt::dequantize_q5_0(row + (size_t) b * 22, out160 + b * 32);
+            for (int b = 0; b < hd / 32; ++b) swaggifier::dequantize_q5_0(row + (size_t) b * 22, out160 + b * 32);
             break;
         case PleFormat::Q5_1:
-            for (int b = 0; b < hd / 32; ++b) basalt::dequantize_q5_1(row + (size_t) b * 24, out160 + b * 32);
+            for (int b = 0; b < hd / 32; ++b) swaggifier::dequantize_q5_1(row + (size_t) b * 24, out160 + b * 32);
             break;
         case PleFormat::Q8_0:
-            for (int b = 0; b < hd / 32; ++b) basalt::dequantize_q8_0(row + (size_t) b * 34, out160 + b * 32);
+            for (int b = 0; b < hd / 32; ++b) swaggifier::dequantize_q8_0(row + (size_t) b * 34, out160 + b * 32);
             break;
         case PleFormat::BF16:
             for (int j = 0; j < hd; ++j) {
@@ -398,7 +398,7 @@ bool PleTable::open(const std::string& gguf_path, std::string& err, const PleIoO
 }
 
 void PleTable::wait_prefetches() {
-    basalt::ngram::PleReader::Ticket claimed[Impl::kMaxPrefetch];
+    swaggifier::ngram::PleReader::Ticket claimed[Impl::kMaxPrefetch];
     size_t n = 0;
     {
         std::lock_guard<std::mutex> lk(impl_->ring_mu);
@@ -414,7 +414,7 @@ void PleTable::wait_prefetches() {
 void PleTable::prefetch_rows(const uint32_t* rows16) {
     if (impl_->mode != PleIo::Direct) {
         if (!impl_->locked && impl_->ram.data() == nullptr)
-            basalt::ngram::prefetch_mapped_rows(impl_->data, impl_->n_rows, impl_->rb, rows16, PLE_N_HEADS);
+            swaggifier::ngram::prefetch_mapped_rows(impl_->data, impl_->n_rows, impl_->rb, rows16, PLE_N_HEADS);
         return;
     }
     if (!impl_->reader.is_open()) return;
@@ -435,7 +435,7 @@ void PleTable::prefetch_rows(const uint32_t* rows16) {
 void PleTable::prefetch_batch(const uint32_t* rows, size_t n_tokens) {
     if (impl_->mode != PleIo::Direct) {
         if (!impl_->locked && impl_->ram.data() == nullptr)
-            basalt::ngram::prefetch_mapped_rows(impl_->data, impl_->n_rows, impl_->rb, rows, n_tokens * PLE_N_HEADS);
+            swaggifier::ngram::prefetch_mapped_rows(impl_->data, impl_->n_rows, impl_->rb, rows, n_tokens * PLE_N_HEADS);
         return;
     }
     if (!impl_->reader.is_open() || n_tokens == 0 || n_tokens > Impl::kMaxPrefetch) return;
@@ -538,12 +538,12 @@ bool PleTable::issue(const uint32_t* rows16) {
         impl_->pending = true;
     }
     if (!impl_->locked && impl_->ram.data() == nullptr)
-        basalt::ngram::prefetch_mapped_rows(impl_->data, impl_->n_rows, impl_->rb, rows16, PLE_N_HEADS);
+        swaggifier::ngram::prefetch_mapped_rows(impl_->data, impl_->n_rows, impl_->rb, rows16, PLE_N_HEADS);
     return true;
 }
 
 bool PleTable::collect(float* out2560, std::string& err) {
-    basalt::ngram::PleReader::Ticket t;
+    swaggifier::ngram::PleReader::Ticket t;
     {
         std::lock_guard<std::mutex> lk(impl_->ring_mu);
         if (!impl_->pending) { err = "PleTable::collect without issue"; return false; }
@@ -587,7 +587,7 @@ struct GatherPool {
     // Keeps one gather's run() body away from another's for throughput (the helpers stay on a single split);
     // correctness does not rest on it - concurrent gathers are safe by construction above.
     std::mutex call_mu;
-#ifdef BASALT_PLE_CAPTURE_SEAM
+#ifdef SWAGGIFIER_PLE_CAPTURE_SEAM
     // Test seam: a helper sleeps this long after capturing a generation and before its first claim, widening
     // the window in which a capture can overlap the next gather (0 = off).
     static inline std::atomic<double> capture_delay_us{0};
@@ -604,7 +604,7 @@ struct GatherPool {
                         seen = gen;
                         job = cur;
                     }
-#ifdef BASALT_PLE_CAPTURE_SEAM
+#ifdef SWAGGIFIER_PLE_CAPTURE_SEAM
                     const double delay = capture_delay_us.load();
                     if (delay > 0) std::this_thread::sleep_for(std::chrono::duration<double, std::micro>(delay));
 #endif
@@ -641,7 +641,7 @@ struct GatherPool {
 GatherPool& gather_pool() { static GatherPool* p = new GatherPool; return *p; }
 }  // namespace
 
-#ifdef BASALT_PLE_CAPTURE_SEAM
+#ifdef SWAGGIFIER_PLE_CAPTURE_SEAM
 void ple_gather_set_capture_delay_us(double us) { GatherPool::capture_delay_us.store(us); }
 #endif
 
@@ -674,7 +674,7 @@ bool PleTable::gather_rows(const uint32_t* rows, size_t n_tokens, float* out, st
     for (size_t i0 = 0; i0 < n; i0 += kStep) {
         const size_t k = std::min(kStep, n - i0);
         if (!impl_->locked && impl_->ram.data() == nullptr)
-            basalt::ngram::prefetch_mapped_rows(impl_->data, impl_->n_rows, impl_->rb, rows + i0, k);
+            swaggifier::ngram::prefetch_mapped_rows(impl_->data, impl_->n_rows, impl_->rb, rows + i0, k);
         for (size_t j = 0; j < k; ++j) {
             const size_t i = i0 + j;
             read_row(rows[i], out + i * impl_->hd);
@@ -701,7 +701,7 @@ bool PleTable::gather_batch(const uint32_t* rows, size_t n_tokens, float* out, s
     }
     // Fast path: the requested tokens are exactly the in-flight prefetches, so collect those instead of issuing
     // a second request. The tickets are claimed under the lock and collected outside it.
-    basalt::ngram::PleReader::Ticket claimed[Impl::kMaxPrefetch];
+    swaggifier::ngram::PleReader::Ticket claimed[Impl::kMaxPrefetch];
     size_t n_claimed = 0;
     {
         std::lock_guard<std::mutex> lk(impl_->ring_mu);
@@ -732,7 +732,7 @@ void PleTable::rearm_keepalive() { impl_->reader.rearm_keepalive(); }
 
 std::string PleTable::io_report() const {
     if (impl_->mode != PleIo::Direct || !impl_->reader.is_open()) return {};
-    const basalt::ngram::ReaderStats s = impl_->reader.snapshot();
+    const swaggifier::ngram::ReaderStats s = impl_->reader.snapshot();
     char buf[400];
     int n = std::snprintf(buf, sizeof buf,
                   "ple io: %llu rows, %.1f%% row-cache hits, %llu SSD reads (%.1f MB), read p50 %.0f us p99 %.0f us, "
@@ -753,7 +753,7 @@ void PleTable::gather(const uint32_t* rows16, float* out2560) const {
         PleTable* self = const_cast<PleTable*>(this);
         std::string err;
         if (!self->issue(rows16) || !self->collect(out2560, err)) {
-            basalt::log::error("basalt", "PleTable::gather: %s", err.empty() ? "a token is already in flight" : err.c_str());
+            swaggifier::log::error("swaggifier", "PleTable::gather: %s", err.empty() ? "a token is already in flight" : err.c_str());
             std::memset(out2560, 0, (size_t) PLE_N_HEADS * impl_->hd * sizeof(float));
         }
         return;
@@ -772,8 +772,8 @@ void PleTable::gather(const uint32_t* rows16, float* out2560) const {
     // values occupy [h*160, (h+1)*160).  A head-fastest layout would put element (d, h) at d*16 + h and needs
     // a real transpose - a reshape of the same flat buffer compares equal and would make the check vacuous.
     if (!impl_->locked)
-        basalt::ngram::prefetch_mapped_rows(impl_->data, impl_->n_rows, impl_->rb, rows16, PLE_N_HEADS);
+        swaggifier::ngram::prefetch_mapped_rows(impl_->data, impl_->n_rows, impl_->rb, rows16, PLE_N_HEADS);
     for (int h = 0; h < PLE_N_HEADS; ++h) read_row(rows16[h], out2560 + (size_t) h * impl_->hd);
 }
 
-}  // namespace basalt::kernels
+}  // namespace swaggifier::kernels

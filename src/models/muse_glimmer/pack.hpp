@@ -1,14 +1,14 @@
-// src/models/muse_glimmer/pack.hpp - MuseGlimmer .basalt pack definitions
+// src/models/muse_glimmer/pack.hpp - MuseGlimmer .swaggifier pack definitions
 #pragma once
 
-#include "basalt/core/model_file.hpp"
+#include "swaggifier/core/model_file.hpp"
 
 #include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
 
-namespace basalt::models::muse_glimmer {
+namespace swaggifier::models::muse_glimmer {
 
 struct Geometry {
     int n_layers = 52;
@@ -76,4 +76,4 @@ struct Pack {
 
 bool open_pack(const std::string& path, Pack& p, std::string& err);
 
-}  // namespace basalt::models::muse_glimmer
+}  // namespace swaggifier::models::muse_glimmer

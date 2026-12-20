@@ -27,7 +27,7 @@
 
 #include <cstdint>
 
-namespace basalt::models::deepseek41::mqa_tc {
+namespace swaggifier::models::deepseek41::mqa_tc {
 
 __device__ __forceinline__ void ldsm4(uint32_t (&r)[4], const void* p) {
     asm volatile("ldmatrix.sync.aligned.m8n8.x4.shared.b16 {%0,%1,%2,%3}, [%4];"
@@ -68,4 +68,4 @@ __device__ __forceinline__ uint4 fp4x8_to_h8(uint32_t codes, __half2 scale) {
     return make_uint4(out[0], out[1], out[2], out[3]);
 }
 
-}  // namespace basalt::models::deepseek41::mqa_tc
+}  // namespace swaggifier::models::deepseek41::mqa_tc

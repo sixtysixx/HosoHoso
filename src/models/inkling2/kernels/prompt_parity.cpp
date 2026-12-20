@@ -5,20 +5,20 @@
 // against native_expert_grouped, and the NVFP4 experts on the FP4 tensor cores (moe_fp4, activations as two FP4 terms)
 // against a CPU reference that rounds the activations the same way. Rows are checked for not depending on the chunk's width or their place in it, and timed.
 // Exit 77 without a GPU.
-#include "basalt/core/device_copy.hpp"
-#include "basalt/ggml/ggml.h"
-#include "basalt/kernels/bf16_gemv.hpp"
-#include "basalt/kernels/dense_ops.hpp"
-#include "basalt/kernels/expert_plan.hpp"
-#include "basalt/kernels/iq_kernels.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/kernels/router.hpp"
-#include "basalt/models/inkling2/kernels.hpp"
-#include "basalt/models/inkling2/prompt_kernels.hpp"
-#include "basalt/prefill/moe_fp4.hpp"
-#include "basalt/kernels/window_gemm.hpp"
-#include "basalt/prefill/moe_mmq.hpp"
-#include "basalt/prefill/q8_gemm.hpp"
+#include "swaggifier/core/device_copy.hpp"
+#include "swaggifier/ggml/ggml.h"
+#include "swaggifier/kernels/bf16_gemv.hpp"
+#include "swaggifier/kernels/dense_ops.hpp"
+#include "swaggifier/kernels/expert_plan.hpp"
+#include "swaggifier/kernels/iq_kernels.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/kernels/router.hpp"
+#include "swaggifier/models/inkling2/kernels.hpp"
+#include "swaggifier/models/inkling2/prompt_kernels.hpp"
+#include "swaggifier/prefill/moe_fp4.hpp"
+#include "swaggifier/kernels/window_gemm.hpp"
+#include "swaggifier/prefill/moe_mmq.hpp"
+#include "swaggifier/prefill/q8_gemm.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_fp8.h>
@@ -35,10 +35,10 @@
 #include <random>
 #include <vector>
 
-using namespace basalt::models::inkling2;
-namespace bk = basalt::kernels;
-namespace mmq = basalt::prefill::mmq;
-namespace fp4 = basalt::prefill::fp4;
+using namespace swaggifier::models::inkling2;
+namespace bk = swaggifier::kernels;
+namespace mmq = swaggifier::prefill::mmq;
+namespace fp4 = swaggifier::prefill::fp4;
 
 namespace {
 
@@ -57,12 +57,12 @@ std::vector<float> randn(size_t n, float s = 1.f, float mean = 0.f) {
 template <class T> T* dev(const std::vector<T>& h) {
     T* p = nullptr;
     cudaMalloc(&p, h.size() * sizeof(T) + 16);
-    basalt::core::device_copy(p, h.data(), h.size() * sizeof(T), cudaMemcpyHostToDevice);
+    swaggifier::core::device_copy(p, h.data(), h.size() * sizeof(T), cudaMemcpyHostToDevice);
     return p;
 }
 template <class T> std::vector<T> host(const T* d, size_t n) {
     std::vector<T> h(n);
-    basalt::core::device_copy(h.data(), d, n * sizeof(T), cudaMemcpyDeviceToHost);
+    swaggifier::core::device_copy(h.data(), d, n * sizeof(T), cudaMemcpyDeviceToHost);
     return h;
 }
 template <class T> T* zeros(size_t n) {
@@ -845,7 +845,7 @@ void test_experts(int type) {
         void* dscr = zeros<uint8_t>(bk::native_expert_scratch_bytes(WP, F));
         float *rows = zeros<float>((size_t) WP * E), *yd = zeros<float>((size_t) R * E);
         for (int r0 = 0; r0 < R; r0 += W) {
-            basalt::kernels::moe_plan(dids + (size_t) r0 * K, W, K, NE, dtable, ptr, start, ng, ddst, dtok, S);
+            swaggifier::kernels::moe_plan(dids + (size_t) r0 * K, W, K, NE, dtable, ptr, start, ng, ddst, dtok, S);
             bk::native_quantize_q8_1(dx + (size_t) r0 * E, dxq, E, W, S);
             bk::native_expert_grouped(ex.L, ptr, start, ng, ddst, dtok, std::min(WP, NE), WP, dxq, dscr, rows, S);
             moe_combine(rows, dw + (size_t) r0 * K, W, K, yd + (size_t) r0 * E, S);
@@ -1304,7 +1304,7 @@ void test_dense() {
             cudaFree(h3);
         }
         {   // fused rms_norm_q8_planes_prompt and attn_gate_q8_planes_prompt vs unfused through prefill::q8
-            namespace q8 = basalt::prefill::q8;
+            namespace q8 = swaggifier::prefill::q8;
             const int Rq = 2048;
             constexpr int OCols = kHeads * kHeadDim;
             const std::vector<float> hx = randn((size_t) Rq * E, 1.0f), hw = randn(E, 0.2f, 1.0f);

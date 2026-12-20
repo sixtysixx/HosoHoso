@@ -2,7 +2,7 @@
 #include "dec_moe_prelude.cuh"
 #include "dec_moe_vram.hpp"
 
-namespace basalt::kernels {
+namespace swaggifier::kernels {
 
 // cooperative: the grid is resident at once (the down items wait on other blocks' gate/up items)
 template<typename F>
@@ -19,7 +19,7 @@ void dm_vram_launch(F kernel, int blocks, void* stream, const DmPlan* plan, cons
     cfg.numAttrs = 1;
     const cudaError_t e = cudaLaunchKernelEx(&cfg, kernel, plan, xq, L, gate, up, out, sync);
     if (e != cudaSuccess) {
-        basalt::log::error("basalt", "dec_moe_vram: %s", cudaGetErrorString(e));
+        swaggifier::log::error("swaggifier", "dec_moe_vram: %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }
@@ -28,7 +28,7 @@ int dm_vram_pair_launch(const NativeExpertLayout& L, bool tma, const DmPlan* pla
                         float* up, float* out, unsigned int* sync, void* stream) {
     int blocks = 0;
     if (tma) {
-#if BASALT_CUDA_CC >= 90 && (!defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 900)  // the TMA kernel exists on this build
+#if SWAGGIFIER_CUDA_CC >= 90 && (!defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 900)  // the TMA kernel exists on this build
         switch (L.gu_type * 100 + L.d_type) {
 #define DM_T(TG, TD) case TG * 100 + TD: \
             blocks = dm_vram_tma_blocks<TG, TD>(); \
@@ -53,4 +53,4 @@ int dm_vram_pair_launch(const NativeExpertLayout& L, bool tma, const DmPlan* pla
     return blocks;
 }
 
-}  // namespace basalt::kernels
+}  // namespace swaggifier::kernels

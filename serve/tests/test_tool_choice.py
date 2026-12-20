@@ -127,7 +127,7 @@ class OpenAI(Base):
     NO_THINKING = {"chat_template_kwargs": {"enable_thinking": False}}
 
     def chat(self, **extra):
-        return self.post("/v1/chat/completions", {"model": "basalt", "messages": [{"role": "user", "content": "2+2?"}],
+        return self.post("/v1/chat/completions", {"model": "swaggifier", "messages": [{"role": "user", "content": "2+2?"}],
                                                   "max_tokens": 600, "tools": FN, **extra})
 
     def call_of(self, code, b, stream):
@@ -222,7 +222,7 @@ class Anthropic(Base):
     THINKING = {"thinking": {"type": "enabled", "budget_tokens": 1024}}
 
     def msg(self, **extra):
-        return self.post("/v1/messages", {"model": "basalt", "max_tokens": 600, "tools": AN,
+        return self.post("/v1/messages", {"model": "swaggifier", "max_tokens": 600, "tools": AN,
                                           "messages": [{"role": "user", "content": "2+2?"}], **extra})
 
     def blocks(self, code, b, stream):
@@ -283,7 +283,7 @@ class Anthropic(Base):
 
 class Responses(Base):
     def resp(self, **extra):
-        return self.post("/v1/responses", {"model": "basalt", "input": "2+2?", "max_output_tokens": 600, "tools": RS,
+        return self.post("/v1/responses", {"model": "swaggifier", "input": "2+2?", "max_output_tokens": 600, "tools": RS,
                                            **extra})
 
     def calls(self, code, b):
@@ -367,7 +367,7 @@ class Inkling2Forcing(unittest.TestCase):
         svc = Service(InkForceEngine(tok, "x", max_context=32768), tok, self.template, dialect=dialect, grammar=grammar)
         httpd = serve(svc, port=0)
         try:
-            body = {"model": "basalt", "messages": [{"role": "user", "content": "2+2?"}],
+            body = {"model": "swaggifier", "messages": [{"role": "user", "content": "2+2?"}],
                     "max_tokens": 600, "tools": FN, "tool_choice": tool_choice}
             if effort is not None:
                 body["reasoning_effort"] = effort

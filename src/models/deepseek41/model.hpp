@@ -4,16 +4,16 @@
 // balance leaves the larger slots (cards(), card_of()).
 #pragma once
 
-#include "basalt/core/pooled_kv.hpp"
-#include "basalt/core/ram_table.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/model/adapter.hpp"
-#include "basalt/model/batch_driver.hpp"
-#include "basalt/model/split_hooks.hpp"
-#include "basalt/ngram/ple_reader.hpp"
-#include "basalt/models/deepseek41/attn_index.hpp"
-#include "basalt/models/deepseek41/vision.hpp"
-#include "basalt/vision/mmproj.hpp"
+#include "swaggifier/core/pooled_kv.hpp"
+#include "swaggifier/core/ram_table.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/model/adapter.hpp"
+#include "swaggifier/model/batch_driver.hpp"
+#include "swaggifier/model/split_hooks.hpp"
+#include "swaggifier/ngram/ple_reader.hpp"
+#include "swaggifier/models/deepseek41/attn_index.hpp"
+#include "swaggifier/models/deepseek41/vision.hpp"
+#include "swaggifier/vision/mmproj.hpp"
 #include "models/deepseek41/pack.hpp"
 #include "models/deepseek41/prompt_host.hpp"
 #include "models/deepseek41/prefill_plan.hpp"
@@ -24,16 +24,16 @@
 #include <string>
 #include <vector>
 
-namespace basalt::core {
+namespace swaggifier::core {
 class ExpertTier;
 struct ExpertTierSpec;
 }
 
-namespace basalt::kernels::cpu {
+namespace swaggifier::kernels::cpu {
 class ExpertPool;
 }
 
-namespace basalt::models::deepseek41 {
+namespace swaggifier::models::deepseek41 {
 
 struct DevTensor {
     void* ptr = nullptr;
@@ -225,4 +225,4 @@ private:
     std::unique_ptr<ngram::PleReader> engram_;
 };
 
-}  // namespace basalt::models::deepseek41
+}  // namespace swaggifier::models::deepseek41

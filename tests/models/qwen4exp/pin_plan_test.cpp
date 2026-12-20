@@ -5,7 +5,7 @@
 
 #include <cstdio>
 
-using namespace basalt::models::qwen4exp::generate;
+using namespace swaggifier::models::qwen4exp::generate;
 
 static int failures = 0;
 static void check(bool ok, const char* what) {
@@ -17,7 +17,7 @@ int main() {
     constexpr uint64_t MiB = 1ull << 20, GiB = 1ull << 30;
 
     // the checkpoint pool: one session's 63 MiB part, the solo chain and one batch slot
-    const uint64_t demand_blocks = basalt::program::conv_cache::pool_most(1, 1) + 1;
+    const uint64_t demand_blocks = swaggifier::program::conv_cache::pool_most(1, 1) + 1;
     const CheckpointBlocks cp = checkpoint_blocks(63 * MiB, {63 * MiB}, 4096 * MiB, 1, 1);
     check(cp.keep == demand_blocks && cp.pinned == 63 * MiB * demand_blocks,
           "the chains' demand and the save's block, under a larger limit");
@@ -34,7 +34,7 @@ int main() {
     // the serve start's top-up: the load's blocks counted in its own (larger) checkpoints, the rest at that size
     const CheckpointBlocks solo = checkpoint_blocks(63 * MiB, {60 * MiB}, 4096 * MiB, 1, 0);
     const uint64_t sb = 63 * MiB + 4108;
-    const size_t serve_pool = basalt::program::conv_cache::pool_checkpoints(4096 * MiB, sb, 1, 4);
+    const size_t serve_pool = swaggifier::program::conv_cache::pool_checkpoints(4096 * MiB, sb, 1, 4);
     const uint64_t have = solo.pinned / sb;
     check(checkpoint_topup(solo.pinned, sb, 4096 * MiB, 1, 4) == (serve_pool + 1 - have) * sb && have < solo.keep,
           "the top-up is in the serve's checkpoint size, the load's smaller blocks counted in it");

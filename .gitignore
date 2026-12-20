@@ -17,9 +17,9 @@ __pycache__/
 .DS_Store
 .arive/
 .omp/
-basalt_config.json
-basalt_config.totals.json
-basalt_config.totals.prev.json
+swaggifier_config.json
+swaggifier_config.totals.json
+swaggifier_config.totals.prev.json
 
 # local benchmark results and cloned graders
 /results/
@@ -28,7 +28,7 @@ basalt_config.totals.prev.json
 
 # model artifacts that can land outside /models/
 *.gguf
-*.basalt
+*.swaggifier
 
 # compression tool artifacts, datasets and build outputs
 /artifacts/

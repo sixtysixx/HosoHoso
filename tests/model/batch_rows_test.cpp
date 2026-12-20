@@ -1,10 +1,10 @@
 // tests/model/batch_rows_test.cpp - every model that batches sizes its batch windows from the slots a start runs
 // (--max-running) through model::batch_window_rows, so a start of fewer slots holds fewer rows and reserves less.
-#include "basalt/model/batch_rows.hpp"
-#include "basalt/dense/model.hpp"
-#include "basalt/models/deepseek41/attn_index.hpp"
-#include "basalt/models/gemma4/kernels.hpp"
-#include "basalt/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "swaggifier/model/batch_rows.hpp"
+#include "swaggifier/dense/model.hpp"
+#include "swaggifier/models/deepseek41/attn_index.hpp"
+#include "swaggifier/models/gemma4/kernels.hpp"
+#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
 #include "models/hy4flash/model.hpp"
 #include "models/inkling2/plan_charge.hpp"
 
@@ -25,7 +25,7 @@ void check(bool ok, const std::string& what) {
 void model_rows(const char* name, const std::function<int(int)>& rows, int window, int cap) {
     bool same = true, grows = true;
     for (int n = 1; n <= 64; ++n) {
-        same = same && rows(n) == basalt::model::batch_window_rows(n, window, cap);
+        same = same && rows(n) == swaggifier::model::batch_window_rows(n, window, cap);
         grows = grows && (n == 1 || rows(n) >= rows(n - 1));
     }
     check(same, std::string(name) + ": rows from model::batch_window_rows");
@@ -36,27 +36,27 @@ void model_rows(const char* name, const std::function<int(int)>& rows, int windo
 }  // namespace
 
 int main() {
-    using basalt::model::batch_window_rows;
+    using swaggifier::model::batch_window_rows;
     check(batch_window_rows(1, 8, 256) == 8 && batch_window_rows(8, 8, 256) == 64 && batch_window_rows(64, 8, 256) == 256,
           "the rule: slots x window, at most the cap");
     check(batch_window_rows(0, 8, 256) == 8, "no slots count as one");
 
-    namespace q = basalt::kernels;
+    namespace q = swaggifier::kernels;
     model_rows("qwen4exp", [](int n) { return q::verify_window_rows(n, 0); }, q::kVerifySegMaxT, q::kVerifyMaxT);
     check(q::verify_window_rows(1, 5) == 8 && q::verify_window_rows(0, 5) == 5, "qwen4exp: a solo verifier keeps --spec rows");
-    namespace ds = basalt::models::deepseek41;
+    namespace ds = swaggifier::models::deepseek41;
     model_rows("deepseek41", [](int n) { return ds::window_rows(n); }, ds::kMaxT, ds::kMaxRows);
-    namespace hy = basalt::models::hy4flash;
+    namespace hy = swaggifier::models::hy4flash;
     model_rows("hy4flash", [](int n) { return hy::window_rows(n); }, hy::kMaxWindow, hy::kBatchRows);
-    namespace g4 = basalt::models::gemma4;
+    namespace g4 = swaggifier::models::gemma4;
     model_rows("gemma4", [](int n) { return g4::window_rows(n, true); }, g4::kRows, g4::kBatchRows);
     model_rows("gemma4 (experts off the card)", [](int n) { return g4::window_rows(n, false); }, g4::kRows, g4::kRows);
-    namespace ik = basalt::models::inkling2;
+    namespace ik = swaggifier::models::inkling2;
     model_rows("inkling2", [](int n) { return ik::plan_batch_rows(n); }, ik::kPlanSlotRows, ik::kPlanBatchRows);
     check(ik::shared_batch_slab(1) < ik::shared_batch_slab(8) && ik::shared_batch_slab(8) < ik::shared_batch_slab(64),
           "inkling2: the start's batch-width charge grows with --max-running");
     // dense: the shared rule's rows in whole window-product groups
-    namespace dn = basalt::dense;
+    namespace dn = swaggifier::dense;
     bool dense_ok = true;
     for (int n = 1; n <= 64; ++n) {
         const int r = batch_window_rows(n, dn::kWindow, dn::kBatch);

@@ -1,9 +1,9 @@
 // src/models/gemma4/vision_encoder.hpp - the image encoder on the model's card, as the session drives it.
 #pragma once
 
-#include "basalt/core/model_file.hpp"
-#include "basalt/vision/encoder_cuda.hpp"
-#include "basalt/vision/encoder_region.hpp"
+#include "swaggifier/core/model_file.hpp"
+#include "swaggifier/vision/encoder_cuda.hpp"
+#include "swaggifier/vision/encoder_region.hpp"
 #include "models/gemma4/vision.hpp"
 
 #include <cstddef>
@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-namespace basalt::models::gemma4 {
+namespace swaggifier::models::gemma4 {
 
 /// --vision (dynamic): the projector of the pack's `vision/mmproj` section staged once in page-locked RAM. It holds no VRAM
 /// at rest: a request's pictures get one device region (the weights before the tower's layers, two layers streamed through
@@ -50,4 +50,4 @@ private:
     int patch_ = 0, k_ = 0, max_cells_ = 0;
 };
 
-}  // namespace basalt::models::gemma4
+}  // namespace swaggifier::models::gemma4

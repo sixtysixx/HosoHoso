@@ -1,11 +1,11 @@
 // src/models/glm5next/model.cpp - loads a glm5-next pack onto the GPU, then sizes the caches and one session from
 // the pack geometry (§5.1).
-#include "basalt/program/flag_rules.hpp"
-#include "basalt/core/loader.hpp"
-#include "basalt/artifact/gguf_reader.hpp"   // ggml_type_name, for the expert types a pack carries
-#include "basalt/core/expert_tier.hpp"
-#include "basalt/log.hpp"
-#include "basalt/platform/file.hpp"
+#include "swaggifier/program/flag_rules.hpp"
+#include "swaggifier/core/loader.hpp"
+#include "swaggifier/artifact/gguf_reader.hpp"   // ggml_type_name, for the expert types a pack carries
+#include "swaggifier/core/expert_tier.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/platform/file.hpp"
 #include "models/glm5next/model.hpp"
 #include "models/glm5next/cache.hpp"
 #include "models/glm5next/prefill_plan.hpp"      // window_bytes/kMaxChunk: what a prompt's window costs beside the homes
@@ -20,7 +20,7 @@
 #include <memory>
 #include <string>
 
-namespace basalt::models::glm5next {
+namespace swaggifier::models::glm5next {
 
 namespace {
 constexpr uint64_t kModuleRoom = 1ull << 28;   // kernel modules still to load when the tier opens (glm5next has few)
@@ -137,10 +137,10 @@ bool GlmModel::load(const std::string& path, core::LoadPlan& plan, std::string& 
     // own geometry implies, so check that here, before anything is allocated.
     if (!check_expert_layouts(err)) return false;
     check_draft_weights();
-    basalt::log::info("basalt glm5next", "%zu dense tensors, %.2f MiB on the GPU; %zu expert layers in the tier",
+    swaggifier::log::info("swaggifier glm5next", "%zu dense tensors, %.2f MiB on the GPU; %zu expert layers in the tier",
                       dev_.size(), (double) total / (1024.0 * 1024.0), pack_.experts.size());
     if (pack_.geo.nextn > 0)
-        basalt::log::info("basalt glm5next",
+        swaggifier::log::info("swaggifier glm5next",
                           "the pack describes %d next-n drafter block(s) from blk.%d: their indexer is %s, their "
                           "experts %s (the pass says whether it can draft with them)",
                           pack_.geo.nextn, pack_.geo.n_layers - pack_.geo.nextn,
@@ -192,12 +192,12 @@ bool GlmModel::check_expert_layouts(std::string& err) {
         const kernels::NativeExpertLayout L = kernels::native_expert_layout(
             e.gu_type, e.d_type, g.n_embd, g.n_ff_exp, dl < (int) g.clamp_exp.size() ? g.clamp_exp[(size_t) dl] : 0.f);
         if (!kernels::native_expert_supported(e.gu_type, e.d_type, g.n_embd, g.n_ff_exp)) {
-            basalt::log::warn("basalt glm5next",
+            swaggifier::log::warn("swaggifier glm5next",
                               "blk.%d's experts (%s, %lld x %lld) have no grouped kernel for the card; the drafter "
                               "would have to compute them on the CPU pool alone",
                               dl, types.c_str(), (long long) g.n_embd, (long long) g.n_ff_exp);
         } else if (L.bytes != e.blob_bytes) {
-            basalt::log::warn("basalt glm5next",
+            swaggifier::log::warn("swaggifier glm5next",
                               "blk.%d's expert blob is %llu bytes; its %s rows at %lld x %lld come to %llu, so the "
                               "drafter's experts are not the layout the card reads",
                               dl, (unsigned long long) e.blob_bytes, types.c_str(), (long long) g.n_embd,
@@ -277,7 +277,7 @@ void GlmModel::check_draft_weights() const {
     if (!missing.empty()) msg += ": it holds no " + missing;
     if (!wrong.empty()) msg += (missing.empty() ? ": " : "; ") + wrong;
     msg += " - the drafter refuses to run rather than draft from a block it cannot complete";
-    basalt::log::warn("basalt glm5next", "%s", msg.c_str());
+    swaggifier::log::warn("swaggifier glm5next", "%s", msg.c_str());
 }
 
 model::Result GlmModel::plan(const model::LoadRequest& req, core::LoadPlan& reads,
@@ -303,7 +303,7 @@ model::Result GlmModel::plan(const model::LoadRequest& req, core::LoadPlan& read
     // A drafter that cannot open its tier is a loss of speed, not of correctness: every draft the engine would verify
     // simply never happens, and the pass says so once at load.
     std::string derr;
-    if (!ensure_draft_tier(reads, derr)) basalt::log::warn("basalt glm5next", "%s", derr.c_str());
+    if (!ensure_draft_tier(reads, derr)) swaggifier::log::warn("swaggifier glm5next", "%s", derr.c_str());
     std::unique_ptr<model::ModelSession> s = make_session_impl(*this, dims, (uint64_t) context, 1, err);
     if (!s) return {model::Status::Error, err};
     sessions.push_back(std::move(s));
@@ -317,7 +317,7 @@ model::PeerHooks* GlmModel::peer() const { return tier_.get(); }
 core::ExpertTierSpec GlmModel::tier_spec() const {
     const Geometry& g = pack_.geo;
     core::ExpertTierSpec s;
-    s.area = "basalt glm5next";
+    s.area = "swaggifier glm5next";
     s.name = "glm5next";
     s.n_layers = g.n_model_layers();   // the drafter's block is not a model layer, and its experts are a separate tier
     s.n_expert = g.n_expert;
@@ -369,9 +369,9 @@ bool GlmModel::ensure_tier(core::LoadPlan& reads, std::string& err) {
     // memory part way through the layers while the tier sits on the room they needed.
     const int own_mib = (int) (footprint_ / (1ull << 20));
     const program::VramReserve reserve = program::resolve_vram_reserve(req_.vram_reserve_given, req_.vram_reserve_mib, 0, kScratchReserveMib + own_mib);
-    program::log_vram_reserve("basalt glm5next", reserve);
+    program::log_vram_reserve("swaggifier glm5next", reserve);
     req_.vram_reserve_mib = reserve.mib;
-    basalt::log::info("basalt glm5next", "the pass holds %d MiB on the card outside a window, so the tier leaves at least %d MiB free",
+    swaggifier::log::info("swaggifier glm5next", "the pass holds %d MiB on the card outside a window, so the tier leaves at least %d MiB free",
                       own_mib, req_.vram_reserve_mib);
     // Portable as well as mapped: a second card reads the rows its experts compute land in, and the activations it
     // multiplies, through its own driver (core::PeerExperts), which maps them on its device too.
@@ -426,7 +426,7 @@ core::ExpertTierSpec GlmModel::draft_spec() const {
     // layer this tier knows, and a draft is a single row whose experts the RAM tier reads beside the model's anyway.
     s.gpus.mode = program::GpuMode::One;
     s.share_max_tokens = 0;   // and it runs no prompt chunks: the drafter's rows go through its decode blocks
-    s.area = "basalt glm5next drafter";
+    s.area = "swaggifier glm5next drafter";
     s.name = "glm5next-mtp";
     s.n_layers = 1;   // the block is not a model layer, and it is the only one this tier places
     // The pack lists the drafter's experts where the block sits: after the model's layers, by its own index.
@@ -487,4 +487,4 @@ const DevTensor* GlmModel::tensor(const std::string& name) const {
     return it == dev_.end() ? nullptr : &it->second;
 }
 
-}  // namespace basalt::models::glm5next
+}  // namespace swaggifier::models::glm5next

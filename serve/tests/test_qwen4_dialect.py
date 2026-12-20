@@ -230,10 +230,10 @@ class QuotedMarkupTest(unittest.TestCase):
         self.assertEqual(text.count("<think>"), 2)                    # the literal's and the generation prompt's
 
 
-REAL = os.environ.get("BASALT_QWEN4_TEMPLATE")
+REAL = os.environ.get("SWAGGIFIER_QWEN4_TEMPLATE")
 
 
-@unittest.skipUnless(REAL, "set BASALT_QWEN4_TEMPLATE to the Qwen4-35B-A3B chat template to check its renderings too")
+@unittest.skipUnless(REAL, "set SWAGGIFIER_QWEN4_TEMPLATE to the Qwen4-35B-A3B chat template to check its renderings too")
 class RealTemplateTest(unittest.TestCase):
     """Cases of vLLM's qwen4 renderer tests, on the real template."""
 

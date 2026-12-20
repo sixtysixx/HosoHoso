@@ -2,7 +2,7 @@
 // product against a double reference on the same codes (a chunk whose rows are not a tile multiple), the Add epilogue,
 // each row the same whatever the chunk's length, and a segmented product against separate products.  --bench: TFLOP/s (random data) at the Qwen3.8-27B projection shapes,
 // 2048 rows, and the segmented products.  Exit 77 without a GPU.
-#include "basalt/prefill/fp8_gemm.hpp"
+#include "swaggifier/prefill/fp8_gemm.hpp"
 
 #include <cuda_fp8.h>
 #include <cuda_runtime.h>
@@ -15,7 +15,7 @@
 #include <random>
 #include <vector>
 
-namespace fp8 = basalt::prefill::fp8;
+namespace fp8 = swaggifier::prefill::fp8;
 
 namespace {
 void ck(cudaError_t e, const char* what) {
@@ -240,7 +240,7 @@ int main(int argc, char** argv) {
         }
     std::printf("fp8 gemm vs double on the codes: max |err| / sum|w a| %.3g\n", perr);
     // Ada sm_89's m16n8k32.e4m3 accumulates internally at ~13-bit mantissa (~1e-3); Blackwell's kind::mxf8f6f4 is <1e-5.
-    const double tol = BASALT_CUDA_CC >= 100 ? 1e-5 : 2e-3;
+    const double tol = SWAGGIFIER_CUDA_CC >= 100 ? 1e-5 : 2e-3;
     if (!std::isfinite(perr) || perr > tol) ++fails;
     // each row the same at a shorter chunk; Add
     fp8::quantize(dx, 130, K, K, act, nullptr);

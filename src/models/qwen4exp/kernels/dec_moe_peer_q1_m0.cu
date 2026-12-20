@@ -3,6 +3,6 @@
 #include "dec_moe_peer.cuh"
 #include "dec_moe_peer.hpp"
 
-namespace basalt::kernels {
+namespace swaggifier::kernels {
 const void* dm_peer_fn_q1_m0() { return (const void*) dm_peer_kernel<true, false>; }
-}  // namespace basalt::kernels
+}  // namespace swaggifier::kernels

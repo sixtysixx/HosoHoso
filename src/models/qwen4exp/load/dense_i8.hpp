@@ -4,7 +4,7 @@
 // goes with CUDA0. The plan is host only; place() queues the reads and points the weight table at the block.
 #pragma once
 
-#include "basalt/core/model_file.hpp"
+#include "swaggifier/core/model_file.hpp"
 
 #include <cstdint>
 #include <cstdlib>
@@ -12,12 +12,12 @@
 #include <string>
 #include <vector>
 
-namespace basalt::core {
+namespace swaggifier::core {
 class LoadPlan;
 class WeightTable;
-}  // namespace basalt::core
+}  // namespace swaggifier::core
 
-namespace basalt::models::qwen4exp {
+namespace swaggifier::models::qwen4exp {
 
 class DenseI8 {
 public:
@@ -46,12 +46,12 @@ public:
 
     /// The tensors of meta.dense_i8 that `index_names` holds (the draft layer's are bound with it). No meta.dense_i8:
     /// an empty plan. False with `err` on a record without its fields.
-    bool open(const basalt::core::Json* di, const std::set<std::string>& index_names, std::string& err) {
+    bool open(const swaggifier::core::Json* di, const std::set<std::string>& index_names, std::string& err) {
         t_.clear();
         section_.clear();
         if (di == nullptr) return true;
-        const basalt::core::Json* sec = di->get("section");
-        const basalt::core::Json* tensors = di->get("tensors");
+        const swaggifier::core::Json* sec = di->get("section");
+        const swaggifier::core::Json* tensors = di->get("tensors");
         if (sec == nullptr || !sec->is_string() || tensors == nullptr || !tensors->is_object()) {
             err = "dense_i8: the index names no section or tensors";
             return false;
@@ -59,7 +59,7 @@ public:
         section_ = sec->s;
         for (const auto& [name, e] : tensors->members) {
             if (!index_names.count(name)) continue;
-            const basalt::core::Json *off = e.get("offset"), *so = e.get("scales_offset"), *in = e.get("in"), *out = e.get("out");
+            const swaggifier::core::Json *off = e.get("offset"), *so = e.get("scales_offset"), *in = e.get("in"), *out = e.get("out");
             if (off == nullptr || so == nullptr || in == nullptr || out == nullptr) {
                 err = "dense_i8: " + name + " lacks its offset, scales_offset, in or out";
                 return false;
@@ -114,12 +114,12 @@ public:
     /// Places the block of layers [lb, le) at `block` (bytes(lb, le, outside) of memory of device `dev`): every read
     /// queued on `reads`, each tensor's row in `wt` pointing at its codes and scales and, with `q8_1` (a decode's
     /// activation scratch on that device), the projections decode reads also as native int8-row matrices.
-    bool place(const basalt::core::ModelFile& mf, basalt::core::WeightTable& wt, uint8_t* block, int64_t lb, int64_t le,
-               bool outside, int dev, void* q8_1, basalt::core::LoadPlan& reads, std::string& err) const;
+    bool place(const swaggifier::core::ModelFile& mf, swaggifier::core::WeightTable& wt, uint8_t* block, int64_t lb, int64_t le,
+               bool outside, int dev, void* q8_1, swaggifier::core::LoadPlan& reads, std::string& err) const;
 
 private:
     std::vector<Tensor> t_;
     std::string section_;
 };
 
-}  // namespace basalt::models::qwen4exp
+}  // namespace swaggifier::models::qwen4exp

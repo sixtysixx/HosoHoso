@@ -2,12 +2,12 @@
 // their values and against the scalar sparse_mqa at the real geometry (64 heads x 512, up to 128 window rows and 512
 // selected rows, with the sink and the inverse RoPE), and the token's independence of the call's width. Prints
 // microbench lines.
-#include "basalt/models/deepseek41/attn.hpp"
-#include "basalt/models/deepseek41/attn_index.hpp"
-#include "basalt/models/deepseek41/prefill_attn.hpp"
+#include "swaggifier/models/deepseek41/attn.hpp"
+#include "swaggifier/models/deepseek41/attn_index.hpp"
+#include "swaggifier/models/deepseek41/prefill_attn.hpp"
 #include "test_util.hpp"
 
-using namespace basalt::models::deepseek41;
+using namespace swaggifier::models::deepseek41;
 using dstest::Dev;
 using dstest::Round;
 

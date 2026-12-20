@@ -3,11 +3,11 @@
 // large MoE (4096 x 2048, six experts a token). Half the experts sit in the second card's memory, half in pinned host
 // memory. Checks every row, the rows' independence from how the share cuts its launches, and prints the products' rates
 // on each card. Exit 77 without two GPUs.
-#include "basalt/core/device.hpp"
-#include "basalt/core/on_device.hpp"
-#include "basalt/ggml/ggml.h"
-#include "basalt/prefill/moe_mmq.hpp"
-#include "basalt/prefill/peer_share.hpp"
+#include "swaggifier/core/device.hpp"
+#include "swaggifier/core/on_device.hpp"
+#include "swaggifier/ggml/ggml.h"
+#include "swaggifier/prefill/moe_mmq.hpp"
+#include "swaggifier/prefill/peer_share.hpp"
 
 #include <cuda_runtime.h>
 
@@ -22,7 +22,7 @@
 #include <vector>
 
 namespace {
-namespace mmq = basalt::prefill::mmq;
+namespace mmq = swaggifier::prefill::mmq;
 
 constexpr int N = 4096, FF = 2048, K = 6, E = 48, T = 2048;
 constexpr ggml_type kGu = GGML_TYPE_Q2_K, kDown = GGML_TYPE_Q3_K;
@@ -271,7 +271,7 @@ int main() {
         // the second card's copy of the first half; the second half in pinned host memory
         std::vector<uint8_t*> peer_blob(E, nullptr);
         {
-            const basalt::core::OnDevice od(1);
+            const swaggifier::core::OnDevice od(1);
             for (int e = 0; e < E / 2; ++e) {
                 ck(cudaMalloc(&peer_blob[(size_t) e], g.stride), "peer blob");
                 cudaMemcpy(peer_blob[(size_t) e], blobs[(size_t) e].data(), g.bytes, cudaMemcpyHostToDevice);
@@ -282,17 +282,17 @@ int main() {
             std::memcpy(peer_blob[(size_t) e], blobs[(size_t) e].data(), g.bytes);
         }
         std::vector<std::vector<int32_t>> tok(E);
-        std::vector<basalt::prefill::PeerShare::Expert> ex;
+        std::vector<swaggifier::prefill::PeerShare::Expert> ex;
         for (int e = 0; e < E; ++e) {
             for (int32_t p : rt.pairs[(size_t) e]) tok[(size_t) e].push_back(p / K);
-            basalt::prefill::PeerShare::Expert q;
+            swaggifier::prefill::PeerShare::Expert q;
             q.blob = peer_blob[(size_t) e];
             q.on_peer = e < E / 2;
             q.tok = tok[(size_t) e].data();
             q.n = (int) tok[(size_t) e].size();
             ex.push_back(q);
         }
-        basalt::prefill::PeerShare::Layer L;
+        swaggifier::prefill::PeerShare::Layer L;
         L.gu_type = kGu;
         L.d_type = kDown;
         L.blob_bytes = g.bytes;
@@ -300,7 +300,7 @@ int main() {
         L.gu_stride = g.stride;
         L.down_off = g.down_off;
         L.d_stride = g.stride;
-        L.act = [](const float* gu, float* h, const basalt::prefill::PeerShare::Launch& l, void* stream) {
+        L.act = [](const float* gu, float* h, const swaggifier::prefill::PeerShare::Launch& l, void* stream) {
             swiglu(gu, h, l.rows, stream);
         };
 
@@ -313,7 +313,7 @@ int main() {
         struct Cut { int experts; int64_t rows; };
         std::vector<float> first;
         for (const Cut c : {Cut{8, 2048}, Cut{3, 700}}) {
-            basalt::prefill::PeerShare::Dims d;
+            swaggifier::prefill::PeerShare::Dims d;
             d.n_embd = N;
             d.n_ff = FF;
             d.group_bytes = g.stride * (size_t) c.experts;
@@ -323,7 +323,7 @@ int main() {
             d.n_expert = E;
             d.launch_experts = c.experts;
             d.launch_rows = c.rows;
-            basalt::prefill::PeerShare share;
+            swaggifier::prefill::PeerShare share;
             std::string err;
             if (!share.open(0, 1, d, err)) throw std::runtime_error(err);
             cudaEvent_t a, b;
@@ -393,7 +393,7 @@ int main() {
 
         // the products' rates: main card products alone; the second card's whole share (copies in and out included)
         const double macs = (double) R * 3.0 * N * FF;
-        const basalt::core::DeviceRates r0 = basalt::core::device_rates(0), r1 = basalt::core::device_rates(1);
+        const swaggifier::core::DeviceRates r0 = swaggifier::core::device_rates(0), r1 = swaggifier::core::device_rates(1);
         std::printf("main card products: %.0f us for %lld rows, %.1f TFLOP/s, %.0f MACs per SM-cycle\n", main_ms * 1e3,
                     (long long) R, 2 * macs / (main_ms * 1e-3) / 1e12, r0.sm_hz > 0 ? macs / (main_ms * 1e-3) / r0.sm_hz : 0.0);
         std::printf("second card share: %.0f us for %lld rows, %.1f TFLOP/s, %.0f MACs per SM-cycle (transport included)\n",

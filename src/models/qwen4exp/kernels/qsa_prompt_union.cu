@@ -1,4 +1,4 @@
-// src/models/qwen4exp/kernels/qsa_prompt_union.cu - see include/basalt/models/qwen4exp/kernels/qsa_prompt_attn.hpp.
+// src/models/qwen4exp/kernels/qsa_prompt_union.cu - see include/swaggifier/models/qwen4exp/kernels/qsa_prompt_attn.hpp.
 //
 // Query-tile block-union sparse GQA for the prompt path, adapted from NInfer (Apache-2.0, see THIRD_PARTY_LICENSES),
 // src/ops/softmax_attention/qsa/sparse_gqa/rtx5090/block_union.cu (qsa_shared_kv) with its staging helpers
@@ -8,10 +8,10 @@
 // (QK = K * Q^T, PV = V^T * P). The union is built in ascending block order with a bitmap (deterministic) in place of
 // NInfer's hash table. A tile whose union passes the cap (ULIMIT blocks, or less) takes NInfer's split-D kernel instead,
 // per query.
-#include "basalt/models/qwen4exp/kernels/qsa_prompt_attn.hpp"
-#include "basalt/models/qwen4exp/kernels/qsa.hpp"
-#include "basalt/log.hpp"
-#include "basalt/prefill/i8_rows.cuh"
+#include "swaggifier/models/qwen4exp/kernels/qsa_prompt_attn.hpp"
+#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/prefill/i8_rows.cuh"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -21,7 +21,7 @@
 #include <cstdint>
 #include <cstdlib>
 
-namespace basalt::kernels {
+namespace swaggifier::kernels {
 namespace {
 
 constexpr int UQ = 8;                 // queries per tile
@@ -67,7 +67,7 @@ __device__ __forceinline__ void rowq_emit(const RowQ& rq, const uint16_t* o16, i
     const int K = n_kv_heads * 8 * 256;
     float amax = 0.0f;
     for (int h = 0; h < n_kv_heads; ++h) amax = fmaxf(amax, __ldcg(rq.pamax + (size_t) qi * n_kv_heads + h));
-    const float inv = basalt::prefill::i8::row_inv(amax);
+    const float inv = swaggifier::prefill::i8::row_inv(amax);
     const uint16_t* row = o16 + (size_t) qi * K;
     int8_t* dst = rq.codes + (size_t) qi * K;
     for (int c = i * 8; c < K; c += nt * 8) {
@@ -76,10 +76,10 @@ __device__ __forceinline__ void rowq_emit(const RowQ& rq, const uint16_t* o16, i
         const float2 b = __half22float2(*reinterpret_cast<const __half2*>(&u.y));
         const float2 e = __half22float2(*reinterpret_cast<const __half2*>(&u.z));
         const float2 f = __half22float2(*reinterpret_cast<const __half2*>(&u.w));
-        basalt::prefill::i8::codes4(dst + c, a.x, a.y, b.x, b.y, inv);
-        basalt::prefill::i8::codes4(dst + c + 4, e.x, e.y, f.x, f.y, inv);
+        swaggifier::prefill::i8::codes4(dst + c, a.x, a.y, b.x, b.y, inv);
+        swaggifier::prefill::i8::codes4(dst + c + 4, e.x, e.y, f.x, f.y, inv);
     }
-    if (i == 0) rq.scales[qi] = basalt::prefill::i8::row_scale(amax);
+    if (i == 0) rq.scales[qi] = swaggifier::prefill::i8::row_scale(amax);
 }
 
 __device__ __forceinline__ int swz(int row, int col) { return col ^ ((row & 7) << 3); }   // halves
@@ -530,7 +530,7 @@ __global__ void __launch_bounds__(256, 1)
     }
     if constexpr (GATE) {
         if (rq.codes == nullptr) return;
-        pmax = basalt::prefill::i8::warp_amax(pmax);
+        pmax = swaggifier::prefill::i8::warp_amax(pmax);
         if (lane == 0 && qi < n_q) rq.pamax[(size_t) qi * n_kv_heads + head] = pmax;
         if (!rowq_last(rq, group * UQ, n_kv_heads)) return;
         if (qi < n_q) rowq_emit(rq, o16, qi, n_kv_heads, lane, 32);
@@ -861,7 +861,7 @@ __global__ void __launch_bounds__(256, 2)
     if constexpr (GATE) {
         if (rq.codes == nullptr) return;
         __shared__ float red[8];
-        pmax = basalt::prefill::i8::block_amax<256>(pmax, red);
+        pmax = swaggifier::prefill::i8::block_amax<256>(pmax, red);
         if (t == 0) rq.pamax[(size_t) qi * n_kv_heads + head] = pmax;
         if (!rowq_last(rq, qi, n_kv_heads)) return;
         rowq_emit(rq, o16, qi, n_kv_heads, t, 256);
@@ -944,9 +944,9 @@ bool union_impl(const void* q, const QsaAttnPools& pools, const int32_t* ids, co
     RowQ rq{q_codes, q_scales, reinterpret_cast<int*>(tiles + groups), nullptr};
     rq.pamax = reinterpret_cast<float*>(rq.count + n_q);
     if (q_codes) cudaMemsetAsync(rq.count, 0, (size_t) n_q * sizeof(int), st);
-    // the cap: BASALT_QSA_UNION_CAP (blocks, 1 .. ULIMIT) for a sweep, else ULIMIT; the output is deterministic for a cap
+    // the cap: SWAGGIFIER_QSA_UNION_CAP (blocks, 1 .. ULIMIT) for a sweep, else ULIMIT; the output is deterministic for a cap
     static const int limit = [] {
-        const char* e = std::getenv("BASALT_QSA_UNION_CAP");
+        const char* e = std::getenv("SWAGGIFIER_QSA_UNION_CAP");
         const int v = e ? std::atoi(e) : ULIMIT;
         return v < 1 ? 1 : v > ULIMIT ? ULIMIT : v;
     }();
@@ -964,7 +964,7 @@ bool union_impl(const void* q, const QsaAttnPools& pools, const int32_t* ids, co
                          launch_split_d<false, false, BF>(q, pools, ids, steps, cap, tiles, n_q, s, attn, q_full, out16, rq, st);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        basalt::log::error("basalt", "qsa_prompt_attn_union: %s", cudaGetErrorString(e));
+        swaggifier::log::error("swaggifier", "qsa_prompt_attn_union: %s", cudaGetErrorString(e));
         std::exit(1);
     }
     return ok;
@@ -999,4 +999,4 @@ bool qsa_prompt_attn_union_bf16(const uint16_t* q, const QsaAttnPools& pools, co
                             q_codes, q_scales);
 }
 
-}  // namespace basalt::kernels
+}  // namespace swaggifier::kernels

@@ -4,12 +4,12 @@
 //   - 128:1 streaming compressor with additive APE[pos % 128], softmax-weighted sum, RMSNorm, YaRN RoPE, cache store
 //   - Multi-query attention over compressed blocks + sliding window with per-head attn_sink
 //   - Inverse interleaved RoPE on VHA-mixed attention output
-#include "basalt/models/ernie55/kernels.hpp"
+#include "swaggifier/models/ernie55/kernels.hpp"
 
-#include "basalt/kernels/mma_f16.cuh"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/kernels/q8_1_finite.hpp"
-#include "basalt/models/ernie55/cache_layout.hpp"
+#include "swaggifier/kernels/mma_f16.cuh"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/kernels/q8_1_finite.hpp"
+#include "swaggifier/models/ernie55/cache_layout.hpp"
 
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
@@ -21,10 +21,10 @@
 #include <cmath>
 #include <stdexcept>
 
-namespace basalt::models::ernie55 {
+namespace swaggifier::models::ernie55 {
 namespace {
 
-namespace bk = basalt::kernels;
+namespace bk = swaggifier::kernels;
 
 constexpr int kRopeDim = layout::kHcaRopeDim;
 constexpr int kRopePairs = kRopeDim / 2;
@@ -554,13 +554,13 @@ constexpr size_t mma512_smem() {
 
 #if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 800
 
-// the FP16 MMA inlines and the wider -> FP16 conversions Basalt's attention kernels share
-using basalt::kernels::mma_f16::bf2_to_h2;
-using basalt::kernels::mma_f16::e4m3x2_to_h2_f32scale;
-using basalt::kernels::mma_f16::f32_to_h_clamped;
-using basalt::kernels::mma_f16::ldsm4;
-using basalt::kernels::mma_f16::ldsm4t;
-using basalt::kernels::mma_f16::mma16816h;
+// the FP16 MMA inlines and the wider -> FP16 conversions Swaggifier's attention kernels share
+using swaggifier::kernels::mma_f16::bf2_to_h2;
+using swaggifier::kernels::mma_f16::e4m3x2_to_h2_f32scale;
+using swaggifier::kernels::mma_f16::f32_to_h_clamped;
+using swaggifier::kernels::mma_f16::ldsm4;
+using swaggifier::kernels::mma_f16::ldsm4t;
+using swaggifier::kernels::mma_f16::mma16816h;
 
 // Eight values of a cache row's chunk ch (of 64) as eight packed FP16 values, ready for the shared-memory staging.
 // FP16 rows: the eight halves. FP8 rows: chunks below 56 are eight E4M3 codes times their 64-value group's scale
@@ -1542,4 +1542,4 @@ void hca_post_rope_q8(const float* in, const float* mix, const int32_t* pos, int
                    mix, pos, n_heads, head_dim, heads_per_group, n_tokens, rt, (Q81*) xq);
 }
 
-}  // namespace basalt::models::ernie55
+}  // namespace swaggifier::models::ernie55

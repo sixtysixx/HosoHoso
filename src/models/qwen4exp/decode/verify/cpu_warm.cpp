@@ -1,26 +1,26 @@
-#include "basalt/core/device_copy.hpp"
+#include "swaggifier/core/device_copy.hpp"
 #include "cpu_warm.hpp"
-#include "basalt/models/qwen4exp/decode/verify.hpp"
-#include "basalt/models/qwen4exp/decode/native_head.hpp"
-#include "basalt/models/qwen4exp/decode/gdn_head_split.hpp"
-#include "basalt/platform/compiler.hpp"
-#include "basalt/kernels/cpu/neon.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/core/progress.hpp"
-#include "basalt/models/qwen4exp/kernels/verify_kernels.hpp"
-#include "basalt/models/qwen4exp/kernels/dec_moe.hpp"
-#include "basalt/log.hpp"
+#include "swaggifier/models/qwen4exp/decode/verify.hpp"
+#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
+#include "swaggifier/models/qwen4exp/decode/gdn_head_split.hpp"
+#include "swaggifier/platform/compiler.hpp"
+#include "swaggifier/kernels/cpu/neon.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/core/progress.hpp"
+#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "swaggifier/models/qwen4exp/kernels/dec_moe.hpp"
+#include "swaggifier/log.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstring>
 #include <vector>
 
-namespace basalt::core::verify_detail {
+namespace swaggifier::core::verify_detail {
 
-#if defined(BASALT_ARCH_X86)
+#if defined(SWAGGIFIER_ARCH_X86)
 // layer `c.layer`'s router rows [e0, e1) on the job's tokens
-BASALT_TARGET_AVX2_FMA_F16C void warm_logits(CpuWarm& c, int e0, int e1, const std::atomic<bool>& stop) {
+SWAGGIFIER_TARGET_AVX2_FMA_F16C void warm_logits(CpuWarm& c, int e0, int e1, const std::atomic<bool>& stop) {
     const int NB = c.n_embd / 32, pt = c.n_tok;
     const uint8_t* R = c.rq.data() + (size_t) c.layer * c.n_expert * (c.n_embd / 2);
     const float* S = c.rs.data() + (size_t) c.layer * c.n_expert * NB;
@@ -65,12 +65,12 @@ void warm_logits(CpuWarm& c, int e0, int e1, const std::atomic<bool>& stop) {
     const int NB = c.n_embd / 32, pt = c.n_tok;
     const uint8_t* R = c.rq.data() + (size_t) c.layer * c.n_expert * (c.n_embd / 2);
     const float* S = c.rs.data() + (size_t) c.layer * c.n_expert * NB;
-    float out[basalt::kernels::kVerifyDmMaxRows];
+    float out[swaggifier::kernels::kVerifyDmMaxRows];
     for (int e = e0; e < e1; ++e) {
         if (stop.load(std::memory_order_relaxed)) return;
-        for (int t0 = 0; t0 < pt; t0 += basalt::kernels::cpu::MAXT)   // (the dot takes MAXT tokens)
-            basalt::kernels::cpu::router_q4_dot_neon(R + (size_t) e * (c.n_embd / 2), S + (size_t) e * NB, NB,
-                                                     c.xq + (size_t) t0 * NB * 36, std::min(pt - t0, basalt::kernels::cpu::MAXT), out + t0);
+        for (int t0 = 0; t0 < pt; t0 += swaggifier::kernels::cpu::MAXT)   // (the dot takes MAXT tokens)
+            swaggifier::kernels::cpu::router_q4_dot_neon(R + (size_t) e * (c.n_embd / 2), S + (size_t) e * NB, NB,
+                                                     c.xq + (size_t) t0 * NB * 36, std::min(pt - t0, swaggifier::kernels::cpu::MAXT), out + t0);
         for (int t = 0; t < pt; ++t) c.logits[(size_t) t * c.n_expert + e] = out[t];
     }
 }
@@ -128,7 +128,7 @@ void warm_job(void* ctx, int w, int W, const std::atomic<bool>& stop) {
     } else {
         while (c.ready.load(std::memory_order_acquire) == 0) {
             if (stop.load(std::memory_order_relaxed)) return;
-            basalt::platform::cpu_relax();
+            swaggifier::platform::cpu_relax();
         }
     }
     // this worker's share of the blob, one load per line: the gate and up rows first (computed first), then the down
@@ -157,7 +157,7 @@ void warm_job(void* ctx, int w, int W, const std::atomic<bool>& stop) {
 bool router_codes(const WeightTable& wt, const ModelGeometry& g, std::vector<int8_t>* q8, std::vector<float>* s8,
                   std::vector<uint8_t>* q4, std::vector<float>* s4) {
     const int64_t N = g.n_embd, NE = g.n_expert, L = g.n_layers, NB = N / 32;
-    if (NE > basalt::kernels::kDmPredExperts || N % 32 != 0) return false;
+    if (NE > swaggifier::kernels::kDmPredExperts || N % 32 != 0) return false;
     std::vector<uint16_t> src((size_t) (NE * N));
     if (q8 != nullptr) {
         q8->assign((size_t) (L * NE * N), 0);
@@ -170,7 +170,7 @@ bool router_codes(const WeightTable& wt, const ModelGeometry& g, std::vector<int
     for (int64_t l = 0; l < L; ++l) {
         const WeightRef* w = LayerView(wt, l).get("ffn_gate_inp.weight");
         if (w == nullptr || w->bytes != (uint64_t) (NE * N * 2)) return false;
-        if (basalt::core::device_copy(src.data(), w->data, (size_t) w->bytes, cudaMemcpyDefault) != cudaSuccess) {
+        if (swaggifier::core::device_copy(src.data(), w->data, (size_t) w->bytes, cudaMemcpyDefault) != cudaSuccess) {
             cudaGetLastError();
             return false;
         }
@@ -206,8 +206,8 @@ bool router_codes(const WeightTable& wt, const ModelGeometry& g, std::vector<int
 // The peer warm-up's predictor rows (router_codes' int8 ones) on the current device.
 bool warm_router(const std::vector<int8_t>& q, const std::vector<float>& sc, int8_t** rq, float** rs) {
     if (cudaMalloc((void**) rq, q.size()) != cudaSuccess || cudaMalloc((void**) rs, sc.size() * 4) != cudaSuccess ||
-        basalt::core::device_copy(*rq, q.data(), q.size(), cudaMemcpyHostToDevice) != cudaSuccess ||
-        basalt::core::device_copy(*rs, sc.data(), sc.size() * 4, cudaMemcpyHostToDevice) != cudaSuccess) {
+        swaggifier::core::device_copy(*rq, q.data(), q.size(), cudaMemcpyHostToDevice) != cudaSuccess ||
+        swaggifier::core::device_copy(*rs, sc.data(), sc.size() * 4, cudaMemcpyHostToDevice) != cudaSuccess) {
         cudaGetLastError();
         if (*rq) cudaFree(*rq);
         if (*rs) cudaFree(*rs);
@@ -218,4 +218,4 @@ bool warm_router(const std::vector<int8_t>& q, const std::vector<float>& sc, int
     return true;
 }
 
-}  // namespace basalt::core::verify_detail
+}  // namespace swaggifier::core::verify_detail

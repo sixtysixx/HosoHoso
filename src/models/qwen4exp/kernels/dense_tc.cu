@@ -1,4 +1,4 @@
-// src/models/qwen4exp/kernels/dense_tc.cu - see include/basalt/models/qwen4exp/kernels/dense_tc.hpp.
+// src/models/qwen4exp/kernels/dense_tc.cu - see include/swaggifier/models/qwen4exp/kernels/dense_tc.hpp.
 //
 // A tile is 16 MT rows; its 512-value chunks (two super-blocks of each row) are one ring slot each.  Warp w of a
 // tile takes m-tile (w / 4) % MT (16 rows) and half super-block w % 4 of every chunk (4 blocks of 32 values, whose
@@ -11,26 +11,26 @@
 // Persistent: block b takes tiles b, b + G, ...; their chunks stream through one ring of S slots (16-byte cp.async
 // per thread, issued S - 1 chunks ahead across tile boundaries, the first ones before the grid dependency wait:
 // weights are constant).  The q8_1 columns are read through L1.
-#include "basalt/models/qwen4exp/kernels/dense_tc.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/core/device.hpp"
-#include "basalt/kernels/pdl.hpp"
+#include "swaggifier/models/qwen4exp/kernels/dense_tc.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/core/device.hpp"
+#include "swaggifier/kernels/pdl.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
 
 #define GGML_COMMON_DECL_CUDA
 #define GGML_COMMON_IMPL_CUDA
-#include "basalt/ggml/ggml_common.h"
+#include "swaggifier/ggml/ggml_common.h"
 
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include "basalt/log.hpp"
+#include "swaggifier/log.hpp"
 
-namespace basalt::kernels {
+namespace swaggifier::kernels {
 namespace {
 
 constexpr int kMaxCols = 8;
@@ -1396,14 +1396,14 @@ static int opt_in_device(const char* who) {
     int dev = 0;
     cudaGetDevice(&dev);
     if (dev < 0 || dev >= 64) {
-        basalt::log::error("basalt", "%s: device %d out of range", who, dev);
+        swaggifier::log::error("swaggifier", "%s: device %d out of range", who, dev);
         std::abort();
     }
     return dev;
 }
 static void opt_in_check(cudaError_t e, const char* who) {
     if (e != cudaSuccess) {
-        basalt::log::error("basalt", "%s: shared-memory opt-in failed: %s", who, cudaGetErrorString(e));
+        swaggifier::log::error("swaggifier", "%s: shared-memory opt-in failed: %s", who, cudaGetErrorString(e));
         std::abort();
     }
 }
@@ -1454,7 +1454,7 @@ void launch_tile(const void* w, const void* x, float* y, int n_in, int n_out, in
 template<int TYPE>
 bool one_ok(const void* w, int n_in, int n_out) {
     return ((uintptr_t) w & 15) == 0 && (n_in / 256) * Fmt<TYPE>::SB % 16 == 0 &&
-           (n_out + 15) / 16 <= basalt::core::plan_sms() && one_smem_bytes<TYPE, 24>(n_in) <= 99 * 1024;
+           (n_out + 15) / 16 <= swaggifier::core::plan_sms() && one_smem_bytes<TYPE, 24>(n_in) <= 99 * 1024;
 }
 
 template<int TYPE, int NW>
@@ -1486,7 +1486,7 @@ void launch_one(const void* w, const void* x, float* y, int n_in, int n_out, int
 // leave SMs idle, two warp groups per tile taking alternate 512-value halves of 1024.
 template<int TYPE>
 DenseTcLayout layout_of(const void* w, int n_in, int n_out) {
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
     if (one_ok<TYPE>(w, n_in, n_out)) return DenseTcLayout::one;
     if (((uintptr_t) w & 15) == 0 && 2 * 16 * (n_in / 256) * Fmt<TYPE>::SB <= 90 * 1024) return DenseTcLayout::tile;
 #else
@@ -1550,7 +1550,7 @@ void launch_wide(PairMat m0, PairMat m1, const void* x, int n_in, int ncols, cud
 bool two_ctas(int pb, int n_in) { return 2 * (128 + pb + 16 * (n_in + 16) + 1024) <= 100 * 1024; }
 // the int8-row form takes the wide launch past kMaxCols columns where its tile fits in shared memory
 bool wide_ok(int type, const void* w, const void* x, int n_in) {
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
     return type == kNativeI8Row && n_in % 512 == 0 && 128 + 24 * 1024 + 16 * (n_in + 16) <= 99 * 1024 && ((uintptr_t) w & 15) == 0 &&
            ((uintptr_t) x & 3) == 0;
 #else
@@ -1607,7 +1607,7 @@ DenseTcLayout dense_tc_layout(int type, int n_in, int n_out, const void* w) noex
 static void dense_tc_tile(int type, const void* w, const void* x, float* y, int n_in, int n_out, int ncols, void* stream) {
     if (!dense_tc_supported(type, n_in, n_out, w) || ncols < 1 || ncols > kMaxCols || n_out < 1 || ((uintptr_t) w & 3) != 0 ||
         ((uintptr_t) x & 3) != 0) {
-        basalt::log::error("basalt", "dense_tc: type %d n_in %d n_out %d ncols %d not supported", type, n_in, n_out, ncols);
+        swaggifier::log::error("swaggifier", "dense_tc: type %d n_in %d n_out %d ncols %d not supported", type, n_in, n_out, ncols);
         std::exit(1);
     }
     const auto s = (cudaStream_t) stream;
@@ -1624,7 +1624,7 @@ static void dense_tc_tile(int type, const void* w, const void* x, float* y, int 
     }
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        basalt::log::error("basalt", "dense_tc: %s", cudaGetErrorString(e));
+        swaggifier::log::error("swaggifier", "dense_tc: %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }
@@ -1648,7 +1648,7 @@ void dense_tc(int type, const void* w, const void* x, float* y, int n_in, int n_
         launch_wide_one(w, x, y, n_in, n_out, ncols, (cudaStream_t) stream);
         const cudaError_t e = cudaGetLastError();
         if (e != cudaSuccess) {
-            basalt::log::error("basalt", "dense_tc wide: %s", cudaGetErrorString(e));
+            swaggifier::log::error("swaggifier", "dense_tc wide: %s", cudaGetErrorString(e));
             std::exit(1);
         }
         return;
@@ -1660,7 +1660,7 @@ void dense_tc(int type, const void* w, const void* x, float* y, int n_in, int n_
 }
 
 bool dense_tc_pair_supported(int t0, int t1, int n_in) noexcept {
-#if BASALT_CUDA_CC >= 80
+#if SWAGGIFIER_CUDA_CC >= 80
     auto ok = [&](int t) {
         return t == 12 || t == 13 || t == 14 || t == 21 || t == 23 || t == 11 || t == 42 || t == 8 || t == kNativeI8Row;
     };
@@ -1677,7 +1677,7 @@ static void dense_tc_pair_tile(int t0, const void* w0, float* y0, int n_out0, in
                                const void* x_q8_1, int n_in, int ncols, void* stream) {
     if (!dense_tc_pair_supported(t0, t1, n_in) || ncols < 1 || ncols > kMaxCols || n_out0 < 1 || n_out1 < 1 ||
         ((uintptr_t) w0 & 15) != 0 || ((uintptr_t) w1 & 15) != 0 || ((uintptr_t) x_q8_1 & 3) != 0) {
-        basalt::log::error("basalt", "dense_tc_pair: types %d/%d n_in %d not supported", t0, t1, n_in);
+        swaggifier::log::error("swaggifier", "dense_tc_pair: types %d/%d n_in %d not supported", t0, t1, n_in);
         std::exit(1);
     }
     int smem = 128 + 8 * 16 * kMaxCols * 4 + 2048 + 2 * 16 * (n_in / 256) * std::max(sb_bytes_lq(t0), sb_bytes_lq(t1));
@@ -1716,7 +1716,7 @@ static void dense_tc_pair_tile(int t0, const void* w0, float* y0, int n_out0, in
                (const uint8_t*) x_q8_1, n_in, ncols);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        basalt::log::error("basalt", "dense_tc_pair: %s", cudaGetErrorString(e));
+        swaggifier::log::error("swaggifier", "dense_tc_pair: %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }
@@ -1738,7 +1738,7 @@ void dense_tc_pair(int t0, const void* w0, float* y0, int n_out0, int t1, const 
         else launch_wide<2, kWideTile, 16>(m0, m1, x_q8_1, n_in, ncols, (cudaStream_t) stream);
         const cudaError_t e = cudaGetLastError();
         if (e != cudaSuccess) {
-            basalt::log::error("basalt", "dense_tc_pair wide: %s", cudaGetErrorString(e));
+            swaggifier::log::error("swaggifier", "dense_tc_pair wide: %s", cudaGetErrorString(e));
             std::exit(1);
         }
         return;
@@ -1750,7 +1750,7 @@ void dense_tc_pair(int t0, const void* w0, float* y0, int n_out0, int t1, const 
 }
 
 void dense_tc_l2_prefetch(const void* w, size_t bytes, void* stream) {
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
     if (((uintptr_t) w & 15) != 0 || bytes < 16) return;
     launch_pdl(dense_tc_l2_kernel, dim3(16), dim3(32), 0, (cudaStream_t) stream, (const uint8_t*) w, bytes);
 #else
@@ -1763,4 +1763,4 @@ int dense_tc_pair_mask() { return g_pair; }
 int dense_tc_mask() { return 29; }   // DEC_DTC 1 | 4 | 8 | 16 (see src/core/verify/)
 
 #endif
-}  // namespace basalt::kernels
+}  // namespace swaggifier::kernels

@@ -1,11 +1,11 @@
 // tests/kernels/cpu/iq1_avx2_test.cpp - bit-exact parity and microbenchmark for AVX2 multi-token
 // IQ1_S (19) and IQ1_M (29) expert rows against ggml-cpu's single-token vec_dot.
-#include "basalt/kernels/cpu/expert_layout.hpp"
-#include "basalt/kernels/cpu/iq1_avx2.hpp"
-#include "basalt/kernels/cpu/native_expert.hpp"
-#include "basalt/kernels/cpu/swiglu.hpp"
+#include "swaggifier/kernels/cpu/expert_layout.hpp"
+#include "swaggifier/kernels/cpu/iq1_avx2.hpp"
+#include "swaggifier/kernels/cpu/native_expert.hpp"
+#include "swaggifier/kernels/cpu/swiglu.hpp"
 
-#include "basalt/ggml/ggml.h"
+#include "swaggifier/ggml/ggml.h"
 
 #include <algorithm>
 #include <chrono>
@@ -19,7 +19,7 @@
 
 namespace {
 
-using namespace basalt::kernels::cpu;
+using namespace swaggifier::kernels::cpu;
 
 std::vector<uint8_t> fill_iq1_rows(ggml_type type, int rows, int cols, uint64_t seed) {
     const size_t rb = ggml_row_size(type, cols);
@@ -338,7 +338,7 @@ void run_bench() {
 }  // namespace
 
 int main(int argc, char** argv) {
-    using namespace basalt::kernels::cpu;
+    using namespace swaggifier::kernels::cpu;
     if (!cpu_avx2_ok()) {
         std::printf("iq1_avx2_test: AVX2 not present, skipped\n");
         return 77;

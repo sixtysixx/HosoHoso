@@ -2,9 +2,9 @@
 // reference over the same quantized codes and scales: the plain product, the Add epilogue and the SwiGLU product; a
 // token's row is the same bits at 1, 1000 and 1100 tokens.  --bench: TFLOP/s at the Qwen3.8-27B MLP shapes against the
 // cp.async path of prefill::fp4::run.  Exit 77 without a GPU.
-#include "basalt/kernels/nvfp4_planes.hpp"
-#include "basalt/prefill/fp4_dense.hpp"
-#include "basalt/prefill/moe_fp4.hpp"
+#include "swaggifier/kernels/nvfp4_planes.hpp"
+#include "swaggifier/prefill/fp4_dense.hpp"
+#include "swaggifier/prefill/moe_fp4.hpp"
 
 #include <cuda_runtime.h>
 
@@ -16,9 +16,9 @@
 #include <random>
 #include <vector>
 
-namespace fd = basalt::prefill::fp4_dense;
-namespace fp4 = basalt::prefill::fp4;
-namespace np = basalt::kernels::nvfp4p;
+namespace fd = swaggifier::prefill::fp4_dense;
+namespace fp4 = swaggifier::prefill::fp4;
+namespace np = swaggifier::kernels::nvfp4p;
 
 namespace {
 

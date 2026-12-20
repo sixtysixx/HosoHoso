@@ -1,4 +1,4 @@
-"""Read and write the .basalt model file (the layout in include/basalt/core/model_format.hpp).
+"""Read and write the .swaggifier model file (the layout in include/swaggifier/core/model_format.hpp).
 
     w = ModelWriter(path)
     w.add_bytes("meta", json_bytes)
@@ -18,9 +18,10 @@ import hashlib
 import os
 import struct
 
-MAGIC = b"BASALTMF"
+MAGIC = b"SWAGGIF8"
+LEGACY_MAGIC = bytes.fromhex("424153414c544d46")
 VERSION = 2
-MIGRATION = "tools/migrations/basalt_v1_to_v2.py"
+MIGRATION = "tools/migrations/swaggifier_v1_to_v2.py"
 SECTION_ALIGN = 2 << 20
 HEADER_BYTES = 64 << 10
 TENSOR_ALIGN = 4096                            # inside the `gguf` section
@@ -243,7 +244,7 @@ def undo_append(path: str, undo_dir: str) -> None:
     if len(head) != HEADER_BYTES:
         raise ValueError(f"{undo_dir}: not what append_section kept")
     magic, version, n, file_bytes, _ = HEADER.unpack_from(head, 0)
-    if magic != MAGIC or version != VERSION or n > MAX_SECTIONS:
+    if magic not in (MAGIC, LEGACY_MAGIC) or version != VERSION or n > MAX_SECTIONS:
         raise ValueError(f"{undo_dir}: not what append_section kept")
     old_sections: dict[str, tuple[int, int, bytes]] = {}
     for i in range(n):
@@ -280,11 +281,11 @@ class ModelFile:
         with open(path, "rb") as f:
             head = f.read(HEADER_BYTES)
         magic, version, n, file_bytes, _ = HEADER.unpack_from(head, 0)
-        if magic != MAGIC:
-            raise ValueError(f"{path}: not a .basalt model file")
+        if magic not in (MAGIC, LEGACY_MAGIC):
+            raise ValueError(f"{path}: not a .swaggifier model file")
         if version not in versions:
             hint = f"; upgrade it with {MIGRATION}" if version < VERSION else ""
-            raise ValueError(f"{path}: .basalt version {version}, this build reads version {VERSION}{hint}")
+            raise ValueError(f"{path}: .swaggifier version {version}, this build reads version {VERSION}{hint}")
         self.version = version
         if os.path.getsize(path) < file_bytes:
             raise ValueError(f"{path}: truncated ({os.path.getsize(path)} of {file_bytes} bytes)")

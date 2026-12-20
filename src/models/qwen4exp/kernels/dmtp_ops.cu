@@ -1,13 +1,13 @@
-// src/models/qwen4exp/kernels/dmtp_ops.cu - see include/basalt/models/qwen4exp/kernels/dmtp_ops.hpp.
-#include "basalt/models/qwen4exp/kernels/dmtp_ops.hpp"
+// src/models/qwen4exp/kernels/dmtp_ops.cu - see include/swaggifier/models/qwen4exp/kernels/dmtp_ops.hpp.
+#include "swaggifier/models/qwen4exp/kernels/dmtp_ops.hpp"
 
-#include "basalt/log.hpp"
+#include "swaggifier/log.hpp"
 
 #include <cuda_runtime.h>
 
 #include <cstdlib>
 
-namespace basalt::kernels {
+namespace swaggifier::kernels {
 namespace {
 
 constexpr int kThreads = 256;
@@ -147,7 +147,7 @@ __global__ void __launch_bounds__(kThreads) conditioner_norm_kernel(const float*
 
 void shape(bool ok) {
     if (!ok) {
-        basalt::log::error("basalt", "dmtp_ops: a row wider than 4096, or more than 64 streams");
+        swaggifier::log::error("swaggifier", "dmtp_ops: a row wider than 4096, or more than 64 streams");
         std::abort();
     }
 }
@@ -200,4 +200,4 @@ void dmtp_conditioner_norm(const float* h, const float* gamma, float eps, int64_
     conditioner_norm_kernel<<<1, kThreads, 0, (cudaStream_t) stream>>>(h, gamma, eps, N, out);
 }
 
-}  // namespace basalt::kernels
+}  // namespace swaggifier::kernels

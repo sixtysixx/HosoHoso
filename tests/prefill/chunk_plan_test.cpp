@@ -1,11 +1,11 @@
 // tests/prefill/chunk_plan_test.cpp - the chunks a prompt part is read in on one card, and the draft layer's rows a split read
 // across the cards hands back.
-#include "basalt/prefill/chunk_plan.hpp"
+#include "swaggifier/prefill/chunk_plan.hpp"
 
 #include <cstdio>
 #include <vector>
 
-using namespace basalt::prefill;
+using namespace swaggifier::prefill;
 
 static int g_fail = 0;
 #define CHECK(c)                                                              \

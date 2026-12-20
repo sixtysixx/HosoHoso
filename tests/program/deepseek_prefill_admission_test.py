@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """GPU regression: DeepSeek secondary-slot prefill yields, resumes beside a reply, and rewinds safely.
 
-    deepseek_prefill_admission_test.py ENGINE MODEL.basalt [ENGINE ARGS...]
+    deepseek_prefill_admission_test.py ENGINE MODEL.swaggifier [ENGINE ARGS...]
 """
 import argparse
 from pathlib import Path

@@ -1,9 +1,9 @@
 // src/models/inkling2/kernels/ops.cu - Inkling 2's block-residual mixes, loop-controller glue, attention preparation
 // (short convolutions, clips, cache writes), output gate, post-sublayer convolutions, expert plan and sum, and softcap.
-#include "basalt/kernels/doorbell.cuh"
-#include "basalt/kernels/expert_plan.cuh"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/models/inkling2/kernels.hpp"
+#include "swaggifier/kernels/doorbell.cuh"
+#include "swaggifier/kernels/expert_plan.cuh"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/models/inkling2/kernels.hpp"
 #include "prep.cuh"
 
 #include <cuda_fp16.h>
@@ -13,10 +13,10 @@
 #include <cmath>
 #include <stdexcept>
 
-namespace basalt::models::inkling2 {
+namespace swaggifier::models::inkling2 {
 namespace {
 
-namespace bk = basalt::kernels;
+namespace bk = swaggifier::kernels;
 
 constexpr int kThreads = 256;
 constexpr int kPerThread = kWidth / kThreads;   // 9
@@ -721,9 +721,9 @@ void l2_fill(const void* p, uint64_t bytes, int blocks, uint32_t* sink, void* st
 }
 
 void expert_read_ahead(const unsigned long long* blobs, const int32_t* n, uint64_t bytes, void* stream) {
-#if BASALT_CUDA_CC < 90
+#if SWAGGIFIER_CUDA_CC < 90
     static const bool enabled = []() {
-        const char* v = std::getenv("BASALT_ADA_READAHEAD");
+        const char* v = std::getenv("SWAGGIFIER_READAHEAD");
         return v && std::string(v) == "1";
     }();
     if (!enabled) { (void) blobs; (void) n; (void) bytes; (void) stream; return; }
@@ -1015,4 +1015,4 @@ void softcap(float* x, int rows, int n, int64_t ld, float cap, void* stream) {
     check("softcap");
 }
 
-}  // namespace basalt::models::inkling2
+}  // namespace swaggifier::models::inkling2

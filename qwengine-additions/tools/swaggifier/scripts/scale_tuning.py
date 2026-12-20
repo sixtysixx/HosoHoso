@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline post-quantization scale tuning for Swaggifier / Basalt packs.
+"""Offline post-quantization scale tuning for Swaggifier / Swaggifier packs.
 
 Given a BF16/F32 GGUF (or a standalone tensor) and optional calibration statistics
 from `tools/convert/qwen4_expert_stats.py` (STATS.npz), this script optimizes per-row /

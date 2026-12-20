@@ -1,25 +1,25 @@
-#include "basalt/core/device_copy.hpp"
-#include "basalt/core/diag.hpp"
+#include "swaggifier/core/device_copy.hpp"
+#include "swaggifier/core/diag.hpp"
 #include "common.hpp"
-#include "basalt/models/qwen4exp/kernels/q80_vhead.hpp"
+#include "swaggifier/models/qwen4exp/kernels/q80_vhead.hpp"
 #include "expert_plan.hpp"
 #include "diagnostics.hpp"
-#include "basalt/core/load_progress.hpp"
-#include "basalt/models/qwen4exp/decode/verify.hpp"
-#include "basalt/core/on_device.hpp"
-#include "basalt/platform/compiler.hpp"
-#include "basalt/kernels/cpu/pool.hpp"
-#include "basalt/models/qwen4exp/geometry.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/models/qwen4exp/kernels/ngram.hpp"
-#include "basalt/models/qwen4exp/kernels/qsa.hpp"
-#include "basalt/kernels/sampler.hpp"
-#include "basalt/core/progress.hpp"
-#include "basalt/models/qwen4exp/kernels/verify_kernels.hpp"
-#include "basalt/models/qwen4exp/kernels/loop_adapter.hpp"
-#include "basalt/kernels/wait_abort.hpp"
-#include "basalt/models/qwen4exp/kernels/dec_moe.hpp"
-#include "basalt/log.hpp"
+#include "swaggifier/core/load_progress.hpp"
+#include "swaggifier/models/qwen4exp/decode/verify.hpp"
+#include "swaggifier/core/on_device.hpp"
+#include "swaggifier/platform/compiler.hpp"
+#include "swaggifier/kernels/cpu/pool.hpp"
+#include "swaggifier/models/qwen4exp/geometry.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
+#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
+#include "swaggifier/kernels/sampler.hpp"
+#include "swaggifier/core/progress.hpp"
+#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "swaggifier/models/qwen4exp/kernels/loop_adapter.hpp"
+#include "swaggifier/kernels/wait_abort.hpp"
+#include "swaggifier/models/qwen4exp/kernels/dec_moe.hpp"
+#include "swaggifier/log.hpp"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -29,11 +29,11 @@
 #include <utility>
 #include <vector>
 
-namespace basalt::core {
+namespace swaggifier::core {
 using namespace verify_detail;
 
 void Verifier::stage_inputs(int T, const int32_t* tokens, int64_t pos0) {
-    using namespace basalt::kernels;
+    using namespace swaggifier::kernels;
     const ModelGeometry& g = *g_;
     const QsaShapes s = shapes_of(g);
     int32_t* const pk = h_pos_ + (size_t) max_t_ * g.n_head;
@@ -103,7 +103,7 @@ bool Verifier::run(int T, const int32_t* tokens, int64_t pos0, PoolMultiFn pool,
 
 // The window's staging and launch, and the flags that need no host service.
 bool Verifier::run_begin(int T, const int32_t* tokens, int64_t pos0, std::string& err, cudaEvent_t after) {
-    using namespace basalt::kernels;
+    using namespace swaggifier::kernels;
     if (!commit_flush(err)) return false;
     if (early_) { err = "verify: commit_early committed a window the session never kept"; return false; }
     const OnDevice on_device(device_);
@@ -122,7 +122,7 @@ bool Verifier::run_begin(int T, const int32_t* tokens, int64_t pos0, std::string
     if (!staged_) stage_inputs(T, tokens, pos0);
     staged_ = false;
     const bool ple_on = ss.ple.ready() && ple_stage();
-    static const bool ple_check = basalt::core::exp_flag("ple_dev", 0) == 2;   // both gathers, compared at the end
+    static const bool ple_check = swaggifier::core::exp_flag("ple_dev", 0) == 2;   // both gathers, compared at the end
     const bool do_ple = ple_on && (ple_dev_ == nullptr || ple_check);   // the host's gather
     if (ple_on && ple_dev_ != nullptr) {
         h_pprev_[0] = ss.ple_prev[0];
@@ -245,7 +245,7 @@ bool Verifier::run_begin(int T, const int32_t* tokens, int64_t pos0, std::string
             return false;
         }
         std::atomic_thread_fence(std::memory_order_seq_cst);
-        basalt::platform::store_fence();
+        swaggifier::platform::store_fence();
         *(volatile uint32_t*) (h_flag_ + 8) = 1;
         ms_host += ms_since(tp);
     }
@@ -259,12 +259,12 @@ bool Verifier::run_serve(PoolMultiFn pool, void* user, std::string& err) {
     for (;;) {
         const int r = serve_poll(pool, user, err);
         if (r != 0) return r > 0;
-        basalt::platform::cpu_relax();
+        swaggifier::platform::cpu_relax();
     }
 }
 
 int Verifier::serve_poll(PoolMultiFn pool, void* user, std::string& err) {
-    using namespace basalt::kernels;
+    using namespace swaggifier::kernels;
     if (ar_on()) return 1;   // the graph plans every layer on the device
     const OnDevice on_device(device_);
     const ModelGeometry& g = *g_;
@@ -274,7 +274,7 @@ int Verifier::serve_poll(PoolMultiFn pool, void* user, std::string& err) {
     const uint32_t* const ple_rows = fl_.ple_rows.data();
     volatile uint32_t* const seq = h_seq_;
     volatile uint32_t* const flag = h_flag_;
-    const auto& la = basalt::kernels::loop_adapter();
+    const auto& la = swaggifier::kernels::loop_adapter();
     const int64_t steps = la.loaded() ? n_steps_ : (le_ - lb_);
     while (fl_.k < steps) {
         const int64_t k = fl_.k;
@@ -309,7 +309,7 @@ int Verifier::serve_poll(PoolMultiFn pool, void* user, std::string& err) {
             }
             return 0;
         }
-        basalt::platform::load_fence();   // the ring was seen: what it covers is read after it
+        swaggifier::platform::load_fence();   // the ring was seen: what it covers is read after it
         fl_.waiting = false;
         const Clock::time_point a = fl_.wait_t0;
         const Clock::time_point b = Clock::now();
@@ -318,7 +318,7 @@ int Verifier::serve_poll(PoolMultiFn pool, void* user, std::string& err) {
         const int n = T;
         progress_at("verify window: the CPU experts of layer", l);
         if (tail_on()) {   // the ring's own rows and tiers: the pool computes the CPU's entries only
-            const basalt::kernels::DmRing& R = dm_->h_ring[k];
+            const swaggifier::kernels::DmRing& R = dm_->h_ring[k];
             sink_.ext_kind = R.kind;
             if (pool != nullptr)
                 pool(user, dm_->h_x + (size_t) k * dm_->x_stride, R.ids, n, ss.k, h_ymiss_, l);
@@ -328,7 +328,7 @@ int Verifier::serve_poll(PoolMultiFn pool, void* user, std::string& err) {
                  h_ymiss_, l);
         progress_tick();
         std::atomic_thread_fence(std::memory_order_seq_cst);
-        basalt::platform::store_fence();
+        swaggifier::platform::store_fence();
         if (*(volatile uint32_t*) h_flagA_ != want) {        // the pool did not publish a plan: an empty one
             sink_.counts[0] = 0;
             sink_.counts[1] = 0;
@@ -351,7 +351,7 @@ int Verifier::serve_poll(PoolMultiFn pool, void* user, std::string& err) {
                 return -1;
             }
             std::atomic_thread_fence(std::memory_order_seq_cst);
-            basalt::platform::store_fence();
+            swaggifier::platform::store_fence();
             ms_host += ms_since(tp);
         }
         *flag = want;
@@ -379,9 +379,9 @@ int Verifier::serve_poll(PoolMultiFn pool, void* user, std::string& err) {
 
 // The window's results are garbage when one of its bounded device waits timed out (wait_abort.hpp).
 bool Verifier::window_intact(std::string& err) {
-    const unsigned long long code = basalt::kernels::wait_abort_code();
+    const unsigned long long code = swaggifier::kernels::wait_abort_code();
     if (code == 0) return true;
-    err = "verify: a device wait timed out (" + basalt::kernels::wait_abort_text(code) + "); the window is discarded; restart the engine";
+    err = "verify: a device wait timed out (" + swaggifier::kernels::wait_abort_text(code) + "); the window is discarded; restart the engine";
     return false;
 }
 
@@ -389,7 +389,7 @@ bool Verifier::window_intact(std::string& err) {
 // after the window's PLE rows are in h_ple_, and then only waits for the window's end.
 void Verifier::ar_handoff() {
     std::atomic_thread_fence(std::memory_order_seq_cst);
-    basalt::platform::store_fence();
+    swaggifier::platform::store_fence();
     *(volatile uint32_t*) h_flag_ = 1;
     *(volatile uint32_t*) (h_flag_ + 8) = 1;
 }
@@ -403,7 +403,7 @@ bool Verifier::ar_plan_intact(std::string& err) {
 
 // The window's end: the GPU's finish, the profile, and on the last stage the head's picks.
 bool Verifier::run_end(int32_t* out, std::string& err) {
-    using namespace basalt::kernels;
+    using namespace swaggifier::kernels;
     const OnDevice on_device(device_);
     const ModelGeometry& g = *g_;
     DecodeGaps& gm = decode_gaps();
@@ -419,12 +419,12 @@ bool Verifier::run_end(int32_t* out, std::string& err) {
     gm.mark(-1);
     const bool dm_ok = dm_end(err);
     if (!window_intact(err) || !dm_ok) return false;
-    if (hs_two_ && head_screened_ && basalt::kernels::q80p_vhead_link_failed(hs_link_)) {
+    if (hs_two_ && head_screened_ && swaggifier::kernels::q80p_vhead_link_failed(hs_link_)) {
         err = "verify: the peer's share of the head did not answer; the window is discarded; restart the engine";
         return false;
     }
     if (se != cudaSuccess) { err = std::string("verify: ") + cudaGetErrorString(se); return false; }
-    if (!basalt::core::cuda_drain_error("the verify window's end")) {
+    if (!swaggifier::core::cuda_drain_error("the verify window's end")) {
         err = "verify: an error latched at the window's end";
         return false;
     }
@@ -432,23 +432,23 @@ bool Verifier::run_end(int32_t* out, std::string& err) {
     if (fl_.do_ple && ple_dev_ != nullptr) {   // --exp ple_dev=2: the device's rows against the host's
         const size_t nf = (size_t) T * (size_t) g.n_embd;
         std::vector<float> dv(nf);
-        basalt::core::device_copy(dv.data(), ple_, nf * 4, cudaMemcpyDeviceToHost);
+        swaggifier::core::device_copy(dv.data(), ple_, nf * 4, cudaMemcpyDeviceToHost);
         size_t bad = 0, first = nf;
         for (size_t i = 0; i < nf; ++i)
             if (std::memcmp(&dv[i], &h_ple_[i], 4) != 0) { ++bad; if (first == nf) first = i; }
         if (bad > 0)
-            basalt::log::warn("basalt ple", "check: T %d pos %lld prev %d %d tok0 %d: %zu of %zu differ, first %zu (%g vs %g)", T,
+            swaggifier::log::warn("swaggifier ple", "check: T %d pos %lld prev %d %d tok0 %d: %zu of %zu differ, first %zu (%g vs %g)", T,
                               (long long) pos0, h_pprev_[0], h_pprev_[1], h_tok_[0], bad, nf, first, dv[first], h_ple_[first]);
     }
     constexpr int64_t wstat_every = 200;   // windows per report
     if (tail_on() && dm_->wstat != nullptr && (dm_->wstat_t += T, ++dm_->wstat_windows == wstat_every)) {
         // --wait-stats: the last wstat_every windows' counters
         std::vector<unsigned long long> w((size_t) kDmStatWords);
-        basalt::core::device_copy(w.data(), dm_->wstat, w.size() * 8, cudaMemcpyDeviceToHost);
+        swaggifier::core::device_copy(w.data(), dm_->wstat, w.size() * 8, cudaMemcpyDeviceToHost);
         cudaMemset(dm_->wstat, 0, w.size() * 8);
         const double nw = (double) dm_->wstat_windows;
-        basalt::log::raw("basalt verify: dm_wait over %lld windows (avg T %.2f):\n%s", (long long) dm_->wstat_windows,
-                     dm_->wstat_t / nw, basalt::kernels::dec_moe_stats_text(w.data(), nw).c_str());
+        swaggifier::log::raw("swaggifier verify: dm_wait over %lld windows (avg T %.2f):\n%s", (long long) dm_->wstat_windows,
+                     dm_->wstat_t / nw, swaggifier::kernels::dec_moe_stats_text(w.data(), nw).c_str());
         dm_->wstat_windows = 0;
         dm_->wstat_t = 0;
     }
@@ -522,8 +522,8 @@ void Verifier::raise_flag_b(void* ctx) {
 
 void Verifier::publish_plan(void* ctx) {
     Verifier* v = (Verifier*) ctx;
-    basalt::platform::store_fence();
+    swaggifier::platform::store_fence();
     *(volatile uint32_t*) v->h_flagA_ = v->cur_layer_ + 1;
 }
 
-}  // namespace basalt::core
+}  // namespace swaggifier::core

@@ -7,26 +7,26 @@
 // experts and a share of the RAM ones, read over its own link, beside the main card (prefill::PeerShare); in a short chunk
 // the CPU also takes RAM experts with few rows. Their rows join the main card's before the weighted sum. Shared: the dense
 // matvec over columns of up to eight tokens.
-#include "basalt/core/device_copy.hpp"
-#include "basalt/log.hpp"
+#include "swaggifier/core/device_copy.hpp"
+#include "swaggifier/log.hpp"
 #include "models/deepseek41/prefill_ffn.hpp"
 
-#include "basalt/core/on_device.hpp"
-#include "basalt/core/peer_experts.hpp"
-#include "basalt/kernels/cpu/exl3_cpu.hpp"
-#include "basalt/kernels/cpu/pool.hpp"
-#include "basalt/kernels/elementwise.hpp"
-#include "basalt/kernels/exl3_kernels.hpp"
-#include "basalt/kernels/iq_kernels.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/platform/file.hpp"
-#include "basalt/prefill/moe_mmq.hpp"
-#include "basalt/prefill/peer_share.hpp"
+#include "swaggifier/core/on_device.hpp"
+#include "swaggifier/core/peer_experts.hpp"
+#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
+#include "swaggifier/kernels/cpu/pool.hpp"
+#include "swaggifier/kernels/elementwise.hpp"
+#include "swaggifier/kernels/exl3_kernels.hpp"
+#include "swaggifier/kernels/iq_kernels.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/platform/file.hpp"
+#include "swaggifier/prefill/moe_mmq.hpp"
+#include "swaggifier/prefill/peer_share.hpp"
 #include "models/deepseek41/model.hpp"
 #include "models/deepseek41/layer_ops.hpp"
 #include "models/deepseek41/ops.hpp"
 #include "models/deepseek41/prefill_plan.hpp"
-#include "basalt/core/expert_tier.hpp"
+#include "swaggifier/core/expert_tier.hpp"
 
 #include <cublas_v2.h>
 #include <cuda_runtime.h>
@@ -41,7 +41,7 @@
 #include <thread>
 #include <vector>
 
-namespace basalt::models::deepseek41 {
+namespace swaggifier::models::deepseek41 {
 namespace {
 
 using prefillp::kStageExperts;
@@ -69,9 +69,9 @@ inline bool layer_is_exl3(const ExpertLayer& el) {
 }
 
 // The scale tails of a launch's experts (NVFP4 only), either via per-expert device pointers or strided staging blobs.
-basalt::prefill::mmq::ClampedTails clamped_tails_of(const ExpertLayer& el, const void* const* w_ptrs,
+swaggifier::prefill::mmq::ClampedTails clamped_tails_of(const ExpertLayer& el, const void* const* w_ptrs,
                                                     const uint8_t* blobs, const int32_t* bounds, int n) {
-    basalt::prefill::mmq::ClampedTails t;
+    swaggifier::prefill::mmq::ClampedTails t;
     if (el.gu_type != kNvfp4) return t;
     t.ptrs = reinterpret_cast<const uint8_t* const*>(w_ptrs);
     t.blobs = blobs;
@@ -133,7 +133,7 @@ public:
 
     bool init(std::string& err) {
         core::OnDevice here(device_);
-        namespace mmq = basalt::prefill::mmq;
+        namespace mmq = swaggifier::prefill::mmq;
         all_stq_ = !m_.pack().experts.empty();
         for (const ExpertLayer& e : m_.pack().experts) {
             if (layer_is_exl3(e)) {
@@ -289,7 +289,7 @@ public:
     bool routed(int il, int T, const float* x, const int32_t* ids, const float* w, float* out, void* stream,
                 std::string& err) override {
         core::OnDevice here(device_);
-        namespace mmq = basalt::prefill::mmq;
+        namespace mmq = swaggifier::prefill::mmq;
         const int K = g_.n_used;
         const ExpertLayer& el = m_.pack().experts[(size_t) il];
         cudaStream_t st = (cudaStream_t) stream;
@@ -297,7 +297,7 @@ public:
             tier_tried_ = true;
             std::string terr;
             tier_ = ops_.expert_tier(terr);
-            if (!tier_ && !terr.empty()) basalt::log::warn("basalt deepseek41", "prefill reads experts from the file (%s)", terr.c_str());
+            if (!tier_ && !terr.empty()) swaggifier::log::warn("swaggifier deepseek41", "prefill reads experts from the file (%s)", terr.c_str());
         }
         if (layer_is_exl3(el)) {
             ahead_primed_ = false;
@@ -320,7 +320,7 @@ public:
             ids_staged_layer_ = -1;
         } else {
             cudaStreamSynchronize(st);
-            basalt::core::device_copy(h_ids_, ids, (size_t) T * K * 4, cudaMemcpyDeviceToHost);
+            swaggifier::core::device_copy(h_ids_, ids, (size_t) T * K * 4, cudaMemcpyDeviceToHost);
         }
         const int buf = il & 1;
         cudaEventSynchronize(h_done_[buf]);
@@ -484,7 +484,7 @@ public:
             return false;
         }
         const int n = g_.n_embd, nf = g_.n_ff_exp * std::max(g_.n_shared, 1);
-        namespace mmq = basalt::prefill::mmq;
+        namespace mmq = swaggifier::prefill::mmq;
         if (!mmq::fits(gt->type, nf) || !mmq::fits(up->type, nf) || !mmq::fits(dn->type, n)) {
             err = "deepseek41: the prompt MMQ path does not cover a shared expert format of this pack";
             return false;
@@ -513,14 +513,14 @@ public:
 
     bool dense_rows(const void* w, int type, int rows, int cols, const float* x, int T, float* out, void* stream) override {
         core::OnDevice here(device_);
-        namespace mmq = basalt::prefill::mmq;
+        namespace mmq = swaggifier::prefill::mmq;
         if (!mmq::fits(type, rows) || mmq::q8_bytes(kSharedRows, cols) > mmq::q8_bytes(max_rows_, g_.n_embd)) return false;
         for (int t0 = 0; t0 < T; t0 += kSharedRows) {
             const int nc = std::min(kSharedRows, T - t0);
             const int32_t b[2] = {0, nc};
             put_words(b, sbnd_, 2, stream);
             mmq::quantize(x + (size_t) t0 * cols, nullptr, xq1_, type, cols, cols, nc, stream);
-            basalt::prefill::mmq::Product p;
+            swaggifier::prefill::mmq::Product p;
             p.w = w;
             p.type = type;
             p.w_rows = rows;
@@ -552,7 +552,7 @@ private:
             ids_staged_layer_ = -1;
         } else {
             cudaStreamSynchronize(st);
-            basalt::core::device_copy(h_ids_, ids, (size_t) T * K * 4, cudaMemcpyDeviceToHost);
+            swaggifier::core::device_copy(h_ids_, ids, (size_t) T * K * 4, cudaMemcpyDeviceToHost);
         }
         const int buf = il & 1;
         cudaEventSynchronize(h_done_[buf]);
@@ -906,7 +906,7 @@ private:
         const ExpertLayer& el = m_.pack().experts[(size_t) (tier_lo_ + layer)];
         const double lead = split_rates_.sm_hz0 > 0 ? (double) tokens * prefillp::kPreRouteCycles / split_rates_.sm_hz0 : 0.0;
         const double in_row =
-            (double) (basalt::prefill::mmq::q8_bytes(2, g_.n_embd) - basalt::prefill::mmq::q8_bytes(1, g_.n_embd));
+            (double) (swaggifier::prefill::mmq::q8_bytes(2, g_.n_embd) - swaggifier::prefill::mmq::q8_bytes(1, g_.n_embd));
         const double out_row = 4.0 * (double) g_.n_embd;
         return prefill::peer_take(split_rates_, ram_rows, main_rows, main_bytes, peer_rows, (double) el.blob_bytes, in_row,
                                   out_row, lead);
@@ -1164,7 +1164,7 @@ private:
     // Starts the copies of the next group of experts (in layer order) into its slot; they depend on no routing. VRAM
     // experts execute in place via w_gu/w_dn pointer tables with no D2D copy; the second card's experts stay where they are.
     bool issue_next(std::string& err) {
-        namespace mmq = basalt::prefill::mmq;
+        namespace mmq = swaggifier::prefill::mmq;
         const int G = (g_.n_expert + kStageExperts - 1) / kStageExperts;
         const int l = (int) (issued_ / G), g = (int) (issued_ % G);   // the card's layer, in its order
         Stage& D = dstage_[issued_ % prefillp::kAheadSlots];
@@ -1235,7 +1235,7 @@ private:
     // computes its share beside them.
     bool routed_ahead(int il, int T, const float* x, const int32_t* ids, const float* w, float* out, cudaStream_t st,
                       std::string& err) {
-        namespace mmq = basalt::prefill::mmq;
+        namespace mmq = swaggifier::prefill::mmq;
         const int K = g_.n_used, NE = g_.n_expert;
         const int G = (NE + kStageExperts - 1) / kStageExperts;
         const ExpertLayer& el = m_.pack().experts[(size_t) il];
@@ -1249,7 +1249,7 @@ private:
             ids_staged_layer_ = -1;
         } else {
             cudaStreamSynchronize(st);
-            basalt::core::device_copy(h_ids_, ids, (size_t) T * K * 4, cudaMemcpyDeviceToHost);
+            swaggifier::core::device_copy(h_ids_, ids, (size_t) T * K * 4, cudaMemcpyDeviceToHost);
         }
         const int buf = il & 1;
         cudaEventSynchronize(h_done_[buf]);
@@ -1428,12 +1428,12 @@ private:
 
     // y[nc][rows] = x . W^T over bounds {0, nc}
     void dense(const DevTensor* w, int rows, int cols, const void* xq, int nc, float* dst, void* stream) {
-        basalt::prefill::mmq::Product p;
+        swaggifier::prefill::mmq::Product p;
         p.w = w->ptr;
         p.type = w->type;
         p.w_rows = rows;
         p.w_cols = cols;
-        p.expert_bytes = basalt::prefill::mmq::matrix_bytes(w->type, rows, cols);
+        p.expert_bytes = swaggifier::prefill::mmq::matrix_bytes(w->type, rows, cols);
         p.n = 1;
         p.xq = xq;
         p.bounds = sbnd_;
@@ -1516,7 +1516,7 @@ private:
     int32_t *h_ids_ = nullptr, *h_tok_[2] = {nullptr, nullptr}, *h_map_[2] = {nullptr, nullptr}, *h_bnd_[2] = {nullptr, nullptr};
     cudaEvent_t h_done_[2] = {nullptr, nullptr};
     uint8_t* act_ = nullptr;
-    basalt::prefill::mmq::Context ctx_;
+    swaggifier::prefill::mmq::Context ctx_;
     bool has_stq_ = false, all_stq_ = false;
     cublasHandle_t blas_ = nullptr;
     cudaStream_t dq_st_ = nullptr;
@@ -1540,4 +1540,4 @@ std::unique_ptr<PrefillFfn> make_prefill_ffn(const DsModel& model, LayerOps& ops
     return p;
 }
 
-}  // namespace basalt::models::deepseek41
+}  // namespace swaggifier::models::deepseek41

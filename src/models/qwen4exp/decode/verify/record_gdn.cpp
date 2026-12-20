@@ -1,18 +1,18 @@
 #include "common.hpp"
 #include "record.hpp"
 #include "expert_plan.hpp"
-#include "basalt/models/qwen4exp/decode/verify.hpp"
-#include "basalt/kernels/gdn_window.hpp"
-#include "basalt/models/qwen4exp/kernels/dense_tc.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "swaggifier/models/qwen4exp/decode/verify.hpp"
+#include "swaggifier/kernels/gdn_window.hpp"
+#include "swaggifier/models/qwen4exp/kernels/dense_tc.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
 
-namespace basalt::core {
+namespace swaggifier::core {
 using namespace verify_detail;
 
 bool Verifier::WindowRecorder::gdn(int64_t l, const LayerView& v, bool read_q8, bool gs_split) {
-    using namespace basalt::kernels;
+    using namespace swaggifier::kernels;
     const int n = T;
     const GdnGate gate_act = g.gdn_gate_silu ? GdnGate::Silu : GdnGate::Sigmoid;
     float* xm = v_.mixed_;
@@ -48,7 +48,7 @@ bool Verifier::WindowRecorder::gdn(int64_t l, const LayerView& v, bool read_q8, 
         ra.gamma = (const float*) wnm->data; ra.h = hb; ra.gate = gate; ra.beta = beta; ra.yq = v_.xq_;
         ra.C = (int) C; ra.n_embd = (int) N; ra.h_k = (int) HK; ra.h_v = (int) HV; ra.eps = EPS; ra.gate_act = gate_act;
         ra.k0 = 0; ra.nk = v_.gs_nk0_; ra.qkv_out = qkv;
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
         dec_gdn_rec(ra, n, cs);
 #else
         ra.o = v_.y_;
@@ -63,8 +63,8 @@ bool Verifier::WindowRecorder::gdn(int64_t l, const LayerView& v, bool read_q8, 
         // recurrence of each segment (a one-row segment writes its state back) and the gated norm with the output's q8_1,
         // then the out projection
         const bool want_pair = [&] {
-            if (const char* e = std::getenv("BASALT_GDN_PAIR")) return e[0] != '0';
-            if (BASALT_CUDA_CC >= 90) return true;
+            if (const char* e = std::getenv("SWAGGIFIER_GDN_PAIR")) return e[0] != '0';
+            if (SWAGGIFIER_CUDA_CC >= 90) return true;
             int sms = 0;
             cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, v_.device_);
             return sms >= 96;   // RTX 4090 (128 SMs) / 6000 Ada win with dense_tc_pair; 56-SM 4070S prefers z_fork
@@ -114,10 +114,10 @@ bool Verifier::WindowRecorder::gdn(int64_t l, const LayerView& v, bool read_q8, 
     // put in the window
     const bool pair_ok = kernels::dense_tc_pair_supported(wqkv->native_type, wg->native_type, (int) N) &&
                          ((uintptr_t) wqkv->native_data & 15) == 0 && ((uintptr_t) wg->native_data & 15) == 0;
-    const int gdnf = ((!v_.batch_rec_ || (BASALT_CUDA_CC >= 90 && pair_ok)) && dec_gdn_rec_supported((int) N) && (v_.batch_rec_ || n <= kVerifySegMaxT))
+    const int gdnf = ((!v_.batch_rec_ || (SWAGGIFIER_CUDA_CC >= 90 && pair_ok)) && dec_gdn_rec_supported((int) N) && (v_.batch_rec_ || n <= kVerifySegMaxT))
                          ? dec_gdnf_mode() : 0;
     auto rec = [&](const DecRecArgs& ra_in) {
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
         if (v_.batch_rec_) dec_gdn_rec_seg(ra_in, v_.segb_, (size_t) gi * gdn_floats, n, std::min(n, kVerifySegMaxT), cs);
         else dec_gdn_rec(ra_in, n, cs);
 #else
@@ -138,10 +138,10 @@ bool Verifier::WindowRecorder::gdn(int64_t l, const LayerView& v, bool read_q8, 
     if (!read_q8) native_quantize_q8_1(xm, v_.xq_, (int) N, n, cs);
     // qkv and z in one dense_tc_pair launch for every window width, then the
     // one-launch recurrence with the gated norm
-    if (gdnf && !pair_ok && BASALT_CUDA_CC >= 90)
+    if (gdnf && !pair_ok && SWAGGIFIER_CUDA_CC >= 90)
         note_fallback("GDN qkv + z without dense_tc_pair", wqkv->native_type,
                       wg->native_type);
-    if (gdnf && pair_ok && (BASALT_CUDA_CC >= 90 || !gdnf_fork)) {
+    if (gdnf && pair_ok && (SWAGGIFIER_CUDA_CC >= 90 || !gdnf_fork)) {
         {
             PdlScope pp(pdl);   // after the hc read or the q8_1 kernel
             kernels::dense_tc_pair(wqkv->native_type, wqkv->native_data, qkv, (int) C,
@@ -163,7 +163,7 @@ bool Verifier::WindowRecorder::gdn(int64_t l, const LayerView& v, bool read_q8, 
         out_proj();
         goto gdn_done;
     }
-    const bool pk_z = (BASALT_CUDA_CC >= 90) && gdnf_fork && v_.sh_hi_ != nullptr && n <= 2;
+    const bool pk_z = (SWAGGIFIER_CUDA_CC >= 90) && gdnf_fork && v_.sh_hi_ != nullptr && n <= 2;
     if (pk_z) {   // z at the greatest priority beside qkv, then the one-launch recurrence
         cudaEventRecord(v_.ev_fork_, cs);
         cudaStreamWaitEvent(v_.sh_hi_, v_.ev_fork_, 0);
@@ -214,7 +214,7 @@ bool Verifier::WindowRecorder::gdn(int64_t l, const LayerView& v, bool read_q8, 
         } else {
             dense_proj(2, wg->native_type, wg->native_data, v_.xq_, v_.z_, (int) N, (int) ZV, n, cs);
             for (int i = 3; i <= 5; ++i) stamp(cur_step, i);
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
             dec_gdn_rec(ra, n, cs);
 #else
             ra.o = v_.y_;
@@ -253,4 +253,4 @@ bool Verifier::WindowRecorder::gdn(int64_t l, const LayerView& v, bool read_q8, 
     return true;
 }
 
-}  // namespace basalt::core
+}  // namespace swaggifier::core

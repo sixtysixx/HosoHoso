@@ -32,5 +32,5 @@
   "draft_len_struct": 6.6,
   "draft_len_prose": 1.7,
   "engine_args": "--gpu 0 --max-context 66661 --kv int8",
-  "notes": "Basalt v0.6.0 (111b050). ISTA GSQ-RCO IQ3_S self-converted (v0.5.7 tools/convert); MTP + drafter from UD-IQ3_XXS pack. Replaces our v0.5.7 run of 2026-11-25: 1078.2 / 1601.0 / 152.4"
+  "notes": "Swaggifier v0.6.0 (111b050). ISTA GSQ-RCO IQ3_S self-converted (v0.5.7 tools/convert); MTP + drafter from UD-IQ3_XXS pack. Replaces our v0.5.7 run of 2026-11-25: 1078.2 / 1601.0 / 152.4"
 }

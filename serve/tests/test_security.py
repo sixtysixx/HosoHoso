@@ -134,7 +134,7 @@ class OverHttp(unittest.TestCase):
             c.close()
 
     def chat_body(self):
-        return {"model": "basalt", "messages": [{"role": "user", "content": "hi"}], "max_tokens": 64}
+        return {"model": "swaggifier", "messages": [{"role": "user", "content": "hi"}], "max_tokens": 64}
 
     # --- Host
     def test_rebinding_name_is_refused_everywhere(self):
@@ -396,18 +396,18 @@ class OverHttp(unittest.TestCase):
         for bad in ({"a": 1}, [1], True, False, 1.5, "50", -2):
             for field in ("max_tokens", "max_completion_tokens"):
                 code, _, _ = self.req("POST", "/v1/chat/completions",
-                                      {"model": "basalt", "messages": [{"role": "user", "content": "hi"}], field: bad},
+                                      {"model": "swaggifier", "messages": [{"role": "user", "content": "hi"}], field: bad},
                                       {"Content-Type": "application/json"})
                 self.assertEqual(code, 400, (field, bad))
             code, _, _ = self.req("POST", "/v1/messages",
-                                  {"model": "basalt", "messages": [{"role": "user", "content": "hi"}], "max_tokens": bad},
+                                  {"model": "swaggifier", "messages": [{"role": "user", "content": "hi"}], "max_tokens": bad},
                                   {"Content-Type": "application/json"})
             self.assertEqual(code, 400, ("anthropic", bad))
 
     def test_hosted_tools_noted_is_bounded_and_sanitized(self):
         self.start()
         code, _, log = self.req("POST", "/v1/responses",
-                                {"model": "basalt", "input": "hi",
+                                {"model": "swaggifier", "input": "hi",
                                  "tools": [{"type": "evil\r\n[server] forged"}]},
                                 {"Content-Type": "application/json"})
         self.assertEqual(code, 200)
@@ -416,13 +416,13 @@ class OverHttp(unittest.TestCase):
         self.assertNotIn("\n[server] forged", log)
         # flooding distinct unknown tool names never grows hosted_tools_noted unboundedly
         extra = [{"type": f"custom_unknown_{i}"} for i in range(HOSTED_TOOLS_NOTED_MAX + 20)]
-        code, _, _ = self.req("POST", "/v1/responses", {"model": "basalt", "input": "hi", "tools": extra},
+        code, _, _ = self.req("POST", "/v1/responses", {"model": "swaggifier", "input": "hi", "tools": extra},
                               {"Content-Type": "application/json"})
         self.assertEqual(code, 200)
         self.assertLessEqual(len(self.svc.hosted_tools_noted), HOSTED_TOOLS_NOTED_MAX)
         # known hosted tools are still logged even after unknown cap is reached
         code, _, log = self.req("POST", "/v1/responses",
-                                {"model": "basalt", "input": "hi", "tools": [{"type": "web_search"}]},
+                                {"model": "swaggifier", "input": "hi", "tools": [{"type": "web_search"}]},
                                 {"Content-Type": "application/json"})
         self.assertEqual(code, 200)
         self.assertIn("web_search", log)

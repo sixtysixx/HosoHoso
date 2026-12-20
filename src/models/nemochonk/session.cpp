@@ -1,6 +1,6 @@
 // src/models/nemochonk/session.cpp - NemoChonk ModelSession backed by llama.cpp in-process.
 //
-// The native Basalt server drives this session with token ids; the GGUF model itself is loaded by the
+// The native Swaggifier server drives this session with token ids; the GGUF model itself is loaded by the
 // NemoModel through llama.dll.  Text-only for now: image encoding/embedding spans return NotImplemented.
 #include "models/nemochonk/session.hpp"
 
@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-namespace basalt::models::nemochonk {
+namespace swaggifier::models::nemochonk {
 
 namespace {
 
@@ -41,7 +41,7 @@ int argmax_token(const std::vector<float>& logits) {
 }
 
 void apply_bias_mask_penalties(std::vector<float>& logits, const float* bias, const std::vector<float>& stored_bias,
-                               bool has_stored_bias, const uint32_t* allow_mask, const basalt::kernels::SamplerParams* sp,
+                               bool has_stored_bias, const uint32_t* allow_mask, const swaggifier::kernels::SamplerParams* sp,
                                const int32_t* history, int history_len) {
     const int n = (int) logits.size();
     const float* b = bias ? bias : (has_stored_bias ? stored_bias.data() : nullptr);
@@ -71,7 +71,7 @@ void apply_bias_mask_penalties(std::vector<float>& logits, const float* bias, co
     }
 }
 
-int sample_logits(const float* base, int n_vocab, const basalt::kernels::SamplerParams* sp, const int32_t* history,
+int sample_logits(const float* base, int n_vocab, const swaggifier::kernels::SamplerParams* sp, const int32_t* history,
                   int history_len, const float* bias, const std::vector<float>& stored_bias, bool has_stored_bias,
                   const uint32_t* allow_mask, uint64_t draw) {
     std::vector<float> logits(base, base + n_vocab);
@@ -327,7 +327,7 @@ model::Result NemoSession::resample_row(int row, const uint32_t* allow_mask, con
     if (logits_host_.empty()) return {model::Status::Error, "nemochonk: no logits available"};
     int r = row;
     if (r < 0 || r >= logits_rows_) r = logits_rows_ - 1;
-    basalt::kernels::SamplerParams greedy;
+    swaggifier::kernels::SamplerParams greedy;
     greedy.greedy = true;
     token = sample_logits(logits_host_.data() + (size_t) r * (size_t) n_vocab_, n_vocab_, &greedy, nullptr, 0,
                           bias, logit_bias_, has_logit_bias_, allow_mask, 0);
@@ -384,4 +384,4 @@ model::Result NemoSession::prefill_embeddings(const float* rows, int n_rows, int
 
 void NemoSession::images_done() {}
 
-}  // namespace basalt::models::nemochonk
+}  // namespace swaggifier::models::nemochonk

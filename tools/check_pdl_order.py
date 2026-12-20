@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The loads a programmatic dependent issues before its grid dependency wait, checked in the built SASS.
 
-A kernel launched with programmatic dependent launch (include/basalt/kernels/pdl.hpp) may start while the kernel before
+A kernel launched with programmatic dependent launch (include/swaggifier/kernels/pdl.hpp) may start while the kernel before
 it is still running: before pdl_wait() it may read only data no kernel in flight writes (weights, tables, a plan
 written before the chain).  The source order is not enough: nvcc may hoist a load through a `const T* __restrict__`
 pointer (ld.global.nc, SASS LDG.E*.CONSTANT) above griddepcontrol.wait (SASS ACQBULK), so the kernel reads its

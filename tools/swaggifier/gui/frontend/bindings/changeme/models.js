@@ -6,10 +6,10 @@
 // @ts-ignore: Unused imports
 import { Create as $Create } from "@wailsio/runtime";
 
-export class BasaltRequest {
+export class SwaggifierRequest {
   /**
-   * Creates a new BasaltRequest instance.
-   * @param {Partial<BasaltRequest>} [$$source = {}] - The source object to create the BasaltRequest.
+   * Creates a new SwaggifierRequest instance.
+   * @param {Partial<SwaggifierRequest>} [$$source = {}] - The source object to create the SwaggifierRequest.
    */
   constructor($$source = {}) {
     if (!("backend" in $$source)) {
@@ -19,12 +19,12 @@ export class BasaltRequest {
        */
       this["backend"] = "";
     }
-    if (!("basaltDir" in $$source)) {
+    if (!("swaggifierDir" in $$source)) {
       /**
        * @member
        * @type {string}
        */
-      this["basaltDir"] = "";
+      this["swaggifierDir"] = "";
     }
     if (!("checkpoint" in $$source)) {
       /**
@@ -33,12 +33,12 @@ export class BasaltRequest {
        */
       this["checkpoint"] = "";
     }
-    if (!("basaltModels" in $$source)) {
+    if (!("swaggifierModels" in $$source)) {
       /**
        * @member
        * @type {string}
        */
-      this["basaltModels"] = "";
+      this["swaggifierModels"] = "";
     }
     if (!("packOut" in $$source)) {
       /**
@@ -59,15 +59,15 @@ export class BasaltRequest {
   }
 
   /**
-   * Creates a new BasaltRequest instance from a string or object.
+   * Creates a new SwaggifierRequest instance from a string or object.
    * @param {any} [$$source = {}]
-   * @returns {BasaltRequest}
+   * @returns {SwaggifierRequest}
    */
   static createFrom($$source = {}) {
     let $$parsedSource =
       typeof $$source === "string" ? JSON.parse($$source) : $$source;
-    return new BasaltRequest(
-      /** @type {Partial<BasaltRequest>} */ ($$parsedSource),
+    return new SwaggifierRequest(
+      /** @type {Partial<SwaggifierRequest>} */ ($$parsedSource),
     );
   }
 }

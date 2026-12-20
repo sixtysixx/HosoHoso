@@ -1,6 +1,6 @@
 # Example configurations
 
-Start with `bin/basalt serve --config basalt_config.json`. Model paths are relative to the file. Settings: [configuration](index.md).
+Start with `bin/swaggifier serve --config swaggifier_config.json`. Model paths are relative to the file. Settings: [configuration](index.md).
 
 ## One GPU (32 GB) and RAM
 
@@ -8,7 +8,7 @@ Start with `bin/basalt serve --config basalt_config.json`. Model paths are relat
 {
   "version": 2,
   "models": [
-    { "model": "model.basalt", "gpu": "0", "max-context": 262144, "kv": "int8" }
+    { "model": "model.swaggifier", "gpu": "0", "max-context": 262144, "kv": "int8" }
   ],
   "engine": { "resident-experts": true, "vram-reserve-mib": 700 },
   "server": { "host": "127.0.0.1", "port": 8080 }
@@ -28,7 +28,7 @@ The whole model sits on the card; the context takes what the weights leave ([gui
   "version": 2,
   "models": [
     {
-      "model": "Inkling-2-Mini-NVFP4-MX8.basalt",
+      "model": "Inkling-2-Mini-NVFP4-MX8.swaggifier",
       "gpu": "0",
       "max-context": 262144,
       "vision": "dynamic"

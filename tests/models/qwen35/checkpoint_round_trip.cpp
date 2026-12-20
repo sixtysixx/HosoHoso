@@ -1,11 +1,11 @@
 // tests/models/qwen35/checkpoint_round_trip.cpp - the dense session's running state through the shared checkpoint
 // transfer: saved after a prompt and a few decoded tokens, changed by decoding on, written back, the same greedy tokens
-// again and the same bytes when saved a second time. Needs a 27B pack (argument or BASALT_QWEN35_PACK) and its GPU;
+// again and the same bytes when saved a second time. Needs a 27B pack (argument or SWAGGIFIER_QWEN35_PACK) and its GPU;
 // exits 77 without either. Runs once with the pack's drafter on (its waiting row or block context in the state) and once
-// plain.  BASALT_QWEN35_CARDS=N splits the layers over CUDA 0..N-1, so every card's part of the state goes through too.
-#include "basalt/core/checkpoint_transfer.hpp"
-#include "basalt/core/model_file.hpp"
-#include "basalt/model/adapter.hpp"
+// plain.  SWAGGIFIER_QWEN35_CARDS=N splits the layers over CUDA 0..N-1, so every card's part of the state goes through too.
+#include "swaggifier/core/checkpoint_transfer.hpp"
+#include "swaggifier/core/model_file.hpp"
+#include "swaggifier/model/adapter.hpp"
 #include "models/qwen35/adapter.hpp"
 
 #include <algorithm>
@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 
-using namespace basalt;
+using namespace swaggifier;
 
 namespace {
 int failures = 0;
@@ -122,11 +122,11 @@ void round_trip(const model::ModelAdapter& a, const std::string& pack, bool draf
 }  // namespace
 
 int main(int argc, char** argv) {
-    const char* env = std::getenv("BASALT_QWEN35_PACK");
+    const char* env = std::getenv("SWAGGIFIER_QWEN35_PACK");
     const std::string pack = argc > 1 ? argv[1] : env ? env : "";
     int devices = 0;
     if (pack.empty() || cudaGetDeviceCount(&devices) != cudaSuccess || devices == 0) {
-        std::printf("skip: no 27B pack (argument or BASALT_QWEN35_PACK) or no GPU\n");
+        std::printf("skip: no 27B pack (argument or SWAGGIFIER_QWEN35_PACK) or no GPU\n");
         return 77;
     }
     // the pack's GGUF view, as the program opens it
@@ -136,7 +136,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "%s: %s\n", pack.c_str(), err.c_str());
         return 1;
     }
-    const char* want = std::getenv("BASALT_QWEN35_CARDS");
+    const char* want = std::getenv("SWAGGIFIER_QWEN35_CARDS");
     const int cards = std::clamp(want ? std::atoi(want) : 1, 1, devices);
     const std::unique_ptr<model::ModelAdapter> a = models::qwen35::make_adapter();
     round_trip(*a, pack, false, cards);

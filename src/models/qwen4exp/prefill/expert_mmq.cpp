@@ -1,17 +1,17 @@
 #include "experts.hpp"
-#include "basalt/models/qwen4exp/prefill/prefill.hpp"
-#include "basalt/models/qwen4exp/decode/mtp.hpp"
-#include "basalt/models/qwen4exp/decode/native_head.hpp"
-#include "basalt/models/qwen4exp/prefill/gemm.hpp"
-#include "basalt/prefill/moe_mmq.hpp"
-#include "basalt/prefill/moe_fp4.hpp"
-#include "basalt/prefill/moe_mxfp8.hpp"
-#include "basalt/models/qwen4exp/prefill/kernels.hpp"
-#include "basalt/log.hpp"
+#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
+#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
+#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
+#include "swaggifier/models/qwen4exp/prefill/gemm.hpp"
+#include "swaggifier/prefill/moe_mmq.hpp"
+#include "swaggifier/prefill/moe_fp4.hpp"
+#include "swaggifier/prefill/moe_mxfp8.hpp"
+#include "swaggifier/models/qwen4exp/prefill/kernels.hpp"
+#include "swaggifier/log.hpp"
 #include <algorithm>
 #include <cstring>
 
-namespace basalt::prefill {
+namespace swaggifier::prefill {
 using namespace detail;
 
 void Prefill::Run::Chunk::Experts::Group::prepare_products() {
@@ -153,4 +153,4 @@ bool Prefill::Run::Chunk::Experts::Group::compute_mmq(size_t j, const uint8_t* b
 
 }
 
-}  // namespace basalt::prefill
+}  // namespace swaggifier::prefill

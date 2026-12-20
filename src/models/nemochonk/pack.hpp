@@ -1,14 +1,14 @@
-// src/models/nemochonk/pack.hpp - NemoChonk .basalt pack definitions
+// src/models/nemochonk/pack.hpp - NemoChonk .swaggifier pack definitions
 #pragma once
 
-#include "basalt/core/model_file.hpp"
+#include "swaggifier/core/model_file.hpp"
 
 #include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
 
-namespace basalt::models::nemochonk {
+namespace swaggifier::models::nemochonk {
 
 struct Geometry {
     int n_layers = 40;
@@ -76,4 +76,4 @@ struct Pack {
 
 bool open_pack(const std::string& path, Pack& p, std::string& err);
 
-}  // namespace basalt::models::nemochonk
+}  // namespace swaggifier::models::nemochonk

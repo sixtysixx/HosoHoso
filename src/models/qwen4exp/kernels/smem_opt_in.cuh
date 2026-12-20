@@ -7,15 +7,15 @@
 #include <cstdio>
 #include <cstdlib>
 #include <mutex>
-#include "basalt/log.hpp"
+#include "swaggifier/log.hpp"
 
-namespace basalt::kernels {
+namespace swaggifier::kernels {
 
 inline int opt_in_device(const char* who) {
     int dev = 0;
     cudaGetDevice(&dev);
     if (dev < 0 || dev >= 64) {
-        basalt::log::error("basalt", "%s: device %d out of range", who, dev);
+        swaggifier::log::error("swaggifier", "%s: device %d out of range", who, dev);
         std::abort();
     }
     return dev;
@@ -23,7 +23,7 @@ inline int opt_in_device(const char* who) {
 
 inline void opt_in_check(cudaError_t e, const char* who) {
     if (e != cudaSuccess) {
-        basalt::log::error("basalt", "%s: shared-memory opt-in failed: %s", who, cudaGetErrorString(e));
+        swaggifier::log::error("swaggifier", "%s: shared-memory opt-in failed: %s", who, cudaGetErrorString(e));
         std::abort();
     }
 }
@@ -33,4 +33,4 @@ inline std::mutex& opt_in_mutex() {
     return m;
 }
 
-}  // namespace basalt::kernels
+}  // namespace swaggifier::kernels

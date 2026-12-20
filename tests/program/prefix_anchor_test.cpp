@@ -8,13 +8,13 @@
 #include <string>
 #include <vector>
 
-using basalt::program::serve::HeldMeet;
-using basalt::program::serve::meet_held;
-using basalt::program::serve::respell_before_media;
-using basalt::program::serve::respell_fits;
-using basalt::program::serve::shared_start;
-using basalt::program::serve::slot_cover;
-using basalt::program::serve::splice_held;
+using swaggifier::program::serve::HeldMeet;
+using swaggifier::program::serve::meet_held;
+using swaggifier::program::serve::respell_before_media;
+using swaggifier::program::serve::respell_fits;
+using swaggifier::program::serve::shared_start;
+using swaggifier::program::serve::slot_cover;
+using swaggifier::program::serve::splice_held;
 using Ids = std::vector<int32_t>;
 
 namespace {

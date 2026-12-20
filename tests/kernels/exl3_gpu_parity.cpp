@@ -12,11 +12,11 @@
 // over the groups;
 // (c) the prompt path's dequantizer against the original-basis weights in double, within an fp16 rounding;
 // (d) native_expert_layout / native_expert_supported / the scratch sizes agree with native_fmt's layout.
-#include "basalt/kernels/cpu/exl3_cpu.hpp"
-#include "basalt/kernels/cpu/native_expert.hpp"
-#include "basalt/kernels/exl3_kernels.hpp"
-#include "basalt/kernels/f16_bits.hpp"
-#include "basalt/kernels/iq_kernels.hpp"
+#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
+#include "swaggifier/kernels/cpu/native_expert.hpp"
+#include "swaggifier/kernels/exl3_kernels.hpp"
+#include "swaggifier/kernels/f16_bits.hpp"
+#include "swaggifier/kernels/iq_kernels.hpp"
 #include "exl3_reference.hpp"
 
 #include <cuda_runtime.h>
@@ -31,8 +31,8 @@
 #include <utility>
 #include <vector>
 
-namespace cpu = basalt::kernels::cpu;
-namespace k = basalt::kernels;
+namespace cpu = swaggifier::kernels::cpu;
+namespace k = swaggifier::kernels;
 using namespace exl3_reference;
 
 namespace {

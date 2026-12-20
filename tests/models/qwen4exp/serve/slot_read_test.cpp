@@ -10,7 +10,7 @@ int main() {
     constexpr int offset = 64, cell = 7;
     for (int window : {0, 1}) for (int own : {0, 1}) for (int success : {0, 1}) {
         int base = 0, selections = 0, windows = 0, prompts = 0, row = -1;
-        const bool ok = basalt::models::qwen4exp::serve::slot_read_with_mrope(window, own,
+        const bool ok = swaggifier::models::qwen4exp::serve::slot_read_with_mrope(window, own,
             [&](bool select) { ++selections; base = select ? offset : 0; },
             [&] { ++windows; row = base + (own ? offset : 0) + cell; return success != 0; },
             [&] { ++prompts; row = base + cell; return success != 0; });
@@ -36,7 +36,7 @@ int main() {
         int32_t base = slot_off;         // a picture read has the table moved to the slot's rows
         int moves = 0;
         int64_t row = -1;
-        const bool ok = basalt::models::qwen4exp::serve::drafter_prefill_at_base(slot_off,
+        const bool ok = swaggifier::models::qwen4exp::serve::drafter_prefill_at_base(slot_off,
             [&](int32_t off) { ++moves; base = off; },
             [&] { row = (int64_t) base + slot_off + cell; return fail == 0; });
         if (row != slot_off + cell || base != slot_off || moves != 2 || ok != (fail == 0)) {
@@ -47,7 +47,7 @@ int main() {
     }
     {   // a text read (no picture range) leaves the table alone
         int moves = 0;
-        const bool ok = basalt::models::qwen4exp::serve::drafter_prefill_at_base(0,
+        const bool ok = swaggifier::models::qwen4exp::serve::drafter_prefill_at_base(0,
             [&](int32_t) { ++moves; }, [] { return true; });
         if (!ok || moves != 0) {
             std::fprintf(stderr, "text: moves=%d\n", moves);

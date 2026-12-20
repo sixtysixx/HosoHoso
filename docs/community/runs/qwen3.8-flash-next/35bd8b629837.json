@@ -18,5 +18,5 @@
   "prefill_16k_tps": 3168.7,
   "prefill_64k_tps": 3425.4,
   "decode_tps": 201.8,
-  "notes": "GSQ-RCO IQ3_XXS .basalt (self-converted, verified official-grade via probe); weights on SATA SSD"
+  "notes": "GSQ-RCO IQ3_XXS .swaggifier (self-converted, verified official-grade via probe); weights on SATA SSD"
 }

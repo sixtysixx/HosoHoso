@@ -8,7 +8,7 @@ idle without the user having named it. Batching is built the same way (see [batc
 ## The settings
 
 `gpu` says which cards, `gpu-mode` what they do together, `gpu-share` in what proportions. The same three names are used by the
-flags (`--gpu`, `--gpu-mode`, `--gpu-share`) of `basalt`, `basalt-bench` and `basalt-probe`, and by the entry options of the
+flags (`--gpu`, `--gpu-mode`, `--gpu-share`) of `swaggifier`, `swaggifier-bench` and `swaggifier-probe`, and by the entry options of the
 server config (`serve/config.py` `MODEL_OPTIONS`), so each model in a config sets its own.
 
 | Setting     | Values                                        | Default                                                          | Meaning                                                                                                                                                    |
@@ -92,13 +92,13 @@ given `gpu-share` is used for every use; otherwise the default depends on what i
 
 | Piece                                                                                                                                                     | Where                                                                             |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Parsing `gpu`, `gpu-mode`, `gpu-share`; `GpuMode`, `GpuModes` and their refusals; the card table; `CUDA_VISIBLE_DEVICES` narrowing; the `--gpu-plan` JSON | `include/basalt/program/gpu_select.hpp`, `src/program/gpu_select.cpp`             |
-| `GpuCards` (the cards main first, the mode, the shares, the diagnostic cut), `shares_for`, `split_cut`, `deal_experts`, `stage_cuts`, the start lines     | `include/basalt/model/multi_gpu.hpp`, `src/model/multi_gpu.cpp`                   |
-| Peer's driver                                                                                                                                             | `include/basalt/model/peer_hooks.hpp`                                             |
-| Split's driver                                                                                                                                            | `include/basalt/model/split_hooks.hpp`, `src/model/split_hooks.cpp`               |
-| Transfers: peer access for every pair, device-to-device or host-staged copies, link probes                                                                | `include/basalt/core/card_link.hpp`                                               |
+| Parsing `gpu`, `gpu-mode`, `gpu-share`; `GpuMode`, `GpuModes` and their refusals; the card table; `CUDA_VISIBLE_DEVICES` narrowing; the `--gpu-plan` JSON | `include/swaggifier/program/gpu_select.hpp`, `src/program/gpu_select.cpp`             |
+| `GpuCards` (the cards main first, the mode, the shares, the diagnostic cut), `shares_for`, `split_cut`, `deal_experts`, `stage_cuts`, the start lines     | `include/swaggifier/model/multi_gpu.hpp`, `src/model/multi_gpu.cpp`                   |
+| Peer's driver                                                                                                                                             | `include/swaggifier/model/peer_hooks.hpp`                                             |
+| Split's driver                                                                                                                                            | `include/swaggifier/model/split_hooks.hpp`, `src/model/split_hooks.cpp`               |
+| Transfers: peer access for every pair, device-to-device or host-staged copies, link probes                                                                | `include/swaggifier/core/card_link.hpp`                                               |
 | Prompt stages and peer expert storage                                                                                                                     | `core/prompt_stage.hpp`, `core/peer_experts.hpp`, `core/expert_tier.cpp`          |
-| The conformance check                                                                                                                                     | `include/basalt/model/gpu_check.hpp`, `--diag-gpu-check`, `tools/gpu_identity.py` |
+| The conformance check                                                                                                                                     | `include/swaggifier/model/gpu_check.hpp`, `--diag-gpu-check`, `tools/gpu_identity.py` |
 
 The flow is the same for every model: parse and narrow the cards; check `gpu_modes()` (an unsupported mode, or more cards than the
 mode takes, is refused before the load and in `--gpu-plan`); the model states what it can divide, the shared layer deals or cuts
@@ -197,7 +197,7 @@ Model-specific peer behaviour worth knowing when extending:
 ## Conformance
 
 `model/gpu_check.hpp` checks a mode against a reference through the session interface only, so it names no model, in two runs
-since a mode and its reference are two loads. `basalt --tokens-file P --max-new N --diag-gpu-check --diag-gpu-trace T` reads the
+since a mode and its reference are two loads. `swaggifier --tokens-file P --max-new N --diag-gpu-check --diag-gpu-trace T` reads the
 prompt in one prefill call (a long one takes the model's chunks and any prompt stage), then N greedy steps, and writes each step's
 logits and pick to T. The same command on the reference with `--diag-gpu-ref T` feeds T's picks (no step on two texts) and
 compares: bitwise steps, greedy identity, KLD (mean, worst), top-1; exit 0 only when bitwise.

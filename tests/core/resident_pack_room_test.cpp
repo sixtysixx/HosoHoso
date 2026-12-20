@@ -1,13 +1,13 @@
 // tests/core/resident_pack_room_test.cpp - how many experts of the complement a RAM copy may pack when the adaptive
 // swaps' free places have to live beside them (CPU only: the sizing arithmetic, no GPU, no file, no model).
-#include "basalt/core/ram_load.hpp"
+#include "swaggifier/core/ram_load.hpp"
 
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
 
 
-using namespace basalt::core;
+using namespace swaggifier::core;
 namespace {
 int checks = 0;
 void check(bool ok, const char* label) {

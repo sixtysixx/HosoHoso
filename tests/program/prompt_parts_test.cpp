@@ -1,14 +1,14 @@
 // tests/program/prompt_parts_test.cpp - where a prompt read from token 0 places the chain's root (header-only, CPU).
 #include "program/serve/prompt_parts.hpp"
 
-#include "basalt/program/conv_cache.hpp"
+#include "swaggifier/program/conv_cache.hpp"
 
 #include <cstdint>
 #include <cstdio>
 #include <vector>
 
-using basalt::program::conv_cache::eviction_victim;
-using basalt::program::serve::root_boundary;
+using swaggifier::program::conv_cache::eviction_victim;
+using swaggifier::program::serve::root_boundary;
 
 namespace {
 int failures = 0;
@@ -28,7 +28,7 @@ void turn(std::vector<int64_t>& ids, int64_t role, int len) {
 int run_prompt_parts_test() {
     {
         struct Image { int64_t start; uint64_t hash; };
-        using basalt::program::serve::media_prefix_boundary;
+        using swaggifier::program::serve::media_prefix_boundary;
         std::vector<Image> imgs{{10, 100}, {30, 200}};
         check(media_prefix_boundary(imgs, 0, 60) == 30, "media prefix stops before the last image, excluding its identity");
         imgs.back().hash = 300;
@@ -115,10 +115,10 @@ int run_prompt_parts_test() {
     };
     {
         std::vector<FakeCk> checks;
-        check(basalt::program::serve::stopped_prompt_checkpoint(checks) == nullptr,
+        check(swaggifier::program::serve::stopped_prompt_checkpoint(checks) == nullptr,
               "a stop before any completed part offers no prefix to cache");
         checks = {{{1, 2, 3, 4}, {7}}, {{1, 2}, {}}, {{}, {}}};
-        const FakeCk* ck = basalt::program::serve::stopped_prompt_checkpoint(checks);
+        const FakeCk* ck = swaggifier::program::serve::stopped_prompt_checkpoint(checks);
         check(ck == &checks[0] && ck->imgs == std::vector<int32_t>{7},
               "a stopped prompt keeps its longest completed part and its image identity, regardless of checkpoint order");
     }
@@ -131,7 +131,7 @@ int run_prompt_parts_test() {
             {{1, 9, 3}, {}},              // different branch: ignored
         };
         std::vector<FakeCk> kept;
-        basalt::program::serve::select_slot_checkpoints(checks, live, eq, kept);
+        swaggifier::program::serve::select_slot_checkpoints(checks, live, eq, kept);
         check(kept.size() == 2 && kept[0].ids.size() == 2 && kept[1].ids.size() == 5,
               "in_slot admission keeps both root and turn checkpoint at live.size()");
         check(checks.size() == 2 && checks[0].ids.size() == 6 && checks[1].ids.size() == 3,
@@ -141,7 +141,7 @@ int run_prompt_parts_test() {
         const std::vector<int32_t> live = {1, 2, 3, 4, 5};
         std::vector<FakeCk> checks = {{{1, 2, 3, 4, 5}, {}}};
         std::vector<FakeCk> kept;
-        basalt::program::serve::select_slot_checkpoints(checks, live, eq, kept);
+        swaggifier::program::serve::select_slot_checkpoints(checks, live, eq, kept);
         check(kept.size() == 1 && kept[0].ids.size() == 5,
               "single turn checkpoint at live.size() is kept once without root duplication");
         check(checks.empty(), "a lone kept checkpoint leaves the chain once");
@@ -158,7 +158,7 @@ int run_prompt_parts_test() {
             {{1, 9}, {}},              // another branch
         };
         std::vector<FakeCk> kept;
-        basalt::program::serve::select_slot_checkpoints(checks, live, eq, kept);
+        swaggifier::program::serve::select_slot_checkpoints(checks, live, eq, kept);
         check(kept.size() == 3 && kept[0].ids.size() == 2 && kept[1].ids.size() == 4 && kept[2].ids.size() == 5,
               "a slot keeps its root and its two latest turn ends, shortest first");
         check(checks.size() == 2 && checks[0].ids.size() == 3 && checks[1].ids == std::vector<int32_t>({1, 9}),
@@ -166,7 +166,7 @@ int run_prompt_parts_test() {
     }
     {
         struct Image { int64_t start; };
-        using basalt::program::serve::media_end_boundary;
+        using swaggifier::program::serve::media_end_boundary;
         std::vector<Image> imgs{{10}, {30}};
         std::vector<int32_t> ids(65, 1);
         std::fill(ids.begin() + 30, ids.begin() + 40, 8);
@@ -180,18 +180,18 @@ int run_prompt_parts_test() {
         auto ck = [](size_t n) { return FakeCk{std::vector<int32_t>(n, 1), {}}; };
         std::vector<int32_t> live(70, 1);
         std::vector<FakeCk> chain{ck(5), ck(10), ck(30), ck(40), ck(50), ck(60)}, kept;
-        basalt::program::serve::select_slot_checkpoints(chain, live, eq, kept, 40);
+        swaggifier::program::serve::select_slot_checkpoints(chain, live, eq, kept, 40);
         check(kept.size() == 4 && kept[1].ids.size() == 40 &&
                   kept[2].ids.size() == 50 && kept[3].ids.size() == 60,
               "slot admission retains the media end and two latest turn ends");
         std::vector<FakeCk> text_chain{ck(5), ck(10), ck(30), ck(40), ck(50), ck(60)}, text_kept;
-        basalt::program::serve::select_slot_checkpoints(text_chain, live, eq, text_kept);
+        swaggifier::program::serve::select_slot_checkpoints(text_chain, live, eq, text_kept);
         check(text_kept.size() == 3 && text_kept[1].ids.size() == 50,
               "text admission retains its three-checkpoint policy");
-        check(basalt::program::serve::slot_checkpoint_victim(text_kept, -1) == 1,
+        check(swaggifier::program::serve::slot_checkpoint_victim(text_kept, -1) == 1,
               "text turn rotation still replaces the oldest non-root checkpoint");
         for (size_t end = 61; end < 70; ++end) {
-            size_t victim = basalt::program::serve::slot_checkpoint_victim(kept, 40);
+            size_t victim = swaggifier::program::serve::slot_checkpoint_victim(kept, 40);
             check(victim < kept.size() && kept[victim].ids.size() >= 50,
                   "question edits rotate turn ends without losing the media checkpoint");
             kept.erase(kept.begin() + (std::ptrdiff_t) victim);
@@ -202,25 +202,25 @@ int run_prompt_parts_test() {
         const std::vector<int32_t> live(60, 1);
         auto ck = [](size_t n) { return FakeCk{std::vector<int32_t>(n, 1), {}}; };
         std::vector<FakeCk> checks{ck(5), ck(10), ck(30), ck(40), ck(50)}, kept;
-        basalt::program::serve::select_slot_checkpoints(checks, live, eq, kept, 30);
+        swaggifier::program::serve::select_slot_checkpoints(checks, live, eq, kept, 30);
         check(kept.size() == 4 && kept[0].ids.size() == 5 && kept[1].ids.size() == 30 &&
                   kept[2].ids.size() == 40 && kept[3].ids.size() == 50,
               "media admission keeps root, before-last, after-media and turn in the existing pool");
-        check(basalt::program::serve::slot_checkpoint_victim(kept, 30) == 2,
+        check(swaggifier::program::serve::slot_checkpoint_victim(kept, 30) == 2,
               "a later turn rotates a leaf while preserving the media prefix");
         kept.erase(kept.begin() + 2);
         kept.push_back(ck(60));
-        check(basalt::program::serve::slot_checkpoint_victim(kept, 30) == 2,
+        check(swaggifier::program::serve::slot_checkpoint_victim(kept, 30) == 2,
               "media prefix survives repeated turn rotation");
         std::vector<FakeCk> text{ck(5), ck(10), ck(30), ck(40), ck(50)}, text_kept;
-        basalt::program::serve::select_slot_checkpoints(text, live, eq, text_kept);
+        swaggifier::program::serve::select_slot_checkpoints(text, live, eq, text_kept);
         check(text_kept.size() == 3 && text_kept[1].ids.size() == 40,
               "text admission retains its unchanged three-checkpoint policy");
         std::vector<FakeCk> both_src{ck(5), ck(10), ck(30), ck(40), ck(50), ck(60)}, both_kept;
-        basalt::program::serve::select_slot_checkpoints(both_src, std::vector<int32_t>(70, 1), eq, both_kept, 30, 40);
+        swaggifier::program::serve::select_slot_checkpoints(both_src, std::vector<int32_t>(70, 1), eq, both_kept, 30, 40);
         check(both_kept.size() == 5 && both_kept[1].ids.size() == 30 && both_kept[2].ids.size() == 40,
               "both before-last and after-media checkpoints can be retained together");
-        check(basalt::program::serve::slot_checkpoint_victim(both_kept, 30, 40) == 3,
+        check(swaggifier::program::serve::slot_checkpoint_victim(both_kept, 30, 40) == 3,
               "turn rotation preserves both media boundaries");
     }
     {
@@ -228,7 +228,7 @@ int run_prompt_parts_test() {
         const std::vector<int32_t> live = {1, 2, 3, 4, 5};
         std::vector<FakeCk> checks = {{{1, 2, 3}, {}}, {{1, 2}, {}}, {{1, 2, 3, 4}, {}}};
         std::vector<FakeCk> kept;
-        basalt::program::serve::select_slot_checkpoints(checks, live, eq, kept);
+        swaggifier::program::serve::select_slot_checkpoints(checks, live, eq, kept);
         check(kept.size() == 3 && kept[0].ids.size() == 2 && kept[1].ids.size() == 3 && kept[2].ids.size() == 4 &&
                   checks.empty(),
               "the kept checkpoints leave the chain shortest first, whatever their order in it");
@@ -236,7 +236,7 @@ int run_prompt_parts_test() {
     {
         std::vector<FakeCk> dst = {{{1, 2}, {}}, {{1, 2, 3, 4}, {}}};
         std::vector<FakeCk> src = {{{1, 2}, {}}, {{1, 2, 3, 4}, {7}}, {{1, 2, 3, 4, 5}, {}}};
-        basalt::program::serve::merge_slot_checkpoints(src, dst, eq);
+        swaggifier::program::serve::merge_slot_checkpoints(src, dst, eq);
         check(src.empty() && dst.size() == 4 && dst[2].imgs == std::vector<int32_t>{7} && dst[3].ids.size() == 5,
               "merging idle slot 0 checkpoints back skips exact duplicates and preserves distinct checkpoints");
     }
@@ -244,7 +244,7 @@ int run_prompt_parts_test() {
         // slot 0's root back from its slot: first in the chain again, ahead of the turn ends its admission left there
         std::vector<FakeCk> dst = {{{1, 2, 3}, {}}, {{1, 2, 3, 4}, {}}};
         std::vector<FakeCk> src = {{{1, 2}, {}}, {{1, 2, 3, 4, 5}, {}}};
-        basalt::program::serve::merge_slot_checkpoints(src, dst, eq);
+        swaggifier::program::serve::merge_slot_checkpoints(src, dst, eq);
         check(dst.size() == 4 && dst[0].ids.size() == 2 && dst[1].ids.size() == 3 && dst[2].ids.size() == 4 &&
                   dst[3].ids.size() == 5,
               "merging slot 0's checkpoints back keeps the chain shortest first: its root first");
@@ -266,7 +266,7 @@ int run_prompt_parts_test() {
         chain.push_back({live, {}, ++clock});
         bool root_kept = true;
         for (int32_t t = 0; t < 12; ++t) {
-            basalt::program::serve::merge_slot_checkpoints(slot, chain, eq);
+            swaggifier::program::serve::merge_slot_checkpoints(slot, chain, eq);
             live.insert(live.end(), 10, 2 + t);   // the turn
             chain.push_back({live, {}, ++clock});
             while ((int64_t) chain.size() > cap) {
@@ -274,7 +274,7 @@ int run_prompt_parts_test() {
                 for (const StampedCk& c : chain) stamps.push_back(c.used);
                 chain.erase(chain.begin() + (std::ptrdiff_t) eviction_victim(stamps.data(), stamps.size(), cap));
             }
-            basalt::program::serve::select_slot_checkpoints(chain, live, eq, slot);
+            swaggifier::program::serve::select_slot_checkpoints(chain, live, eq, slot);
             root_kept = root_kept && !slot.empty() && slot.front().ids.size() == 100;
         }
         check(root_kept, "slot 0's root outlives any number of turns: merged back first, it stays pinned");
@@ -298,7 +298,7 @@ int run_prompt_parts_test() {
             {{1, 9, 3}, {2}},               // diverged branch -> dropped
             {{1, 2, 3, 4, 5, 6}, {2}},      // past live -> dropped
         };
-        basalt::program::serve::merge_prefix_checkpoints(src, dst, live, live_imgs, imgs_below, eq);
+        swaggifier::program::serve::merge_prefix_checkpoints(src, dst, live, live_imgs, imgs_below, eq);
         check(src.empty() && dst.size() == 3 && dst[2].ids == std::vector<int32_t>({1, 2, 3}) && dst[2].imgs == std::vector<int32_t>{2},
               "merge_prefix_checkpoints keeps only valid unique prefixes and empties solo chain");
     }
@@ -306,7 +306,7 @@ int run_prompt_parts_test() {
         // A conversation taken back from its batch slot at one of the slot's checkpoints (a client that sent the last
         // reply back in other tokens resumes at the turn end before it) keeps the slot's root too: without it the next
         // prompt that shared only the system prompt (a client that rewrote its history) was read from token 0.
-        using basalt::program::serve::slot_root_checkpoint;
+        using swaggifier::program::serve::slot_root_checkpoint;
         auto imgs_below = [](const std::vector<int32_t>& imgs, int64_t pos) {
             std::vector<int32_t> out;
             for (int32_t x : imgs)
@@ -338,7 +338,7 @@ int run_prompt_parts_test() {
     {
         // the turn checkpoint: Qwen's last turn token opens the reply's header, which the next turn may write differently
         // (#1152); Inkling's opens the user's turn only, and the next turn writes the whole prompt back (#1551)
-        using basalt::program::serve::turn_boundary;
+        using swaggifier::program::serve::turn_boundary;
         std::vector<int64_t> q;
         turn(q, kSystem, 30);
         turn(q, kUser, 50);
@@ -371,47 +371,47 @@ int run_prompt_parts_test() {
         slots[0].active = true;   // decodes on past its turn checkpoint
         slots[0].ids = {1, 2, 3, 4, 5, 6, 9, 9, 9};
         slots[0].checks = {{{1, 2}, {}}, {{1, 2, 3, 4, 5, 6}, {}}, {{1, 2, 3, 9}, {}}};
-        auto s = basalt::program::serve::slot_start(slots, 1, true, 0, false, eligible);
+        auto s = swaggifier::program::serve::slot_start(slots, 1, true, 0, false, eligible);
         check(s.slot == 0 && s.tokens == 6 && s.at == &slots[0].checks[1],
               "a decoding slot's turn checkpoint starts a request in another slot; another branch's does not");
-        check(basalt::program::serve::slot_start(slots, 0, true, 0, false, eligible).slot == -1, "the request's own slot is no source");
-        check(basalt::program::serve::slot_start(slots, 1, false, 0, false, eligible).slot == -1, "another control vector setting: none");
-        check(basalt::program::serve::slot_start(slots, 1, true, 6, false, eligible).slot == -1, "nothing longer than the start already held");
-        check(basalt::program::serve::slot_start(slots, 1, true, 0, true, eligible).at == &slots[0].checks[1],
+        check(swaggifier::program::serve::slot_start(slots, 0, true, 0, false, eligible).slot == -1, "the request's own slot is no source");
+        check(swaggifier::program::serve::slot_start(slots, 1, false, 0, false, eligible).slot == -1, "another control vector setting: none");
+        check(swaggifier::program::serve::slot_start(slots, 1, true, 6, false, eligible).slot == -1, "nothing longer than the start already held");
+        check(swaggifier::program::serve::slot_start(slots, 1, true, 0, true, eligible).at == &slots[0].checks[1],
               "a decoding slot's live end is never a source");
         const auto reject_deep = [&](int slot, const auto& ids, const auto& imgs) {
             return (slot != 0 || ids.size() < 6) && starts(ids, imgs);
         };
-        const auto short_start = basalt::program::serve::slot_start(slots, 1, true, 0, false, reject_deep);
+        const auto short_start = swaggifier::program::serve::slot_start(slots, 1, true, 0, false, reject_deep);
         check(short_start.slot == 0 && short_start.at == &slots[0].checks[0],
               "a refused checkpoint leaves the slot's shorter eligible checkpoint");
-        check(basalt::program::serve::slot_start(slots, 1, true, 2, false, reject_deep).slot == -1,
+        check(swaggifier::program::serve::slot_start(slots, 1, true, 2, false, reject_deep).slot == -1,
               "a refused checkpoint leaves the already held resume point");
         slots[0].active = false;
-        check(basalt::program::serve::slot_start(slots, 1, true, 0, false, eligible).slot == -1, "a slot that neither decodes nor keeps its conversation: none");
+        check(swaggifier::program::serve::slot_start(slots, 1, true, 0, false, eligible).slot == -1, "a slot that neither decodes nor keeps its conversation: none");
         slots[2].cached = true;   // idle, its whole conversation a start of the prompt
         slots[2].ids = {1, 2, 3, 4, 5, 6, 7};
         slots[2].checks = {{{1, 2, 3, 4}, {}}};
-        s = basalt::program::serve::slot_start(slots, 1, true, 0, false, eligible);
+        s = swaggifier::program::serve::slot_start(slots, 1, true, 0, false, eligible);
         check(s.slot == 2 && s.tokens == 4 && s.at == &slots[2].checks[0], "without live ends an idle slot gives its checkpoint");
-        s = basalt::program::serve::slot_start(slots, 1, true, 0, true, eligible);
+        s = swaggifier::program::serve::slot_start(slots, 1, true, 0, true, eligible);
         check(s.slot == 2 && s.tokens == 7 && s.at == nullptr, "with live ends an idle slot gives its whole conversation");
         slots[0].active = true;
         slots[2].checks = {{{1, 2, 3, 4, 5, 6}, {}}};
-        s = basalt::program::serve::slot_start(slots, 1, true, 0, false, eligible);
+        s = swaggifier::program::serve::slot_start(slots, 1, true, 0, false, eligible);
         check(s.slot == 0 && s.at == &slots[0].checks[1], "two slots with the same start: the first one");
-        check(basalt::program::serve::slot_start(slots, 1, true, 0, false, reject_deep).at == &slots[2].checks[0],
+        check(swaggifier::program::serve::slot_start(slots, 1, true, 0, false, reject_deep).at == &slots[2].checks[0],
               "the second slot wins an equal match refused by the first slot");
         // a request in slot 1 whose only match is in the solo chain (slot 0's conversation): the longest past the floor
         const std::vector<FakeCk> solo = {{{1, 2}, {}}, {{1, 2, 3, 4, 5}, {}}, {{1, 2, 3, 9, 9, 9}, {}}, {{1, 2, 3, 4, 5}, {}}};
-        check(basalt::program::serve::chain_start(solo, 0, starts) == &solo[1],
+        check(swaggifier::program::serve::chain_start(solo, 0, starts) == &solo[1],
               "the solo chain: its longest checkpoint on the prompt's path, the first of equals");
-        check(basalt::program::serve::chain_start(solo, 5, starts) == nullptr, "the solo chain: nothing past a longer start");
-        check(basalt::program::serve::chain_start(solo, 2, starts) == &solo[1], "the solo chain past a slot's shorter start");
+        check(swaggifier::program::serve::chain_start(solo, 5, starts) == nullptr, "the solo chain: nothing past a longer start");
+        check(swaggifier::program::serve::chain_start(solo, 2, starts) == &solo[1], "the solo chain past a slot's shorter start");
         // the chain a start comes from, where the restore looks up the source's root: the slot's own chain, or the solo
         // chain when that holds the longest start (slot 0's own chain is not the solo chain)
-        using basalt::program::serve::chain_or_slot;
-        using basalt::program::serve::slot_root_checkpoint;
+        using swaggifier::program::serve::chain_or_slot;
+        using swaggifier::program::serve::slot_root_checkpoint;
         check(s.chain == &slots[0].checks, "a slot's start carries that slot's chain");
         const std::vector<FakeCk> solo_root = {{{1, 2}, {}}, {{1, 2, 3, 4, 5, 6, 7}, {}}};
         const auto t = chain_or_slot(s, 0, solo_root, 0, eligible);

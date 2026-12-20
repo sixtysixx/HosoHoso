@@ -15,10 +15,10 @@
 
 #include <cuda_runtime.h>
 
-#include "basalt/prefill/moe_mmq.hpp"
+#include "swaggifier/prefill/moe_mmq.hpp"
 #include "models/glm5next/pack.hpp"
 
-namespace basalt::models::glm5next {
+namespace swaggifier::models::glm5next {
 
 class GlmModel;
 
@@ -167,4 +167,4 @@ private:
     const void** rb_w_d_pin_[2] = {};
 };
 
-}  // namespace basalt::models::glm5next
+}  // namespace swaggifier::models::glm5next

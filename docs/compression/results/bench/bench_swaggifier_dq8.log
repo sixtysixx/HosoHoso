@@ -1,0 +1,17 @@
+swaggifier-bench: starting C:\Users\sixxx\Documents\development\localAI\bin\swaggifier.exe (log: C:\Users\sixxx\AppData\Local\Temp/swaggifier-bench-32852\engine.log)
+swaggifier-bench: engine: warning: startup placement: 185 MiB short beside the requested context; replanning fixed experts (1/3)
+swaggifier-bench: loading 17.1 GiB
+swaggifier-bench: loading weights 17.1 / 17.1 GiB done (2 s)
+swaggifier-bench: engine ready in 6 s
+  run 1 conv    137.7 tok/s, 1200 tokens
+  run 1 struct  275.0 tok/s, 8192 tokens
+  run 1 prose   108.2 tok/s, 677 tokens
+  run 1 pp16384 15810 tokens, 5084 t/s engine, 4938 t/s wall
+swaggifier-bench  build 8a4ef7bb8f  power limit 368 W
+
+| test      |  t/s | accept % | draft len |
+| --------- | ---: | -------: | --------: |
+| pp16384   | 5084 |        - |         - |
+| tg conv   |  138 |     56.5 |      2.59 |
+| tg struct |  275 |     90.4 |      6.67 |
+| tg prose  |  108 |     43.6 |      1.68 |

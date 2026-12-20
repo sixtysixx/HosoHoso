@@ -23,7 +23,7 @@ class Registry(unittest.TestCase):
         self.assertEqual(sorted(names), sorted(cb.MODELS))
 
     def test_the_registry_labels_are_capitalised_as_written(self):
-        self.assertIn('kUnknownLabel = "Unknown"', (ROOT / "include" / "basalt" / "program" / "model_registry.hpp").read_text())
+        self.assertIn('kUnknownLabel = "Unknown"', (ROOT / "include" / "swaggifier" / "program" / "model_registry.hpp").read_text())
 
     def test_the_kv_formats_are_ones_the_checker_knows(self):
         for name, _, _, _, _, _, kv in registry_entries():

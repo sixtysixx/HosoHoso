@@ -1,14 +1,14 @@
 // tests/models/qwen4exp/meta_test.cpp - the geometry a pack's metadata states: the built shapes, what is refused, and the
 // router, GDN gate and per-layer-embedding knobs (host only, no pack file).
 #include "models/qwen4exp/meta.hpp"
-#include "basalt/models/qwen4exp/kernels/ngram.hpp"
+#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
 
 #include <cstdio>
 #include <map>
 #include <string>
 
-using namespace basalt;
-using namespace basalt::models::qwen4exp;
+using namespace swaggifier;
+using namespace swaggifier::models::qwen4exp;
 
 static int failures = 0;
 static void check(bool ok, const char* what) {

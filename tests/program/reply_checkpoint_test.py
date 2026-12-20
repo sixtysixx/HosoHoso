@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A pass that continues a reply takes no turn checkpoint inside it (`--serve --prompt-cache 1`).
 
-    reply_checkpoint_test.py ENGINE MODEL.basalt [ENGINE ARGS...]
+    reply_checkpoint_test.py ENGINE MODEL.swaggifier [ENGINE ARGS...]
 
 With a chain of one checkpoint, the turn boundary of a prompt is what the chat's next turn mounts through (the reply
 it wrote, thinking included, is not sent back). The pass that follows a thinking budget extends the prompt by the
@@ -82,7 +82,7 @@ def main() -> int:
     n = len(prompt)
 
     results = {}
-    with tempfile.TemporaryDirectory(prefix="basalt_reply_ckpt_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="swaggifier_reply_ckpt_") as tmp:
         for name, keys in (("with reply=N", f" reply={n}"), ("without", "")):
             eng = Engine([args.engine, "--model", args.model, "--serve", "--prompt-cache", "1", "--max-context", "4096", *extra],
                          Path(tmp) / "engine.log")

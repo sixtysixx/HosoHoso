@@ -8,7 +8,7 @@ instruction sets stripped. This does the same for ggml/src/ggml-cpu/arch/arm/qua
     CPU the engine runs on has them, and the engine refuses one that does not); the int8 matrix multiply paths go
     too, since they serve only two rows at once (nrc == 2) and the engine asks for one;
   * the dot products of formats no pack uses are dropped;
-  * NVFP4 is Basalt's own (its scale decode and table), in ggml_nvfp4_neon.inc, and so are the MXFP8 rows, in
+  * NVFP4 is Swaggifier's own (its scale decode and table), in ggml_nvfp4_neon.inc, and so are the MXFP8 rows, in
     ggml_mxfp8_neon.inc (included by the tail template);
   * every kernel becomes static behind one ggml_get_type_traits_cpu table, as in the x86 file.
 
@@ -26,7 +26,7 @@ WANTED = ["quantize_row_q8_0", "quantize_row_q8_1", "quantize_row_q8_K", "ggml_v
           "ggml_vec_dot_iq2_xxs_q8_K", "ggml_vec_dot_iq2_xs_q8_K", "ggml_vec_dot_iq2_s_q8_K",
           "ggml_vec_dot_iq3_xxs_q8_K", "ggml_vec_dot_iq3_s_q8_K", "ggml_vec_dot_iq1_s_q8_K",
           "ggml_vec_dot_iq1_m_q8_K", "ggml_vec_dot_iq4_nl_q8_0", "ggml_vec_dot_iq4_xs_q8_K"]
-REPLACED = ["ggml_vec_dot_nvfp4_q8_0"]   # Basalt's own, from ggml_nvfp4_neon.inc
+REPLACED = ["ggml_vec_dot_nvfp4_q8_0"]   # Swaggifier's own, from ggml_nvfp4_neon.inc
 
 
 def evaluate(expr):

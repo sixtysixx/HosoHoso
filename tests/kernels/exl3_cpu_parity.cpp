@@ -14,9 +14,9 @@
 // outputs, the block's activation sum equal to its int16 values' sum); a group wider than kExl3MaxTokens through the
 // pool's entry points; native_fmt's refusals.
 // (e) the per-row bound catches one wrong row; every q at +-32767 and tiles at both byte-sum extremes, one and two tokens.
-#include "basalt/kernels/cpu/exl3_cpu.hpp"
-#include "basalt/kernels/cpu/native_expert.hpp"
-#include "basalt/kernels/f16_bits.hpp"
+#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
+#include "swaggifier/kernels/cpu/native_expert.hpp"
+#include "swaggifier/kernels/f16_bits.hpp"
 #include "exl3_reference.hpp"
 
 #include <algorithm>
@@ -30,8 +30,8 @@
 #include <string>
 #include <vector>
 
-namespace cpu = basalt::kernels::cpu;
-namespace k = basalt::kernels;
+namespace cpu = swaggifier::kernels::cpu;
+namespace k = swaggifier::kernels;
 using namespace exl3_reference;
 
 namespace {

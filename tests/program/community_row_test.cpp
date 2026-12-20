@@ -6,10 +6,10 @@
 //   community_row_test --ids FILE...      prints the id of each row file (the checker's row_id must agree)
 //   community_row_test --dup FILE...      prints "I J" for each row file I that has the setup of an earlier one J (the first such J),
 //                                         for community_row_fix_test.py to compare with the checker
-#include "basalt/program/community_row.hpp"
-#include "basalt/platform/file.hpp"
-#include "basalt/program/host_rates.hpp"
-#include "basalt_version.h"
+#include "swaggifier/program/community_row.hpp"
+#include "swaggifier/platform/file.hpp"
+#include "swaggifier/program/host_rates.hpp"
+#include "swaggifier_version.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-using namespace basalt::program;
+using namespace swaggifier::program;
 
 namespace {
 int failures = 0;
@@ -29,7 +29,7 @@ void check(bool ok, const std::string& what, const std::string& got = "") {
 
 CommunityRow plain_row() {
     CommunityRow r;
-    r.submitter = "tester"; r.date = "2026-10-24"; r.commit = "abc1234"; r.engine_version = BASALT_VERSION; r.preset = "community-1";
+    r.submitter = "tester"; r.date = "2026-10-24"; r.commit = "abc1234"; r.engine_version = SWAGGIFIER_VERSION; r.preset = "community-1";
     r.model = "Qwen3.8-Flash-Next"; r.kv = "int8";
     r.gpus = {{"RTX 5090", 32, 400, "5.0 x16", 55.3}, {"RTX 5060 Ti", 16, 180, "5.0 x8", 27.9}};
     r.cpu = "Test CPU 9, 16 cores";
@@ -113,7 +113,7 @@ int main(int argc, char** argv) {
     }
 
     const std::string one =
-        "{\n  \"submitter\": \"tester\",\n  \"date\": \"2026-10-24\",\n  \"commit\": \"abc1234\",\n  \"engine_version\": \"" BASALT_VERSION "\",\n"
+        "{\n  \"submitter\": \"tester\",\n  \"date\": \"2026-10-24\",\n  \"commit\": \"abc1234\",\n  \"engine_version\": \"" SWAGGIFIER_VERSION "\",\n"
         "  \"preset\": \"community-1\",\n  \"model\": \"Qwen3.8-Flash-Next\",\n  \"gpus\": [\n    {\n      \"name\": \"RTX 5090\",\n"
         "      \"vram_gib\": 32,\n      \"power_w\": 400,\n      \"pcie\": \"5.0 x16\",\n      \"h2d_gbps\": 55.3\n    },\n    {\n      \"name\": \"RTX 5060 Ti\",\n"
         "      \"vram_gib\": 16,\n      \"power_w\": 180,\n      \"pcie\": \"5.0 x8\",\n      \"h2d_gbps\": 27.9\n    }\n  ],\n  \"ram_gib\": 64,\n"
@@ -148,7 +148,7 @@ int main(int argc, char** argv) {
 
     // writing a run: a file under runs/<slug>/<id>.json; the same setup again overwrites it and keeps its notes
     {
-        const std::string dir = basalt::platform::temp_dir() + "/community_row_test_" + community_run_id(plain_row());
+        const std::string dir = swaggifier::platform::temp_dir() + "/community_row_test_" + community_run_id(plain_row());
         CommunityRow r = plain_row();
         std::remove((dir + "/runs/qwen3.8-flash-next/" + community_run_id(r) + ".json").c_str());   // a leftover of an earlier run
         CommunityEdit e;
@@ -157,7 +157,7 @@ int main(int argc, char** argv) {
         check(ok && !e.replaced && e.path == dir + "/runs/qwen3.8-flash-next/" + community_run_id(r) + ".json" && read_all(e.path.c_str(), text) &&
                   text == one + "\n", "a run is written as its own file with a final newline", err + text);
         CommunityRow back;
-        check(community_parse_row(text, back, err) && back.submitter == "tester" && back.engine_version == BASALT_VERSION && back.model == "Qwen3.8-Flash-Next" && back.gpus.size() == 2 &&
+        check(community_parse_row(text, back, err) && back.submitter == "tester" && back.engine_version == SWAGGIFIER_VERSION && back.model == "Qwen3.8-Flash-Next" && back.gpus.size() == 2 &&
                   back.gpus[1].power_w == 180 && back.ram_gib == 64 && back.cpu == "Test CPU 9, 16 cores" && back.notes.empty() &&
                   community_run_id(back) == community_run_id(r), "the file reads back to the same setup and id", err);
         r.notes = "hand \"written\"\n\x08\x0c \xE2\x82\xAC\xF0\x9F\x98\x80";
@@ -223,7 +223,7 @@ int main(int argc, char** argv) {
 
     std::string missing;
     // a folder under a plain file can be made on no system (a path from the root can be created on Windows)
-    const std::string blocker = basalt::platform::temp_dir() + "/community_row_test_blocker";
+    const std::string blocker = swaggifier::platform::temp_dir() + "/community_row_test_blocker";
     if (FILE* f = std::fopen(blocker.c_str(), "wb")) std::fclose(f);
     check(!community_write_run(blocker + "/x", plain_row(), missing) && !missing.empty(), "an unwritable folder is an error");
     std::remove(blocker.c_str());

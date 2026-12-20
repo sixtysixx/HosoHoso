@@ -23,7 +23,7 @@ import checkpoint_qwen35 as Q  # noqa: E402
 import model_sections as S  # noqa: E402
 from gguf_reader import GGUFFile  # noqa: E402
 from model_file import ModelFile  # noqa: E402
-from test_checkpoint import basalt_values, bf16, modelopt_values, needs_regex, ue4m3, write_safetensors  # noqa: E402
+from test_checkpoint import swaggifier_values, bf16, modelopt_values, needs_regex, ue4m3, write_safetensors  # noqa: E402
 
 H = 256                    # hidden size (Q8_0 rows and 64-value NVFP4 blocks need multiples of 32 and 64)
 FF = 128                   # dense intermediate size
@@ -257,7 +257,7 @@ class Qwen35Test(unittest.TestCase):
         t = Path(cls.tmp.name)
         (t / "ck").mkdir()
         cls.fx = Fixture(t / "ck")
-        out = t / "x.basalt"
+        out = t / "x.swaggifier"
         r = subprocess.run([sys.executable, str(HERE / "convert.py"), "--checkpoint", str(t / "ck"), "--out", str(out),
                             "--workers", "2"], capture_output=True, text=True)
         if r.returncode:
@@ -527,7 +527,7 @@ class Qwen35CompressedTensorsTest(unittest.TestCase):
         t = Path(cls.tmp.name)
         (t / "ck").mkdir()
         cls.fx = Fixture(t / "ck", ct=True)
-        out = t / "x.basalt"
+        out = t / "x.swaggifier"
         r = subprocess.run([sys.executable, str(HERE / "convert.py"), "--checkpoint", str(t / "ck"), "--out", str(out),
                             "--head", "nvfp4", "--workers", "2"], capture_output=True, text=True)
         if r.returncode:
@@ -617,7 +617,7 @@ class Qwen35Fp8HeadTest(unittest.TestCase):
         t = Path(cls.tmp.name)
         (t / "ck").mkdir()
         cls.fx = Fixture(t / "ck", ct=True)
-        out = t / "x.basalt"
+        out = t / "x.swaggifier"
         r = subprocess.run([sys.executable, str(HERE / "convert.py"), "--checkpoint", str(t / "ck"), "--out", str(out),
                             "--workers", "2"], capture_output=True, text=True)
         if r.returncode:
@@ -745,7 +745,7 @@ class Qwen35RefusalTest(unittest.TestCase):
             Fixture(d, ct=True)
             # Scalar YAML base_model (not a list) must resolve to repo name, not its first letter "Q".
             (d / "README.md").write_text("---\nlicense: apache-2.0\nbase_model: Qwen/Qwen3.8-27B\n---\n")
-            out = t / "scalar.basalt"
+            out = t / "scalar.swaggifier"
             r = subprocess.run([sys.executable, str(HERE / "convert.py"), "--checkpoint", str(d), "--out", str(out),
                                 "--workers", "2"], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -815,7 +815,7 @@ class Qwen35DrafterTest(unittest.TestCase):
             (t / "dr").mkdir()
             Fixture(t / "ck")
             v = write_drafter(t / "dr")
-            out = t / "drafted.basalt"
+            out = t / "drafted.swaggifier"
             r = subprocess.run([sys.executable, str(HERE / "convert.py"), "--checkpoint", str(t / "ck"), "--drafter",
                                 str(t / "dr"), "--out", str(out), "--workers", "2"], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

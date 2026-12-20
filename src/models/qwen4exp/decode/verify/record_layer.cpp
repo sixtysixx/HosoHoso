@@ -1,45 +1,45 @@
 #include "common.hpp"
 #include "record.hpp"
 #include "expert_plan.hpp"
-#include "basalt/core/load_progress.hpp"
-#include "basalt/models/qwen4exp/decode/verify.hpp"
-#include "basalt/models/qwen4exp/decode/native_head.hpp"
-#include "basalt/kernels/iq_kernels.hpp"
-#include "basalt/kernels/cpu/expert_layout.hpp"
-#include "basalt/models/qwen4exp/geometry.hpp"
-#include "basalt/kernels/bf16_gemv.hpp"
-#include "basalt/models/qwen4exp/kernels/native_router.hpp"
-#include "basalt/kernels/elementwise.hpp"
-#include "basalt/models/qwen4exp/kernels/ple_dev.hpp"
-#include "basalt/models/qwen4exp/kernels/fused_gr.hpp"
-#include "basalt/models/qwen4exp/kernels/mid_chain.hpp"
-#include "basalt/models/qwen4exp/kernels/hc_fused.hpp"
-#include "basalt/core/diag.hpp"
-#include "basalt/models/qwen4exp/kernels/cvec.hpp"
-#include "basalt/kernels/gdn_window.hpp"
-#include "basalt/models/qwen4exp/kernels/dense_tc.hpp"
-#include "basalt/models/qwen4exp/kernels/gr.hpp"
-#include "basalt/models/qwen4exp/kernels/native_ple_postops.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/kernels/moe_ffn.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/models/qwen4exp/kernels/ple.hpp"
-#include "basalt/models/qwen4exp/kernels/qsa_dec_fused.hpp"
-#include "basalt/kernels/quantize_act.hpp"
-#include "basalt/models/qwen4exp/kernels/shared_expert.hpp"
-#include "basalt/models/qwen4exp/kernels/verify_kernels.hpp"
-#include "basalt/models/qwen4exp/kernels/dec_moe.hpp"
+#include "swaggifier/core/load_progress.hpp"
+#include "swaggifier/models/qwen4exp/decode/verify.hpp"
+#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
+#include "swaggifier/kernels/iq_kernels.hpp"
+#include "swaggifier/kernels/cpu/expert_layout.hpp"
+#include "swaggifier/models/qwen4exp/geometry.hpp"
+#include "swaggifier/kernels/bf16_gemv.hpp"
+#include "swaggifier/models/qwen4exp/kernels/native_router.hpp"
+#include "swaggifier/kernels/elementwise.hpp"
+#include "swaggifier/models/qwen4exp/kernels/ple_dev.hpp"
+#include "swaggifier/models/qwen4exp/kernels/fused_gr.hpp"
+#include "swaggifier/models/qwen4exp/kernels/mid_chain.hpp"
+#include "swaggifier/models/qwen4exp/kernels/hc_fused.hpp"
+#include "swaggifier/core/diag.hpp"
+#include "swaggifier/models/qwen4exp/kernels/cvec.hpp"
+#include "swaggifier/kernels/gdn_window.hpp"
+#include "swaggifier/models/qwen4exp/kernels/dense_tc.hpp"
+#include "swaggifier/models/qwen4exp/kernels/gr.hpp"
+#include "swaggifier/models/qwen4exp/kernels/native_ple_postops.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/kernels/moe_ffn.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/models/qwen4exp/kernels/ple.hpp"
+#include "swaggifier/models/qwen4exp/kernels/qsa_dec_fused.hpp"
+#include "swaggifier/kernels/quantize_act.hpp"
+#include "swaggifier/models/qwen4exp/kernels/shared_expert.hpp"
+#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "swaggifier/models/qwen4exp/kernels/dec_moe.hpp"
 #include <algorithm>
 #include <exception>
 #include <string>
 
-namespace basalt::core {
+namespace swaggifier::core {
 using namespace verify_detail;
 
 // --exp hc_pf_next: a read ends by pulling the next read's int8-row w_down and w_up into L2 (the weights are constant data), so
 // the next read's dependent hops run against L2 rather than DRAM
-static void hc_pf_next(basalt::kernels::HcFusedArgs& h, const WeightRef* wd, const WeightRef* wu) {
-    static const bool on = basalt::core::exp_flag("hc_pf_next", 0) != 0;
+static void hc_pf_next(swaggifier::kernels::HcFusedArgs& h, const WeightRef* wd, const WeightRef* wu) {
+    static const bool on = swaggifier::core::exp_flag("hc_pf_next", 0) != 0;
     if (!on || wd == nullptr || wu == nullptr || wd->i8 == nullptr || wu->i8 == nullptr) return;
     const size_t db = (size_t) wd->ne0 * (size_t) wd->ne1, ub = (size_t) wu->ne0 * (size_t) wu->ne1;
     if ((const char*) wd->i8_scales != (const char*) wd->i8 + db || (const char*) wu->i8_scales != (const char*) wu->i8 + ub) return;
@@ -49,7 +49,7 @@ static void hc_pf_next(basalt::kernels::HcFusedArgs& h, const WeightRef* wd, con
 
 // pre(l, group): up to the ring
 bool Verifier::WindowRecorder::pre(int64_t step) {
-    using namespace basalt::kernels;
+    using namespace swaggifier::kernels;
     cur_step = step;
     const int64_t l = step_phys(step);
     const int n = T;
@@ -228,7 +228,7 @@ bool Verifier::WindowRecorder::pre(int64_t step) {
             h.pf[0] = wn[1]->data; h.pf_bytes[0] = (size_t) HC * N * sizeof(float);
             hc_pf_next(h, wd[1], wu[1]);
             {   // --exp head_pf=MB: the last layer's first read pulls the head's first rows into L2, which the screen reads first
-                static const int64_t head_pf_mb = basalt::core::exp_flag("head_pf", 0);
+                static const int64_t head_pf_mb = swaggifier::core::exp_flag("head_pf", 0);
                 if (head_pf_mb > 0 && step == step_hi - 1 && v_.head_ != nullptr && v_.head_->weights() != nullptr) {
                     h.pf[3] = v_.head_->weights();
                     h.pf_bytes[3] = (size_t) head_pf_mb << 20;
@@ -304,9 +304,9 @@ bool Verifier::WindowRecorder::pre(int64_t step) {
     // the read writes the q8_1 rows, post's gate/up launch plans CUDA0's share
     glue_on = false;
     if (pk_ring && v_.dm_->ptab0 != nullptr && dec_hc_ffn && router_hc && hc_fused_q8_rows_ok() && n <= kVerifySegMaxT) {   // (the read's published counts are one tile's)
-        const auto& f = basalt::kernels::cpu::expert_layout().fmt[(size_t) l];
+        const auto& f = swaggifier::kernels::cpu::expert_layout().fmt[(size_t) l];
         glue_on = v_.dm_->vram < 0 && dec_moe_glue_ok(native_expert_layout(f.gu_type, f.d_type, f.n_embd, f.n_ff, 0.0f, f.up_type));
-        if (!glue_on && f.gu_act != basalt::kernels::cpu::kNativeActF32)   // float-row layers have no glue by design
+        if (!glue_on && f.gu_act != swaggifier::kernels::cpu::kNativeActF32)   // float-row layers have no glue by design
             note_fallback("glue off for the layer's experts", f.gu_type, f.d_type);
     }
     // the read's router items also dot the shared expert's gate input and write its q8_1 rows: its side branch is
@@ -500,12 +500,12 @@ bool Verifier::WindowRecorder::pre(int64_t step) {
     // dm: the route kernel wrote nat_xq_ (q8_1 rows); a float-row layer's grouped call and a tile layer's gate/up read
     // mixed_, which stays live until post
     if (dm || v_.tile_type(l) != 0) {}
-    else if (basalt::kernels::cpu::expert_layout().native)
-        native_expert_act_rows(basalt::kernels::cpu::expert_layout().fmt[(size_t) l], xm, n, v_.nat_xq_, cs);
+    else if (swaggifier::kernels::cpu::expert_layout().native)
+        native_expert_act_rows(swaggifier::kernels::cpu::expert_layout().fmt[(size_t) l], xm, n, v_.nat_xq_, cs);
     else
         quantize_q8_0_scaled(xm, v_.hit_xq_, v_.hit_xs_, (int64_t) n * N, cs);
     stamp(step, 18);
     return true;
 }
 
-}  // namespace basalt::core
+}  // namespace swaggifier::core

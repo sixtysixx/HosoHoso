@@ -11,11 +11,11 @@
 //   3. --bench: the read's time (weights cold in L2) and the products' time against the bf16 ones.
 //
 //     build/hc8_parity [--bench] [--a3b]   (--a3b: Qwen4-35B-A3B's widths instead of Flash-Next's)
-#include "basalt/models/qwen4exp/kernels/fused_gr.hpp"
-#include "basalt/models/qwen4exp/kernels/gr.hpp"
-#include "basalt/models/qwen4exp/kernels/hc_fused.hpp"
-#include "basalt/models/qwen4exp/prefill/gemm.hpp"
-#include "basalt/models/qwen4exp/shape.hpp"
+#include "swaggifier/models/qwen4exp/kernels/fused_gr.hpp"
+#include "swaggifier/models/qwen4exp/kernels/gr.hpp"
+#include "swaggifier/models/qwen4exp/kernels/hc_fused.hpp"
+#include "swaggifier/models/qwen4exp/prefill/gemm.hpp"
+#include "swaggifier/models/qwen4exp/shape.hpp"
 
 #include <cuda_runtime.h>
 
@@ -30,7 +30,7 @@
 #include <string>
 #include <vector>
 
-namespace K = basalt::kernels;
+namespace K = swaggifier::kernels;
 
 namespace {
 
@@ -74,8 +74,8 @@ int main(int argc, char** argv) {
         bench = bench || std::string(argv[i]) == "--bench";
         a3b = a3b || std::string(argv[i]) == "--a3b";
     }
-    if (a3b) basalt::models::qwen4exp::active_shape_index_ref() = basalt::models::qwen4exp::kA3bShape;
-    const auto& shp = basalt::models::qwen4exp::active_shape();
+    if (a3b) swaggifier::models::qwen4exp::active_shape_index_ref() = swaggifier::models::qwen4exp::kA3bShape;
+    const auto& shp = swaggifier::models::qwen4exp::active_shape();
     const int N = shp.embd, HC = 4, D = N * HC, LR = shp.lr, TM = 24;   // three tiles of 8: the wide launch
     const float EPS = 1e-6f;
     std::mt19937 rng(7);
@@ -220,7 +220,7 @@ int main(int argc, char** argv) {
     cudaStream_t st;
     cudaStreamCreate(&st);
     std::string err;
-    basalt::prefill::Gemm big, small;
+    swaggifier::prefill::Gemm big, small;
     if (!big.init(st, 32ll << 20, err) || !small.init(st, 1ll << 20, err)) { std::printf("FAIL: gemm init: %s\n", err.c_str()); return 1; }
     struct Shape { int64_t T, N, K; const void* key; const uint16_t* w; const char* what; };
     const Shape shapes[] = {

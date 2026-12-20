@@ -4,7 +4,7 @@
 // Each 32-value sub-block looks up four 8-weight rows from iq1s_grid once and computes |q1| and the scale once,
 // then sweeps all tokens in the tile while preserving every integer sum and float FMA order.
 
-namespace basalt::kernels::cpu {
+namespace swaggifier::kernels::cpu {
 namespace {
 
 constexpr int kIq1PrefetchAhead = 2048;
@@ -25,7 +25,7 @@ inline float hsum_float_8(const __m256 x) {
 
 // ---- IQ1_S x Q8_K (ggml_vec_dot_iq1_s_q8_K)
 template<int NT>
-BASALT_NOINLINE void iq1s_dot(const block_iq1_s* x, int nb, const void* const* act, float* res) {
+SWAGGIFIER_NOINLINE void iq1s_dot(const block_iq1_s* x, int nb, const void* const* act, float* res) {
     __m256 accum[NT];
     float accum1[NT];
     for (int t = 0; t < NT; ++t) {
@@ -41,7 +41,7 @@ BASALT_NOINLINE void iq1s_dot(const block_iq1_s* x, int nb, const void* const* a
         const uint16_t* qh = x[i].qh;
         for (int ib = 0; ib < QK_K / 32; ++ib) {
             const uint16_t h = qh[ib];
-#if BASALT_IQ1_BMI2
+#if SWAGGIFIER_IQ1_BMI2
             uint32_t qs4;
             std::memcpy(&qs4, qs, 4);
             const uint64_t idx = _pdep_u64(qs4, 0x00ff00ff00ff00ffULL) | _pdep_u64(h, 0x0700070007000700ULL);
@@ -57,7 +57,7 @@ BASALT_NOINLINE void iq1s_dot(const block_iq1_s* x, int nb, const void* const* a
 #endif
             qs += 4;
             const int16_t ls = (int16_t) (2 * ((h >> 12) & 7) + 1);
-#if BASALT_IQ1_VNNI
+#if SWAGGIFIER_IQ1_VNNI
             // vpsignb(q8b, q1b) already zeroes lanes where q1b == 0, so ls in {1..15} multiplies directly via vpdpbusd
             const __m256i vls = _mm256_set1_epi8((char) ls);
 #else
@@ -67,7 +67,7 @@ BASALT_NOINLINE void iq1s_dot(const block_iq1_s* x, int nb, const void* const* a
             const int q8_off = ib * 32;
             for (int t = 0; t < NT; ++t) {
                 const __m256i q8b = _mm256_loadu_si256((const __m256i*) (((const block_q8_K*) act[t] + i)->qs + q8_off));
-#if BASALT_IQ1_VNNI
+#if SWAGGIFIER_IQ1_VNNI
                 sumi[t] = _mm256_dpbusd_avx_epi32(sumi[t], vls, _mm256_sign_epi8(q8b, q1b));
 #else
                 const __m256i dot = _mm256_maddubs_epi16(aq1, _mm256_sign_epi8(q8b, q1b));
@@ -99,8 +99,8 @@ BASALT_NOINLINE void iq1s_dot(const block_iq1_s* x, int nb, const void* const* a
 
 // ---- IQ1_M x Q8_K (ggml_vec_dot_iq1_m_q8_K)
 template<int NT>
-BASALT_NOINLINE void iq1m_dot(const block_iq1_m* x, int nb, const void* const* act, float* res) {
-#if BASALT_IQ1_VNNI
+SWAGGIFIER_NOINLINE void iq1m_dot(const block_iq1_m* x, int nb, const void* const* act, float* res) {
+#if SWAGGIFIER_IQ1_VNNI
     const __m256i mone8 = _mm256_set1_epi8(1);
 #else
     const __m256i mask = _mm256_set1_epi16(0x7);
@@ -124,7 +124,7 @@ BASALT_NOINLINE void iq1m_dot(const block_iq1_m* x, int nb, const void* const* a
         scale.u16 = (uint16_t) ((sc[0] >> 12) | ((sc[1] >> 8) & 0x00f0) | ((sc[2] >> 4) & 0x0f00) | (sc[3] & 0xf000));
         const float xd = h2f(scale.f16);
 
-#if !BASALT_IQ1_VNNI
+#if !SWAGGIFIER_IQ1_VNNI
         uint64_t sc64;
         std::memcpy(&sc64, x[i].scales, 8);
         __m256i scales = _mm256_set1_epi64x((int64_t) sc64);
@@ -145,7 +145,7 @@ BASALT_NOINLINE void iq1m_dot(const block_iq1_m* x, int nb, const void* const* a
         const uint8_t* qs = x[i].qs;
         const uint8_t* qh = x[i].qh;
         for (int ib = 0; ib < QK_K / 32; ++ib) {
-#if BASALT_IQ1_BMI2
+#if SWAGGIFIER_IQ1_BMI2
             uint32_t qs4;
             uint16_t qh2;
             std::memcpy(&qs4, qs, 4);
@@ -172,7 +172,7 @@ BASALT_NOINLINE void iq1m_dot(const block_iq1_m* x, int nb, const void* const* a
             qs += 4;
             qh += 2;
 
-#if BASALT_IQ1_VNNI
+#if SWAGGIFIER_IQ1_VNNI
             const int w = sc[ib >> 1];
             const int s0 = (ib & 1) == 0 ? (2 * (w & 7) + 1) : (2 * ((w >> 6) & 7) + 1);
             const int s1 = (ib & 1) == 0 ? (2 * ((w >> 3) & 7) + 1) : (2 * ((w >> 9) & 7) + 1);
@@ -189,7 +189,7 @@ BASALT_NOINLINE void iq1m_dot(const block_iq1_m* x, int nb, const void* const* a
             const int q8_off = ib * 32;
             for (int t = 0; t < NT; ++t) {
                 const __m256i q8b = _mm256_loadu_si256((const __m256i*) (((const block_q8_K*) act[t] + i)->qs + q8_off));
-#if BASALT_IQ1_VNNI
+#if SWAGGIFIER_IQ1_VNNI
                 sumi1[t] = _mm256_dpbusd_avx_epi32(sumi1[t], vsc8, _mm256_sign_epi8(q8b, q1b));
                 sumi2[t] = _mm256_dpbusd_avx_epi32(sumi2[t], vsc8, _mm256_sign_epi8(q8b, delta));
 #else
@@ -220,7 +220,7 @@ void rows_loop(DotFn dot, const uint8_t* w, size_t row_bytes, int nb, const void
 }
 
 template<int NT>
-BASALT_NOINLINE void iq1s_rows_nt(const uint8_t* w, size_t row_bytes, int nb, const void* const* act, float* const* out,
+SWAGGIFIER_NOINLINE void iq1s_rows_nt(const uint8_t* w, size_t row_bytes, int nb, const void* const* act, float* const* out,
                                   int r0, int r1) {
     rows_loop<NT>([](const uint8_t* p, int n, const void* const* a, float* s) {
         iq1s_dot<NT>((const block_iq1_s*) p, n, a, s);
@@ -228,7 +228,7 @@ BASALT_NOINLINE void iq1s_rows_nt(const uint8_t* w, size_t row_bytes, int nb, co
 }
 
 template<int NT>
-BASALT_NOINLINE void iq1m_rows_nt(const uint8_t* w, size_t row_bytes, int nb, const void* const* act, float* const* out,
+SWAGGIFIER_NOINLINE void iq1m_rows_nt(const uint8_t* w, size_t row_bytes, int nb, const void* const* act, float* const* out,
                                   int r0, int r1) {
     rows_loop<NT>([](const uint8_t* p, int n, const void* const* a, float* s) {
         iq1m_dot<NT>((const block_iq1_m*) p, n, a, s);
@@ -237,7 +237,7 @@ BASALT_NOINLINE void iq1m_rows_nt(const uint8_t* w, size_t row_bytes, int nb, co
 
 }  // namespace
 
-void BASALT_IQ1_EXPORT(iq1_256_rows)(int type, const uint8_t* w, size_t row_bytes, int n, const void* const* act,
+void SWAGGIFIER_IQ1_EXPORT(iq1_256_rows)(int type, const uint8_t* w, size_t row_bytes, int n, const void* const* act,
                                      int nt, float* const* out, int r0, int r1) {
     if (nt <= 0 || r0 >= r1) return;
     const int nb = n / QK_K;
@@ -274,4 +274,4 @@ void BASALT_IQ1_EXPORT(iq1_256_rows)(int type, const uint8_t* w, size_t row_byte
     }
 }
 
-}  // namespace basalt::kernels::cpu
+}  // namespace swaggifier::kernels::cpu

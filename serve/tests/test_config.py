@@ -63,7 +63,7 @@ def conf(obj) -> str:
 
 def v2(cfg: dict) -> dict:
     """`cfg`'s settings as one model entry and the blocks they belong in: {"server": ..., "engine": ...} by kind."""
-    server, entry, shared = {}, {"model": "m.basalt"}, dict(cfg.get("engine", {}))
+    server, entry, shared = {}, {"model": "m.swaggifier"}, dict(cfg.get("engine", {}))
     for key, value in cfg.get("server", {}).items():
         name = key.replace("_", "-").removeprefix("--")
         if name in ENTRY_OPTIONS or name in MODEL_OPTIONS:
@@ -96,7 +96,7 @@ class ConfigFile(unittest.TestCase):
     def test_blocks(self):
         cfg = load_config_file(conf({"version": 2, "server": {"port": 9000, "lazy": False, "allowed-host": ["a", "b"]},
                                      "engine": {"--kv": "int8", "resident-experts": True, "vision": 2},
-                                     "models": [{"model": "m.basalt", "max-context": 32768, "--gpu": "0,1"}]}), build_parser())
+                                     "models": [{"model": "m.swaggifier", "max-context": 32768, "--gpu": "0,1"}]}), build_parser())
         self.assertEqual(cfg.server_argv, ["--port", "9000", "--allowed-host", "a", "--allowed-host", "b"])
         entry = cfg.models[0]
         self.assertEqual(entry.argv[:2], ["--vision", "2"])
@@ -105,12 +105,12 @@ class ConfigFile(unittest.TestCase):
         self.assertEqual(entry.own_words, ["--max-context", "32768"])
 
     def test_paths_are_relative_to_the_file(self):
-        p = conf({"server": {"tokenizer": "tok"}, "models": [{"model": "m/x.basalt"}]})
+        p = conf({"server": {"tokenizer": "tok"}, "models": [{"model": "m/x.swaggifier"}]})
         cfg = load_config_file(p, build_parser())
         here = Path(os.path.abspath(p)).parent
         self.assertEqual(cfg.server_argv, ["--tokenizer", str(here / "tok")])
-        self.assertEqual(cfg.models[0].argv, ["--model", str(here / "m" / "x.basalt")])
-        self.assertEqual(cfg.models[0].path, str(here / "m" / "x.basalt"))
+        self.assertEqual(cfg.models[0].argv, ["--model", str(here / "m" / "x.swaggifier")])
+        self.assertEqual(cfg.models[0].path, str(here / "m" / "x.swaggifier"))
 
     @posix_only
     def test_paths_are_relative_to_the_name_not_a_symlink_target(self):
@@ -119,17 +119,17 @@ class ConfigFile(unittest.TestCase):
         real, named = Path(TMP.name) / "real-link", Path(TMP.name) / "named-link"
         real.mkdir(exist_ok=True)
         named.mkdir(exist_ok=True)
-        (real / "config.json").write_text(json.dumps({"version": 2, "models": [{"model": "m.basalt"}]}))
+        (real / "config.json").write_text(json.dumps({"version": 2, "models": [{"model": "m.swaggifier"}]}))
         (named / "config.json").symlink_to(real / "config.json")
         cfg = load_config_file(str(named / "config.json"), build_parser())
-        self.assertEqual(cfg.models[0].path, str(named / "m.basalt"))
+        self.assertEqual(cfg.models[0].path, str(named / "m.swaggifier"))
 
     def test_the_exact_shape(self):
         p = conf({"engine": {"conversation-cache-disk-mib": 32768, "idle-sleep": 300, "pool-workers": 8, "vram-reserve-mib": 500},
                   "models": [{"alias": "Qwen 3.8 FN", "gpu": "all", "gpu-mode": "peer", "kv": "int8", "max-context": 262144,
-                              "model": "a.basalt", "max-running": 4, "vision": "dynamic"},
+                              "model": "a.swaggifier", "max-running": 4, "vision": "dynamic"},
                              {"alias": "DeepSeek V4.1 Flash", "gpu": [0, 1], "gpu-mode": "peer", "gpu-share": [3, 1], "max-context": 1048576,
-                              "model": "b.basalt", "vision": "dynamic"}],
+                              "model": "b.swaggifier", "vision": "dynamic"}],
                   "server": {"host": "0.0.0.0", "port": 8080}})
         (qwen, _, qfile, _), (ds, _, dfile, _) = model_settings(build_parser(), ["--config", p])
         self.assertEqual((qwen.alias, qwen.max_running, qwen.gpu, qwen.gpu_mode, qwen.gpu_share, qwen.vision, qwen.idle_sleep, qwen.host, qwen.port),
@@ -156,8 +156,8 @@ class ConfigFile(unittest.TestCase):
                 "route-tail-skip": 7,
             },
             "models": [
-                {"model": "a.basalt", "max-running": 2, "max-context": 8192},
-                {"model": "b.basalt", "max-running": 2, "max-context": 8192,
+                {"model": "a.swaggifier", "max-running": 2, "max-context": 8192},
+                {"model": "b.swaggifier", "max-running": 2, "max-context": 8192,
                  "fit-max-tokens": False, "grammar": False,
                  "resident-experts": False, "route-tail-skip": False},
             ],
@@ -173,27 +173,27 @@ class ConfigFile(unittest.TestCase):
         self.assertNotIn("--route-tail-skip", bfile)
 
     def test_the_ram_reserve(self):
-        p = conf({"engine": {"ram-reserve-mib": 4096}, "models": [{"model": "a.basalt"}, {"model": "b.basalt"}]})
+        p = conf({"engine": {"ram-reserve-mib": 4096}, "models": [{"model": "a.swaggifier"}, {"model": "b.swaggifier"}]})
         for _, _, words, _ in model_settings(build_parser(), ["--config", p]):
             self.assertEqual(flag_value(words, "--ram-reserve-mib"), "4096")
 
     def test_version(self):
         ap = build_parser()
-        entry = [{"model": "m.basalt"}]
+        entry = [{"model": "m.swaggifier"}]
         load_config_file(conf({"models": entry}), ap)                   # no key: this format
         load_config_file(conf({"version": 2, "models": entry}), ap)
-        for old in ({"server": {"model": "m.basalt"}, "engine": {"kv": "int8"}}, {"v": 1, "models": entry},
+        for old in ({"server": {"model": "m.swaggifier"}, "engine": {"kv": "int8"}}, {"v": 1, "models": entry},
                     {"version": 1, "models": entry}, {}):
-            with self.assertRaisesRegex(ValueError, "Basalt requires v2 config, please upgrade", msg=str(old)):
+            with self.assertRaisesRegex(ValueError, "Swaggifier requires v2 config, please upgrade", msg=str(old)):
                 load_config_file(conf(old), ap)
-        p = conf({"server": {"model": "m.basalt"}})
+        p = conf({"server": {"model": "m.swaggifier"}})
         with self.assertRaises(ValueError) as cm:
             load_config_file(p, ap)
         words = str(cm.exception).split("upgrade: ", 1)[1].split()       # a command that runs as printed
         self.assertEqual((words[0], words[2], words[3]), ("python3", str(Path(os.path.abspath(p))), "-o"))
         self.assertTrue(Path(words[1]).is_file())
         self.assertTrue(words[4].endswith(".v2.json"))
-        with self.assertRaisesRegex(ValueError, "this is a v3 config; this Basalt reads v2"):
+        with self.assertRaisesRegex(ValueError, "this is a v3 config; this Swaggifier reads v2"):
             load_config_file(conf({"version": 3, "models": entry}), ap)
         for bad in ("2", True, 2.5):
             with self.assertRaisesRegex(ValueError, "whole number"):
@@ -201,10 +201,10 @@ class ConfigFile(unittest.TestCase):
 
     def test_top_level_settings_a_model_lacks_are_left_out_for_it(self):
         p = conf({"engine": {"kv": "int8", "spec": 7, "pool-workers": 8},
-                  "models": [{"model": "a.basalt"}, {"model": "b.basalt", "route-prior": 1}]})
+                  "models": [{"model": "a.swaggifier"}, {"model": "b.swaggifier", "route-prior": 1}]})
 
         def refused(path, group):
-            return path.endswith("b.basalt") and group[0] in ("--spec", "--route-prior")
+            return path.endswith("b.swaggifier") and group[0] in ("--spec", "--route-prior")
         (a, _, afile, _), (b, _, bfile, _) = model_settings(build_parser(), ["--config", p], refused)
         self.assertEqual(afile, ["--kv", "int8", "--spec", "7", "--pool-workers", "8"])
         self.assertEqual(a.skipped, [])
@@ -213,16 +213,16 @@ class ConfigFile(unittest.TestCase):
         self.assertEqual(b.skipped, ["--spec"])
 
     def test_model_and_alias_do_not_go_with_a_config(self):
-        p = conf({"models": [{"model": "a.basalt"}]})
-        for extra, text in ((["--model", "b.basalt"], "^--model is not supported when using a config file$"),
+        p = conf({"models": [{"model": "a.swaggifier"}]})
+        for extra, text in ((["--model", "b.swaggifier"], "^--model is not supported when using a config file$"),
                             (["--alias", "x"], "^--alias is not supported when using a config file$"),
-                            (["--model", "b.basalt", "--alias", "x"],
+                            (["--model", "b.swaggifier", "--alias", "x"],
                              "^--model and --alias are not supported when using a config file$")):
             with self.assertRaisesRegex(ValueError, text):
                 model_settings(build_parser(), ["--config", p, *extra])
 
     def test_the_command_line_applies_to_every_model(self):
-        p = conf({"models": [{"model": "a.basalt", "max-running": 2, "max-context": 8192}, {"model": "b.basalt"}]})
+        p = conf({"models": [{"model": "a.swaggifier", "max-running": 2, "max-context": 8192}, {"model": "b.swaggifier"}]})
         (a, _, afile, acli), (b, _, _, bcli) = model_settings(build_parser(), ["--config", p, "--vision", "cpu", "--kv", "int8"])
         self.assertEqual((a.vision, b.vision), ("cpu", "cpu"))
         self.assertEqual(acli, ["--kv", "int8"])
@@ -231,7 +231,7 @@ class ConfigFile(unittest.TestCase):
 
     def test_errors(self):
         ap = build_parser()
-        entry = {"model": "m.basalt"}
+        entry = {"model": "m.swaggifier"}
         for obj, msg in (({"spec": 7, "models": [entry]}, "unexpected key"),
                          ({"models": []}, "at least one"),
                          ({"models": [1]}, "at least one"),
@@ -244,7 +244,7 @@ class ConfigFile(unittest.TestCase):
                          ({"models": [{"model": "b", "fit-max-tokens": 1}]}, "true or false"),
                          ({"models": [entry], "server": {"nope": 1}}, "not a server option"),
                          ({"models": [entry], "server": {"spec": 7}}, "not a server option \\(engine flags go under"),
-                         ({"models": [entry], "server": {"engine-bin": "/x/basalt"}}, "engine-bin is set by basalt serve"),
+                         ({"models": [entry], "server": {"engine-bin": "/x/swaggifier"}}, "engine-bin is set by swaggifier serve"),
                          ({"models": [entry], "server": {"max-running": 2}}, "a model setting"),
                          ({"models": [entry], "server": {"model": "m"}}, "a model setting"),
                          ({"models": [entry], "server": {"port": [1]}}, "one value"),
@@ -507,7 +507,7 @@ class SlotContext(unittest.TestCase):
 
     def test_parallel_is_not_a_setting(self):
         """Not a server option: an engine word, which the engine refuses."""
-        (_, _, file_words, _), = model_settings(build_parser(), ["--config", conf({"models": [{"model": "a.basalt", "parallel": 2}]})])
+        (_, _, file_words, _), = model_settings(build_parser(), ["--config", conf({"models": [{"model": "a.swaggifier", "parallel": 2}]})])
         with self.assertRaisesRegex(ValueError, "--parallel is not an engine flag"):
             check_engine_flags(file_words, {"--max-running", "--max-context"}, "config")
 
@@ -522,7 +522,7 @@ class SlotContext(unittest.TestCase):
         self.assertIn("--slot-full-context", cli_words)
         with self.assertRaisesRegex(ValueError, "--slot-full-context is not an engine flag"):
             check_engine_flags(cli_words, {"--max-running", "--max-context"}, "command line")
-        (_, _, file_words, _), = model_settings(build_parser(), ["--config", conf({"models": [{"model": "a.basalt", "slot-full-context": True}]})])
+        (_, _, file_words, _), = model_settings(build_parser(), ["--config", conf({"models": [{"model": "a.swaggifier", "slot-full-context": True}]})])
         self.assertIn("--slot-full-context", file_words)
 
     def test_kv_pool_setting(self):
@@ -535,7 +535,7 @@ class SlotContext(unittest.TestCase):
         self.assertEqual(flag_value(cli_words, "--kv-pool"), "off")
         self.assertEqual(flag_value(cli_words, "--max-running"), "4")
         self.assertEqual(flag_value(cli_words, "--max-context"), "65536")
-        (a, _, file_words, _), = model_settings(build_parser(), ["--config", conf({"models": [{"model": "a.basalt", "max-running": 2, "kv-pool": False}]})])
+        (a, _, file_words, _), = model_settings(build_parser(), ["--config", conf({"models": [{"model": "a.swaggifier", "max-running": 2, "kv-pool": False}]})])
         self.assertFalse(a.kv_pool)
         self.assertEqual(flag_value(file_words, "--kv-pool"), "off")
         from serve.config import slots_text
@@ -611,7 +611,7 @@ class EveryOption(unittest.TestCase):
         self.assertIn("--help", flags)
         self.assertTrue(any(f[2:] not in server for f in flags), "no engine-only flags parsed")
         with mock.patch("serve.config.subprocess.run", return_value=subprocess.CompletedProcess([], 0, "\n".join(flags) + "\n", "")):
-            known = engine_flags_of("/e/basalt")
+            known = engine_flags_of("/e/swaggifier")
         self.assertEqual(known, set(flags))
         for flag, takes_value in flags.items():
             if flag == "--help":                           # the server answers its own help
@@ -633,9 +633,9 @@ class EveryOption(unittest.TestCase):
             check_engine_flags(file_words, known, "config")
 
     def test_the_built_engine_accepts_every_flag(self):
-        engine_bin = ROOT / "bin/basalt"
+        engine_bin = ROOT / "bin/swaggifier"
         if not engine_bin.exists():
-            self.skipTest("no built bin/basalt")
+            self.skipTest("no built bin/swaggifier")
         missing = set(engine_parser_flags()) - (engine_flags_of(str(engine_bin)) or set())
         self.assertEqual(missing, set())
 
@@ -678,10 +678,10 @@ class Startup(unittest.TestCase):
         return r.returncode, r.stderr
 
     def test_requirements_apply_to_the_file(self):
-        entry = {"model": "m.basalt"}
+        entry = {"model": "m.swaggifier"}
         code, err = self.run_server({})
         self.assertEqual(code, 2)
-        self.assertIn("Basalt requires v2 config", err)
+        self.assertIn("Swaggifier requires v2 config", err)
         code, err = self.run_server({"models": [entry]})
         self.assertIn("the server needs --model and the engine binary", err)
         code, err = self.run_server({"models": [{**entry, "gpu": "a,b"}], "server": {"mock-engine": True}})
@@ -716,7 +716,7 @@ class Startup(unittest.TestCase):
         d = Path(TMP.name)
         fake_engine = d / "engine"
         fake_engine.write_text("")
-        gone, gone2, folder = d / "gone.basalt", d / "gone2.basalt", d / "folder.basalt"
+        gone, gone2, folder = d / "gone.swaggifier", d / "gone2.swaggifier", d / "folder.swaggifier"
         folder.mkdir(exist_ok=True)
         eng = ["--engine-bin", str(fake_engine)]
         code, err = self.run_server({"models": [{"model": str(gone), "alias": "Big One"}]}, *eng)
@@ -733,7 +733,7 @@ class Startup(unittest.TestCase):
         self.assertNotIn("Errno", err)
 
     def test_model_file_of_the_command_line(self):
-        gone = Path(TMP.name) / "gone.basalt"
+        gone = Path(TMP.name) / "gone.swaggifier"
         r = subprocess.run([sys.executable, "-m", "serve.server", "--model", str(gone), "--engine-bin", sys.executable,
                             "--port", str(free_port())], cwd=ROOT, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 2)

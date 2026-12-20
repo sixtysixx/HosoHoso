@@ -2,7 +2,7 @@
 // pair) against one single-row bf16_gemv_fp32_mmvf call per output row and token, bitwise, over the window widths a batch
 // window reaches; the widest windows' time per launch is printed.
 //   mmvf_multi_parity [iters]
-#include "basalt/kernels/bf16_gemv.hpp"
+#include "swaggifier/kernels/bf16_gemv.hpp"
 
 #include <cuda_runtime.h>
 
@@ -12,7 +12,7 @@
 #include <random>
 #include <vector>
 
-namespace k = basalt::kernels;
+namespace k = swaggifier::kernels;
 
 namespace {
 void ck(cudaError_t e, const char* w) {

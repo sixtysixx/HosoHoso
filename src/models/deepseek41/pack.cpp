@@ -8,7 +8,7 @@
 #include <cstring>
 #include <sstream>
 
-namespace basalt::models::deepseek41 {
+namespace swaggifier::models::deepseek41 {
 namespace {
 
 using core::Json;
@@ -383,4 +383,4 @@ bool open_pack(const std::string& path, Pack& p, std::string& err) {
     return true;
 }
 
-}  // namespace basalt::models::deepseek41
+}  // namespace swaggifier::models::deepseek41

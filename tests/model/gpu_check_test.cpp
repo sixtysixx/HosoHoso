@@ -1,6 +1,6 @@
 // tests/model/gpu_check_test.cpp - the GPU check's trace file and its comparison (no GPU): equal runs are bitwise, one flipped
 // bit is not, and a different argmax shows in the picks, the top-1 and the worst step KLD.
-#include "basalt/model/gpu_check.hpp"
+#include "swaggifier/model/gpu_check.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -8,7 +8,7 @@
 #include <filesystem>
 #include <string>
 
-using namespace basalt::model;
+using namespace swaggifier::model;
 
 static int g_fail = 0;
 #define CHECK(c)                                                                  \

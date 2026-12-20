@@ -37,8 +37,8 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[3]
-CKPT = Path("D:/AI Models/Basalt/dmtp/Qwen4-35B-A3B-dmtp")
-PACK = Path("D:/AI Models/Basalt/Qwen4-35B-A3B-NVFP4.basalt")
+CKPT = Path("D:/AI Models/Swaggifier/dmtp/Qwen4-35B-A3B-dmtp")
+PACK = Path("D:/AI Models/Swaggifier/Qwen4-35B-A3B-NVFP4.swaggifier")
 H, HC, LOW, HEADS, KVH, HD, FF, LAYERS, VOCAB = 2048, 4, 256, 16, 2, 256, 512, 5, 248320
 MASK, WINDOW, CLIP, EPS, THETA, ROT = 248280, 2048, 1000.0, 1e-6, 1e7, 64
 HIDDEN_REL_TOL = 2e-2
@@ -257,7 +257,7 @@ def main() -> int:
         print(run([sys.executable, str(ref), "--make-case", str(case), "--seed", str(a.seed), "--ctx", str(a.ctx)], "the case").strip())
     weights = ["--synthetic", "--seed", str(a.seed)] if a.synthetic else [str(a.ckpt)]   # the synthetic weights take the seed too
     print(run([sys.executable, str(ref), *weights, "--case", str(case), "--out", str(ref_out)], "the reference forward").strip())
-    pack = work / "mini.basalt"
+    pack = work / "mini.swaggifier"
     record = build_pack(pack, a.ckpt, a.synthetic, a.seed, work)
     check_record(record)
     case_bin = work / "case.bin"

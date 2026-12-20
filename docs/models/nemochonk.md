@@ -2,19 +2,19 @@
 
 Architecture id `nemochonk`. 40 layers, hidden 3,072, 512 routed experts per layer (10 active, 1 shared), Gated DeltaNet (linear attention) hybrid with sparse MLA/DSA attention layers and Pixtral vision encoder.
 
-This page covers serving NemoChonk under Basalt across its two operating modes: GGUF serving via the embedded llama.cpp backend, and the native C++/.basalt architecture.
+This page covers serving NemoChonk under Swaggifier across its two operating modes: GGUF serving via the embedded llama.cpp backend, and the native C++/.swaggifier architecture.
 
 For general background on the NemoChonk family, upstream vLLM serving, and community quantization, see the [NemoChonk guide](../guides/nemochonk.md). For pack specifications, see the [NemoChonk model file](../model-file/nemochonk.md), and for quantization details, see [NemoChonk precision](../precision/nemochonk.md).
 
 ## Serving modes
 
-Basalt provides two paths for running NemoChonk:
+Swaggifier provides two paths for running NemoChonk:
 
 ### 1. GGUF serving via llama-server backend
 
-Basalt's server supports running GGUF checkpoints directly via an internal `llama-server` process driven over its token-level `/completion` API (`serve/engine/llama_server.py`). The OpenAI/Anthropic APIs, chat formatting, tokenizer, and streaming parser remain Basalt's.
+Swaggifier's server supports running GGUF checkpoints directly via an internal `llama-server` process driven over its token-level `/completion` API (`serve/engine/llama_server.py`). The OpenAI/Anthropic APIs, chat formatting, tokenizer, and streaming parser remain Swaggifier's.
 
-The repository default `basalt_config.json` is preconfigured for NemoChonk Nano GGUF serving:
+The repository default `swaggifier_config.json` is preconfigured for NemoChonk Nano GGUF serving:
 
 ```json
 {
@@ -39,7 +39,7 @@ The repository default `basalt_config.json` is preconfigured for NemoChonk Nano 
 Start the server using `serve_ada.cmd` or directly:
 
 ```sh
-bin/basalt serve --config basalt_config.json
+bin/swaggifier serve --config swaggifier_config.json
 ```
 
 Key runtime parameters:
@@ -47,19 +47,19 @@ Key runtime parameters:
 - `--kv`: accepts `int8` (recommended for memory savings over long context) and `fp16`.
 - `--vision dynamic`: resolves companion `mmproj` (e.g., `models/mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf`) to enable Pixtral image token processing.
 
-### 2. Native C++/.basalt architecture (`nemochonk`)
+### 2. Native C++/.swaggifier architecture (`nemochonk`)
 
-The native Basalt engine registers the `nemochonk` architecture (`basalt::models::nemochonk`) in `src/models/registry_table.cpp` with geometry:
+The native Swaggifier engine registers the `nemochonk` architecture (`swaggifier::models::nemochonk`) in `src/models/registry_table.cpp` with geometry:
 - 40 layers
 - Hidden dimension 3,072
 - 512 routed experts per layer (top-10 active selection) plus 1 shared expert
 - Gated DeltaNet state-space recurrence fused with sparse MLA/DSA attention kernels
 - Native MXFP4 routed experts execution with 3-tier VRAM/RAM/NVMe expert offload
 
-Serve a converted `.basalt` pack directly with the native engine:
+Serve a converted `.swaggifier` pack directly with the native engine:
 
 ```sh
-bin/basalt serve --model models/NemoChonk-Nano-95B-A7B-Preview.basalt --max-context 1048576 --kv int8 --vision dynamic
+bin/swaggifier serve --model models/NemoChonk-Nano-95B-A7B-Preview.swaggifier --max-context 1048576 --kv int8 --vision dynamic
 ```
 
 ## Pack
@@ -71,13 +71,13 @@ Convert from GGUF or official Hugging Face safetensors shards using `tools/conve
 python3 tools/convert/convert.py \
     --gguf models/NemoChonk-Nano-95B-A7B-Preview-IQ2_XXS.gguf \
     --mmproj models/mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf \
-    --out models/NemoChonk-Nano-95B-A7B-Preview.basalt
+    --out models/NemoChonk-Nano-95B-A7B-Preview.swaggifier
 
 # Or convert directly from Hugging Face checkpoint shards
 python3 tools/convert/convert.py \
     --checkpoint /path/to/NemoChonk-Nano-95B-A7B-Preview \
     --mmproj models/mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf \
-    --out models/NemoChonk-Nano-95B-A7B-Preview.basalt \
+    --out models/NemoChonk-Nano-95B-A7B-Preview.swaggifier \
     --workers 16
 ```
 

@@ -207,7 +207,7 @@ def _b64(value, what: str) -> bytes:
 
 # ------------------------------------------------------------------------------------------------ reading
 def _read(data: bytes, media: str, name: str, context: str | None, want=None) -> tuple:
-    """A document's items; `want` (a Basalt extension: "1-5,8") names the PDF pages to read, None all of them."""
+    """A document's items; `want` (a Swaggifier extension: "1-5,8") names the PDF pages to read, None all of them."""
     if not isinstance(media, str):
         raise ValueError(f"document {name!r}: media_type must be a string")
     media = media.split(";")[0].strip().lower()

@@ -1,8 +1,8 @@
-#include "basalt/core/gpu_mem_info.hpp"
-#include "basalt/models/qwen4exp/shared_names.hpp"
+#include "swaggifier/core/gpu_mem_info.hpp"
+#include "swaggifier/models/qwen4exp/shared_names.hpp"
 #include "context.hpp"
 
-namespace basalt::models::qwen4exp::generate {
+namespace swaggifier::models::qwen4exp::generate {
 
 int layer_plan(Context& context) {
     auto& o = *context.o;
@@ -29,8 +29,8 @@ int layer_plan(Context& context) {
     // books here (without it the cards would fill and the draft head no longer fit).
     const int64_t split_ring_mib =
         (multi_gpu && !pf_borrow && o.prefill_chunk >= 1024)
-            ? (int64_t) (((uint64_t) basalt::prefill::Prefill::ring_slots_for(o.prefill_chunk) *
-                              (uint64_t) basalt::kernels::cpu::expert_layout().max_blob + (1ull << 20) - 1) >> 20)
+            ? (int64_t) (((uint64_t) swaggifier::prefill::Prefill::ring_slots_for(o.prefill_chunk) *
+                              (uint64_t) swaggifier::kernels::cpu::expert_layout().max_blob + (1ull << 20) - 1) >> 20)
             : 0;
     const int64_t split_pf_mib =
         (o.prefill_chunk > 0 && !pf_borrow) ? 160 + (o.prefill_chunk * 680) / 1024 + split_ring_mib : 0;
@@ -42,10 +42,10 @@ int layer_plan(Context& context) {
     const int64_t kDrafterMib = 1000;    // the MTP drafter and its copy of the head, on the first stage
     const int64_t kHeadMib = 600;        // the head, on the last stage
     auto stage_room = [&](int dev, bool later, int64_t extra_mib) -> int64_t {
-        const basalt::core::OnDevice on(dev);
+        const swaggifier::core::OnDevice on(dev);
         size_t fb = 0, tb = 0;
-        if (const cudaError_t e = basalt::core::gpu_mem_info(&fb, &tb); e != cudaSuccess)
-            basalt::log::warn("basalt generate", "layer split: CUDA%d free memory: %s", dev < 0 ? 0 : dev,
+        if (const cudaError_t e = swaggifier::core::gpu_mem_info(&fb, &tb); e != cudaSuccess)
+            swaggifier::log::warn("swaggifier generate", "layer split: CUDA%d free memory: %s", dev < 0 ? 0 : dev,
                          cudaGetErrorString(e));
         const int64_t reserve = ((int64_t) o.vram_reserve_mib + split_pf_mib + (later ? kWindowMib + (pipe_want ? kPairMibLater : 0) : 0) +
                                  extra_mib) << 20;
@@ -73,11 +73,11 @@ int layer_plan(Context& context) {
         in.split_devs = &split_devs;
         split.set_open(in);
         if (!split.split_open(o.gpus, err)) return fatal_start_error(err);
-        const basalt::model::SplitCut& cut = split.split_placement();
+        const swaggifier::model::SplitCut& cut = split.split_placement();
         std::string ks, needs;
         for (const int64_t k : split_at) ks += (ks.empty() ? "" : ",") + std::to_string(k);
-        for (size_t i = 0; i < ns; ++i) needs += (i ? ", " : "") + basalt::model::gib(cut.need[i]);
-        basalt::log::info("basalt generate", "layer split: K=%s %s; dense weights and sessions %s, the rest expert cache", ks.c_str(),
+        for (size_t i = 0; i < ns; ++i) needs += (i ? ", " : "") + swaggifier::model::gib(cut.need[i]);
+        swaggifier::log::info("swaggifier generate", "layer split: K=%s %s; dense weights and sessions %s, the rest expert cache", ks.c_str(),
                           o.gpus.diag_same ? "at --diag-gpu-cut, every stage on CUDA0" : "by the shares", needs.c_str());
     }
     // Layer split: every GPU holds only the dense weights of ITS layers (the PLE tensors stay everywhere), the cut being
@@ -93,15 +93,15 @@ int layer_plan(Context& context) {
     };
     if (stage_trim) {
         add_foreign(0, split_at[0], skip);
-        basalt::core::NativeDense::set_layer_range(0, (int) split_at[0]);
-        basalt::log::info("basalt generate", "layer split: CUDA0 loads the dense weights of layers 0-%lld only",
+        swaggifier::core::NativeDense::set_layer_range(0, (int) split_at[0]);
+        swaggifier::log::info("swaggifier generate", "layer split: CUDA0 loads the dense weights of layers 0-%lld only",
                      (long long) split_at[0] - 1);
     }
     // One GPU: the hyper-connection down/up matrices are held only as 8-bit copies - the arena leaves their bf16 form
     // out and they are staged, copied and dropped right after the load.  A split keeps their bf16 form on every card, and
     // so does its reference with both stages on CUDA0 (--diag-gpu-same), so that the two read a prompt alike.
     std::set<std::string> hc8_names;
-    if (basalt::kernels::hc8_only() && !basalt::core::hc_fp8_loaded() && !multi_gpu && !*context.split_same) {
+    if (swaggifier::kernels::hc8_only() && !swaggifier::core::hc_fp8_loaded() && !multi_gpu && !*context.split_same) {
         for_each_index_name(pack_files.index, [&](const std::string& n) {
             const bool blk = n.rfind("blk.", 0) == 0 &&
                              (n.ends_with(".hc_attn_down.weight") || n.ends_with(".hc_attn_up.weight") ||
@@ -111,7 +111,7 @@ int layer_plan(Context& context) {
         for (const std::string& n : hc8_names) skip.insert(n);
     }
     uint64_t pool_bytes = 0;
-    if (!basalt::core::WeightTable::pool_bytes(pack_files, pool_bytes, err, skip.empty() ? nullptr : &skip)) {
+    if (!swaggifier::core::WeightTable::pool_bytes(pack_files, pool_bytes, err, skip.empty() ? nullptr : &skip)) {
         return fatal_start_error(err);
     }
 

@@ -1,8 +1,8 @@
 // src/models/qwen4exp/decode/kv_arena.cpp - the elastic KV pools.  Read the header first.
-#include "basalt/core/device_copy.hpp"
-#include "basalt/core/gpu_mem_info.hpp"
-#include "basalt/models/qwen4exp/decode/kv_arena.hpp"
-#include "basalt/core/vmm.hpp"
+#include "swaggifier/core/device_copy.hpp"
+#include "swaggifier/core/gpu_mem_info.hpp"
+#include "swaggifier/models/qwen4exp/decode/kv_arena.hpp"
+#include "swaggifier/core/vmm.hpp"
 
 #include <cuda_runtime.h>
 
@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <utility>
 
-namespace basalt::core {
+namespace swaggifier::core {
 
 KvArena::~KvArena() { close(); }
 
@@ -117,7 +117,7 @@ bool KvArena::map(int64_t cells, std::string& err) {
                 (void) cudaGetLastError();
                 recount();
                 size_t fb = 0, tb = 0;
-                (void) basalt::core::gpu_mem_info(&fb, &tb);
+                (void) swaggifier::core::gpu_mem_info(&fb, &tb);
                 err = std::string(kKvNoVram) + " (" + std::to_string(fb >> 20) + " MiB free, " +
                       std::to_string((end - at) >> 20) + " MiB wanted)";
                 return false;
@@ -125,7 +125,7 @@ bool KvArena::map(int64_t cells, std::string& err) {
             a.extents.push_back({at, end - at, h});
             const uint64_t have = at < a.contents.size() ? std::min<uint64_t>(end - at, a.contents.size() - at) : 0;
             if (cudaMemset(a.base + at, 0, (size_t) (end - at)) != cudaSuccess ||
-                (have > 0 && basalt::core::device_copy(a.base + at, a.contents.data() + at, (size_t) have, cudaMemcpyHostToDevice) != cudaSuccess)) {
+                (have > 0 && swaggifier::core::device_copy(a.base + at, a.contents.data() + at, (size_t) have, cudaMemcpyHostToDevice) != cudaSuccess)) {
                 recount();
                 err = std::string("zeroing new KV pages failed: ") + cudaGetErrorString(cudaGetLastError());
                 return false;
@@ -168,4 +168,4 @@ bool KvArena::unmap(int64_t cells, std::string& err) {
     return true;
 }
 
-}  // namespace basalt::core
+}  // namespace swaggifier::core

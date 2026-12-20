@@ -53,7 +53,7 @@ class EngineInfo(unittest.TestCase):
             real = subprocess.Popen
             with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(
                     subprocess, "Popen", lambda cmd, **kw: real([sys.executable, str(script), *cmd[1:]], **kw)):
-                engine = ProcessEngine("basalt", [], log=str(log))
+                engine = ProcessEngine("swaggifier", [], log=str(log))
                 self.addCleanup(engine.close)
                 self.assertEqual(engine.info["elastic_kv_ceiling"], 50176)      # the startup value
                 self.assertEqual(engine.info["engine"], "fake")
@@ -76,7 +76,7 @@ class EngineInfo(unittest.TestCase):
             console = io.StringIO()
             with contextlib.redirect_stdout(console), mock.patch.dict(os.environ, {"CUDA_VISIBLE_DEVICES": ""}), \
                     mock.patch.object(subprocess, "Popen", lambda cmd, **kw: real([sys.executable, str(script), *cmd[1:]], **kw)):
-                engine = ProcessEngine("basalt", [], log=str(log))
+                engine = ProcessEngine("swaggifier", [], log=str(log))
                 self.addCleanup(engine.close)
             engine.close()
             self.assertIn("[server] kv       0.0/2.0GiB cuda0 elastic ceiling=150000", console.getvalue().splitlines())
@@ -89,7 +89,7 @@ class EngineInfo(unittest.TestCase):
             console = io.StringIO()
             with contextlib.redirect_stdout(console), mock.patch.dict(os.environ, {"CUDA_VISIBLE_DEVICES": ""}), \
                     mock.patch.object(subprocess, "Popen", lambda cmd, **kw: real([sys.executable, str(script), *cmd[1:]], **kw)):
-                engine = ProcessEngine("basalt", [], log=str(log))
+                engine = ProcessEngine("swaggifier", [], log=str(log))
                 self.addCleanup(engine.close)
             engine.close()
             lines = console.getvalue().splitlines()

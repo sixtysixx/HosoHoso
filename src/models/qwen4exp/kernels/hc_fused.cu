@@ -1,16 +1,16 @@
-// src/models/qwen4exp/kernels/hc_fused.cu - see include/basalt/models/qwen4exp/kernels/hc_fused.hpp.
+// src/models/qwen4exp/kernels/hc_fused.cu - see include/swaggifier/models/qwen4exp/kernels/hc_fused.hpp.
 //
 // Built WITHOUT fast math, like fused_gr.cu, so the hc arithmetic below is fused_gr.cu's expressions compiled the
 // same way.  The router part reproduces kernels built WITH fast math (the MMVF GEMV and the native top-10): those
 // operations are spelled out as the flush-to-zero PTX instructions that build emits.
-#include "basalt/core/cuda_cc.hpp"
-#include "basalt/core/device_copy.hpp"
-#include "basalt/core/diag.hpp"
-#include "basalt/models/qwen4exp/kernels/hc_fused.hpp"
-#include "basalt/models/qwen4exp/kernels/hc_fp8_mix.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/kernels/q8_1_finite.hpp"
+#include "swaggifier/core/cuda_cc.hpp"
+#include "swaggifier/core/device_copy.hpp"
+#include "swaggifier/core/diag.hpp"
+#include "swaggifier/models/qwen4exp/kernels/hc_fused.hpp"
+#include "swaggifier/models/qwen4exp/kernels/hc_fp8_mix.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/kernels/q8_1_finite.hpp"
 
 #include <cooperative_groups.h>
 #include <cuda.h>
@@ -28,9 +28,9 @@
 #include <mutex>
 #include <unordered_map>
 #include <vector>
-#include "basalt/log.hpp"
+#include "swaggifier/log.hpp"
 
-namespace basalt::kernels {
+namespace swaggifier::kernels {
 namespace {
 
 // the widths: Flash-Next's, or another shape's where a translation unit defines them before including this file
@@ -1537,7 +1537,7 @@ unsigned hc_fused_pub_arrivals() { return NRT; }
 #endif
 
 namespace {
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
 
 // ---------------------------------------------------------------- a wide window in the int8-row form
 // More tokens than a tile: the read's stages as kernels over the whole window, each token's arithmetic the fused read's
@@ -1802,7 +1802,7 @@ __global__ void __launch_bounds__(256) hc_wide_upmix_kernel(const __grid_constan
 using WideXFn = void (*)(HcLaunch, WideArgs, int);
 constexpr WideXFn kWideX[MAXT] = {hc_wide_x_kernel<1>, hc_wide_x_kernel<2>, hc_wide_x_kernel<3>, hc_wide_x_kernel<4>,
                                    hc_wide_x_kernel<5>, hc_wide_x_kernel<6>, hc_wide_x_kernel<7>, hc_wide_x_kernel<8>};
-#endif  // BASALT_CUDA_CC >= 90
+#endif  // SWAGGIFIER_CUDA_CC >= 90
 
 struct DevInfo {
     std::atomic<bool> checked{false};
@@ -1842,7 +1842,7 @@ const DevInfo& dev_info() {
             cudaDeviceGetAttribute(&optin, cudaDevAttrMaxSharedMemoryPerBlockOptin, dev);
             d.major = major;
             d.sms = sms;
-            d.ok = ((major == 8 && minor >= 9) || basalt::core::cuda_cc_is_ours(major, minor)) && optin >= SMEM + 1024 &&
+            d.ok = ((major == 8 && minor >= 9) || swaggifier::core::cuda_cc_is_ours(major, minor)) && optin >= SMEM + 1024 &&
                    cudaMalloc((void**) &d.t10, ((size_t) NE + (size_t) sms * 2 * KT) * 4) == cudaSuccess &&
                    cudaMalloc((void**) &d.cn, (size_t) NSLOT * CN_SLOT * 4) == cudaSuccess &&
                    (major < 9 || cudaMalloc((void**) &d.wide, (size_t) kWideSlots * kWideSlotBytes) == cudaSuccess) &&
@@ -1851,12 +1851,12 @@ const DevInfo& dev_info() {
             if (d.ok) {   // distinct logits with a few ties, so the dry run takes the usual path
                 std::vector<float> f(NE);
                 for (int e = 0; e < NE; ++e) f[e] = (float) (((e * 389) % NE) / 64.0 - 4.0 + (e % 97 == 0 ? 0.0 : 0.001));
-                d.ok = basalt::core::device_copy(d.t10, f.data(), NE * 4, cudaMemcpyHostToDevice) == cudaSuccess;
+                d.ok = swaggifier::core::device_copy(d.t10, f.data(), NE * 4, cudaMemcpyHostToDevice) == cudaSuccess;
             }
             for (int t = 0; t < MAXT && d.ok; ++t) {
                 for (int f = 0; f < (major >= 9 ? 4 : 2) && d.ok; ++f)
                     d.ok = cudaFuncSetAttribute(kKernels[f >> 1][f & 1][t], cudaFuncAttributeMaxDynamicSharedMemorySize, SMEM) == cudaSuccess;
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
                 d.ok = d.ok && (major < 9 || cudaFuncSetAttribute(kWideX[t], cudaFuncAttributeMaxDynamicSharedMemorySize, SMEM) == cudaSuccess);
 #endif
             }
@@ -1946,7 +1946,7 @@ bool hc8_make(const uint16_t* w, int rows, int cols, Hc8Copy& c) {
     c.srow = srow;
     if (hc8_alloc((void**) &c.q, c.bytes) != cudaSuccess) {
         cudaGetLastError();
-        basalt::log::error("basalt hc8", "no VRAM for an 8-bit copy (%zu bytes)", c.bytes);
+        swaggifier::log::error("swaggifier hc8", "no VRAM for an 8-bit copy (%zu bytes)", c.bytes);
         return false;
     }
     c.s = reinterpret_cast<uint16_t*>(c.q + n);
@@ -2023,7 +2023,7 @@ const void* hc8_register(const uint16_t* w, int rows, int cols, int8_t** q, uint
     c.bytes = (size_t) n + (size_t) rows * c.srow * 2;
     if (hc8_alloc((void**) &c.q, c.bytes) != cudaSuccess) {
         cudaGetLastError();
-        basalt::log::error("basalt hc8", "no VRAM for an 8-bit copy (%zu bytes)", c.bytes);
+        swaggifier::log::error("swaggifier hc8", "no VRAM for an 8-bit copy (%zu bytes)", c.bytes);
         return nullptr;
     }
     c.s = reinterpret_cast<uint16_t*>(c.q + n);
@@ -2086,7 +2086,7 @@ void hc_fused_set_debug(unsigned long long* dbg) {
 #ifdef HC_FUSED_VARIANT   // another width's build keeps its copies of these to itself
 namespace {
 #endif
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
 // cuTensorMapEncodeTiled from the driver; the maps of a read's 8-bit matrices, kept per q_down.
 using EncodeFn = CUresult (*)(CUtensorMap*, CUtensorMapDataType, cuuint32_t, void*, const cuuint64_t*, const cuuint64_t*,
                               const cuuint32_t*, const cuuint32_t*, CUtensorMapInterleave, CUtensorMapSwizzle,
@@ -2151,7 +2151,7 @@ bool cn_maps(const HcFusedArgs& h, CUtensorMap* tm) {
     std::copy(it->second.tm, it->second.tm + 6, tm);
     return it->second.ok;
 }
-#endif  // BASALT_CUDA_CC >= 90
+#endif  // SWAGGIFIER_CUDA_CC >= 90
 #ifdef HC_FUSED_VARIANT
 }  // namespace
 #endif
@@ -2166,7 +2166,7 @@ static void hc_fused_read_tile(const HcFusedArgs& a, void* stream, bool chain = 
         (a.w_gate_sh && (!a.w_router || !a.gate_sh || (reinterpret_cast<uintptr_t>(a.w_gate_sh) & 15u) != 0)) ||
         (a.xq_sh && !a.w_router) || (a.c_parts && (a.T != 1 || !a.apply || !a.c_w || a.c_k < 1 || a.c_k > 16)) ||
         ((a.i8_down == nullptr) != (a.i8_up == nullptr))) {
-        basalt::log::error("basalt", "hc_fused_read: invalid arguments or unsupported device");
+        swaggifier::log::error("swaggifier", "hc_fused_read: invalid arguments or unsupported device");
         std::exit(1);
     }
     HcLaunch L{};
@@ -2198,7 +2198,7 @@ static void hc_fused_read_tile(const HcFusedArgs& a, void* stream, bool chain = 
                  (a.w_inject == nullptr || (h.q_inject != nullptr && h.s_inject != nullptr));
         }
         if (!q8) {
-            basalt::log::error("basalt", "hc_fused_read: the matrices need their 8-bit copies (hc8_prepare)");
+            swaggifier::log::error("swaggifier", "hc_fused_read: the matrices need their 8-bit copies (hc8_prepare)");
             std::exit(1);
         }
         if (a.w_inject == nullptr) h.q_inject = nullptr;
@@ -2206,11 +2206,11 @@ static void hc_fused_read_tile(const HcFusedArgs& a, void* stream, bool chain = 
     L.cnp = d.cn + (size_t) L.slot * CN_SLOT;
     L.cns = L.cnp + CN_PART;
     L.lg64 = d.lg + (size_t) L.slot * MAXT * NE;
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
     if (d.major >= 9) {
         CUtensorMap maps[6];
         if (!cn_maps(L.a, maps)) {
-            basalt::log::error("basalt", "hc_fused_read: the tensor maps of the 8-bit matrices failed");
+            swaggifier::log::error("swaggifier", "hc_fused_read: the tensor maps of the 8-bit matrices failed");
             std::exit(1);
         }
         std::memcpy(L.tm, maps, sizeof L.tm);
@@ -2222,32 +2222,32 @@ static void hc_fused_read_tile(const HcFusedArgs& a, void* stream, bool chain = 
                (cudaStream_t) stream, L);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        basalt::log::error("basalt", "hc_fused_read: %s", cudaGetErrorString(e));
+        swaggifier::log::error("swaggifier", "hc_fused_read: %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }
 
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
 // A wide window in the int8-row form (HcFusedArgs::i8_down): the stages as kernels over the whole window (hc_wide_*).
 static void hc_fused_read_wide(const HcFusedArgs& a, void* stream) {
     const DevInfo& d = dev_info();
     const cudaStream_t s = (cudaStream_t) stream;
     if (!d.ok || a.T > kHcMaxWindow || !a.R || !a.R_out || !a.w_norm || !a.lo || !a.rs || !a.mixed || !a.xn ||
         (a.w_inject && !a.inject_out) || (a.apply && (!a.bo_prev || !a.inj_prev)) || (a.apply && a.inj_prev == a.inject_out)) {
-        basalt::log::error("basalt", "hc_fused_read: invalid arguments for a wide int8-row read");
+        swaggifier::log::error("swaggifier", "hc_fused_read: invalid arguments for a wide int8-row read");
         std::exit(1);
     }
     HcLaunch L{};
     L.a = a;
     HcFusedArgs& h = L.a;
     if (a.w_inject != nullptr && h.q_inject == nullptr && !hc8_lookup(a.w_inject, &h.q_inject, &h.s_inject)) {
-        basalt::log::error("basalt", "hc_fused_read: w_inject needs its 8-bit copy (hc8_prepare)");
+        swaggifier::log::error("swaggifier", "hc_fused_read: w_inject needs its 8-bit copy (hc8_prepare)");
         std::exit(1);
     }
     if (a.w_inject == nullptr) h.q_inject = nullptr;
     CUtensorMap maps[6];
     if (!cn_maps(h, maps)) {
-        basalt::log::error("basalt", "hc_fused_read: the tensor maps of the 8-bit matrices failed");
+        swaggifier::log::error("swaggifier", "hc_fused_read: the tensor maps of the 8-bit matrices failed");
         std::exit(1);
     }
     std::memcpy(L.tm, maps, sizeof L.tm);
@@ -2276,17 +2276,17 @@ static void hc_fused_read_wide(const HcFusedArgs& a, void* stream) {
     } else {
         constexpr int kUpCols = 320;   // native_i8row_mmvq's columns a call
         for (int c0 = 0; c0 < T; c0 += kUpCols)
-            basalt::kernels::native_i8row_mmvq(h.i8_up, W.loq + (size_t) c0 * (LR / 32), h.xn + (size_t) c0 * D, LR, D,
+            swaggifier::kernels::native_i8row_mmvq(h.i8_up, W.loq + (size_t) c0 * (LR / 32), h.xn + (size_t) c0 * D, LR, D,
                                                std::min(kUpCols, T - c0), stream);
         launch_pdl(hc_wide_mix_kernel, dim3((unsigned) T, N / THREADS), dim3(THREADS), (size_t) 0, s, L);
     }
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        basalt::log::error("basalt", "hc_fused_read (wide): %s", cudaGetErrorString(e));
+        swaggifier::log::error("swaggifier", "hc_fused_read (wide): %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }
-#endif  // BASALT_CUDA_CC >= 90
+#endif  // SWAGGIFIER_CUDA_CC >= 90
 
 // A window of more tokens than a tile (MAXT: the tokens' x rows share one CTA's shared memory) runs as one read per tile
 // of MAXT tokens, each with its own counter set; every token's outputs are independent of the tile it is in.  The tiles
@@ -2302,7 +2302,7 @@ void HC_FUSED_READ(const HcFusedArgs& a, void* stream) {
     if (a.n_embd == 2048) {   // the 2048-wide shape: the pack's hc_fp8 rows read as NInfer's FP8 mix chain, else the 8-bit copies' read built at that width
         if (!hc_fp8_mix_has(a.w_down)) return hc_fused_read_a3b(a, stream);
         if (!hc_fp8_mix_read(a, stream)) {
-            basalt::log::error("basalt", "hc_fused_read: the FP8 read refused its arguments");
+            swaggifier::log::error("swaggifier", "hc_fused_read: the FP8 read refused its arguments");
             std::exit(1);
         }
         return;
@@ -2310,26 +2310,26 @@ void HC_FUSED_READ(const HcFusedArgs& a, void* stream) {
 #endif
 #ifdef HC_FUSED_VARIANT
     if (a.w_router != nullptr) {
-        basalt::log::error("basalt", "hc_fused_read: the router part is built at Flash-Next's width only");
+        swaggifier::log::error("swaggifier", "hc_fused_read: the router part is built at Flash-Next's width only");
         std::exit(1);
     }
 #endif
     if (a.n_embd != N) {
-        basalt::log::error("basalt", "hc_fused_read: built for width %d, called at %d", N, a.n_embd);
+        swaggifier::log::error("swaggifier", "hc_fused_read: built for width %d, called at %d", N, a.n_embd);
         std::exit(1);
     }
     if (a.T <= MAXT) {
         hc_fused_read_tile(a, stream);
         return;
     }
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
     if (LR == THREADS && a.i8_down != nullptr && a.i8_up != nullptr && a.w_router == nullptr && a.pub_ctr == nullptr) {
         hc_fused_read_wide(a, stream);
         return;
     }
 #endif
     if (a.T > kHcMaxWindow || a.pub_ctr != nullptr) {
-        basalt::log::error("basalt", "hc_fused_read: a window of %d tokens%s", a.T, a.pub_ctr != nullptr ? " with published counts" : "");
+        swaggifier::log::error("swaggifier", "hc_fused_read: a window of %d tokens%s", a.T, a.pub_ctr != nullptr ? " with published counts" : "");
         std::exit(1);
     }
     for (int t0 = 0; t0 < a.T; t0 += MAXT) {
@@ -2384,4 +2384,4 @@ void hc_test_hold_sms(int k, int* go, int* started, void* stream) {
 #endif
 
 #endif
-}  // namespace basalt::kernels
+}  // namespace swaggifier::kernels

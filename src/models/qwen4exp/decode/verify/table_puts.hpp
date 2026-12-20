@@ -1,13 +1,13 @@
 #pragma once
 
-#include "basalt/models/qwen4exp/kernels/dec_moe.hpp"
+#include "swaggifier/models/qwen4exp/kernels/dec_moe.hpp"
 #include <algorithm>
 #include <climits>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
 
-namespace basalt::core::verify_detail {
+namespace swaggifier::core::verify_detail {
 
 enum class TablePuts { Skipped, Published, Failed };
 
@@ -25,9 +25,9 @@ inline void mirror_unknown(std::vector<int32_t>& mirror) { std::fill(mirror.begi
 // all unknown (mirror_unknown).  Skipped: no change, or more than one put carries (the caller copies the span).
 template <class Addr, class Launch>
 TablePuts publish_table_puts(const int32_t* want, std::vector<int32_t>& mirror, Addr addr,
-                             basalt::kernels::DmTablePut& rp, basalt::kernels::DmTablePut& tp,
+                             swaggifier::kernels::DmTablePut& rp, swaggifier::kernels::DmTablePut& tp,
                              std::vector<uint32_t>& ch, Launch launch) {
-    constexpr size_t kMax = (size_t) basalt::kernels::kDmTablePutMax;
+    constexpr size_t kMax = (size_t) swaggifier::kernels::kDmTablePutMax;
     const size_t n = mirror.size();
     ch.clear();
     if (n % 2 != 0) return TablePuts::Skipped;
@@ -61,4 +61,4 @@ TablePuts publish_table_puts(const int32_t* want, std::vector<int32_t>& mirror, 
     return TablePuts::Published;
 }
 
-}  // namespace basalt::core::verify_detail
+}  // namespace swaggifier::core::verify_detail

@@ -3,7 +3,7 @@
 
 #include <algorithm>
 
-namespace basalt::models::hy4flash {
+namespace swaggifier::models::hy4flash {
 
 bool plan_image(int w, int h, ImagePlan& p, std::string& err) {
     if (w <= 0 || h <= 0) { err = "an empty image"; return false; }
@@ -41,4 +41,4 @@ bool read_vision_tokens(const core::Json& meta, VisionTokens& t, std::string& er
            id("image_end_token_id", t.image_end) && id("image_newline_token_id", t.image_newline);
 }
 
-}  // namespace basalt::models::hy4flash
+}  // namespace swaggifier::models::hy4flash

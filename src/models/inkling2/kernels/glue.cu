@@ -8,10 +8,10 @@
 // window and the ring for the positions before the window, and each row writes its own ring slot: a window of at most
 // kDecodeRows rows touches distinct slots, and none of the kConv - 1 its rows read before it (kDecodeRows + kConv - 1 <=
 // kConvRing).
-#include "basalt/kernels/expert_rows.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/kernels/q8_1_finite.hpp"
-#include "basalt/models/inkling2/kernels.hpp"
+#include "swaggifier/kernels/expert_rows.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/kernels/q8_1_finite.hpp"
+#include "swaggifier/models/inkling2/kernels.hpp"
 #include "prep.cuh"
 
 #include <cuda_bf16.h>
@@ -23,10 +23,10 @@
 #include <stdexcept>
 #include <string>
 
-namespace basalt::models::inkling2 {
+namespace swaggifier::models::inkling2 {
 namespace {
 
-namespace bk = basalt::kernels;
+namespace bk = swaggifier::kernels;
 
 static_assert(kDecodeRows + kConv - 1 <= kConvRing, "a window's rows and the positions they read fit the ring");
 
@@ -906,4 +906,4 @@ void post_attn(const PostAttn& a, int rows, void* stream) {
     check("post_attn");
 }
 
-}  // namespace basalt::models::inkling2
+}  // namespace swaggifier::models::inkling2

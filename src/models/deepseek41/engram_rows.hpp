@@ -3,12 +3,12 @@
 // are one super-block of 256 values, so a row of 256 values is one block.
 #pragma once
 
-#include "basalt/artifact/dequant.hpp"
+#include "swaggifier/artifact/dequant.hpp"
 
 #include <cstddef>
 #include <cstdint>
 
-namespace basalt::models::deepseek41 {
+namespace swaggifier::models::deepseek41 {
 
 // ggml type ids. 43 is llama.cpp's F8_E4M3, one code per value with no scale (Hy4-flash's table); Unsloth's standalone
 // MXFP8 table stores it as blocks of a scale and 32 codes.
@@ -63,4 +63,4 @@ inline void engram_row_f32(int type, int n, const uint8_t* row, float* out) {
     }
 }
 
-}  // namespace basalt::models::deepseek41
+}  // namespace swaggifier::models::deepseek41

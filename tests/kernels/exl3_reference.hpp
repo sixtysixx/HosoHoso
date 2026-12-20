@@ -3,9 +3,9 @@
 // GPU parity tests compare against.  No kernel runs here.
 #pragma once
 
-#include "basalt/kernels/cpu/exl3_cpu.hpp"
-#include "basalt/kernels/cpu/native_expert.hpp"
-#include "basalt/kernels/f16_bits.hpp"
+#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
+#include "swaggifier/kernels/cpu/native_expert.hpp"
+#include "swaggifier/kernels/f16_bits.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -17,8 +17,8 @@
 
 namespace exl3_reference {
 
-namespace cpu = basalt::kernels::cpu;
-namespace k = basalt::kernels;
+namespace cpu = swaggifier::kernels::cpu;
+namespace k = swaggifier::kernels;
 
 constexpr int NT = 3;
 constexpr int H = 2560, FF = 640;

@@ -34,11 +34,11 @@ type CompressRequest struct {
 	AblStrength    float64 `json:"ablStrength"`
 }
 
-type BasaltRequest struct {
+type SwaggifierRequest struct {
 	Backend      string `json:"backend"`
-	BasaltDir    string `json:"basaltDir"`
+	SwaggifierDir    string `json:"swaggifierDir"`
 	Checkpoint   string `json:"checkpoint"`
-	BasaltModels string `json:"basaltModels"`
+	SwaggifierModels string `json:"swaggifierModels"`
 	PackOut      string `json:"packOut"`
 	Mq8          bool   `json:"dq8"`
 }
@@ -203,9 +203,9 @@ func compressArgs(req CompressRequest, script, out string) ([]string, error) {
 	return args, nil
 }
 
-func (s *AppService) basaltRoot(req BasaltRequest) (string, error) {
-	if req.BasaltDir != "" {
-		return filepath.Abs(req.BasaltDir)
+func (s *AppService) swaggifierRoot(req SwaggifierRequest) (string, error) {
+	if req.SwaggifierDir != "" {
+		return filepath.Abs(req.SwaggifierDir)
 	}
 	exeDir, _ := os.Executable()
 	candidates := []string{filepath.Dir(exeDir)}
@@ -227,7 +227,7 @@ func (s *AppService) basaltRoot(req BasaltRequest) (string, error) {
 	return cwd, nil
 }
 
-func (s *AppService) basaltPack(req BasaltRequest) string {
+func (s *AppService) swaggifierPack(req SwaggifierRequest) string {
 	if req.PackOut != "" {
 		return req.PackOut
 	}
@@ -239,19 +239,19 @@ func (s *AppService) basaltPack(req BasaltRequest) string {
 	if req.Mq8 {
 		suffix += "-DQ8"
 	}
-	return filepath.Join("models", base+suffix+".basalt")
+	return filepath.Join("models", base+suffix+".swaggifier")
 }
 
-func (s *AppService) BasaltBuild(req BasaltRequest) error {
-	root, err := s.basaltRoot(req)
+func (s *AppService) SwaggifierBuild(req SwaggifierRequest) error {
+	root, err := s.swaggifierRoot(req)
 	if err != nil {
 		return err
 	}
-	models := req.BasaltModels
+	models := req.SwaggifierModels
 	if models == "" {
 		models = "all"
 	}
-	cmd := exec.Command("cmake", "-S", ".", "-B", "build-ada", "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_CUDA_ARCHITECTURES=89", fmt.Sprintf("-DBASALT_MODELS=%s", models))
+	cmd := exec.Command("cmake", "-S", ".", "-B", "build-ada", "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_CUDA_ARCHITECTURES=89", fmt.Sprintf("-DSWAGGIFIER_MODELS=%s", models))
 	cmd.Dir = root
 	if err := s.run(cmd); err != nil {
 		return err
@@ -261,12 +261,12 @@ func (s *AppService) BasaltBuild(req BasaltRequest) error {
 	return s.run(buildCmd)
 }
 
-func (s *AppService) BasaltConvert(req BasaltRequest) error {
-	root, err := s.basaltRoot(req)
+func (s *AppService) SwaggifierConvert(req SwaggifierRequest) error {
+	root, err := s.swaggifierRoot(req)
 	if err != nil {
 		return err
 	}
-	pack := s.basaltPack(req)
+	pack := s.swaggifierPack(req)
 	pyScript := filepath.Join("tools", "convert", "convert.py")
 	args := []string{pyScript, "--model", req.Checkpoint, "--out", pack}
 	if req.Mq8 {
@@ -277,8 +277,8 @@ func (s *AppService) BasaltConvert(req BasaltRequest) error {
 	return s.run(cmd)
 }
 
-func (s *AppService) basaltExe(req BasaltRequest, name string) (string, string, error) {
-	root, err := s.basaltRoot(req)
+func (s *AppService) swaggifierExe(req SwaggifierRequest, name string) (string, string, error) {
+	root, err := s.swaggifierRoot(req)
 	if err != nil {
 		return "", "", err
 	}
@@ -293,29 +293,29 @@ func (s *AppService) basaltExe(req BasaltRequest, name string) (string, string, 
 	return root, exe, nil
 }
 
-func (s *AppService) BasaltServe(req BasaltRequest) error {
-	root, exe, err := s.basaltExe(req, "basalt.exe")
+func (s *AppService) SwaggifierServe(req SwaggifierRequest) error {
+	root, exe, err := s.swaggifierExe(req, "swaggifier.exe")
 	if err != nil {
-		root, exe, err = s.basaltExe(req, "basalt")
+		root, exe, err = s.swaggifierExe(req, "swaggifier")
 		if err != nil {
 			return err
 		}
 	}
-	pack := s.basaltPack(req)
+	pack := s.swaggifierPack(req)
 	cmd := exec.Command(exe, "serve", "--model", pack)
 	cmd.Dir = root
 	return s.run(cmd)
 }
 
-func (s *AppService) BasaltBench(req BasaltRequest) error {
-	root, exe, err := s.basaltExe(req, "basalt-bench.exe")
+func (s *AppService) SwaggifierBench(req SwaggifierRequest) error {
+	root, exe, err := s.swaggifierExe(req, "swaggifier-bench.exe")
 	if err != nil {
-		root, exe, err = s.basaltExe(req, "basalt-bench")
+		root, exe, err = s.swaggifierExe(req, "swaggifier-bench")
 		if err != nil {
 			return err
 		}
 	}
-	pack := s.basaltPack(req)
+	pack := s.swaggifierPack(req)
 	cmd := exec.Command(exe, "--model", pack)
 	cmd.Dir = root
 	return s.run(cmd)

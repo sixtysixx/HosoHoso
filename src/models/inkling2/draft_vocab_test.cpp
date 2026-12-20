@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-using basalt::models::inkling2::read_draft_vocab;
+using swaggifier::models::inkling2::read_draft_vocab;
 
 namespace {
 

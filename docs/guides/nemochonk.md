@@ -1,6 +1,6 @@
 # NemoChonk (Mistral 5 Nano / Flash) guide
 
-NemoChonk is Mistral AI's Mistral 5 open-weight family, jointly pretrained with NVIDIA through the Nemotron Coalition. This page covers the preview checkpoints, how to serve them, how to convert and quantize them with llama.cpp and Swaggifier, and what the Basalt engine currently supports.
+NemoChonk is Mistral AI's Mistral 5 open-weight family, jointly pretrained with NVIDIA through the Nemotron Coalition. This page covers the preview checkpoints, how to serve them, how to convert and quantize them with llama.cpp and Swaggifier, and what the Swaggifier engine currently supports.
 
 Sources:
 
@@ -29,14 +29,14 @@ Sources:
 
 Both checkpoints include `params.json`, `tekken.json`, `consolidated.safetensors.index.json`, and sharded `consolidated-*.safetensors`. They do not ship a `config.json`; Mistral's vLLM fork reads `params.json` (harmless "Error parsing config ... model_type" lines appear during startup before the fallback).
 
-## Ada server: NemoChonk Nano in Basalt, full 1M context
+## Ada server: NemoChonk Nano in Swaggifier, full 1M context
 
-Basalt's C++ engine and `.basalt` converter still do not implement the `nemochonk` architecture. Basalt's server now
+Swaggifier's C++ engine and `.swaggifier` converter still do not implement the `nemochonk` architecture. Swaggifier's server now
 supports it through a GGUF backend: `serve/engine/gguf_model.py` reads the GGUF metadata and tokenizer, and
 `serve/engine/llama_server.py` drives a private `llama-server` over its token-level `/completion` API. The OpenAI and
-Anthropic APIs, tokenizer, chat template and streaming parser stay Basalt's.
+Anthropic APIs, tokenizer, chat template and streaming parser stay Swaggifier's.
 
-`basalt_config.json` is now the NemoChonk Nano configuration:
+`swaggifier_config.json` is now the NemoChonk Nano configuration:
 
 | Setting          | Value                                                |
 | ---------------- | ---------------------------------------------------- |
@@ -51,16 +51,16 @@ Anthropic APIs, tokenizer, chat template and streaming parser stay Basalt's.
 Run it with `serve_ada.cmd` or directly:
 
 ```cmd
-bin\basalt.exe serve --config basalt_config.json
+bin\swaggifier.exe serve --config swaggifier_config.json
 ```
 
-`serve_ada.cmd --basalt` now uses `configs/qwen4_ada.json`, which preserves the Qwen4-35B-A3B-Abliterated `.basalt`
-pack and the native Basalt engine. `tools/serve_ada.py --print-command` prints the resolved command without starting.
+`serve_ada.cmd --swaggifier` now uses `configs/qwen4_ada.json`, which preserves the Qwen4-35B-A3B-Abliterated `.swaggifier`
+pack and the native Swaggifier engine. `tools/serve_ada.py --print-command` prints the resolved command without starting.
 
 ### Full-context llama.cpp patch
 
 llama.cpp PR #35028 (commit `56489a5`) rejects NemoChonk contexts above `indexer_top_k` (2,048) with "sparse attention
-is not implemented, use -c 2048 or less". Basalt ships a one-hunk patch at
+is not implemented, use -c 2048 or less". Swaggifier ships a one-hunk patch at
 `tools/patches/llama_nemochonk_full_context.patch` that removes that guard so the full 1,048,576-token context loads.
 `bin/llama/` holds the `sm_89` build of `llama-server.exe` and `llama.dll` with the patch applied. Build it with:
 
@@ -78,19 +78,19 @@ Copy `llama-server.exe` and its DLLs to `bin/llama/`.
 
 This is a **dense-attention fallback**: llama.cpp's NemoChonk graph does not yet use the sparse DSA indexer. The full
 1,048,576-token context is allocated and reported by `/v1/models`, and short prompts work at normal speed, but a very
-long prompt uses quadratic attention and will be slow. Native sparse attention in Basalt (or upstream llama.cpp) is the
+long prompt uses quadratic attention and will be slow. Native sparse attention in Swaggifier (or upstream llama.cpp) is the
 next step for long-context throughput.
 
 ### Verified
 
 On this machine (RTX 4080 SUPER 16 GB, 64 GB RAM) `serve_ada.cmd` loaded the IQ2_XXS model in about 45 s with
-`ctx=1048576` and answered `/v1/chat/completions`. Basalt's NemoChonk dialect parses the model's `[THINK]...[/THINK]`
+`ctx=1048576` and answered `/v1/chat/completions`. Swaggifier's NemoChonk dialect parses the model's `[THINK]...[/THINK]`
 reasoning into `reasoning_content`; the answer itself is in `message.content`. Decode speed is about 5 tokens/s on this
 hardware. The GGUF is the AtomicChat text-only IQ2_XXS build (28.95 GB, SHA-256 verified against
 `NemoChonk-Nano-95B-A7B-Preview-IQ2_XXS.sha256`); it does not include vision, MTP, or sparse-attention kernels.
 
-The C++ Basalt engine still has no `nemochonk` adapter, kernels or `.basalt` converter; this backend runs through
-Basalt's server, not `basalt generate` on a `.basalt` pack.
+The C++ Swaggifier engine still has no `nemochonk` adapter, kernels or `.swaggifier` converter; this backend runs through
+Swaggifier's server, not `swaggifier generate` on a `.swaggifier` pack.
 
 ## Serve with Mistral's vLLM fork
 
@@ -162,7 +162,7 @@ python convert_hf_to_gguf.py /path/to/NemoChonk-Nano-95B-A7B-Preview \
 Notes from the [AtomicChat GGUF build](https://huggingface.co/AtomicChat/NemoChonk-Nano-95B-A7B-Preview-GGUF):
 
 - The Nano checkpoint stores BF16 weights alongside `qscale_weight` scales for optional MXFP8 quantization. Their `nemochonk-bf16.patch` drops those scales for BF16 inputs; apply it only if reproducing conversion at the pinned commit.
-- Their published GGUF builds are text-only and do not include vision, MTP, or sparse-attention kernels. Upstream PR #35028 also rejects sequences above 2,048 tokens; Basalt's `tools/patches/llama_nemochonk_full_context.patch` removes that guard so `basalt_config.json` can load the full 1,048,576-token context (dense-attention fallback; see above). Sizes range from IQ1_S (23.91 GB) through Q4_K_M (59.05 GB); MXFP4_MOE is 53.38 GB.
+- Their published GGUF builds are text-only and do not include vision, MTP, or sparse-attention kernels. Upstream PR #35028 also rejects sequences above 2,048 tokens; Swaggifier's `tools/patches/llama_nemochonk_full_context.patch` removes that guard so `swaggifier_config.json` can load the full 1,048,576-token context (dense-attention fallback; see above). Sizes range from IQ1_S (23.91 GB) through Q4_K_M (59.05 GB); MXFP4_MOE is 53.38 GB.
 - A 24 GB GPU (for example A10) ran IQ1_S with `-ngl 99 -c 2048 -np 1 -b 128 -ub 128`, peaking at about 22.4 GB. On this machine `bin/llama/llama-server.exe` loaded the IQ2_XXS build with `-c 1048576` using the patch.
 
 Example llama.cpp server launch:
@@ -198,7 +198,7 @@ python tools/swaggifier/compression/auto_compress.py \
   --dry-run
 ```
 
-The preset is also auto-selected when the GGUF contains `ssm_a.weight` and `ffn_up_exps.weight`. Check the `--dry-run` tensor allocation first: `small` must be F32, `ffn_latent_*`/`shexp` must not fall back to F32, and routed experts must use IQ2/Q3/MXFP4/Q4_K. For quality validation, compare the compressed GGUF against the BF16 reference with `llama-perplexity` and the benchmark/KLD tooling; do not claim quality from allocation alone. The AtomicChat repo publishes reference IQ1_S, IQ2_XXS/S/M, Q3_K_M, MXFP4_MOE, and Q4_K_M builds for cross-checking. There is no `.basalt` converter for NemoChonk yet.
+The preset is also auto-selected when the GGUF contains `ssm_a.weight` and `ffn_up_exps.weight`. Check the `--dry-run` tensor allocation first: `small` must be F32, `ffn_latent_*`/`shexp` must not fall back to F32, and routed experts must use IQ2/Q3/MXFP4/Q4_K. For quality validation, compare the compressed GGUF against the BF16 reference with `llama-perplexity` and the benchmark/KLD tooling; do not claim quality from allocation alone. The AtomicChat repo publishes reference IQ1_S, IQ2_XXS/S/M, Q3_K_M, MXFP4_MOE, and Q4_K_M builds for cross-checking. There is no `.swaggifier` converter for NemoChonk yet.
 
 ## Fine-tuning NemoChonk
 

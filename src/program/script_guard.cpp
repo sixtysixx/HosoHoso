@@ -1,12 +1,12 @@
 // src/program/script_guard.cpp - Unicode script classification and leakage guard for --serve.
-#include "basalt/program/script_guard.hpp"
+#include "swaggifier/program/script_guard.hpp"
 
 #include <limits>
 
-#include "basalt/program/grammar/grammar.hpp"
-#include "basalt/program/json_scan.hpp"
+#include "swaggifier/program/grammar/grammar.hpp"
+#include "swaggifier/program/json_scan.hpp"
 
-namespace basalt::program {
+namespace swaggifier::program {
 
 namespace {
 
@@ -153,4 +153,4 @@ void ScriptGuard::begin(CommonOptions::ScriptFilter mode, const ScriptVocab* sv,
     on = banned_mask != 0;
 }
 
-}  // namespace basalt::program
+}  // namespace swaggifier::program

@@ -3,14 +3,14 @@
 // a context the card cannot back.
 #pragma once
 
-#include "basalt/models/deepseek41/attn_index.hpp"
+#include "swaggifier/models/deepseek41/attn_index.hpp"
 
 #include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
 
-namespace basalt::models::deepseek41::ctxp {
+namespace swaggifier::models::deepseek41::ctxp {
 
 /// --kv's values: fp8 (the default) the packed rows, fp16 plain rows (attn_index.hpp's CacheFormat). An empty or other
 /// name gives false.
@@ -141,4 +141,4 @@ inline Plan plan_context(int64_t requested, int64_t native, uint64_t free_bytes,
     return p;
 }
 
-}  // namespace basalt::models::deepseek41::ctxp
+}  // namespace swaggifier::models::deepseek41::ctxp

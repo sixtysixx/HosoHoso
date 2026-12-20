@@ -1,11 +1,11 @@
 // src/models/nemochonk/model.cpp - NemoChonk LoadedModel implementation.
 //
-// The native Basalt session for NemoChonk runs the GGUF through llama.cpp's library (llama.dll) in-process.
-// The .basalt pack carries the source GGUF as the `gguf.source` section (or a `gguf_path` meta key) and the
+// The native Swaggifier session for NemoChonk runs the GGUF through llama.cpp's library (llama.dll) in-process.
+// The .swaggifier pack carries the source GGUF as the `gguf.source` section (or a `gguf_path` meta key) and the
 // tokenizer/meta sections the Python server needs; no separate llama-server process is started.
 #include "models/nemochonk/model.hpp"
 
-#include "basalt/core/model_file.hpp"
+#include "swaggifier/core/model_file.hpp"
 #include "models/nemochonk/session.hpp"
 
 #include <llama.h>
@@ -13,7 +13,7 @@
 #include <cstdio>
 #include <string>
 
-namespace basalt::models::nemochonk {
+namespace swaggifier::models::nemochonk {
 
 namespace {
 
@@ -120,4 +120,4 @@ const DevTensor* NemoModel::tensor(const std::string& name) const {
     return it == dev_.end() ? nullptr : &it->second;
 }
 
-}  // namespace basalt::models::nemochonk
+}  // namespace swaggifier::models::nemochonk

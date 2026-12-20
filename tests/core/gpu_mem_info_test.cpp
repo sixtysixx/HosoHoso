@@ -1,13 +1,13 @@
 // tests/core/gpu_mem_info_test.cpp - an integrated GPU's free memory as a plan may spend it (CPU only: the arithmetic of
 // integrated_free_bytes, no GPU, no file).
-#include "basalt/core/gpu_mem_info.hpp"
+#include "swaggifier/core/gpu_mem_info.hpp"
 
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 
 
-using namespace basalt::core;
+using namespace swaggifier::core;
 namespace {
 int checks = 0;
 void check(bool ok, const char* label) {

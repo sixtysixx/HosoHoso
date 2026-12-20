@@ -1,19 +1,19 @@
-#include "basalt/core/device_copy.hpp"
-#include "basalt/models/qwen4exp/decode/conversation_snapshot.hpp"
-#include "basalt/models/qwen4exp/kernels/loop_adapter.hpp"
+#include "swaggifier/core/device_copy.hpp"
+#include "swaggifier/models/qwen4exp/decode/conversation_snapshot.hpp"
+#include "swaggifier/models/qwen4exp/kernels/loop_adapter.hpp"
 #include "conversation_checked.hpp"
 
 #include <algorithm>
 #include <array>
 #include <limits>
 
-namespace basalt::core {
+namespace swaggifier::core {
 namespace {
 using conversation_detail::add;
 using conversation_detail::product;
 
 std::array<int64_t, 18> geometry_key(const ModelGeometry& g) {
-    const auto& la = basalt::kernels::loop_adapter();
+    const auto& la = swaggifier::kernels::loop_adapter();
     const int64_t layers_or_loop = la.loaded()
         ? static_cast<int64_t>((la.digest() & 0x3fffffffffffffffULL) | (1ULL << 62))
         : g.n_layers;
@@ -24,12 +24,12 @@ std::array<int64_t, 18> geometry_key(const ModelGeometry& g) {
 }
 
 int64_t effective_n_gdn(const ModelGeometry& g) {
-    const auto& la = basalt::kernels::loop_adapter();
+    const auto& la = swaggifier::kernels::loop_adapter();
     return la.loaded() ? la.n_gdn_virt() : g.n_gdn_layers();
 }
 
 int64_t effective_n_qsa(const ModelGeometry& g) {
-    const auto& la = basalt::kernels::loop_adapter();
+    const auto& la = swaggifier::kernels::loop_adapter();
     return la.loaded() ? la.n_qsa_virt() : g.n_qsa_layers();
 }
 
@@ -48,7 +48,7 @@ bool sync(std::string& error) {
 bool copy(void* dst, const void* src, size_t bytes, std::string& error) {
     if (!bytes) return true;
     if (!dst || !src) return fail(error, "missing running-state buffer");
-    const auto status = basalt::core::device_copy(dst, src, bytes, cudaMemcpyDefault);
+    const auto status = swaggifier::core::device_copy(dst, src, bytes, cudaMemcpyDefault);
     if (status == cudaSuccess) return true;
     error = std::string("conversation snapshot running-state copy: ") + cudaGetErrorString(status);
     return false;
@@ -75,7 +75,7 @@ bool checkpoint_targets(const SessionState& ss, const ModelGeometry& g, size_t t
         (owned_qsa(ss) && !ss.qsa_states)) return fail(error, "invalid session running-state targets");
     for (size_t j = 0; j < owned_qsa(ss); ++j) {
         const auto& st = owned(ss, j);
-        const auto block = basalt::kernels::qsa_real_shapes().idx_block;
+        const auto block = swaggifier::kernels::qsa_real_shapes().idx_block;
         size_t pooled_bytes = 0;
         if (!st.idx_tail || !st.idx_dead || !st.idx_block_pos || !st.idx_pooled ||
             st.max_cells < 0 || tokens > (uint64_t) st.max_cells ||
@@ -130,8 +130,8 @@ bool conversation_state_sizes(const ModelGeometry& g, ConversationStateSizes& z,
         !product(convolution, {(uint64_t) g.ssm_conv_channels, (uint64_t) (g.ssm_d_conv - 1)}) ||
         !add(recurrence, convolution) ||
         !product(z.gdn, {(uint64_t) n_gdn, recurrence, sizeof(float)}) ||
-        !product(z.ple, {(uint64_t) basalt::kernels::NG_HIST, (uint64_t) basalt::kernels::ple_hc_dim(), sizeof(float)}) ||
-        !product(z.tail, {(uint64_t) (basalt::kernels::qsa_real_shapes().idx_block - 1),
+        !product(z.ple, {(uint64_t) swaggifier::kernels::NG_HIST, (uint64_t) swaggifier::kernels::ple_hc_dim(), sizeof(float)}) ||
+        !product(z.tail, {(uint64_t) (swaggifier::kernels::qsa_real_shapes().idx_block - 1),
                           (uint64_t) g.idx_key_dim, sizeof(float)}) ||
         !product(z.dead, {(uint64_t) g.idx_key_dim, sizeof(float)}))
         return fail(error, "running-state byte count overflow");
@@ -280,7 +280,7 @@ bool conversation_checkpoint_restore(const ConversationCheckpoint& c, SessionSta
     if (!conversation_session_sizes(g, ss, z, error)) return false;
     if (!checkpoint_copy_in(state_segments<const uint8_t>(c, ss, z), nullptr, error)) return false;
     if (!c.ids.empty()) {   // the indexer's spare pooled row is a copy of the partial block's dead keys
-        const size_t row = c.ids.size() / basalt::kernels::qsa_real_shapes().idx_block;
+        const size_t row = c.ids.size() / swaggifier::kernels::qsa_real_shapes().idx_block;
         for (size_t j = 0; j < owned_qsa(ss); ++j) {
             const auto& st = owned(ss, j);
             if (!z.dead) continue;
@@ -477,4 +477,4 @@ ConversationRestore conversation_snapshot_restore(const SavedConversation& image
                                                    const ModelGeometry& g, const QsaState& draft, std::string& error) {
     return conversation_snapshot_restore(image, ss, g, &draft, error);
 }
-} // namespace basalt::core
+} // namespace swaggifier::core

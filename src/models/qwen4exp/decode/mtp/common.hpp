@@ -1,50 +1,50 @@
 #pragma once
 
-#include "basalt/models/qwen4exp/decode/mtp.hpp"
-#include "basalt/models/qwen4exp/decode/conversation_snapshot.hpp"
-#include "basalt/models/qwen4exp/decode/verify.hpp"
-#include "basalt/core/diag.hpp"
-#include "basalt/core/draft_cum.hpp"
-#include "basalt/models/qwen4exp/decode/kv_arena.hpp"
-#include "basalt/core/loader.hpp"
-#include "basalt/core/load_progress.hpp"
-#include "basalt/core/on_device.hpp"
+#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
+#include "swaggifier/models/qwen4exp/decode/conversation_snapshot.hpp"
+#include "swaggifier/models/qwen4exp/decode/verify.hpp"
+#include "swaggifier/core/diag.hpp"
+#include "swaggifier/core/draft_cum.hpp"
+#include "swaggifier/models/qwen4exp/decode/kv_arena.hpp"
+#include "swaggifier/core/loader.hpp"
+#include "swaggifier/core/load_progress.hpp"
+#include "swaggifier/core/on_device.hpp"
 
-#include "basalt/models/qwen4exp/decode/native_head.hpp"
-#include "basalt/core/peer_experts.hpp"
-#include "basalt/platform/file.hpp"
-#include "basalt/platform/memory.hpp"
-#include "basalt/kernels/bf16_gemv.hpp"
-#include "basalt/kernels/cpu/expert.hpp"
-#include "basalt/models/qwen4exp/geometry.hpp"
-#include "basalt/kernels/elementwise.hpp"
-#include "basalt/models/qwen4exp/kernels/fused_gr.hpp"
-#include "basalt/models/qwen4exp/kernels/gr.hpp"
-#include "basalt/models/qwen4exp/kernels/hc_fused.hpp"
-#include "basalt/models/qwen4exp/kernels/kv_q4.hpp"
-#include "basalt/models/qwen4exp/kernels/kv_q8.hpp"
-#include "basalt/models/qwen4exp/kernels/native_moe.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/models/qwen4exp/kernels/native_qsa.hpp"
-#include "basalt/models/qwen4exp/kernels/native_rope.hpp"
-#include "basalt/models/qwen4exp/kernels/native_router.hpp"
-#include "basalt/models/qwen4exp/kernels/qsa.hpp"
-#include "basalt/models/qwen4exp/kernels/qsa_decode_attn.hpp"
-#include "basalt/models/qwen4exp/kernels/qsa_dec_attn.hpp"
-#include "basalt/models/qwen4exp/kernels/qsa_dec_fused.hpp"
-#include "basalt/models/qwen4exp/kernels/q5k_head.hpp"
-#include "basalt/models/qwen4exp/kernels/q6k_head.hpp"
-#include "basalt/models/qwen4exp/kernels/q80_proxy.hpp"
-#include "basalt/kernels/quantize_act.hpp"
-#include "basalt/models/qwen4exp/kernels/rope.hpp"
-#include "basalt/models/qwen4exp/kernels/router_top10.hpp"
-#include "basalt/models/qwen4exp/kernels/s2_expert_grouped.hpp"
-#include "basalt/kernels/sampler.hpp"
-#include "basalt/models/qwen4exp/kernels/shared_expert.hpp"
-#include "basalt/models/qwen4exp/kernels/verify_kernels.hpp"
-#include "basalt/models/qwen4exp/kernels/ngram.hpp"
-#include "basalt/models/qwen4exp/kernels/dense_tc.hpp"
-#include "basalt/kernels/pdl.hpp"
+#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
+#include "swaggifier/core/peer_experts.hpp"
+#include "swaggifier/platform/file.hpp"
+#include "swaggifier/platform/memory.hpp"
+#include "swaggifier/kernels/bf16_gemv.hpp"
+#include "swaggifier/kernels/cpu/expert.hpp"
+#include "swaggifier/models/qwen4exp/geometry.hpp"
+#include "swaggifier/kernels/elementwise.hpp"
+#include "swaggifier/models/qwen4exp/kernels/fused_gr.hpp"
+#include "swaggifier/models/qwen4exp/kernels/gr.hpp"
+#include "swaggifier/models/qwen4exp/kernels/hc_fused.hpp"
+#include "swaggifier/models/qwen4exp/kernels/kv_q4.hpp"
+#include "swaggifier/models/qwen4exp/kernels/kv_q8.hpp"
+#include "swaggifier/models/qwen4exp/kernels/native_moe.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/models/qwen4exp/kernels/native_qsa.hpp"
+#include "swaggifier/models/qwen4exp/kernels/native_rope.hpp"
+#include "swaggifier/models/qwen4exp/kernels/native_router.hpp"
+#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
+#include "swaggifier/models/qwen4exp/kernels/qsa_decode_attn.hpp"
+#include "swaggifier/models/qwen4exp/kernels/qsa_dec_attn.hpp"
+#include "swaggifier/models/qwen4exp/kernels/qsa_dec_fused.hpp"
+#include "swaggifier/models/qwen4exp/kernels/q5k_head.hpp"
+#include "swaggifier/models/qwen4exp/kernels/q6k_head.hpp"
+#include "swaggifier/models/qwen4exp/kernels/q80_proxy.hpp"
+#include "swaggifier/kernels/quantize_act.hpp"
+#include "swaggifier/models/qwen4exp/kernels/rope.hpp"
+#include "swaggifier/models/qwen4exp/kernels/router_top10.hpp"
+#include "swaggifier/models/qwen4exp/kernels/s2_expert_grouped.hpp"
+#include "swaggifier/kernels/sampler.hpp"
+#include "swaggifier/models/qwen4exp/kernels/shared_expert.hpp"
+#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
+#include "swaggifier/models/qwen4exp/kernels/dense_tc.hpp"
+#include "swaggifier/kernels/pdl.hpp"
 
 #include <memory>
 #include <algorithm>
@@ -58,11 +58,11 @@
 #include <optional>
 #include <sstream>
 #include <vector>
-#include "basalt/platform/compiler.hpp"
-#include "basalt/log.hpp"
+#include "swaggifier/platform/compiler.hpp"
+#include "swaggifier/log.hpp"
 
 
-namespace basalt::core::mtp_detail {
+namespace swaggifier::core::mtp_detail {
 
 constexpr float EPS = 1e-6f;
 constexpr int GGML_Q8_0 = 8;
@@ -76,7 +76,7 @@ constexpr int64_t kDraftCtxPromptRows = 384;
 constexpr int64_t kDraftCtxPickRows = 64;
 
 double ms_since(Clock::time_point t);
-basalt::kernels::QsaShapes shapes_of(const ModelGeometry& g);
+swaggifier::kernels::QsaShapes shapes_of(const ModelGeometry& g);
 bool read_file(const FileRange& r, std::vector<uint8_t>& out);
 
 }

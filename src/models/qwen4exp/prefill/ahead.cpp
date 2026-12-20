@@ -1,15 +1,15 @@
 #include "run.hpp"
-#include "basalt/models/qwen4exp/prefill/prefill.hpp"
-#include "basalt/models/qwen4exp/decode/mtp.hpp"
-#include "basalt/models/qwen4exp/decode/layout.hpp"
-#include "basalt/kernels/cpu/expert_layout.hpp"
-#include "basalt/models/qwen4exp/geometry.hpp"
-#include "basalt/core/peer_experts.hpp"
+#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
+#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
+#include "swaggifier/models/qwen4exp/decode/layout.hpp"
+#include "swaggifier/kernels/cpu/expert_layout.hpp"
+#include "swaggifier/models/qwen4exp/geometry.hpp"
+#include "swaggifier/core/peer_experts.hpp"
 #include <algorithm>
 #include <utility>
 #include <vector>
 
-namespace basalt::prefill {
+namespace swaggifier::prefill {
 using namespace detail;
 
 // A chunk below stream_all_min(): each layer's MoE half also runs the next layer's router on its FFN rows, and the
@@ -33,7 +33,7 @@ void Prefill::Run::Chunk::copy_ahead(int64_t L) {
     std::vector<std::pair<int32_t, int32_t>> want;   // (-rows, expert)
     for (int32_t e = 0; e < (int32_t) m.g->n_expert; ++e) {
         const int32_t c = m.guess_rows[(size_t) e];
-        if (c <= basalt::kernels::cpu::MAXT || m.host_res[(size_t) L * m.g->n_expert + e] >= 0) continue;
+        if (c <= swaggifier::kernels::cpu::MAXT || m.host_res[(size_t) L * m.g->n_expert + e] >= 0) continue;
         if (ppc && ppc->peer && ppc->peer->has(L, e)) continue;
         if (m.ring_peer && m.ring_peer->exclusive() && m.ring_peer->has(L, e)) continue;
         if (!m.src->pinned(L, e)) continue;
@@ -62,4 +62,4 @@ void Prefill::Run::Chunk::copy_ahead(int64_t L) {
     }
 }
 
-}  // namespace basalt::prefill
+}  // namespace swaggifier::prefill

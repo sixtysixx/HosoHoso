@@ -1,18 +1,18 @@
 // src/models/ernie55/dspark.cpp - ERNIE-5.5-Flash DSpark speculative drafter runtime.
 #include "models/ernie55/dspark.hpp"
 
-#include "basalt/core/expert_tier.hpp"
-#include "basalt/core/on_device.hpp"
-#include "basalt/ggml/ggml.h"
-#include "basalt/kernels/bf16_gemv.hpp"
-#include "basalt/kernels/cpu/native_expert.hpp"
-#include "basalt/kernels/cpu/pool.hpp"
-#include "basalt/kernels/iq_kernels.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/kernels/row_norm.hpp"
-#include "basalt/log.hpp"
-#include "basalt/models/ernie55/kernels.hpp"
+#include "swaggifier/core/expert_tier.hpp"
+#include "swaggifier/core/on_device.hpp"
+#include "swaggifier/ggml/ggml.h"
+#include "swaggifier/kernels/bf16_gemv.hpp"
+#include "swaggifier/kernels/cpu/native_expert.hpp"
+#include "swaggifier/kernels/cpu/pool.hpp"
+#include "swaggifier/kernels/iq_kernels.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/kernels/row_norm.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/models/ernie55/kernels.hpp"
 #include "models/ernie55/model.hpp"
 
 #include <cublas_v2.h>
@@ -27,7 +27,7 @@
 #include <string_view>
 #include <vector>
 
-namespace basalt::models::ernie55 {
+namespace swaggifier::models::ernie55 {
 
 // The drafter's routed experts: the top 4 of the main model's 10 by the same router (renormalized). A draft only has to
 // be accepted, and skipping the lower-ranked RAM experts cuts draft host reads while keeping acceptance steady.
@@ -211,7 +211,7 @@ struct ErnieDsparkDrafter::Impl {
         if (stream) cudaStreamSynchronize(stream);
         if (n_blocks > 0) {
             const double pct = cache_lookups > 0 ? 100.0 * (double) cache_hits / (double) cache_lookups : 0.0;
-            basalt::log::info("basalt ernie55", "dspark stats: %lld blocks, %.2f ms/block, gpu-cache hit=%.1f%% (%lld/%lld)",
+            swaggifier::log::info("swaggifier ernie55", "dspark stats: %lld blocks, %.2f ms/block, gpu-cache hit=%.1f%% (%lld/%lld)",
                               (long long) n_blocks, total_draft_ms / (double) n_blocks, pct,
                               (long long) cache_hits, (long long) cache_lookups);
         }
@@ -628,7 +628,7 @@ std::unique_ptr<ErnieDsparkDrafter> ErnieDsparkDrafter::plan_load(const ErnieMod
     } else {
         if (cache_cap > 0) {
             (void) cudaGetLastError();   // the declined pinning is handled: the same bytes go pageable, just copied slower
-            basalt::log::info("basalt ernie55", "dspark: %.1f GiB of draft experts in pageable RAM (host pinning declined)",
+            swaggifier::log::info("swaggifier ernie55", "dspark: %.1f GiB of draft experts in pageable RAM (host pinning declined)",
                               (double) p->dp.experts_bytes / (double) (1ull << 30));
         }
         p->experts_fallback.resize(p->dp.experts_bytes);
@@ -1136,4 +1136,4 @@ bool ErnieDsparkDrafter::draft(int w, int32_t anchor, int64_t pos, int n_out, vo
     return draft_begin(w, anchor, pos, n_out, caller_stream, err) && draft_end(out, {}, err);
 }
 
-}  // namespace basalt::models::ernie55
+}  // namespace swaggifier::models::ernie55

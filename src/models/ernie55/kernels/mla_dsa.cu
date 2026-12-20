@@ -5,11 +5,11 @@
 //   - Lightning Indexer scoring (ReLU(iq . ik) * weights * (1 / sqrt(idx_dim * idx_heads))), top-K over [0..pos-win),
 //     merged with trailing sliding window [max(0, pos-win+1)..pos]
 //   - Absorbed sparse MLA attention over selected positions with per-head softmax_offset sink and Q8_0 kv_b_proj
-#include "basalt/models/ernie55/kernels.hpp"
-#include "basalt/kernels/mma_f16.cuh"
-#include "basalt/kernels/mxfp4_scale.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/models/ernie55/cache_layout.hpp"
+#include "swaggifier/models/ernie55/kernels.hpp"
+#include "swaggifier/kernels/mma_f16.cuh"
+#include "swaggifier/kernels/mxfp4_scale.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/models/ernie55/cache_layout.hpp"
 
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
@@ -20,10 +20,10 @@
 #include <cfloat>
 #include <cmath>
 
-namespace basalt::models::ernie55 {
+namespace swaggifier::models::ernie55 {
 namespace {
 
-namespace bk = basalt::kernels;
+namespace bk = swaggifier::kernels;
 
 constexpr int kDsaFp8RowBytes = layout::kDsaFp8RowBytes;
 constexpr int kIdxFp4RowBytes = layout::kIdxFp4RowBytes;
@@ -1492,13 +1492,13 @@ constexpr size_t dsa_mma512_smem() {
 
 #if !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 800
 
-// the FP16 MMA inlines and the wider -> FP16 conversions Basalt's attention kernels share
-using basalt::kernels::mma_f16::bf2_to_h2;
-using basalt::kernels::mma_f16::e4m3x2_to_h2_f32scale;
-using basalt::kernels::mma_f16::f32_to_h_clamped;
-using basalt::kernels::mma_f16::ldsm4;
-using basalt::kernels::mma_f16::ldsm4t;
-using basalt::kernels::mma_f16::mma16816h;
+// the FP16 MMA inlines and the wider -> FP16 conversions Swaggifier's attention kernels share
+using swaggifier::kernels::mma_f16::bf2_to_h2;
+using swaggifier::kernels::mma_f16::e4m3x2_to_h2_f32scale;
+using swaggifier::kernels::mma_f16::f32_to_h_clamped;
+using swaggifier::kernels::mma_f16::ldsm4;
+using swaggifier::kernels::mma_f16::ldsm4t;
+using swaggifier::kernels::mma_f16::mma16816h;
 
 // Eight values of a DSA latent KV row's chunk ch (of 72: 64 c_kv + 8 k_pe) as eight packed FP16 values.
 // FP8 layout (kDsaFp8RowBytes = 656, 16-byte aligned): 512 E4M3 c_kv + 4 float scales (128-value groups -> ch >> 4)
@@ -1899,12 +1899,12 @@ void dsa_mla_attention_preabsorbed(const float* q_lat, const float* q_full, cons
     if (n_tokens > 8 && kv_lora == 512 && qk_rope == 64) {
         // the dynamic shared-memory opt-in and the sm_80+ check, once per device and instantiation; a card that
         // rejects either keeps the one-block-a-head-group kernel
-        static basalt::kernels::mma_f16::MmaSmemCache smem_cache[2];
+        static swaggifier::kernels::mma_f16::MmaSmemCache smem_cache[2];
         const bool mma_usable =
-            fp8 ? basalt::kernels::mma_f16::mma_smem_ready(smem_cache[1],
+            fp8 ? swaggifier::kernels::mma_f16::mma_smem_ready(smem_cache[1],
                                                            dsa_mla_attention_preabsorbed_mma512_kernel<true>,
                                                            dsa_mma512_smem())
-                : basalt::kernels::mma_f16::mma_smem_ready(smem_cache[0],
+                : swaggifier::kernels::mma_f16::mma_smem_ready(smem_cache[0],
                                                            dsa_mla_attention_preabsorbed_mma512_kernel<false>,
                                                            dsa_mma512_smem());
         if (mma_usable) {
@@ -2412,4 +2412,4 @@ bool dsa_mla_attention_split(const float* q, const uint8_t* kv_cache, const void
     return true;
 }
 
-}  // namespace basalt::models::ernie55
+}  // namespace swaggifier::models::ernie55

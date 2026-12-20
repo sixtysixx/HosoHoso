@@ -3,8 +3,8 @@
 // Plus the `--gpu-mode split` per-card slice: core::build_expert_rank - the exact code ExpertTier::load_rank calls -
 // must split a full profile into contiguous layer ranges that hold the unsliced per-layer rankings, and reject a
 // range that reaches outside the profile. ctest passes the repo's data/profiles as the first argument.
-#include "basalt/core/shipped_profiles.hpp"
-#include "basalt/core/expert_cache.hpp"
+#include "swaggifier/core/shipped_profiles.hpp"
+#include "swaggifier/core/expert_cache.hpp"
 
 #include <cstdint>
 #include <cstdio>
@@ -45,14 +45,14 @@ void check_split(const std::string& dir, const std::string& file, int total_laye
     std::vector<std::pair<int32_t, int32_t>> pairs;
     int64_t slots = 0;
     std::string rerr;
-    if (ec || !basalt::core::read_expert_profile(basalt::core::FileRange{path, 0, bytes}, total_layers, n_expert,
+    if (ec || !swaggifier::core::read_expert_profile(swaggifier::core::FileRange{path, 0, bytes}, total_layers, n_expert,
                                                  pairs, slots, rerr)) {
         ++fails;
         std::printf("FAIL %s reads via read_expert_profile (%dx%d): %s\n", file.c_str(), total_layers, n_expert,
                     rerr.c_str());
         return;
     }
-    using basalt::core::build_expert_rank;
+    using swaggifier::core::build_expert_rank;
     std::vector<int32_t> full;
     std::string err;
     check(build_expert_rank(pairs, total_layers, 0, total_layers, n_expert, full, err),
@@ -98,10 +98,10 @@ void check_split(const std::string& dir, const std::string& file, int total_laye
 
 int main(int argc, char** argv) {
     namespace fs = std::filesystem;
-    const fs::path root = fs::temp_directory_path() / "basalt_shipped_profiles_test";
+    const fs::path root = fs::temp_directory_path() / "swaggifier_shipped_profiles_test";
     fs::remove_all(root);
     const std::string dir = (root / "data" / "profiles").string();
-    using basalt::core::missing_shipped_profile;
+    using swaggifier::core::missing_shipped_profile;
 
     check(missing_shipped_profile(dir, {}).empty(), "a pack that ships no profile is never refused, with or without the folder");
     const std::string no_dir = missing_shipped_profile(dir, {"m-1x2.prof"});

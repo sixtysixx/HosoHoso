@@ -1,11 +1,11 @@
-#include "basalt/core/gpu_mem_info.hpp"
-#include "basalt/core/device_copy.hpp"
-#include "basalt/models/qwen4exp/shared_names.hpp"
-#include "basalt/core/elastic_kv.hpp"
+#include "swaggifier/core/gpu_mem_info.hpp"
+#include "swaggifier/core/device_copy.hpp"
+#include "swaggifier/models/qwen4exp/shared_names.hpp"
+#include "swaggifier/core/elastic_kv.hpp"
 #include "context.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
 
-namespace basalt::models::qwen4exp::generate {
+namespace swaggifier::models::qwen4exp::generate {
 
 namespace {
 // Creates the stage device's context before the host arena registers pinned memory; spin scheduling and mapped host
@@ -27,7 +27,7 @@ bool stage_preflight(int device, std::string& err) {
     if (const cudaError_t e = cudaGetDevice(&previous); e != cudaSuccess) return fail("cudaGetDevice", e);
     if (const cudaError_t e = cudaSetDevice(device); e != cudaSuccess) return fail("cudaSetDevice", e);
     size_t free_bytes = 0, total_bytes = 0;
-    const cudaError_t e = basalt::core::gpu_mem_info(&free_bytes, &total_bytes);
+    const cudaError_t e = swaggifier::core::gpu_mem_info(&free_bytes, &total_bytes);
     cudaSetDevice(previous);
     return e == cudaSuccess ? true : fail("preflight free memory", e);
 }
@@ -39,7 +39,7 @@ int64_t elastic_kv_floor(Context& context) {
     auto& o = *context.o;
     auto& g = *context.g;
     const bool split_same = *context.split_same;
-    const int64_t kv_base = o.batch > 0 ? basalt::core::kElasticKvBaseBatch : basalt::core::kElasticKvBase;
+    const int64_t kv_base = o.batch > 0 ? swaggifier::core::kElasticKvBaseBatch : swaggifier::core::kElasticKvBase;
     // (a dense model has no expert cache to give the unbacked cells' VRAM to: its K/V is backed whole)
     return o.serve && !split_same && !g.dense() && !o.vram_elastic &&
            o.max_context > kv_base ? kv_base : 0;
@@ -79,22 +79,22 @@ int sessions(Context& context) {
         GpuStage& st = *stages.back();
         st.dev = split_devs[i];
         if (!stage_preflight(st.dev, err)) return fatal_start_error(err);
-        const basalt::core::OnDevice on(st.dev);
+        const swaggifier::core::OnDevice on(st.dev);
         std::set<std::string> skip_s = skip_base;
         uint64_t pool_s = pool_bytes;
         struct LayerRangeGuard {
             bool active = false;
-            ~LayerRangeGuard() { if (active) basalt::core::NativeDense::set_layer_range(-1, -1); }
+            ~LayerRangeGuard() { if (active) swaggifier::core::NativeDense::set_layer_range(-1, -1); }
         } layer_range_guard;
         if (stage_trim) {
             const int64_t lb = split_at[i], le = i + 1 < split_at.size() ? split_at[i + 1] : g.n_layers;
             add_foreign(lb, le, skip_s);
-            basalt::core::NativeDense::set_layer_range((int) lb, (int) le);
+            swaggifier::core::NativeDense::set_layer_range((int) lb, (int) le);
             layer_range_guard.active = true;
-            if (!basalt::core::WeightTable::pool_bytes(pack_files, pool_s, err, &skip_s)) {
+            if (!swaggifier::core::WeightTable::pool_bytes(pack_files, pool_s, err, &skip_s)) {
                 return fatal_start_error(err);
             }
-            basalt::log::info("basalt generate", "layer split: CUDA%d loads the dense weights of layers %lld-%lld only",
+            swaggifier::log::info("swaggifier generate", "layer split: CUDA%d loads the dense weights of layers %lld-%lld only",
                          st.dev, (long long) lb, (long long) le - 1);
         } else {
             skip_s = skip;
@@ -105,24 +105,24 @@ int sessions(Context& context) {
             if (arena_s != nullptr) cudaFree(arena_s);
             cudaGetLastError();
             size_t free_b = 0, total_b = 0;   // what that card had free
-            basalt::core::gpu_mem_info(&free_b, &total_b);
-            basalt::log::error("basalt generate", "layer split, CUDA%d weights: %s (%llu MiB needed, %llu MiB of %llu "
+            swaggifier::core::gpu_mem_info(&free_b, &total_b);
+            swaggifier::log::error("swaggifier generate", "layer split, CUDA%d weights: %s (%llu MiB needed, %llu MiB of %llu "
                                  "MiB free on that card)", st.dev,
                          err.empty() ? "the weight arena does not fit" : err.c_str(),
                          (unsigned long long) (pool_s >> 20), (unsigned long long) (free_b >> 20),
                          (unsigned long long) (total_b >> 20));
             return 1;
         }
-        if (basalt::core::hc_fp8_loaded()) {   // its layers' FP8 hyper-connection matrices (and the head's)
+        if (swaggifier::core::hc_fp8_loaded()) {   // its layers' FP8 hyper-connection matrices (and the head's)
             const int64_t lb = stage_trim ? split_at[i] : 0;
             const int64_t le = stage_trim && i + 1 < split_at.size() ? split_at[i + 1] : g.n_layers;
-            if (!basalt::core::hc_fp8_place(st.wt, lb, le, nullptr, *context.reads, err)) {
-                basalt::log::error("basalt generate", "layer split, CUDA%d: %s", st.dev, err.c_str());
+            if (!swaggifier::core::hc_fp8_place(st.wt, lb, le, nullptr, *context.reads, err)) {
+                swaggifier::log::error("swaggifier generate", "layer split, CUDA%d: %s", st.dev, err.c_str());
                 return 1;
             }
         }
         if (!st.dense.load(o.native_shards, st.wt, err, true, 0, -1, nullptr, 0, context.reads)) {
-            basalt::log::error("basalt generate", "layer split, CUDA%d native dense projections: %s", st.dev,
+            swaggifier::log::error("swaggifier generate", "layer split, CUDA%d native dense projections: %s", st.dev,
                          err.c_str());
             return 1;
         }
@@ -131,22 +131,22 @@ int sessions(Context& context) {
             const int64_t lb = split_at[i], le = i + 1 < split_at.size() ? split_at[i + 1] : g.n_layers;
             const uint64_t bytes = i8.bytes(lb, le, false);
             if ((bytes > 0 && cudaMalloc(&st.i8, bytes) != cudaSuccess) ||
-                cudaMalloc(&st.i8_q8_1, basalt::kernels::native_q8_1_bytes(8192)) != cudaSuccess) {
+                cudaMalloc(&st.i8_q8_1, swaggifier::kernels::native_q8_1_bytes(8192)) != cudaSuccess) {
                 cudaGetLastError();
-                basalt::log::error("basalt generate", "layer split, CUDA%d: no room for %.0f MiB of int8 projections", st.dev,
+                swaggifier::log::error("swaggifier generate", "layer split, CUDA%d: no room for %.0f MiB of int8 projections", st.dev,
                                    (double) bytes / 1048576.0);
                 return 1;
             }
             if (!i8.place(*context.model_file, st.wt, (uint8_t*) st.i8, lb, le, false, st.dev, st.i8_q8_1, *context.reads, err)) {
-                basalt::log::error("basalt generate", "layer split, CUDA%d: %s", st.dev, err.c_str());
+                swaggifier::log::error("swaggifier generate", "layer split, CUDA%d: %s", st.dev, err.c_str());
                 return 1;
             }
-            basalt::log::info("basalt generate", "layer split: CUDA%d holds %.0f MiB of int8 projections", st.dev,
+            swaggifier::log::info("swaggifier generate", "layer split: CUDA%d holds %.0f MiB of int8 projections", st.dev,
                               (double) bytes / 1048576.0);
         }
         // this stage's fused hyper-connection reads need its device's copies
-        if (!basalt::core::Verifier::prepare_hc8(st.wt, g, *context.reads, err)) {
-            basalt::log::error("basalt generate", "layer split, CUDA%d: %s", st.dev, err.c_str());
+        if (!swaggifier::core::Verifier::prepare_hc8(st.wt, g, *context.reads, err)) {
+            swaggifier::log::error("swaggifier generate", "layer split, CUDA%d: %s", st.dev, err.c_str());
             return 1;
         }
         // THE SESSION AND THE HEAD WAIT FOR THE SPLIT SEARCH.  `session_bytes` prices a stage's session by its LAYER
@@ -155,24 +155,24 @@ int sessions(Context& context) {
         if (cudaStreamCreateWithFlags(&st.stream, cudaStreamNonBlocking) != cudaSuccess ||
             cudaStreamCreateWithFlags(&st.adapt_stream, cudaStreamNonBlocking) != cudaSuccess ||
             cudaEventCreateWithFlags(&st.adapt_ev, cudaEventDisableTiming) != cudaSuccess) {
-            basalt::log::error("basalt generate", "layer split, CUDA%d: its streams failed", st.dev);
+            swaggifier::log::error("swaggifier generate", "layer split, CUDA%d: its streams failed", st.dev);
             return 1;
         }
         // a control vector (the speed projection): its tables on this device too - the stage's layers apply it here
-        if (!basalt::kernels::cvec_replicate(err)) {
-            basalt::log::error("basalt generate", "layer split, CUDA%d: %s", st.dev, err.c_str());
+        if (!swaggifier::kernels::cvec_replicate(err)) {
+            swaggifier::log::error("swaggifier generate", "layer split, CUDA%d: %s", st.dev, err.c_str());
             return 1;
         }
         // --vision: this device's image-position table (the identity until a picture request), read by every rope
         // kernel its stage runs - set before any of its graphs is captured
         if (o.vision) {
             if (cudaMalloc(&st.mrope, mrope_host.size() * sizeof(int32_t)) != cudaSuccess ||
-                basalt::core::device_copy(st.mrope, mrope_host.data(), mrope_host.size() * sizeof(int32_t), cudaMemcpyHostToDevice) !=
+                swaggifier::core::device_copy(st.mrope, mrope_host.data(), mrope_host.size() * sizeof(int32_t), cudaMemcpyHostToDevice) !=
                     cudaSuccess) {
-                basalt::log::error("basalt generate", "layer split, CUDA%d: the image position table failed", st.dev);
+                swaggifier::log::error("swaggifier generate", "layer split, CUDA%d: the image position table failed", st.dev);
                 return 1;
             }
-            basalt::kernels::mrope_table_set(st.mrope);
+            swaggifier::kernels::mrope_table_set(st.mrope);
         }
         // its own PCIe share of the missed experts (the same rule as CUDA0's above: its link is probed)
         st.pcie_frac = o.pcie_frac;
@@ -180,12 +180,12 @@ int sessions(Context& context) {
             std::string how;
             const double bw = link_gbps(o.reproducible, &how);
             if (bw > 0.0 && !o.diag_fixed_experts) st.pcie_frac = pcie_frac_for_gbps(bw, 0.55);
-            basalt::log::info("basalt generate", "layer split: CUDA%d PCIe probe %.1f GB/s (%s) -> pcie_frac "
+            swaggifier::log::info("swaggifier generate", "layer split: CUDA%d PCIe probe %.1f GB/s (%s) -> pcie_frac "
                                  "%.2f", st.dev, bw, how.c_str(), st.pcie_frac);
         }
         size_t fb = 0, tb = 0;
-        basalt::core::gpu_mem_info(&fb, &tb);
-        basalt::log::info("basalt generate", "layer split: CUDA%d holds its weights; %.2f GiB free (its session "
+        swaggifier::core::gpu_mem_info(&fb, &tb);
+        swaggifier::log::info("swaggifier generate", "layer split: CUDA%d holds its weights; %.2f GiB free (its session "
                              "follows the split search)", st.dev, (double) fb / 1073741824.0);
     }
     GpuStage* const last_st = stages.empty() ? nullptr : stages.back().get();
@@ -216,18 +216,18 @@ int sessions(Context& context) {
     // (the elastic KV's sizes are whole here: the flag is 0 until qsa_set_kv_elastic below).  A long prompt is then
     // not copied into slot 0.
     if (multi_gpu && o.batch > 0 && elastic_kv_floor(context) > 0) {
-        basalt::core::qsa_set_kv_elastic(0);   // qsa_state_bytes drops the K/V pools from an elastic state's size
+        swaggifier::core::qsa_set_kv_elastic(0);   // qsa_state_bytes drops the K/V pools from an elastic state's size
         for (size_t k = 0; k <= stages.size() && o.batch > 0; ++k) {
             const int dev = k == 0 ? 0 : stages[k - 1]->dev;
             const int64_t lo = k == 0 ? 0 : stages[k - 1]->lb;
             const int64_t hi = k == 0 ? split_at[0] : stages[k - 1]->le;
-            const basalt::core::OnDevice on_k(dev);
+            const swaggifier::core::OnDevice on_k(dev);
             size_t fb = 0, tb = 0;
-            if (basalt::core::gpu_mem_info(&fb, &tb) != cudaSuccess) continue;
-            const uint64_t solo_b = basalt::core::session_bytes(g, o.max_context, K, lo, hi);
-            const uint64_t slot_b = basalt::core::slot_state_bytes(g, o.max_context, lo, hi);
+            if (swaggifier::core::gpu_mem_info(&fb, &tb) != cudaSuccess) continue;
+            const uint64_t solo_b = swaggifier::core::session_bytes(g, o.max_context, K, lo, hi);
+            const uint64_t slot_b = swaggifier::core::slot_state_bytes(g, o.max_context, lo, hi);
             if (solo_b + slot_b > (uint64_t) fb) {
-                basalt::log::warn("basalt generate", "split: a slot of the whole context does not fit beside one "
+                swaggifier::log::warn("swaggifier generate", "split: a slot of the whole context does not fit beside one "
                                      "conversation on CUDA%d (%lld > %lld MiB): serving one conversation, no batch slots",
                              dev, (long long) ((solo_b + slot_b) >> 20), (long long) (fb >> 20));
                 o.batch = 0;
@@ -243,10 +243,10 @@ int sessions(Context& context) {
     // With slots a session's base is smaller: the slots' sessions are many, and an idle or short one would hold its
     // whole base out of the expert cache.
     const int64_t kv_floor = elastic_kv_floor(context);
-    basalt::core::qsa_set_kv_elastic(kv_floor);
+    swaggifier::core::qsa_set_kv_elastic(kv_floor);
     struct KvElasticGuard {
         bool active = true;
-        void reset() { if (active) { basalt::core::qsa_set_kv_elastic(0); active = false; } }
+        void reset() { if (active) { swaggifier::core::qsa_set_kv_elastic(0); active = false; } }
         ~KvElasticGuard() { reset(); }
     } kv_elastic_guard;
     // ---- CUDA0's session, and the stages' sessions: sized to each device's own layer range (the carve).  A
@@ -254,69 +254,69 @@ int sessions(Context& context) {
     // held all 48 layers' state whatever layers it ran, which is the same disease the chunked-QSA-prefill PR
     // fixed in llama.cpp: allocation sized by the whole model instead of the device's own work.
     {
-        const basalt::core::OnDevice on0(0);
+        const swaggifier::core::OnDevice on0(0);
         const int64_t hi0 = multi_gpu ? split_at[0] : -1;
-        if (cudaMalloc(&sbuf, basalt::core::session_bytes(g, o.max_context, K, 0, hi0)) != cudaSuccess) {
-            basalt::log::error("basalt generate", "session state allocation failed");
+        if (cudaMalloc(&sbuf, swaggifier::core::session_bytes(g, o.max_context, K, 0, hi0)) != cudaSuccess) {
+            swaggifier::log::error("swaggifier generate", "session state allocation failed");
             return 1;
         }
-        solo_kv_bytes = basalt::core::session_bytes(g, o.max_context, K, 0, hi0);
-        if (basalt::core::session_init(g, o.max_context, K, sbuf, ss, 0, hi0) == 0) {
-            basalt::log::error("basalt generate", "session_init failed");
+        solo_kv_bytes = swaggifier::core::session_bytes(g, o.max_context, K, 0, hi0);
+        if (swaggifier::core::session_init(g, o.max_context, K, sbuf, ss, 0, hi0) == 0) {
+            swaggifier::log::error("swaggifier generate", "session_init failed");
             return 1;
         }
         if (g.n_qsa_layers() > 0 && ss.qsa_states[ss.qsa_primary()].kv_mode == 1)
-            basalt::log::info("basalt generate", "KV streaming: %lld of %lld cells per QSA layer in VRAM, the K/V in "
+            swaggifier::log::info("swaggifier generate", "KV streaming: %lld of %lld cells per QSA layer in VRAM, the K/V in "
                                  "%.2f GiB of pinned RAM",
                          (long long) (ss.qsa_states[ss.qsa_primary()].n_slots * 4),
-                         (long long) o.max_context, (double) basalt::core::qsa_kv_host_bytes() / 1073741824.0);
+                         (long long) o.max_context, (double) swaggifier::core::qsa_kv_host_bytes() / 1073741824.0);
         // the PLE block above built everything but the history, which session_init has just carved
         ss.ple.hist = ss.ple_hist;
         // generate mode starts from an empty sequence, and nothing else zeroes this state before the prompt path or
         // the verifier reads it (--serve zeroes it per request when nothing is reused)
-        basalt::core::session_zero(ss, g, nullptr, main_cs);
+        swaggifier::core::session_zero(ss, g, nullptr, main_cs);
         if (cudaDeviceSynchronize() != cudaSuccess) {
-            basalt::log::error("basalt generate", "zeroing the session state failed");
+            swaggifier::log::error("swaggifier generate", "zeroing the session state failed");
             return 1;
         }
         if (wt.find("blk.1.ple_key.weight") != nullptr) {
             if (!ss.ple.ready()) {
-                basalt::log::error("basalt generate", "the PLE run is not ready after construction");
+                swaggifier::log::error("swaggifier generate", "the PLE run is not ready after construction");
                 return 1;
             }
-            basalt::log::info("basalt generate", "PLE on, table %llu rows of %s",
+            swaggifier::log::info("swaggifier generate", "PLE on, table %llu rows of %s",
                          (unsigned long long) ple_table.rows(), o.model.c_str());
         }
     }
     for (size_t i = 0; i < stages.size(); ++i) {
         GpuStage& st = *stages[i];
-        const basalt::core::OnDevice on(st.dev);
+        const swaggifier::core::OnDevice on(st.dev);
         void* sbuf_s = nullptr;
-        if (cudaMalloc(&sbuf_s, basalt::core::session_bytes(g, o.max_context, K, st.lb, st.le)) != cudaSuccess ||
-            basalt::core::session_init(g, o.max_context, K, sbuf_s, st.ss, st.lb, st.le) == 0) {
+        if (cudaMalloc(&sbuf_s, swaggifier::core::session_bytes(g, o.max_context, K, st.lb, st.le)) != cudaSuccess ||
+            swaggifier::core::session_init(g, o.max_context, K, sbuf_s, st.ss, st.lb, st.le) == 0) {
             if (sbuf_s != nullptr) cudaFree(sbuf_s);
-            basalt::log::error("basalt generate", "layer split, CUDA%d: the session state failed", st.dev);
+            swaggifier::log::error("swaggifier generate", "layer split, CUDA%d: the session state failed", st.dev);
             return 1;
         }
-        basalt::core::LoadProgress::kv(basalt::core::LoadProgress::cuda(st.dev),
-                                       basalt::core::session_bytes(g, o.max_context, K, st.lb, st.le), o.max_context);
+        swaggifier::core::LoadProgress::kv(swaggifier::core::LoadProgress::cuda(st.dev),
+                                       swaggifier::core::session_bytes(g, o.max_context, K, st.lb, st.le), o.max_context);
         const bool last = i + 1 == stages.size();
-        const basalt::core::WeightRef* wo_s = st.wt.find("output.weight");
+        const swaggifier::core::WeightRef* wo_s = st.wt.find("output.weight");
         if (wo_s == nullptr ||
             (last && !st.head.load(o.native_shards, *context.model_file, g.n_embd, wo_s->ne1, *context.reads, err))) {
-            basalt::log::error("basalt generate", "layer split, CUDA%d head: %s%s", st.dev,
+            swaggifier::log::error("swaggifier generate", "layer split, CUDA%d head: %s%s", st.dev,
                          wo_s == nullptr ? "output.weight is missing" : err.c_str(),
                          wo_s == nullptr ? "" : vram_free_note().c_str());
             return 1;
         }
         if (last)
             context.after->push_back([&st](std::string& e) {
-                const basalt::core::OnDevice on(st.dev);
+                const swaggifier::core::OnDevice on(st.dev);
                 return st.head.finish(e);
             });
         size_t fb = 0, tb = 0;
-        basalt::core::gpu_mem_info(&fb, &tb);
-        basalt::log::info("basalt generate", "layer split: CUDA%d holds its weights, session [%lld, %lld)%s; "
+        swaggifier::core::gpu_mem_info(&fb, &tb);
+        swaggifier::log::info("swaggifier generate", "layer split: CUDA%d holds its weights, session [%lld, %lld)%s; "
                              "%.2f GiB free", st.dev, (long long) st.lb, (long long) st.le,
                      last ? " and the head" : "", (double) fb / 1073741824.0);
     }
@@ -334,7 +334,7 @@ int sessions(Context& context) {
         const char* off = !o.serve ? "it needs --serve" : o.batch < 1 ? "it needs 1 or more slots"
                         : split_same ? "it needs each stage of a layer split on its own GPU" : nullptr;
         if (off != nullptr) {
-            basalt::log::warn("basalt generate", "%d slots are off: %s", o.batch, off);
+            swaggifier::log::warn("swaggifier generate", "%d slots are off: %s", o.batch, off);
             o.batch = 0;
         }
     }
@@ -347,68 +347,68 @@ int sessions(Context& context) {
             const int dev = k == 0 ? 0 : stages[k - 1]->dev;
             const int64_t lo = k == 0 ? 0 : stages[k - 1]->lb;
             const int64_t hi = k == 0 ? (multi_gpu ? split_at[0] : -1) : stages[k - 1]->le;
-            const basalt::core::OnDevice on_k(dev);
+            const swaggifier::core::OnDevice on_k(dev);
             uint64_t total = 0;
             for (int b = 0; b < fit; ++b) {
                 // a slot past the first keeps only the state a sequence has (the scratch a window runs on is the verifier's)
                 const uint64_t bytes = k == 0 && b == 0 && slot0_is_solo
-                                           ? basalt::core::session_bytes(g, slot_cap[(size_t) b], K, lo, hi)
-                                           : basalt::core::slot_state_bytes(g, slot_cap[(size_t) b], lo, hi);
+                                           ? swaggifier::core::session_bytes(g, slot_cap[(size_t) b], K, lo, hi)
+                                           : swaggifier::core::slot_state_bytes(g, slot_cap[(size_t) b], lo, hi);
                 if (k == 0 && b == 0 && slot0_is_solo) {
                     bslot_ss[0].push_back(SlotSession(&ss, SlotDelete{false}));
-                    basalt::log::info("basalt generate", "slots: slot 0 on CUDA%d is the solo session (%.2f GiB)", dev,
+                    swaggifier::log::info("swaggifier generate", "slots: slot 0 on CUDA%d is the solo session (%.2f GiB)", dev,
                                  (double) bytes / 1073741824.0);
                     continue;
                 }
-                SlotSession u(new basalt::core::SessionState(), SlotDelete{true, dev, nullptr});
+                SlotSession u(new swaggifier::core::SessionState(), SlotDelete{true, dev, nullptr});
                 void* buf = nullptr;
                 // with the elastic KV a slot past the first costs nothing until it holds a position: its state and its
                 // first cells are ranges the first kv_back maps (and the last kv_trim gives back)
-                basalt::core::KvArena* lazy = nullptr;
+                swaggifier::core::KvArena* lazy = nullptr;
                 if (kv_floor > 0) {
-                    lazy = new basalt::core::KvArena();
+                    lazy = new swaggifier::core::KvArena();
                     std::string ae;
                     if (!lazy->open({bytes}, 1, slot_cap[(size_t) b], ae)) { delete lazy; lazy = nullptr; }
                     else buf = lazy->array(0);
                 }
-                basalt::core::qsa_set_kv_lazy(lazy != nullptr);
+                swaggifier::core::qsa_set_kv_lazy(lazy != nullptr);
                 if ((lazy == nullptr && cudaMalloc(&buf, bytes) != cudaSuccess) ||
-                    basalt::core::slot_state_init(g, slot_cap[(size_t) b], K, buf, *u, k == 0 ? ss : stages[k - 1]->ss, lo, hi) == 0) {
+                    swaggifier::core::slot_state_init(g, slot_cap[(size_t) b], K, buf, *u, k == 0 ? ss : stages[k - 1]->ss, lo, hi) == 0) {
                     cudaGetLastError();
-                    basalt::core::qsa_set_kv_lazy(false);
+                    swaggifier::core::qsa_set_kv_lazy(false);
                     if (lazy != nullptr) delete lazy;
                     else if (buf != nullptr) cudaFree(buf);
                     size_t fb = 0, tb = 0;
-                    basalt::core::gpu_mem_info(&fb, &tb);
-                    basalt::log::warn("basalt generate", "%d slots: slot %d's session does not fit on CUDA%d "
+                    swaggifier::core::gpu_mem_info(&fb, &tb);
+                    swaggifier::log::warn("swaggifier generate", "%d slots: slot %d's session does not fit on CUDA%d "
                                          "(%.2f GiB, %.2f GiB free); %d slot%s", o.batch, b, dev,
                                  (double) bytes / 1073741824.0, (double) fb / 1073741824.0, b, b == 1 ? "" : "s");
                     fit = b;
                     break;
                 }
-                basalt::core::qsa_set_kv_lazy(false);
+                swaggifier::core::qsa_set_kv_lazy(false);
                 if (lazy != nullptr) {
                     u.get_deleter().arena = lazy;
                     u->kv_extra.push_back(lazy);
                     u->ple_prev[0] = u->ple_prev[1] = u->ple_token = -1;
                 } else {
                     u.get_deleter().buf = buf;
-                    basalt::core::slot_state_zero(*u, g, nullptr);
+                    swaggifier::core::slot_state_zero(*u, g, nullptr);
                 }
                 bslot_ss[k].push_back(std::move(u));
                 total += bytes;
-                basalt::log::info("basalt generate", "slots: slot %d on CUDA%d holds %lld tokens (%.2f GiB)", b, dev,
+                swaggifier::log::info("swaggifier generate", "slots: slot %d on CUDA%d holds %lld tokens (%.2f GiB)", b, dev,
                              (long long) slot_cap[(size_t) b], (double) bytes / 1073741824.0);
             }
             cudaDeviceSynchronize();
             size_t fb = 0, tb = 0;
-            basalt::core::gpu_mem_info(&fb, &tb);
-            basalt::log::info("basalt generate", "slots: %d slot sessions on CUDA%d (%.2f GiB in all); %.2f GiB free",
+            swaggifier::core::gpu_mem_info(&fb, &tb);
+            swaggifier::log::info("swaggifier generate", "slots: %d slot sessions on CUDA%d (%.2f GiB in all); %.2f GiB free",
                          (int) bslot_ss[k].size(), dev, (double) total / 1073741824.0, (double) fb / 1073741824.0);
         }
         for (auto& v : bslot_ss) if ((int) v.size() > fit) v.resize((size_t) fit);   // the same count on every stage
         if (fit < 1) {
-            basalt::log::warn("basalt generate", "slots are off: no slot session fits (a smaller "
+            swaggifier::log::warn("swaggifier generate", "slots are off: no slot session fits (a smaller "
                                  "--max-context, or KV streaming, --kv-resident, makes them smaller)");
             bslot_ss.clear();
             slot_cap.clear();
@@ -422,21 +422,21 @@ int sessions(Context& context) {
                     // what the slot backs now: its state, unless that is a range its first request maps, and its cells
                     const SlotSession& u = bslot_ss[k][(size_t) b];
                     const uint64_t sb = u.get_deleter().arena != nullptr ? 0
-                        : basalt::core::slot_state_bytes(g, slot_cap[(size_t) b], k == 0 ? 0 : stages[k - 1]->lb,
+                        : swaggifier::core::slot_state_bytes(g, slot_cap[(size_t) b], k == 0 ? 0 : stages[k - 1]->lb,
                                                          k == 0 ? (multi_gpu ? split_at[0] : -1) : stages[k - 1]->le);
-                    basalt::core::LoadProgress::kv(
-                        basalt::core::LoadProgress::cuda(k == 0 ? 0 : stages[k - 1]->dev),
-                        sb + basalt::core::session_kv_mapped_bytes(*u), slot_cap[(size_t) b], "slot");
+                    swaggifier::core::LoadProgress::kv(
+                        swaggifier::core::LoadProgress::cuda(k == 0 ? 0 : stages[k - 1]->dev),
+                        sb + swaggifier::core::session_kv_mapped_bytes(*u), slot_cap[(size_t) b], "slot");
                 }
             slot_cap.resize((size_t) fit);
             // the sessions' VRAM is the expert cache's: say what it costs (the slots carved on CUDA0 may be fewer than
             // were first carved when a later stage ran out)
             uint64_t kept = 0;
             for (int b = slot0_is_solo ? 1 : 0; b < o.batch; ++b)
-                kept += basalt::core::slot_state_bytes(g, slot_cap[(size_t) b], 0, multi_gpu ? split_at[0] : -1);
+                kept += swaggifier::core::slot_state_bytes(g, slot_cap[(size_t) b], 0, multi_gpu ? split_at[0] : -1);
             slot_kv_cuda0 = kept;
-            const uint64_t per_slot = basalt::core::slot_state_bytes(g, slot_cap[0], 0, multi_gpu ? split_at[0] : -1);
-            basalt::log::info("basalt generate", "%d slots: %.2f GiB of KV cache and state per slot (%lld tokens), "
+            const uint64_t per_slot = swaggifier::core::slot_state_bytes(g, slot_cap[0], 0, multi_gpu ? split_at[0] : -1);
+            swaggifier::log::info("swaggifier generate", "%d slots: %.2f GiB of KV cache and state per slot (%lld tokens), "
                                  "%.2f GiB in all; the slots beyond the solo one take %.2f GiB of VRAM on CUDA0 that "
                                  "the expert cache would otherwise hold", o.batch, (double) per_slot / 1073741824.0,
                          (long long) slot_cap[0], (double) (per_slot * (uint64_t) o.batch) / 1073741824.0,
@@ -445,36 +445,36 @@ int sessions(Context& context) {
     }
 
     // the drafter's K/V is elastic like the sessions' (MtpDrafter::load keeps it whole with a K/V per batch slot)
-    basalt::core::qsa_set_kv_elastic(kv_floor);
+    swaggifier::core::qsa_set_kv_elastic(kv_floor);
     if (!slot0_is_solo)
-        basalt::core::LoadProgress::kv(basalt::core::LoadProgress::cuda(0),
-                                       solo_kv_bytes + basalt::core::session_kv_mapped_bytes(ss), o.max_context);
+        swaggifier::core::LoadProgress::kv(swaggifier::core::LoadProgress::cuda(0),
+                                       solo_kv_bytes + swaggifier::core::session_kv_mapped_bytes(ss), o.max_context);
     // Secure MTP's CUDA0 allocations before the large host arena is registered with both CUDA contexts: the driver can
     // refuse the draft weights after mapping tens of GiB of host pages.
-    basalt::core::MtpDrafter mtp;
+    swaggifier::core::MtpDrafter mtp;
     if (!o.mtp.empty()) {
         if (o.spec < 2) o.mtp.clear();
         if (!o.mtp.empty()) mtp.set_prompt_len((int64_t) o.tokens.size());
         if (o.batch > 0) mtp.set_stores(o.batch, slot_cap, kv_floor > 0);   // a draft K/V per batch slot, backed with the slot's cells
         // the draft layer is the canonical model's MTP head (all its experts) even when the target is pruned: the model's
         // widths with the drafter's own expert count; `static` because MtpDrafter keeps a reference
-        static basalt::core::ModelGeometry draft_geometry;
-        draft_geometry = basalt::core::MtpDrafter::draft_geometry(basalt::core::MtpFiles::from(srcs), g);
+        static swaggifier::core::ModelGeometry draft_geometry;
+        draft_geometry = swaggifier::core::MtpDrafter::draft_geometry(swaggifier::core::MtpFiles::from(srcs), g);
         // say before the load that the draft layer is short of VRAM and what leaves it room: the cache is sized
         // before this, and a tight card can leave it nothing
         uint64_t mtp_load_u = 0;
         std::string perr;
         size_t free_b = 0, total_b = 0;
-        if (basalt::core::MtpDrafter::plan_bytes(basalt::core::MtpFiles::from(srcs), draft_geometry, mtp_load_u, perr) &&
-            mtp_load_u > 0 && basalt::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess &&
+        if (swaggifier::core::MtpDrafter::plan_bytes(swaggifier::core::MtpFiles::from(srcs), draft_geometry, mtp_load_u, perr) &&
+            mtp_load_u > 0 && swaggifier::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess &&
             (uint64_t) free_b < mtp_load_u)
-            basalt::log::warn("basalt generate", "the draft layer's load needs %lld MiB and %lld MiB is free on this "
+            swaggifier::log::warn("swaggifier generate", "the draft layer's load needs %lld MiB and %lld MiB is free on this "
                                  "card; a smaller --expert-cache or a larger --vram-reserve-mib leaves it room",
                          (long long) (mtp_load_u >> 20), (long long) (free_b >> 20));
         // with a layer split across GPUs the drafter stays on CUDA0 (the fastest card) and reads the last stage's
         // residual rows through a relay
-        if (!o.mtp.empty() && !mtp.load(basalt::core::MtpFiles::from(srcs), draft_geometry, ss, pipe_want ? basalt::core::kMtpChainMax : o.spec, *context.reads, err, o.mtp_window)) {
-            basalt::log::error("basalt generate", "%s%s (the draft layer's load needs %lld MiB; a smaller "
+        if (!o.mtp.empty() && !mtp.load(swaggifier::core::MtpFiles::from(srcs), draft_geometry, ss, pipe_want ? swaggifier::core::kMtpChainMax : o.spec, *context.reads, err, o.mtp_window)) {
+            swaggifier::log::error("swaggifier generate", "%s%s (the draft layer's load needs %lld MiB; a smaller "
                                                  "--expert-cache or a larger --vram-reserve-mib leaves it room)",
                          err.c_str(), vram_free_note().c_str(), (long long) (mtp_load_u >> 20));
             return 1;
@@ -483,82 +483,82 @@ int sessions(Context& context) {
         // a slot's draft K/V ring is backed and given back with its cells (the solo session's, with its floor)
         if (o.batch > 0 && kv_floor > 0 && mtp.main_store() > 0) {
             for (int b = 0; b < o.batch; ++b)
-                if (basalt::core::KvArena* a = mtp.store_arena(b)) bslot_ss[0][(size_t) b]->kv_extra.push_back(a);
-            if (basalt::core::KvArena* a = mtp.store_arena(mtp.main_store())) {
+                if (swaggifier::core::KvArena* a = mtp.store_arena(b)) bslot_ss[0][(size_t) b]->kv_extra.push_back(a);
+            if (swaggifier::core::KvArena* a = mtp.store_arena(mtp.main_store())) {
                 ss.kv_extra.push_back(a);
-                if (!a->map(std::min<int64_t>(kv_floor, ss.max_cells), err)) { basalt::log::error("basalt generate", "%s", err.c_str()); return 1; }
+                if (!a->map(std::min<int64_t>(kv_floor, ss.max_cells), err)) { swaggifier::log::error("swaggifier generate", "%s", err.c_str()); return 1; }
             }
         }
     }
     // the block drafter (the pack's dflash2 section) in place of the MTP: one ring set per slot
-    basalt::core::Dflash2Drafter dflash2;
+    swaggifier::core::Dflash2Drafter dflash2;
     if (!o.dflash2.empty() && o.spec >= 2 &&
         !dflash2.load(srcs.dflash2, srcs.mtp_draft_vocab, model_file.meta(), g, std::max(o.batch, 1),
-                      basalt::models::qwen4exp::window_rows(o), err)) {
-        basalt::log::error("basalt generate", "%s%s", err.c_str(), vram_free_note().c_str());
+                      swaggifier::models::qwen4exp::window_rows(o), err)) {
+        swaggifier::log::error("swaggifier generate", "%s%s", err.c_str(), vram_free_note().c_str());
         return 1;
     }
     const bool df_on = dflash2.on();
     // the DMTP drafter (the pack's dmtp section): the MTP's T1 plus a block for T2..T7; one ring set per slot
-    basalt::core::DmtpDrafter dmtp;
+    swaggifier::core::DmtpDrafter dmtp;
     if (!o.dmtp.empty() && o.spec >= 2 &&
         !dmtp.load(srcs.dmtp, model_file.meta(), g, std::max(o.batch, 1), std::min(o.max_context, (int64_t) 262144),
-                   basalt::core::dmtp_weights_of(o.dmtp_weights), err)) {
-        basalt::log::error("basalt generate", "%s%s", err.c_str(), vram_free_note().c_str());
+                   swaggifier::core::dmtp_weights_of(o.dmtp_weights), err)) {
+        swaggifier::log::error("swaggifier generate", "%s%s", err.c_str(), vram_free_note().c_str());
         return 1;
     }
     const bool dm_on = dmtp.on();
     kv_elastic_guard.reset();   // every later state: whole
     const bool mtp_on = !o.mtp.empty();
-    const basalt::core::QsaState* const mtp_kv = mtp_on ? &mtp.kv_state() : nullptr;   // the draft layer's K/V, if any
+    const swaggifier::core::QsaState* const mtp_kv = mtp_on ? &mtp.kv_state() : nullptr;   // the draft layer's K/V, if any
     // THE HEAD BEFORE THE CACHE, AND BEFORE THE ARENA.  The expert cache takes what is free minus the reserve, so
     // everything allocated after it comes out of the reserve.  Loaded first, the cache is sized around the native
     // head, and the head is not refused after the expert arena has registered tens of GiB of host pages, like the
     // drafter above.
-    const basalt::core::WeightRef* wo = wt.find("output.weight");
-    if (wo == nullptr) { basalt::log::error("basalt generate", "output.weight is missing"); return 1; }
+    const swaggifier::core::WeightRef* wo = wt.find("output.weight");
+    if (wo == nullptr) { swaggifier::log::error("swaggifier generate", "output.weight is missing"); return 1; }
     const int64_t n_vocab = wo->ne1;
     // --grammar on: the token texts the grammar walks, read from the pack's tokenizer files
-    std::optional<basalt::program::grammar::PackVocab> grammar_vocab;
+    std::optional<swaggifier::program::grammar::PackVocab> grammar_vocab;
     if (o.serve && o.grammar) {
         std::vector<uint8_t> vj, tj;
         std::string gerr;
-        basalt::program::grammar::PackVocab pv;
-        if (!basalt::core::read_range(model_file.range("tokenizer/vocab.json"), vj, gerr) ||
-            !basalt::core::read_range(model_file.range("tokenizer/token_type.json"), tj, gerr))
+        swaggifier::program::grammar::PackVocab pv;
+        if (!swaggifier::core::read_range(model_file.range("tokenizer/vocab.json"), vj, gerr) ||
+            !swaggifier::core::read_range(model_file.range("tokenizer/token_type.json"), tj, gerr))
             return fatal_start_error("--grammar on: the pack has no tokenizer files: " + gerr);
         std::vector<int32_t> ends;
         for (int64_t e : o.eos_ids) ends.push_back((int32_t) e);
-        if (!basalt::program::grammar::vocab_from_pack(std::string_view((const char*) vj.data(), vj.size()),
+        if (!swaggifier::program::grammar::vocab_from_pack(std::string_view((const char*) vj.data(), vj.size()),
                                                        std::string_view((const char*) tj.data(), tj.size()),
                                                        (size_t) n_vocab, ends, pv, gerr))
             return fatal_start_error("--grammar on: " + gerr);
         grammar_vocab = std::move(pv);
     }
-    basalt::core::NativeHead native_head;
-    basalt::core::NativeHead mtp_head;   // a layer split: the drafter's copy of the head on CUDA0
+    swaggifier::core::NativeHead native_head;
+    swaggifier::core::NativeHead mtp_head;   // a layer split: the drafter's copy of the head on CUDA0
     if (multi_gpu && mtp_on) {
         if (!mtp_head.load(o.native_shards, *context.model_file, g.n_embd, n_vocab, *context.reads, err)) {
-            basalt::log::error("basalt generate", "%s%s", err.c_str(), vram_free_note().c_str());
+            swaggifier::log::error("swaggifier generate", "%s%s", err.c_str(), vram_free_note().c_str());
             return 1;
         }
         context.after->push_back([&mtp_head](std::string& e) {
-            const basalt::core::OnDevice on(0);
+            const swaggifier::core::OnDevice on(0);
             return mtp_head.finish(e);
         });
     }
     if (!multi_gpu) {   // a layer split's head is on its last stage
         const auto head_t0 = std::chrono::steady_clock::now();
         if (!native_head.load(o.native_shards, *context.model_file, g.n_embd, n_vocab, *context.reads, err)) {
-            basalt::log::error("basalt generate", "%s%s", err.c_str(), vram_free_note().c_str());
+            swaggifier::log::error("swaggifier generate", "%s%s", err.c_str(), vram_free_note().c_str());
             return 1;
         }
         context.after->push_back([&native_head](std::string& e) {
-            const basalt::core::OnDevice on(0);
+            const swaggifier::core::OnDevice on(0);
             return native_head.finish(e);
         });
-        basalt::log::info("basalt generate", "native head: %s, %llu bytes, in %.1f s",
-                     native_head.i8() != nullptr ? "int8 rows" : basalt::ggml_type_name((uint32_t) native_head.type()),
+        swaggifier::log::info("swaggifier generate", "native head: %s, %llu bytes, in %.1f s",
+                     native_head.i8() != nullptr ? "int8 rows" : swaggifier::ggml_type_name((uint32_t) native_head.type()),
                      (unsigned long long) native_head.weight_bytes(),
                      std::chrono::duration<double>(std::chrono::steady_clock::now() - head_t0).count());
     }
@@ -566,7 +566,7 @@ int sessions(Context& context) {
     float* d_logits = nullptr;
     if (cudaMalloc(&d_logits, (size_t) n_vocab * 4) != cudaSuccess) {
         (void) cudaGetLastError();
-        basalt::log::error("basalt generate", "the logits buffer failed%s", vram_free_note().c_str());
+        swaggifier::log::error("swaggifier generate", "the logits buffer failed%s", vram_free_note().c_str());
         return 1;
     }
 

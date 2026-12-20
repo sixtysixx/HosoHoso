@@ -1,10 +1,10 @@
 // src/models/deepseek41/dspark_parity.cpp - parity of the DSpark drafter's kernels against plain CPU references, at the
 // drafter's geometry (5120 -> 2304 -> 5120 MXFP4 experts, 512-wide latents, a 129280-row rank-256 Markov table), with
 // a microbench line for the expert kernels; and a drafter that keeps some experts computes what the whole one does on them.
-#include "basalt/core/device_copy.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/kernels/sampler.hpp"
-#include "basalt/models/deepseek41/kernels.hpp"
+#include "swaggifier/core/device_copy.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/kernels/sampler.hpp"
+#include "swaggifier/models/deepseek41/kernels.hpp"
 #include "models/deepseek41/dspark.hpp"
 #include "models/deepseek41/dspark_kernels.hpp"
 #include "models/deepseek41/kernels/test_util.hpp"
@@ -19,7 +19,7 @@
 #include <random>
 #include <vector>
 
-using namespace basalt::models::deepseek41;
+using namespace swaggifier::models::deepseek41;
 using dstest::check;
 using dstest::Dev;
 
@@ -113,8 +113,8 @@ int main() {
     Dev<int32_t> did(ids);
     cudaStream_t qs;
     check(cudaStreamCreate(&qs), "stream");
-    Dev<uint8_t> dxq(basalt::kernels::native_q8_1_bytes(kIn, kT)), dhq(basalt::kernels::native_q8_1_bytes(kT * kK * kFF, 1));
-    basalt::kernels::native_quantize_q8_1(dx.p, dxq.p, kIn, kT, qs);
+    Dev<uint8_t> dxq(swaggifier::kernels::native_q8_1_bytes(kIn, kT)), dhq(swaggifier::kernels::native_q8_1_bytes(kT * kK * kFF, 1));
+    swaggifier::kernels::native_quantize_q8_1(dx.p, dxq.p, kIn, kT, qs);
     dspark_moe_gate_up(dg.p, du.p, kIn, kFF, dxq.p, did.p, kT, kK, 10.f, nullptr, dhq.p, qs);
     dspark_moe_down(dd.p, kFF, kOut, dhq.p, did.p, kT, kK, nullptr, dout.p, qs);
     check(cudaDeviceSynchronize(), "experts");
@@ -169,13 +169,13 @@ int main() {
     {   // a head that reads two rows: the other rows are skipped (zeros out of down), the two keep their bits
         Dev<int32_t> dlive(std::vector<int32_t>{2});
         Dev<float> dout2((size_t) kT * kK * kOut);
-        Dev<uint8_t> dhq2(basalt::kernels::native_q8_1_bytes(kT * kK * kFF, 1));
+        Dev<uint8_t> dhq2(swaggifier::kernels::native_q8_1_bytes(kT * kK * kFF, 1));
         dspark_moe_gate_up(dg.p, du.p, kIn, kFF, dxq.p, did.p, kT, kK, 10.f, dlive.p, dhq2.p, qs);
         dspark_moe_down(dd.p, kFF, kOut, dhq2.p, did.p, kT, kK, dlive.p, dout2.p, qs);
         check(cudaDeviceSynchronize(), "live rows");
         const std::vector<float> b = dout2.down();
         const std::vector<uint8_t> hqb = dhq2.down();
-        const size_t live_hq = basalt::kernels::native_q8_1_bytes(2 * kK * kFF, 1), live_o = (size_t) 2 * kK * kOut;
+        const size_t live_hq = swaggifier::kernels::native_q8_1_bytes(2 * kK * kFF, 1), live_o = (size_t) 2 * kK * kOut;
         bool same = std::memcmp(o_got.data(), b.data(), live_o * 4) == 0 && std::memcmp(hq_got.data(), hqb.data(), live_hq) == 0;
         for (size_t i = live_o; i < b.size(); ++i) same = same && b[i] == 0.f;
         std::printf("%-22s %s\n", "moe live rows", same ? "bitwise" : "FAIL");
@@ -183,8 +183,8 @@ int main() {
     }
     {   // a token's q8_1 hidden state and down output must not depend on the block width or token position
         constexpr int kRow = 2;
-        const size_t xq_row = basalt::kernels::native_q8_1_bytes(kIn, 1);
-        const size_t hq_row = basalt::kernels::native_q8_1_bytes(kK * kFF, 1);
+        const size_t xq_row = swaggifier::kernels::native_q8_1_bytes(kIn, 1);
+        const size_t hq_row = swaggifier::kernels::native_q8_1_bytes(kK * kFF, 1);
         const size_t o_row = (size_t) kK * kOut;
         Dev<uint8_t> dhq1(hq_row);
         Dev<float> dout1(o_row);
@@ -419,7 +419,7 @@ int main() {
         Dev<uint8_t> dfc(fc), dwkv(wkv);
         Dev<float> dfeat(feats), denc(enc), dkvn(kvn), dfreq(freq), mx((size_t) kRows * 5120), mxn((size_t) kRows * 5120),
             kvraw((size_t) kRows * kLat);
-        Dev<uint8_t> xq(basalt::kernels::native_q8_1_bytes(kFf, kRows));
+        Dev<uint8_t> xq(swaggifier::kernels::native_q8_1_bytes(kFf, kRows));
         Dev<uint16_t> staged((size_t) 3 * kStage * kLat), ring0((size_t) kRing * kLat), ring1((size_t) kRing * kLat),
             ring2((size_t) kRing * kLat), ref((size_t) kRing * kLat);
         const int64_t pos0 = 1000;   // slots past the ring's end wrap
@@ -427,16 +427,16 @@ int main() {
         for (int j = 0; j < kRows; ++j) pos[j] = (int32_t) (pos0 + j);
         Dev<int32_t> dpos(pos);
         const auto project = [&](const float* f, int n, uint16_t* rows, int slots) {
-            basalt::kernels::native_quantize_q8_1(f, xq.p, kFf, n, qs);
-            basalt::kernels::native_mmvq(8, dfc.p, xq.p, mx.p, kFf, 5120, n, qs);
+            swaggifier::kernels::native_quantize_q8_1(f, xq.p, kFf, n, qs);
+            swaggifier::kernels::native_mmvq(8, dfc.p, xq.p, mx.p, kFf, 5120, n, qs);
             rms_norm_rows(mx.p, denc.p, n, 5120, 1e-20f, mxn.p, nullptr);
-            basalt::kernels::native_quantize_q8_1(mxn.p, xq.p, 5120, n, qs);
-            basalt::kernels::native_mmvq(8, dwkv.p, xq.p, kvraw.p, 5120, kLat, n, qs);
+            swaggifier::kernels::native_quantize_q8_1(mxn.p, xq.p, 5120, n, qs);
+            swaggifier::kernels::native_mmvq(8, dwkv.p, xq.p, kvraw.p, 5120, kLat, n, qs);
             dspark_kv_rope(kvraw.p, dkvn.p, dpos.p, n, 1e-20f, dfreq.p, nullptr, rows, slots, qs);
         };
         project(dfeat.p, kRows, staged.p, kStage);   // stage 0's rows; the other two stages hold copies of them
-        check(basalt::core::device_copy(staged.p + (size_t) kStage * kLat, staged.p, (size_t) kStage * kLat * 2, cudaMemcpyDeviceToDevice), "copy");
-        check(basalt::core::device_copy(staged.p + (size_t) 2 * kStage * kLat, staged.p, (size_t) kStage * kLat * 2, cudaMemcpyDeviceToDevice), "copy");
+        check(swaggifier::core::device_copy(staged.p + (size_t) kStage * kLat, staged.p, (size_t) kStage * kLat * 2, cudaMemcpyDeviceToDevice), "copy");
+        check(swaggifier::core::device_copy(staged.p + (size_t) 2 * kStage * kLat, staged.p, (size_t) kStage * kLat * 2, cudaMemcpyDeviceToDevice), "copy");
         bool same = true;
         for (int q = 1; q <= kRows; ++q) {
             check(cudaMemset(ref.p, 0, ref.n * 2), "memset");
@@ -567,7 +567,7 @@ int main() {
 
         auto check_case = [&](const char* label, const std::vector<float>& host_row, const Dev<float>& dev_row,
                               const DsparkDrawMeta& m, int step_i, cudaGraphExec_t graph = nullptr) -> bool {
-            check(basalt::core::device_copy(ds_meta.p, &m, sizeof(m), cudaMemcpyHostToDevice), "meta h2d");
+            check(swaggifier::core::device_copy(ds_meta.p, &m, sizeof(m), cudaMemcpyHostToDevice), "meta h2d");
             if (graph) {
                 check(cudaGraphLaunch(graph, qs), "sample graph launch");
             } else {
@@ -631,7 +631,7 @@ int main() {
         // Microbench dspark_sample_row at DeepSeek-V4.1 vocab (129,280)
         {
             const DsparkDrawMeta bm{100, 42ull, 64, 1, 0.7f, 0.95f, 0.05f};
-            check(basalt::core::device_copy(ds_meta.p, &bm, sizeof(bm), cudaMemcpyHostToDevice), "bm meta");
+            check(swaggifier::core::device_copy(ds_meta.p, &bm, sizeof(bm), cudaMemcpyHostToDevice), "bm meta");
             for (int i = 0; i < 5; ++i)
                 dspark_sample_row(ds_log.p, kV, ds_meta.p, 0, ds_pick.p, ds_qids.p, ds_qp.p, ds_ws.p, qs);
             cudaEventRecord(e0, qs);
@@ -645,7 +645,7 @@ int main() {
             std::printf("bench: dspark_sample_row (V=%d, k=64) %.1f us\n", kV, 1000.0 * sms / kSReps);
         }
 
-        // End-to-end Leviathan/Chen losslessness: dspark_sample_row -> basalt::kernels::sample_tokens(..., n_drawn=1)
+        // End-to-end Leviathan/Chen losslessness: dspark_sample_row -> swaggifier::kernels::sample_tokens(..., n_drawn=1)
         {
             constexpr int kSV = 4096;
             constexpr int kDraws = 16000;
@@ -684,7 +684,7 @@ int main() {
                 m_q.pos = n;
                 check(cudaMemcpyAsync(d_m.p, &m_q, sizeof(m_q), cudaMemcpyHostToDevice, qs), "m_q h2d");
                 dspark_sample_row(dq_log.p, kSV, d_m.p, 0, d_draft.p, d_qids.p, d_qp.p, ds_ws.p, qs);
-                basalt::kernels::SamplerParams sp{};
+                swaggifier::kernels::SamplerParams sp{};
                 sp.top_k = m_q.top_k;
                 sp.top_p = m_q.top_p;
                 sp.min_p = m_q.min_p;
@@ -698,7 +698,7 @@ int main() {
                 sp.q_p = d_qp.p;
                 sp.q_n = kDsparkQMax;
                 sp.n_drawn = 1;
-                basalt::kernels::sample_tokens(dp_log.p, 1, kSV, nullptr, 0, sp, d_out.p, qs);
+                swaggifier::kernels::sample_tokens(dp_log.p, 1, kSV, nullptr, 0, sp, d_out.p, qs);
                 check(cudaMemcpyAsync(h_pair + 0, d_draft.p, sizeof(int32_t), cudaMemcpyDeviceToHost, qs), "draft d2h");
                 check(cudaMemcpyAsync(h_pair + 1, d_out.p, sizeof(int32_t), cudaMemcpyDeviceToHost, qs), "out d2h");
                 check(cudaStreamSynchronize(qs), "draw sync");
@@ -735,12 +735,12 @@ int main() {
             Dev<int32_t> d_drafts(kDsparkBlock), d_wout(kRows), d_wqids((size_t) kDsparkBlock * kDsparkQMax);
             Dev<float> d_wqp((size_t) kDsparkBlock * kDsparkQMax);
             const DsparkDrawMeta wm{500, 314159ull, 64, 1, 0.7f, 0.95f, 0.05f};
-            check(basalt::core::device_copy(ds_meta.p, &wm, sizeof(wm), cudaMemcpyHostToDevice), "wm h2d");
+            check(swaggifier::core::device_copy(ds_meta.p, &wm, sizeof(wm), cudaMemcpyHostToDevice), "wm h2d");
             for (int i = 0; i < kDsparkBlock; ++i) {
                 dspark_sample_row(d_wlog.p + (size_t) i * kV, kV, ds_meta.p, i, d_drafts.p + i,
                                   d_wqids.p + (size_t) i * kDsparkQMax, d_wqp.p + (size_t) i * kDsparkQMax, ds_ws.p, qs);
             }
-            basalt::kernels::SamplerParams sp{};
+            swaggifier::kernels::SamplerParams sp{};
             sp.top_k = wm.top_k;
             sp.top_p = wm.top_p;
             sp.min_p = wm.min_p;
@@ -754,7 +754,7 @@ int main() {
             sp.q_p = d_wqp.p;
             sp.q_n = kDsparkQMax;
             sp.n_drawn = kDsparkBlock;
-            basalt::kernels::sample_tokens(d_wlog.p, kRows, kV, nullptr, 0, sp, d_wout.p, qs);
+            swaggifier::kernels::sample_tokens(d_wlog.p, kRows, kV, nullptr, 0, sp, d_wout.p, qs);
             check(cudaStreamSynchronize(qs), "window sync");
             const auto dr = d_drafts.down();
             const auto out = d_wout.down();
@@ -842,14 +842,14 @@ int main() {
             for (int32_t& id : bids) id = (int32_t) (rng() % kE);
             Dev<float> dbx(bx), bdout((size_t) kMS * kT * kK * kOut), sdout((size_t) kMS * kT * kK * kOut);
             Dev<int32_t> dbid(bids), dlive_s(live_per_slot);
-            Dev<uint8_t> dbxq(basalt::kernels::native_q8_1_bytes(kIn, kMS * kT)),
-                bdhq(basalt::kernels::native_q8_1_bytes(kMS * kT * kK * kFF, 1)),
-                sdhq(basalt::kernels::native_q8_1_bytes(kMS * kT * kK * kFF, 1));
-            basalt::kernels::native_quantize_q8_1(dbx.p, dbxq.p, kIn, kMS * kT, qs);
+            Dev<uint8_t> dbxq(swaggifier::kernels::native_q8_1_bytes(kIn, kMS * kT)),
+                bdhq(swaggifier::kernels::native_q8_1_bytes(kMS * kT * kK * kFF, 1)),
+                sdhq(swaggifier::kernels::native_q8_1_bytes(kMS * kT * kK * kFF, 1));
+            swaggifier::kernels::native_quantize_q8_1(dbx.p, dbxq.p, kIn, kMS * kT, qs);
             dspark_moe_gate_up(dg.p, du.p, kIn, kFF, dbxq.p, dbid.p, kMS * kT, kK, 10.f, dlive_s.p, bdhq.p, qs, kT);
             dspark_moe_down(dd.p, kFF, kOut, bdhq.p, dbid.p, kMS * kT, kK, dlive_s.p, bdout.p, qs, kT);
-            const size_t xq_slot = basalt::kernels::native_q8_1_bytes(kIn, kT);
-            const size_t hq_slot = basalt::kernels::native_q8_1_bytes(kT * kK * kFF, 1);
+            const size_t xq_slot = swaggifier::kernels::native_q8_1_bytes(kIn, kT);
+            const size_t hq_slot = swaggifier::kernels::native_q8_1_bytes(kT * kK * kFF, 1);
             for (int s = 0; s < kMS; ++s) {
                 dspark_moe_gate_up(dg.p, du.p, kIn, kFF, dbxq.p + (size_t) s * xq_slot, dbid.p + (size_t) s * kT * kK,
                                    kT, kK, 10.f, dlive_s.p + s, sdhq.p + (size_t) s * hq_slot, qs);
@@ -912,7 +912,7 @@ int main() {
             for (int s = 0; s < kS && ok; ++s) {
                 std::vector<int32_t> init_tok(kT + 1, 0);
                 init_tok[0] = btok[(size_t) s * (kT + 1)];
-                check(basalt::core::device_copy(stok.p, init_tok.data(), (kT + 1) * sizeof(int32_t),
+                check(swaggifier::core::device_copy(stok.p, init_tok.data(), (kT + 1) * sizeof(int32_t),
                                                 cudaMemcpyHostToDevice),
                       "solo tok h2d");
                 for (int i = 0; i < kSteps; ++i) {
@@ -970,7 +970,7 @@ int main() {
                 Dev<DsparkDrawMeta> sm1(1);
                 bool sok = true;
                 for (int s = 0; s < kSS && sok; ++s) {
-                    check(basalt::core::device_copy(sm1.p, &smeta[(size_t) s], sizeof(DsparkDrawMeta),
+                    check(swaggifier::core::device_copy(sm1.p, &smeta[(size_t) s], sizeof(DsparkDrawMeta),
                                                     cudaMemcpyHostToDevice),
                           "sm1 h2d");
                     dspark_sample_row(dbcol.p + (size_t) s * kV, kV, sm1.p, 1, spick.p, sqids.p, sqp.p, dsws_b.p, qs);

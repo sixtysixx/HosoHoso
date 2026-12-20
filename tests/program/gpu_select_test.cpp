@@ -1,20 +1,20 @@
 // tests/program/gpu_select_test.cpp - the gpu, gpu-mode and gpu-share settings over fake card tables: parsing, every error
 // text, the card choice, the model's modes, the roles.
-#include "basalt/program/gpu_select.hpp"
+#include "swaggifier/program/gpu_select.hpp"
 
-#include "basalt/core/cuda_cc.hpp"
-#include "basalt/platform/process.hpp"
+#include "swaggifier/core/cuda_cc.hpp"
+#include "swaggifier/platform/process.hpp"
 
 #include <cstdio>
 #include <cstdlib>
 #include <string>
 
-using namespace basalt::program;
+using namespace swaggifier::program;
 
 // the capability this build is for: the build's own cards in the tests use kOursMajor.kOursMinor
-static const int kOursMajor = basalt::core::kCudaCCMajor;
-static const int kOursMinor = basalt::core::kCudaCCMinor;
-static const std::string kOurs = basalt::core::cuda_cc_name();
+static const int kOursMajor = swaggifier::core::kCudaCCMajor;
+static const int kOursMinor = swaggifier::core::kCudaCCMinor;
+static const std::string kOurs = swaggifier::core::cuda_cc_name();
 
 static int g_fail = 0;
 #define CHECK(c)                                                              \
@@ -199,7 +199,7 @@ int main() {
         GpuChoice two;
         two.cards = {0, 1};
         two.mode = GpuMode::Peer;
-        if constexpr (basalt::core::kCudaCC == 89) {
+        if constexpr (swaggifier::core::kCudaCC == 89) {
             CHECK_STR(check_gpu_modes(two, "Hy4-flash", hy4, ada), "");
         } else {
             CHECK_STR(check_gpu_modes(two, "Hy4-flash", hy4, ada), "gpu-mode peer: GPU 1 (RTX 4060 Ti) is sm_89; Hy4-flash runs peer on " + kOurs + " cards");
@@ -217,7 +217,7 @@ int main() {
     {
         const std::vector<GpuCard> v = {card(0, "RTX 5070 Ti", kOursMajor, kOursMinor, 896, 16), card(1, "RTX 3090", 8, 6, 936, 24),
                                         card(2, "RTX 5090", kOursMajor, kOursMinor, 1792, 32), card(3, "RTX 5060 Ti", kOursMajor, kOursMinor, 448, 16)};
-#if defined(BASALT_PEER_AMPERE)
+#if defined(SWAGGIFIER_PEER_AMPERE)
         CHECK_STR(pick("all", v, "peer").error, "");
         CHECK_STR(cards(pick("all", v, "peer")), "0,1,2,3");
         CHECK_STR(check_gpu_modes(pick("0,1", v, "peer"), "Hy4-flash", GpuModes{4, 0, 0}, v),
@@ -232,7 +232,7 @@ int main() {
         CHECK_STR(pick("0,1", v, "tensor").error, "gpu-mode tensor: GPU 1 (RTX 3090) is sm_86; split and tensor run on " + kOurs + " cards (peer takes sm_86 in a -DPEER_AMPERE=ON build)");
         GpuChoice c = pick("", v);
         CHECK_STR(cards(c), "0");
-#if defined(BASALT_PEER_AMPERE)
+#if defined(SWAGGIFIER_PEER_AMPERE)
         CHECK_STR(c.warning, "GPU 1 (RTX 3090), GPU 2 (RTX 5090), GPU 3 (RTX 5060 Ti) unused; to use more cards set gpu (0,1 or all) and gpu-mode");
 #else
         CHECK_STR(c.warning, "GPU 2 (RTX 5090), GPU 3 (RTX 5060 Ti) unused; to use more cards set gpu (0,1 or all) and gpu-mode");
@@ -241,7 +241,7 @@ int main() {
         CHECK_STR(pick("1,0", v, "peer").error, "gpu 1,0: GPU 1 (RTX 3090) is sm_86; the main card must be " + kOurs);
     }
     // An Ada (sm_89) card beside a build-native card: rejected on non-sm_89 builds (except peer with PEER_ADA), accepted on sm_89 builds
-    if constexpr (basalt::core::kCudaCC != 89) {
+    if constexpr (swaggifier::core::kCudaCC != 89) {
         const std::vector<GpuCard> v = {card(0, "RTX 5080", kOursMajor, kOursMinor, 960, 16), card(1, "RTX 4060 Ti", 8, 9, 288, 16)};
         CHECK_STR(pick("1,0", v, "peer").error, "gpu 1,0: GPU 1 (RTX 4060 Ti) is sm_89; the main card must be " + kOurs);
         CHECK_STR(pick("1,0", v, "split").error, "gpu 1,0: GPU 1 (RTX 4060 Ti) is sm_89; the main card must be " + kOurs);
@@ -250,7 +250,7 @@ int main() {
                   "gpu-mode split: GPU 1 (RTX 4060 Ti) is sm_89; split and tensor run on " + kOurs + " cards (peer takes sm_89 in a -DPEER_ADA=ON build)");
         CHECK_STR(pick("all", v, "tensor").error,
                   "gpu-mode tensor: GPU 1 (RTX 4060 Ti) is sm_89; split and tensor run on " + kOurs + " cards (peer takes sm_89 in a -DPEER_ADA=ON build)");
-#if defined(BASALT_PEER_ADA)
+#if defined(SWAGGIFIER_PEER_ADA)
         CHECK_STR(cards(pick("0,1", v, "peer")), "0,1");
         CHECK_STR(cards(pick("all", v, "peer")), "0,1");
 #else
@@ -270,12 +270,12 @@ int main() {
         CHECK_STR(cards(pick("", v)), "0");
         CHECK(!pick("", v).warning.empty());
     }
-    // A first card Basalt cannot run: unset is an error.
+    // A first card Swaggifier cannot run: unset is an error.
     {
-        const GpuCard other = basalt::core::kCudaCC == 89
+        const GpuCard other = swaggifier::core::kCudaCC == 89
             ? card(0, "RTX 5090", 12, 0, 1792, 32)
             : card(0, "RTX 4090", 8, 9, 1008, 24);
-        const std::string other_desc = basalt::core::kCudaCC == 89
+        const std::string other_desc = swaggifier::core::kCudaCC == 89
             ? "GPU 0 (RTX 5090) is sm_120"
             : "GPU 0 (RTX 4090) is sm_89";
         const std::vector<GpuCard> v = {other, card(1, "Main Card", kOursMajor, kOursMinor, 1792, 32)};
@@ -295,7 +295,7 @@ int main() {
     }
     // Under CUDA_VISIBLE_DEVICES the numbers count within its list, and the narrowed list keeps its tokens.
     {
-        basalt::platform::set_env("CUDA_VISIBLE_DEVICES", "1,0");
+        swaggifier::platform::set_env("CUDA_VISIBLE_DEVICES", "1,0");
         bool known = false;
         const std::vector<GpuCard> v = visible_gpus(known);
         CHECK(known && v.size() == 2);
@@ -308,7 +308,7 @@ int main() {
             const char* order = std::getenv("CUDA_DEVICE_ORDER");
             CHECK_STR(order ? order : "", "PCI_BUS_ID");
         }
-        basalt::platform::set_env("CUDA_VISIBLE_DEVICES", "-1");
+        swaggifier::platform::set_env("CUDA_VISIBLE_DEVICES", "-1");
         CHECK(visible_gpus(known).empty() && known);
     }
     CHECK_STR(gpu_identity(3), "0,1,2");

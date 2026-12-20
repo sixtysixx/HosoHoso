@@ -4,7 +4,7 @@
 // in the kernel from BF16 weights, and given), and the conditioner's norm.  Max abs and rel error reported per kernel (rel
 // by the reference's largest magnitude); a row's values are the same at any row count.
 
-#include "basalt/models/qwen4exp/kernels/dmtp_ops.hpp"
+#include "swaggifier/models/qwen4exp/kernels/dmtp_ops.hpp"
 
 #include <cuda_runtime.h>
 
@@ -17,7 +17,7 @@
 #include <random>
 #include <vector>
 
-namespace k = basalt::kernels;
+namespace k = swaggifier::kernels;
 
 namespace {
 

@@ -7,8 +7,8 @@
 //   up   : mixed[d] = mean_c xn[c,d] * sigmoid(q_up[c*n_embd + d] . lo), and R' into R_out
 //
 // Every token's values come from the same operations in the same order whatever the token count.
-#include "basalt/models/qwen4exp/kernels/fused_gr.hpp"
-#include "basalt/models/qwen4exp/kernels/hc_fused.hpp"
+#include "swaggifier/models/qwen4exp/kernels/fused_gr.hpp"
+#include "swaggifier/models/qwen4exp/kernels/hc_fused.hpp"
 
 #include <cooperative_groups.h>
 #include <cuda_fp16.h>
@@ -17,12 +17,12 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
-#include "basalt/log.hpp"
+#include "swaggifier/log.hpp"
 
-namespace basalt::kernels {
+namespace swaggifier::kernels {
 namespace {
 
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
 constexpr int MT = kHc8MaxT;
 constexpr int TILE = 8;   // tokens a CTA takes; a wider window runs its tiles side by side (grid z)
 constexpr int MAX_HC = 4;
@@ -93,7 +93,7 @@ __host__ __device__ constexpr int log2_of(int p) { return p <= 1 ? 0 : 1 + log2_
 // partials in the cluster's shared memory, scaling each stream's by its rsqrt.  So each CTA moves one stream's
 // activations once, and nothing goes through global memory or atomics.  A thread takes 4-column slices, consecutive
 // threads consecutive slices (every load coalesced).  Cluster 0 writes rs.
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
 template <int TT>
 __device__ void hc8_down(const Hc8Gr& p, int c, int grp) {
     namespace cg = cooperative_groups;
@@ -311,7 +311,7 @@ __device__ void hc8_up(const Hc8Gr& p, int blk) {
 template <int TT>
 __global__ void __launch_bounds__(UP_THREADS) hc8_up_kernel(Hc8Gr p) { hc8_up<TT>(p, blockIdx.x); }
 
-#endif  // BASALT_CUDA_CC >= 90
+#endif  // SWAGGIFIER_CUDA_CC >= 90
 
 #else
 constexpr int MT = kFusedGrMaxT;
@@ -538,7 +538,7 @@ __global__ void __launch_bounds__(UP_THREADS) hc8_up_kernel(Hc8Gr p) { hc8_up(p,
 }  // namespace
 
 bool hc8_gr_read_multi(const FusedGrArgs* a, int n_tok, int64_t n_embd, int64_t hc, void* stream) {
-#if BASALT_CUDA_CC < 90
+#if SWAGGIFIER_CUDA_CC < 90
     if (!hc8_enabled() || n_tok < 1 || a == nullptr) return false;
     Hc8View vd, vu, vi;
     if (!hc8_view(a[0].w_down, vd)) return false;
@@ -547,14 +547,14 @@ bool hc8_gr_read_multi(const FusedGrArgs* a, int n_tok, int64_t n_embd, int64_t 
     const bool have = hc8_view(a[0].w_up, vu) && (!inj || hc8_view(a[0].w_inject, vi));
     if (!have) {
         if (vd.owned || vu.owned) {
-            basalt::log::error("basalt", "hc8_gr_read: a read's matrices are not all 8-bit copies");
+            swaggifier::log::error("swaggifier", "hc8_gr_read: a read's matrices are not all 8-bit copies");
             std::exit(1);
         }
         return false;
     }
     if (n_tok > kHc8MaxT || hc < 1 || hc > MAX_HC || vd.cols != D || vu.rows != D || vu.cols != vd.rows || vd.rows > MAX_LR ||
         (inj && (vi.rows != hc || vi.cols != D)) || n_embd % G8 != 0) {
-        basalt::log::error("basalt", "hc8_gr_read: unsupported geometry (%d tokens, n_embd %lld, hc %lld, lr %d)", n_tok,
+        swaggifier::log::error("swaggifier", "hc8_gr_read: unsupported geometry (%d tokens, n_embd %lld, hc %lld, lr %d)", n_tok,
                      (long long) n_embd, (long long) hc, vd.rows);
         std::exit(1);
     }
@@ -567,7 +567,7 @@ bool hc8_gr_read_multi(const FusedGrArgs* a, int n_tok, int64_t n_embd, int64_t 
             if (!x.R || !x.w_norm || !x.lo || !x.rs || !x.mixed || (inj && !x.inject_out) || x.apply != a[0].apply ||
                 (x.apply && (!x.bo_prev || !x.inj_prev || !x.R_out)) || x.w_down != a[0].w_down || x.w_up != a[0].w_up ||
                 x.w_inject != a[0].w_inject || x.w_norm != a[0].w_norm) {
-                basalt::log::error("basalt", "hc8_gr_read: invalid arguments for token %d", t0 + t);
+                swaggifier::log::error("swaggifier", "hc8_gr_read: invalid arguments for token %d", t0 + t);
                 std::exit(1);
             }
             p.R[t] = x.R; p.R_out[t] = x.R_out; p.bo[t] = x.bo_prev; p.inj_prev[t] = x.inj_prev;
@@ -585,7 +585,7 @@ bool hc8_gr_read_multi(const FusedGrArgs* a, int n_tok, int64_t n_embd, int64_t 
     }
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        basalt::log::error("basalt", "hc8_gr_read: %s", cudaGetErrorString(e));
+        swaggifier::log::error("swaggifier", "hc8_gr_read: %s", cudaGetErrorString(e));
         std::exit(1);
     }
     return true;
@@ -598,14 +598,14 @@ bool hc8_gr_read_multi(const FusedGrArgs* a, int n_tok, int64_t n_embd, int64_t 
     const bool have = hc8_view(a[0].w_up, vu) && (!inj || hc8_view(a[0].w_inject, vi));
     if (!have) {
         if (vd.owned || vu.owned) {
-            basalt::log::error("basalt", "hc8_gr_read: a read's matrices are not all 8-bit copies");
+            swaggifier::log::error("swaggifier", "hc8_gr_read: a read's matrices are not all 8-bit copies");
             std::exit(1);
         }
         return false;
     }
     if (n_tok > MT || hc < 1 || hc > MAX_HC || vd.cols != D || vu.rows != D || vu.cols != vd.rows || vd.rows > MAX_LR ||
         (inj && (vi.rows != hc || vi.cols != D)) || n_embd % G8 != 0) {
-        basalt::log::error("basalt", "hc8_gr_read: unsupported geometry (%d tokens, n_embd %lld, hc %lld, lr %d)", n_tok,
+        swaggifier::log::error("swaggifier", "hc8_gr_read: unsupported geometry (%d tokens, n_embd %lld, hc %lld, lr %d)", n_tok,
                      (long long) n_embd, (long long) hc, vd.rows);
         std::exit(1);
     }
@@ -615,7 +615,7 @@ bool hc8_gr_read_multi(const FusedGrArgs* a, int n_tok, int64_t n_embd, int64_t 
         if (!x.R || !x.w_norm || !x.lo || !x.rs || !x.mixed || (inj && !x.inject_out) || x.apply != a[0].apply ||
             (x.apply && (!x.bo_prev || !x.inj_prev || !x.R_out)) || x.w_down != a[0].w_down || x.w_up != a[0].w_up ||
             x.w_inject != a[0].w_inject || x.w_norm != a[0].w_norm) {
-            basalt::log::error("basalt", "hc8_gr_read: invalid arguments for token %d", t);
+            swaggifier::log::error("swaggifier", "hc8_gr_read: invalid arguments for token %d", t);
             std::exit(1);
         }
         p.R[t] = x.R; p.R_out[t] = x.R_out; p.bo[t] = x.bo_prev; p.inj_prev[t] = x.inj_prev;
@@ -653,11 +653,11 @@ bool hc8_gr_read_multi(const FusedGrArgs* a, int n_tok, int64_t n_embd, int64_t 
     static_assert(TILE == 8, "one instantiation per token count below a tile");
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        basalt::log::error("basalt", "hc8_gr_read: %s", cudaGetErrorString(e));
+        swaggifier::log::error("swaggifier", "hc8_gr_read: %s", cudaGetErrorString(e));
         std::exit(1);
     }
     return true;
 #endif
 }
 
-}  // namespace basalt::kernels
+}  // namespace swaggifier::kernels

@@ -18,9 +18,9 @@ void check(bool cond, const char* msg) {
 }  // namespace
 
 int main() {
-    using namespace basalt::models::ernie55::ctxp;
-    using basalt::core::kElasticKvBase;
-    using basalt::core::kElasticKvBaseBatch;
+    using namespace swaggifier::models::ernie55::ctxp;
+    using swaggifier::core::kElasticKvBase;
+    using swaggifier::core::kElasticKvBaseBatch;
 
     // ERNIE-5.5-Flash geometry: 37 HCA (ratio 128, head_dim 512) + 6 MLA-DSA (kv_lora 512, rope 64, idx 128).
     constexpr int n_hca = 37, n_dsa = 6, hca_ratio = 128, hca_dim = 512, kv_lora = 512, rope = 64, idx = 128;

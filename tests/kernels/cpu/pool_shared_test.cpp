@@ -8,11 +8,11 @@
 // (a gate that was never given back) into a failure.
 //
 //   pool_shared_test [seconds-per-driver]   (default 40 iterations per driver)
-#include "basalt/ggml/ggml.h"
-#include "basalt/kernels/cpu/pool.hpp"
-#include "basalt/kernels/cpu/expert.hpp"
-#include "basalt/kernels/cpu/expert_layout.hpp"
-#include "basalt/kernels/cpu/native_expert.hpp"
+#include "swaggifier/ggml/ggml.h"
+#include "swaggifier/kernels/cpu/pool.hpp"
+#include "swaggifier/kernels/cpu/expert.hpp"
+#include "swaggifier/kernels/cpu/expert_layout.hpp"
+#include "swaggifier/kernels/cpu/native_expert.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -24,7 +24,7 @@
 #include <thread>
 #include <vector>
 
-namespace cpu = basalt::kernels::cpu;
+namespace cpu = swaggifier::kernels::cpu;
 
 constexpr int kWidth = 2560, kFF = 640, NJ = 4;
 

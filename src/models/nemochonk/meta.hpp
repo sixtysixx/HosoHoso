@@ -1,13 +1,13 @@
 // src/models/nemochonk/meta.hpp - metadata reader and validator for NemoChonk
 #pragma once
 
-#include "basalt/artifact/gguf_reader.hpp"
-#include "basalt/model/adapter.hpp"
+#include "swaggifier/artifact/gguf_reader.hpp"
+#include "swaggifier/model/adapter.hpp"
 
 #include <cstdint>
 #include <string>
 
-namespace basalt::models::nemochonk {
+namespace swaggifier::models::nemochonk {
 
 inline constexpr const char* kArch = "nemochonk";
 inline constexpr int64_t kDefaultContext = 1048576;
@@ -60,4 +60,4 @@ inline model::ModelDesc describe_meta(const GgufFile& g) {
     return d;
 }
 
-}  // namespace basalt::models::nemochonk
+}  // namespace swaggifier::models::nemochonk

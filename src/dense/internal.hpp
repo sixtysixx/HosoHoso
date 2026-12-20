@@ -1,11 +1,11 @@
-// src/dense/internal.hpp - the dense stack's model, session state and forward passes (see basalt/dense/model.hpp).
+// src/dense/internal.hpp - the dense stack's model, session state and forward passes (see swaggifier/dense/model.hpp).
 #pragma once
 
-#include "basalt/core/pooled_kv.hpp"
-#include "basalt/dense/model.hpp"
-#include "basalt/kernels/window_gemm.hpp"
-#include "basalt/model/batch_driver.hpp"
-#include "basalt/prefill/moe_mmq.hpp"
+#include "swaggifier/core/pooled_kv.hpp"
+#include "swaggifier/dense/model.hpp"
+#include "swaggifier/kernels/window_gemm.hpp"
+#include "swaggifier/model/batch_driver.hpp"
+#include "swaggifier/prefill/moe_mmq.hpp"
 
 #include <cuda_runtime.h>
 
@@ -16,12 +16,12 @@
 #include <utility>
 #include <vector>
 
-namespace basalt::vision {
+namespace swaggifier::vision {
 class Mmproj;
 class CudaEncoder;
 }
 
-namespace basalt::dense {
+namespace swaggifier::dense {
 
 constexpr int kNarrow = 8;        // the narrower MMQ tile for windows of up to 8 rows
 constexpr int kDraftQ = 20;       // candidates a block drafter's position keeps at most (its selector's top_k)
@@ -430,4 +430,4 @@ bool mtp_history_batch(Model& m, const MtpHist* hs, int S, cudaStream_t s, std::
 bool mtp_chunk(Model& m, SessionState& st, const float* hid, const int32_t* tok, const float* emb, int n, int64_t c0,
                std::string& err, const int32_t* pos3 = nullptr);
 
-}  // namespace basalt::dense
+}  // namespace swaggifier::dense

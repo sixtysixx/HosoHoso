@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A conversation restored into a slot that served another one continues as it did in place (`--serve`, one slot used).
 
-    conversation_restore_test.py ENGINE MODEL.basalt [ENGINE ARGS...]
+    conversation_restore_test.py ENGINE MODEL.swaggifier [ENGINE ARGS...]
 
 The test runs conversation A, then its next turn in the same slot (it continues the slot's live conversation): the
 reference. Conversation B takes the slot next, and A goes to the conversation cache. A's next turn again comes back
@@ -98,7 +98,7 @@ def main() -> int:
     b = fixture(fixtures, "prose")[:300]
     question = fixture(fixtures, "struct")[:40]
 
-    with tempfile.TemporaryDirectory(prefix="basalt_conversation_restore_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="swaggifier_conversation_restore_") as tmp:
         eng = Engine([args.engine, "--model", args.model, "--serve", "--max-running", "2", "--prompt-cache", "4",
                       "--conversation-cache-mib", "1024", "--max-context", "4096", *extra], Path(tmp) / "engine.log")
         try:

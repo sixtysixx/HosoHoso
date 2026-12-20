@@ -75,9 +75,9 @@ class Glm5NextNvfp4CheckpointTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.tmp = tempfile.TemporaryDirectory(prefix="basalt-glm5next-nvfp4-")
-        cls.base = Path(cls.tmp.name) / "base.basalt"
-        cls.out = Path(cls.tmp.name) / "nvfp4.basalt"
+        cls.tmp = tempfile.TemporaryDirectory(prefix="swaggifier-glm5next-nvfp4-")
+        cls.base = Path(cls.tmp.name) / "base.swaggifier"
+        cls.out = Path(cls.tmp.name) / "nvfp4.swaggifier"
         # glm5next_tiny_pack.build() stubs convert.export_tokenizer for a geometry fixture's sake; the rest of the
         # suite runs in this process, so the real one comes back once the base pack exists.
         stubbed = convert.export_tokenizer

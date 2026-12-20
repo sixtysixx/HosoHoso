@@ -16,7 +16,7 @@
   "models": [
     {
       "alias": "Qwen4-35B-A3B-Abliterated",
-      "model": "models/Qwen4-35B-A3B-abliterated-Swaggifier-2.6bpw.basalt",
+      "model": "models/Qwen4-35B-A3B-abliterated-Swaggifier-2.6bpw.swaggifier",
       "vision": "dynamic",
       "max-running": 1,
       "max-queued": 3,

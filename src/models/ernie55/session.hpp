@@ -6,8 +6,8 @@
 #include <memory>
 #include <string>
 
-namespace basalt::models::ernie55 {
+namespace swaggifier::models::ernie55 {
 
 std::unique_ptr<model::ModelSession> make_session(ErnieModel& model, std::string& err);
 
-}  // namespace basalt::models::ernie55
+}  // namespace swaggifier::models::ernie55

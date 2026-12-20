@@ -1,8 +1,8 @@
 // src/models/nemotron_h_moe/model.hpp - NemotronH LoadedModel definition
 #pragma once
 
-#include "basalt/core/expert_tier.hpp"
-#include "basalt/model/adapter.hpp"
+#include "swaggifier/core/expert_tier.hpp"
+#include "swaggifier/model/adapter.hpp"
 #include "models/nemotron_h_moe/pack.hpp"
 
 #include <cstdio>
@@ -13,7 +13,7 @@
 
 struct llama_model;
 
-namespace basalt::models::nemotron_h_moe {
+namespace swaggifier::models::nemotron_h_moe {
 
 struct DevTensor {
     std::string name;
@@ -58,4 +58,4 @@ private:
     std::string kv_ = "int8";
 };
 
-}  // namespace basalt::models::nemotron_h_moe
+}  // namespace swaggifier::models::nemotron_h_moe

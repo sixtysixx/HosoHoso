@@ -7,41 +7,41 @@
 // the tier places in groups of up to 8 rows beside the shared expert, routed_up). A row's result does not depend on the other
 // rows of its call: the dense products take 8 rows at most per launch with the single-row kernels' reduction order, the
 // attention kernels take a block per row, and the experts are run per row.
-#include "basalt/core/gpu_mem_info.hpp"
-#include "basalt/core/device_copy.hpp"
-#include "basalt/core/conversation_cache.hpp"
-#include "basalt/ggml/ggml.h"
-#include "basalt/core/device.hpp"
-#include "basalt/core/pooled_kv.hpp"
-#include "basalt/core/expert_tier.hpp"
-#include "basalt/core/on_device.hpp"
-#include "basalt/core/peer_experts.hpp"
-#include "basalt/core/progress.hpp"
-#include "basalt/core/window_sync.hpp"
-#include "basalt/core/file_reads.hpp"
-#include "basalt/kernels/bf16_gemv.hpp"
-#include "basalt/kernels/cpu/native_expert.hpp"
-#include "basalt/kernels/cpu/pool.hpp"
-#include "basalt/kernels/dense_ops.hpp"
-#include "basalt/kernels/elementwise.hpp"
-#include "basalt/kernels/expert_plan.hpp"
-#include "basalt/kernels/iq_kernels.hpp"
-#include "basalt/kernels/logprobs.hpp"
-#include "basalt/kernels/mhc.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/kernels/router.hpp"
-#include "basalt/kernels/row_norm.hpp"
-#include "basalt/kernels/sampler.hpp"
-#include "basalt/prefill/cpu_split.hpp"
-#include "basalt/program/expert_spill.hpp"
-#include "basalt/prefill/moe_fp4.hpp"
-#include "basalt/prefill/moe_mmq.hpp"
-#include "basalt/log.hpp"
-#include "basalt/model/batch_driver.hpp"
-#include "basalt/platform/compiler.hpp"
-#include "basalt/platform/memory.hpp"
-#include "basalt/models/hy4flash/kernels.hpp"
+#include "swaggifier/core/gpu_mem_info.hpp"
+#include "swaggifier/core/device_copy.hpp"
+#include "swaggifier/core/conversation_cache.hpp"
+#include "swaggifier/ggml/ggml.h"
+#include "swaggifier/core/device.hpp"
+#include "swaggifier/core/pooled_kv.hpp"
+#include "swaggifier/core/expert_tier.hpp"
+#include "swaggifier/core/on_device.hpp"
+#include "swaggifier/core/peer_experts.hpp"
+#include "swaggifier/core/progress.hpp"
+#include "swaggifier/core/window_sync.hpp"
+#include "swaggifier/core/file_reads.hpp"
+#include "swaggifier/kernels/bf16_gemv.hpp"
+#include "swaggifier/kernels/cpu/native_expert.hpp"
+#include "swaggifier/kernels/cpu/pool.hpp"
+#include "swaggifier/kernels/dense_ops.hpp"
+#include "swaggifier/kernels/elementwise.hpp"
+#include "swaggifier/kernels/expert_plan.hpp"
+#include "swaggifier/kernels/iq_kernels.hpp"
+#include "swaggifier/kernels/logprobs.hpp"
+#include "swaggifier/kernels/mhc.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/kernels/router.hpp"
+#include "swaggifier/kernels/row_norm.hpp"
+#include "swaggifier/kernels/sampler.hpp"
+#include "swaggifier/prefill/cpu_split.hpp"
+#include "swaggifier/program/expert_spill.hpp"
+#include "swaggifier/prefill/moe_fp4.hpp"
+#include "swaggifier/prefill/moe_mmq.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/model/batch_driver.hpp"
+#include "swaggifier/platform/compiler.hpp"
+#include "swaggifier/platform/memory.hpp"
+#include "swaggifier/models/hy4flash/kernels.hpp"
 #include "models/hy4flash/context_policy.hpp"
 #include "models/hy4flash/dfly.hpp"   // DFLY HOOK
 #include "models/hy4flash/engram.hpp"
@@ -67,10 +67,10 @@
 #include <condition_variable>
 #include <mutex>
 
-namespace basalt::models::hy4flash {
+namespace swaggifier::models::hy4flash {
 namespace {
 
-namespace bk = basalt::kernels;
+namespace bk = swaggifier::kernels;
 
 constexpr int kRowWidth = 576;                 // a cache row: 512 latent values and 64 rotated
 constexpr int kAttRows = 2048;                 // rows of one attention step inside a chunk (the rings are sized for it)
@@ -285,7 +285,7 @@ public:
             err = "cannot create a stream";
             return false;
         }
-        if (card == 1) mmq1_ = std::make_unique<basalt::prefill::mmq::Context>();   // bound to the card that is current
+        if (card == 1) mmq1_ = std::make_unique<swaggifier::prefill::mmq::Context>();   // bound to the card that is current
         mmq_ = card == 1 ? mmq1_.get() : &mmq0_;
         const int64_t E = g_.n_embd, ctx = m_.context();
         (void) E;
@@ -385,7 +385,7 @@ public:
     // The shared forward scratch, allocated once (alloc and pin put it in `sc`, which frees it with the last session).
     bool build_scratch(Scratch& sc, std::string& err) {
         const int64_t ctx = m_.context();
-        namespace mmq = basalt::prefill::mmq;
+        namespace mmq = swaggifier::prefill::mmq;
         bool ok = true;
         alloc_to_ = &sc.dev;
         pin_to_ = &sc.pinned;
@@ -454,7 +454,7 @@ public:
         if (ok) {
             std::vector<int32_t> tab((size_t) 2 * (kAttRows + 1));
             for (int n = 0; n <= kAttRows; ++n) tab[(size_t) 2 * n + 1] = n;
-            basalt::core::device_copy(sc.bounds_tab, tab.data(), tab.size() * 4, cudaMemcpyHostToDevice);
+            swaggifier::core::device_copy(sc.bounds_tab, tab.data(), tab.size() * 4, cudaMemcpyHostToDevice);
         }
         if (cudaHostAlloc(&sc.h_plan, sizeof(WindowPlan), cudaHostAllocPortable) != cudaSuccess) ok = false;
         else sc.pinned.push_back(sc.h_plan);
@@ -570,7 +570,7 @@ public:
         if (fp4_geom) {
             const int64_t np = (int64_t) R * g_.n_used;
             const size_t out_b = ((size_t) np * std::max(g_.n_ff_exp, g_.n_latent) * 2 + 255) & ~(size_t) 255;
-            const size_t a4h_b = (basalt::prefill::fp4::a4_bytes(np, 2 * g_.n_ff_exp, g_.n_expert) + 255) & ~(size_t) 255;
+            const size_t a4h_b = (swaggifier::prefill::fp4::a4_bytes(np, 2 * g_.n_ff_exp, g_.n_expert) + 255) & ~(size_t) 255;
             if (out_b + a4h_b > pair_rows_b) gu_n = std::max<int64_t>(gu_n, (int64_t) ((a4h_b + 3) / 4));
         }
         b.gu = f(gu_n); b.h = f(h_n);
@@ -586,7 +586,7 @@ public:
             b.fp4_dst = (int32_t*) f(np);
             b.fp4_exp = (int32_t*) f(np);
             b.fp4_gsx = f(R);
-            b.fp4_gsh = f((int64_t) basalt::prefill::fp4::scale_count(np, g_.n_expert));
+            b.fp4_gsh = f((int64_t) swaggifier::prefill::fp4::scale_count(np, g_.n_expert));
             b.fp4_sort_scr = f((int64_t) ((bk::moe_sort_scratch((int) np, g_.n_expert) + 3) / 4));
             for (int i = 0; i < 2; ++i) {
                 b.fp4_blobs[i] = (unsigned long long*) f((int64_t) g_.n_expert * (int64_t) (sizeof(unsigned long long) / 4));
@@ -612,7 +612,7 @@ public:
         // The pinned staging that reads the experts' VRAM pointers zero-copy only pays when every expert is on the main
         // card; with a RAM or peer tier the ring already stages them, and the pinned path stalls the layer behind its
         // router ids (measured: Hy4 16K prefill 4096 -> 2950 tok/s).
-        const bool prompt_mmq = R > kMaxWindow && basalt::prefill::mmq::built() && tier_ && tier_->all_on_main();
+        const bool prompt_mmq = R > kMaxWindow && swaggifier::prefill::mmq::built() && tier_ && tier_->all_on_main();
         if (prompt_mmq) {
             const int64_t n_pairs = (int64_t) R * g_.n_used;
             const int64_t bnd_cap = (int64_t) 2 * g_.n_expert + 64;
@@ -626,17 +626,17 @@ public:
             }
         }
         if (count) {
-            f((int64_t) (std::max(basalt::prefill::mmq::q8_bytes(A, 16384), basalt::prefill::mmq::q8_bytes((int64_t) A * max_heads_, std::max(g_.kv_lora, g_.qk_dim))) + 3) / 4);
+            f((int64_t) (std::max(swaggifier::prefill::mmq::q8_bytes(A, 16384), swaggifier::prefill::mmq::q8_bytes((int64_t) A * max_heads_, std::max(g_.kv_lora, g_.qk_dim))) + 3) / 4);
             if (prompt_mmq) {
-                f((int64_t) (basalt::prefill::mmq::q8_bytes(R, g_.n_latent) + 3) / 4);
-                f((int64_t) (basalt::prefill::mmq::q8_bytes(A, E) + 3) / 4);
+                f((int64_t) (swaggifier::prefill::mmq::q8_bytes(R, g_.n_latent) + 3) / 4);
+                f((int64_t) (swaggifier::prefill::mmq::q8_bytes(A, E) + 3) / 4);
             }
             b = Bufs();
             return true;
         }
         if (ok) {
             void* q = nullptr;
-            if (cudaMalloc(&q, std::max(basalt::prefill::mmq::q8_bytes(A, 16384), basalt::prefill::mmq::q8_bytes((int64_t) A * max_heads_, std::max(g_.kv_lora, g_.qk_dim)))) != cudaSuccess) ok = false;
+            if (cudaMalloc(&q, std::max(swaggifier::prefill::mmq::q8_bytes(A, 16384), swaggifier::prefill::mmq::q8_bytes((int64_t) A * max_heads_, std::max(g_.kv_lora, g_.qk_dim)))) != cudaSuccess) ok = false;
             else {
                 b.dev.push_back(q);
                 b.mmq_xq = q;
@@ -644,8 +644,8 @@ public:
         }
         if (ok && prompt_mmq) {
             void *ql = nullptr, *qx = nullptr;
-            if (cudaMalloc(&ql, basalt::prefill::mmq::q8_bytes(R, g_.n_latent)) != cudaSuccess ||
-                cudaMalloc(&qx, basalt::prefill::mmq::q8_bytes(A, E)) != cudaSuccess) {
+            if (cudaMalloc(&ql, swaggifier::prefill::mmq::q8_bytes(R, g_.n_latent)) != cudaSuccess ||
+                cudaMalloc(&qx, swaggifier::prefill::mmq::q8_bytes(A, E)) != cudaSuccess) {
                 if (ql) cudaFree(ql);
                 if (qx) cudaFree(qx);
                 ok = false;
@@ -662,9 +662,9 @@ public:
             err = "out of device memory for " + std::to_string(R) + " rows";
             return false;
         }
-        if (basalt::prefill::mmq::built()) {
-            basalt::prefill::mmq::iota(b.mmq_ident, A + kMmqTile, nullptr);
-            basalt::prefill::mmq::iota(b.pair_ident, (int64_t) R * g_.n_used + kMmqTile, nullptr);
+        if (swaggifier::prefill::mmq::built()) {
+            swaggifier::prefill::mmq::iota(b.mmq_ident, A + kMmqTile, nullptr);
+            swaggifier::prefill::mmq::iota(b.pair_ident, (int64_t) R * g_.n_used + kMmqTile, nullptr);
         }
         cudaDeviceSynchronize();
         return true;
@@ -708,7 +708,7 @@ public:
     // With a split the second card opens with the first's row count (forced_rows): the chunk must run on both cards whole.
     bool open_prompt(int total, std::string& err, int forced_rows = 0, int max_rows = 0) {
         const double to = now_ms();
-        struct L2 { double t; ~L2() { basalt::log::info("basalt hy4flash", "open_prompt %.0f ms", now_ms() - t); } } l2{to};
+        struct L2 { double t; ~L2() { swaggifier::log::info("swaggifier hy4flash", "open_prompt %.0f ms", now_ms() - t); } } l2{to};
         // Decode promotions must land before prompt staging calls tier_->locate(): until then, an evicted VRAM home
         // holds neither its device slot nor its RAM slot and falls through to file reads.
         if (tier_) tier_->settle();
@@ -815,7 +815,7 @@ public:
             if (make_bufs(big_, R, err)) {
                 use(big_);
                 if (ringed && !ring_open(ring_target_cap(R), true))
-                    basalt::log::info("basalt hy4flash", "cannot open the expert ring (%.1f GB): the prompt stages its experts per layer",
+                    swaggifier::log::info("swaggifier hy4flash", "cannot open the expert ring (%.1f GB): the prompt stages its experts per layer",
                                       (double) expert_ring_bytes(ring_target_cap(R)) / 1e9);
                 return true;
             }
@@ -842,7 +842,7 @@ public:
         for (int c = 0; c < 2; ++c) {
             set_card(c);
             size_t free_b = 0, total_b = 0;
-            if (basalt::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess) avail[c] += free_b;
+            if (swaggifier::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess) avail[c] += free_b;
             if (tier_)
                 for (const auto& sc : tier_->slots_by_card()) avail[c] += (uint64_t) sc.bytes;
         }
@@ -883,23 +883,23 @@ public:
         ring_join();
         if (ids_st_) cudaStreamSynchronize(ids_st_);
         cudaStreamSynchronize(stream_);
-        basalt::log::info("basalt hy4flash", "prompt time: %.0f ms queued ahead of the MoE (attention, dense), "
+        swaggifier::log::info("swaggifier hy4flash", "prompt time: %.0f ms queued ahead of the MoE (attention, dense), "
                           "%.0f ms in the MoE (%.0f ms sorting the pairs, %.0f ms issuing the launches), "
                           "%.0f ms in the Engram's host step (%.0f ms waiting for rows, %.0f ms normalizing); "
                           "host time in attention() %.0f ms, in ffn() %.0f ms, issuing the ring copies %.0f ms; "
                           "expert rows on the second card %lld, on the CPU %lld",
                           t_pre_ms_, t_moe_ms_, t_build_ms_, t_issue_ms_, t_eng_ms_, t_eng_read_ms_, t_eng_norm_ms_,
                           t_att_ms_, t_ffn_ms_, t_ring_ms_.load(), (long long) n_peer_rows_, (long long) n_cpu_rows_);
-        basalt::log::info("basalt hy4flash", "prompt experts: staged from the card %lld, from RAM over the bus %lld, from the second card %lld, on the CPU %lld (its thread %.0f ms, waited for %.0f ms), second card's share waited for %.0f ms, the stream after the launches %.0f ms",
+        swaggifier::log::info("swaggifier hy4flash", "prompt experts: staged from the card %lld, from RAM over the bus %lld, from the second card %lld, on the CPU %lld (its thread %.0f ms, waited for %.0f ms), second card's share waited for %.0f ms, the stream after the launches %.0f ms",
                           (long long) n_stage_dev_, (long long) n_stage_bus_, (long long) n_stage_peer_, (long long) n_cpu_exp_, t_cpu_run_ms_.load(), t_cpu_wait_ms_, t_peer_wait_ms_, t_gpu_wait_ms_);
         if (n_stage_file_ > 0)
-            basalt::log::info("basalt hy4flash", "prompt experts read from the pack: %lld in %.0f ms", (long long) n_stage_file_.load(), t_file_ms_.load());
+            swaggifier::log::info("swaggifier hy4flash", "prompt experts read from the pack: %lld in %.0f ms", (long long) n_stage_file_.load(), t_file_ms_.load());
         use(sc_->dec);
         ring_close();
         big_.release();
         if (tier_) {
             std::string e;
-            if (lent_ && !tier_->reclaim(e, /*restore=*/true)) basalt::log::warn("basalt hy4flash", "the expert tier stays small: %s", e.c_str());
+            if (lent_ && !tier_->reclaim(e, /*restore=*/true)) swaggifier::log::warn("swaggifier hy4flash", "the expert tier stays small: %s", e.c_str());
             tier_->grow();   // the slots beside the base arena, if a short prompt took them
         }
         lent_ = false;
@@ -925,7 +925,7 @@ public:
     }
     void turn_report() {
         if (early_l_ + late_l_ > 0)
-            basalt::log::info("basalt hy4flash", "turn decode hits: first %d tokens %.1f%% (%lld lookups), later %.1f%% (%lld lookups)", kEarlyTokens,
+            swaggifier::log::info("swaggifier hy4flash", "turn decode hits: first %d tokens %.1f%% (%lld lookups), later %.1f%% (%lld lookups)", kEarlyTokens,
                               early_l_ ? 100.0 * early_h_ / early_l_ : 0.0, (long long) early_l_, late_l_ ? 100.0 * late_h_ / late_l_ : 0.0,
                               (long long) late_l_);
         turn_tokens_ = early_h_ = early_l_ = late_h_ = late_l_ = 0;
@@ -1298,7 +1298,7 @@ public:
         m_.encoder().release();
         if (!vis_shrunk_) return;
         std::string e;
-        if (vis_lent_ && !tier_->reclaim(e, /*restore=*/true)) basalt::log::warn("basalt hy4flash", "the expert tier stays small: %s", e.c_str());
+        if (vis_lent_ && !tier_->reclaim(e, /*restore=*/true)) swaggifier::log::warn("swaggifier hy4flash", "the expert tier stays small: %s", e.c_str());
         tier_->grow();
         vis_lent_ = vis_shrunk_ = false;
     }
@@ -1345,13 +1345,13 @@ public:
             ToCard hc(*this, m_.head_card());
             size_t free0 = 0, free1 = 0, total = 0;
             cudaDeviceSynchronize();
-            basalt::core::gpu_mem_info(&free0, &total);
+            swaggifier::core::gpu_mem_info(&free0, &total);
             if (!drafter_init(e)) { set_card(0); return {model::Status::Error, "hy4flash: " + e}; }
             cudaDeviceSynchronize();
-            basalt::core::gpu_mem_info(&free1, &total);
+            swaggifier::core::gpu_mem_info(&free1, &total);
             m_.drafter_bytes() = free0 > free1 ? free0 - free1 : 0;
             dfly_.release();
-            basalt::log::info("basalt hy4flash", "a slot's drafter takes %.0f MiB, its rings %.0f MiB", (double) m_.drafter_bytes() / 1048576.0,
+            swaggifier::log::info("swaggifier hy4flash", "a slot's drafter takes %.0f MiB, its rings %.0f MiB", (double) m_.drafter_bytes() / 1048576.0,
                               (double) running_bytes() / 1048576.0);
         }
         set_card(0);
@@ -1392,7 +1392,7 @@ public:
             }
             if (lent && tier_) {
                 std::string r;
-                if (!tier_->reclaim(r)) basalt::log::warn("basalt hy4flash", "a slot's drafter took expert slots: %s", r.c_str());
+                if (!tier_->reclaim(r)) swaggifier::log::warn("swaggifier hy4flash", "a slot's drafter took expert slots: %s", r.c_str());
             }
         }
         active_state_ = true;
@@ -1479,7 +1479,7 @@ public:
             cudaGetDevice(&was);
             cudaSetDevice(m_.card_device(c));
             size_t free_b = 0, total_b = 0;
-            if (basalt::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess) want += t->closed_wanted(free_b);
+            if (swaggifier::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess) want += t->closed_wanted(free_b);
             cudaSetDevice(was);
         }
         return want;
@@ -1493,7 +1493,7 @@ public:
             ToCard tc(*this, c);
             cudaDeviceSynchronize();
             std::string e;
-            if (!t->reclaim(e, /*restore=*/true)) basalt::log::warn("basalt hy4flash", "the expert tier stays small: %s", e.c_str());
+            if (!t->reclaim(e, /*restore=*/true)) swaggifier::log::warn("swaggifier hy4flash", "the expert tier stays small: %s", e.c_str());
             t->grow();
         }
     }
@@ -1704,7 +1704,7 @@ public:
                     if (at >= bytes) { std::memset(p, 0, n); return true; }
                     const size_t c = std::min(n, bytes - at);
                     if (c < n) std::memset(p + c, 0, n - c);
-                    return basalt::core::device_copy(p, dev + at, c, cudaMemcpyDeviceToHost) == cudaSuccess;
+                    return swaggifier::core::device_copy(p, dev + at, c, cudaMemcpyDeviceToHost) == cudaSuccess;
                 });
             };
             if (!down(cache_[(size_t) l], k.k, k.k.size()) || !down((const uint8_t*) ipool_[(size_t) l], k.pooled, pooled_backed))
@@ -1734,7 +1734,7 @@ public:
                 kv[i].k.size() < k_bytes || kv[i].pooled.size() < p_bytes)
                 return {model::Status::Error, "hy4flash: a parked conversation has other caches"};
             const auto up = [&](uint8_t* dev, const core::ConversationBuffer& from, size_t bytes) {
-                return from.visit(0, bytes, [&](const uint8_t* p, size_t n, size_t at) { return basalt::core::device_copy(dev + at, p, n, cudaMemcpyHostToDevice) == cudaSuccess; });
+                return from.visit(0, bytes, [&](const uint8_t* p, size_t n, size_t at) { return swaggifier::core::device_copy(dev + at, p, n, cudaMemcpyHostToDevice) == cudaSuccess; });
             };
             if (!up(cache_[(size_t) l], kv[i].k, k_bytes) ||
                 !up((uint8_t*) ipool_[(size_t) l], kv[i].pooled, std::min(p_bytes, pool_backed_bytes(backed_))))
@@ -1794,7 +1794,7 @@ public:
         const core::OnDevice on(m_.device());
         if (row < 0 || row >= last_rows_) return {model::Status::Error, "hy4flash: the session keeps the last window's logits only"};
         ToCard head(*this, m_.head_card());
-        basalt::core::device_copy(out, logits_ + (size_t) row * g_.n_vocab, (size_t) g_.n_vocab * 4, cudaMemcpyDeviceToHost);
+        swaggifier::core::device_copy(out, logits_ + (size_t) row * g_.n_vocab, (size_t) g_.n_vocab * 4, cudaMemcpyDeviceToHost);
         return {};
     }
 
@@ -1866,7 +1866,7 @@ private:
 
     // y[r] = W x[r] for R rows, 8 at a time: a row's product does not depend on the rows beside it
     void gemm(const DevTensor* w, const float* x, float* y, int n_in, int n_out, int R) {
-        namespace mmq = basalt::prefill::mmq;
+        namespace mmq = swaggifier::prefill::mmq;
         if (!win(R) && mmq::built() && mmq::fits(w->type, n_out)) {   // a chunk: the tensor-core MMQ product, arows_ rows a time
             if (loaded_.insert({(int) w->type + 100 * card_, n_out}).second) mmq::load(w->type, n_out);
             for (int r0 = 0; r0 < R; r0 += arows_) {
@@ -1899,7 +1899,7 @@ private:
     // The per-head products of the absorbed attention (k_b: 192 -> 512, v_b: 512 -> 256 per head): a chunk takes MMQ, a head at a time
     // over the rows of the step; a window keeps the kernel that rounds like the other single-row products.
     void heads_product(const DevTensor* w, const float* x, int x_head_stride, int x_tok_stride, int H, int rows, int k, int R, float* y) {
-        namespace mmq = basalt::prefill::mmq;
+        namespace mmq = swaggifier::prefill::mmq;
         if (!win(R) && R <= arows_ && mmq::built() && mmq::fits(w->type, rows)) {
             if (loaded_.insert({(int) w->type + 100 * card_, rows}).second) mmq::load(w->type, rows);
             // every head is an "expert" of the product with the R rows of the step: one quantisation and one launch for all heads
@@ -1927,7 +1927,7 @@ private:
     }
     // Single pre-quantized MMQ product of `nb` rows (nb <= arows_) against weight `w`.
     void gemm_mmq_q8(const DevTensor* w, const void* xq, float* y, int n_in, int n_out, int nb) {
-        namespace mmq = basalt::prefill::mmq;
+        namespace mmq = swaggifier::prefill::mmq;
         mmq::Product p;
         p.w = w->ptr;
         p.type = w->type;
@@ -1952,7 +1952,7 @@ private:
         if (win(R)) bk::native_quantize_q8_1(xn_, xq_n_, g_.n_embd, R, stream_);
     }
     void gemm_n(const DevTensor* w, float* y, int n_out, int R) {
-        namespace mmq = basalt::prefill::mmq;
+        namespace mmq = swaggifier::prefill::mmq;
         if (!win(R)) {
             if (R <= arows_ && xq_xn_ && mmq::built() && mmq::fits(w->type, n_out)) {
                 if (loaded_.insert({(int) w->type + 100 * card_, n_out}).second) mmq::load(w->type, n_out);
@@ -2064,7 +2064,7 @@ private:
                 cudaDeviceSynchronize();
                 if (lent && tier_) {
                     std::string r;
-                    if (!tier_->reclaim(r)) basalt::log::warn("basalt hy4flash", "the batch window's buffers took expert slots: %s", r.c_str());
+                    if (!tier_->reclaim(r)) swaggifier::log::warn("swaggifier hy4flash", "the batch window's buffers took expert slots: %s", r.c_str());
                 }
                 return true;
             }
@@ -2219,8 +2219,8 @@ private:
             dump("q_resid-" + std::to_string(l), qan_, (int64_t) R * g_.q_lora);
             std::vector<float> rows((size_t) R * kRowWidth), lat((size_t) R * rank), pe((size_t) R * g_.rope_dim), qp((size_t) R * H * g_.rope_dim),
                                qc((size_t) R * H * kRowWidth);
-            basalt::core::device_copy(rows.data(), (const float*) cache + (size_t) pos0 * kRowWidth, rows.size() * 4, cudaMemcpyDeviceToHost);
-            basalt::core::device_copy(qc.data(), qcur_, qc.size() * 4, cudaMemcpyDeviceToHost);
+            swaggifier::core::device_copy(rows.data(), (const float*) cache + (size_t) pos0 * kRowWidth, rows.size() * 4, cudaMemcpyDeviceToHost);
+            swaggifier::core::device_copy(qc.data(), qcur_, qc.size() * 4, cudaMemcpyDeviceToHost);
             for (int t = 0; t < R; ++t) {
                 for (int c = 0; c < rank; ++c) lat[(size_t) t * rank + c] = rows[(size_t) t * kRowWidth + c];
                 for (int c = 0; c < g_.rope_dim; ++c) pe[(size_t) t * g_.rope_dim + c] = rows[(size_t) t * kRowWidth + rank + c];
@@ -2439,7 +2439,7 @@ private:
     // The bytes the prompt products read past the last expert of a buffer of blobs: the last row of a matrix whose rows are not a
     // multiple of 256 values is read on to the next multiple (zeros there, as a stray scale could be a NaN)
     bool layer_zero_copy(const ExpertLayer& el) const {
-        namespace mmq = basalt::prefill::mmq;
+        namespace mmq = swaggifier::prefill::mmq;
         return mmq::built() && mmq::supported(el.gu_type) && mmq::supported(el.d_type) &&
                mmq::read_past_bytes(el.gu_type, g_.n_latent) == 0 && mmq::read_past_bytes(el.d_type, g_.n_ff_exp) == 0;
     }
@@ -2450,7 +2450,7 @@ private:
         return true;
     }
     size_t expert_past() const {
-        namespace mmq = basalt::prefill::mmq;
+        namespace mmq = swaggifier::prefill::mmq;
         size_t past = 16;
         for (const ExpertLayer& el : m_.pack().experts) {
             if (mmq::supported(el.gu_type)) past = std::max(past, mmq::read_past_bytes(el.gu_type, g_.n_latent));
@@ -2475,7 +2475,7 @@ private:
             ring_ = nullptr;
             if (!allow_shrink) return false;
             size_t free_b = 0, total_b = 0;
-            if (basalt::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) return false;
+            if (swaggifier::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) return false;
             const uint64_t floor = (tier_ ? tier_->free_floor() : 0) + (64ull << 20);
             if (free_b <= floor + past || stride_ == 0) return false;
             int fit = (int) ((free_b - floor - past) / (2 * stride_));
@@ -2512,7 +2512,7 @@ private:
         ring_ok_[0] = ring_ok_[1] = false;
         away_.assign((size_t) (g_.n_layers - g_.n_dense), {});
         if (ring_cap_ < g_.n_expert)
-            basalt::log::info("basalt hy4flash", "expert ring: %d of %d experts per layer (%.2f GiB)",
+            swaggifier::log::info("swaggifier hy4flash", "expert ring: %d of %d experts per layer (%.2f GiB)",
                               ring_cap_, g_.n_expert, (double) expert_ring_bytes(ring_cap_) / 1073741824.0);
         return true;
     }
@@ -2640,7 +2640,7 @@ private:
         if (!file.empty()) {
             std::string err;
             if (!copy_from_file(tl, file, copy_, err)) {
-                basalt::log::error("basalt hy4flash", "%s", err.c_str());
+                swaggifier::log::error("swaggifier hy4flash", "%s", err.c_str());
                 return false;
             }
         }
@@ -2896,7 +2896,7 @@ private:
         if (s.jobs.empty()) return true;
         used.erase(std::remove_if(used.begin(), used.end(), [&](int e) { return takes[(size_t) e] != 0; }), used.end());
         cudaStreamSynchronize(stream_);
-        if (basalt::core::device_copy(cpu_x_, xlat_, (size_t) R * L * 4, cudaMemcpyDeviceToHost) != cudaSuccess) {
+        if (swaggifier::core::device_copy(cpu_x_, xlat_, (size_t) R * L * 4, cudaMemcpyDeviceToHost) != cudaSuccess) {
             err = "reading the chunk's latent rows for the CPU failed";
             return false;
         }
@@ -3242,7 +3242,7 @@ private:
                 gemm_n(T(l, "ffn_gate.weight"), gate, g_.n_ff, n);
                 gemm_n(T(l, "ffn_up.weight"), up, g_.n_ff, n);
                 const DevTensor* wdn = T(l, "ffn_down.weight");
-                namespace mmq = basalt::prefill::mmq;
+                namespace mmq = swaggifier::prefill::mmq;
                 if (n > kMaxWindow && mmq::built() && mmq::fits(wdn->type, E) && g_.n_ff % 4 == 0 && g_.n_ff <= 16384) {
                     if (loaded_.insert({(int) wdn->type + 100 * card_, E}).second) mmq::load(wdn->type, E);
                     mmq::swiglu_clamped_quantize(gate, up, mmq_xq_, wdn->type, n, g_.n_ff, 0.0f, stream_, nullptr,
@@ -3321,7 +3321,7 @@ private:
         ra.k = K;
         ra.weight_scale = g_.expert_scale;
         ra.gate = bk::RouterGate::Sigmoid;
-        const bool prompt = !win(R) && basalt::prefill::mmq::built();
+        const bool prompt = !win(R) && swaggifier::prefill::mmq::built();
         moe_head(l, R, prompt);
         if (prompt) {
             if (!moe_prompt(l, tl, R, lay, err)) return false;
@@ -3341,7 +3341,7 @@ private:
     // The router, routed_down and, for a window, its first group to the host; the shared expert behind them, which runs while
     // the host places the experts. No position in it: a decode window replays it from a graph.
     void moe_head(int l, int R, bool prompt) {
-        namespace mmq = basalt::prefill::mmq;
+        namespace mmq = swaggifier::prefill::mmq;
         const int E = g_.n_embd, K = g_.n_used, L = g_.n_latent;
         bk::RouterArgs ra;
         ra.n_expert = g_.n_expert;
@@ -3576,7 +3576,7 @@ private:
 
     // Whether layer `l` can run its prompt routed experts on the GPU-grouped 2-term W4A8 FP4 tensor-core kernels.
     bool fp4_bufs_fit(int R) const {
-        namespace fp4 = basalt::prefill::fp4;
+        namespace fp4 = swaggifier::prefill::fp4;
         const int64_t np = (int64_t) R * g_.n_used;
         const size_t out_b = ((size_t) np * std::max(g_.n_ff_exp, g_.n_latent) * 2 + 255) & ~(size_t) 255;
         const size_t a4h_b = (fp4::a4_bytes(np, 2 * g_.n_ff_exp, g_.n_expert) + 255) & ~(size_t) 255;
@@ -3602,7 +3602,7 @@ private:
 
     // GPU-grouped 2-term W4A8 FP4 routed experts (all NE experts in one launch, zero host sync on router ids).
     void moe_prompt_fp4(int l, int tl, int R, const kernels::NativeExpertLayout& lay, const uint8_t* const* ptrs, bool ringed) {
-        namespace fp4 = basalt::prefill::fp4;
+        namespace fp4 = swaggifier::prefill::fp4;
         const int K = g_.n_used, L = g_.n_latent, F = g_.n_ff_exp, NE = g_.n_expert;
         const ExpertLayer& el = m_.pack().experts[(size_t) l];
         cudaStream_t st = stream_;
@@ -3674,7 +3674,7 @@ private:
     // pinned RAM or the second card), its rows (the pairs routed to it, with their activations quantised for MMQ) go through the
     // gate/up product, the clamped SwiGLU and the down product, and a pair's output row is kept for the weighted sum.
     bool moe_prompt(int l, int tl, int R, const kernels::NativeExpertLayout& lay, std::string& err) {
-        namespace mmq = basalt::prefill::mmq;
+        namespace mmq = swaggifier::prefill::mmq;
         const int K = g_.n_used, L = g_.n_latent, F = g_.n_ff_exp;
         const ExpertLayer& el = m_.pack().experts[(size_t) l];
         if (layer_fp4_prompt(l, R)) {
@@ -3715,7 +3715,7 @@ private:
             hid_.resize(n_pairs);
             cudaStreamSynchronize(st);
             sc_->stage_at = 0;   // the stream has drained: what was staged is read
-            basalt::core::device_copy(hid_.data(), ids_, n_pairs * 4, cudaMemcpyDeviceToHost);
+            swaggifier::core::device_copy(hid_.data(), ids_, n_pairs * 4, cudaMemcpyDeviceToHost);
         }
         const int32_t* const hids = hid_pin_ ? hid_pin_ : hid_.data();
         const double t1 = now_ms();
@@ -4779,7 +4779,7 @@ private:
                     for (int c = 0; c < cards; ++c) {
                         ToCard tc(*this, c);
                         std::string r;
-                        if (!tier_->reclaim(r)) basalt::log::warn("basalt hy4flash", "the latent caches took expert slots on card %d at %lld positions: %s", c, (long long) positions, r.c_str());
+                        if (!tier_->reclaim(r)) swaggifier::log::warn("swaggifier hy4flash", "the latent caches took expert slots on card %d at %lld positions: %s", c, (long long) positions, r.c_str());
                     }
                 }
                 return true;
@@ -4843,7 +4843,7 @@ private:
             void* p = nullptr;
             if (cudaMalloc(&p, (size_t) m_.context() * 12) != cudaSuccess) {
                 cudaGetLastError();
-                basalt::log::warn("basalt hy4flash", "no device memory for the picture's rotary table: its rows read text positions");
+                swaggifier::log::warn("swaggifier hy4flash", "no device memory for the picture's rotary table: its rows read text positions");
                 return;
             }
             bufs_.push_back(p);
@@ -4867,7 +4867,7 @@ private:
             rope_pin_ = nullptr;
             rope_pin_n_ = 0;
             if (cudaMallocHost((void**) &rope_pin_, n3 * 4) != cudaSuccess) {   // (the table stays stale: positions then read old rows)
-                basalt::log::warn("basalt hy4flash", "the rope staging's pinned memory failed: %lld rows keep the old table",
+                swaggifier::log::warn("swaggifier hy4flash", "the rope staging's pinned memory failed: %lld rows keep the old table",
                                   (long long) (n3 / 3));
                 return;
             }
@@ -4890,7 +4890,7 @@ private:
     // joined first: a wait for the stream before it would never end.
     void diag_sync() {
         std::string e;
-        if (!join_moe(e)) basalt::log::warn("basalt hy4flash", "--diag-dump: %s", e.c_str());
+        if (!join_moe(e)) swaggifier::log::warn("swaggifier hy4flash", "--diag-dump: %s", e.c_str());
         cudaStreamSynchronize(stream_);
     }
 
@@ -4903,7 +4903,7 @@ private:
         const std::string path = m_.diag_dump() + "/" + name + ".f32";
         std::FILE* f = std::fopen(path.c_str(), "ab");
         if (!f) {
-            basalt::log::warn("basalt hy4flash", "--diag-dump: cannot write %s", path.c_str());
+            swaggifier::log::warn("swaggifier hy4flash", "--diag-dump: cannot write %s", path.c_str());
             return;
         }
         std::fwrite(h.data(), 4, h.size(), f);
@@ -5022,9 +5022,9 @@ private:
     float* pair_rows_ = nullptr;
     int32_t *pair_map_ = nullptr, *pair_ident_ = nullptr;
     void *xq1_ = nullptr, *xq2_ = nullptr;
-    basalt::prefill::mmq::Context mmq0_;   // the MMQ context bound to card 0 (the current one at construction)
-    std::unique_ptr<basalt::prefill::mmq::Context> mmq1_;   // card 1's (split): bound to it at init
-    basalt::prefill::mmq::Context* mmq_ = &mmq0_;
+    swaggifier::prefill::mmq::Context mmq0_;   // the MMQ context bound to card 0 (the current one at construction)
+    std::unique_ptr<swaggifier::prefill::mmq::Context> mmq1_;   // card 1's (split): bound to it at init
+    swaggifier::prefill::mmq::Context* mmq_ = &mmq0_;
     std::set<std::pair<int, int>> loaded_;   // (type + 100 x card, rows) the MMQ tiles are loaded for: a tile must be
                                              // loaded in every card's context at least once
     bool big_bufs_ = false;   // the row buffers in use are big_'s (a prompt chunk), not the decode ones
@@ -5127,7 +5127,7 @@ private:
         float* d_resample_bias = nullptr;
         uint32_t* d_mask = nullptr;  // ... with its bias and mask
         size_t d_hist_len = 0;
-        basalt::prefill::mmq::Context* mmq = nullptr;
+        swaggifier::prefill::mmq::Context* mmq = nullptr;
         core::ExpertTier* lossy = nullptr;
         bool lent = false;
         int tier_lo = 0, tier_n = 0;   // the MoE layers this card's tier covers: its tl is the global l - tier_lo
@@ -5255,4 +5255,4 @@ std::unique_ptr<model::ModelSession> make_session(Hy4Model& model, std::string& 
     return s;
 }
 
-}  // namespace basalt::models::hy4flash
+}  // namespace swaggifier::models::hy4flash

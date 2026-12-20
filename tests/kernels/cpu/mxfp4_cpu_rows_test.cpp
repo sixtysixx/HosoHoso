@@ -2,12 +2,12 @@
 // against ggml's single-token MXFP4 dot (bitwise equal) and a double-precision reference.
 //
 //     build/mxfp4_cpu_rows_test [--bench]
-#include "basalt/ggml/ggml.h"
-#include "basalt/kernels/cpu/expert_layout.hpp"
-#include "basalt/kernels/cpu/mxfp4_avx2.hpp"
-#include "basalt/kernels/cpu/mxfp4_avx512.hpp"
-#include "basalt/kernels/cpu/native_expert.hpp"
-#include "basalt/kernels/cpu/swiglu.hpp"
+#include "swaggifier/ggml/ggml.h"
+#include "swaggifier/kernels/cpu/expert_layout.hpp"
+#include "swaggifier/kernels/cpu/mxfp4_avx2.hpp"
+#include "swaggifier/kernels/cpu/mxfp4_avx512.hpp"
+#include "swaggifier/kernels/cpu/native_expert.hpp"
+#include "swaggifier/kernels/cpu/swiglu.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -20,7 +20,7 @@
 #include <thread>
 #include <vector>
 
-namespace cpu = basalt::kernels::cpu;
+namespace cpu = swaggifier::kernels::cpu;
 
 namespace {
 

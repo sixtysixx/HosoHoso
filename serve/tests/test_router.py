@@ -89,7 +89,7 @@ class Base(unittest.TestCase):
         self.engines = {n: SwapEngine(tok, n, self.events) for n in self.NAMES}
         self.svcs = {n: Service(e, tok, ChatTemplate.from_file(TEMPLATE), model_name=n) for n, e in self.engines.items()}
         for e in self.engines.values():
-            e.model_path = f"/packs/{e.name}.basalt"
+            e.model_path = f"/packs/{e.name}.swaggifier"
         self.router = self.make_router()
         self.httpd = serve(self.router, port=0)
         self.port = self.httpd.server_address[1]
@@ -294,7 +294,7 @@ class Routing(Base):
                 self.assertIn(f'"{name}"', body)              # the served name
 
     def test_the_file_name_picks_too(self):
-        status, body = self.post("/v1/chat/completions", {**ROUTES["/v1/chat/completions"], "model": "B.basalt"})
+        status, body = self.post("/v1/chat/completions", {**ROUTES["/v1/chat/completions"], "model": "B.swaggifier"})
         self.assertEqual(status, 200, body)
         self.assertIn("answer of B", body)
 
@@ -331,7 +331,7 @@ class Routing(Base):
         self.assertEqual(data["B"]["meta"]["n_ctx"], 4096)
         for row in data.values():   # the OpenAI model object's required fields
             self.assertIs(type(row["created"]), int)
-            self.assertEqual(row["owned_by"], "basalt")
+            self.assertEqual(row["owned_by"], "swaggifier")
             self.assertEqual(row["source"], "preset")   # the llama.cpp router name for a configured model
 
     def test_status_routes_answer_for_the_loaded_model(self):
@@ -868,8 +868,8 @@ class Startup(unittest.TestCase):
 
     def test_every_entry_is_checked_with_its_own_words(self):
         code, _, calls, _ = self.run_main({"engine": {"pool-workers": 8},
-                                        "models": [{"model": "a.basalt", "gpu": "all", "gpu-mode": "peer", "kv": "int8", "max-context": 262144},
-                                                   {"model": "b.basalt", "gpu": "0,1", "gpu-mode": "split", "gpu-share": "3,1", "max-context": 1048576}]})
+                                        "models": [{"model": "a.swaggifier", "gpu": "all", "gpu-mode": "peer", "kv": "int8", "max-context": 262144},
+                                                   {"model": "b.swaggifier", "gpu": "0,1", "gpu-mode": "split", "gpu-share": "3,1", "max-context": 1048576}]})
         self.assertEqual(code, 0)
         self.assertEqual(len(calls), 2)
         self.assertEqual(calls[0].args[2], "all")
@@ -880,32 +880,32 @@ class Startup(unittest.TestCase):
 
     def test_a_flag_an_entry_refuses_leaves_that_model_out_and_the_others_serve(self):
         def plan(engine_bin, path, gpu, words, mode=None, share=None):
-            if path.endswith("b.basalt"):
+            if path.endswith("b.swaggifier"):
                 raise ValueError("unknown argument: --spec")
             return {"devices": "0", "cards": []}
-        code, err, _, reg = self.run_main({"models": [{"model": "a.basalt", "spec": 7}, {"model": "b.basalt", "spec": 7}]}, plan)
+        code, err, _, reg = self.run_main({"models": [{"model": "a.swaggifier", "spec": 7}, {"model": "b.swaggifier", "spec": 7}]}, plan)
         self.assertEqual(code, 0)
-        self.assertIn("b.basalt: unknown argument: --spec", err)
+        self.assertIn("b.swaggifier: unknown argument: --spec", err)
         self.assertEqual([s.state for s in reg.slots], ["ready", "failed"])
         self.assertIn("unknown argument: --spec", reg.slots[1].error)
 
     def test_every_model_failing_stops_the_start(self):
         def plan(engine_bin, path, gpu, words, mode=None, share=None):
             raise ValueError("unknown argument: --spec")
-        code, err, _, reg = self.run_main({"models": [{"model": "a.basalt", "spec": 7}, {"model": "b.basalt", "spec": 7}]}, plan)
+        code, err, _, reg = self.run_main({"models": [{"model": "a.swaggifier", "spec": 7}, {"model": "b.swaggifier", "spec": 7}]}, plan)
         self.assertEqual(code, 2)
         self.assertIn("no model passed its checks", err)
 
     def test_a_kv_the_entry_cannot_take_fails_it_and_a_top_level_one_is_skipped(self):
         def plan(engine_bin, path, gpu, words, mode=None, share=None):
-            if path.endswith("b.basalt") and "--kv" in words:
+            if path.endswith("b.swaggifier") and "--kv" in words:
                 raise ValueError("unknown argument: --kv")
             return {"devices": "0", "cards": []}
-        code, err, _, reg = self.run_main({"models": [{"model": "a.basalt", "kv": "int8"}, {"model": "b.basalt", "kv": "int8"}]}, plan)
+        code, err, _, reg = self.run_main({"models": [{"model": "a.swaggifier", "kv": "int8"}, {"model": "b.swaggifier", "kv": "int8"}]}, plan)
         self.assertEqual(code, 0)
-        self.assertIn("b.basalt: unknown argument: --kv", err)
-        code, _, calls, _ = self.run_main({"engine": {"kv": "int8"}, "models": [{"model": "a.basalt"}, {"model": "b.basalt"}]}, plan,
-                                       refused=lambda bin_, path, group: path.endswith("b.basalt") and group[0] == "--kv")
+        self.assertIn("b.swaggifier: unknown argument: --kv", err)
+        code, _, calls, _ = self.run_main({"engine": {"kv": "int8"}, "models": [{"model": "a.swaggifier"}, {"model": "b.swaggifier"}]}, plan,
+                                       refused=lambda bin_, path, group: path.endswith("b.swaggifier") and group[0] == "--kv")
         self.assertEqual(code, 0)
         self.assertEqual(calls[0].args[3], ["--kv", "int8"])
         self.assertEqual(calls[1].args[3], [])
@@ -913,20 +913,20 @@ class Startup(unittest.TestCase):
     def test_a_context_past_the_maximum_stops_the_start(self):
         def plan(engine_bin, path, gpu, words, mode=None, share=None):
             raise ValueError("--max-context 2097152 is past the model's maximum context of 1048576 tokens")
-        code, err, _, reg = self.run_main({"models": [{"model": "b.basalt", "max-context": 2097152}]}, plan)
+        code, err, _, reg = self.run_main({"models": [{"model": "b.swaggifier", "max-context": 2097152}]}, plan)
         self.assertEqual(code, 2)
         self.assertIn("past the model's maximum", err)
 
     def test_a_top_level_flag_a_model_refuses_is_left_out(self):
         code, _, calls, _ = self.run_main({"engine": {"spec": 7},
-                                        "models": [{"model": "a.basalt"}, {"model": "b.basalt"}]},
-                                       refused=lambda bin_, path, group: path.endswith("b.basalt") and group[0] == "--spec")
+                                        "models": [{"model": "a.swaggifier"}, {"model": "b.swaggifier"}]},
+                                       refused=lambda bin_, path, group: path.endswith("b.swaggifier") and group[0] == "--spec")
         self.assertEqual(code, 0)
         self.assertEqual(calls[0].args[3], ["--spec", "7"])
         self.assertEqual(calls[1].args[3], [])
 
     def test_a_flag_no_model_has_stops_the_start(self):
-        code, err, _, reg = self.run_main({"engine": {"spc": 7}, "models": [{"model": "a.basalt"}]})
+        code, err, _, reg = self.run_main({"engine": {"spc": 7}, "models": [{"model": "a.swaggifier"}]})
         self.assertEqual(code, 2)
         self.assertIn("--spc is not an engine flag", err)
 
@@ -940,7 +940,7 @@ class Startup(unittest.TestCase):
         def listen(*a, **k):
             order.append("listen")
             return mock.MagicMock()
-        code, _, _, _ = self.run_main({"models": [{"model": "a.basalt"}]}, plan, listen=listen)
+        code, _, _, _ = self.run_main({"models": [{"model": "a.swaggifier"}]}, plan, listen=listen)
         self.assertEqual(order, ["listen", "plan"])
 
 
@@ -969,7 +969,7 @@ class Names(unittest.TestCase):
         import io
         from serve import server
         tok = ByteTokenizer()
-        one = "models/Qwen3.8-27B.basalt"
+        one = "models/Qwen3.8-27B.swaggifier"
         server.check_models([self.service(tok, "qwen3.8-27b", path=one),
                              self.service(tok, "qwen3.8-27b-vision", path=one)])
         with self.assertRaisesRegex(server.ModelError, "names two models"):

@@ -116,7 +116,7 @@ class Service:
         value = "loading" if self.loading else "loaded" if self.loaded() else "unloaded"
         n_ctx = (self.engine.max_context or getattr(self.engine, "known_ctx", 0)
                  or getattr(self.engine, "configured_ctx", 0))
-        row = {"id": self.model, "object": "model", "created": int(self.started_at), "owned_by": "basalt",
+        row = {"id": self.model, "object": "model", "created": int(self.started_at), "owned_by": "swaggifier",
                "source": "preset",
                "status": {"value": value},
                "asleep": getattr(self.engine, "asleep", False) is True,
@@ -211,7 +211,7 @@ class Service:
             names.append(path.replace("\\", "/").rsplit("/", 1)[-1])
         return names
 
-    def __init__(self, engine: Engine, tokenizer, template: ChatTemplate, model_name: str = "basalt",
+    def __init__(self, engine: Engine, tokenizer, template: ChatTemplate, model_name: str = "swaggifier",
                  vision: Vision | None = None, sampling_defaults: dict | None = None,
                  fit_max_tokens: bool = False, grammar: bool = GRAMMAR_DEFAULT, grammar_engine: bool = True,
                  dialect: Dialect | None = None, video_max_tokens: int = VIDEO_MAX_TOKENS,
@@ -1334,7 +1334,7 @@ class Service:
         busy, ctx = bool(s.get("busy")), self.engine.max_context
         images = self.vision is not None
         return {
-            "service": "basalt", "model": self.model,
+            "service": "swaggifier", "model": self.model,
             "loaded": self.loaded(), "loading": self.loading, "load": self.load_progress(), "asleep": getattr(self.engine, "asleep", False) is True,
             "auto_load": hasattr(self.engine, "restart") and not self.external_sleep,
             "external_sleep": self.external_sleep,

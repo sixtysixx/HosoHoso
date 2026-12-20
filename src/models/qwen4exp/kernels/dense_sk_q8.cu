@@ -6,9 +6,9 @@
 //
 // The super-block visit order and per-block float accumulation reproduce dense_tc's layout tree (one, tile, split1,
 // split2) term for term, so every output column at any window width (> 8) is bitwise identical to dense_tc at T = 1.
-#include "basalt/models/qwen4exp/kernels/dense_tc.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/log.hpp"
+#include "swaggifier/models/qwen4exp/kernels/dense_tc.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/log.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -17,7 +17,7 @@
 #include <cstdint>
 #include <cstdlib>
 
-namespace basalt::kernels {
+namespace swaggifier::kernels {
 namespace {
 
 constexpr int kQ80B = 34;       // Q8_0 block: fp16 scale + 32 int8 codes
@@ -387,9 +387,9 @@ void dense_sk_q8(DenseTcLayout layout, const void* w0, float* y0, int n_out0, co
     }
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        basalt::log::error("basalt", "dense_sk_q8: %s", cudaGetErrorString(e));
+        swaggifier::log::error("swaggifier", "dense_sk_q8: %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }
 
-}  // namespace basalt::kernels
+}  // namespace swaggifier::kernels

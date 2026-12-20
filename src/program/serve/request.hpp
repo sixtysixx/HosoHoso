@@ -3,7 +3,7 @@
 
 #include "state.hpp"
 
-namespace basalt::program::serve {
+namespace swaggifier::program::serve {
 
 class Request {
 public:
@@ -33,7 +33,7 @@ protected:
     float req_penalty_present{};
     int req_penalty_last_n{};
     // the horde/koboldcpp truncation filters and the temperature stage's dynamic temperature + smoothing
-    // (SamplerParams in basalt/kernels/sampler.hpp has the semantics); request_parse refuses the filters
+    // (SamplerParams in swaggifier/kernels/sampler.hpp has the semantics); request_parse refuses the filters
     // on the wide path (top_k 0 or over 64)
     float req_tfs{};
     float req_typical{};
@@ -68,11 +68,11 @@ protected:
     bool ids_ok{};
     bool from_text{};
     int64_t n{};
-    std::unique_ptr<basalt::program::grammar::Guard> gguard{};
-    basalt::program::ScriptGuard script_guard{};
+    std::unique_ptr<swaggifier::program::grammar::Guard> gguard{};
+    swaggifier::program::ScriptGuard script_guard{};
     bool grammar_dead{};   // the grammar allowed no token: the reply ends as an error
     int64_t grammar_resamples{};
-    basalt::program::PplGate* ppl{};
+    swaggifier::program::PplGate* ppl{};
     bool bad{};
     std::vector<int32_t> ids32{};
     Clock::time_point r0{};
@@ -99,11 +99,11 @@ protected:
     const ConvCheckpoint* slot_ck{};
     const std::vector<ConvCheckpoint>* slot_chain{};   ///< the chain slot_ck (or the slot's root) comes from
     int own_slot{};
-    basalt::core::ConversationCache::Match parked{};
-    std::optional<basalt::core::SavedConversation> incoming{};
+    swaggifier::core::ConversationCache::Match parked{};
+    std::optional<swaggifier::core::SavedConversation> incoming{};
     bool incoming_lent{};   ///< `incoming` is another conversation that shares this prompt's start: it goes back to the cache
     /// The incoming image's K/V while a disk read has left it in its files (see disk_kv_in_files).
-    std::unique_ptr<basalt::core::ConversationKvRead> incoming_kv{};
+    std::unique_ptr<swaggifier::core::ConversationKvRead> incoming_kv{};
     /// The incoming image goes, with what holds its K/V.
     void drop_incoming() {
         incoming.reset();
@@ -111,13 +111,13 @@ protected:
     }
     int64_t in_tokens{};
     bool in_live{};
-    basalt::core::ConversationStore::Match on_disk{};
+    swaggifier::core::ConversationStore::Match on_disk{};
     bool from_disk{};
     Clock::time_point restore_t0{};
     int64_t read_from{};
 
     // per-request sampling (greedy when temperature is absent)
-    basalt::kernels::SamplerParams req_sp{};
+    swaggifier::kernels::SamplerParams req_sp{};
     bool cancelled{};
     std::vector<int32_t> window{};
     std::vector<int32_t> outv{};
@@ -226,4 +226,4 @@ protected:
     virtual void prompt_parts_reset() {}
 };
 
-}  // namespace basalt::program::serve
+}  // namespace swaggifier::program::serve

@@ -1,14 +1,14 @@
-// src/models/nemotron_h_moe/pack.hpp - NemotronH .basalt pack definitions
+// src/models/nemotron_h_moe/pack.hpp - NemotronH .swaggifier pack definitions
 #pragma once
 
-#include "basalt/core/model_file.hpp"
+#include "swaggifier/core/model_file.hpp"
 
 #include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
 
-namespace basalt::models::nemotron_h_moe {
+namespace swaggifier::models::nemotron_h_moe {
 
 struct Geometry {
     int n_layers = 52;
@@ -76,4 +76,4 @@ struct Pack {
 
 bool open_pack(const std::string& path, Pack& p, std::string& err);
 
-}  // namespace basalt::models::nemotron_h_moe
+}  // namespace swaggifier::models::nemotron_h_moe

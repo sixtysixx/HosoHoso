@@ -165,7 +165,7 @@ class Client(unittest.TestCase):
 
 
 class Rebuild(unittest.TestCase):
-    PRESET = "basalt-bench --community"
+    PRESET = "swaggifier-bench --community"
 
     def test_first_sync_fills_and_flips(self):
         db = FakeDB()

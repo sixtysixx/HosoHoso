@@ -12,12 +12,12 @@
 }
 
 :root {
-  --basalt-950: #0e1114;
-  --basalt-900: #151a1f;
-  --basalt-800: #1d242b;
-  --basalt-700: #2a333c;
-  --basalt-500: #56616c;
-  --basalt-300: #9aa4ad;
+  --swaggifier-950: #0e1114;
+  --swaggifier-900: #151a1f;
+  --swaggifier-800: #1d242b;
+  --swaggifier-700: #2a333c;
+  --swaggifier-500: #56616c;
+  --swaggifier-300: #9aa4ad;
   --ember: #f2662b;
   --ember-hot: #ffb547;
   --ember-deep: #b8401a;
@@ -39,13 +39,13 @@
   --font-mono:
     "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  --bg: var(--basalt-950);
-  --surface: var(--basalt-900);
-  --raised: var(--basalt-700);
+  --bg: var(--swaggifier-950);
+  --surface: var(--swaggifier-900);
+  --raised: var(--swaggifier-700);
   --line: #262e36;
   --line-soft: #1c2329;
   --fg: #e9ecee;
-  --fg-2: #a7b0b8; /* basalt-300, lifted a touch for small text on 950 */
+  --fg-2: #a7b0b8; /* swaggifier-300, lifted a touch for small text on 950 */
   --fg-3: #7e8993; /* the dimmest text: 5.3:1 on the ground */
   --accent: #ff7a3d;
   --accent-line: rgba(255, 122, 61, 0.45); /* the landing page's .btn border */
@@ -268,7 +268,7 @@ th,
 }
 .ms .opt:hover:not(:disabled),
 .ms .opt:focus-visible {
-  background: var(--basalt-800);
+  background: var(--swaggifier-800);
   outline: none;
 }
 .ms .opt.go > span {
@@ -549,7 +549,7 @@ main {
   grid-column: 1 / -1;
   height: 4px;
   border-radius: 2px;
-  background: var(--basalt-800);
+  background: var(--swaggifier-800);
   overflow: hidden;
 }
 .bar4 i {
@@ -1524,7 +1524,7 @@ table.mini th.r {
   height: 6px;
   border-radius: 3px;
   overflow: hidden;
-  background: var(--basalt-800);
+  background: var(--swaggifier-800);
 }
 .sbar i {
   display: block;
@@ -2308,7 +2308,7 @@ a.tot {
 }
 .price-ghost:hover {
   color: var(--fg);
-  background: var(--basalt-800);
+  background: var(--swaggifier-800);
 }
 /* the landing page's .btn, as the header's Unload */
 .price-save {
@@ -2423,7 +2423,7 @@ a.tot {
 }
 .mon-idx input:focus {
   outline: none;
-  border-color: var(--basalt-500);
+  border-color: var(--swaggifier-500);
 }
 .mon-idx input::placeholder {
   color: var(--fg-3);
@@ -2458,7 +2458,7 @@ a.tot {
   background: var(--surface);
 }
 .mon-row[aria-selected="true"] {
-  background: var(--basalt-800);
+  background: var(--swaggifier-800);
 }
 .mon-row .ep {
   font: 500 13px/1.3 var(--font-mono);

@@ -13,7 +13,7 @@ Block make(int n) { return {std::make_shared<const std::vector<float>>(4, (float
 }
 
 int run_media_cache_test() {
-    using basalt::program::serve::MediaCache;
+    using swaggifier::program::serve::MediaCache;
     int failures = 0;
     const auto check = [&](bool ok, const char* text) {
         std::printf("%s %s\n", ok ? "ok  " : "FAIL", text);

@@ -1,12 +1,12 @@
 name: Bug Report
-description: Report a crash, build failure, speed regression, or unexpected behavior in Basalt-Ada
+description: Report a crash, build failure, speed regression, or unexpected behavior in Swaggifier
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting an issue with Basalt-Ada! Please fill out the details below so we can reproduce it on Ada (`sm_89`) hardware.
+        Thanks for reporting an issue with Swaggifier! Please fill out the details below so we can reproduce it on Ada (`sm_89`) hardware.
 
   - type: textarea
     id: description
@@ -20,7 +20,7 @@ body:
     id: command
     attributes:
       label: Exact command and flags
-      description: Paste the full `basalt` or `basalt-bench` command you ran.
+      description: Paste the full `swaggifier` or `swaggifier-bench` command you ran.
       render: shell
     validations:
       required: true
@@ -29,7 +29,7 @@ body:
     id: model
     attributes:
       label: Model and quant
-      description: e.g. `Qwen4-35B-A3B-Q4_K_M.basalt`
+      description: e.g. `Qwen4-35B-A3B-Q4_K_M.swaggifier`
     validations:
       required: true
 

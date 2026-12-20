@@ -62,11 +62,11 @@ def _low_python():
     """A python that actually runs at Low integrity, or None. A Low image label is only a claim: a candidate is
     returned only once it has been SHOWN denied a write into an explicitly-Medium dir, so a signed image whose label
     the OS ignores is never mistaken for Low, and no test below can pass on a child that is not truly Low.
-    BASALT_TEST_LOW_PYTHON points at one explicitly; otherwise this interpreter itself is tried, which works when
+    SWAGGIFIER_TEST_LOW_PYTHON points at one explicitly; otherwise this interpreter itself is tried, which works when
     its file is labeled Low (the deployment this scratch dir exists for; a token-inherited Low interpreter needs no
     Low dir at all, since its own temp dir is already Low)."""
     candidates = []
-    env = os.environ.get("BASALT_TEST_LOW_PYTHON")
+    env = os.environ.get("SWAGGIFIER_TEST_LOW_PYTHON")
     if env:
         candidates.append(Path(env))
     candidates.append(Path(sys.executable))
@@ -187,7 +187,7 @@ class LowEncoder(unittest.TestCase):
     def test_low_encoder_writes_the_sve_through_the_server_path(self):
         enc = _low_encoder()
         if enc is None:
-            self.skipTest("no genuinely-Low encoder on this machine (set BASALT_TEST_LOW_PYTHON to one)")
+            self.skipTest("no genuinely-Low encoder on this machine (set SWAGGIFIER_TEST_LOW_PYTHON to one)")
         image, write = enc
         scratch = vision._vision_dir(image)                   # the server's own scratch dir, for a Low encoder
         try:
@@ -203,7 +203,7 @@ class LowEncoder(unittest.TestCase):
         """Fail-before: without the Low label the very same Low write is refused, so the label is what enables it."""
         enc = _low_encoder()
         if enc is None:
-            self.skipTest("no genuinely-Low encoder on this machine (set BASALT_TEST_LOW_PYTHON to one)")
+            self.skipTest("no genuinely-Low encoder on this machine (set SWAGGIFIER_TEST_LOW_PYTHON to one)")
         _image, write = enc
         with tempfile.TemporaryDirectory() as d:
             med = Path(d) / "med"
@@ -218,7 +218,7 @@ class LowEncoder(unittest.TestCase):
         from reaching the model. Fail-before is the overwrite succeeding at all; the guard is the hit then being dropped."""
         enc = _low_encoder()
         if enc is None:
-            self.skipTest("no genuinely-Low encoder on this machine (set BASALT_TEST_LOW_PYTHON to one)")
+            self.skipTest("no genuinely-Low encoder on this machine (set SWAGGIFIER_TEST_LOW_PYTHON to one)")
         py, _write = enc
 
         def low_write(path, payload):

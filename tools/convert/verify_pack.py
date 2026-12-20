@@ -1,4 +1,4 @@
-"""Read a .basalt file built from a GGUF back and check it against the GGUF (tools/convert/convert.py --verify).
+"""Read a .swaggifier file built from a GGUF back and check it against the GGUF (tools/convert/convert.py --verify).
 
   * every section's SHA-256 (the header's) against its bytes;
   * every source tensor found exactly once, where the pack says: the dense index (`dense`, `mtp/dense`), the expert

@@ -2,18 +2,18 @@
 
 #include "common.hpp"
 #include "layout.hpp"
-#include "basalt/models/qwen4exp/prefill/prefill.hpp"
-#include "basalt/models/qwen4exp/decode/mtp.hpp"
-#include "basalt/core/on_device.hpp"
-#include "basalt/kernels/cpu/expert_layout.hpp"
-#include "basalt/models/qwen4exp/geometry.hpp"
-#include "basalt/models/qwen4exp/decode/layer.hpp"
-#include "basalt/models/qwen4exp/decode/native_head.hpp"
-#include "basalt/models/qwen4exp/prefill/gemm.hpp"
-#include "basalt/prefill/moe_mmq.hpp"
-#include "basalt/core/peer_experts.hpp"
-#include "basalt/prefill/peer_share.hpp"
-#include "basalt/log.hpp"
+#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
+#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
+#include "swaggifier/core/on_device.hpp"
+#include "swaggifier/kernels/cpu/expert_layout.hpp"
+#include "swaggifier/models/qwen4exp/geometry.hpp"
+#include "swaggifier/models/qwen4exp/decode/layer.hpp"
+#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
+#include "swaggifier/models/qwen4exp/prefill/gemm.hpp"
+#include "swaggifier/prefill/moe_mmq.hpp"
+#include "swaggifier/core/peer_experts.hpp"
+#include "swaggifier/prefill/peer_share.hpp"
+#include "swaggifier/log.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -21,7 +21,7 @@
 #include <vector>
 #include <memory>
 
-namespace basalt::prefill {
+namespace swaggifier::prefill {
 using namespace detail;
 
 // multi-GPU: the peer GPU's share of a routed-only prompt chunk's experts, on the shared transport (prefill::PeerShare).
@@ -48,7 +48,7 @@ struct PeerStage {
     // a failed call here would let a buffer be reused early and corrupt weights silently: stop instead
     static void must(cudaError_t e, const char* what) {
         if (e != cudaSuccess) {
-            basalt::log::error("basalt", "prefill peer stage: %s: %s", what, cudaGetErrorString(e));
+            swaggifier::log::error("swaggifier", "prefill peer stage: %s: %s", what, cudaGetErrorString(e));
             std::exit(1);
         }
     }
@@ -120,4 +120,4 @@ struct PeerStage {
     ~PeerStage() { release(); }
 };
 
-}  // namespace basalt::prefill
+}  // namespace swaggifier::prefill

@@ -2,7 +2,7 @@
 // as NInfer's FP8 gated-residual mix chain (Apache-2.0, see THIRD_PARTY_LICENSES), ported verbatim from ninfer
 // src/ops/gated_residual/mix/fp8/rtx5090/{fused_prefill.cuh (combine_stream_encode), small.cuh (down_small,
 // finish_small_down, grouped_up_kernel), shapes/fused_h2048.cu} and
-// mix/fp8/kernel/output.cuh.  The stream route of a few tokens is Basalt's: NInfer's (small_mix.cuh) computes in BF16 on
+// mix/fp8/kernel/output.cuh.  The stream route of a few tokens is Swaggifier's: NInfer's (small_mix.cuh) computes in BF16 on
 // CUDA cores, so a token's bits would depend on its window's size.
 //
 // The matrices are the pack's hc_fp8 copies (E4M3 codes, one BF16 scale a row, rounded once from the checkpoint's BF16).
@@ -15,15 +15,15 @@
 // Every width takes the same K segments (16 a stream row) and the same up kernel: a token's bits do not depend on its
 // window.
 //
-// Where Basalt's state differs from NInfer's, only the loads and stores at the boundary change: the residual R and
+// Where Swaggifier's state differs from NInfer's, only the loads and stores at the boundary change: the residual R and
 // the block output are FP32 rows (the block output may be the routed experts' combine, formed here), the injection
 // coefficients are carried raw (gate 2 sigmoid(inj / 4) applied where read), the norm gain is the FP32 (1 + w), the
 // normalized rows the epilogues read are a BF16 copy the combine writes, and the mixed rows are FP32.
-#include "basalt/log.hpp"
-#include "basalt/kernels/fp8_tma/fp8_gemm.cuh"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/models/qwen4exp/kernels/hc_fp8_mix.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/kernels/fp8_tma/fp8_gemm.cuh"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/models/qwen4exp/kernels/hc_fp8_mix.hpp"
 #include "hc_fp8_mix_internal.hpp"
 
 #include <cuda_bf16.h>
@@ -33,8 +33,8 @@
 #include <mutex>
 #include <unordered_map>
 
-namespace basalt::kernels {
-#if BASALT_CUDA_CC >= 89
+namespace swaggifier::kernels {
+#if SWAGGIFIER_CUDA_CC >= 89
 namespace {
 using namespace fp8_tma;
 using Bf = __nv_bfloat16;
@@ -52,7 +52,7 @@ static_assert(G::kStreams == hi::kStreams && G::kTotal == hi::kTotal);
 
 constexpr int kMaxColumns = 512;   // NInfer's fused medium route (kMedium)
 
-// ---- Basalt's inputs ------------------------------------------------------------------------------------------------
+// ---- Swaggifier's inputs ------------------------------------------------------------------------------------------------
 
 enum class Mode { None, Block, Parts };   // R' = R; R + bo * gate; R + (sum_j w_j parts_j + shared) * gate
 
@@ -364,7 +364,7 @@ __global__ __launch_bounds__(256) void combine_stream_encode(Inputs o, const Bf*
 }
 
 // a stage for every K step of a partition: the CTA's weight tiles are all requested before the wait
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
 template <class Sg, int Columns>
 struct SmallDownSchedule : Fp8A8TmaMmaSchedule<Columns, Sg::kSmallRows, 128, Columns / 16, Sg::kSmallRows / 16,
                                                Sg::kSegmentK / 128, 1> {
@@ -923,7 +923,7 @@ char* scratch_base(bool allocate) {
     char*& base = g_scratch[dev];
     if (base == nullptr && allocate && cudaMalloc(&base, kSlots * kSlotBytes) != cudaSuccess) base = nullptr;
     if (base == nullptr) {
-        basalt::log::error("basalt", "hc read: no VRAM for the reads' scratch on CUDA%d", dev);
+        swaggifier::log::error("swaggifier", "hc read: no VRAM for the reads' scratch on CUDA%d", dev);
         std::abort();
     }
     return base;
@@ -1037,7 +1037,7 @@ void launch_encoded_segments(const Read& r, Scratch s, cudaStream_t stream, bool
     constexpr auto kernel = down_small<Sg, T>;
     const int bytes = prepare_shared<D::kSharedBytes, kernel, true>();
     const dim3 grid(G::kRank / D::kBlockRows * Sg::kSegmentPartitions, div_up(m, T));
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
     const Fp8TmaDescriptors maps{fp8_tma_map(s.codes, m, G::kTotal, D::kBlockTokens, D::kBlockK),
                                  fp8_tma_map(r.down.codes, G::kRank, G::kTotal, D::kBlockRows, D::kBlockK)};
     if (dependent)
@@ -1101,7 +1101,7 @@ bool prepare_read(const HcFusedArgs& a, Read& r, Mode& mode) {
     }
     if (a.T < 1 || a.T > kMaxColumns || a.n_embd != G::kWidth || (a.apply && a.inj_prev == nullptr) ||
         (a.w_inject != nullptr && a.inject_out == nullptr)) {
-        basalt::log::error("basalt", "hc read: invalid read (%d tokens at width %d)", a.T, a.n_embd);
+        swaggifier::log::error("swaggifier", "hc read: invalid read (%d tokens at width %d)", a.T, a.n_embd);
         std::abort();
     }
     r.in = Inputs{a.R, a.R_out, a.bo_prev, a.c_parts, a.c_w, a.c_shared, a.c_k, a.inj_prev, a.w_norm, a.eps, a.T};
@@ -1113,7 +1113,7 @@ bool prepare_read(const HcFusedArgs& a, Read& r, Mode& mode) {
 }
 
 }  // namespace
-#else  // BASALT_CUDA_CC < 89 (Ampere sm_80 / sm_86)
+#else  // SWAGGIFIER_CUDA_CC < 89 (Ampere sm_80 / sm_86)
 namespace {
 using Bf = __nv_bfloat16;
 
@@ -1168,7 +1168,7 @@ AdaScratch ada_scratch(bool allocate) {
         }
     }
     if (s.normalized == nullptr) {
-        basalt::log::error("basalt", "hc read: no VRAM for the reads' scratch on CUDA%d", dev);
+        swaggifier::log::error("swaggifier", "hc read: no VRAM for the reads' scratch on CUDA%d", dev);
         std::abort();
     }
     return s;
@@ -1389,10 +1389,10 @@ __global__ void ada_up_mix_fp8_kernel(const Bf* normalized, const float* lo, con
     if (k == 0) mixed[(std::int64_t) t * kAdaWidth + j] = mix_sum * 0.25f;
 }
 }  // namespace
-#endif  // BASALT_CUDA_CC >= 89
+#endif  // SWAGGIFIER_CUDA_CC >= 89
 
 void hc_fp8_mix_register(const void* w, const std::uint8_t* codes, const std::uint16_t* scales) {
-#if BASALT_CUDA_CC >= 89
+#if SWAGGIFIER_CUDA_CC >= 89
     scratch_base(true);
 #else
     ada_scratch(true);
@@ -1407,7 +1407,7 @@ bool hc_fp8_mix_has(const void* w) {
 }
 
 bool hc_fp8_mix_read(const HcFusedArgs& a, void* stream_) {
-#if BASALT_CUDA_CC >= 89
+#if SWAGGIFIER_CUDA_CC >= 89
     const cudaStream_t stream = (cudaStream_t) stream_;
     Read r{};
     Mode mode{};
@@ -1431,7 +1431,7 @@ bool hc_fp8_mix_read(const HcFusedArgs& a, void* stream_) {
     }
     if (a.T < 1 || a.T > kAdaMaxColumns || a.n_embd != kAdaWidth || (a.apply && a.inj_prev == nullptr) ||
         (a.w_inject != nullptr && a.inject_out == nullptr)) {
-        basalt::log::error("basalt", "hc read: invalid read (%d tokens at width %d)", a.T, a.n_embd);
+        swaggifier::log::error("swaggifier", "hc read: invalid read (%d tokens at width %d)", a.T, a.n_embd);
         std::abort();
     }
     const cudaStream_t stream = (cudaStream_t) stream_;
@@ -1460,7 +1460,7 @@ bool hc_fp8_mix_read(const HcFusedArgs& a, void* stream_) {
 namespace hc_fp8_mix_internal {
 
 bool read_on(const HcFusedArgs& a, Route route, void* stream_) {
-#if BASALT_CUDA_CC >= 89
+#if SWAGGIFIER_CUDA_CC >= 89
     const cudaStream_t stream = (cudaStream_t) stream_;
     Read r{};
     Mode mode{};
@@ -1479,7 +1479,7 @@ bool read_on(const HcFusedArgs& a, Route route, void* stream_) {
 }
 
 bool stream_kernel(const HcFusedArgs& a, bool up, void* stream_) {
-#if BASALT_CUDA_CC >= 89
+#if SWAGGIFIER_CUDA_CC >= 89
     const cudaStream_t stream = (cudaStream_t) stream_;
     Read r{};
     Mode mode{};
@@ -1498,4 +1498,4 @@ bool stream_kernel(const HcFusedArgs& a, bool up, void* stream_) {
 
 }  // namespace hc_fp8_mix_internal
 
-}  // namespace basalt::kernels
+}  // namespace swaggifier::kernels

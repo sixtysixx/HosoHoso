@@ -1,4 +1,4 @@
-// tests/kernels/row_norm_parity.cpp - the row norm basalt/kernels/row_norm.hpp added beside rms_norm_rows, against the
+// tests/kernels/row_norm_parity.cpp - the row norm swaggifier/kernels/row_norm.hpp added beside rms_norm_rows, against the
 // code it replaces.
 //
 //     build/row_norm_parity
@@ -10,7 +10,7 @@
 // at the geometry the model uses (128 values a row, up to 3 rows a window).  Where the two differ the test prints the
 // ULP distance, because the card's compiler and the host's may fuse a multiply and an add differently and one ULP is
 // then the whole story.
-#include "basalt/kernels/row_norm.hpp"
+#include "swaggifier/kernels/row_norm.hpp"
 
 #include <cuda_runtime.h>
 
@@ -88,7 +88,7 @@ int layernorm_section(cudaStream_t s) {
                 check(cudaMemcpy(dx, x.data(), x.size() * 4, cudaMemcpyHostToDevice), "up");
                 check(cudaMemcpy(dw, w.data(), w.size() * 4, cudaMemcpyHostToDevice), "up");
                 check(cudaMemcpy(db, b.data(), b.size() * 4, cudaMemcpyHostToDevice), "up");
-                basalt::kernels::layernorm_affine_rows(dx, dw, db, rows_n, n, eps, dy, s);
+                swaggifier::kernels::layernorm_affine_rows(dx, dw, db, rows_n, n, eps, dy, s);
                 check(cudaStreamSynchronize(s), "layernorm");
                 check(cudaMemcpy(got.data(), dy, got.size() * 4, cudaMemcpyDeviceToHost), "down");
                 long long differ = 0, worst = 0, nonfinite = 0;

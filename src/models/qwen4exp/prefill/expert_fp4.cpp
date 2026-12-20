@@ -1,21 +1,21 @@
 #include "experts.hpp"
-#include "basalt/core/progress.hpp"
-#include "basalt/models/qwen4exp/prefill/prefill.hpp"
-#include "basalt/models/qwen4exp/decode/mtp.hpp"
-#include "basalt/models/qwen4exp/decode/layout.hpp"
-#include "basalt/models/qwen4exp/decode/native_head.hpp"
-#include "basalt/models/qwen4exp/prefill/moe_fused.hpp"
-#include "basalt/prefill/moe_fp4.hpp"
-#include "basalt/log.hpp"
+#include "swaggifier/core/progress.hpp"
+#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
+#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
+#include "swaggifier/models/qwen4exp/decode/layout.hpp"
+#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
+#include "swaggifier/models/qwen4exp/prefill/moe_fused.hpp"
+#include "swaggifier/prefill/moe_fp4.hpp"
+#include "swaggifier/log.hpp"
 #include <algorithm>
 
-namespace basalt::prefill {
+namespace swaggifier::prefill {
 using namespace detail;
 
 bool Prefill::Run::Chunk::Experts::fp4_fused() {
     if (static bool said = false; !said) {
         said = true;
-        basalt::log::info("basalt", "prompt experts on the fused flat NVFP4 kernels (GPU-grouped)");
+        swaggifier::log::info("swaggifier", "prompt experts on the fused flat NVFP4 kernels (GPU-grouped)");
     }
     const int E = (int) m.g->n_expert;
     const Fp4FusedPtrs fp = fp4_fused_ptrs(m.Xq, m.Hq, m.GU, m.T, E);
@@ -125,4 +125,4 @@ bool Prefill::Run::Chunk::Experts::Group::compute_fp4(size_t j, const uint8_t* b
 
 }
 
-}  // namespace basalt::prefill
+}  // namespace swaggifier::prefill

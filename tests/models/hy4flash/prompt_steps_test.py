@@ -44,7 +44,7 @@ def main() -> int:
     if not Path(args.model).is_file():
         print("SKIP: model pack unavailable")
         return 77
-    with tempfile.TemporaryDirectory(prefix="basalt-hy4-steps-") as temp:
+    with tempfile.TemporaryDirectory(prefix="swaggifier-hy4-steps-") as temp:
         ids = Path(temp) / "prompt.ids"
         ids.write_text(",".join(map(str, tokens(ROWS))) + "\n")
         rows = {}

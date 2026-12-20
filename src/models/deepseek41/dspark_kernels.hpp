@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace basalt::models::deepseek41 {
+namespace swaggifier::models::deepseek41 {
 
 constexpr int kMxfp4BlockElems = 32;
 constexpr int kMxfp4BlockBytes = 17;   ///< one E8M0 scale byte, then 16 bytes of packed 4-bit values
@@ -119,7 +119,7 @@ struct DsparkDrawMeta {
 size_t dspark_sample_workspace_bytes();
 
 /// Stochastic draft draw from one vocab-sized logit row `logits[n_vocab]`, using the exact selection order and
-/// top_k -> top_p -> min_p -> temperature chain of `basalt::kernels::sample_tokens`, Philox(seed, pos + 1 + step_i,
+/// top_k -> top_p -> min_p -> temperature chain of `swaggifier::kernels::sample_tokens`, Philox(seed, pos + 1 + step_i,
 /// kPhiloxDraft). Writes the drawn token to `*pick_out` and its normalized proposal support to `q_ids_out[kDsparkQMax]`
 /// (-1 padded) and `q_p_out[kDsparkQMax]` (0.0f padded). `meta` is a device pointer; `workspace` holds at least
 /// `dspark_sample_workspace_bytes()` bytes. Capturable in a CUDA graph.
@@ -133,4 +133,4 @@ void dspark_sample_batch(const float* col_batch, int n_vocab, const DsparkDrawMe
                          int32_t* dtok_batch, int tok_stride, int q_rows_per_slot, int32_t* q_ids_batch,
                          float* q_p_batch, void* workspace, void* stream);
 
-}  // namespace basalt::models::deepseek41
+}  // namespace swaggifier::models::deepseek41

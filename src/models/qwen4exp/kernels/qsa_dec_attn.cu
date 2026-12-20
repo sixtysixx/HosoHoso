@@ -1,12 +1,12 @@
-// src/models/qwen4exp/kernels/qsa_dec_attn.cu - see include/basalt/models/qwen4exp/kernels/qsa_dec_attn.hpp.
-#include "basalt/models/qwen4exp/kernels/qsa_dec_attn.hpp"
-#include "basalt/models/qwen4exp/kernels/qsa_seg.hpp"
-#include "basalt/models/qwen4exp/kernels/kv_q4.hpp"
-#include "basalt/kernels/kv_fp4.cuh"
-#include "basalt/models/qwen4exp/kernels/kv_q8.hpp"
-#include "basalt/kernels/packed_byte.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/kernels/q8_1_fm.cuh"
+// src/models/qwen4exp/kernels/qsa_dec_attn.cu - see include/swaggifier/models/qwen4exp/kernels/qsa_dec_attn.hpp.
+#include "swaggifier/models/qwen4exp/kernels/qsa_dec_attn.hpp"
+#include "swaggifier/models/qwen4exp/kernels/qsa_seg.hpp"
+#include "swaggifier/models/qwen4exp/kernels/kv_q4.hpp"
+#include "swaggifier/kernels/kv_fp4.cuh"
+#include "swaggifier/models/qwen4exp/kernels/kv_q8.hpp"
+#include "swaggifier/kernels/packed_byte.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/kernels/q8_1_fm.cuh"
 #include "fwht256.cuh"   // fwht256_regs: the merge's un-rotation of a rotated pool
 #include "smem_opt_in.cuh"
 
@@ -17,14 +17,14 @@
 #include <cfloat>
 #include <cstdio>
 #include <cstdlib>
-#include "basalt/log.hpp"
+#include "swaggifier/log.hpp"
 
 // `ushort` comes from the POSIX sys/types.h where there is one; redeclaring the same type is harmless.
 using ushort = unsigned short;
 
-#include "basalt/models/qwen4exp/shape.hpp"
+#include "swaggifier/models/qwen4exp/shape.hpp"
 
-namespace basalt::kernels {
+namespace swaggifier::kernels {
 using models::qwen4exp::kFlash;
 using models::qwen4exp::kMoe;
 using models::qwen4exp::kMoeShape;
@@ -71,4 +71,4 @@ void qsa_dec_attn_seg(const float* q, const QsaSegTable& t, int mode, const int3
     }
 }
 
-}  // namespace basalt::kernels
+}  // namespace swaggifier::kernels

@@ -4,15 +4,15 @@
 // holds the later layers' weights, experts and caches instead (cards(), card_of()).
 #pragma once
 
-#include "basalt/core/pooled_kv.hpp"
-#include "basalt/core/progress.hpp"
-#include "basalt/core/device.hpp"
-#include "basalt/core/peer_experts.hpp"
-#include "basalt/model/adapter.hpp"
+#include "swaggifier/core/pooled_kv.hpp"
+#include "swaggifier/core/progress.hpp"
+#include "swaggifier/core/device.hpp"
+#include "swaggifier/core/peer_experts.hpp"
+#include "swaggifier/model/adapter.hpp"
 #include "models/inkling2/copy_heat.hpp"
-#include "basalt/model/peer_hooks.hpp"
-#include "basalt/prefill/peer_share.hpp"
-#include "basalt/model/split_hooks.hpp"
+#include "swaggifier/model/peer_hooks.hpp"
+#include "swaggifier/prefill/peer_share.hpp"
+#include "swaggifier/model/split_hooks.hpp"
 #include "models/inkling2/dspark.hpp"   // DSPARK HOOK
 #include "models/inkling2/pack.hpp"
 #include "models/inkling2/spill.hpp"
@@ -27,7 +27,7 @@
 #include <utility>
 #include <vector>
 
-namespace basalt::models::inkling2 {
+namespace swaggifier::models::inkling2 {
 
 constexpr int64_t kDefaultContext = 8192;
 
@@ -446,4 +446,4 @@ uint64_t pool_bytes(const Geometry& g, int64_t positions, bool fp8, bool int8, b
 /// batch-width part of the scratch follows `sessions`, the rows one window of the run can hold (plan_charge.hpp).
 uint64_t shared_bytes(const Geometry& g, bool drafter, bool head, int sessions);
 
-}  // namespace basalt::models::inkling2
+}  // namespace swaggifier::models::inkling2

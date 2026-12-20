@@ -67,7 +67,7 @@ class DmtpAttachTest(unittest.TestCase):
         self.src.write_bytes(b"\0" * 1000)
         self.cfg_path = self.dir / "config.json"
         self.cfg_path.write_text(json.dumps(CONFIG))
-        self.pack = self.t / "p.basalt"
+        self.pack = self.t / "p.swaggifier"
         self.make_pack()
 
     def make_pack(self, name="Qwen4-35B-A3B"):
@@ -253,19 +253,19 @@ class DmtpAttachTest(unittest.TestCase):
                     self.assertFalse((self.t / undo).exists())
         meta = json.loads(ModelFile(str(self.pack)).read("meta"))
         del meta["dmtp"]
-        w = ModelWriter(str(self.t / "nometa.basalt"))
+        w = ModelWriter(str(self.t / "nometa.swaggifier"))
         w.add_bytes("dmtp", b"x")
         w.add_bytes("meta", json.dumps(meta).encode())
         w.close()
         with self.assertRaises(SystemExit):
-            D.add_dmtp(self.args(into=str(self.t / "nometa.basalt"), undo_dir=str(self.t / "undo4")))
+            D.add_dmtp(self.args(into=str(self.t / "nometa.swaggifier"), undo_dir=str(self.t / "undo4")))
         for kv in ({"general.architecture": "qwen35"}, {"general.architecture": "qwen4exp", "qwen4exp.embedding_length": 1536,
                                                        "qwen4exp.block_count": N_LAYERS, "qwen4exp.vocab_size": VOCAB}):
-            w = ModelWriter(str(self.t / "other.basalt"))
+            w = ModelWriter(str(self.t / "other.swaggifier"))
             w.add_bytes("meta", json.dumps({"gguf_kv": kv}).encode())
             w.close()
             with self.assertRaises(SystemExit) as cm:
-                D.add_dmtp(self.args(into=str(self.t / "other.basalt"), undo_dir=str(self.t / "undo5")))
+                D.add_dmtp(self.args(into=str(self.t / "other.swaggifier"), undo_dir=str(self.t / "undo5")))
             self.assertNotIn("Traceback", str(cm.exception))
             self.assertFalse((self.t / "undo5").exists())
         with self.assertRaises(SystemExit):

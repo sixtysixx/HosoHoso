@@ -1,7 +1,7 @@
 // src/models/muse_glimmer/session.hpp - MuseGlimmer ModelSession definition
 #pragma once
 
-#include "basalt/model/adapter.hpp"
+#include "swaggifier/model/adapter.hpp"
 #include "models/muse_glimmer/model.hpp"
 
 #include <cuda_runtime.h>
@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace basalt::models::muse_glimmer {
+namespace swaggifier::models::muse_glimmer {
 
 class MuseSession final : public model::ModelSession {
 public:
@@ -57,4 +57,4 @@ private:
     std::string last_error_;
 };
 
-}  // namespace basalt::models::muse_glimmer
+}  // namespace swaggifier::models::muse_glimmer

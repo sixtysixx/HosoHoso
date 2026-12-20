@@ -11,11 +11,11 @@ import serve_ada # noqa: E402
 
 
 class ServeAdaTests(unittest.TestCase):
-    def test_default_is_basalt_config(self):
+    def test_default_is_swaggifier_config(self):
         cmd = serve_ada.build_command(serve_ada.resolve_config(None, False), ["--print-command"])
-        self.assertTrue(any(c.endswith("basalt_config.json") for c in cmd))
+        self.assertTrue(any(c.endswith("swaggifier_config.json") for c in cmd))
 
-    def test_basalt_flag_selects_qwen(self):
+    def test_swaggifier_flag_selects_qwen(self):
         cmd = serve_ada.build_command(serve_ada.resolve_config(None, True), ["--print-command"])
         self.assertTrue(any("qwen4_ada.json" in c for c in cmd))
 
@@ -34,10 +34,10 @@ class ServeAdaTests(unittest.TestCase):
 
     def test_engine_binary_resolution(self):
         bin_path = serve_ada.engine_binary()
-        self.assertTrue(bin_path.name.lower().startswith("basalt"))
+        self.assertTrue(bin_path.name.lower().startswith("swaggifier"))
 
     def test_default_config_is_nemochonk_full_context(self):
-        cfg_path = ROOT / "basalt_config.json"
+        cfg_path = ROOT / "swaggifier_config.json"
         cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
         self.assertEqual(cfg["engine"]["max-context"], 262144)
         self.assertEqual(cfg["models"][0]["alias"], "NemoChonk-Nano-95B-A7B-Preview")

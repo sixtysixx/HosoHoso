@@ -1,19 +1,19 @@
-// src/kernels/cuda/iq_kernels.cu - see include/basalt/kernels/iq_kernels.hpp.
+// src/kernels/cuda/iq_kernels.cu - see include/swaggifier/kernels/iq_kernels.hpp.
 //
 // The dot products (vec_dot_*_q8_1), the dequantizers and the q8_1 quantizer are transcribed from llama.cpp
 // (ggml/src/ggml-cuda/vecdotq.cuh, dequantize.cuh, quantize.cu at llama.cpp commit
 // 3cf03257f219afbe7334045ff7c6a06ac68c627d; MIT, Copyright (c) 2023-2026 The ggml authors, see
-// THIRD_PARTY_LICENSES).  The block structs and codebook grids are basalt/ggml/ggml_common.h.
-#include "basalt/kernels/iq_kernels.hpp"
-#include "basalt/kernels/exl3_kernels.hpp"
-#include "basalt/kernels/cpu/exl3_cpu.hpp"
-#include "basalt/kernels/cpu/native_expert.hpp"
-#include "basalt/kernels/dp4a.hpp"
-#include "basalt/kernels/mxfp4_scale.hpp"
-#include "basalt/kernels/packed_byte.hpp"
-#include "basalt/kernels/q8_1_finite.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/core/diag.hpp"
+// THIRD_PARTY_LICENSES).  The block structs and codebook grids are swaggifier/ggml/ggml_common.h.
+#include "swaggifier/kernels/iq_kernels.hpp"
+#include "swaggifier/kernels/exl3_kernels.hpp"
+#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
+#include "swaggifier/kernels/cpu/native_expert.hpp"
+#include "swaggifier/kernels/dp4a.hpp"
+#include "swaggifier/kernels/mxfp4_scale.hpp"
+#include "swaggifier/kernels/packed_byte.hpp"
+#include "swaggifier/kernels/q8_1_finite.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/core/diag.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_fp8.h>
@@ -21,21 +21,21 @@
 
 #define GGML_COMMON_DECL_CUDA
 #define GGML_COMMON_IMPL_CUDA
-#include "basalt/ggml/ggml_common.h"
+#include "swaggifier/ggml/ggml_common.h"
 
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <type_traits>
-#include "basalt/log.hpp"
+#include "swaggifier/log.hpp"
 
-namespace basalt::kernels {
+namespace swaggifier::kernels {
 namespace {
 
 void check(const char* what) {
     const cudaError_t e = cudaGetLastError();
-    if (e != cudaSuccess) { basalt::log::error("basalt", "%s: %s", what, cudaGetErrorString(e)); std::exit(1); }
+    if (e != cudaSuccess) { swaggifier::log::error("swaggifier", "%s: %s", what, cudaGetErrorString(e)); std::exit(1); }
 }
 
 // ---------------------------------------------------------------- llama.cpp helpers (vecdotq.cuh)
@@ -1819,7 +1819,7 @@ __global__ void __launch_bounds__(256) native_gu_multi_kernel(const unsigned lon
 
 // --exp gu_rows2=1: two rows a warp for the small windows (native_gu_rows2_kernel)
 static bool gu_rows2_on() {
-    static const bool on = basalt::core::exp_flag("gu_rows2", 0) != 0;
+    static const bool on = swaggifier::core::exp_flag("gu_rows2", 0) != 0;
     return on;
 }
 
@@ -3561,13 +3561,13 @@ void iq_mmvq(int t, const void* w, const void* x_q8_1, float* y, int n_in, int n
 #define MMVQ_CASE(T) case T: launch_mmvq<T>(W, rb, X, y, n_in, n_out, ncols, s); break;
         MMVQ_FMTS(MMVQ_CASE)
 #undef MMVQ_CASE
-        default: basalt::log::error("basalt", "iq_mmvq: type %d is not supported", t); std::exit(1);
+        default: swaggifier::log::error("swaggifier", "iq_mmvq: type %d is not supported", t); std::exit(1);
     }
     check("iq_mmvq");
 }
 
 void iq_dequant_f16(int t, const void* src, int64_t n, uint16_t* dst, void* stream, const float* scale) {
-    if (n % 256 != 0 || !is_iq(t)) { basalt::log::error("basalt", "iq_dequant_f16: bad arguments"); std::exit(1); }
+    if (n % 256 != 0 || !is_iq(t)) { swaggifier::log::error("swaggifier", "iq_dequant_f16: bad arguments"); std::exit(1); }
     dequant_flat_kernel<__half><<<(unsigned) (n / 256), 32, 0, (cudaStream_t) stream>>>(t, src, (__half*) dst, scale);
     check("iq_dequant_f16");
 }
@@ -3589,7 +3589,7 @@ __global__ void __launch_bounds__(128) embed_rows_kernel(int ty, const uint8_t* 
 void iq_embed_rows(int t, const void* table, size_t row_bytes, const int32_t* tokens, int64_t n_tok, int64_t n_embd,
                    float* out, void* stream, const void* hot, int64_t n_hot) {
     if (n_tok <= 0) return;
-    if (n_embd % 256 != 0 || !embed_type_supported(t)) { basalt::log::error("basalt", "iq_embed_rows: bad arguments"); std::exit(1); }
+    if (n_embd % 256 != 0 || !embed_type_supported(t)) { swaggifier::log::error("swaggifier", "iq_embed_rows: bad arguments"); std::exit(1); }
     if (hot == nullptr) n_hot = 0;
     // a block a token: the grid is a token count (at most 2^31 - 1), not limited as a grid's y dimension is
     embed_rows_kernel<<<(unsigned) n_tok, 128, 0, (cudaStream_t) stream>>>(
@@ -3598,7 +3598,7 @@ void iq_embed_rows(int t, const void* table, size_t row_bytes, const int32_t* to
 }
 
 void iq_dequant_f32(int t, const void* src, int64_t n, float* dst, void* stream) {
-    if (n % 256 != 0 || !embed_type_supported(t)) { basalt::log::error("basalt", "iq_dequant_f32: bad arguments"); std::exit(1); }
+    if (n % 256 != 0 || !embed_type_supported(t)) { swaggifier::log::error("swaggifier", "iq_dequant_f32: bad arguments"); std::exit(1); }
     dequant_flat_kernel<float><<<(unsigned) (n / 256), 32, 0, (cudaStream_t) stream>>>(t, src, dst);
     check("iq_dequant_f32");
 }
@@ -3607,7 +3607,7 @@ void iq_dequant_gu_f16(int t, const void* gate, const void* up, int64_t n_ff, in
                        const float* scale, int up_type) {
     if (up_type < 0) up_type = t;
     // checked like the other entry points: an unknown type would leave `dst` unwritten, a wrong prompt and no error
-    if (n_embd % 256 != 0 || !is_iq(t) || !is_iq(up_type)) { basalt::log::error("basalt", "iq_dequant_gu_f16: type %d / %d / %lld", t, up_type, (long long) n_embd); std::exit(1); }
+    if (n_embd % 256 != 0 || !is_iq(t) || !is_iq(up_type)) { swaggifier::log::error("swaggifier", "iq_dequant_gu_f16: type %d / %d / %lld", t, up_type, (long long) n_embd); std::exit(1); }
     const int64_t per_row = n_embd / 256;
     dequant_gu_kernel<<<dim3((unsigned) (n_ff * per_row), 2), 32, 0, (cudaStream_t) stream>>>(t, up_type, gate, up, per_row,
                                                                                            (__half*) dst, scale);
@@ -3782,10 +3782,10 @@ void grouped_impl(const NativeExpertLayout& L, const unsigned long long* grp_ptr
     constexpr bool CLAMP = ACT == Act::Clamp;
     if (cap_groups <= 0 || cap_entries <= 0) return;
     if (exl3_family(L.gu_type)) {   // the EXL3 types have their own kernels and no clamp or softcap
-        basalt::log::error("basalt", "native_expert_grouped: EXL3 type %d has no clamped or softcap variant", L.gu_type);
+        swaggifier::log::error("swaggifier", "native_expert_grouped: EXL3 type %d has no clamped or softcap variant", L.gu_type);
         std::exit(1);
     }
-    if (L.n_ff % 32 != 0) { basalt::log::error("basalt", "native_expert_grouped: n_ff %lld", (long long) L.n_ff); std::exit(1); }
+    if (L.n_ff % 32 != 0) { swaggifier::log::error("swaggifier", "native_expert_grouped: n_ff %lld", (long long) L.n_ff); std::exit(1); }
     cudaStream_t s = (cudaStream_t) stream;
     const size_t f = (size_t) cap_entries * (size_t) L.n_ff * sizeof(float), fa = (f + 255) & ~(size_t) 255;
     float* gate = (float*) scratch;
@@ -3803,7 +3803,7 @@ void grouped_impl(const NativeExpertLayout& L, const unsigned long long* grp_ptr
         switch (L.gu_type * 100 + L.up_type) {
 #define GU2_MIX_CASE(TG, TU) case TG * 100 + TU: { \
             if (v1 || !g_gu2 || g_old_kernels || !gu2_usable(L)) { \
-                basalt::log::error("basalt", "native_expert_grouped: gate %d / up %d rows need the default kernels", \
+                swaggifier::log::error("swaggifier", "native_expert_grouped: gate %d / up %d rows need the default kernels", \
                                    L.gu_type, L.up_type); \
                 std::exit(1); \
             } \
@@ -3818,9 +3818,9 @@ void grouped_impl(const NativeExpertLayout& L, const unsigned long long* grp_ptr
             break;
             GU_KMIX(GU_KMIX_CASE)
 #undef GU_KMIX_CASE
-            default: basalt::log::error("basalt", "native_expert_grouped: gate %d / up %d", L.gu_type, L.up_type); std::exit(1);
+            default: swaggifier::log::error("swaggifier", "native_expert_grouped: gate %d / up %d", L.gu_type, L.up_type); std::exit(1);
         }
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
     } else if (!v1 && !g_old_kernels && L.gu_type == 40 && cap_entries >= kStreamWide && cap_groups <= kNvMaxGroups &&
                L.n_embd == 2304 && L.n_ff % 16 == 0) {
         launch_gu_stream<40, 2>(s, grp_ptr, grp_start, n_groups, ent_tok, X, L, gate, up);
@@ -3832,12 +3832,12 @@ void grouped_impl(const NativeExpertLayout& L, const unsigned long long* grp_ptr
 #define GU_CASE(T) case T: launch_gu<T>(ggu, s, grp_ptr, grp_start, n_groups, ent_tok, X, L, gate, up, !v1, gu_rows2_on() && cap_entries <= 16); break;
         GU_FMTS(GU_CASE)
 #undef GU_CASE
-        default: basalt::log::error("basalt", "native_expert_grouped: gate/up type %d", L.gu_type); std::exit(1);
+        default: swaggifier::log::error("swaggifier", "native_expert_grouped: gate/up type %d", L.gu_type); std::exit(1);
     }
     check("native_expert_grouped/gu");
     const int64_t n_ffk = down_k(L.d_type, L.n_ff);
     if (n_ffk != L.n_ff && ACT != Act::Gelu) {
-        basalt::log::error("basalt", "native_expert_grouped: an MXFP8 down at n_ff %lld needs the GELU gate", (long long) L.n_ff);
+        swaggifier::log::error("swaggifier", "native_expert_grouped: an MXFP8 down at n_ff %lld needs the GELU gate", (long long) L.n_ff);
         std::exit(1);
     }
     const long long nh = (long long) cap_entries * (ACT == Act::Gelu ? n_ffk : L.n_ff);
@@ -3879,7 +3879,7 @@ void grouped_impl(const NativeExpertLayout& L, const unsigned long long* grp_ptr
     if (g_exp_phase == 1) return;
     const int d_rows = (!g_old_kernels && L.n_ff == 640) ? (kDown40Type(L.d_type) ? 32 : (L.d_type == 42 ? 16 : 8)) : 8;
     const dim3 gd((unsigned) ((L.n_embd + d_rows - 1) / d_rows), (unsigned) gy);
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
     if (!v1 && !g_old_kernels && L.d_type == 40 && cap_groups <= kNvMaxGroups && L.n_ff == 1152 && L.n_embd % 32 == 0) {
         down_stream<40>(cap_entries, s, chain, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out);   // every row count: its bits
     } else if (!v1 && !g_old_kernels && L.d_type == 46 && cap_groups <= kNvMaxGroups && L.n_ff == 1152 && L.n_embd % 16 == 0) {
@@ -3891,7 +3891,7 @@ void grouped_impl(const NativeExpertLayout& L, const unsigned long long* grp_ptr
 #define DOWN_CASE(T) case T: launch_down<T>(gd, s, grp_ptr, grp_start, n_groups, ent_dst, hq, L, out, chain); break;
         D_FMTS(DOWN_CASE)
 #undef DOWN_CASE
-        default: basalt::log::error("basalt", "native_expert_grouped: down type %d", L.d_type); std::exit(1);
+        default: swaggifier::log::error("swaggifier", "native_expert_grouped: down type %d", L.d_type); std::exit(1);
     }
     check("native_expert_grouped/down");
 }
@@ -3904,7 +3904,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
                            int64_t grid_groups) {
     if (exl3_family(L.gu_type)) {   // x_q8_1 holds the tokens' float rows (native_expert_act_rows)
         if (L.gelu || L.gate_softcap > 0.0f || L.up_softcap > 0.0f) {
-            basalt::log::error("basalt", "native_expert_grouped: EXL3 type %d has no GELU gate or softcap", L.gu_type);
+            swaggifier::log::error("swaggifier", "native_expert_grouped: EXL3 type %d has no GELU gate or softcap", L.gu_type);
             std::exit(1);
         }
         exl3_expert_grouped(L, grp_ptr, grp_start, n_groups, ent_dst, ent_tok, cap_groups, cap_entries,
@@ -3976,4 +3976,4 @@ void gated_mlp_clamped(const NativeExpertLayout& L, float swiglu_limit, const vo
 
 #endif  // IQ_DEV_ONLY
 
-}  // namespace basalt::kernels
+}  // namespace swaggifier::kernels

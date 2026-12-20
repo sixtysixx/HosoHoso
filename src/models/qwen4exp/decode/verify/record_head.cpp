@@ -1,27 +1,27 @@
 #include "common.hpp"
 #include "record.hpp"
 #include "expert_plan.hpp"
-#include "basalt/models/qwen4exp/decode/verify.hpp"
-#include "basalt/models/qwen4exp/decode/native_head.hpp"
-#include "basalt/core/on_device.hpp"
-#include "basalt/models/qwen4exp/kernels/fused_gr.hpp"
-#include "basalt/models/qwen4exp/kernels/hc_fused.hpp"
-#include "basalt/models/qwen4exp/kernels/cvec.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/models/qwen4exp/kernels/q5k_head.hpp"
-#include "basalt/models/qwen4exp/kernels/q6k_head.hpp"
-#include "basalt/models/qwen4exp/kernels/q80_vhead.hpp"
-#include "basalt/models/qwen4exp/kernels/dense_tc.hpp"
-#include "basalt/kernels/sampler.hpp"
+#include "swaggifier/models/qwen4exp/decode/verify.hpp"
+#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
+#include "swaggifier/core/on_device.hpp"
+#include "swaggifier/models/qwen4exp/kernels/fused_gr.hpp"
+#include "swaggifier/models/qwen4exp/kernels/hc_fused.hpp"
+#include "swaggifier/models/qwen4exp/kernels/cvec.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/models/qwen4exp/kernels/q5k_head.hpp"
+#include "swaggifier/models/qwen4exp/kernels/q6k_head.hpp"
+#include "swaggifier/models/qwen4exp/kernels/q80_vhead.hpp"
+#include "swaggifier/models/qwen4exp/kernels/dense_tc.hpp"
+#include "swaggifier/kernels/sampler.hpp"
 #include <algorithm>
 #include <exception>
 #include <string>
 
-namespace basalt::core {
+namespace swaggifier::core {
 using namespace verify_detail;
 
 bool Verifier::WindowRecorder::head() {
-    using namespace basalt::kernels;
+    using namespace swaggifier::kernels;
     // ---- the head, T columns, and the argmax of each
     stamp(v_.n_steps_, 0);
     {
@@ -163,4 +163,4 @@ bool Verifier::WindowRecorder::head() {
     return true;
 }
 
-}  // namespace basalt::core
+}  // namespace swaggifier::core

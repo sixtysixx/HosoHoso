@@ -2,7 +2,7 @@
 // follows another begins at 0 and climbs to its own total -- it does not inherit the first start's placed
 // bytes and trip the "placed more than the announced total" warning on its first byte.  The lines go to
 // stderr, read back from a file here.
-#include "basalt/core/load_progress.hpp"
+#include "swaggifier/core/load_progress.hpp"
 
 #include <cstdio>
 #include <filesystem>
@@ -11,7 +11,7 @@
 #include <system_error>
 #include <vector>
 
-using basalt::core::LoadProgress;
+using swaggifier::core::LoadProgress;
 
 int run_load_progress_two_starts_test() {
     const std::string path = (std::filesystem::current_path() / "load_progress_two_starts_test.txt").string();
@@ -41,7 +41,7 @@ int run_load_progress_two_starts_test() {
     long long prev_done = -1;
     for (const std::string& l : lines) {
         unsigned long long a = 0, b = 0;
-        if (std::sscanf(l.c_str(), "basalt load: total %llu", &a) == 1) {
+        if (std::sscanf(l.c_str(), "swaggifier load: total %llu", &a) == 1) {
             ++totals;
             if (totals > 1 && prev_last_done != cur_total) {   // the start before this one ended at its total
                 std::fprintf(stdout, "FAIL a start ended at %llu, its total was %llu\n", prev_last_done, cur_total);
@@ -50,7 +50,7 @@ int run_load_progress_two_starts_test() {
             cur_total = a;
             prev_last_done = 0;
             prev_done = -1;
-        } else if (std::sscanf(l.c_str(), "basalt load: weights %llu %llu", &a, &b) == 2) {
+        } else if (std::sscanf(l.c_str(), "swaggifier load: weights %llu %llu", &a, &b) == 2) {
             if (b != cur_total || a > b) {
                 std::fprintf(stdout, "FAIL weights line %llu of %llu, the start announced %llu\n", a, b, cur_total);
                 ++fails;
@@ -61,7 +61,7 @@ int run_load_progress_two_starts_test() {
             }
             prev_done = (long long) a;
             prev_last_done = a;
-        } else if (l.find("basalt load: warning: placed more than the announced total") == 0) {
+        } else if (l.find("swaggifier load: warning: placed more than the announced total") == 0) {
             ++warnings;
         }
     }

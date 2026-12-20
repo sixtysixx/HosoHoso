@@ -1,6 +1,6 @@
 # GLM-5.3-Flash
 
-Architecture id `glm5next`, file architecture `glm5-next`. One `.basalt` file: 45 model blocks and the pack's
+Architecture id `glm5next`, file architecture `glm5-next`. One `.swaggifier` file: 45 model blocks and the pack's
 next-n drafter as the last one, KDA (linear attention) blocks with sparse-MLA blocks between them, 288 routed
 experts a layer with one shared expert, and mHC hyper-connections over four streams. What it supports next to
 the others: [models](index.md).
@@ -10,7 +10,7 @@ the others: [models](index.md).
 No published pack. Packs are converted from Unsloth's GGUFs with
 
 ```sh
-python3 tools/convert/convert.py --gguf GLM-5.3-Flash-UD-IQ1_S-00001-of-0000N.gguf --out GLM5.3-Flash-UD-IQ1_S.basalt
+python3 tools/convert/convert.py --gguf GLM-5.3-Flash-UD-IQ1_S-00001-of-0000N.gguf --out GLM5.3-Flash-UD-IQ1_S.swaggifier
 ```
 
 (the shards after the first are found by name, the architecture is read from the GGUF, and the next-n block is
@@ -22,7 +22,7 @@ routed experts IQ2_XXS over IQ3_XXS down:
 python3 tools/convert/glm5next_tiny_pack.py
 ```
 
-A pack keeps the source GGUF's `general.architecture`, `glm5-next`, and that is the name `basalt-bench` looks a
+A pack keeps the source GGUF's `general.architecture`, `glm5-next`, and that is the name `swaggifier-bench` looks a
 model's own fixtures up by: they live in `data/bench/glm5-next`, not under the build id.
 
 Geometry: hidden 4,096; vocab 154,880; 288 experts a layer, 8 routed plus one shared 2,048 wide; indexer 32
@@ -138,8 +138,8 @@ Pin the tier when a number has to read across runs; the arms never agree pick fo
 the main card or RAM would otherwise have had:
 
 ```
-bin/basalt --model GLM5.3-Flash-UD-IQ1_S.basalt --gpu 0              --diag-tier-frozen ...
-bin/basalt --model GLM5.3-Flash-UD-IQ1_S.basalt --gpu 0,1 --gpu-mode peer --diag-tier-frozen ...
+bin/swaggifier --model GLM5.3-Flash-UD-IQ1_S.swaggifier --gpu 0              --diag-tier-frozen ...
+bin/swaggifier --model GLM5.3-Flash-UD-IQ1_S.swaggifier --gpu 0,1 --gpu-mode peer --diag-tier-frozen ...
 ```
 
 Both arms name the main card first. Where the Blackwell card is not ordinal 0, its ordinal goes first: `--gpu 1`
@@ -156,7 +156,7 @@ the 256-token prompts 8,325 against 5,259 ms a chunk, the scored decode 20,999 a
 move (Parity), which is what makes the offload worth having; whether the cap flatters the peer is measured below.
 
 **Nothing pinned, which is what a user runs, the peer is worth about the gate's 28% and far more than the frozen
-run's 12.5%.** `bin/basalt-bench -t conv,prose --seed 7` over two 1,200-token fixtures, one process per measurement,
+run's 12.5%.** `bin/swaggifier-bench -t conv,prose --seed 7` over two 1,200-token fixtures, one process per measurement,
 arms alternated one card, peer, peer, one card, both at the engine's defaults (`--max-context 8192`, no tier flag):
 
 | fixture  |             one card |                     peer |        | ms a window |
@@ -192,14 +192,14 @@ not what makes the peer look good; prose reads larger only because the cap costs
   the head are right across a window
   ([`tests/models/glm5next/forward_test.cpp`](../../tests/models/glm5next/forward_test.cpp)).
 - Engine against **llama.cpp over the same IQ1_S bytes** - two engines, one set of weights, so this measures
-  Basalt's decode path and not the quantisation. `tools/ppl_gate.py`, 20 chunks of wikitext-2, 255 scored rows
+  Swaggifier's decode path and not the quantisation. `tools/ppl_gate.py`, 20 chunks of wikitext-2, 255 scored rows
   each, the tier pinned (`--diag-tier-vram 8`), the drafter off the scored rows:
 
   |                                                  | PPL                 | KLD mean (median, p99)  | top-1 vs the base |
   | ------------------------------------------------ | ------------------- | ----------------------- | ----------------- |
   | llama.cpp's own rows (the base file)             | 5.5144 ± 0.1813     | -                       | -                 |
-  | Basalt, IQ1_S pack                               | **5.5217 ± 0.1821** | 0.0447 (0.0179, 0.378)  | 91.84%            |
-  | Basalt, IQ1_S pack, peer on an RTX 4070 Ti SUPER | 5.5328 ± 0.1827     | 0.0464 (0.0198, 0.3688) | 91.57%            |
+  | Swaggifier, IQ1_S pack                               | **5.5217 ± 0.1821** | 0.0447 (0.0179, 0.378)  | 91.84%            |
+  | Swaggifier, IQ1_S pack, peer on an RTX 4070 Ti SUPER | 5.5328 ± 0.1827     | 0.0464 (0.0198, 0.3688) | 91.57%            |
 
   A perplexity 0.13% off llama.cpp's, and per chunk between ×0.94 and ×1.04 with no trend: the decode path
   reproduces the other engine's distribution over the same weights. The 91.84% is agreement between two
@@ -215,11 +215,11 @@ not what makes the peer look good; prose reads larger only because the cap costs
   small per-row difference is the expected result; a row wired to the wrong expert or summed without the SwiGLU clamp
   is what would move perplexity by a multiple, and it does not.
   Reproduce it with
-  `python3 tools/ppl_gate.py --model GLM5.3-Flash-UD-IQ1_S.basalt --base <llama.cpp's .kld> --out <dir> --architecture other --chunks 20`
+  `python3 tools/ppl_gate.py --model GLM5.3-Flash-UD-IQ1_S.swaggifier --base <llama.cpp's .kld> --out <dir> --architecture other --chunks 20`
   and the engine's own flags after it, which the gate hands to the engine: `--gpu 0 --vram-reserve-mib 512
 --diag-tier-vram 8` for the run above. Name the card even when one is enough: the gate puts the model on
   `--gpu 0,1 --gpu-mode peer` by itself when it sees two cards. The rows above give the gate the main card on its own
-  for the first Basalt arm, and that card first with `--gpu-mode peer` for the peer arm, both with
+  for the first Swaggifier arm, and that card first with `--gpu-mode peer` for the peer arm, both with
   `--vram-reserve-mib 512`.
 
 ## Against the BF16 reference
@@ -241,7 +241,7 @@ An NVFP4 pack (170.1 GiB, 159.5 GiB routed experts) can be built from `nvidia/GL
 `glm5next` base pack with:
 
 ```sh
-python3 tools/convert/convert.py --sections-from BASE.basalt --checkpoint NVFP4_DIR --out GLM-5.3-Flash-NVFP4.basalt
+python3 tools/convert/convert.py --sections-from BASE.swaggifier --checkpoint NVFP4_DIR --out GLM-5.3-Flash-NVFP4.swaggifier
 ```
 
 T 1, 100 chunks, the tier pinned (`--diag-tier-vram 8`: a token's worth of slots on the card, 8 of the 288 experts a
@@ -260,14 +260,14 @@ sits at nll 1.765, and ×4.93 on chunk 8, where the base sits at 0.617. KL weigh
 a lossy expert layer shows up largest exactly where the base is sure.
 
 Reproduce it with
-`python3 tools/ppl_gate.py --model GLM5.3-Flash-UD-IQ1_S.basalt --base glm5-bf16-base.kld --out <dir> --architecture other --chunks 100`
+`python3 tools/ppl_gate.py --model GLM5.3-Flash-UD-IQ1_S.swaggifier --base glm5-bf16-base.kld --out <dir> --architecture other --chunks 100`
 and the engine's own flags after it, `--gpu 0 --vram-reserve-mib 512 --diag-tier-vram 8`. Over the first 20 chunks these
 same rows give PPL 5.5217, the perplexity the pack scores against the llama.cpp IQ1_S base above: a pack's own nll does
 not depend on which base it is read against, so the two runs reproduce to the last digit.
 
 ## Speed
 
-`basalt-bench` on `GLM5.3-Flash-UD-IQ3_XXS.basalt`, RTX 5090 at 400 W with an RTX 5060 Ti at 180 W as `--gpu-mode peer`,
+`swaggifier-bench` on `GLM5.3-Flash-UD-IQ3_XXS.swaggifier`, RTX 5090 at 400 W with an RTX 5060 Ti at 180 W as `--gpu-mode peer`,
 `--max-context 32768 -p 16384 -t conv,prose --seed 7`, one run, the routed experts 52.6% main card, 24.6% second card,
 8.5% bus copy and 14.3% CPU over the decode fixtures:
 
@@ -277,7 +277,7 @@ not depend on which base it is read against, so the two runs reproduce to the la
 | tg conv  | 35.2 |
 | tg prose | 40.2 |
 
-`GLM-5.3-Flash-NVFP4.basalt` on an RTX 5090 alone at 475 W, `-t conv,struct,prose -r 1 --seed 7`, decode only (its
+`GLM-5.3-Flash-NVFP4.swaggifier` on an RTX 5090 alone at 475 W, `-t conv,struct,prose -r 1 --seed 7`, decode only (its
 prompt speed on the prompt path above is not measured here):
 
 | test      |  t/s | ms a window |

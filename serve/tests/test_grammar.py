@@ -61,7 +61,7 @@ class Fixture:
         return cm.exception.code, json.loads(cm.exception.read())["error"]
 
     def chat(self, **extra):
-        return self.sent("/v1/chat/completions", {"model": "basalt", "messages": [{"role": "user", "content": "hi"}], **extra})
+        return self.sent("/v1/chat/completions", {"model": "swaggifier", "messages": [{"role": "user", "content": "hi"}], **extra})
 
     def json_schema(self, **spec):
         return {"type": "json_schema", "json_schema": {"name": "s", "schema": SCHEMA, **spec}}
@@ -79,20 +79,20 @@ class GrammarOff(Fixture, unittest.TestCase):
     def test_chat_json_format_is_refused(self):
         msgs = [{"role": "user", "content": "hi"}]
         for fmt in (self.json_schema(), {"type": "json_object"}):
-            code, err = self.refused("/v1/chat/completions", {"model": "basalt", "messages": msgs, "response_format": fmt})
+            code, err = self.refused("/v1/chat/completions", {"model": "swaggifier", "messages": msgs, "response_format": fmt})
             self.assertEqual(code, 400)
             self.assertEqual(err["type"], "invalid_request_error")
             self.assertIn("need grammar enabled", err["message"])
 
     def test_responses_json_format_is_refused(self):
         for fmt in ({"type": "json_schema", "name": "s", "schema": SCHEMA}, {"type": "json_object"}):
-            code, err = self.refused("/v1/responses", {"model": "basalt", "input": "hi", "text": {"format": fmt}})
+            code, err = self.refused("/v1/responses", {"model": "swaggifier", "input": "hi", "text": {"format": fmt}})
             self.assertEqual(code, 400)
             self.assertEqual(err["param"], "text.format")
             self.assertIn("text.format json_schema and json_object (structured output) need grammar enabled", err["message"])
 
     def test_anthropic_json_format_is_refused(self):
-        code, err = self.refused("/v1/messages", {"model": "basalt", "max_tokens": 50, "messages": [{"role": "user", "content": "hi"}],
+        code, err = self.refused("/v1/messages", {"model": "swaggifier", "max_tokens": 50, "messages": [{"role": "user", "content": "hi"}],
                                                   "output_config": {"format": {"type": "json_schema", "schema": SCHEMA}}})
         self.assertEqual(code, 400)
         self.assertEqual(err["type"], "invalid_request_error")
@@ -100,12 +100,12 @@ class GrammarOff(Fixture, unittest.TestCase):
         self.assertIn("need grammar enabled", err["message"])
 
     def test_anthropic_output_format_is_refused(self):
-        code, _ = self.refused("/v1/messages", {"model": "basalt", "max_tokens": 50, "messages": [{"role": "user", "content": "hi"}],
+        code, _ = self.refused("/v1/messages", {"model": "swaggifier", "max_tokens": 50, "messages": [{"role": "user", "content": "hi"}],
                                                 "output_format": {"type": "json_schema", "schema": SCHEMA}})
         self.assertEqual(code, 400)
 
     def test_responses_text_format_is_allowed(self):
-        self.assertIsNone(self.sent("/v1/responses", {"model": "basalt", "input": "hi", "text": {"format": {"type": "text"}}}))
+        self.assertIsNone(self.sent("/v1/responses", {"model": "swaggifier", "input": "hi", "text": {"format": {"type": "text"}}}))
 
     def test_strict_json_schema(self):
         self.assertEqual(self.chat(response_format=self.json_schema(strict=True)),
@@ -116,18 +116,18 @@ class GrammarOff(Fixture, unittest.TestCase):
         self.assertEqual(g, {"kind": "tools", "tools": [STRICT_TOOL], "tool_choice": "required"})
 
     def test_anthropic_strict_tool(self):
-        g = self.sent("/v1/messages", {"model": "basalt", "max_tokens": 50, "messages": [{"role": "user", "content": "hi"}],
+        g = self.sent("/v1/messages", {"model": "swaggifier", "max_tokens": 50, "messages": [{"role": "user", "content": "hi"}],
                                        "tools": [{"name": "get_weather", "strict": True,
                                                   "input_schema": FN["parameters"]}]})
         self.assertEqual(g["kind"], "tools")
         self.assertEqual(g["tools"][0]["function"]["name"], "get_weather")
 
     def test_anthropic_tools_without_strict(self):
-        self.assertIsNone(self.sent("/v1/messages", {"model": "basalt", "max_tokens": 50, "messages": [{"role": "user", "content": "hi"}],
+        self.assertIsNone(self.sent("/v1/messages", {"model": "swaggifier", "max_tokens": 50, "messages": [{"role": "user", "content": "hi"}],
                                                      "tools": [{"name": "t", "input_schema": {"type": "object"}}]}))
 
     def test_responses_strict_tool(self):
-        g = self.sent("/v1/responses", {"model": "basalt", "input": "hi", "tools": [{"type": "function", "name": "get_weather", "strict": True,
+        g = self.sent("/v1/responses", {"model": "swaggifier", "input": "hi", "tools": [{"type": "function", "name": "get_weather", "strict": True,
                                                                    "parameters": FN["parameters"]}]})
         self.assertEqual(g["kind"], "tools")
         self.assertEqual(g["tools"][0]["function"]["name"], "get_weather")
@@ -137,7 +137,7 @@ class GrammarOff(Fixture, unittest.TestCase):
         self.assertEqual(g, {"kind": "json_schema", "schema": SCHEMA, "tools": [TOOL_ADDITIONAL]})
 
     def test_responses_strict_schema(self):
-        g = self.sent("/v1/responses", {"model": "basalt", "input": "hi", "text": {"format": {"type": "json_schema", "name": "s",
+        g = self.sent("/v1/responses", {"model": "swaggifier", "input": "hi", "text": {"format": {"type": "json_schema", "name": "s",
                                                                             "schema": SCHEMA, "strict": True}}})
         self.assertEqual(g, {"kind": "json_schema", "schema": SCHEMA})
 
@@ -172,24 +172,24 @@ class GrammarOn(Fixture, unittest.TestCase):
         self.assertIsNone(self.chat(response_format={"type": "text"}))
 
     def test_anthropic_tools(self):
-        g = self.sent("/v1/messages", {"model": "basalt", "max_tokens": 50, "messages": [{"role": "user", "content": "hi"}],
+        g = self.sent("/v1/messages", {"model": "swaggifier", "max_tokens": 50, "messages": [{"role": "user", "content": "hi"}],
                                         "tools": [{"name": "get_weather", "description": "weather",
                                                    "input_schema": FN["parameters"]}], "tool_choice": {"type": "any"}})
         self.assertEqual(g, {"kind": "tools", "tools": [TOOL_ADDITIONAL], "tool_choice": {"type": "any"}})
 
     def test_responses_tools(self):
-        g = self.sent("/v1/responses", {"model": "basalt", "input": "hi", "tools": [{"type": "function", "name": "get_weather",
+        g = self.sent("/v1/responses", {"model": "swaggifier", "input": "hi", "tools": [{"type": "function", "name": "get_weather",
                                                                    "description": "weather",
                                                                    "parameters": FN["parameters"]}]})
         self.assertEqual(g["kind"], "tools")
         self.assertEqual(g["tools"], [TOOL_ADDITIONAL])
 
     def test_responses_json_object(self):
-        self.assertEqual(self.sent("/v1/responses", {"model": "basalt", "input": "hi", "text": {"format": {"type": "json_object"}}}),
+        self.assertEqual(self.sent("/v1/responses", {"model": "swaggifier", "input": "hi", "text": {"format": {"type": "json_object"}}}),
                          {"kind": "json_object"})
 
     def anthropic(self, **extra):
-        return {"model": "basalt", "max_tokens": 50, "messages": [{"role": "user", "content": "hi"}], **extra}
+        return {"model": "swaggifier", "max_tokens": 50, "messages": [{"role": "user", "content": "hi"}], **extra}
 
     def test_anthropic_json_schema(self):
         want = {"kind": "json_schema", "schema": SCHEMA}
@@ -219,7 +219,7 @@ class GrammarOn(Fixture, unittest.TestCase):
         self.assertEqual(self.chat(tools=[TOOL], response_format=self.json_schema()), want)
         self.assertEqual(self.chat(tools=[TOOL], tool_choice="auto", response_format={"type": "json_object"}),
                          {"kind": "json_object", "tools": [TOOL_ADDITIONAL]})
-        self.assertEqual(self.sent("/v1/responses", {"model": "basalt", "input": "hi", "tools": [
+        self.assertEqual(self.sent("/v1/responses", {"model": "swaggifier", "input": "hi", "tools": [
             {"type": "function", **FN}], "text": {"format": {"type": "json_schema", "name": "s", "schema": SCHEMA,
                                                              "strict": True}}}), want)
         self.assertEqual(self.sent("/v1/messages", self.anthropic(
@@ -236,7 +236,7 @@ class GrammarOn(Fixture, unittest.TestCase):
 
     def test_responses_json_answer_with_tools(self):
         req = urllib.request.Request(self.base + "/v1/responses", data=json.dumps(
-            {"model": "basalt", "input": "hi", "tools": [{"type": "function", **FN}],
+            {"model": "swaggifier", "input": "hi", "tools": [{"type": "function", **FN}],
              "text": {"format": {"type": "json_schema", "name": "s", "schema": SCHEMA, "strict": True}}}).encode(),
             headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=30) as r:
@@ -246,7 +246,7 @@ class GrammarOn(Fixture, unittest.TestCase):
 
     def test_responses_namespaced_tool_choice_flattens_for_grammar(self):
         g = self.sent("/v1/responses", {
-            "model": "basalt",
+            "model": "swaggifier",
             "input": "hi",
             "tools": [{"type": "namespace", "name": "crm", "description": "CRM", "tools": [
                 {"type": "function", "name": "get_user", "description": "get user",
@@ -359,7 +359,7 @@ class Wire(unittest.TestCase):
             for value, cli, want in ((True, [], True), (False, [], False), (True, ["--no-grammar"], False),
                                      (False, ["--grammar"], True)):
                 p = Path(d) / "c.json"
-                p.write_text(json.dumps({"models": [{"model": "m.basalt", "grammar": value}]}))
+                p.write_text(json.dumps({"models": [{"model": "m.swaggifier", "grammar": value}]}))
                 self.assertEqual(model_settings(build_parser(), ["--config", str(p)] + cli)[0][0].grammar, want)
 
 
@@ -390,8 +390,8 @@ class EngineStart(unittest.TestCase):
             eng = Path(d) / "eng"
             eng.write_bytes(b"")
             conf = Path(d) / "c.json"
-            conf.write_text(json.dumps({"models": [{"model": "m.basalt", **server_block}]}))
-            (Path(d) / "m.basalt").write_bytes(b"")              # the launch check wants the file to exist
+            conf.write_text(json.dumps({"models": [{"model": "m.swaggifier", **server_block}]}))
+            (Path(d) / "m.swaggifier").write_bytes(b"")              # the launch check wants the file to exist
             argv = ["x", "--config", str(conf), "--engine-bin", str(eng), "--port", str(free_port()), *cli]
             tokdir = Path(d) / "tok"
             tokdir.mkdir()
@@ -421,13 +421,13 @@ class EngineStart(unittest.TestCase):
         out = io.StringIO()
         with redirect_stdout(out):
             self.engine_args(block, cli)
-        return next(x for x in out.getvalue().splitlines() if x.startswith("[server] m.basalt"))
+        return next(x for x in out.getvalue().splitlines() if x.startswith("[server] m.swaggifier"))
 
     def test_startup_line(self):
-        self.assertEqual(self.line({}), "[server] m.basalt")
-        self.assertEqual(self.line({"grammar": True}), "[server] m.basalt  grammar=on")
-        self.assertEqual(self.line({"grammar": True}, ["--no-grammar"]), "[server] m.basalt  grammar=off")
-        self.assertEqual(self.line({}, ["--grammar"]), "[server] m.basalt  grammar=on")
+        self.assertEqual(self.line({}), "[server] m.swaggifier")
+        self.assertEqual(self.line({"grammar": True}), "[server] m.swaggifier  grammar=on")
+        self.assertEqual(self.line({"grammar": True}, ["--no-grammar"]), "[server] m.swaggifier  grammar=off")
+        self.assertEqual(self.line({}, ["--grammar"]), "[server] m.swaggifier  grammar=on")
 
     def test_command_line(self):
         self.assertEqual(self.engine_args({}, ["--grammar"]), ["--serve", "--gpu", "0", "--grammar", "on"])

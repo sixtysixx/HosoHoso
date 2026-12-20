@@ -1,23 +1,23 @@
 // src/dense/session.cpp - a conversation of the dense stack as a model::ModelSession.
-#include "basalt/core/device_copy.hpp"
+#include "swaggifier/core/device_copy.hpp"
 #include "internal.hpp"
 
-#include "basalt/core/conversation_cache.hpp"
-#include "basalt/core/diag.hpp"
-#include "basalt/core/on_device.hpp"
-#include "basalt/core/window_sync.hpp"
-#include "basalt/kernels/logprobs.hpp"
-#include "basalt/kernels/sampler.hpp"
-#include "basalt/log.hpp"
-#include "basalt/program/expert_spill.hpp"
-#include "basalt/vision/encoder_cuda.hpp"
-#include "basalt/vision/preprocess.hpp"
+#include "swaggifier/core/conversation_cache.hpp"
+#include "swaggifier/core/diag.hpp"
+#include "swaggifier/core/on_device.hpp"
+#include "swaggifier/core/window_sync.hpp"
+#include "swaggifier/kernels/logprobs.hpp"
+#include "swaggifier/kernels/sampler.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/program/expert_spill.hpp"
+#include "swaggifier/vision/encoder_cuda.hpp"
+#include "swaggifier/vision/preprocess.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 
-namespace basalt::dense {
+namespace swaggifier::dense {
 namespace {
 
 using model::Result;
@@ -261,7 +261,7 @@ class Session final : public model::BatchSession {
 public:
     explicit Session(Model& m) : m_(m), g_(m.g) {}
     ~Session() override {
-        if (shape_windows_) basalt::log::info("basalt dense tree", "windows %lld, nodes %lld, branches %lld", shape_windows_, shape_nodes_, shape_branches_);
+        if (shape_windows_) swaggifier::log::info("swaggifier dense tree", "windows %lld, nodes %lld, branches %lld", shape_windows_, shape_nodes_, shape_branches_);
         st_.peer.reset();
         free_state(st_);
         if (done_) cudaEventDestroy(done_);
@@ -1222,7 +1222,7 @@ public:
             return to.visit(0, to.size(), [&](uint8_t* p, size_t n, size_t at) {
                 const size_t a = at < split ? std::min(n, split - at) : 0;
                 return (a == 0 || core::cells_copy(p, (uint8_t*) dev, at, a, row, cs_now, true)) &&
-                       (a == n || basalt::core::device_copy(p + a, (const uint8_t*) far_buf + (at + a - split), n - a, cudaMemcpyDefault) == cudaSuccess);
+                       (a == n || swaggifier::core::device_copy(p + a, (const uint8_t*) far_buf + (at + a - split), n - a, cudaMemcpyDefault) == cudaSuccess);
             });
         };
         for (size_t i = 0; i < kv_layers() + (drafter_ ? 1 : 0); ++i) {
@@ -1272,7 +1272,7 @@ public:
             return from.size() >= bytes && from.visit(0, bytes, [&](const uint8_t* p, size_t n, size_t at) {
                 const size_t a = at < split ? std::min(n, split - at) : 0;
                 return (a == 0 || core::cells_copy(const_cast<uint8_t*>(p), (uint8_t*) dev, at, a, row, cs_now, false)) &&
-                       (a == n || basalt::core::device_copy((uint8_t*) far_buf + (at + a - split), p + a, n - a, cudaMemcpyDefault) == cudaSuccess);
+                       (a == n || swaggifier::core::device_copy((uint8_t*) far_buf + (at + a - split), p + a, n - a, cudaMemcpyDefault) == cudaSuccess);
             });
         };
         for (size_t i = 0; i < kv.size(); ++i) {
@@ -1365,7 +1365,7 @@ public:
     Result copy_logits(int row, float* out) override {
         if (row < 0 || row >= kWindow) return fail("copy_logits: row out of range");
         cudaStreamSynchronize(st_.stream);
-        if (basalt::core::device_copy(out, st_.logits + (size_t) output_row_[row] * g_.n_vocab, (size_t) g_.n_vocab * sizeof(float), cudaMemcpyDeviceToHost) != cudaSuccess)
+        if (swaggifier::core::device_copy(out, st_.logits + (size_t) output_row_[row] * g_.n_vocab, (size_t) g_.n_vocab * sizeof(float), cudaMemcpyDeviceToHost) != cudaSuccess)
             return fail("the logits copy failed");
         return {};
     }
@@ -1646,4 +1646,4 @@ std::unique_ptr<model::ModelSession> make_session(Model& m, std::string& err) {
     return s;
 }
 
-}  // namespace basalt::dense
+}  // namespace swaggifier::dense

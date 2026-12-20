@@ -2,12 +2,12 @@
 #pragma once
 
 #include "request.hpp"
-#include "basalt/model/adapter.hpp"
+#include "swaggifier/model/adapter.hpp"
 
-namespace basalt::program::serve {
+namespace swaggifier::program::serve {
 
 /// Serves until QUIT or stdin closes; returns the process exit code.
-int run_session(CommonOptions& o, basalt::core::ModelFile& file, const basalt::model::ModelAdapter& adapter,
-                basalt::model::Started& started);
+int run_session(CommonOptions& o, swaggifier::core::ModelFile& file, const swaggifier::model::ModelAdapter& adapter,
+                swaggifier::model::Started& started);
 
-}  // namespace basalt::program::serve
+}  // namespace swaggifier::program::serve

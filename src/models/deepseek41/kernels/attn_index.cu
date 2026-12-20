@@ -20,9 +20,9 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-#include "basalt/kernels/narrow_bf16.cuh"
-#include "basalt/models/deepseek41/attn_index.hpp"
-#include "basalt/models/deepseek41/prefill_index.hpp"
+#include "swaggifier/kernels/narrow_bf16.cuh"
+#include "swaggifier/models/deepseek41/attn_index.hpp"
+#include "swaggifier/models/deepseek41/prefill_index.hpp"
 #include "cache_rows.cuh"
 
 #include <cuda_bf16.h>
@@ -37,7 +37,7 @@
 #include <cmath>
 #include <stdexcept>
 
-namespace basalt::models::deepseek41 {
+namespace swaggifier::models::deepseek41 {
 
 // ---- host: rotary table ---------------------------------------------------------------------------------------
 
@@ -294,7 +294,7 @@ __device__ __forceinline__ float index_key_row(const uint16_t* __restrict__ w, c
     return warp_sum(acc);
 }
 
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
 // Index key of a closed group: rms_norm(w_idx_k . comp) * norm_w, rotated at the group's first position. A cluster
 // of kKeyBlocks blocks per token splits the projection's rows; block 0 gathers them and finishes the key.
 __global__ void __cluster_dims__(kKeyBlocks, 1, 1) __launch_bounds__(32 * kKeyRows)
@@ -1729,7 +1729,7 @@ namespace {
 // The index keys of the groups the call closed.
 void index_keys(const CompressArgs& a, const float* pre, const int32_t* row_of, const int32_t* pos, int n_tokens,
                 cudaStream_t s) {
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
     index_key_kernel<<<dim3(kKeyBlocks, n_tokens), 32 * kKeyRows, 0, s>>>(pre, row_of, pos, a.ratio, a.rms_eps, a.w_idx_k,
                                                                           a.idx_k_norm_w, a.rope_freq, a.comp_ik,
                                                                           a.format == CacheFormat::Fp8);
@@ -2017,4 +2017,4 @@ void indexer_select_batch(const IndexerArgs& a, const float* qr, const float* x,
     check_launch("idx_topk");
 }
 
-}  // namespace basalt::models::deepseek41
+}  // namespace swaggifier::models::deepseek41

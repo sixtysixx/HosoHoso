@@ -1,7 +1,7 @@
-"""LlamaServerEngine: a Basalt Engine backed by llama.cpp's llama-server.
+"""LlamaServerEngine: a Swaggifier Engine backed by llama.cpp's llama-server.
 
-Basalt's C++ engine reads .basalt packs; NemoChonk (Mistral 5) ships as GGUF. This engine starts llama-server on a
-private loopback port and speaks its token-level /completion API, so Basalt's OpenAI/Anthropic front end, tokenizer,
+Swaggifier's C++ engine reads .swaggifier packs; NemoChonk (Mistral 5) ships as GGUF. This engine starts llama-server on a
+private loopback port and speaks its token-level /completion API, so Swaggifier's OpenAI/Anthropic front end, tokenizer,
 chat template and samplers keep working unchanged. One request runs at a time (batch = 0), matching the server's
 default single-slot mode.
 """
@@ -86,7 +86,7 @@ class LlamaVision:
             "pad_id": pad_id,
             "images": [base64.b64encode(b).decode("ascii") for b in blobs],
         }
-        fd, path = tempfile.mkstemp(prefix="basalt_mm_", suffix=".json")
+        fd, path = tempfile.mkstemp(prefix="swaggifier_mm_", suffix=".json")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(payload, f)
         return path, [1] * len(blobs)
@@ -95,7 +95,7 @@ class LlamaVision:
 class LlamaServerEngine:
     """Engine protocol over llama-server's /completion endpoint."""
 
-    takes_text = False          # the server tokenizes with Basalt's tokenizer and sends ids
+    takes_text = False          # the server tokenizes with Swaggifier's tokenizer and sends ids
     batch = 0                   # one request at a time
     asleep = False
 

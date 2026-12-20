@@ -17,18 +17,18 @@
 // chat_format names the model to the server side and selects nothing in the engine.
 #include "models/glm5next/adapter.hpp"
 
-#include "basalt/core/diag.hpp"
-#include "basalt/model/flags.hpp"
-#include "basalt/program/glm_forms.hpp"
-#include "basalt/program/grammar/tool_form.hpp"
-#include "basalt/program/options.hpp"
+#include "swaggifier/core/diag.hpp"
+#include "swaggifier/model/flags.hpp"
+#include "swaggifier/program/glm_forms.hpp"
+#include "swaggifier/program/grammar/tool_form.hpp"
+#include "swaggifier/program/options.hpp"
 #include "models/glm5next/meta.hpp"
 #include "models/glm5next/model.hpp"
 
 #include <cstdlib>
 #include <memory>
 
-namespace basalt::models::glm5next {
+namespace swaggifier::models::glm5next {
 namespace {
 
 class Adapter final : public model::ModelAdapter {
@@ -54,7 +54,7 @@ public:
         if (a == "--spec") { o.spec = std::atoi(args.next("--spec")); o.spec_given = true; }
         else if (a == "--spec-oracle") o.spec_oracle = args.next("--spec-oracle");
         else if (a == "--diag-teacher") o.diag_teacher = true;
-        else if (a == "--draft-log") basalt::core::diagnostics().draft_log = args.next("--draft-log");
+        else if (a == "--draft-log") swaggifier::core::diagnostics().draft_log = args.next("--draft-log");
         else return false;
         return true;
     }
@@ -104,4 +104,4 @@ std::unique_ptr<model::ModelAdapter> make_adapter() {
     return std::make_unique<Adapter>(kArch);
 }
 
-}  // namespace basalt::models::glm5next
+}  // namespace swaggifier::models::glm5next

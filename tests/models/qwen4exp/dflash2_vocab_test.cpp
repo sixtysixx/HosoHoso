@@ -1,14 +1,14 @@
 // tests/models/qwen4exp/dflash2_vocab_test.cpp - the DFlash 2 head's draft vocabulary: the head mode for missing,
 // malformed and valid lists, the lists bind refuses, and the context rows' uploads (a prompt noted while a copy is pending, the ring wrapping, a failed
 // submission) - host only, the device copies played back in order.
-#include "basalt/models/qwen4exp/decode/dflash2_vocab.hpp"
+#include "swaggifier/models/qwen4exp/decode/dflash2_vocab.hpp"
 
 #include <algorithm>
 #include <cstdio>
 #include <string>
 #include <vector>
 
-using namespace basalt::core;
+using namespace swaggifier::core;
 
 static int failures = 0;
 static void check(bool ok, const char* what) {

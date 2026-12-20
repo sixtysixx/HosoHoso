@@ -19,12 +19,12 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-#include "basalt/models/deepseek41/kernels.hpp"
+#include "swaggifier/models/deepseek41/kernels.hpp"
 
 #include <climits>
 #include <vector>
 
-namespace basalt::models::deepseek41 {
+namespace swaggifier::models::deepseek41 {
 
 void engram_hash(const EngramHashParams& p, int e, const int32_t* tokens, int n, int64_t pos0, const int32_t* prev,
                  int32_t* out) {
@@ -80,4 +80,4 @@ void engram_hash(const EngramHashParams& p, int e, const int32_t* tokens, int n,
     }
 }
 
-}  // namespace basalt::models::deepseek41
+}  // namespace swaggifier::models::deepseek41

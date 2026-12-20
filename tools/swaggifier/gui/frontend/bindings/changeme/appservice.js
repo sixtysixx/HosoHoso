@@ -23,34 +23,34 @@ export function ApplyUpdate(downloadURL) {
 }
 
 /**
- * @param {$models.BasaltRequest} req
+ * @param {$models.SwaggifierRequest} req
  * @returns {$CancellablePromise<void>}
  */
-export function BasaltBench(req) {
+export function SwaggifierBench(req) {
   return $Call.ByID(3434654535, req);
 }
 
 /**
- * @param {$models.BasaltRequest} req
+ * @param {$models.SwaggifierRequest} req
  * @returns {$CancellablePromise<void>}
  */
-export function BasaltBuild(req) {
+export function SwaggifierBuild(req) {
   return $Call.ByID(1733459545, req);
 }
 
 /**
- * @param {$models.BasaltRequest} req
+ * @param {$models.SwaggifierRequest} req
  * @returns {$CancellablePromise<void>}
  */
-export function BasaltConvert(req) {
+export function SwaggifierConvert(req) {
   return $Call.ByID(2728581166, req);
 }
 
 /**
- * @param {$models.BasaltRequest} req
+ * @param {$models.SwaggifierRequest} req
  * @returns {$CancellablePromise<void>}
  */
-export function BasaltServe(req) {
+export function SwaggifierServe(req) {
   return $Call.ByID(2410562466, req);
 }
 

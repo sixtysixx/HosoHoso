@@ -11,7 +11,7 @@
 //    candidate threshold), the identity: a host copy of the band kernel picks the blocks to score again, and the
 //    top-k of the resulting row (block_topk_kernel's rule) must be the top-k of the 3xTF32 row, id for id.
 // Exits non-zero on the first failure.  No GPU, no model.
-#include "basalt/models/qwen4exp/kernels/qsa_two_pass.hpp"
+#include "swaggifier/models/qwen4exp/kernels/qsa_two_pass.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -23,7 +23,7 @@
 #include <random>
 #include <vector>
 
-namespace tp = basalt::kernels::two_pass;
+namespace tp = swaggifier::kernels::two_pass;
 
 namespace {
 

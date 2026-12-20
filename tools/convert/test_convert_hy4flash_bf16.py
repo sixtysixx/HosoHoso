@@ -154,14 +154,14 @@ class Hy4FlashBf16Test(unittest.TestCase):
         self.tmp.cleanup()
 
     def args(self, **kw):
-        d = dict(gguf=[str(self.gguf)], mmproj=str(self.mmproj), out=str(self.t / "out.basalt"), name=None, no_vision=False,
+        d = dict(gguf=[str(self.gguf)], mmproj=str(self.mmproj), out=str(self.t / "out.swaggifier"), name=None, no_vision=False,
                  force=False, hf_dir=str(self.hf), dfly=str(self.dfly), dense_q6k=False, workers=2, dry_run=False)
         d.update(kw)
         return type("A", (), d)()
 
     def build(self, **kw):
         convert.convert_bf16(self.args(**kw))
-        return ModelFile(str(self.t / "out.basalt"))
+        return ModelFile(str(self.t / "out.swaggifier"))
 
     def tensor(self, m, meta, name):
         e = meta["tensors"][name]
@@ -255,7 +255,7 @@ class Hy4FlashBf16Test(unittest.TestCase):
         got = ggufq.dequantize(np.frombuffer(raw, np.uint8), ggufq.GGMLQuantizationType.Q6_K).astype(np.float32)
         x = bf16_to_f32(self.src["blk.1.attn_output.weight"])
         self.assertLess(np.sqrt(((got - x) ** 2).sum() / (x ** 2).sum()), 0.03)
-        self.assertTrue(verify_pack.verify(str(self.t / "out.basalt"), str(self.gguf), 2))
+        self.assertTrue(verify_pack.verify(str(self.t / "out.swaggifier"), str(self.gguf), 2))
 
     def test_engram_table_is_e4m3_rounded_once_and_the_error_is_reported(self):
         m = self.build()
@@ -283,7 +283,7 @@ class Hy4FlashBf16Test(unittest.TestCase):
 
     def test_verify_agrees_and_catches_a_flipped_byte_in_each_rounded_section(self):
         m = self.build()
-        pack = self.t / "out.basalt"
+        pack = self.t / "out.swaggifier"
         self.assertTrue(verify_pack.verify(str(pack), str(self.gguf), 2))
         meta = json.loads(m.read("meta"))
         for section, at in (("experts", 5), ("engram", 7), ("dense", 3), ("gguf", meta["tensors"]["blk.1.attn_q_a.weight"]["offset"] + 9),
@@ -310,13 +310,13 @@ class Hy4FlashBf16Test(unittest.TestCase):
         (self.hf / "tokenizer.json").write_text(json.dumps({"model": {"vocab": {"a": 0, "b": 1, "c": 3, "d": 2}, "merges": []}, "added_tokens": []}))
         with self.assertRaises(SystemExit):
             convert.convert_bf16(self.args())
-        self.assertFalse((self.t / "out.basalt").exists())
-        self.assertFalse((self.t / "out.basalt.partial").exists())
+        self.assertFalse((self.t / "out.swaggifier").exists())
+        self.assertFalse((self.t / "out.swaggifier.partial").exists())
 
     def test_dry_run_writes_nothing_and_sizes_match_a_real_build(self):
         convert.convert_bf16(self.args(dry_run=True))
-        self.assertFalse((self.t / "out.basalt").exists())
-        self.assertFalse((self.t / "out.basalt.partial").exists())
+        self.assertFalse((self.t / "out.swaggifier").exists())
+        self.assertFalse((self.t / "out.swaggifier.partial").exists())
         m = self.build()
         self.assertEqual(m.section("experts")[1], 2 * N_EXPERT * (3 * ROWS * 72 + 16))
 
@@ -379,7 +379,7 @@ class Hy4FlashBf16Test(unittest.TestCase):
             dst.add_raw(t.name, t.shape, t.type_name, blob)
         s1 = g1.write(self.t / "sharded-00001-of-00002.gguf")
         s2 = g2.write(self.t / "sharded-00002-of-00002.gguf")
-        out = self.t / "sharded.basalt"
+        out = self.t / "sharded.swaggifier"
         convert.convert_bf16(self.args(gguf=[str(s1)], out=str(out)))
         self.assertTrue(verify_pack.verify(str(out), [str(s1), str(s2)], 2))
 
@@ -388,9 +388,9 @@ class Hy4FlashBf16Test(unittest.TestCase):
         bad_dfly.write_bytes(self.dfly.read_bytes()[:-1])
         with mock.patch("hy4flash_bf16.multiprocessing.Pool", side_effect=AssertionError("pool must not start")):
             with self.assertRaises(SystemExit):
-                convert.convert_bf16(self.args(dfly=str(bad_dfly), out=str(self.t / "never.basalt")))
-        self.assertFalse((self.t / "never.basalt").exists())
-        self.assertFalse((self.t / "never.basalt.partial").exists())
+                convert.convert_bf16(self.args(dfly=str(bad_dfly), out=str(self.t / "never.swaggifier")))
+        self.assertFalse((self.t / "never.swaggifier").exists())
+        self.assertFalse((self.t / "never.swaggifier.partial").exists())
 
 
 if __name__ == "__main__":

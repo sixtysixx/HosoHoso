@@ -17,7 +17,7 @@ from serve.service import Service  # noqa: E402
 from serve.util.text import ByteTokenizer  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-ALIAS, FILE = "Qwen 3.8 FN", "Qwen3.8-FN-NVFP4.basalt"
+ALIAS, FILE = "Qwen 3.8 FN", "Qwen3.8-FN-NVFP4.swaggifier"
 MSGS = [{"role": "user", "content": "hi"}]
 PATHS = {"/v1/chat/completions": {"messages": MSGS, "max_tokens": 8},
          "/v1/messages": {"messages": MSGS, "max_tokens": 8},
@@ -133,11 +133,11 @@ class ModelName(Base):
 
 
 class SeveralModels(Base):
-    MODELS = (("First", "first.basalt"), ("Second", "second.basalt"))
+    MODELS = (("First", "first.swaggifier"), ("Second", "second.swaggifier"))
 
     def test_every_name_still_routes(self):
         for path, body in PATHS.items():
-            for name in ("First", "second.basalt"):
+            for name in ("First", "second.swaggifier"):
                 with self.subTest(path=path, name=name):
                     status, raw = self.post(path, {"model": name, **body})
                     self.assertEqual(status, 200, raw)

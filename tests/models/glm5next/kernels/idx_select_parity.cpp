@@ -76,7 +76,7 @@ void run_case(int n_pool, int K, int n_tokens, int value_span, Lcg& rng) {
     int32_t* d_n = (int32_t*) d_alloc(n_tokens * 4);
     cudaMemcpy(d_scores, scores.data(), scores.size() * 4, cudaMemcpyHostToDevice);
 
-    basalt::models::glm5next::idx_select(d_scores, d_ids, d_n, n_tokens, n_pool, K, 0);
+    swaggifier::models::glm5next::idx_select(d_scores, d_ids, d_n, n_tokens, n_pool, K, 0);
     check(cudaGetLastError() == cudaSuccess, "idx_select launches");
     check(cudaDeviceSynchronize() == cudaSuccess, "idx_select runs");
     cudaMemcpy(gpu.data(), d_ids, gpu.size() * 4, cudaMemcpyDeviceToHost);
@@ -100,7 +100,7 @@ void run_case(int n_pool, int K, int n_tokens, int value_span, Lcg& rng) {
     std::vector<int32_t> one_ids(K), one_n(1);
     bool alone = true;
     for (int t = 0; t < n_tokens && alone; ++t) {
-        basalt::models::glm5next::idx_select(d_scores + (size_t) t * n_pool, d_one_ids, d_one_n, 1, n_pool, K, 0);
+        swaggifier::models::glm5next::idx_select(d_scores + (size_t) t * n_pool, d_one_ids, d_one_n, 1, n_pool, K, 0);
         alone = cudaGetLastError() == cudaSuccess && cudaDeviceSynchronize() == cudaSuccess;
         if (!alone) break;
         cudaMemcpy(one_ids.data(), d_one_ids, K * 4, cudaMemcpyDeviceToHost);

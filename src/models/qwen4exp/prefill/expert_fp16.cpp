@@ -1,15 +1,15 @@
 #include "experts.hpp"
-#include "basalt/models/qwen4exp/prefill/prefill.hpp"
-#include "basalt/models/qwen4exp/decode/mtp.hpp"
-#include "basalt/kernels/iq_kernels.hpp"
-#include "basalt/kernels/exl3_kernels.hpp"
-#include "basalt/kernels/cpu/exl3_cpu.hpp"
-#include "basalt/models/qwen4exp/decode/native_head.hpp"
-#include "basalt/models/qwen4exp/prefill/gemm.hpp"
-#include "basalt/prefill/moe_fp4.hpp"
-#include "basalt/models/qwen4exp/prefill/kernels.hpp"
+#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
+#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
+#include "swaggifier/kernels/iq_kernels.hpp"
+#include "swaggifier/kernels/exl3_kernels.hpp"
+#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
+#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
+#include "swaggifier/models/qwen4exp/prefill/gemm.hpp"
+#include "swaggifier/prefill/moe_fp4.hpp"
+#include "swaggifier/models/qwen4exp/prefill/kernels.hpp"
 
-namespace basalt::prefill {
+namespace swaggifier::prefill {
 using namespace detail;
 
 // The blob of the expert order[j] holds where the dequantizer can read it, or null when it must be streamed
@@ -28,11 +28,11 @@ bool Prefill::Run::Chunk::Experts::Group::compute_fp16(size_t j, const uint8_t* 
         // so a launch covering four experts keeps the machine busy instead of running a wave and a tail.
         if (lay.native) {
             const auto& f = lay.fmt[(size_t) l];
-            if (basalt::kernels::cpu::exl3_supported(f.gu_type)) {
+            if (swaggifier::kernels::cpu::exl3_supported(f.gu_type)) {
                 // EXL3: both transforms and the scale vectors go into the fp16 weights, so the inputs stay as they are.
                 // The trellis is turned into fp16 by the dequantizer on its own stream, so the GEMMs of the batch
                 // before still reading their half of the ring run beside it instead of ahead of it.
-                const auto L = basalt::kernels::native_expert_layout(f.gu_type, f.d_type, f.n_embd, f.n_ff);
+                const auto L = swaggifier::kernels::native_expert_layout(f.gu_type, f.d_type, f.n_embd, f.n_ff);
                 if (!m.dq_live) {
                     if (cudaStreamCreateWithFlags(&m.dq_s, cudaStreamNonBlocking) != cudaSuccess) return false;
                     for (int i = 0; i < DQ; ++i)
@@ -57,8 +57,8 @@ bool Prefill::Run::Chunk::Experts::Group::compute_fp16(size_t j, const uint8_t* 
                     cudaStreamWaitEvent(m.dq_s, m.dq_free[qi], 0);   // an unrecorded event is no wait
                 }
                 if (slot >= 0) cudaStreamWaitEvent(m.dq_s, m.copied[slot], 0);   // wait for the staged blob's H2D copy
-                basalt::kernels::exl3_dequant_gu_f16_multi(L, bd, gu, run, m.dq_s);
-                basalt::kernels::exl3_dequant_down_f16_multi(L, bd, dn, run, m.dq_s);
+                swaggifier::kernels::exl3_dequant_gu_f16_multi(L, bd, gu, run, m.dq_s);
+                swaggifier::kernels::exl3_dequant_down_f16_multi(L, bd, dn, run, m.dq_s);
                 for (int i = 0; i < run; ++i) {
                     const int qi = (int) ((j + (size_t) i) % DQ);
                     cudaEventRecord(m.dq_done[qi], m.dq_s);
@@ -69,9 +69,9 @@ bool Prefill::Run::Chunk::Experts::Group::compute_fp16(size_t j, const uint8_t* 
             } else {
                 // NVFP4: the tail's FP32 scales {s_gate, s_up, s_down} go into the fp16 weights
                 const float* tail = f.tail ? (const float*) (blob_dev + f.bytes - f.tail) : nullptr;
-                basalt::kernels::iq_dequant_gu_f16(f.gu_type, blob_dev, blob_dev + f.up_off, f.n_ff, f.n_embd,
+                swaggifier::kernels::iq_dequant_gu_f16(f.gu_type, blob_dev, blob_dev + f.up_off, f.n_ff, f.n_embd,
                                                    m.dq_gu[q], m.cs, tail, f.up_type);
-                basalt::kernels::iq_dequant_f16(f.d_type, blob_dev + f.down_off, f.n_embd * f.n_ff, m.dq_d[q], m.cs,
+                swaggifier::kernels::iq_dequant_f16(f.d_type, blob_dev + f.down_off, f.n_embd * f.n_ff, m.dq_d[q], m.cs,
                                                 tail ? tail + 2 : nullptr);
             }
         } else {
@@ -89,4 +89,4 @@ bool Prefill::Run::Chunk::Experts::Group::compute_fp16(size_t j, const uint8_t* 
     return true;
 }
 
-}  // namespace basalt::prefill
+}  // namespace swaggifier::prefill

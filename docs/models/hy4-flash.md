@@ -1,11 +1,11 @@
 # Hy4-flash
 
-Tencent's Hy4-flash (`tencent/Hy4-flash`). Runs with the same command as any model: `basalt serve PACK`. What it supports next
+Tencent's Hy4-flash (`tencent/Hy4-flash`). Runs with the same command as any model: `swaggifier serve PACK`. What it supports next
 to the others: [models](index.md). Rounding and quality: [precision](../precision/hy4-flash.md).
 
 ## Pack
 
-The pack is `Hy4-flash-NVFP4.basalt` (158.7 GB), built from Tencent's BF16 checkpoint (Tencent Hy License 1.0) with the vision
+The pack is `Hy4-flash-NVFP4.swaggifier` (158.7 GB), built from Tencent's BF16 checkpoint (Tencent Hy License 1.0) with the vision
 projector and the DFly2 drafter:
 
 - Routed experts: NVFP4, rounded once from BF16 (83.6 GB).
@@ -16,7 +16,7 @@ projector and the DFly2 drafter:
 - Vision projector (BF16, 1.0 GB) and the drafter (BF16 in the file, 1.7 GB), whole.
 
 Download it from [Hugging Face](https://huggingface.co/jesdga/Hy4-flash-Basalt)
-(`hf download jesdga/Hy4-flash-Basalt Hy4-flash-NVFP4.basalt --local-dir models`), or build the same file yourself:
+(`hf download jesdga/Hy4-flash-Swaggifier Hy4-flash-NVFP4.swaggifier --local-dir models`), or build the same file yourself:
 [model file](../model-file/hy4-flash.md#hy4-flash-nvfp4-pack). A test pack from AngelSlim's Q4_K_M GGUF converts too
 ([model file](../model-file/hy4-flash.md#hy4-flash-test-pack)).
 
@@ -124,7 +124,7 @@ refused with the modes it runs.
 
 On when the pack has the DFly2 drafter. One block pass drafts up to 5 tokens and states each one's chance of acceptance, and the
 draft policy picks the window by expected tokens per millisecond, as for DeepSeek
-(`include/basalt/spec/draft_policy.hpp`). The heads run one draft at a time, each draft's chance before its pass over the
+(`include/swaggifier/spec/draft_policy.hpp`). The heads run one draft at a time, each draft's chance before its pass over the
 vocabulary's rows, and stop at the first draft no window could hold. `--spec N` caps the window (default 6: the last accepted
 token plus the whole block); `--spec 0` turns it off.
 
@@ -136,7 +136,7 @@ target's own Q8_0 head through a 2-bit copy of every row (116 MB): the rows near
 target scores them. It works with either `--kv`. The start line:
 
 ```
-basalt hy4flash: drafter: 5 layers reading target layers 25..41, 0.66 GiB on the GPU (Q8_0 and Q4_0 projections)
+swaggifier hy4flash: drafter: 5 layers reading target layers 25..41, 0.66 GiB on the GPU (Q8_0 and Q4_0 projections)
 ```
 
 ## Parallel slots

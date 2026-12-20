@@ -1,12 +1,12 @@
 #include "state.hpp"
 #include "layout.hpp"
-#include "basalt/models/qwen4exp/prefill/prefill.hpp"
-#include "basalt/models/qwen4exp/decode/mtp.hpp"
-#include "basalt/core/host_plan.hpp"
-#include "basalt/core/peer_experts.hpp"
+#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
+#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
+#include "swaggifier/core/host_plan.hpp"
+#include "swaggifier/core/peer_experts.hpp"
 #include <string>
 
-namespace basalt::prefill {
+namespace swaggifier::prefill {
 using namespace detail;
 
 float* Prefill::hand_buffer(int b) const { return b == 0 || b == 1 ? impl_->hand[b] : nullptr; }
@@ -73,4 +73,4 @@ bool Prefill::run(const int64_t* tokens, int64_t n, int64_t pos0, std::string& e
     return true;
 }
 
-}  // namespace basalt::prefill
+}  // namespace swaggifier::prefill

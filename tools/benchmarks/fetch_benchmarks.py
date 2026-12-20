@@ -31,7 +31,7 @@ AA_HTML_SNAPSHOT = REPO_ROOT / "artifacts" / "bench_probe" / "aa.html"
 HF_ROWS_API = "https://datasets-server.huggingface.co/rows"
 KAGGLE_API = "https://www.kaggle.com/api/v1/benchmarks"
 
-USER_AGENT = "basalt-bench-fetch/1.0"
+USER_AGENT = "swaggifier-bench-fetch/1.0"
 TASK_TYPES = {
     "multiple_choice",
     "math",

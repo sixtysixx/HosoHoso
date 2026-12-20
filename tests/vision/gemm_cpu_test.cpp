@@ -12,7 +12,7 @@
 #include <thread>
 #include <vector>
 
-using namespace basalt::vision;
+using namespace swaggifier::vision;
 
 namespace {
 

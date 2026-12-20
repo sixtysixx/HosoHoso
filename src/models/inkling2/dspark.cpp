@@ -5,26 +5,26 @@
 //
 // The forward follows vLLM's Inkling 2 DSpark draft (vllm/models/inkling2/nvidia/dspark.py, Apache-2.0, Copyright
 // contributors to the vLLM project).
-#include "basalt/core/device_copy.hpp"
+#include "swaggifier/core/device_copy.hpp"
 #include "models/inkling2/dspark.hpp"
 #include "models/inkling2/dflash2.hpp"
 
-#include "basalt/core/diag.hpp"
-#include "basalt/core/model_file.hpp"
-#include "basalt/kernels/dense_ops.hpp"
-#include "basalt/kernels/gqa_attn.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/kernels/nvfp4_planes.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/kernels/window_gemm.hpp"
-#include "basalt/kernels/bf16_gemv.hpp"
-#include "basalt/kernels/row_norm.hpp"
-#include "basalt/log.hpp"
-#include "basalt/model/flags.hpp"
-#include "basalt/models/inkling2/dspark_kernels.hpp"
-#include "basalt/models/inkling2/kernels.hpp"
-#include "basalt/prefill/moe_mmq.hpp"
-#include "basalt/prefill/q8_gemm.hpp"
+#include "swaggifier/core/diag.hpp"
+#include "swaggifier/core/model_file.hpp"
+#include "swaggifier/kernels/dense_ops.hpp"
+#include "swaggifier/kernels/gqa_attn.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/kernels/nvfp4_planes.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/kernels/window_gemm.hpp"
+#include "swaggifier/kernels/bf16_gemv.hpp"
+#include "swaggifier/kernels/row_norm.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/model/flags.hpp"
+#include "swaggifier/models/inkling2/dspark_kernels.hpp"
+#include "swaggifier/models/inkling2/kernels.hpp"
+#include "swaggifier/prefill/moe_mmq.hpp"
+#include "swaggifier/prefill/q8_gemm.hpp"
 
 #include <cuda_runtime.h>
 
@@ -34,10 +34,10 @@
 #include <cstring>
 #include <stdexcept>
 
-namespace basalt::models::inkling2 {
+namespace swaggifier::models::inkling2 {
 namespace {
 
-namespace bk = basalt::kernels;
+namespace bk = swaggifier::kernels;
 
 constexpr int kTypeF32 = 0;
 constexpr int kTypeBF16 = 30;
@@ -204,8 +204,8 @@ model::Result dspark_plan(const Pack& pack, core::LoadPlan& reads, int file, int
         L.wo = q8(b + "attn_output.weight", kE, kQ);
         L.k_ctx_p = q8(b + "attn_k_ctx.weight", kKV, kE);
         L.v_ctx_p = q8(b + "attn_v_ctx.weight", kKV, kE);
-        L.k_ctx_sc_t = (uint16_t*) w->dev(basalt::prefill::q8::scale_plane_bytes(kKV, kE), ok);
-        L.v_ctx_sc_t = (uint16_t*) w->dev(basalt::prefill::q8::scale_plane_bytes(kKV, kE), ok);
+        L.k_ctx_sc_t = (uint16_t*) w->dev(swaggifier::prefill::q8::scale_plane_bytes(kKV, kE), ok);
+        L.v_ctx_sc_t = (uint16_t*) w->dev(swaggifier::prefill::q8::scale_plane_bytes(kKV, kE), ok);
         L.gate = q8(b + "ffn_gate.weight", (uint64_t) d.n_ff, kE);
         L.up = q8(b + "ffn_up.weight", (uint64_t) d.n_ff, kE);
         L.down = q8(b + "ffn_down.weight", kE, (uint64_t) d.n_ff);
@@ -239,7 +239,7 @@ model::Result dspark_plan(const Pack& pack, core::LoadPlan& reads, int file, int
     w->head_sc = w->dev(dspark_screen_bytes(kE, g.n_vocab), ok);
     w->fold_sc = w->dev(dspark_screen_bytes(kDsRank, g.n_vocab), ok);
     if (!ok) return fail("out of device memory");
-    basalt::log::info("basalt inkling2", "drafter: DSpark, %d layers reading target visits %d, %d, %d, %.2f GiB on the GPU (NVFP4 block products, Q8_0 context projections, the screen's copies), "
+    swaggifier::log::info("swaggifier inkling2", "drafter: DSpark, %d layers reading target visits %d, %d, %d, %.2f GiB on the GPU (NVFP4 block products, Q8_0 context projections, the screen's copies), "
                       "%.0f MB of token rows in host memory",
                       d.n_layers, d.targets[0], d.targets[1], d.targets[2], (double) w->bytes() / (double) (1ull << 30),
                       (double) g.n_vocab * kDsRank * 2 / 1e6);
@@ -259,7 +259,7 @@ model::Result DsparkWeights::finish(const void* head_q8, const uint16_t* emb, co
     if (finished_) return {};
     const cudaStream_t s = (cudaStream_t) stream;
     float raw[kDsMixes * kDsTargets], al[kDsMixes * kDsTargets];
-    if (basalt::core::device_copy(raw, alpha, sizeof(raw), cudaMemcpyDeviceToHost) != cudaSuccess)
+    if (swaggifier::core::device_copy(raw, alpha, sizeof(raw), cudaMemcpyDeviceToHost) != cudaSuccess)
         return {model::Status::Error, "inkling2: the drafter's fuse weights cannot be read"};
     for (int j = 0; j < kDsMixes; ++j) {   // softmax over the targets, in double
         double m = raw[j * kDsTargets], z = 0;
@@ -304,11 +304,11 @@ model::Result DsparkWeights::finish(const void* head_q8, const uint16_t* emb, co
             bk::wgemm::q8_planes(L.k_ctx_p, kKV, kE, tmp_ctx, s);
             cudaMemcpyAsync(L.k_ctx_p, tmp_ctx, ctx_b_sz, cudaMemcpyDeviceToDevice, s);
             const uint16_t* ksc = reinterpret_cast<const uint16_t*>(static_cast<const uint8_t*>(L.k_ctx_p) + (size_t) kKV * kE);
-            basalt::prefill::q8::transpose_scales(ksc, kKV, kE, L.k_ctx_sc_t, s);
+            swaggifier::prefill::q8::transpose_scales(ksc, kKV, kE, L.k_ctx_sc_t, s);
             bk::wgemm::q8_planes(L.v_ctx_p, kKV, kE, tmp_ctx, s);
             cudaMemcpyAsync(L.v_ctx_p, tmp_ctx, ctx_b_sz, cudaMemcpyDeviceToDevice, s);
             const uint16_t* vsc = reinterpret_cast<const uint16_t*>(static_cast<const uint8_t*>(L.v_ctx_p) + (size_t) kKV * kE);
-            basalt::prefill::q8::transpose_scales(vsc, kKV, kE, L.v_ctx_sc_t, s);
+            swaggifier::prefill::q8::transpose_scales(vsc, kKV, kE, L.v_ctx_sc_t, s);
             const struct { void** w; uint64_t rows, K; } m[kFp4Mats] = {
                 {&L.wq, kQ, kE}, {&L.wk, kKV, kE}, {&L.wv, kKV, kE}, {&L.wo, kE, kQ}, {&L.gate, ff, kE}, {&L.up, ff, kE}, {&L.down, kE, ff}};
             for (int i = 0; i < kFp4Mats; ++i) {
@@ -330,7 +330,7 @@ model::Result DsparkWeights::finish(const void* head_q8, const uint16_t* emb, co
         if (cudaStreamSynchronize(s) != cudaSuccess) throw std::runtime_error("the drafter's context planes failed");
         cudaFree(tmp_ctx); tmp_ctx = nullptr;
         if (reclaimed > 0)
-            basalt::log::info("basalt inkling2", "drafter: compacted NVFP4 block products, reclaimed %.1f MiB VRAM (no persistent fold, single Q8-plane k_ctx/v_ctx)",
+            swaggifier::log::info("swaggifier inkling2", "drafter: compacted NVFP4 block products, reclaimed %.1f MiB VRAM (no persistent fold, single Q8-plane k_ctx/v_ctx)",
                               (double) reclaimed / (double) (1ull << 20));
     } catch (const std::exception& e) {
         return {model::Status::Error, std::string("inkling2: the drafter: ") + e.what()};
@@ -411,7 +411,7 @@ const DsparkWeights::SharedScratch* DsparkWeights::ensure_shared_scratch(int64_t
         next.ring_bounds = (int32_t*) alloc_z(2 * 4);
         if (ok) {
             const int32_t rb[2] = {0, (int32_t) ring_cells(geo)};
-            if (basalt::core::device_copy(next.ring_bounds, rb, sizeof(rb), cudaMemcpyHostToDevice) != cudaSuccess) ok = false;
+            if (swaggifier::core::device_copy(next.ring_bounds, rb, sizeof(rb), cudaMemcpyHostToDevice) != cudaSuccess) ok = false;
         }
         next.kb = f(kSlice * kKV);
         next.vb = f(kSlice * kKV);
@@ -469,7 +469,7 @@ DsparkHook::~DsparkHook() {
     for (cudaGraphExec_t g : g_head_tail_)
         if (g) cudaGraphExecDestroy(g);
     if (dump_) {
-        basalt::log::info("basalt inkling2", "--diag-dump: %lld drafts, %lld screened picks differ from the exact head's",
+        swaggifier::log::info("swaggifier inkling2", "--diag-dump: %lld drafts, %lld screened picks differ from the exact head's",
                           (long long) dump_drafts_, (long long) dump_differ_);
         std::fclose(dump_);
     }
@@ -618,7 +618,7 @@ bool DsparkHook::init(const DsparkWeights* w, const Geometry& g, int64_t context
         dump_logits_ = f((size_t) kDsDrafts * (size_t) w->n_vocab);
         const std::string path = dump + "/dspark.bin";
         dump_ = std::fopen(path.c_str(), "wb");
-        if (!dump_) basalt::log::warn("basalt inkling2", "--diag-dump: cannot write %s", path.c_str());
+        if (!dump_) swaggifier::log::warn("swaggifier inkling2", "--diag-dump: cannot write %s", path.c_str());
     }
     if (!ok) {
         err = "out of device memory for the drafter";
@@ -675,7 +675,7 @@ void DsparkHook::commit(const int32_t* pos_d, int rows, void* stream, int row0) 
     }
 }
 
-void DsparkHook::commit_prompt(const int32_t* pos_d, int rows, basalt::prefill::mmq::Context& mmq, const PromptScratch& s,
+void DsparkHook::commit_prompt(const int32_t* pos_d, int rows, swaggifier::prefill::mmq::Context& mmq, const PromptScratch& s,
                                void* stream) {
     if (df2_) {
         df2_->commit_prompt(pos_d, rows, mmq, s, stream);
@@ -687,7 +687,7 @@ void DsparkHook::commit_prompt(const int32_t* pos_d, int rows, basalt::prefill::
         return;
     }
     (void) mmq;
-    namespace pq8 = basalt::prefill::q8;
+    namespace pq8 = swaggifier::prefill::q8;
     const DsparkGeometry& d = w_->geo;
     DsMixArgs ma;
     ma.alpha = w_->alpha;
@@ -727,7 +727,7 @@ void DsparkHook::note(int64_t pos0, int rows) {
         std::vector<float> h((size_t) kDsTargets * rows * kE), row((size_t) kDsTargets * kE);
         cudaDeviceSynchronize();
         for (int k = 0; k < kDsTargets; ++k)
-            basalt::core::device_copy(h.data() + (size_t) k * rows * kE, tap(k), (size_t) rows * kE * 4, cudaMemcpyDeviceToHost);
+            swaggifier::core::device_copy(h.data() + (size_t) k * rows * kE, tap(k), (size_t) rows * kE * 4, cudaMemcpyDeviceToHost);
         const int32_t n = rows;
         std::fputc('C', dump_);
         std::fwrite(&pos0, 8, 1, dump_);
@@ -842,7 +842,7 @@ bool DsparkHook::stage_graph(int k, int n, void* stream) {
         if (ci != cudaSuccess) {
             (void) cudaGetLastError();
             g = nullptr;
-            basalt::log::warn("basalt inkling2", "drafter: a graph of its block failed (%s); it runs without graphs", cudaGetErrorString(ci));
+            swaggifier::log::warn("swaggifier inkling2", "drafter: a graph of its block failed (%s); it runs without graphs", cudaGetErrorString(ci));
             return false;
         }
     }
@@ -1011,8 +1011,8 @@ model::Result DsparkHook::draft_end(int32_t* ids, float* conf, int max_n, int& n
         const size_t V = (size_t) w_->n_vocab;
         const int32_t m = got;
         std::vector<float> hf((size_t) kDsBlock * kE), base((size_t) m * V);
-        basalt::core::device_copy(hf.data(), h_, hf.size() * 4, cudaMemcpyDeviceToHost);
-        basalt::core::device_copy(base.data(), dump_logits_, base.size() * 4, cudaMemcpyDeviceToHost);
+        swaggifier::core::device_copy(hf.data(), h_, hf.size() * 4, cudaMemcpyDeviceToHost);
+        swaggifier::core::device_copy(base.data(), dump_logits_, base.size() * 4, cudaMemcpyDeviceToHost);
         for (int i = 0; i < m; ++i) {   // the screened pick against the exact head's first argmax
             const float* l = base.data() + (size_t) i * V;
             const size_t best = (size_t) (std::max_element(l, l + V) - l);
@@ -1021,7 +1021,7 @@ model::Result DsparkHook::draft_end(int32_t* ids, float* conf, int max_n, int& n
             ++dump_differ_;
             double z = 0;
             for (size_t v = 0; v < V; ++v) z += std::exp((double) l[v] - l[best]);
-            basalt::log::info("basalt inkling2", "--diag-dump: block at %lld draft %d: screened %d (logit %.4f), exact %zu (logit %.4f, p %.3f)",
+            swaggifier::log::info("swaggifier inkling2", "--diag-dump: block at %lld draft %d: screened %d (logit %.4f), exact %zu (logit %.4f, p %.3f)",
                               (long long) block_pos_, i, ids_h_[i], l[ids_h_[i]], best, l[best], 1.0 / z);
         }
         std::fputc('B', dump_);
@@ -1149,7 +1149,7 @@ bool DsparkHook::save_cells(std::vector<core::ConversationKv>& kv, int64_t posit
     if (cudaStreamSynchronize((cudaStream_t) stream) != cudaSuccess) return false;
     const auto down = [&](const void* dev, core::ConversationBuffer& to) {
         return to.visit(0, to.size(), [&](uint8_t* p, size_t n, size_t at) {
-            return basalt::core::device_copy(p, (const uint8_t*) dev + at, n, cudaMemcpyDeviceToHost) == cudaSuccess;
+            return swaggifier::core::device_copy(p, (const uint8_t*) dev + at, n, cudaMemcpyDeviceToHost) == cudaSuccess;
         });
     };
     for (const Cache& c : cache_) {
@@ -1189,7 +1189,7 @@ bool DsparkHook::restore_cells(const std::vector<core::ConversationKv>& kv, size
     if (cudaStreamSynchronize((cudaStream_t) stream) != cudaSuccess) return false;
     const auto up = [&](void* dev, const core::ConversationBuffer& from, size_t run) {
         return from.visit(0, run, [&](const uint8_t* p, size_t n, size_t off) {
-            return basalt::core::device_copy((uint8_t*) dev + off, p, n, cudaMemcpyHostToDevice) == cudaSuccess;
+            return swaggifier::core::device_copy((uint8_t*) dev + off, p, n, cudaMemcpyHostToDevice) == cudaSuccess;
         });
     };
     for (const Cache& c : cache_) {
@@ -1557,9 +1557,9 @@ void dspark_finish_flags(program::CommonOptions& o) {
     // the pack's drafter offers a whole block (the window policy takes the rows that pay) unless --spec caps it
     if (!o.spec_given) o.spec = present ? (o.suffix_draft > 0 ? kDecodeRows : kDsBlock) : 0;
     if (o.spec >= 2 && !present) {
-        basalt::log::warn("basalt inkling2", "--spec %d off: the pack has no drafter", o.spec);
+        swaggifier::log::warn("swaggifier inkling2", "--spec %d off: the pack has no drafter", o.spec);
         o.spec = 0;
     }
 }
 
-}  // namespace basalt::models::inkling2
+}  // namespace swaggifier::models::inkling2

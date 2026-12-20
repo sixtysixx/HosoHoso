@@ -2,14 +2,14 @@
 // tensors it must hold, the draft loop, and the flags.
 #include "models/hy4flash/dfly.hpp"
 
-#include "basalt/core/diag.hpp"
-#include "basalt/core/model_file.hpp"
-#include "basalt/log.hpp"
-#include "basalt/model/flags.hpp"
+#include "swaggifier/core/diag.hpp"
+#include "swaggifier/core/model_file.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/model/flags.hpp"
 
 #include <cstdlib>
 
-namespace basalt::models::hy4flash {
+namespace swaggifier::models::hy4flash {
 
 uint64_t DflySpec::elems() const {
     uint64_t n = 1;
@@ -185,12 +185,12 @@ void dfly_finish_flags(program::CommonOptions& o) {
     if (!o.spec_given) {
         o.spec = drafter ? (o.suffix_draft > 0 ? kDflyMaxWindow : kDflyBlock) : (o.suffix_draft > 0 ? kDflyMaxWindow : 0);
         if (opened && !drafter)
-            basalt::log::info("basalt hy4flash", "no dfly section: %s", o.spec >= 2 ? "prompt lookup" : "plain decode");
+            swaggifier::log::info("swaggifier hy4flash", "no dfly section: %s", o.spec >= 2 ? "prompt lookup" : "plain decode");
     }
     if (o.spec >= 2 && o.spec_oracle.empty() && !drafter && o.suffix_draft <= 0) {
-        basalt::log::warn("basalt hy4flash", "--spec %d off: the pack has no dfly section", o.spec);
+        swaggifier::log::warn("swaggifier hy4flash", "--spec %d off: the pack has no dfly section", o.spec);
         o.spec = 0;
     }
 }
 
-}  // namespace basalt::models::hy4flash
+}  // namespace swaggifier::models::hy4flash

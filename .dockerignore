@@ -4,7 +4,7 @@ dist
 models
 **/__pycache__
 **/*.pyc
-*.basalt
-**/*.basalt
+*.swaggifier
+**/*.swaggifier
 **/*.tar.gz
 **/*.zip

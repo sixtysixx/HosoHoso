@@ -4,7 +4,7 @@
 #include <cstdlib>
 #include <sstream>
 
-namespace basalt::models::hy4flash {
+namespace swaggifier::models::hy4flash {
 namespace {
 
 using core::Json;
@@ -261,4 +261,4 @@ bool open_pack(const std::string& path, Pack& p, std::string& err) {
     return true;
 }
 
-}  // namespace basalt::models::hy4flash
+}  // namespace swaggifier::models::hy4flash

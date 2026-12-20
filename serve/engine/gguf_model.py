@@ -1,6 +1,6 @@
-"""Model configuration for a GGUF served by Basalt's llama.cpp backend.
+"""Model configuration for a GGUF served by Swaggifier's llama.cpp backend.
 
-The Basalt C++ engine reads only .basalt packs. GGUF-only models (NemoChonk and NemotronH) run through llama-server while
+The Swaggifier C++ engine reads only .swaggifier packs. GGUF-only models (NemoChonk and NemotronH) run through llama-server while
 keeping the same OpenAI/Anthropic front end, tokenizer and chat dialect. This module reads the GGUF metadata, builds the
 tokenizer files and returns the engine configuration; it does not load weights.
 """
@@ -49,7 +49,7 @@ def _metadata(path: Path) -> dict:
 def _cache_dir(path: Path) -> Path:
     st = path.stat()
     key = hashlib.sha1(f"{path.resolve()}:{st.st_size}:{st.st_mtime_ns}".encode()).hexdigest()[:16]
-    return Path.home() / ".cache" / "basalt" / ("gguf-" + key)
+    return Path.home() / ".cache" / "swaggifier" / ("gguf-" + key)
 
 
 def _tokenizer_files(path: Path, meta: dict) -> tuple[dict[str, bytes], Path]:
@@ -157,7 +157,7 @@ def model_config(a, engine_words: list[str]) -> dict:
         llama_args += ["--reasoning-effort", str(a.reasoning_effort)]
     if flag_value(engine_words, "--kv") not in (None, "fp16", "f16"):
         kv = flag_value(engine_words, "--kv")
-        # llama.cpp accepts q8_0/q4_0 cache types; map the Basalt int8/fp8 family conservatively.
+        # llama.cpp accepts q8_0/q4_0 cache types; map the Swaggifier int8/fp8 family conservatively.
         if kv in ("int8", "fp8"):
             llama_args += ["--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]
     n_gpu_layers = flag_value(engine_words, "--n-gpu-layers") or flag_value(engine_words, "-ngl")

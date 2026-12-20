@@ -6,23 +6,23 @@
 // per row. The positions and tokens are read on the card, and the full layers' launch bound (a power of two of keys)
 // only sizes their grid. A batch window (docs/architecture/batching.md) is the same forward over several sessions' rows, each
 // segment's attention reading and writing its own session's caches.
-#include "basalt/core/conversation_cache.hpp"
-#include "basalt/core/device_copy.hpp"
-#include "basalt/core/graph.hpp"
-#include "basalt/core/on_device.hpp"
-#include "basalt/core/window_sync.hpp"
-#include "basalt/kernels/expert_plan.hpp"
-#include "basalt/kernels/iq_kernels.hpp"
-#include "basalt/kernels/logprobs.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/kernels/router.hpp"
-#include "basalt/kernels/row_norm.hpp"
-#include "basalt/kernels/sampler.hpp"
-#include "basalt/kernels/window_gemm.hpp"
-#include "basalt/log.hpp"
-#include "basalt/model/batch_driver.hpp"
-#include "basalt/models/gemma4/kernels.hpp"
-#include "basalt/program/expert_spill.hpp"
+#include "swaggifier/core/conversation_cache.hpp"
+#include "swaggifier/core/device_copy.hpp"
+#include "swaggifier/core/graph.hpp"
+#include "swaggifier/core/on_device.hpp"
+#include "swaggifier/core/window_sync.hpp"
+#include "swaggifier/kernels/expert_plan.hpp"
+#include "swaggifier/kernels/iq_kernels.hpp"
+#include "swaggifier/kernels/logprobs.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/kernels/router.hpp"
+#include "swaggifier/kernels/row_norm.hpp"
+#include "swaggifier/kernels/sampler.hpp"
+#include "swaggifier/kernels/window_gemm.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/model/batch_driver.hpp"
+#include "swaggifier/models/gemma4/kernels.hpp"
+#include "swaggifier/program/expert_spill.hpp"
 #include "models/gemma4/experts.hpp"
 #include "models/gemma4/model.hpp"
 #include "models/gemma4/prompt.hpp"
@@ -41,11 +41,11 @@
 #include <string>
 #include <vector>
 
-namespace basalt::models::gemma4 {
+namespace swaggifier::models::gemma4 {
 namespace {
 
-namespace bk = basalt::kernels;
-namespace wg = basalt::kernels::wgemm;
+namespace bk = swaggifier::kernels;
+namespace wg = swaggifier::kernels::wgemm;
 
 constexpr int kStage = 4;   // pinned staging slots for a call's tokens and positions
 // with the KV pool: the device memory a slot's own graphs take while it runs, counted in the pool's budget
@@ -1184,4 +1184,4 @@ std::unique_ptr<model::ModelSession> make_session(Gemma4Model& model, std::strin
     return s;
 }
 
-}  // namespace basalt::models::gemma4
+}  // namespace swaggifier::models::gemma4

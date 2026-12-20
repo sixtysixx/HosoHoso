@@ -4,7 +4,7 @@
 
 #include <cuda_runtime.h>
 
-namespace basalt::kernels {
+namespace swaggifier::kernels {
 
 // Fast Walsh-Hadamard Transform for N = 256: one warp per row, 8 values per lane in registers. Orthonormal (scale
 // 1/sqrt(256) = 1/16), so it is its own inverse. Element i of the row is reg[i] at index i * 32 + lane, so the
@@ -44,4 +44,4 @@ __device__ __forceinline__ void fwht256_regs(float (&reg)[8], int lane, float sc
     }
 }
 
-}  // namespace basalt::kernels
+}  // namespace swaggifier::kernels

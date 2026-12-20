@@ -1,49 +1,49 @@
-# The models a build contains. Adding a model is one word in BASALT_BUILTIN_MODELS plus its own library under
-# src/models/<arch> (named model_<arch>, in the namespace basalt::models::<arch>, with make_adapter()), gated by
-# `if(BASALT_MODEL_<ARCH>)`. A model left out is not compiled, not linked and not registered.
+# The models a build contains. Adding a model is one word in SWAGGIFIER_BUILTIN_MODELS plus its own library under
+# src/models/<arch> (named model_<arch>, in the namespace swaggifier::models::<arch>, with make_adapter()), gated by
+# `if(SWAGGIFIER_MODEL_<ARCH>)`. A model left out is not compiled, not linked and not registered.
 
 # Every model that ships: the architecture ids, as `general.architecture` names them.
-set(BASALT_BUILTIN_MODELS qwen4exp deepseek41 qwen35 qwen35moe hy4flash inkling2 ernie55 gemma4 glm5next nemochonk nemotron_h_moe muse_glimmer)
+set(SWAGGIFIER_BUILTIN_MODELS qwen4exp deepseek41 qwen35 qwen35moe hy4flash inkling2 ernie55 gemma4 glm5next nemochonk nemotron_h_moe muse_glimmer)
 
-# BASALT_MODELS is required, with no default: a configure that leaves it out stops and says how to set it. "all" follows
-# BASALT_BUILTIN_MODELS, so a build folder picks up a model added later. The cache keeps the word, not the list: a list
+# SWAGGIFIER_MODELS is required, with no default: a configure that leaves it out stops and says how to set it. "all" follows
+# SWAGGIFIER_BUILTIN_MODELS, so a build folder picks up a model added later. The cache keeps the word, not the list: a list
 # would stay in the folder and leave every newer model out. A folder that already holds a value keeps it.
-set(BASALT_MODELS "" CACHE STRING
-    "Models to build (required): all, or a semicolon list from: ${BASALT_BUILTIN_MODELS}")
-string(REPLACE ";" ", " _basalt_valid "${BASALT_BUILTIN_MODELS}")
-if(NOT BASALT_MODELS)
-  message(FATAL_ERROR "BASALT_MODELS is not set: pass -DBASALT_MODELS=all to build every model, or a semicolon list "
-                      "from: ${_basalt_valid} (quote the list, as in \"-DBASALT_MODELS=qwen4exp;deepseek41\")")
+set(SWAGGIFIER_MODELS "" CACHE STRING
+    "Models to build (required): all, or a semicolon list from: ${SWAGGIFIER_BUILTIN_MODELS}")
+string(REPLACE ";" ", " _swaggifier_valid "${SWAGGIFIER_BUILTIN_MODELS}")
+if(NOT SWAGGIFIER_MODELS)
+  message(FATAL_ERROR "SWAGGIFIER_MODELS is not set: pass -DSWAGGIFIER_MODELS=all to build every model, or a semicolon list "
+                      "from: ${_swaggifier_valid} (quote the list, as in \"-DSWAGGIFIER_MODELS=qwen4exp;deepseek41\")")
 endif()
 # The resolved list, as a normal variable over the cache entry for the rest of the configure.
-if(BASALT_MODELS STREQUAL "all")
-  set(BASALT_MODELS ${BASALT_BUILTIN_MODELS})
+if(SWAGGIFIER_MODELS STREQUAL "all")
+  set(SWAGGIFIER_MODELS ${SWAGGIFIER_BUILTIN_MODELS})
 endif()
 
-list(REMOVE_DUPLICATES BASALT_MODELS)
-foreach(_m IN LISTS BASALT_MODELS)
-  if(NOT _m IN_LIST BASALT_BUILTIN_MODELS)
-    message(FATAL_ERROR "BASALT_MODELS names '${_m}', which is not a Basalt model. Valid: all, ${_basalt_valid}")
+list(REMOVE_DUPLICATES SWAGGIFIER_MODELS)
+foreach(_m IN LISTS SWAGGIFIER_MODELS)
+  if(NOT _m IN_LIST SWAGGIFIER_BUILTIN_MODELS)
+    message(FATAL_ERROR "SWAGGIFIER_MODELS names '${_m}', which is not a Swaggifier model. Valid: all, ${_swaggifier_valid}")
   endif()
 endforeach()
 
-foreach(_m IN LISTS BASALT_BUILTIN_MODELS)
+foreach(_m IN LISTS SWAGGIFIER_BUILTIN_MODELS)
   string(TOUPPER ${_m} _up)
-  if(_m IN_LIST BASALT_MODELS)
-    set(BASALT_MODEL_${_up} ON)
+  if(_m IN_LIST SWAGGIFIER_MODELS)
+    set(SWAGGIFIER_MODEL_${_up} ON)
   else()
-    set(BASALT_MODEL_${_up} OFF)
+    set(SWAGGIFIER_MODEL_${_up} OFF)
   endif()
 endforeach()
-message(STATUS "basalt: models ${BASALT_MODELS}")
+message(STATUS "swaggifier: models ${SWAGGIFIER_MODELS}")
 
 # The registration list the composition root (src/models/builtin.cpp) expands, one entry per built model.
-set(_basalt_registrations "")
-foreach(_m IN LISTS BASALT_MODELS)
-  string(APPEND _basalt_registrations "BASALT_BUILT_MODEL(${_m})\n")
+set(_swaggifier_registrations "")
+foreach(_m IN LISTS SWAGGIFIER_MODELS)
+  string(APPEND _swaggifier_registrations "SWAGGIFIER_BUILT_MODEL(${_m})\n")
 endforeach()
-file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/generated/builtin_models.inc CONTENT "${_basalt_registrations}" @ONLY)
+file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/generated/builtin_models.inc CONTENT "${_swaggifier_registrations}" @ONLY)
 
 # The registry names the models in its error for a pack whose model this build left out.
-string(REPLACE ";" "," _basalt_known "${BASALT_BUILTIN_MODELS}")
-string(REPLACE ";" "," _basalt_built "${BASALT_MODELS}")
+string(REPLACE ";" "," _swaggifier_known "${SWAGGIFIER_BUILTIN_MODELS}")
+string(REPLACE ";" "," _swaggifier_built "${SWAGGIFIER_MODELS}")

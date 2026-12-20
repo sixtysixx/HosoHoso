@@ -1,16 +1,16 @@
 # Qwen4-35B-A3B
 
 Qwen's first Qwen4 release, on the Qwen4-Exp architecture (`qwen4exp`, the one [Flash-Next](qwen38-flash-next.md) runs) at its own
-widths. Runs on one Blackwell GPU with the same command as any model: `basalt serve PACK`. What it supports next to the others:
+widths. Runs on one Blackwell GPU with the same command as any model: `swaggifier serve PACK`. What it supports next to the others:
 [models](index.md). Rounding and quality: [precision](../precision/qwen4-35b-a3b.md).
 
 ## Pack
 
-One `.basalt` file, built from the official BF16 checkpoint ([Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B))
+One `.swaggifier` file, built from the official BF16 checkpoint ([Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B))
 and RadixArk's DFlash 2 drafter:
 
-- Download: [Hugging Face](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) (`hf download jesdga/Qwen4-35B-A3B-Basalt Qwen4-35B-A3B-NVFP4.basalt --local-dir models`).
-- For cards with room for it (a 96 GB card holds every expert): `Qwen4-35B-A3B-MXFP8.basalt` in the same repository, MXFP8 experts and Q8_0 dense projections, closer to BF16 (KLD 0.0390 against 0.0711) and slower ([precision](../precision/qwen4-35b-a3b.md#8-bit-packs-on-one-ruler)).
+- Download: [Hugging Face](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) (`hf download jesdga/Qwen4-35B-A3B-Swaggifier Qwen4-35B-A3B-NVFP4.swaggifier --local-dir models`).
+- For cards with room for it (a 96 GB card holds every expert): `Qwen4-35B-A3B-MXFP8.swaggifier` in the same repository, MXFP8 experts and Q8_0 dense projections, closer to BF16 (KLD 0.0390 against 0.0711) and slower ([precision](../precision/qwen4-35b-a3b.md#8-bit-packs-on-one-ruler)).
 - Build it: [model file](../model-file/qwen4-35b-a3b.md).
 
 Routed experts are NVFP4, rounded against statistics of the inputs each expert sees (weighted scales with error feedback); the
@@ -50,7 +50,7 @@ both `<|im_end|>` and `<|endoftext|>`. Sampling defaults are the checkpoint's `g
 
 ## Images and video
 
-Images need `--vision dynamic` (`basalt serve` starts with vision off): the encoder borrows expert-cache slots for the size of the image it reads, so it holds no
+Images need `--vision dynamic` (`swaggifier serve` starts with vision off): the encoder borrows expert-cache slots for the size of the image it reads, so it holds no
 VRAM between images. The same mode works on a layer split: the encoder takes its slots from the main card's cache and gives them back before a window reads, and the picture's rows go across both cards. Images take up to 16,384 merged tokens (the processor's `longest_edge`, 16,777,216 pixels), at least 64.
 A video takes up to 12,288 merged tokens over all its frames by default (the video processor's own budget), sampled at 2
 frames a second; `--video-max-tokens` sets another budget, up to 262,144. Qwen's long-video setting (`longest_edge`
@@ -71,7 +71,7 @@ Given on the command line or in a config file ([configuration](../configuration/
 | `--vision`, `--video-max-tokens` | Images and video ([images and video](#images-and-video)).                                                                                                                                         |
 
 ```sh
-bin/basalt serve Qwen4-35B-A3B-NVFP4.basalt --kv int8 --max-context 262144 --ple-io ram --vision dynamic
+bin/swaggifier serve Qwen4-35B-A3B-NVFP4.swaggifier --kv int8 --max-context 262144 --ple-io ram --vision dynamic
 ```
 
 ## Memory and cards
@@ -102,7 +102,7 @@ head and is slower, as does a pack whose head is int8 rows (`head_i8`, the publi
 
 `--mtp-window` limits MTP attention to the last N cells (default 32768, or 0 for every cell). With KV streaming enabled
 (`--kv-resident` above 0), a window shorter than the configured context can keep the draft KV in a GPU ring backed by
-pinned host RAM. If Basalt cannot pin the host copy, it keeps the draft KV in VRAM.
+pinned host RAM. If Swaggifier cannot pin the host copy, it keeps the draft KV in VRAM.
 
 The working draft KV can grow elastically when the session supports elastic KV and there are no per-slot draft stores.
 With per-slot stores the working KV is backed at startup, even when the stores and the target KV start smaller. When
@@ -115,7 +115,7 @@ the MTP instead; with several cards the MTP is the default and `--drafter dflash
 without a layer split):
 
 ```sh
-python3 tools/convert/convert.py --drafter Qwen4-35B-A3B-Dflash2 --into Qwen4-35B-A3B.basalt --undo-dir UNDO
+python3 tools/convert/convert.py --drafter Qwen4-35B-A3B-Dflash2 --into Qwen4-35B-A3B.swaggifier --undo-dir UNDO
 ```
 
 It reads five target layers, each as the next layer's block input (the hyper-connection read's mixed rows), and drafts a

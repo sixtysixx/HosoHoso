@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace basalt::models::deepseek41 {
+namespace swaggifier::models::deepseek41 {
 
 class DsModel;
 
@@ -120,4 +120,4 @@ private:
     std::unique_ptr<Impl> p_;
 };
 
-}  // namespace basalt::models::deepseek41
+}  // namespace swaggifier::models::deepseek41

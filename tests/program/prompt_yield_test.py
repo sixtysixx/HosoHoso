@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A solo Inkling prefill yields its own slot, preserves committed rows, and lets a short request finish.
 
-    prompt_yield_test.py ENGINE MODEL.basalt [ENGINE ARGS...]
+    prompt_yield_test.py ENGINE MODEL.swaggifier [ENGINE ARGS...]
 
 --image also tests a yield at the end of a projected image block, then a second yield during admission.
 Requires a GPU. Exercises both slot zero and a secondary slot through the native protocol, without HTTP.
@@ -131,7 +131,7 @@ def main() -> int:
     args, extra = parser.parse_known_args()
     if extra and extra[0] == "--":
         extra = extra[1:]
-    with tempfile.TemporaryDirectory(prefix="basalt_prompt_yield_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="swaggifier_prompt_yield_") as tmp:
         image_token, image_start, image_end = 200054, 32, 288
         image = changed_image = None
         if args.image:

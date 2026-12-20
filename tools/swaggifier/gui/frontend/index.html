@@ -11,7 +11,7 @@
       <div class="brand">
         <div>
           <h1>Swaggifier</h1>
-          <p>GGUF compression · Basalt packs</p>
+          <p>GGUF compression · Swaggifier packs</p>
         </div>
       </div>
       <nav
@@ -22,9 +22,9 @@
       >
         <button data-backend="llama" class="seg active">llama.cpp</button>
         <button data-backend="blackwell" class="seg">
-          Basalt · 50/60-series
+          Swaggifier · 50/60-series
         </button>
-        <button data-backend="ada" class="seg">Basalt Ada · 40-series</button>
+        <button data-backend="ada" class="seg">Swaggifier · 40-series</button>
         <button data-backend="ada-peer" class="seg">
           Ada + 30-series peer
         </button>
@@ -285,26 +285,26 @@
         </p>
       </section>
 
-      <!-- Basalt form -->
-      <section class="panel form-panel hidden" id="basaltPanel">
+      <!-- Swaggifier form -->
+      <section class="panel form-panel hidden" id="swaggifierPanel">
         <h2>
-          Basalt pack <span class="hint">build · convert · serve · bench</span>
+          Swaggifier pack <span class="hint">build · convert · serve · bench</span>
         </h2>
         <p class="arch-note" id="archNote"></p>
 
         <label class="field"
-          ><span>Basalt source dir</span>
+          ><span>Swaggifier source dir</span>
           <div class="row">
-            <input id="b-basaltDir" type="text" placeholder=".." /><button
+            <input id="b-swaggifierDir" type="text" placeholder=".." /><button
               class="ghost"
-              data-pick="basaltDir"
+              data-pick="swaggifierDir"
             >
               Browse
             </button>
           </div>
         </label>
         <label class="field"
-          ><span>Models (BASALT_MODELS)</span>
+          ><span>Models (SWAGGIFIER_MODELS)</span>
           <div class="row">
             <input id="b-models" type="text" placeholder="all" />
           </div>
@@ -320,12 +320,12 @@
           </div>
         </label>
         <label class="field"
-          ><span>Pack output (.basalt)</span>
+          ><span>Pack output (.swaggifier)</span>
           <div class="row">
             <input
               id="b-pack"
               type="text"
-              placeholder="auto: models/&lt;model&gt;-NVFP4.basalt"
+              placeholder="auto: models/&lt;model&gt;-NVFP4.swaggifier"
             /><button class="ghost" data-pick="pack">Browse</button>
           </div>
         </label>
@@ -343,7 +343,7 @@
         </div>
 
         <div class="btn-col">
-          <button class="primary" id="btnBuild">Build basalt</button>
+          <button class="primary" id="btnBuild">Build swaggifier</button>
           <button class="primary alt" id="btnConvert">
             Convert pack (optimize)
           </button>
@@ -355,7 +355,7 @@
         <p class="note">
           Build needs VS2022+ C++ workload, CUDA toolkit, CMake + Ninja. Convert
           needs <code>uv</code> on PATH. DQ8 is an Inkling-2-Mini MXFP8/Ada
-          option that uses the <code>BASALT_INKLING2_DQ8</code> converter
+          option that uses the <code>SWAGGIFIER_INKLING2_DQ8</code> converter
           switch.
         </p>
       </section>

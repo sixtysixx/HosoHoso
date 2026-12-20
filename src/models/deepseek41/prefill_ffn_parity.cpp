@@ -4,10 +4,10 @@
 // (dequantized weights times the tail, the unrounded activation) and against the decode path's grouped kernel on the
 // same blobs; one expert of the launch takes no rows. Without tails swiglu_split_clamped is the plain clamped SwiGLU
 // (checked against a CPU float reference). Prints microbench lines.
-#include "basalt/ggml/ggml.h"
-#include "basalt/kernels/iq_kernels.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/prefill/moe_mmq.hpp"
+#include "swaggifier/ggml/ggml.h"
+#include "swaggifier/kernels/iq_kernels.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/prefill/moe_mmq.hpp"
 #include "models/deepseek41/engram_rows.hpp"
 #include "models/deepseek41/kernels/test_util.hpp"
 #include "models/deepseek41/pack.hpp"
@@ -24,11 +24,11 @@
 #include <random>
 #include <vector>
 
-using namespace basalt::models::deepseek41;
+using namespace swaggifier::models::deepseek41;
 using dstest::check;
 using dstest::Dev;
-namespace mmq = basalt::prefill::mmq;
-namespace kg = basalt::kernels;
+namespace mmq = swaggifier::prefill::mmq;
+namespace kg = swaggifier::kernels;
 
 namespace {
 

@@ -19,9 +19,9 @@
 // --bench (in place of the checks): per format, one product of 16 experts with 1280 x 2560 weights (a gate/up pair's
 // shape) at 256 rows an expert and at 100, addressed both ways: microseconds a launch, the best of five runs of 20.
 // Exit 77 without a CUDA device.
-#include "basalt/prefill/moe_mmq.hpp"
+#include "swaggifier/prefill/moe_mmq.hpp"
 
-#include "basalt/ggml/ggml.h"
+#include "swaggifier/ggml/ggml.h"
 
 #include <cuda_runtime.h>
 
@@ -39,7 +39,7 @@
 #include <vector>
 
 namespace {
-namespace mmq = basalt::prefill::mmq;
+namespace mmq = swaggifier::prefill::mmq;
 
 constexpr int C = 768;     // values a weight row: three of the kernel's 256-value steps
 constexpr int LD = 256;    // floats from an output row to the next; a row's values are its first w_rows

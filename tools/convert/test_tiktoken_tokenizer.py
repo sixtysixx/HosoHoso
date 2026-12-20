@@ -1,9 +1,9 @@
 """The tokenizer of a tiktoken-encoded checkpoint (Qwen4: tiktoken.model, no tokenizer.json) as checkpoint.tokenizer_kv builds
 it, against tiktoken's own algorithm: a synthetic vocabulary whose ranks do not follow the merge structure (a part of an entry
-can rank above the entry), and, given the real checkpoint (BASALT_QWEN4_DIR), golden ids made with tokenization_qwen4.py.
+can rank above the entry), and, given the real checkpoint (SWAGGIFIER_QWEN4_DIR), golden ids made with tokenization_qwen4.py.
 
     python3 -m unittest discover -s tools/convert -p 'test_tiktoken_tokenizer.py'
-    BASALT_QWEN4_DIR=<checkpoint dir> python3 -m unittest discover -s tools/convert -p 'test_tiktoken_tokenizer.py'
+    SWAGGIFIER_QWEN4_DIR=<checkpoint dir> python3 -m unittest discover -s tools/convert -p 'test_tiktoken_tokenizer.py'
 """
 import base64
 import json
@@ -195,13 +195,13 @@ class SyntheticTiktokenTest(unittest.TestCase):
 GOLDEN = HERE / "testdata" / "qwen4_tokenizer_golden.json"
 
 
-@unittest.skipUnless(T is not None and os.environ.get("BASALT_QWEN4_DIR"), "needs BASALT_QWEN4_DIR (the Qwen4 checkpoint's tokenizer files) and regex")
+@unittest.skipUnless(T is not None and os.environ.get("SWAGGIFIER_QWEN4_DIR"), "needs SWAGGIFIER_QWEN4_DIR (the Qwen4 checkpoint's tokenizer files) and regex")
 class RealVocabularyTest(unittest.TestCase):
     """Ids made with tokenization_qwen4.py (tiktoken, allowed_special='all' or disallowed_special=()) for the golden file's
     segments; the first case is the checkpoint README's chat encoding, whose ids the README prints."""
 
     def test_golden_ids(self):
-        d = Path(os.environ["BASALT_QWEN4_DIR"])
+        d = Path(os.environ["SWAGGIFIER_QWEN4_DIR"])
         cfg = json.loads((d / "config.json").read_text())
         ck = types.SimpleNamespace(dir=d, text=cfg.get("text_config", cfg))
         kv = C.tokenizer_kv(ck)

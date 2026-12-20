@@ -31,5 +31,5 @@
   "draft_len_struct": 6.8,
   "draft_len_prose": 1.5,
   "engine_args": "--gpu 0 --max-context 66661 --kv int8",
-  "notes": "ASRock B850 Riptide WiFi, 32GB DDR5-6400 (512M iGPU UMA), NVMe SSD PLE direct I/O; 4K 160Hz + 1440p 179Hz on dGPU, 1080p on AMD iGPU; Basalt v0.7.1."
+  "notes": "ASRock B850 Riptide WiFi, 32GB DDR5-6400 (512M iGPU UMA), NVMe SSD PLE direct I/O; 4K 160Hz + 1440p 179Hz on dGPU, 1080p on AMD iGPU; Swaggifier v0.7.1."
 }

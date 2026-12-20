@@ -1,22 +1,22 @@
 #include "gpu.hpp"
 
-#include "basalt/core/card_link.hpp"
-#include "basalt/kernels/wait_abort.hpp"
-#include "basalt/log.hpp"
-#include "basalt/model/multi_gpu.hpp"
-#include "basalt/platform/memory.hpp"
-#include "basalt/platform/system.hpp"
-#include "basalt/model/adapter.hpp"
-#include "basalt/program/options.hpp"
+#include "swaggifier/core/card_link.hpp"
+#include "swaggifier/kernels/wait_abort.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/model/multi_gpu.hpp"
+#include "swaggifier/platform/memory.hpp"
+#include "swaggifier/platform/system.hpp"
+#include "swaggifier/model/adapter.hpp"
+#include "swaggifier/program/options.hpp"
 
 #include <cstdio>
 #include <cuda_runtime.h>
 #include <string>
 
-namespace basalt::program::cli {
+namespace swaggifier::program::cli {
 
 std::optional<int> select_gpus(CommonOptions& o, std::vector<GpuCard>& chosen_cards, const model::ModelAdapter* adapter) {
-    namespace bp = basalt::program;
+    namespace bp = swaggifier::program;
     bp::GpuSpec spec;
     bp::GpuMode mode = bp::GpuMode::One;
     std::string gerr;
@@ -26,7 +26,7 @@ std::optional<int> select_gpus(CommonOptions& o, std::vector<GpuCard>& chosen_ca
             bad.error = gerr;
             std::printf("%s\n", bp::gpu_plan_json({}, bad).c_str());
         } else {
-            basalt::log::error("basalt", "%s", gerr.c_str());
+            swaggifier::log::error("swaggifier", "%s", gerr.c_str());
         }
         return 2;
     }
@@ -41,18 +41,18 @@ std::optional<int> select_gpus(CommonOptions& o, std::vector<GpuCard>& chosen_ca
                                              o.model_name, lossy, o.community_kv).c_str());
         return choice.error.empty() ? 0 : 2;
     }
-    if (!choice.error.empty()) { basalt::log::error("basalt", "%s", choice.error.c_str()); return 2; }
-    for (const std::string& s : choice.notes) basalt::log::info("basalt", "%s", s.c_str());
-    if (!choice.warning.empty()) basalt::log::warn("basalt", "%s", choice.warning.c_str());
+    if (!choice.error.empty()) { swaggifier::log::error("swaggifier", "%s", choice.error.c_str()); return 2; }
+    for (const std::string& s : choice.notes) swaggifier::log::info("swaggifier", "%s", s.c_str());
+    if (!choice.warning.empty()) swaggifier::log::warn("swaggifier", "%s", choice.warning.c_str());
     bp::apply_gpus(visible, choice.cards);
     int seen = 0;
     if (cudaGetDeviceCount(&seen) != cudaSuccess || seen < (int) choice.cards.size()) {
-        basalt::log::error("basalt", "gpu %s: CUDA sees %d of the %zu GPUs chosen", o.gpu.empty() ? "0" : o.gpu.c_str(),
+        swaggifier::log::error("swaggifier", "gpu %s: CUDA sees %d of the %zu GPUs chosen", o.gpu.empty() ? "0" : o.gpu.c_str(),
                            seen, choice.cards.size());
         return 2;
     }
     // the cards the load receives: with several, each one's free memory before anything is loaded; the shares as given
-    basalt::model::GpuCards& gc = o.gpus;
+    swaggifier::model::GpuCards& gc = o.gpus;
     gc = {};
     gc.mode = choice.mode;
     gc.given = choice.shares;
@@ -60,22 +60,22 @@ std::optional<int> select_gpus(CommonOptions& o, std::vector<GpuCard>& chosen_ca
     gc.diag_same = o.diag_gpu_same;
     for (size_t d = 0; d < choice.cards.size(); ++d) {
         const int i = choice.cards[d];
-        basalt::model::GpuCards::Card c;
+        swaggifier::model::GpuCards::Card c;
         c.device = (int) d;
         c.info = (size_t) i < visible.size() ? visible[(size_t) i] : bp::GpuCard{};
         c.index = i;
         c.label = bp::gpu_label(visible, i);
-        if (choice.cards.size() > 1) c.free = basalt::core::card_free_bytes((int) d);   // (one card: no context made here)
+        if (choice.cards.size() > 1) c.free = swaggifier::core::card_free_bytes((int) d);   // (one card: no context made here)
         gc.cards.push_back(c);
         chosen_cards.push_back(c.info);
     }
     int drv = 0, rt = 0;
     (void) cudaDriverGetVersion(&drv);
     (void) cudaRuntimeGetVersion(&rt);
-    basalt::log::info("basalt", "system: %s, CUDA driver %d.%d / runtime %d.%d",
-                      basalt::platform::host_os_name().c_str(),
+    swaggifier::log::info("swaggifier", "system: %s, CUDA driver %d.%d / runtime %d.%d",
+                      swaggifier::platform::host_os_name().c_str(),
                       drv / 1000, (drv % 1000) / 10, rt / 1000, (rt % 1000) / 10);
-    basalt::log::info("basalt", "%s", basalt::model::gpu_start_line(gc).c_str());
+    swaggifier::log::info("swaggifier", "%s", swaggifier::model::gpu_start_line(gc).c_str());
     // An integrated GPU takes its memory from the system's: what the driver reports for it, beside the RAM the host has
     // and the reserve the planner keeps clear of that report.
     for (size_t d = 0; d < gc.cards.size(); ++d) {
@@ -91,22 +91,22 @@ std::optional<int> select_gpus(CommonOptions& o, std::vector<GpuCard>& chosen_ca
         const std::string why = read ? "" : cudaGetErrorString(cudaGetLastError());
         (void) cudaSetDevice(prev);
         if (!read) {
-            basalt::log::warn("basalt", "gpu %zu is an integrated GPU and its memory is not readable: %s", d,
+            swaggifier::log::warn("swaggifier", "gpu %zu is an integrated GPU and its memory is not readable: %s", d,
                               why.c_str());
             continue;
         }
-        basalt::log::info("basalt", "gpu %zu is integrated: cudaMemGetInfo %llu MiB free of %llu MiB; host RAM %llu MiB available "
+        swaggifier::log::info("swaggifier", "gpu %zu is integrated: cudaMemGetInfo %llu MiB free of %llu MiB; host RAM %llu MiB available "
                                     "of %llu MiB; --vram-reserve-mib %d",
                           d, (unsigned long long) (free_b >> 20), (unsigned long long) (total_b >> 20),
-                          (unsigned long long) (basalt::platform::available_memory() >> 20),
-                          (unsigned long long) (basalt::platform::total_physical_memory() >> 20), o.vram_reserve_mib);
+                          (unsigned long long) (swaggifier::platform::available_memory() >> 20),
+                          (unsigned long long) (swaggifier::platform::total_physical_memory() >> 20), o.vram_reserve_mib);
     }
     // a split hands a window's activations from one card to the next and a peer reads its experts device to device: both
     // want peer access, which every pair opts into once per process
     if (gc.cards.size() > 1) {
         int tried = 0;
-        const int pairs = basalt::core::enable_peer_access((int) gc.cards.size(), tried);
-        if (tried > 0) basalt::log::info("basalt", "peer access: %d of %d ordered pairs enabled", pairs, tried);
+        const int pairs = swaggifier::core::enable_peer_access((int) gc.cards.size(), tried);
+        if (tried > 0) swaggifier::log::info("swaggifier", "peer access: %d of %d ordered pairs enabled", pairs, tried);
     }
     // Pre-allocate the 64-byte mapped wait-abort word on each chosen card before model loading claims VRAM/pinned RAM.
     // An opted-in model sets its stack limit before the load measures VRAM (never raising above the driver default).
@@ -120,7 +120,7 @@ std::optional<int> select_gpus(CommonOptions& o, std::vector<GpuCard>& chosen_ca
             (void) cudaGetLastError();
             continue;
         }
-        (void) basalt::kernels::wait_abort_try_init();
+        (void) swaggifier::kernels::wait_abort_try_init();
         if (!stack_bytes) continue;
         size_t cur_limit = 0;
         if (cudaDeviceGetLimit(&cur_limit, cudaLimitStackSize) != cudaSuccess) {
@@ -129,7 +129,7 @@ std::optional<int> select_gpus(CommonOptions& o, std::vector<GpuCard>& chosen_ca
         }
         if (stack_bytes >= cur_limit) continue;
         if (const cudaError_t e = cudaDeviceSetLimit(cudaLimitStackSize, stack_bytes); e != cudaSuccess) {
-            basalt::log::warn("basalt", "gpu %d: stack limit %zu bytes refused: %s", c.device, stack_bytes,
+            swaggifier::log::warn("swaggifier", "gpu %d: stack limit %zu bytes refused: %s", c.device, stack_bytes,
                               cudaGetErrorString(e));
             (void) cudaGetLastError();
         } else {
@@ -137,8 +137,8 @@ std::optional<int> select_gpus(CommonOptions& o, std::vector<GpuCard>& chosen_ca
         }
     }
     if (have_prev) (void) cudaSetDevice(prev);
-    if (stack_set) basalt::log::info("basalt", "gpu stack limit: %zu bytes a thread", stack_bytes);
+    if (stack_set) swaggifier::log::info("swaggifier", "gpu stack limit: %zu bytes a thread", stack_bytes);
     return std::nullopt;
 }
 
-}  // namespace basalt::program::cli
+}  // namespace swaggifier::program::cli

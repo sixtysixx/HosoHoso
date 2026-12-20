@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import community_gate as gate  # noqa: E402
 import llm_review as llm  # noqa: E402
 
-REPO = "jesdga95/basalt"
+REPO = "sixtysixx/swaggifier"
 STATUS_MAP = {"ADDED": "added", "MODIFIED": "modified", "DELETED": "removed"}
 
 

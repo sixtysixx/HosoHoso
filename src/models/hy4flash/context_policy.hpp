@@ -3,13 +3,13 @@
 // the address range they may grow into and refuses a context whose first positions the card cannot back.
 #pragma once
 
-#include "basalt/core/elastic_kv.hpp"
+#include "swaggifier/core/elastic_kv.hpp"
 
 #include <algorithm>
 #include <cstdint>
 #include <string>
 
-namespace basalt::models::hy4flash::ctxp {
+namespace swaggifier::models::hy4flash::ctxp {
 
 constexpr int64_t kMinContext = 1024;
 constexpr int64_t kLegacyContext = 8192;   ///< the maximum of a pack that names no context length
@@ -72,4 +72,4 @@ constexpr int kDefaultSplitCardReserveMib = 512;
 
 inline int default_vram_reserve_mib(int cards) { return cards > 1 ? kDefaultSplitCardReserveMib : kDefaultSingleCardReserveMib; }
 
-}  // namespace basalt::models::hy4flash::ctxp
+}  // namespace swaggifier::models::hy4flash::ctxp

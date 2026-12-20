@@ -2,14 +2,14 @@
 // The host bytes a server page-locks after the expert cache is sized.  Locked host memory takes device memory for its
 // mapping, so the cache's estimate charges these bytes at the rate a probe measures.
 
-#include "basalt/core/exact_slots.hpp"
-#include "basalt/program/conv_cache.hpp"
+#include "swaggifier/core/exact_slots.hpp"
+#include "swaggifier/program/conv_cache.hpp"
 
 #include <algorithm>
 #include <cstdint>
 #include <vector>
 
-namespace basalt::models::qwen4exp::generate {
+namespace swaggifier::models::qwen4exp::generate {
 
 /// The most of the cache's slots an automatic prompt chunk borrows (when its copies run from locked RAM).
 inline constexpr int64_t kMaxLendPct = 90;
@@ -31,7 +31,7 @@ struct CheckpointBlocks {
 inline CheckpointBlocks checkpoint_blocks(uint64_t checkpoint_bytes, const std::vector<uint64_t>& parts, uint64_t limit,
                                           int64_t prompt_cache, int64_t slots) {
     CheckpointBlocks b;
-    b.pool = basalt::program::conv_cache::pool_checkpoints(limit, checkpoint_bytes, prompt_cache, slots);
+    b.pool = swaggifier::program::conv_cache::pool_checkpoints(limit, checkpoint_bytes, prompt_cache, slots);
     if (b.pool == 0) return b;
     b.keep = b.pool + 1;
     for (uint64_t p : parts) b.pinned += p * (uint64_t) b.keep;
@@ -43,7 +43,7 @@ inline CheckpointBlocks checkpoint_blocks(uint64_t checkpoint_bytes, const std::
 /// save's block at that size.  The most it maps: the RAM it finds may hold fewer.
 inline uint64_t checkpoint_topup(uint64_t held, uint64_t serve_bytes, uint64_t limit, int64_t prompt_cache, int64_t slots) {
     if (serve_bytes == 0) return 0;
-    const size_t pool = basalt::program::conv_cache::pool_checkpoints(limit, serve_bytes, prompt_cache, slots);
+    const size_t pool = swaggifier::program::conv_cache::pool_checkpoints(limit, serve_bytes, prompt_cache, slots);
     if (pool == 0) return 0;
     const uint64_t have = held / serve_bytes;
     return pool + 1 > have ? (pool + 1 - have) * serve_bytes : 0;
@@ -78,7 +78,7 @@ struct PinBytes {
 /// How many of `blobs[from..]` fill `room` in profile order (each at its slot stride).
 inline size_t ranked_fill(const std::vector<int64_t>& blobs, size_t from, uint64_t room) {
     const std::vector<int64_t> rest(blobs.begin() + (std::ptrdiff_t) std::min(from, blobs.size()), blobs.end());
-    return (size_t) basalt::core::blobs_within(rest, room);
+    return (size_t) swaggifier::core::blobs_within(rest, room);
 }
 inline uint64_t blob_sum(const std::vector<int64_t>& blobs, size_t from, size_t to) {
     uint64_t bytes = 0;
@@ -113,4 +113,4 @@ inline PinBytes pinned_after_cache(const PinFacts& f) {
     return b;
 }
 
-}  // namespace basalt::models::qwen4exp::generate
+}  // namespace swaggifier::models::qwen4exp::generate

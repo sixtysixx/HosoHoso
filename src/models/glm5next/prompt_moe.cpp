@@ -7,13 +7,13 @@
 // card's first and the second card's after them, and one kernel sums each token's picks in k order.
 #include "models/glm5next/prompt_moe.hpp"
 
-#include "basalt/core/expert_tier.hpp"
-#include "basalt/core/on_device.hpp"
-#include "basalt/ggml/ggml.h"
-#include "basalt/kernels/cpu/native_expert.hpp"
-#include "basalt/kernels/dense_ops.hpp"
-#include "basalt/kernels/iq_kernels.hpp"
-#include "basalt/prefill/peer_share.hpp"
+#include "swaggifier/core/expert_tier.hpp"
+#include "swaggifier/core/on_device.hpp"
+#include "swaggifier/ggml/ggml.h"
+#include "swaggifier/kernels/cpu/native_expert.hpp"
+#include "swaggifier/kernels/dense_ops.hpp"
+#include "swaggifier/kernels/iq_kernels.hpp"
+#include "swaggifier/prefill/peer_share.hpp"
 
 #include "models/glm5next/kernels/expert_sum.hpp"
 #include "models/glm5next/model.hpp"
@@ -22,11 +22,11 @@
 #include <algorithm>
 #include <numeric>
 
-namespace basalt::models::glm5next {
+namespace swaggifier::models::glm5next {
 
 namespace {
 
-namespace mmq = basalt::prefill::mmq;
+namespace mmq = swaggifier::prefill::mmq;
 
 // The bytes the products read past the last staged expert: a matrix whose rows are not whole 256-value tiles is read on
 // to the next tile (zeros there, as a stray scale could be a NaN).
@@ -755,4 +755,4 @@ bool PromptMoe::routed_ring(int il, int T, const float* x, const int32_t* ids, c
     return finish(il, T, w, out, !peer_e.empty(), err);
 }
 
-}  // namespace basalt::models::glm5next
+}  // namespace swaggifier::models::glm5next

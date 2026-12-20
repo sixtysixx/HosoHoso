@@ -2,14 +2,14 @@
 // alignment and size, with every conversion, from a path or a descriptor, with items coalesced, counted exactly once,
 // copies of bytes the plan itself places run after its reads, its steps between the two, the reads that land on a card
 // before those that land in RAM (the start's bar says which), and a failure or a cancel reported.  The host cases need no GPU.
-#include "basalt/core/loader.hpp"
+#include "swaggifier/core/loader.hpp"
 
-#include "basalt/core/load_progress.hpp"
-#include "basalt/core/ram_table.hpp"
+#include "swaggifier/core/load_progress.hpp"
+#include "swaggifier/core/ram_table.hpp"
 
-#include "basalt/kernels/f16_bits.hpp"
-#include "basalt/platform/file.hpp"
-#include "basalt/platform/memory.hpp"
+#include "swaggifier/kernels/f16_bits.hpp"
+#include "swaggifier/platform/file.hpp"
+#include "swaggifier/platform/memory.hpp"
 
 #include <cuda_runtime.h>
 
@@ -23,7 +23,7 @@
 #include <string>
 #include <vector>
 
-using namespace basalt::core;
+using namespace swaggifier::core;
 
 namespace {
 
@@ -41,7 +41,7 @@ struct TestFile {
     explicit TestFile(uint64_t n) : path((std::filesystem::current_path() / "loader_test.bin").string()), bytes(n) {
         std::mt19937_64 rng(7);
         for (uint8_t& b : bytes) b = (uint8_t) rng();
-        std::FILE* f = basalt::platform::open_file_utf8(path, "wb");
+        std::FILE* f = swaggifier::platform::open_file_utf8(path, "wb");
         check(f != nullptr, "open test file");
         if (f != nullptr) {
             check(std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size(), "write test file");
@@ -239,14 +239,14 @@ void conversions(const TestFile& f) {
                 case Conv::ToF16: {
                     float v;
                     std::memcpy(&v, src + i * 4, 4);
-                    const uint16_t h = basalt::kernels::f16_from_f32(v);
+                    const uint16_t h = swaggifier::kernels::f16_from_f32(v);
                     ok = std::memcmp(out.data() + i * 2, &h, 2) == 0;
                     break;
                 }
                 case Conv::WidenF16: {
                     uint16_t h;
                     std::memcpy(&h, src + i * 2, 2);
-                    const float v = basalt::kernels::f32_from_f16(h);
+                    const float v = swaggifier::kernels::f32_from_f16(h);
                     ok = std::memcmp(out.data() + i * 4, &v, 4) == 0;
                     break;
                 }
@@ -283,7 +283,7 @@ void bf16_blocks(Conv conv) {
     const std::string path = (std::filesystem::current_path() / (std::string("loader_") + tag + "_test.bin")).string();
     {
         std::vector<uint8_t> pad(off, 0x5a);
-        std::FILE* fp = basalt::platform::open_file_utf8(path, "wb");
+        std::FILE* fp = swaggifier::platform::open_file_utf8(path, "wb");
         check(fp != nullptr, "open block test file");
         if (fp == nullptr) return;
         check(std::fwrite(pad.data(), 1, pad.size(), fp) == pad.size() &&
@@ -302,12 +302,12 @@ void bf16_blocks(Conv conv) {
         uint8_t* o = &want[b * (uint64_t) bb];
         if (q8) {   // ggml's quantize_row_q8_0_ref
             const float d = amax / 127.f, id = d ? 1.f / d : 0.f;
-            const uint16_t dh = basalt::kernels::f16_from_f32(d);
+            const uint16_t dh = swaggifier::kernels::f16_from_f32(d);
             std::memcpy(o, &dh, 2);
             for (int i = 0; i < 32; ++i) o[2 + i] = (uint8_t) (int8_t) roundf(x[i] * id);
         } else {    // ggml's quantize_row_q4_0_ref
             const float d = mx / -8.f, id = d ? 1.f / d : 0.f;
-            const uint16_t dh = basalt::kernels::f16_from_f32(d);
+            const uint16_t dh = swaggifier::kernels::f16_from_f32(d);
             std::memcpy(o, &dh, 2);
             for (int i = 0; i < 16; ++i) {
                 const int x0 = std::min(15, (int) (int8_t) (x[i] * id + 8.5f));
@@ -400,7 +400,7 @@ void errors(const TestFile& f) {
 // 4 KiB aligned host buffers, offsets and lengths: the read goes straight into the destination
 void host_aligned(const TestFile& f) {
     constexpr size_t kLen = 20u << 20;
-    uint8_t* dst = (uint8_t*) basalt::platform::alloc_aligned(kLen + 4096, 4096);
+    uint8_t* dst = (uint8_t*) swaggifier::platform::alloc_aligned(kLen + 4096, 4096);
     check(dst != nullptr, "aligned allocation");
     if (dst == nullptr) return;
     std::memset(dst, 0xEE, kLen + 4096);
@@ -423,7 +423,7 @@ void host_aligned(const TestFile& f) {
         check(dst[kLen] == 0xEE, "aligned host write past its end");
         std::memset(dst, 0xEE, kLen);
     }
-    basalt::platform::free_aligned(dst);
+    swaggifier::platform::free_aligned(dst);
 }
 
 // two device items whose addresses touch are two items: one copy cannot span two allocations
@@ -590,7 +590,7 @@ void steps(const TestFile& f) {
 }
 
 void descriptor(const TestFile& f) {
-    const int fd = basalt::platform::open_fd_utf8(f.path);
+    const int fd = swaggifier::platform::open_fd_utf8(f.path);
     check(fd >= 0, "open descriptor");
     if (fd < 0) return;
     std::vector<uint8_t> dst(100000);
@@ -604,7 +604,7 @@ void descriptor(const TestFile& f) {
     Loader loader;
     std::string err;
     check(loader.run(plan, err) && std::memcmp(dst.data(), f.bytes.data() + 5000, dst.size()) == 0, "a descriptor source");
-    basalt::platform::close_fd(fd);
+    swaggifier::platform::close_fd(fd);
 }
 
 void device(const TestFile& f) {
@@ -753,7 +753,7 @@ void device(const TestFile& f) {
         for (uint64_t i = 0; i < (4u << 20) / 2 && ok; ++i) {
             uint16_t h;
             std::memcpy(&h, f.bytes.data() + 8192 + i * 2, 2);
-            const float v = basalt::kernels::f32_from_f16(h);
+            const float v = swaggifier::kernels::f32_from_f16(h);
             ok = std::memcmp(wide.data() + i * 4, &v, 4) == 0;
         }
         check(ok, "device widened elements");
@@ -812,11 +812,11 @@ void cards_first(const TestFile& f) {
     if (!has_device()) return;
     constexpr uint64_t kLen = 16u << 20;   // one staging piece each: every placement is a line of the bar
     void* d = nullptr;
-    uint8_t* h = (uint8_t*) basalt::platform::alloc_aligned(kLen, 4096);
+    uint8_t* h = (uint8_t*) swaggifier::platform::alloc_aligned(kLen, 4096);
     if (cudaMalloc(&d, kLen) != cudaSuccess || h == nullptr) {
         check(false, "cards first: buffers");
         cudaFree(d);
-        basalt::platform::free_aligned(h);
+        swaggifier::platform::free_aligned(h);
         return;
     }
     LoadPlan plan;
@@ -852,10 +852,10 @@ void cards_first(const TestFile& f) {
     for (std::string l; std::getline(in, l);) {
         unsigned long long a = 0, b = 0;
         char into[32] = {};
-        if (l.rfind("basalt load: share ", 0) == 0) shares.push_back(l.substr(19));
-        else if (l == "basalt load: stages cuda0, ram") seq.push_back("stages");
-        else if (std::sscanf(l.c_str(), "basalt load: into %31s", into) == 1) seq.push_back(into);
-        else if (std::sscanf(l.c_str(), "basalt load: weights %llu %llu", &a, &b) == 2) seq.push_back(std::to_string(a));
+        if (l.rfind("swaggifier load: share ", 0) == 0) shares.push_back(l.substr(19));
+        else if (l == "swaggifier load: stages cuda0, ram") seq.push_back("stages");
+        else if (std::sscanf(l.c_str(), "swaggifier load: into %31s", into) == 1) seq.push_back(into);
+        else if (std::sscanf(l.c_str(), "swaggifier load: weights %llu %llu", &a, &b) == 2) seq.push_back(std::to_string(a));
     }
     in.close();
     const std::vector<std::string> want = {"0", "stages", "cuda0", std::to_string(kLen), "ram", std::to_string(2 * kLen)};
@@ -867,7 +867,7 @@ void cards_first(const TestFile& f) {
     std::filesystem::remove(path, ec);
     std::filesystem::remove(after, ec);
     cudaFree(d);
-    basalt::platform::free_aligned(h);
+    swaggifier::platform::free_aligned(h);
 }
 
 }  // namespace

@@ -10,7 +10,7 @@
 #include <random>
 #include <vector>
 
-using namespace basalt::models::inkling2;
+using namespace swaggifier::models::inkling2;
 
 namespace {
 int failures = 0;

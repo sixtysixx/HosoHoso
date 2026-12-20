@@ -1,26 +1,26 @@
 // src/models/qwen4exp/serve/memory.cpp - memory operations for the persistent engine.
-#include "basalt/core/gpu_mem_info.hpp"
-#include "basalt/models/qwen4exp/shared_names.hpp"
-#include "basalt/platform/vram_backing.hpp"
+#include "swaggifier/core/gpu_mem_info.hpp"
+#include "swaggifier/models/qwen4exp/shared_names.hpp"
+#include "swaggifier/platform/vram_backing.hpp"
 #include "qfn_engine.hpp"
 
-#include "basalt/core/host_plan.hpp"
+#include "swaggifier/core/host_plan.hpp"
 
-namespace basalt::models::qwen4exp::serve {
+namespace swaggifier::models::qwen4exp::serve {
 
 void QfnEngine::vram_commit_sweep() {
-    if (!o.release_vram_commit || !basalt::platform::vram_backing_supported()) return;
+    if (!o.release_vram_commit || !swaggifier::platform::vram_backing_supported()) return;
     size_t free_b = 0, total_b = 0;
-    if (basalt::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) {
+    if (swaggifier::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) {
         (void) cudaGetLastError();
         return;
     }
     const size_t used = total_b - free_b;
     if (used <= vram_sweep_used) return;
     vram_sweep_used = used;
-    const basalt::platform::BackingSweep sweep = basalt::platform::release_vram_backing();
+    const swaggifier::platform::BackingSweep sweep = swaggifier::platform::release_vram_backing();
     if (sweep.released_bytes >= (64ull << 20))
-        basalt::log::info("basalt serve", "VRAM commit: %.2f GiB more given back (%.2f GiB in all)",
+        swaggifier::log::info("swaggifier serve", "VRAM commit: %.2f GiB more given back (%.2f GiB in all)",
                           (double) sweep.released_bytes / 1073741824.0, (double) sweep.total_released / 1073741824.0);
 }
 
@@ -50,14 +50,14 @@ void QfnEngine::relend() {   // the prompt path's loans: each part's end of the 
     int64_t shared = INT64_MAX;
     for (const PfPart& p : pf_parts) {
         if (p.first < 0) continue;
-        const basalt::core::OnDevice on(p.dev);   // a stage's card (CUDA0: no switch)
+        const swaggifier::core::OnDevice on(p.dev);   // a stage's card (CUDA0: no switch)
         int64_t c = 0;
         loan_plan(p, p.cache->slots(), c);
         shared = std::min<int64_t>(shared, c);
     }
     for (PfPart& p : pf_parts) {
         if (p.first < 0) continue;
-        const basalt::core::OnDevice on(p.dev);
+        const swaggifier::core::OnDevice on(p.dev);
         p.first = (int32_t) std::max<int64_t>(0, p.cache->slots() - part_slots(p, shared));
         p.first_now = -1;   // laid out again at the next loan
     }
@@ -88,7 +88,7 @@ bool QfnEngine::home_given_up(int64_t live, std::string& e) {
     std::vector<uint8_t*> dst;
     if (!src.homes_take(give, e, dst)) return false;
     for (size_t k = 0; k < give.size(); ++k) {
-        const size_t bytes = (size_t) basalt::kernels::cpu::expert_layout().blob_bytes(give[k].first);
+        const size_t bytes = (size_t) swaggifier::kernels::cpu::expert_layout().blob_bytes(give[k].first);
         if (cudaMemcpyAsync(dst[k], xcache.device_slot(slots[k]), bytes, cudaMemcpyDeviceToHost, 0) != cudaSuccess) {
             e = std::string("copying an expert to RAM failed: ") + cudaGetErrorString(cudaGetLastError());
             (void) cudaDeviceSynchronize();   // queued copies stop writing before their regions are freed
@@ -105,7 +105,7 @@ bool QfnEngine::home_given_up(int64_t live, std::string& e) {
         return false;
     }
     src.homes_commit();
-    basalt::log::info("basalt serve", "VRAM: %zu experts moved from the cache to RAM (%.0f MiB held)", give.size(),
+    swaggifier::log::info("swaggifier serve", "VRAM: %zu experts moved from the cache to RAM (%.0f MiB held)", give.size(),
                  (double) src.homes_bytes() / 1048576.0);
     return true;
 }
@@ -148,7 +148,7 @@ bool QfnEngine::vram_command(const std::string& cmd, std::string& e, bool for_sl
     }
     const auto t0 = Clock::now();
     size_t free_b = 0, total_b = 0;
-    basalt::core::gpu_mem_info(&free_b, &total_b);
+    swaggifier::core::gpu_mem_info(&free_b, &total_b);
     const int64_t want_free = (int64_t) reserve << 20, mapped = xcache.mapped_bytes();
     const int64_t before = xcache.slots();
     // what stays at least: the prompt path's smallest loan (256 tokens) and the 128 slots it must leave
@@ -169,7 +169,7 @@ bool QfnEngine::vram_command(const std::string& cmd, std::string& e, bool for_sl
         for (size_t i = 0; i < host_res.size(); ++i)
             if (host_res[i] >= live) {
                 vram_evicted.emplace_back((int32_t) i, host_res[i]);
-                host_res[i] = basalt::core::kNotResident;
+                host_res[i] = swaggifier::core::kNotResident;
             }
         res_upload();
         if (!shrunk) return false;
@@ -201,7 +201,7 @@ bool QfnEngine::vram_command(const std::string& cmd, std::string& e, bool for_sl
                 e = "VRAM: refilling the cache failed: an expert has no RAM copy";
                 return false;
             }
-            fills.push_back({slot, b, (int64_t) basalt::kernels::cpu::expert_layout().blob_bytes(layer)});
+            fills.push_back({slot, b, (int64_t) swaggifier::kernels::cpu::expert_layout().blob_bytes(layer)});
             host_res[(size_t) pick] = slot;
         }
         // after a SLEEP the RAM copy is registered again in address order (WAKE): the copies follow it
@@ -234,17 +234,17 @@ bool QfnEngine::vram_command(const std::string& cmd, std::string& e, bool for_sl
                     src.home_release((int64_t) j / g.n_expert, (int64_t) j % g.n_expert))
                     ++released;
             const uint64_t freed = src.homes_reclaim() + src.homes_compact();
-            basalt::log::info("basalt serve", "VRAM: %zu RAM homes released, %.0f MiB freed, %.0f MiB kept for the "
+            swaggifier::log::info("swaggifier serve", "VRAM: %zu RAM homes released, %.0f MiB freed, %.0f MiB kept for the "
                               "prompt loan (slots from %lld)", released, (double) freed / 1048576.0,
                               (double) src.homes_bytes() / 1048576.0, (long long) std::min<int64_t>(loan_from, live));
         }
     }
     relend();
-    basalt::core::gpu_mem_info(&free_b, &total_b);
+    swaggifier::core::gpu_mem_info(&free_b, &total_b);
     // a SLEEP asks for all the cache can give: the reserve it passes for that is no figure to print
     const std::string asked = for_sleep && !bare ? std::string("VRAM given back for the sleep")
                                                  : "VRAM " + std::to_string(reserve) + " MiB kept free";
-    basalt::log::info("basalt serve", "%s: the expert cache %lld -> %lld of %lld slots "
+    swaggifier::log::info("swaggifier serve", "%s: the expert cache %lld -> %lld of %lld slots "
                          "(%.2f of %.2f GiB), %lld MiB free now, prompt chunk %lld, in %.0f ms%s",
                  asked.c_str(), (long long) before, (long long) xcache.slots(), (long long) xcache.full_slots(),
                  (double) xcache.mapped_bytes() / 1073741824.0, (double) xcache.full_bytes() / 1073741824.0,
@@ -264,8 +264,8 @@ bool QfnEngine::vram_command(const std::string& cmd, std::string& e, bool for_sl
 int QfnEngine::init_memory() {
     // the load's own buffers and the RAM held for buffers nothing made are gone: RAM still free keeps the next-hottest
     // experts the copy left out
-    if (const uint64_t held = basalt::core::host_plan_release(); held > 0)
-        basalt::log::info("basalt serve", "RAM: %.2f GiB held for host buffers not made, given back",
+    if (const uint64_t held = swaggifier::core::host_plan_release(); held > 0)
+        swaggifier::log::info("swaggifier serve", "RAM: %.2f GiB held for host buffers not made, given back",
                           (double) held / 1073741824.0);
     if (g.dense()) return 0;   // no experts: no RAM copy to top up, no tiers to report
     if (srcp == &src && src.complement_ready() && o.resident_budget == 0) {
@@ -274,8 +274,8 @@ int QfnEngine::init_memory() {
             return host_res[(size_t) l * g.n_expert + (size_t) e] >= 0 || (peer.valid() && peer.has(l, e));
         }, o.resident_pin, n_top);
         if (add > 0) {
-            basalt::platform::watch_resident_ram(true, src.resident_bytes() + add);
-            basalt::log::info("basalt generate", "RAM top-up: +%.2f GiB, %lld experts (total %.2f GiB)",
+            swaggifier::platform::watch_resident_ram(true, src.resident_bytes() + add);
+            swaggifier::log::info("swaggifier generate", "RAM top-up: +%.2f GiB, %lld experts (total %.2f GiB)",
                          (double) add / 1073741824.0, (long long) n_top,
                          (double) (src.resident_bytes() + add) / 1073741824.0);
         }
@@ -283,9 +283,9 @@ int QfnEngine::init_memory() {
     report_expert_tiers();
     // a VRAM shrink's RAM homes stop 256 MiB above the reserve
     src.set_homes_reserve(256ull << 20);
-    if (const uint64_t avail = basalt::platform::available_memory(); avail > 0)
-        basalt::log::info("basalt serve", "RAM %.2f GiB free", (double) avail / 1073741824.0);
+    if (const uint64_t avail = swaggifier::platform::available_memory(); avail > 0)
+        swaggifier::log::info("swaggifier serve", "RAM %.2f GiB free", (double) avail / 1073741824.0);
     return 0;
 }
 
-}  // namespace basalt::models::qwen4exp::serve
+}  // namespace swaggifier::models::qwen4exp::serve

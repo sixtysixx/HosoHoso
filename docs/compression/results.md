@@ -92,13 +92,13 @@ Bench evaluated at depth 2048 (`-p 512 -n 128 -r 3`).
 | Qwen4-35B-A3B-Swaggifier-2.6bpw | 24,489,029,120 | 3.475 | 11.1746 ±0.211    | 3608.1 ±73.3 | 131.4 ±1.7 | Sub-4-bit: experts IQ1_S (1.56 bpw), attn IQ2_XS (2.31 bpw), high quality loss              |
 | **Qwen4-35B-A3B-4bit**          | 36,289,814,016 | 5.150 | **6.7993 ±0.120** | 111.5 ±0.19  | 8.87 ±0.16 | Strict 4-bit floor: experts Q4_K (4.5 bpw), attn Q8_0/Q6_K, PLE IQ4_NL, **-39.1% PPL drop** |
 
-Abliterated rebuild (`data/abliteration/qwen4_refusal_dirs.npy` layer 16, strength 1.5, then `--speed`): 23,631,028,256 bytes, 3.353 bpw, PPL 10.7224 (vs 10.5847 unabliterated speed preset). Final pack: `models/Qwen4-35B-A3B-abliterated-Swaggifier-2.6bpw.basalt`.
+Abliterated rebuild (`data/abliteration/qwen4_refusal_dirs.npy` layer 16, strength 1.5, then `--speed`): 23,631,028,256 bytes, 3.353 bpw, PPL 10.7224 (vs 10.5847 unabliterated speed preset). Final pack: `models/Qwen4-35B-A3B-abliterated-Swaggifier-2.6bpw.swaggifier`.
 
 Findings:
 
 1. **Severe Quality Loss Below 4-Bit:** In hybrid MoE architectures, forcing sub-4-bit types (`IQ1_S`, `IQ2_XS`) degrades perplexity sharply from 6.80 to 11.17 (+64.3% error).
 2. **Quality Retention at 4-Bit Floor:** Enforcing $\ge$ 4-bit (`Q4_K` experts, `IQ4_NL` PLE table, `Q8_0`/`Q6_K` dense projections) restores quality to near-baseline (PPL 6.7993).
-3. **Throughput vs VRAM Spill:** In llama.cpp, the 34 GB 4-bit model exceeds the 16 GB VRAM budget and spills partially to system RAM across PCIe (tg 8.87 tok/s). For high-speed execution with full quality retention, Basalt's calibrated `Qwen4-35B-A3B-NVFP4.basalt` pack leverages 4-bit tensor cores and DFlash 2 drafting to deliver **118–134 tok/s** decode.
+3. **Throughput vs VRAM Spill:** In llama.cpp, the 34 GB 4-bit model exceeds the 16 GB VRAM budget and spills partially to system RAM across PCIe (tg 8.87 tok/s). For high-speed execution with full quality retention, Swaggifier's calibrated `Qwen4-35B-A3B-NVFP4.swaggifier` pack leverages 4-bit tensor cores and DFlash 2 drafting to deliver **118–134 tok/s** decode.
 
 ## Infeasible methods (evidence)
 

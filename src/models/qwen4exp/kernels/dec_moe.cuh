@@ -1,13 +1,13 @@
-// src/models/qwen4exp/kernels/dec_moe.cuh - see include/basalt/models/qwen4exp/kernels/dec_moe.hpp.  The decode MoE tail's device code: types, helpers and
+// src/models/qwen4exp/kernels/dec_moe.cuh - see include/swaggifier/models/qwen4exp/kernels/dec_moe.hpp.  The decode MoE tail's device code: types, helpers and
 // kernel templates, with no kernel of its own in it, so a TU that includes it compiles only the kernels it names.  The kernels
 // are in dec_moe_kernels.cuh and dec_moe_peer.cuh, the launchers in dec_moe_host.cuh.
 #pragma once
-#include "basalt/models/qwen4exp/kernels/dec_moe.hpp"
-#include "basalt/models/qwen4exp/kernels/verify_kernels.hpp"
-#include "basalt/core/diag.hpp"
-#include "basalt/log.hpp"
+#include "swaggifier/models/qwen4exp/kernels/dec_moe.hpp"
+#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "swaggifier/core/diag.hpp"
+#include "swaggifier/log.hpp"
 
-namespace basalt::kernels {
+namespace swaggifier::kernels {
 namespace {
 
 constexpr int kDmThreads = 256;
@@ -1467,7 +1467,7 @@ constexpr int kTmaStage = 11776;          // bytes: the largest item (32 IQ4_NL 
 // The TMA bulk-copy pipeline (mbarrier + cp.async.bulk + the cluster fence) needs sm_90: a build for an
 // older peer card compiles none of it, and the host side must not choose kind 1 there (the plain kernel
 // path below covers the same formats).
-#if BASALT_CUDA_CC >= 90 && (!defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 900)
+#if SWAGGIFIER_CUDA_CC >= 90 && (!defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 900)
 constexpr int kTmaGuRows = 8, kTmaDownRows = 32;
 
 constexpr int kDmTmaCap = 128;   // static shared-memory budget keeps TMA tables at 128 entries
@@ -1725,7 +1725,7 @@ __global__ void __launch_bounds__(256) dm_gu_kernel(const DmPlan* __restrict__ p
     }
 }
 
-#if BASALT_CUDA_CC >= 90 && (!defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 900)  // the TMA kernel exists on this build
+#if SWAGGIFIER_CUDA_CC >= 90 && (!defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 900)  // the TMA kernel exists on this build
 template<int TG, int TD>
 int dm_vram_tma_blocks() {
     static int known[64] = {};
@@ -1762,4 +1762,4 @@ int dm_vram_blocks() {
 }
 
 }  // namespace
-}  // namespace basalt::kernels
+}  // namespace swaggifier::kernels

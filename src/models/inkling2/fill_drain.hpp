@@ -4,7 +4,7 @@
 // an earlier error of that work).
 #pragma once
 
-namespace basalt::models::inkling2 {
+namespace swaggifier::models::inkling2 {
 
 enum class FillDrain { Done, Wait, Unconfirmed };
 
@@ -16,4 +16,4 @@ inline FillDrain fill_drain(bool pending, bool query_ok, bool capturing) {
     return FillDrain::Wait;
 }
 
-}  // namespace basalt::models::inkling2
+}  // namespace swaggifier::models::inkling2

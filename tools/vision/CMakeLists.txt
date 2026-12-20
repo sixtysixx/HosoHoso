@@ -1,14 +1,14 @@
-# tools/vision - basalt-vision, the image encoder for the multimodal path, on Basalt's own kernels (no ggml or
+# tools/vision - swaggifier-vision, the image encoder for the multimodal path, on Swaggifier's own kernels (no ggml or
 # llama.cpp).  Built with the root project, or on its own:
 #
 #   cmake -S tools/vision -B build-vision -DCMAKE_BUILD_TYPE=Release
-#   cmake --build build-vision --target basalt-vision
+#   cmake --build build-vision --target swaggifier-vision
 cmake_minimum_required(VERSION 3.24)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
-    set(_basalt_cuda_arch_default ON)
+    set(_swaggifier_cuda_arch_default ON)
   endif()
-  project(basalt_vision CXX CUDA)
+  project(swaggifier_vision CXX CUDA)
   include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/target_arch.cmake)
   set(CMAKE_CXX_STANDARD 20)
   set(CMAKE_CUDA_STANDARD 20)
@@ -47,9 +47,9 @@ add_library(vision_core STATIC
   ${VISION_ROOT}/src/vision/gemm_cpu.cpp
   ${VISION_ROOT}/src/vision/gemm_cpu_avx512.cpp)
 target_include_directories(vision_core PUBLIC ${VISION_ROOT}/include PRIVATE ${VISION_ROOT}/src/vision)
-if(BASALT_ARM64)
+if(SWAGGIFIER_ARM64)
   # the NEON matrix product in place of the AVX2 and AVX-512 BF16 ones
-  basalt_drop_sources(vision_core "gemm_cpu(_avx512)?\.cpp$")
+  swaggifier_drop_sources(vision_core "gemm_cpu(_avx512)?\.cpp$")
   target_sources(vision_core PRIVATE ${VISION_ROOT}/src/vision/gemm_cpu_neon.cpp)
 endif()
 if(MSVC)
@@ -73,16 +73,16 @@ add_library(vision_cuda STATIC
 target_include_directories(vision_cuda PUBLIC ${VISION_ROOT}/include ${VISION_ROOT}/src/vision)
 target_link_libraries(vision_cuda PUBLIC vision_core CUDA::cudart CUDA::cublas)
 
-add_executable(basalt-vision vision.cpp)
-target_compile_definitions(basalt-vision PRIVATE BASALT_VISION_CUDA)
-target_link_libraries(basalt-vision PRIVATE vision_cuda)
-basalt_ship_to_bin(basalt-vision)
+add_executable(swaggifier-vision vision.cpp)
+target_compile_definitions(swaggifier-vision PRIVATE SWAGGIFIER_VISION_CUDA)
+target_link_libraries(swaggifier-vision PRIVATE vision_cuda)
+swaggifier_ship_to_bin(swaggifier-vision)
 # The image and projector paths arrive on the command line, so this program needs the same manifest as the engine:
 # UTF-8 as the process code page and long paths. Built here directly rather than through the root project's helper,
 # because this project also configures on its own.
 if(MSVC)
-  target_link_options(basalt-vision PRIVATE "/MANIFEST:EMBED"
-                      "/MANIFESTINPUT:${VISION_ROOT}/src/platform/basalt.exe.manifest")
+  target_link_options(swaggifier-vision PRIVATE "/MANIFEST:EMBED"
+                      "/MANIFESTINPUT:${VISION_ROOT}/src/platform/swaggifier.exe.manifest")
 endif()
 
 if(BUILD_TESTING)

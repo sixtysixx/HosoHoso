@@ -1,6 +1,6 @@
 # Qwen4-35B-A3B pack
 
-`Qwen4-35B-A3B-NVFP4.basalt` is built from Qwen's official BF16 checkpoint ([Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)) and
+`Qwen4-35B-A3B-NVFP4.swaggifier` is built from Qwen's official BF16 checkpoint ([Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)) and
 RadixArk's DFlash 2 block drafter ([RadixArk/Qwen4-35B-A3B-Dflash2](https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2)). Five
 steps, each reading what the one before wrote:
 
@@ -12,18 +12,18 @@ hf download RadixArk/Qwen4-35B-A3B-Dflash2 --local-dir Qwen4-35B-A3B-Dflash2
 python3 tools/convert/qwen4_expert_stats.py --model Qwen4-35B-A3B --data DATA_DIR --out stats.npz
 
 # 2. the pack: calibrated NVFP4 experts, an IQ4_NL n-gram table, the vision tower, the MTP drafter and its draft vocabulary
-python3 tools/convert/convert.py --checkpoint Qwen4-35B-A3B --out BASE.basalt \
+python3 tools/convert/convert.py --checkpoint Qwen4-35B-A3B --out BASE.swaggifier \
     --expert-stats stats.npz --expert-device cuda --ple-q iq4_nl
 
 # 3. the dense projections as int8 rows, the only copy of them
-python3 tools/convert/convert.py --checkpoint Qwen4-35B-A3B --dense-i8 only --splice BASE.basalt --out I8.basalt
+python3 tools/convert/convert.py --checkpoint Qwen4-35B-A3B --dense-i8 only --splice BASE.swaggifier --out I8.swaggifier
 
 # 4. the output head's int8 rows, the hyper-connections' FP8 rows and the DFlash 2 drafter; every other section is copied
-python3 tools/convert/convert.py --checkpoint Qwen4-35B-A3B --splice I8.basalt --head-i8 --hc-fp8 \
-    --drafter Qwen4-35B-A3B-Dflash2 --out HEAD.basalt
+python3 tools/convert/convert.py --checkpoint Qwen4-35B-A3B --splice I8.swaggifier --head-i8 --hc-fp8 \
+    --drafter Qwen4-35B-A3B-Dflash2 --out HEAD.swaggifier
 
 # 5. every tensor in one form: the copies the int8 and FP8 sections replace leave the other sections
-python3 tools/convert/convert.py --one-copy --splice HEAD.basalt --out Qwen4-35B-A3B-NVFP4.basalt
+python3 tools/convert/convert.py --one-copy --splice HEAD.swaggifier --out Qwen4-35B-A3B-NVFP4.swaggifier
 ```
 
 Without `--expert-stats` the experts are rounded without calibration data (per 16 values the UE4M3 scale of least squared error);
@@ -31,19 +31,19 @@ Without `--expert-stats` the experts are rounded without calibration data (per 1
 rule in `meta.checkpoint.experts.repack`.
 `--expert-device cuda` needs PyTorch with CUDA in the converter's environment; `requirements.txt` covers only the CPU path.
 
-`--splice PACK --ple-q iq4_nl --checkpoint Qwen4-35B-A3B --out NEW.basalt` rounds the n-gram table of a pack built from the same
+`--splice PACK --ple-q iq4_nl --checkpoint Qwen4-35B-A3B --out NEW.swaggifier` rounds the n-gram table of a pack built from the same
 checkpoint again with the converter's current rule: the table keeps its place in `gguf`, `meta` records the new rule, and every
 other section is copied byte for byte. `--ple-q q8_0` the same way builds the pack with its table as Q8_0 rows (about 10 GB larger,
 20.3 GiB of RAM with `--ple-io ram`); the other tensors of `gguf` keep their bytes and move with the larger table.
 
-`--splice PACK --experts-mxfp8 0-39 --checkpoint Qwen4-35B-A3B --out NEW.basalt` rounds the routed experts of the listed layers
+`--splice PACK --experts-mxfp8 0-39 --checkpoint Qwen4-35B-A3B --out NEW.swaggifier` rounds the routed experts of the listed layers
 once from the checkpoint's BF16 weights to MXFP8 (type 46: per 32 values the UE8M0 scale that brings the largest magnitude within
 448, E4M3 codes to nearest; gate, up and down alike, no tail; 3,244,032 bytes an expert, 33.2 GB for all 40 layers). The other
 layers keep PACK's experts and every other section is copied byte for byte; a Q8_0 n-gram table is a separate `--ple-q q8_0`
 splice. Decode runs MXFP8 layers on the tensor-core tiles (W8A16, bf16 activations) in every window, the prompt path on the FP8
 block-scaled tensor cores; such a pack runs on one GPU (a peer card or a layer split is refused at start).
 
-`--splice PACK --mtp --checkpoint DIR --out NEW.basalt` converts the draft layer of a `--one-copy` pack again from DIR's `mtp.*`
+`--splice PACK --mtp --checkpoint DIR --out NEW.swaggifier` converts the draft layer of a `--one-copy` pack again from DIR's `mtp.*`
 tensors, for a checkpoint revision that changes only its MTP weights: `mtp/dense`, `mtp/experts` and the draft layer's matrices in
 `hc_fp8` are written as the five steps write them, `meta.sources` follows DIR's shards, and every other section is copied byte for
 byte. DIR needs only `config.json` and the shards that hold `mtp.*` tensors; their shapes must be the pack's.
@@ -57,7 +57,7 @@ checkpoint and the DFlash 2 drafter (CPU only; the routed experts take most of t
 
 ```sh
 python3 tools/convert/convert.py --checkpoint Qwen4-35B-A3B --experts-mxfp8 0-39 --dense-q8-0 --ple-q q8_0 --head-i8 \
-    --drafter Qwen4-35B-A3B-Dflash2 --out Qwen4-35B-A3B-MXFP8.basalt
+    --drafter Qwen4-35B-A3B-Dflash2 --out Qwen4-35B-A3B-MXFP8.swaggifier
 ```
 
 | Part                                         | Form                                                                                                         |
@@ -108,15 +108,15 @@ from a GGUF ([Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-G
 hf download turboderp/Qwen4-35B-A3B-exl3 --revision 6.08bpw_h6_ng8 --local-dir exl3-608 --exclude "cal_trace.*"
 
 # BASE: the published pack
-python3 tools/convert/convert.py --sections-from Qwen4-35B-A3B-NVFP4.basalt --exl3 exl3-608 --ngram-from-base \
-    --out Qwen4-35B-A3B-EXL3-6.08.basalt
+python3 tools/convert/convert.py --sections-from Qwen4-35B-A3B-NVFP4.swaggifier --exl3 exl3-608 --ngram-from-base \
+    --out Qwen4-35B-A3B-EXL3-6.08.swaggifier
 
 # or BASE: a Q8_0 pack from the GGUF, with the published pack's DFlash 2 drafter and vision
 hf download unsloth/Qwen4-35B-A3B-GGUF --include "Q8_0/*" --local-dir gguf
 python3 tools/convert/convert.py --gguf gguf/Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf --compat-bf16 \
-    --sections-from Qwen4-35B-A3B-NVFP4.basalt --name "Qwen4-35B-A3B Q8_0" --out Qwen4-35B-A3B-Q8_0.basalt
-python3 tools/convert/convert.py --sections-from Qwen4-35B-A3B-Q8_0.basalt --exl3 exl3-608 --ngram-from-base \
-    --out Qwen4-35B-A3B-EXL3-6.08.basalt
+    --sections-from Qwen4-35B-A3B-NVFP4.swaggifier --name "Qwen4-35B-A3B Q8_0" --out Qwen4-35B-A3B-Q8_0.swaggifier
+python3 tools/convert/convert.py --sections-from Qwen4-35B-A3B-Q8_0.swaggifier --exl3 exl3-608 --ngram-from-base \
+    --out Qwen4-35B-A3B-EXL3-6.08.swaggifier
 ```
 
 The published pack as BASE gives its IQ4_NL n-gram table (10.7 GiB, a 39.0 GiB pack) and the GGUF its Q8_0 one (20.3 GiB,

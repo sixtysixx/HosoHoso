@@ -66,6 +66,6 @@ tools/swaggifier/gui/bin/swaggifier.exe
 - [Swaggifier](../../docs/compression/swaggifier.md)
 - [Swaggified Compression](../../docs/compression/compression.md)
 - [Swaggified Finetune](../../docs/compression/finetune.md)
-- [Swaggified Basalt Packs](../../docs/compression/basalt.md)
+- [Swaggifier Native Packs](../../docs/compression/swaggifier-packs.md)
 - [Abliteration](../../docs/compression/abliteration.md)
 - [Results](../../docs/compression/results.md)

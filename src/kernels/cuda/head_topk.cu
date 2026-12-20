@@ -1,11 +1,11 @@
-// src/kernels/cuda/head_topk.cu - see include/basalt/kernels/head_topk.hpp.
+// src/kernels/cuda/head_topk.cu - see include/swaggifier/kernels/head_topk.hpp.
 //
 // Adapted from NInfer (Neroued and contributors), Apache-2.0: src/ops/linear/topk/fp8/kernel/mma.cuh
 // (fp8_mma_linear_topk_kernel and its schedules), src/ops/linear/topk/merge.cu, src/ops/linear/topk/workspace.h and the
 // score/id order keys of src/ops/common/cuda/reduce.cuh. The head here is the pack's int8 rows with FP32 row scales in
 // place of FP8 rows with BF16 scales: a code widens to BF16 exactly.
-#include "basalt/kernels/head_topk.hpp"
-#include "basalt/kernels/pdl.hpp"
+#include "swaggifier/kernels/head_topk.hpp"
+#include "swaggifier/kernels/pdl.hpp"
 
 #include <cub/block/block_merge_sort.cuh>
 #include <cub/warp/warp_merge_sort.cuh>
@@ -15,7 +15,7 @@
 #include <climits>
 #include <cstdint>
 
-namespace basalt::kernels::head_topk {
+namespace swaggifier::kernels::head_topk {
 namespace {
 
 constexpr int kRowsPerProducer = 64;
@@ -589,4 +589,4 @@ void run(const uint16_t* x, int columns, int block, int per, const int8_t* codes
     }
 }
 
-}  // namespace basalt::kernels::head_topk
+}  // namespace swaggifier::kernels::head_topk

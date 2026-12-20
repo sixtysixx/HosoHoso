@@ -1,4 +1,0 @@
-basalt-bench: starting C:\Users\sixxx\Documents\development\localAI\bin\basalt.exe (log: C:\Users\sixxx\AppData\Local\Temp/basalt-bench-24108\engine.log)
-basalt-bench: engine: inkling2: the prompt path's MMQ has no tile for type 46 at 2304 rows
-basalt-bench: error: the engine exited before READY
-  basalt: error: inkling2: the prompt path's MMQ has no tile for type 46 at 2304 rows (engine log: C:\Users\sixxx\AppData\Local\Temp/basalt-bench-24108\engine.log)

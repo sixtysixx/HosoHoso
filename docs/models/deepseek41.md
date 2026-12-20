@@ -1,6 +1,6 @@
 # DeepSeek-V4.1-Flash
 
-Runs with the same command as any model: `basalt serve PACK`. What it supports next to the others: [models](index.md). Rounding and
+Runs with the same command as any model: `swaggifier serve PACK`. What it supports next to the others: [models](index.md). Rounding and
 quality: [precision](../precision/deepseek41.md).
 
 ## Pack
@@ -13,7 +13,7 @@ from the GGUF and is the closest to BF16 ([precision](../precision/deepseek41.md
 
 ```sh
 python3 tools/convert/convert.py --gguf DeepSeek-V4.1-Flash-1017-UD-Q2_K_XL-00001-of-00007.gguf --dspark DRAFTER.gguf \
-    --out DeepSeek-V4.1-Flash-1017-UD-Q2_K_XL.basalt
+    --out DeepSeek-V4.1-Flash-1017-UD-Q2_K_XL.swaggifier
 ```
 
 An NVFP4 pack, `DeepSeek-V4.1-Flash-1017-NVFP4` (about 428 GB), is built from NVIDIA's NVFP4 checkpoint: NVFP4 routed
@@ -28,14 +28,14 @@ STQ-Trellis (`PAIR1`, `experts.layout` v8) packs quantize each routed expert ind
 
 | Pack                                                  | Routed experts avg bpw |      Disk | Loaded (RAM + VRAM) | System RAM    |
 | ----------------------------------------------------- | ---------------------: | --------: | ------------------: | ------------- |
-| `DeepSeek-V4.1-Flash-1017-STQ-1.75bpw-Q8Trunk.basalt` |                   1.75 | 254.1 GiB |           121.0 GiB | 128 to 192 GB |
-| `DeepSeek-V4.1-Flash-1017-STQ-FullLoopCoda.basalt`    |                   2.14 | 278.7 GiB |           145.6 GiB | 192 GB        |
+| `DeepSeek-V4.1-Flash-1017-STQ-1.75bpw-Q8Trunk.swaggifier` |                   1.75 | 254.1 GiB |           121.0 GiB | 128 to 192 GB |
+| `DeepSeek-V4.1-Flash-1017-STQ-FullLoopCoda.swaggifier`    |                   2.14 | 278.7 GiB |           145.6 GiB | 192 GB        |
 
 Run on one GPU or two GPUs in `split` mode (`--gpu-mode peer` is currently refused before loading; peer support to follow):
 
 ```sh
-bin/basalt serve DeepSeek-V4.1-Flash-1017-STQ-1.75bpw-Q8Trunk.basalt
-bin/basalt serve DeepSeek-V4.1-Flash-1017-STQ-1.75bpw-Q8Trunk.basalt --gpu 0,1 --gpu-mode split
+bin/swaggifier serve DeepSeek-V4.1-Flash-1017-STQ-1.75bpw-Q8Trunk.swaggifier
+bin/swaggifier serve DeepSeek-V4.1-Flash-1017-STQ-1.75bpw-Q8Trunk.swaggifier --gpu 0,1 --gpu-mode split
 ```
 
 ## Memory
@@ -130,13 +130,13 @@ distribution and verifies them with lossless rejection sampling against the targ
 and conversation without changing the output distribution; seeded and greedy runs use deterministic argmax drafting. Each
 window takes the drafts that pay: of the windows of 1 to 6 rows, the one with the most expected tokens per millisecond, from those
 chances (calibrated by how often drafts of that chance were accepted) and the round times this machine measured for each window
-size (`include/basalt/spec/draft_policy.hpp`). The block drafts at most one token more than the last window used, and at least 2.
+size (`include/swaggifier/spec/draft_policy.hpp`). The block drafts at most one token more than the last window used, and at least 2.
 `--spec N` caps the window (default 6: the last accepted token plus the whole block; at most 8). `--spec 0` turns it off. Each
 drafter stage keeps its 32 most routed experts (`--draft-experts`, default 32; 64, 96, 128 or 0 for all), ranked by
 `data/profiles/deepseek41-dspark-3x128.prof`, the same file for a pack with fewer routed experts of its own. The start line:
 
 ```
-basalt deepseek41: drafter on GPU 0: 2.41 GiB, 32 of 128 experts per stage, windows of at most 6 tokens (--spec 0: off)
+swaggifier deepseek41: drafter on GPU 0: 2.41 GiB, 32 of 128 experts per stage, windows of at most 6 tokens (--spec 0: off)
 ```
 
 ### What it costs

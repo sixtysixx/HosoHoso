@@ -13,12 +13,12 @@
 // partials are reduced through shuffle; the CPU walks every chunk in order with its own accumulator shape.
 // The two agree to float rounding and not to the bit, which is the same contract `s_gemv_parity` carries for
 // the same reason.  `moe_hit_parity` is the check.
-#include "basalt/models/qwen4exp/kernels/s2_expert_grouped.hpp"
-#include "basalt/kernels/dp4a.hpp"
-#include "basalt/kernels/packed_byte.hpp"
+#include "swaggifier/models/qwen4exp/kernels/s2_expert_grouped.hpp"
+#include "swaggifier/kernels/dp4a.hpp"
+#include "swaggifier/kernels/packed_byte.hpp"
 
-#include "basalt/kernels/quantize_act.hpp"
-#include "basalt/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "swaggifier/kernels/quantize_act.hpp"
+#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -28,11 +28,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include "basalt/log.hpp"
+#include "swaggifier/log.hpp"
 
-#include "basalt/models/qwen4exp/shape.hpp"
+#include "swaggifier/models/qwen4exp/shape.hpp"
 
-namespace basalt::kernels {
+namespace swaggifier::kernels {
 // the code once for each (hidden, expert) width: Flash-Next's copy is the code it always had; Qwen4-MoE's and Qwen4-35B-A3B's
 // widths (2048, 512) share the other
 #define S2_NS s2_flash
@@ -92,4 +92,4 @@ void moe_grouped_select_old(int old) {
 int moe_grouped_last_path() { return S2_CALL(moe_grouped_last_path); }
 #undef S2_CALL
 
-}  // namespace basalt::kernels
+}  // namespace swaggifier::kernels

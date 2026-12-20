@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace basalt::models::qwen4exp::serve {
+namespace swaggifier::models::qwen4exp::serve {
 
 // Verify windows stage offset + cell and capture the base table. Only prompt reads
 // index by the raw cell and need the table itself moved to the slot's rows.
@@ -31,4 +31,4 @@ bool drafter_prefill_at_base(int32_t slot_off, SetTable set_table, Prefill prefi
     return ok;
 }
 
-}  // namespace basalt::models::qwen4exp::serve
+}  // namespace swaggifier::models::qwen4exp::serve

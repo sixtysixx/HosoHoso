@@ -1,16 +1,16 @@
 // src/models/muse_glimmer/adapter.cpp - MuseGlimmer ModelAdapter implementation
 #include "models/muse_glimmer/adapter.hpp"
 
-#include "basalt/model/adapter.hpp"
-#include "basalt/model/flags.hpp"
-#include "basalt/program/grammar/tool_form.hpp"
-#include "basalt/program/options.hpp"
+#include "swaggifier/model/adapter.hpp"
+#include "swaggifier/model/flags.hpp"
+#include "swaggifier/program/grammar/tool_form.hpp"
+#include "swaggifier/program/options.hpp"
 #include "models/muse_glimmer/meta.hpp"
 #include "models/muse_glimmer/model.hpp"
 
 #include <memory>
 
-namespace basalt::models::muse_glimmer {
+namespace swaggifier::models::muse_glimmer {
 namespace {
 
 class Adapter final : public model::ModelAdapter {
@@ -87,4 +87,4 @@ std::unique_ptr<model::ModelAdapter> make_adapter() {
     return std::make_unique<Adapter>();
 }
 
-}  // namespace basalt::models::muse_glimmer
+}  // namespace swaggifier::models::muse_glimmer

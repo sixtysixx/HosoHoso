@@ -4,8 +4,8 @@
 // settle fix). late commit after batch calls only: alone windows are sound, so the alone passes repeat; the commit of a batch
 // call lands late, so the control pass (the company pass again, from a fresh start) starts with the company pass's last
 // commit pending and differs from it. Only the control pass shows that mode, so the check must count it.
-#include "basalt/model/adapter.hpp"
-#include "basalt/model/batch_check.hpp"
+#include "swaggifier/model/adapter.hpp"
+#include "swaggifier/model/batch_check.hpp"
 
 #include <cstdint>
 #include <cstdio>
@@ -13,7 +13,7 @@
 #include <vector>
 
 namespace {
-using namespace basalt::model;
+using namespace swaggifier::model;
 
 int failures = 0;
 void check(bool ok, const char* what) {

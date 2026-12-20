@@ -1,23 +1,23 @@
 // src/dense/forward.cpp - the layer loop of a decode window and of a prompt chunk, and the drafter's passes.
 #include "internal.hpp"
 
-#include "basalt/kernels/gdn_prompt.hpp"
-#include "basalt/kernels/gqa_attn.hpp"
-#include "basalt/kernels/iq_kernels.hpp"
-#include "basalt/kernels/logprobs.hpp"
-#include "basalt/kernels/expert_plan.hpp"
-#include "basalt/kernels/moe_ffn.hpp"
-#include "basalt/prefill/moe_fp4.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/kernels/nvfp4_planes.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/kernels/window_gemm.hpp"
-#include "basalt/prefill/fp4_dense.hpp"
-#include "basalt/prefill/fp8_gemm.hpp"
+#include "swaggifier/kernels/gdn_prompt.hpp"
+#include "swaggifier/kernels/gqa_attn.hpp"
+#include "swaggifier/kernels/iq_kernels.hpp"
+#include "swaggifier/kernels/logprobs.hpp"
+#include "swaggifier/kernels/expert_plan.hpp"
+#include "swaggifier/kernels/moe_ffn.hpp"
+#include "swaggifier/prefill/moe_fp4.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/kernels/nvfp4_planes.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/kernels/window_gemm.hpp"
+#include "swaggifier/prefill/fp4_dense.hpp"
+#include "swaggifier/prefill/fp8_gemm.hpp"
 
-#include "basalt/core/on_device.hpp"
-#include "basalt/core/window_sync.hpp"
-#include "basalt/kernels/elementwise.hpp"
+#include "swaggifier/core/on_device.hpp"
+#include "swaggifier/core/window_sync.hpp"
+#include "swaggifier/kernels/elementwise.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -25,7 +25,7 @@
 #include <cstddef>
 #include <vector>
 
-namespace basalt::dense {
+namespace swaggifier::dense {
 namespace {
 
 
@@ -325,7 +325,7 @@ void win_gdn(Model& m, SessionState& st, const Layer& L, int gi, int T, cudaStre
     a.tree_parent = tree_parent;
     if (on_wg(L.out.type)) a.y16 = (uint16_t*) b.xq;   // the out product's rows
     if (T == 1 && st.gdn_alt) a.state_out = st.gdn_alt + (size_t) gi * st.gdn_floats;   // the state after the row
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
     kernels::dec_gdn_rec(a, T, s);
 #else
     a.o = b.y;
@@ -1805,4 +1805,4 @@ bool mtp_step(Model& m, SessionState& st, int k, const float* hid, const int32_t
     return cuda_ok("drafter", err);
 }
 
-}  // namespace basalt::dense
+}  // namespace swaggifier::dense

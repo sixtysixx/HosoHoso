@@ -1,13 +1,13 @@
 // src/models/muse_glimmer/meta.hpp - metadata reader and validator for MuseGlimmer
 #pragma once
 
-#include "basalt/artifact/gguf_reader.hpp"
-#include "basalt/model/adapter.hpp"
+#include "swaggifier/artifact/gguf_reader.hpp"
+#include "swaggifier/model/adapter.hpp"
 
 #include <cstdint>
 #include <string>
 
-namespace basalt::models::muse_glimmer {
+namespace swaggifier::models::muse_glimmer {
 
 inline constexpr const char* kArch = "muse-glimmer";
 inline constexpr int64_t kDefaultContext = 1048576;
@@ -60,4 +60,4 @@ inline model::ModelDesc describe_meta(const GgufFile& g) {
     return d;
 }
 
-}  // namespace basalt::models::muse_glimmer
+}  // namespace swaggifier::models::muse_glimmer

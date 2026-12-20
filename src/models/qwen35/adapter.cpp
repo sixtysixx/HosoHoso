@@ -1,23 +1,23 @@
 // src/models/qwen35/adapter.cpp - the Qwen3.5-family dense hybrid (Qwen3.8-27B): registers the architecture, reads its
 // pack into the shared dense stack and hands out its sessions.
-#include "basalt/program/flag_rules.hpp"
-#include "basalt/core/gpu_mem_info.hpp"
+#include "swaggifier/program/flag_rules.hpp"
+#include "swaggifier/core/gpu_mem_info.hpp"
 #include "models/qwen35/adapter.hpp"
 
-#include "basalt/core/diag.hpp"
-#include "basalt/kernels/moe_ffn.hpp"
-#include "basalt/core/on_device.hpp"
-#include "basalt/core/loader.hpp"
-#include "basalt/core/prompt_stage.hpp"
-#include "basalt/core/model_file.hpp"
-#include "basalt/model/flags.hpp"
-#include "basalt/model/peer_hooks.hpp"
-#include "basalt/model/split_hooks.hpp"
-#include "basalt/model/rope_flags.hpp"
-#include "basalt/program/options.hpp"
-#include "basalt/log.hpp"
-#include "basalt/platform/file.hpp"
-#include "basalt/program/qwen_forms.hpp"
+#include "swaggifier/core/diag.hpp"
+#include "swaggifier/kernels/moe_ffn.hpp"
+#include "swaggifier/core/on_device.hpp"
+#include "swaggifier/core/loader.hpp"
+#include "swaggifier/core/prompt_stage.hpp"
+#include "swaggifier/core/model_file.hpp"
+#include "swaggifier/model/flags.hpp"
+#include "swaggifier/model/peer_hooks.hpp"
+#include "swaggifier/model/split_hooks.hpp"
+#include "swaggifier/model/rope_flags.hpp"
+#include "swaggifier/program/options.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/platform/file.hpp"
+#include "swaggifier/program/qwen_forms.hpp"
 #include "models/qwen35/meta.hpp"
 
 #include <cuda_runtime.h>
@@ -29,7 +29,7 @@
 #include <memory>
 #include <optional>
 
-namespace basalt::models::qwen35 {
+namespace swaggifier::models::qwen35 {
 namespace {
 
 // --vram-reserve-mib on this model: given as it is, none when unset (program/flag_rules.hpp)
@@ -133,7 +133,7 @@ model::SplitSpec plan_pack(const GgufFile& gg, const dense::Geometry& g, const d
     for (size_t i = 0; i < devices.size(); ++i) {
         size_t free_b = 0, total = 0;
         const core::OnDevice on(devices[i]);
-        basalt::core::gpu_mem_info(&free_b, &total);
+        swaggifier::core::gpu_mem_info(&free_b, &total);
         const uint64_t keep = i == 0 ? reserve : kMargin;
         s.room.push_back(free_b > keep ? free_b - keep : 0);
     }
@@ -166,7 +166,7 @@ public:
     model::Result plan(const model::LoadRequest& req, core::LoadPlan& reads, std::vector<std::unique_ptr<model::ModelSession>>&) override {
         std::string err;
         if (req.paths.empty()) return {model::Status::Error, "qwen35: no model path"};
-        program::log_vram_reserve("basalt qwen35", vram_reserve(req));
+        program::log_vram_reserve("swaggifier qwen35", vram_reserve(req));
         if (!plan_load(req, reads, err)) return {model::Status::Error, err};
         return {};
     }
@@ -176,7 +176,7 @@ public:
         if (stage_.device >= 0) {
             std::string err;
             if (!dense::warm_prompt_split(*model_, err)) return {model::Status::Error, err};
-            core::log_prompt_split("basalt qwen35", {stage_});
+            core::log_prompt_split("swaggifier qwen35", {stage_});
         }
         const uint64_t reserve = (uint64_t) vram_reserve(req).mib << 20;
         for (int i = 0; i < std::max(req.sessions, 1); ++i) {
@@ -184,7 +184,7 @@ public:
             // with the KV pool a slot costs nothing idle: slots past the first are made while the pool still holds one
             // conversation of the whole context (running slots are admitted by its pages)
             if (i > 0 && !dense::room_for_session(*model_, reserve)) {
-                basalt::log::info("basalt qwen35", "%d slots of %d: the next would leave the KV pool short of one conversation "
+                swaggifier::log::info("swaggifier qwen35", "%d slots of %d: the next would leave the KV pool short of one conversation "
                                   "of the whole context", i, req.sessions);
                 break;
             }
@@ -211,7 +211,7 @@ private:
         // the rope scaling of the run (rope_flags.hpp): the model's own base and trained context, the pack's keys, the flags
         g.rope.scaling.freq_base = g.rope.theta;
         g.rope.scaling.orig_ctx = (double) (g.context_length > 0 ? g.context_length : 262144);
-        if (!model::resolve_rope_scaling(req.rope, model::rope_keys(gg, is_moe(gg) ? "qwen35moe" : "qwen35"), req.max_context, "basalt qwen35", g.rope.scaling,
+        if (!model::resolve_rope_scaling(req.rope, model::rope_keys(gg, is_moe(gg) ? "qwen35moe" : "qwen35"), req.max_context, "swaggifier qwen35", g.rope.scaling,
                                          err)) {
             err = "qwen35: " + err;
             return false;
@@ -369,12 +369,12 @@ private:
             d.present = true;
         }
         size_t free_b = 0, total_b = 0;
-        basalt::core::gpu_mem_info(&free_b, &total_b);
-        basalt::log::info("basalt qwen35", "%zu tensors, %.2f GiB on the GPU, %.2f GiB of embedding in page-locked RAM; "
+        swaggifier::core::gpu_mem_info(&free_b, &total_b);
+        swaggifier::log::info("swaggifier qwen35", "%zu tensors, %.2f GiB on the GPU, %.2f GiB of embedding in page-locked RAM; "
                           "%.2f GiB free", n_tensors_, (double) dev_bytes_ / 1073741824.0, (double) tensor_payload_bytes(*te) / 1073741824.0,
                           (double) free_b / 1073741824.0);
         if (split_at_ > 0 && !many)
-            basalt::log::info("basalt qwen35", "layer split: %.2f GiB of layers %d-%d on CUDA%d", (double) peer_bytes_ / 1073741824.0, split_at_,
+            swaggifier::log::info("swaggifier qwen35", "layer split: %.2f GiB of layers %d-%d on CUDA%d", (double) peer_bytes_ / 1073741824.0, split_at_,
                               g.n_layers - 1, req.gpus.cards[1].device);
         o.host_embedding_bytes = tensor_payload_bytes(*te);
         o.gpu_weight_bytes = dev_bytes_ + peer_bytes_;
@@ -396,7 +396,7 @@ private:
                                  : split_at_ > 0           ? dense::stage_main_bytes(g, w.dflash)
                                                            : dense::prompt_split_main_bytes(g, w.dflash, o.max_context));
         if (const uint64_t host_b = dense::session_host_bytes(g, o.max_context, o.kv_format(), o.kv_resident))
-            basalt::log::info("basalt qwen35", "K/V streaming: %lld of %lld cells per attention layer in VRAM, %.2f GiB in page-locked "
+            swaggifier::log::info("swaggifier qwen35", "K/V streaming: %lld of %lld cells per attention layer in VRAM, %.2f GiB in page-locked "
                               "RAM per slot", (long long) dense::resident_cells(o.max_context, o.kv_resident), (long long) o.max_context,
                               (double) host_b / 1073741824.0);
         const uint64_t reserve = (uint64_t) vram_reserve(req).mib << 20;
@@ -491,7 +491,7 @@ private:
                           (double) cut.need[i] / 1073741824.0, devices[i], i + 1 == devices.size() ? "" : ",");
             line += buf;
         }
-        basalt::log::info("basalt qwen35", "%s", line.c_str());
+        swaggifier::log::info("swaggifier qwen35", "%s", line.c_str());
         return true;
     }
     std::string split_part(size_t card) const override {
@@ -890,8 +890,8 @@ public:
         else if (a == "--kv") o.kv = args.next("--kv");
         else if (a == "--kv-resident") o.kv_resident = std::atoll(args.next("--kv-resident"));
         else if (a == "--suffix-draft") o.suffix_draft = std::max(0, std::atoi(args.next("--suffix-draft")));
-        else if (a == "--draft-log") basalt::core::diagnostics().draft_log = args.next("--draft-log");
-        else if (a == "--diag-tree-verify") basalt::core::diagnostics().exp["dense-tree-check"] = 1.0;
+        else if (a == "--draft-log") swaggifier::core::diagnostics().draft_log = args.next("--draft-log");
+        else if (a == "--diag-tree-verify") swaggifier::core::diagnostics().exp["dense-tree-check"] = 1.0;
         else return false;
         return true;
     }
@@ -904,16 +904,16 @@ public:
 
     std::optional<int> finish_flags(program::CommonOptions& o) const override {
         if (!o.kv.empty() && o.kv != "fp16" && o.kv != "int8" && o.kv != "nvfp4" && o.kv != "k8v5") {
-            basalt::log::error("basalt qwen35", "--kv %s: fp16 (the default), int8, nvfp4 or k8v5", o.kv.c_str());
+            swaggifier::log::error("swaggifier qwen35", "--kv %s: fp16 (the default), int8, nvfp4 or k8v5", o.kv.c_str());
             return 2;
         }
         if ((o.kv == "nvfp4" || o.kv == "k8v5") && o.kv_resident > 0) {
-            basalt::log::error("basalt qwen35", "--kv %s keeps every cell on the card: leave --kv-resident off", o.kv.c_str());
+            swaggifier::log::error("swaggifier qwen35", "--kv %s keeps every cell on the card: leave --kv-resident off", o.kv.c_str());
             return 2;
         }
-        if (const auto code = model::check_rope_flags(o.rope, "basalt qwen35")) return code;
+        if (const auto code = model::check_rope_flags(o.rope, "swaggifier qwen35")) return code;
         if (o.kv_resident < 0) {
-            basalt::log::error("basalt qwen35", "--kv-resident %lld: cells per attention layer kept in VRAM, or 0 (all)",
+            swaggifier::log::error("swaggifier qwen35", "--kv-resident %lld: cells per attention layer kept in VRAM, or 0 (all)",
                                (long long) o.kv_resident);
             return 2;
         }
@@ -927,12 +927,12 @@ public:
             }
         }
         if (o.spec_given && (o.spec < 0 || o.spec > spec_limit)) {
-            basalt::log::error("basalt qwen35", "--spec %d: 0 (off) to %d", o.spec, spec_limit);
+            swaggifier::log::error("swaggifier qwen35", "--spec %d: 0 (off) to %d", o.spec, spec_limit);
             return 2;
         }
         if (!o.spec_given) o.spec = has_drafter(o.model) ? default_spec() : 0;
         if (o.spec >= 2 && !has_drafter(o.model)) {
-            basalt::log::warn("basalt qwen35", "--spec %d off: the pack has no drafter layer", o.spec);
+            swaggifier::log::warn("swaggifier qwen35", "--spec %d off: the pack has no drafter layer", o.spec);
             o.spec = 0;
         }
         return std::nullopt;
@@ -957,10 +957,10 @@ private:
 std::unique_ptr<model::ModelAdapter> make_adapter() { return std::make_unique<Adapter>(false); }
 std::unique_ptr<model::ModelAdapter> make_moe_adapter() { return std::make_unique<Adapter>(true); }
 
-}  // namespace basalt::models::qwen35
+}  // namespace swaggifier::models::qwen35
 
 // The routed-expert variant is the same adapter and layers with a routed-expert FFN, so it is registered from this library
-// as its own architecture id; the composition root finds it as basalt::models::qwen35moe::make_adapter().
-namespace basalt::models::qwen35moe {
+// as its own architecture id; the composition root finds it as swaggifier::models::qwen35moe::make_adapter().
+namespace swaggifier::models::qwen35moe {
 std::unique_ptr<model::ModelAdapter> make_adapter() { return qwen35::make_moe_adapter(); }
-}  // namespace basalt::models::qwen35moe
+}  // namespace swaggifier::models::qwen35moe

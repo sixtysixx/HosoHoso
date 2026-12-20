@@ -1,6 +1,6 @@
 // tests/platform/cpu_test.cpp - platform::detect_cpu_topology and the thread placement calls. CPU only. Where the OS
 // refuses a placement (a restricted container) the placement cases are skipped with a line saying so.
-#include "basalt/platform/cpu.hpp"
+#include "swaggifier/platform/cpu.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -9,7 +9,7 @@
 #include <vector>
 
 #if defined(_WIN32)
-#include "basalt/platform/win.hpp"
+#include "swaggifier/platform/win.hpp"
 #include <future>
 #endif
 
@@ -22,7 +22,7 @@ void check(bool ok, const std::string& what) {
 }  // namespace
 
 int main() {
-    using namespace basalt::platform;
+    using namespace swaggifier::platform;
     {   // an Arm /proc/cpuinfo has no model name: the core types by implementer and part, the most numerous first
         std::string gb10;
         for (int c = 0; c < 20; ++c)

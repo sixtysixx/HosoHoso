@@ -9,7 +9,7 @@ tower come from the checkpoint's own files. `--drafter` adds the DFlash 2 block 
 ```sh
 hf download QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4 --revision 4a22293a --local-dir quasar
 hf download z-lab/Qwen3.8-27B-DFlash2 --revision 50307d4c --local-dir dflash2
-python3 tools/convert/convert.py --checkpoint quasar --drafter dflash2 --out Qwen3.8-27B-QUASAR-NVFP4.basalt --name "Qwen3.8-27B QUASAR NVFP4"
+python3 tools/convert/convert.py --checkpoint quasar --drafter dflash2 --out Qwen3.8-27B-QUASAR-NVFP4.swaggifier --name "Qwen3.8-27B QUASAR NVFP4"
 ```
 
 - `gguf`: every tensor in llama.cpp's `qwen35` names. GDN, attention and MLP projections move bit for bit as `NVFP4_PLANES`
@@ -17,7 +17,7 @@ python3 tools/convert/convert.py --checkpoint quasar --drafter dflash2 --out Qwe
   the checkpoint, 48 rows) become BF16 of their values, rounded once to nearest. The MTP layer's and the drafter's BF16
   projections Q8_0; token embedding BF16 as stored; norms F32 with the offset folded in (exact); GDN value heads in the GGUF
   order (rows of qkv and z, columns of the out projection, moved whole).
-- The BF16 output head becomes `F8_E4M3` rows (type 44: one byte per value, Basalt's own type id), each row's FP32 scale (its
+- The BF16 output head becomes `F8_E4M3` rows (type 44: one byte per value, Swaggifier's own type id), each row's FP32 scale (its
   amax / 448) in `output.scale` (F32 [rows]), each value the nearest E4M3 code. `--head nvfp4` rounds it to `NVFP4_PLANES`
   instead (tensor scale amax / (6 x 448), per 16 values the UE4M3 scale with the least squared error among half to four times
   amax / 6), a smaller head with more error ([precision](../precision/qwen38-27b.md#quality-against-bf16)).
@@ -31,7 +31,7 @@ with the same command:
 
 ```sh
 hf download nvidia/Qwen3.8-27B-NVFP4 --revision 482ca0f3 --local-dir nvidia
-python3 tools/convert/convert.py --checkpoint nvidia --drafter dflash2 --out Qwen3.8-27B-NVFP4.basalt --name "Qwen3.8-27B NVFP4"
+python3 tools/convert/convert.py --checkpoint nvidia --drafter dflash2 --out Qwen3.8-27B-NVFP4.swaggifier --name "Qwen3.8-27B NVFP4"
 ```
 
 - Its MLP and output head are NVFP4 and move bit for bit as `NVFP4_PLANES` with each matrix's FP32 `weight_scale_2` as
@@ -44,7 +44,7 @@ python3 tools/convert/convert.py --checkpoint nvidia --drafter dflash2 --out Qwe
 
 ```sh
 hf download inclusionAI/Qwen3.8-27B-UBTree --local-dir ubtree
-python3 tools/convert/convert.py --checkpoint quasar --drafter ubtree --out Qwen3.8-27B-QUASAR-NVFP4-UBTree.basalt --name "Qwen3.8-27B QUASAR NVFP4 UBTree"
+python3 tools/convert/convert.py --checkpoint quasar --drafter ubtree --out Qwen3.8-27B-QUASAR-NVFP4-UBTree.swaggifier --name "Qwen3.8-27B QUASAR NVFP4 UBTree"
 ```
 
 The converter evaluates the predecessor and successor token MLPs against the target's BF16 embedding in bounded chunks,
@@ -65,4 +65,4 @@ ggml's NVFP4 blocks, the layout the dense products read with TMA (NInfer's and I
   `((r / 128) * (K / 64) + g / 4) * 512 + (r % 32) * 16 + ((r % 128) / 32) * 4 + g % 4`.
 - The matrix's FP32 scale is a separate F32 [1] tensor `<name>.scale`; a value is `e2m1 * ue4m3 * scale`.
 
-[nvfp4_planes.hpp](../../include/basalt/kernels/nvfp4_planes.hpp) is the engine's copy of this layout.
+[nvfp4_planes.hpp](../../include/swaggifier/kernels/nvfp4_planes.hpp) is the engine's copy of this layout.

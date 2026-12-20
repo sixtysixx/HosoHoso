@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A conversation's next turn after a sleep gives the tokens it gave before it (`--serve`, the driver's checkpoint).
 
-    sleep_wake_test.py ENGINE MODEL.basalt [--cycles N] [--fixtures DIR] [ENGINE ARGS...]
+    sleep_wake_test.py ENGINE MODEL.swaggifier [--cycles N] [--fixtures DIR] [ENGINE ARGS...]
 
 Each cycle runs a new conversation and its next turn (the reference), then puts the engine to sleep the way the server
 does: SLEEP at once, while the disk tier still wants the conversation written, then the driver moves the process's GPU
@@ -129,7 +129,7 @@ def main() -> int:
     question = fixture(fixtures, "struct")[:40]
     ok = True
 
-    with tempfile.TemporaryDirectory(prefix="basalt_sleep_wake_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="swaggifier_sleep_wake_") as tmp:
         store, log_path = Path(tmp) / "conversations", Path(tmp) / "engine.log"
         store.mkdir()
         # the context is above the cells a slot backs at start: an expert cache is then in segments, as its SLEEP needs

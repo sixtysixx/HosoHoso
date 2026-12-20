@@ -69,36 +69,36 @@ func TestFindAutoCompress(t *testing.T) {
 	})
 }
 
-func TestBasaltPack(t *testing.T) {
+func TestSwaggifierPack(t *testing.T) {
 	svc := &AppService{}
-	baseDir := filepath.Join("C:", "basalt")
+	baseDir := filepath.Join("C:", "swaggifier")
 
 	t.Run("default from checkpoint dir", func(t *testing.T) {
-		got := svc.basaltPack(BasaltRequest{
-			BasaltDir:     baseDir,
+		got := svc.swaggifierPack(SwaggifierRequest{
+			SwaggifierDir:     baseDir,
 			CheckpointDir: filepath.Join("C:", "checkpoints", "Qwen4-35B-A3B"),
 		})
-		want := filepath.Join(baseDir, "models", "Qwen4-35B-A3B-NVFP4.basalt")
+		want := filepath.Join(baseDir, "models", "Qwen4-35B-A3B-NVFP4.swaggifier")
 		if got != want {
 			t.Fatalf("got %q, want %q", got, want)
 		}
 	})
 
 	t.Run("DQ8", func(t *testing.T) {
-		got := svc.basaltPack(BasaltRequest{
-			BasaltDir:     baseDir,
+		got := svc.swaggifierPack(SwaggifierRequest{
+			SwaggifierDir:     baseDir,
 			CheckpointDir: filepath.Join("C:", "checkpoints", "Inkling-2-Mini"),
 			DQ8:           true,
 		})
-		want := filepath.Join(baseDir, "models", "Inkling-2-Mini-NVFP4-DQ8.basalt")
+		want := filepath.Join(baseDir, "models", "Inkling-2-Mini-NVFP4-DQ8.swaggifier")
 		if got != want {
 			t.Fatalf("got %q, want %q", got, want)
 		}
 	})
 
 	t.Run("fallback when CheckpointDir empty", func(t *testing.T) {
-		got := svc.basaltPack(BasaltRequest{BasaltDir: baseDir})
-		want := filepath.Join(baseDir, "models", "model-NVFP4.basalt")
+		got := svc.swaggifierPack(SwaggifierRequest{SwaggifierDir: baseDir})
+		want := filepath.Join(baseDir, "models", "model-NVFP4.swaggifier")
 		if got != want {
 			t.Fatalf("got %q, want %q", got, want)
 		}
@@ -106,7 +106,7 @@ func TestBasaltPack(t *testing.T) {
 
 	t.Run("explicit PackOut", func(t *testing.T) {
 		custom := filepath.Join("D:", "packs", "custom.pack")
-		got := svc.basaltPack(BasaltRequest{BasaltDir: baseDir, PackOut: custom})
+		got := svc.swaggifierPack(SwaggifierRequest{SwaggifierDir: baseDir, PackOut: custom})
 		if got != custom {
 			t.Fatalf("got %q, want %q", got, custom)
 		}

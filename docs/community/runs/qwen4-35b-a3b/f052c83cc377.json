@@ -31,5 +31,5 @@
   "draft_len_struct": 6.8,
   "draft_len_prose": 1.6,
   "engine_args": "--gpu 0 --max-context 66661 --kv int8",
-  "notes": "Laptop: MSI Vector 17 HX AI A2XWIG, Basalt 0.7.0"
+  "notes": "Laptop: MSI Vector 17 HX AI A2XWIG, Swaggifier 0.7.0"
 }

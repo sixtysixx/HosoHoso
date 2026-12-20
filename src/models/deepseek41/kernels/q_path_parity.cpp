@@ -1,17 +1,17 @@
 // Query-path parity: q_latent's normed latent against a double-precision CPU norm of the same projection, its fused
 // q8_1 rows against native_quantize_q8_1 of the latent (byte for byte), each token independent of the call's width.
 // Prints a microbench line.
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/models/deepseek41/attn.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/models/deepseek41/attn.hpp"
 #include "test_util.hpp"
 
 #include <cuda_fp16.h>
 
 #include <random>
 
-using namespace basalt::models::deepseek41;
+using namespace swaggifier::models::deepseek41;
 using dstest::Dev;
-namespace K = basalt::kernels;
+namespace K = swaggifier::kernels;
 
 namespace {
 

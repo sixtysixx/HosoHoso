@@ -1,5 +1,5 @@
-#include "basalt/core/conversation_cache.hpp"
-#include "basalt/core/conversation_prefault.hpp"
+#include "swaggifier/core/conversation_cache.hpp"
+#include "swaggifier/core/conversation_prefault.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -7,7 +7,7 @@
 #include <cstdlib>
 #include <vector>
 
-using namespace basalt::core;
+using namespace swaggifier::core;
 
 namespace {
 int checks = 0;

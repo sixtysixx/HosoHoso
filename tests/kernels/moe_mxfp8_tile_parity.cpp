@@ -10,9 +10,9 @@
 //   - two calls over disjoint halves of the groups (the host-planned windows' VRAM and PCIe groups) write the same rows
 //     as one call over all of them.
 //   - a microbench line per window size: microseconds per call and the expert weight bytes read per second.
-#include "basalt/kernels/expert_plan.hpp"
-#include "basalt/kernels/expert_rows.hpp"
-#include "basalt/kernels/moe_ffn.hpp"
+#include "swaggifier/kernels/expert_plan.hpp"
+#include "swaggifier/kernels/expert_rows.hpp"
+#include "swaggifier/kernels/moe_ffn.hpp"
 
 #include <cuda_bf16.h>
 #include <cuda_runtime.h>
@@ -27,7 +27,7 @@
 #include <random>
 #include <vector>
 
-namespace moe = basalt::kernels::moe;
+namespace moe = swaggifier::kernels::moe;
 
 namespace {
 constexpr int H = 2048, F = 512, E = 256, K = 8;
@@ -141,7 +141,7 @@ int main() {
     // rows t0 .. t0 + n of gx with the choices gi: y [n * K][H], h by pair [n * K][F]
     auto run = [&](int t0, int n, const std::vector<int32_t>& gi, std::vector<float>& y, std::vector<float>& hp) {
         int32_t* dgi = up(gi);
-        basalt::kernels::moe_plan(dgi, n, K, E, dtb, tptr, tst, tng, tdst, ttok, nullptr);
+        swaggifier::kernels::moe_plan(dgi, n, K, E, dtb, tptr, tst, tng, tdst, ttok, nullptr);
         const moe::TilePlan tp{tptr, tst, tng, tdst, ttok, n * K};
         CK(cudaMemset(ty, 0, (size_t) n * K * H * 4));
         moe::gate_up_tile(ex, tp, dgx + (size_t) t0 * H, n, xh, th, nullptr);
@@ -152,7 +152,7 @@ int main() {
         const auto dst = down_(tdst, (size_t) n * K);
         hp.assign((size_t) n * K * F, 0.0f);
         for (int en = 0; en < n * K; ++en)
-            for (int r = 0; r < F; ++r) hp[(size_t) dst[(size_t) en] * F + r] = bf(h16[(size_t) en * F + basalt::kernels::xt::xh_pos(r)]);
+            for (int r = 0; r < F; ++r) hp[(size_t) dst[(size_t) en] * F + r] = bf(h16[(size_t) en * F + swaggifier::kernels::xt::xh_pos(r)]);
         cudaFree(dgi);
     };
     auto choices = [&](int n, int spread) {
@@ -251,7 +251,7 @@ int main() {
         int32_t* dgi = up(gi);
         const moe::TilePlan tp{tptr, tst, tng, tdst, ttok, rows * K};
         auto fn = [&] {
-            basalt::kernels::moe_plan(dgi, rows, K, E, dtb, tptr, tst, tng, tdst, ttok, nullptr);
+            swaggifier::kernels::moe_plan(dgi, rows, K, E, dtb, tptr, tst, tng, tdst, ttok, nullptr);
             moe::gate_up_tile(ex, tp, dgx, rows, xh, th, nullptr);
             moe::down_tile(ex, tp, th, ty, nullptr);
         };

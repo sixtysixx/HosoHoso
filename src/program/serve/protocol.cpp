@@ -1,20 +1,20 @@
 // src/program/serve/protocol.cpp - protocol operations for the persistent engine.
-#include "basalt/core/gpu_mem_info.hpp"
-#include "basalt/protocol.hpp"
+#include "swaggifier/core/gpu_mem_info.hpp"
+#include "swaggifier/protocol.hpp"
 #include "state.hpp"
-#include "basalt_git.h"
-#include "basalt_version.h"
-#include "basalt/platform/cpu.hpp"
-#include "basalt/platform/memory.hpp"
+#include "swaggifier_git.h"
+#include "swaggifier_version.h"
+#include "swaggifier/platform/cpu.hpp"
+#include "swaggifier/platform/memory.hpp"
 
-namespace basalt::program::serve {
+namespace swaggifier::program::serve {
 
 // ---- what the watchdog prints before it stops a stalled engine
 struct MemSample {
     unsigned long long faults = 0, rss_mib = 0, avail_mib = 0, commit_mib = 0;   // faults: hard
 };
 MemSample mem_sample() {
-    const basalt::platform::ProcessMemory p = basalt::platform::process_memory();
+    const swaggifier::platform::ProcessMemory p = swaggifier::platform::process_memory();
     MemSample m;
     m.faults = p.faults;
     m.rss_mib = p.rss_mib;
@@ -25,7 +25,7 @@ MemSample mem_sample() {
 
 // the stage the watchdog names: "<where> <detail>", and the prompt chunk a batched read is in
 std::string stage_text() {
-    const basalt::core::Progress& p = basalt::core::progress();
+    const swaggifier::core::Progress& p = swaggifier::core::progress();
     std::string s = std::string(p.where.load()) + " " + std::to_string((long long) p.detail.load());
     if (const int64_t c = p.chunk.load(); c >= 0) s += " of the prompt chunk from token " + std::to_string((long long) c);
     return s;
@@ -34,7 +34,7 @@ std::string stage_text() {
 // the engine's threads in uninterruptible sleep (state D - almost always waiting for the disk), and where
 // (wchan): many threads in blk_io_schedule is a disk that cannot keep up, not a deadlock in the engine
 void disk_wait_threads(std::FILE* f) {
-    const basalt::platform::ThreadWaits w = basalt::platform::threads_in_disk_wait();
+    const swaggifier::platform::ThreadWaits w = swaggifier::platform::threads_in_disk_wait();
     if (w.threads == 0) return;
     std::string list;
     for (const auto& [name, n] : w.where) list += (list.empty() ? " (" : ", ") + name + " x" + std::to_string(n);
@@ -45,18 +45,18 @@ void disk_wait_threads(std::FILE* f) {
 }
 
 void stall_report(std::FILE* f, uint64_t layers_during) {
-    basalt::core::Progress& p = basalt::core::progress();
-    std::fprintf(f, "basalt serve: error: stall report (engine %s): stage \"%s\" for %lld s; %llu layers served since the "
-                    "last finished step (0 = stopped, more = slow)\n", BASALT_VERSION, stage_text().c_str(),
-                 (long long) ((basalt::core::progress_now_ms() - p.since_ms.load()) / 1000),
+    swaggifier::core::Progress& p = swaggifier::core::progress();
+    std::fprintf(f, "swaggifier serve: error: stall report (engine %s): stage \"%s\" for %lld s; %llu layers served since the "
+                    "last finished step (0 = stopped, more = slow)\n", SWAGGIFIER_VERSION, stage_text().c_str(),
+                 (long long) ((swaggifier::core::progress_now_ms() - p.since_ms.load()) / 1000),
                  (unsigned long long) layers_during);
     for (int pass = 0; pass < 2; ++pass) {
         if (pass == 1) {
             std::this_thread::sleep_for(std::chrono::seconds(2));
             std::fprintf(f, "  2 s later:\n");
         }
-        if (auto fn = basalt::core::diag_pool_fn().load()) fn(f);
-        if (auto fn = basalt::core::diag_verify_fn().load()) fn(f);
+        if (auto fn = swaggifier::core::diag_pool_fn().load()) fn(f);
+        if (auto fn = swaggifier::core::diag_verify_fn().load()) fn(f);
         disk_wait_threads(f);
         const MemSample m = mem_sample();
         std::fprintf(f, "  memory: %llu MiB resident, %llu MiB %s, %llu MiB RAM available; %llu %s\n", m.rss_mib,
@@ -71,7 +71,7 @@ void stall_report(std::FILE* f, uint64_t layers_during) {
 // the recorder's own thread writes the file, so this works while the command thread is stuck.  Bounded: it must
 // never keep the engine from ending.  Nothing on stdout.  `why` names the dump and the log line ("stall", "error").
 void last_look_dump(const char* why) {
-    auto& rec = basalt::core::trace::Recorder::get();
+    auto& rec = swaggifier::core::trace::Recorder::get();
     if (!rec.running()) return;   // no recorder running: nothing to ask for
     int slices = 100;   // 20 ms slices: the asking and the waiting together stay within 2 s
     uint64_t ticket = 0;
@@ -81,54 +81,54 @@ void last_look_dump(const char* why) {
         --slices;
     }
     if (ticket == 0) {
-        basalt::log::error("basalt serve", "no %s dump: the recorder refused one", why);
+        swaggifier::log::error("swaggifier serve", "no %s dump: the recorder refused one", why);
         return;
     }
     std::string path, err;
     for (int i = 0; i < slices; ++i) {   // 20 ms polls, what is left of the 2 s
         const auto st = rec.take_result(ticket, path, err);
-        if (st == basalt::core::trace::DumpState::done) {
-            if (err.empty()) basalt::log::error("basalt serve", "%s dump %s", why, path.c_str());
-            else basalt::log::error("basalt serve", "%s dump failed: %s", why, err.c_str());
+        if (st == swaggifier::core::trace::DumpState::done) {
+            if (err.empty()) swaggifier::log::error("swaggifier serve", "%s dump %s", why, path.c_str());
+            else swaggifier::log::error("swaggifier serve", "%s dump failed: %s", why, err.c_str());
             return;
         }
-        if (st == basalt::core::trace::DumpState::gone) {
-            basalt::log::error("basalt serve", "no %s dump: its result is gone", why);
+        if (st == swaggifier::core::trace::DumpState::gone) {
+            swaggifier::log::error("swaggifier serve", "no %s dump: its result is gone", why);
             return;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
-    basalt::log::error("basalt serve", "no %s dump: still being written after 2 s", why);
+    swaggifier::log::error("swaggifier serve", "no %s dump: still being written after 2 s", why);
 }
 
 void Runtime::report_conversations(long long restored, double restored_ms) {
     if (!conversations) return;
     report_park_pool();
-    basalt::protocol::emit_text(basalt::protocol::conversation_line(conversations->size(), conversations->bytes(),
+    swaggifier::protocol::emit_text(swaggifier::protocol::conversation_line(conversations->size(), conversations->bytes(),
                                                                     conversations->evictions(), parking_refusals.total(),
                                                                     restored, restored_ms));
 }
 
-bool Runtime::capture_admit(uint64_t need, uint64_t floor, basalt::core::Admission* verdict) {
+bool Runtime::capture_admit(uint64_t need, uint64_t floor, swaggifier::core::Admission* verdict) {
     uint64_t guard_floor = 0;
-    const bool guard_ok = basalt::platform::ram_guard_level(nullptr, &guard_floor) == basalt::platform::RamLevel::Ok;
-    const basalt::core::Admission a = basalt::core::conversation_admission(
-        guard_ok, guard_floor, basalt::core::conversation_available_memory(), need, floor);
+    const bool guard_ok = swaggifier::platform::ram_guard_level(nullptr, &guard_floor) == swaggifier::platform::RamLevel::Ok;
+    const swaggifier::core::Admission a = swaggifier::core::conversation_admission(
+        guard_ok, guard_floor, swaggifier::core::conversation_available_memory(), need, floor);
     if (verdict) *verdict = a;
     return (bool) a;
 }
 
 bool Runtime::capture_admit_shedding(uint64_t need, uint64_t floor) {
-    basalt::core::Admission why;
+    swaggifier::core::Admission why;
     if (capture_admit(need, floor, &why)) return true;
     if (!conversations) return false;
     (void) shed_park_pool();
-    if (!(why.check == basalt::core::AdmitCheck::Short || why.check == basalt::core::AdmitCheck::BelowGuard))
+    if (!(why.check == swaggifier::core::AdmitCheck::Short || why.check == swaggifier::core::AdmitCheck::BelowGuard))
         return false;   // (no telemetry is not a shortage: it never sheds)
     size_t handed = 0;
     const size_t shed = conversations->evict_until_fits(
         [&] {
-            basalt::platform::release_free_heap();
+            swaggifier::platform::release_free_heap();
             return capture_admit(need, floor);
         },
         [&] {
@@ -140,29 +140,29 @@ bool Runtime::capture_admit_shedding(uint64_t need, uint64_t floor) {
                     ++handed;
         });
     if (shed)
-        basalt::log::info("basalt serve", "conversation cache: RAM admission short, shed %zu parked conversation%s (%zu handed to the disk tier) and retried (need %zu MiB plus %llu MiB floor)",
+        swaggifier::log::info("swaggifier serve", "conversation cache: RAM admission short, shed %zu parked conversation%s (%zu handed to the disk tier) and retried (need %zu MiB plus %llu MiB floor)",
                           shed, shed == 1 ? "" : "s", handed, (size_t) (need >> 20), (unsigned long long) o.conversation_cache_min_free_mib);
     return capture_admit(need, floor);
 }
 
 uint64_t Runtime::untiered_park_floor() const {
-    return std::max<uint64_t>((uint64_t) o.conversation_cache_min_free_mib << 20, basalt::platform::ram_reserve());
+    return std::max<uint64_t>((uint64_t) o.conversation_cache_min_free_mib << 20, swaggifier::platform::ram_reserve());
 }
 
 size_t Runtime::park_recycle_limit(std::optional<size_t> full_segments) {
-    basalt::core::Admission room;
+    swaggifier::core::Admission room;
     if (!capture_admit(0, untiered_park_floor(), &room)) return 0;
     const size_t headroom = (size_t) (room.available - room.floor);
-    return full_segments ? std::min(headroom, *full_segments * basalt::core::ConversationBuffer::segment_bytes)
+    return full_segments ? std::min(headroom, *full_segments * swaggifier::core::ConversationBuffer::segment_bytes)
                          : headroom;
 }
 
-void Runtime::refuse_parking(const basalt::core::Admission& why, const char* what, size_t tokens, uint64_t snapshot_bytes) {
+void Runtime::refuse_parking(const swaggifier::core::Admission& why, const char* what, size_t tokens, uint64_t snapshot_bytes) {
     if (parking_refusals.refused()) {
         const bool ram = conversations && conversations->enabled();
-        basalt::log::warn("basalt serve", "conversation cache: %s refused for %zu tokens (snapshot %llu MiB): %s; %s closed "
+        swaggifier::log::warn("swaggifier serve", "conversation cache: %s refused for %zu tokens (snapshot %llu MiB): %s; %s closed "
                           "until free RAM recovers", what, tokens,
-                          (unsigned long long) (snapshot_bytes >> 20), basalt::core::conversation_refusal(why).c_str(),
+                          (unsigned long long) (snapshot_bytes >> 20), swaggifier::core::conversation_refusal(why).c_str(),
                           ram && disk.enabled() ? "both tiers (RAM and disk)" : disk.enabled() ? "the disk tier" : "the RAM tier");
     }
     report_conversations();
@@ -170,13 +170,13 @@ void Runtime::refuse_parking(const basalt::core::Admission& why, const char* wha
 
 void Runtime::parking_admitted() {
     if (const uint64_t n = parking_refusals.admitted())
-        basalt::log::info("basalt serve", "conversation cache: RAM admission open again: %llu refusal%s while it was closed, "
+        swaggifier::log::info("swaggifier serve", "conversation cache: RAM admission open again: %llu refusal%s while it was closed, "
                           "%llu since startup", (unsigned long long) n, n == 1 ? "" : "s",
                           (unsigned long long) parking_refusals.total());
 }
 
 bool Runtime::admit_parking(uint64_t need, uint64_t floor, const char* what, size_t tokens, uint64_t snapshot_bytes) {
-    basalt::core::Admission a;
+    swaggifier::core::Admission a;
     if (capture_admit(need, floor, &a)) {
         parking_admitted();
         return true;
@@ -212,9 +212,9 @@ int Runtime::next_line_within(std::string& out, int ms) {
 bool Runtime::halted() {
     if (stop_req.load() || stdin_lost.load()) return true;
     uint64_t avail = 0, floor = 0;
-    if (basalt::platform::ram_guard_level(&avail, &floor) != basalt::platform::RamLevel::Critical) {
+    if (swaggifier::platform::ram_guard_level(&avail, &floor) != swaggifier::platform::RamLevel::Critical) {
         if (ram_trim_ms.load(std::memory_order_relaxed) >= 0 &&
-            basalt::platform::ram_guard_level() == basalt::platform::RamLevel::Ok)
+            swaggifier::platform::ram_guard_level() == swaggifier::platform::RamLevel::Ok)
             ram_trim_ms.store(-1);   // RAM came back: the next critical spell trims again
         return false;
     }
@@ -226,14 +226,14 @@ bool Runtime::halted() {
     int64_t at = ram_trim_ms.load();
     if (at < 0 && ram_trim_ms.compare_exchange_strong(at, now)) {
         const long long got = trim_ram();
-        basalt::log::warn("basalt serve", "RAM critical (%llu MiB free < %llu MiB guard): trimmed %+lld MiB, the "
+        swaggifier::log::warn("swaggifier serve", "RAM critical (%llu MiB free < %llu MiB guard): trimmed %+lld MiB, the "
                           "request runs on for up to %llu s", (unsigned long long) (avail >> 20),
                           (unsigned long long) (floor >> 20), got,
-                          (unsigned long long) (basalt::platform::kRamTrimGraceMs / 1000));
+                          (unsigned long long) (swaggifier::platform::kRamTrimGraceMs / 1000));
         at = now;
     }
-    const bool above_hard = basalt::platform::available_memory() >= basalt::platform::ram_hard_floor(floor);
-    if (above_hard && now - at < (int64_t) basalt::platform::kRamTrimGraceMs) return false;
+    const bool above_hard = swaggifier::platform::available_memory() >= swaggifier::platform::ram_hard_floor(floor);
+    if (above_hard && now - at < (int64_t) swaggifier::platform::kRamTrimGraceMs) return false;
     ram_stop.store(true);
     return true;
 }
@@ -252,13 +252,13 @@ int Runtime::init_protocol() {
     {
         std::vector<uint8_t> vj, mj, tj, cj;
         std::string terr;
-        if (basalt::core::read_range(model_file.range("tokenizer/vocab.json"), vj, terr) &&
-            basalt::core::read_range(model_file.range("tokenizer/merges.txt"), mj, terr) &&
-            basalt::core::read_range(model_file.range("tokenizer/token_type.json"), tj, terr) &&
-            basalt::core::read_range(model_file.range("tokenizer/tokenizer.json"), cj, terr) &&
+        if (swaggifier::core::read_range(model_file.range("tokenizer/vocab.json"), vj, terr) &&
+            swaggifier::core::read_range(model_file.range("tokenizer/merges.txt"), mj, terr) &&
+            swaggifier::core::read_range(model_file.range("tokenizer/token_type.json"), tj, terr) &&
+            swaggifier::core::read_range(model_file.range("tokenizer/tokenizer.json"), cj, terr) &&
             [&] {   // the pre-tokenizer the pack's tokenizer.json names (the adapter's first one when it lists none)
                 const std::string_view json((const char*) cj.data(), cj.size());
-                auto named = [&](const basalt::model::ModelAdapter::PreTokenizer& p) {
+                auto named = [&](const swaggifier::model::ModelAdapter::PreTokenizer& p) {
                     return json.find("\"pre\": \"" + std::string(p.name) + "\"") != std::string_view::npos;
                 };
                 for (const auto& p : pres_)
@@ -294,9 +294,9 @@ int Runtime::init_protocol() {
         // the next bytes of stdin, waited for in slices so that the runtime's end stops this thread before its state
         // goes; -2 when it has
         auto read_some = [&]() -> std::ptrdiff_t {
-            while (!basalt::platform::pipe_wait_readable(0, 100))
+            while (!swaggifier::platform::pipe_wait_readable(0, 100))
                 if (reader_stop_.load()) return -2;
-            return (std::ptrdiff_t) basalt::platform::pipe_read(0, chunk, sizeof chunk);
+            return (std::ptrdiff_t) swaggifier::platform::pipe_read(0, chunk, sizeof chunk);
         };
         auto getline_fd = [&](std::string& out) -> bool {
             for (;;) {
@@ -368,7 +368,7 @@ int Runtime::init_protocol() {
             std::string payload;
             if (!read_exact((size_t) nbytes, payload)) { line_out = "ERR_GENT the prompt text was cut short"; return false; }
             if (!text_tokenizer_note.empty()) { line_out = "ERR_GENT " + text_tokenizer_note; return true; }
-            std::vector<basalt::program::Tokenizer::Span> spans;
+            std::vector<swaggifier::program::Tokenizer::Span> spans;
             for (size_t p = 0; p < plain_text.size();) {
                 char* e1 = nullptr;
                 const unsigned long long a = std::strtoull(plain_text.c_str() + p, &e1, 10);
@@ -418,7 +418,7 @@ int Runtime::init_protocol() {
                 // calls are thread-safe), the one answer line comes from the command thread; a TRACE while one
                 // is outstanding is dropped (the server sends one at a time).  The reader writes nothing.
                 if (trace_state_.load() != 0) continue;
-                auto& rec = basalt::core::trace::Recorder::get();
+                auto& rec = swaggifier::core::trace::Recorder::get();
                 if (!rec.running()) trace_state_.store(3);
                 else if (const uint64_t t = rec.request_dump("command")) {
                     trace_ticket_.store(t);   // the ticket before state 1, so the command thread finds it
@@ -475,12 +475,12 @@ int Runtime::init_protocol() {
 // for good
 void Runtime::note_free_vram() {
     size_t free_b = 0, total_b = 0;
-    basalt::core::gpu_mem_info(&free_b, &total_b);
+    swaggifier::core::gpu_mem_info(&free_b, &total_b);
     const int64_t free_mib = (int64_t) (free_b >> 20);
     if (free_mib >= vram_floor_mib()) {
-        basalt::log::info("basalt serve", "%lld MiB of VRAM free with everything loaded", (long long) free_mib);
+        swaggifier::log::info("swaggifier serve", "%lld MiB of VRAM free with everything loaded", (long long) free_mib);
     } else {
-        basalt::log::warn("basalt", "only %lld MiB of VRAM free, requests may stall; close other "
+        swaggifier::log::warn("swaggifier", "only %lld MiB of VRAM free, requests may stall; close other "
                              "programs that use the GPU", (long long) free_mib);
     }
 }
@@ -495,7 +495,7 @@ int Runtime::announce() {
     if (text_tokenizer_note.empty()) std::printf("INFO text_prompt=1\n");
     {   // the build's commit, and the processors that share each L3 cache (the console's load per CCD)
         std::string l3;
-        for (const std::vector<int>& g : basalt::platform::cpu_l3_groups()) {
+        for (const std::vector<int>& g : swaggifier::platform::cpu_l3_groups()) {
             std::string part;
             for (size_t i = 0; i < g.size(); ++i) {
                 size_t j = i;
@@ -505,7 +505,7 @@ int Runtime::announce() {
             }
             l3 += (l3.empty() ? "" : ";") + part;
         }
-        std::printf("INFO commit=%s%s%s%s\n", BASALT_BENCH_GIT, BASALT_BENCH_DIRTY ? "-dirty" : "",
+        std::printf("INFO commit=%s%s%s%s\n", SWAGGIFIER_BENCH_GIT, SWAGGIFIER_BENCH_DIRTY ? "-dirty" : "",
                     l3.empty() ? "" : " cpu_l3=", l3.c_str());
     }
     if (!o.lossy.empty()) {   // the flags that change the output, for a client that labels what it measures
@@ -521,7 +521,7 @@ int Runtime::announce() {
         const int limit = o.stall_seconds;   // one step (a prompt layer, a verify window) takes seconds
         if (limit > 0)
             std::thread([limit] {
-                basalt::core::Progress& p = basalt::core::progress();
+                swaggifier::core::Progress& p = swaggifier::core::progress();
                 uint64_t last = p.beats.load(), ticks_at = p.ticks.load();
                 auto since = std::chrono::steady_clock::now();
                 for (;;) {
@@ -530,11 +530,11 @@ int Runtime::announce() {
                     const uint64_t b = p.beats.load();
                     if (!p.busy.load() || b != last) { last = b; ticks_at = p.ticks.load(); since = now; continue; }
                     if (now - since < std::chrono::seconds(limit)) continue;
-                    basalt::log::error("basalt serve", "no progress for %d s during a request (%s) - stopping "
+                    swaggifier::log::error("swaggifier serve", "no progress for %d s during a request (%s) - stopping "
                                          "the engine so the server starts it again (--stall-seconds)",
                                  limit, stage_text().c_str());
-                    stall_report(basalt::log::stream(), p.ticks.load() - ticks_at);
-                    basalt::core::end_engine(basalt::core::kStallExit);   // its last look first (last_look -> the
+                    stall_report(swaggifier::log::stream(), p.ticks.load() - ticks_at);
+                    swaggifier::core::end_engine(swaggifier::core::kStallExit);   // its last look first (last_look -> the
                         // recorder's own thread, at most 2 s), then: no spin kernel outlives the process, and no
                         // fault report holds the process's memory
                 }
@@ -543,4 +543,4 @@ int Runtime::announce() {
     return 0;
 }
 
-}  // namespace basalt::program::serve
+}  // namespace swaggifier::program::serve

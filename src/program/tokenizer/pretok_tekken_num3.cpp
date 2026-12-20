@@ -8,10 +8,10 @@
 //   | ?[^\s\p{L}\p{N}]+[\r\n/]*|\s*[\r\n]+|\s+(?!\S)|\s+
 // The case split and right-aligned digit groups are implemented by hand, without backtracking, over code points with
 // their flags; the pieces come back as byte offsets into the UTF-8 text.
-#include "basalt/program/tekken_forms.hpp"
+#include "swaggifier/program/tekken_forms.hpp"
 #include "unicode_flags.hpp"
 
-namespace basalt::program::tokenizer {
+namespace swaggifier::program::tokenizer {
 
 namespace {
 
@@ -173,4 +173,4 @@ void pretok_tekken_num3(const char* text, size_t size, std::vector<size_t>& ends
     }
 }
 
-}  // namespace basalt::program::tokenizer
+}  // namespace swaggifier::program::tokenizer

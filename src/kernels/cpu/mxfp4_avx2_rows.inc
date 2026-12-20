@@ -1,11 +1,11 @@
 // src/kernels/cpu/mxfp4_avx2_rows.inc - MXFP4 expert rows against Q8_0 activations, several tokens at once, in 256-bit
-// lanes. Included by mxfp4_avx2.cpp (BASALT_MXFP4_VNNI 0) and mxfp4_avx2_vnni.cpp (BASALT_MXFP4_VNNI 1: vpdpbusd).
+// lanes. Included by mxfp4_avx2.cpp (SWAGGIFIER_MXFP4_VNNI 0) and mxfp4_avx2_vnni.cpp (SWAGGIFIER_MXFP4_VNNI 1: vpdpbusd).
 //
 // Each pair of block_mxfp4 (64 values = 2 Q8_0 blocks) is decoded ONCE for all NT tokens. Per token and row the
 // arithmetic matches ggml_vec_dot_mxfp4_q8_0's AVX2 loop bit-for-bit: same int32 sums per block, same d_y * e8m0_half
 // scale, same two accumulators (accum1, accum2), same final hsum8 reduction.
 
-namespace basalt::kernels::cpu {
+namespace swaggifier::kernels::cpu {
 namespace {
 
 struct E8M0HalfLut {
@@ -83,7 +83,7 @@ template <int R, int NT>
 inline void rows_dot(const block_mxfp4* const* w, int npairs, const TokPair* tb, float (*res)[kMaxT]) {
     const __m128i values128 = _mm_loadu_si128((const __m128i*) kvalues_mxfp4);
     const __m128i m4b = _mm_set1_epi8(0x0f);
-#if !BASALT_MXFP4_VNNI
+#if !SWAGGIFIER_MXFP4_VNNI
     const __m256i ones = _mm256_set1_epi16(1);
 #endif
     __m256 acc1[R][NT], acc2[R][NT];
@@ -102,7 +102,7 @@ inline void rows_dot(const block_mxfp4* const* w, int npairs, const TokPair* tb,
             for (int k = 0; k < R; ++k) {
                 const __m256i sy0 = _mm256_sign_epi8(y0, b[k].w0);
                 const __m256i sy1 = _mm256_sign_epi8(y1, b[k].w1);
-#if BASALT_MXFP4_VNNI
+#if SWAGGIFIER_MXFP4_VNNI
                 const __m256i p0 = _mm256_dpbusd_avx_epi32(_mm256_setzero_si256(), b[k].a0, sy0);
                 const __m256i p1 = _mm256_dpbusd_avx_epi32(_mm256_setzero_si256(), b[k].a1, sy1);
 #else
@@ -169,7 +169,7 @@ void down_rows(const uint8_t* w0, size_t row_bytes, int n, const void* const* ac
 
 }  // namespace
 
-void BASALT_MXFP4_EXPORT(mxfp4_256_gu_rows)(const uint8_t* blob, size_t gu_row, size_t up_off, int n, const SwiGlu& glu,
+void SWAGGIFIER_MXFP4_EXPORT(mxfp4_256_gu_rows)(const uint8_t* blob, size_t gu_row, size_t up_off, int n, const SwiGlu& glu,
                                             const void* const* act, int nt, float* const* ff, int r0, int r1) {
     for (int t0 = 0; t0 < nt; t0 += kMaxT) {
         const int k = nt - t0 < kMaxT ? nt - t0 : kMaxT;
@@ -188,7 +188,7 @@ void BASALT_MXFP4_EXPORT(mxfp4_256_gu_rows)(const uint8_t* blob, size_t gu_row, 
     }
 }
 
-void BASALT_MXFP4_EXPORT(mxfp4_256_down_rows)(const uint8_t* w, size_t row_bytes, int n, const void* const* act, int nt,
+void SWAGGIFIER_MXFP4_EXPORT(mxfp4_256_down_rows)(const uint8_t* w, size_t row_bytes, int n, const void* const* act, int nt,
                                               float* const* out, int r0, int r1) {
     for (int t0 = 0; t0 < nt; t0 += kMaxT) {
         const int k = nt - t0 < kMaxT ? nt - t0 : kMaxT;
@@ -207,4 +207,4 @@ void BASALT_MXFP4_EXPORT(mxfp4_256_down_rows)(const uint8_t* w, size_t row_bytes
     }
 }
 
-}  // namespace basalt::kernels::cpu
+}  // namespace swaggifier::kernels::cpu

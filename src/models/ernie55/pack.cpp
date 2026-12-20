@@ -1,15 +1,15 @@
-// src/models/ernie55/pack.cpp - reads an ERNIE-5.5-Flash .basalt pack's meta and experts.layout sections.
+// src/models/ernie55/pack.cpp - reads an ERNIE-5.5-Flash .swaggifier pack's meta and experts.layout sections.
 #include "models/ernie55/pack.hpp"
 
-#include "basalt/ggml/ggml.h"
-#include "basalt/models/ernie55/cache_layout.hpp"
-#include "basalt/platform/file.hpp"
+#include "swaggifier/ggml/ggml.h"
+#include "swaggifier/models/ernie55/cache_layout.hpp"
+#include "swaggifier/platform/file.hpp"
 
 #include <algorithm>
 #include <cstring>
 #include <sstream>
 
-namespace basalt::models::ernie55 {
+namespace swaggifier::models::ernie55 {
 namespace {
 
 using core::Json;
@@ -118,7 +118,7 @@ bool f32_range_is_bf16(int fd, uint64_t off, uint64_t bytes, bool& exact, std::s
     uint64_t done = 0;
     while (done < bytes) {
         const size_t want = (size_t) std::min<uint64_t>(kChunk, bytes - done);
-        if (!basalt::platform::pread_all(fd, buf.data(), want, off + done)) {
+        if (!swaggifier::platform::pread_all(fd, buf.data(), want, off + done)) {
             err = "failed to read F32 tensor while verifying BF16 representation";
             return false;
         }
@@ -363,4 +363,4 @@ bool open_pack(const std::string& path, Pack& p, std::string& err) {
     return true;
 }
 
-}  // namespace basalt::models::ernie55
+}  // namespace swaggifier::models::ernie55

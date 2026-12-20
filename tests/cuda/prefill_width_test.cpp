@@ -10,7 +10,7 @@
 // Geometries are the model's dense prompt products (gemm.hpp's callers): ssm_out / attn_output 2560 x 6144,
 // attn_k / attn_v 512 x 2560, attn_gate 6144 x 2560 and the shared expert's gate/up 640 x 2560, on random FP16 and
 // BF16 weights and activations.  Exit 77 without a CUDA device.
-#include "basalt/models/qwen4exp/prefill/gemm.hpp"
+#include "swaggifier/models/qwen4exp/prefill/gemm.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -55,7 +55,7 @@ struct Geometry {
 int failures = 0;
 
 // Runs `batch_rows` rows placed as the callers of the product would, and compares the rows that also ran at WIDE.
-void check_width(basalt::prefill::Gemm& gemm, bool bf16, const Geometry& g, int64_t batch_rows,
+void check_width(swaggifier::prefill::Gemm& gemm, bool bf16, const Geometry& g, int64_t batch_rows,
                  const uint16_t* w, const std::vector<uint16_t>& wide_x,
                  const std::vector<float>& wide_y, uint16_t* x, float* y) {
     const int64_t N = g.N, K = g.K, ldy = N;
@@ -100,7 +100,7 @@ void check_width(basalt::prefill::Gemm& gemm, bool bf16, const Geometry& g, int6
     if (differing_values) failures++;
 }
 
-void run_geometry(basalt::prefill::Gemm& gemm, bool bf16, const Geometry& g) {
+void run_geometry(swaggifier::prefill::Gemm& gemm, bool bf16, const Geometry& g) {
     const int64_t N = g.N, K = g.K, ldy = N;
     std::vector<uint16_t> weights((size_t) K * N), wide_x((size_t) K * WIDE);
     for (auto& v : weights) v = bf16 ? to_bf16(next_value()) : to_f16(next_value());
@@ -148,7 +148,7 @@ int main(int argc, char** argv) {
         {2560, 6144, "ssm_out"}, {2560, 2560, "attn_kv"}, {6144, 2560, "attn_gate"}, {640, 2560, "shared_ff"},
         {256, 8192, "hc_down"}, {32, 2048, "gdn_gate"},   // the thin kernel's (N <= 256)
     };
-    basalt::prefill::Gemm gemm;
+    swaggifier::prefill::Gemm gemm;
     std::string err;
     if (!gemm.init(nullptr, 0, err)) {
         std::fprintf(stderr, "prefill width: %s\n", err.c_str());

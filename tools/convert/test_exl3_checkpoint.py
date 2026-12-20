@@ -356,14 +356,14 @@ class NgramSourceTest(unittest.TestCase):
             p = Path(tmp) / E.NGRAM_FILE
             make_ngram(p, k=3)
             ng = E.NgramTable(p, NG_KV, NG_ROWS)
-            line = E.ngram_source(ng, tmp, "base.basalt", "Q8_0")
+            line = E.ngram_source(ng, tmp, "base.swaggifier", "Q8_0")
             self.assertIn("3 bits per value", line)
             self.assertIn(f"{NG_ROWS} rows", line)
-            self.assertNotIn("base.basalt", line)
-            line = E.ngram_source(None, tmp, "base.basalt", "Q8_0")
-            self.assertIn("base.basalt's Q8_0 table", line)
+            self.assertNotIn("base.swaggifier", line)
+            line = E.ngram_source(None, tmp, "base.swaggifier", "Q8_0")
+            self.assertIn("base.swaggifier's Q8_0 table", line)
             self.assertIn(f"has no {E.NGRAM_FILE}", line)
-            line = E.ngram_source(None, tmp, "base.basalt", "Q8_0", True)
+            line = E.ngram_source(None, tmp, "base.swaggifier", "Q8_0", True)
             self.assertIn("--ngram-from-base", line)
 
 
@@ -689,7 +689,7 @@ class FromExl3Test(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def base(self, name="base.basalt", table=None, bias=None, extra=None, gguf_kv=None, hc_fp8=False, one_copy=False,
+    def base(self, name="base.swaggifier", table=None, bias=None, extra=None, gguf_kv=None, hc_fp8=False, one_copy=False,
              mtp_index=(), index=None):
         """A BASE pack with the fake dense tensors, a table (bytes, tensor entry) and, if given, a head bias. `hc_fp8` adds
         dense_i8, head_i8 and hc_fp8 (blk.0.attn_norm.weight and the MTP layer's matrix) and an MTP layer whose
@@ -737,7 +737,7 @@ class FromExl3Test(unittest.TestCase):
         w.close()
         return path
 
-    def convert(self, base, out="out.basalt", ngram_from_base=False, ngram=True):
+    def convert(self, base, out="out.swaggifier", ngram_from_base=False, ngram=True):
         if ngram is not True:   # a checkpoint without the n-gram file
             (self.ck / E.NGRAM_FILE).unlink(missing_ok=True)
         (self.ck / "model-00001-of-00001.safetensors").write_bytes(b"shard")
@@ -789,7 +789,7 @@ class FromExl3Test(unittest.TestCase):
         make_ngram(self.ck / E.NGRAM_FILE, k=3)
         out, _ = self.convert(self.base(gguf_kv={"general.name": "Model"}))
         self.assertEqual(self.read(out)[0]["name"], "Model EXL3-3.68bpw")
-        out, _ = self.convert(self.base(name="unnamed.basalt"), out="unnamed-out.basalt")   # no general.name: BASE's own name
+        out, _ = self.convert(self.base(name="unnamed.swaggifier"), out="unnamed-out.swaggifier")   # no general.name: BASE's own name
         self.assertEqual(self.read(out)[0]["name"], "base EXL3-3.68bpw")
 
     def test_ngram_from_base_keeps_the_base_table_and_ignores_the_file(self):
@@ -797,20 +797,20 @@ class FromExl3Test(unittest.TestCase):
         table = self.rng.integers(0, 256, NG_ROWS * BASE_ROW_BYTES, dtype=np.uint8).tobytes()
         base = self.base(table=(table, NG_ENTRY))
         out, log = self.convert(base, ngram_from_base=True)
-        self.assertIn(f"base.basalt's Q8_0 table; {E.NGRAM_FILE} is not used (--ngram-from-base)", log)
+        self.assertIn(f"base.swaggifier's Q8_0 table; {E.NGRAM_FILE} is not used (--ngram-from-base)", log)
         meta, tensor = self.read(out)
         self.assertEqual(list(meta["tensors"]), list(DENSE) + [E.NGRAM_NAME])
         self.assertEqual({k: meta["tensors"][E.NGRAM_NAME][k] for k in ("type", "type_id", "shape", "bytes")}, {k: NG_ENTRY[k] for k in ("type", "type_id", "shape", "bytes")})
         self.assertEqual(tensor(E.NGRAM_NAME), table)
-        self.assertEqual(meta["exl3"]["n_gram_table"], "base.basalt's Q8_0 table")
+        self.assertEqual(meta["exl3"]["n_gram_table"], "base.swaggifier's Q8_0 table")
         self.assertEqual([s["path"] for s in meta["sources"]], ["model-00001-of-00001.safetensors"])
 
     def test_a_pack_with_the_checkpoints_table_is_a_base_and_keeps_its_bias(self):
         rows, bias = make_ngram(self.ck / E.NGRAM_FILE, k=3)
-        first, _ = self.convert(self.base(), "first.basalt")
+        first, _ = self.convert(self.base(), "first.swaggifier")
         for flags in ({"ngram_from_base": True}, {"ngram": False}):   # asked for, or no file in the checkpoint
-            second, log = self.convert(first, "second.basalt", **flags)
-            self.assertIn("first.basalt's EXL3R_3 table", log)
+            second, log = self.convert(first, "second.swaggifier", **flags)
+            self.assertIn("first.swaggifier's EXL3R_3 table", log)
             meta, tensor = self.read(second)
             self.assertEqual(list(meta["tensors"]), list(DENSE) + [E.NGRAM_BIAS_NAME, E.NGRAM_NAME])
             self.assertEqual(tensor(E.NGRAM_BIAS_NAME), bias.tobytes())
@@ -820,7 +820,7 @@ class FromExl3Test(unittest.TestCase):
             make_ngram(self.ck / E.NGRAM_FILE, k=3)   # convert() removed the file for the second flag set
         # the checkpoint's file replaces the pack's table, with the bias of the file
         make_ngram(self.ck / E.NGRAM_FILE, k=5)
-        third, _ = self.convert(first, "third.basalt")
+        third, _ = self.convert(first, "third.swaggifier")
         meta, _ = self.read(third)
         self.assertEqual(meta["tensors"][E.NGRAM_NAME]["type_id"], 185)
 
@@ -836,7 +836,7 @@ class FromExl3Test(unittest.TestCase):
         make_ngram(self.ck / E.NGRAM_FILE, k=3)
         base = self.base(one_copy=True, mtp_index=[MTP_NORM])   # the MTP layer's matrix only in hc_fp8
         out, log = self.convert(base)
-        self.assertIn(convert.mtp_lost_note("base.basalt"), log)
+        self.assertIn(convert.mtp_lost_note("base.swaggifier"), log)
         meta, tensor = self.read(out)
         self.assertEqual(list(meta["tensors"]), list(DENSE) + [E.NGRAM_BIAS_NAME, E.NGRAM_NAME])
         for n, i in DENSE.items():
@@ -852,7 +852,7 @@ class FromExl3Test(unittest.TestCase):
         make_ngram(self.ck / E.NGRAM_FILE, k=3)
         base = self.base(hc_fp8=True, mtp_index=[MTP_NORM, MTP_MIX])   # --hc-fp8 without --one-copy: the layer's own copies
         out, log = self.convert(base)
-        self.assertNotIn(convert.mtp_lost_note("base.basalt"), log)
+        self.assertNotIn(convert.mtp_lost_note("base.swaggifier"), log)
         self.assertEqual(sorted(ModelFile(str(out)).names()),
                          sorted(n for n in ModelFile(str(base)).names() if n not in ("dense_i8", "head_i8", "hc_fp8")))
         meta = self.read(out)[0]
@@ -888,7 +888,7 @@ class ConvertDispatchTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             t = Path(tmp)
             (t / "ck").mkdir()
-            base, out = t / "base.basalt", t / "out.basalt"
+            base, out = t / "base.swaggifier", t / "out.swaggifier"
             base.write_bytes(b"")
             for other in (["--requant-dense-q6k", str(base)], ["--verify", str(base), "--gguf", str(base)],
                           ["--into", str(base), "--undo-dir", str(t / "u"), "--roll-back"],

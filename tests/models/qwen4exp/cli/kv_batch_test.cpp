@@ -10,7 +10,7 @@ static void check(bool ok, const char* what) {
 }
 
 int main() {
-    using basalt::models::qwen4exp::cli::kv_has_batch_kernels;
+    using swaggifier::models::qwen4exp::cli::kv_has_batch_kernels;
     check(kv_has_batch_kernels("int8", 0), "int8 runs shared windows");
     check(kv_has_batch_kernels("int8", 1024), "a resident-budget int8 runs shared windows");
     check(kv_has_batch_kernels("fp16", 0), "a resident fp16 runs shared windows");

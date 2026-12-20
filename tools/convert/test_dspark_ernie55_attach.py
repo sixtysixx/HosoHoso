@@ -73,10 +73,10 @@ class TestDsparkErnie55Attach(unittest.TestCase):
             root = pathlib.Path(td)
             ck_dir = root / "hf"
             ck_dir.mkdir()
-            pack_path = root / "mini.basalt"
+            pack_path = root / "mini.swaggifier"
             undo_dir = root / "undo"
 
-            # Minimal ernie55 .basalt pack
+            # Minimal ernie55 .swaggifier pack
             meta = {
                 "arch": "ernie55",
                 "gguf_kv": {

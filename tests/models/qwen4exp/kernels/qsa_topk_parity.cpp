@@ -15,8 +15,8 @@
 //
 // Usage: qsa_topk_parity --selftest
 //        qsa_topk_parity CONTEXT [QUERIES=256] [REPS=10] [CAPACITY=CONTEXT] [COUNT=1]   (COUNT=0: no block count)
-#include "basalt/models/qwen4exp/kernels/qsa.hpp"
-#include "basalt/models/qwen4exp/kernels/qsa_select.hpp"
+#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
+#include "swaggifier/models/qwen4exp/kernels/qsa_select.hpp"
 
 #include <cuda_runtime.h>
 
@@ -29,7 +29,7 @@
 #include <string>
 #include <vector>
 
-namespace k = basalt::kernels;
+namespace k = swaggifier::kernels;
 
 namespace {
 void ck(cudaError_t e, const char* w) {

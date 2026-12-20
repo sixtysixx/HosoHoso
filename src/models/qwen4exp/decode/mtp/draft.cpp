@@ -1,9 +1,9 @@
-#include "basalt/core/device_copy.hpp"
+#include "swaggifier/core/device_copy.hpp"
 #include "common.hpp"
-#include "basalt/core/spin_wait.hpp"
-#include "basalt/platform/compiler.hpp"
+#include "swaggifier/core/spin_wait.hpp"
+#include "swaggifier/platform/compiler.hpp"
 
-namespace basalt::core {
+namespace swaggifier::core {
 
 using namespace mtp_detail;
 
@@ -23,7 +23,7 @@ bool MtpDrafter::draft(int T, const int32_t* tokens, int64_t p, int a, int32_t* 
 bool MtpDrafter::draft_rows(int T, const int32_t* tokens, int64_t p, int a, int32_t* drafts, std::string& err,
                             float* probs, int* n_drafts) {
     const OnDevice on_device(device_);
-    if (T < 1 || T > std::min(max_t_, basalt::kernels::kVerifySegMaxT) || a < 0 || a >= T) {
+    if (T < 1 || T > std::min(max_t_, swaggifier::kernels::kVerifySegMaxT) || a < 0 || a >= T) {
         err = "mtp: draft arguments out of range";
         return false;
     }
@@ -83,8 +83,8 @@ bool MtpDrafter::draft_rows(int T, const int32_t* tokens, int64_t p, int a, int3
     int32_t ple_prev[2] = {do_ple ? pss->ple_prev[0] : 0, do_ple ? pss->ple_prev[1] : 0};
     auto prefetch_ple = [&](int32_t tok) {
         if (!do_ple || tok < 0) return;
-        uint32_t rows16[basalt::kernels::PLE_N_HEADS];
-        basalt::kernels::ngram_rows(&tok, ple_prev, 1, pss->ple.consts, rows16);
+        uint32_t rows16[swaggifier::kernels::PLE_N_HEADS];
+        swaggifier::kernels::ngram_rows(&tok, ple_prev, 1, pss->ple.consts, rows16);
         ple_prev[0] = ple_prev[1];
         ple_prev[1] = tok;
         pss->ple.table->prefetch_rows(rows16);
@@ -117,7 +117,7 @@ bool MtpDrafter::draft_rows(int T, const int32_t* tokens, int64_t p, int a, int3
                     // once the wait yields, since each check then takes a scheduler round trip
                     if ((++spins & (spin.yielding() ? 63u : 1023u)) == 0 && cudaStreamQuery(cs_) != cudaErrorNotReady) break;
                 }
-                basalt::platform::load_fence();   // the token was seen: its probability is read after it
+                swaggifier::platform::load_fence();   // the token was seen: its probability is read after it
             };
             wait_step(0);
             // every draft arrived: the graph's kernels are done, only its skipped steps' conditional nodes remain
@@ -177,7 +177,7 @@ bool MtpDrafter::draft_rows(int T, const int32_t* tokens, int64_t p, int a, int3
     decode_gaps().mark(9);
     if (gstamp_ != nullptr && !async_) {   // --profile: the GPU's idle time before the round and the draft's span
         unsigned long long st[2] = {0, 0};
-        basalt::core::device_copy(st, gstamp_, 16, cudaMemcpyDeviceToHost);
+        swaggifier::core::device_copy(st, gstamp_, 16, cudaMemcpyDeviceToHost);
         DecodeGaps& dg = decode_gaps();
         if (dg.verify_end != 0 && st[0] > dg.verify_end && st[1] > st[0]) {
             dg.v2d += (double) (st[0] - dg.verify_end);
@@ -205,7 +205,7 @@ void MtpDrafter::adapt_experts() {
         mtp_score_[(size_t) e] = mtp_score_[(size_t) e] * 0.90f + (float) d;
     }
     const int max_swaps = warm ? 4 : 2;
-    const uint64_t blob = basalt::kernels::cpu::q2_blob_bytes(g_->n_embd, g_->n_ff);
+    const uint64_t blob = swaggifier::kernels::cpu::q2_blob_bytes(g_->n_embd, g_->n_ff);
     int swapped = 0;
     for (int sw = 0; sw < max_swaps; ++sw) {
         int best_in = -1;
@@ -253,7 +253,7 @@ int MtpDrafter::draft_more(int have, int32_t* drafts, float* probs) {
     int n = have;
     for (; n < chain_steps_ && n < kMtpChainMax; ++n) {
         if (((volatile int32_t*) h_out_)[n] < 0) break;
-        basalt::platform::load_fence();
+        swaggifier::platform::load_fence();
         drafts[n] = ((volatile int32_t*) h_out_)[n];
         if (probs) probs[n] = ((volatile float*) h_prob_)[n];
     }
@@ -294,7 +294,7 @@ bool MtpDrafter::draft_first(int T, const float* R_row, int32_t token, int64_t c
     // row 0 is the real pair; rows 1.. repeat it and only write cells the next round overwrites
     const int64_t HCN = g_->hc * g_->n_embd;
     for (int t = 0; t < T; ++t)
-        if (basalt::core::device_copy((void*) (window_R_ + (size_t) t * HCN), R_row, (size_t) HCN * sizeof(float),
+        if (swaggifier::core::device_copy((void*) (window_R_ + (size_t) t * HCN), R_row, (size_t) HCN * sizeof(float),
                        cudaMemcpyDeviceToDevice) != cudaSuccess) {
             err = "mtp: staging the first residual failed";
             return false;
@@ -304,4 +304,4 @@ bool MtpDrafter::draft_first(int T, const float* R_row, int32_t token, int64_t c
 }
 
 
-}  // namespace basalt::core
+}  // namespace swaggifier::core

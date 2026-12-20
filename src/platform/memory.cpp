@@ -1,7 +1,7 @@
-// src/platform/memory.cpp - see include/basalt/platform/memory.hpp.
-#include "basalt/platform/memory.hpp"
-#include "basalt/platform/process.hpp"
-#include "basalt/platform/working_set.hpp"
+// src/platform/memory.cpp - see include/swaggifier/platform/memory.hpp.
+#include "swaggifier/platform/memory.hpp"
+#include "swaggifier/platform/process.hpp"
+#include "swaggifier/platform/working_set.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -18,7 +18,7 @@
 #include <thread>
 #include <vector>
 #if defined(_WIN32)
-#include "basalt/platform/win.hpp"
+#include "swaggifier/platform/win.hpp"
 #include <psapi.h>    // K32EmptyWorkingSet
 #include <dxgi1_4.h>
 #include <malloc.h>   // _aligned_malloc, _aligned_free, _heapmin
@@ -33,10 +33,10 @@
 #endif
 #include <cerrno>
 #include <cstring>
-#include "basalt/log.hpp"
-#include "basalt/platform/system.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/platform/system.hpp"
 
-namespace basalt::platform {
+namespace swaggifier::platform {
 
 #if defined(_WIN32)
 namespace {
@@ -360,9 +360,9 @@ struct LoadMemorySample {
 bool read_host_available_memory(HostMemory& m, const std::string& meminfo_arg, const std::string& self_cgroup_arg,
                                 const std::string& cgroup_root_arg, LoadMemorySample* sample = nullptr) {
     m = HostMemory{};
-    const std::string meminfo = meminfo_arg.empty() ? basalt::platform::meminfo_path() : meminfo_arg;
-    const std::string self_cgroup = self_cgroup_arg.empty() ? basalt::platform::self_cgroup_path() : self_cgroup_arg;
-    const std::string cgroup_root = cgroup_root_arg.empty() ? basalt::platform::cgroup_root() : cgroup_root_arg;
+    const std::string meminfo = meminfo_arg.empty() ? swaggifier::platform::meminfo_path() : meminfo_arg;
+    const std::string self_cgroup = self_cgroup_arg.empty() ? swaggifier::platform::self_cgroup_path() : self_cgroup_arg;
+    const std::string cgroup_root = cgroup_root_arg.empty() ? swaggifier::platform::cgroup_root() : cgroup_root_arg;
     if (meminfo.empty()) {
         // No memory accounting files and no cgroup hierarchy here: the OS reading is the whole answer, and there is
         // no container limit tighter than it.
@@ -552,15 +552,15 @@ struct MemoryWatchdog {
                 if (avail > 0 && avail < floor_bytes) {
                     const auto group = sample.group.string();
                     const uint64_t reserve = ram_reserve();
-                    basalt::log::info("basalt", "RAM load check: %llu MiB available (%s%s%s), %llu MiB on host, "
+                    swaggifier::log::info("swaggifier", "RAM load check: %llu MiB available (%s%s%s), %llu MiB on host, "
                                                 "%llu MiB required, %llu MiB reserve",
                                       (unsigned long long) (avail >> 20), sample.source, group.empty() ? "" : " at ",
                                       group.c_str(), (unsigned long long) (sample.host_available >> 20),
                                       (unsigned long long) (floor_bytes >> 20), (unsigned long long) (reserve >> 20));
-                    basalt::log::error("basalt", "%s",
+                    swaggifier::log::error("swaggifier", "%s",
                                        ram_exhausted_message(avail, g_resident_mode.load(), g_resident_copy.load(),
                                                              reserve).c_str());
-                    std::fflush(basalt::log::stream());
+                    std::fflush(swaggifier::log::stream());
                     hard_exit(1);
                 }
                 std::unique_lock<std::mutex> lk(wait_mu);
@@ -722,16 +722,16 @@ void guard_judge(uint64_t avail) {
     g_guard_level = level;
     const unsigned long long mib = (unsigned long long) (avail >> 20);
     if (was == RamLevel::Ok && level != RamLevel::Ok)
-        basalt::log::warn("basalt", "RAM low: %llu MiB free < %llu MiB guard", mib, (unsigned long long) (floor >> 20));
+        swaggifier::log::warn("swaggifier", "RAM low: %llu MiB free < %llu MiB guard", mib, (unsigned long long) (floor >> 20));
     if (level == RamLevel::Critical && was != RamLevel::Critical && stalls.known)
-        basalt::log::warn("basalt", "RAM critical: %llu MiB free, hard floor %llu MiB, memory stalls some "
+        swaggifier::log::warn("swaggifier", "RAM critical: %llu MiB free, hard floor %llu MiB, memory stalls some "
                           "%.0f%% full %.0f%%", mib, (unsigned long long) (hard >> 20), stalls.some, stalls.full);
     if (level == RamLevel::Critical && was != RamLevel::Critical && !stalls.known && avail >= hard)
-        basalt::log::warn("basalt", "RAM critical: %llu MiB free, below the %llu MiB guard for %llu s", mib,
+        swaggifier::log::warn("swaggifier", "RAM critical: %llu MiB free, below the %llu MiB guard for %llu s", mib,
                           (unsigned long long) (floor >> 20), (unsigned long long) (below_ms / 1000));
     if (level == RamLevel::Low && was == RamLevel::Critical)
-        basalt::log::info("basalt", "RAM low, no longer critical: %llu MiB free", mib);
-    if (level == RamLevel::Ok && was != RamLevel::Ok) basalt::log::info("basalt", "RAM back: %llu MiB free", mib);
+        swaggifier::log::info("swaggifier", "RAM low, no longer critical: %llu MiB free", mib);
+    if (level == RamLevel::Ok && was != RamLevel::Ok) swaggifier::log::info("swaggifier", "RAM back: %llu MiB free", mib);
     g_judged = level;
 }
 #if defined(_WIN32)
@@ -803,7 +803,7 @@ void start_ram_guard(uint64_t floor_bytes) {
                 }
                 if (have) {
                     if (!logged_reclaim) {
-                        basalt::log::info("basalt", "RAM guard: mapped experts view given back at %llu MiB free",
+                        swaggifier::log::info("swaggifier", "RAM guard: mapped experts view given back at %llu MiB free",
                                      (unsigned long long) (avail >> 20));
                         logged_reclaim = true;
                     }
@@ -1471,7 +1471,7 @@ bool pin_budget(uint64_t& limit, std::string& why, const char* luid, uint32_t no
 
 namespace {
 constexpr uint64_t kSharedArenaHeaderBytes = 4096;
-constexpr char kSharedArenaMagic[16] = "BASALT-ARENA-V1";
+constexpr char kSharedArenaMagic[16] = "SWAGGIFIER-ARENA-V1";
 
 struct SharedArenaHeader {
     char magic[16];
@@ -1723,4 +1723,4 @@ uint64_t system_page_size() {
 #endif
 }
 
-}  // namespace basalt::platform
+}  // namespace swaggifier::platform

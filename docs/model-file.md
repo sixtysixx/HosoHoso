@@ -1,19 +1,19 @@
-# `.basalt` model file
+# `.swaggifier` model file
 
 One file holds everything the engine, the server and the vision sidecar load: weights, tokenizer and chat template, MTP or DSpark
 drafter, 8-bit hyper-connection copies, vision projector, and the GGUF metadata with default sampling. Flags and the expert profile are
 not in it.
 
-- **Layout:** a 64 KiB header (magic `BASALTMF`, version 2, up to 511 named sections with offset, size and SHA-256), then sections aligned
-  to 2 MiB. Authoritative: [model_format.hpp](../include/basalt/core/model_format.hpp).
+- **Layout:** a 64 KiB header (magic `SWAGGIF8`, version 2, up to 511 named sections with offset, size and SHA-256), then sections aligned
+  to 2 MiB. Authoritative: [model_format.hpp](../include/swaggifier/core/model_format.hpp).
 - **Versions:** the engine reads version 2 only. Version 1 files convert with
-  [tools/migrations/basalt_v1_to_v2.py](../tools/migrations/README.md), without a download. What changed:
-  [file format changes](basalt-file-changelog.md).
+  [tools/migrations/swaggifier_v1_to_v2.py](../tools/migrations/README.md), without a download. What changed:
+  [file format changes](swaggifier-file-changelog.md).
 
 ## Build a pack from a GGUF
 
 ```sh
-python3 tools/convert/convert.py --gguf MODEL-00001-of-0000N.gguf --mmproj MMPROJ.gguf --out MODEL.basalt \
+python3 tools/convert/convert.py --gguf MODEL-00001-of-0000N.gguf --mmproj MMPROJ.gguf --out MODEL.swaggifier \
     [--mtp-source DIR [--mtp-dense FILE]] [--draft-vocab FILE] [--compat-bf16] [--name NAME]
 ```
 
@@ -21,7 +21,7 @@ python3 tools/convert/convert.py --gguf MODEL-00001-of-0000N.gguf --mmproj MMPRO
 without the official tuned drafter is slower than the official file.
 
 For `qwen4exp` models, `per_layer_token_embd.weight` keeps the GGUF's tensor type; the engine accepts `IQ4_NL`, `Q4_0`, `Q4_1`, `Q5_0`,
-`Q5_1`, `Q8_0`, `BF16` and `EXL3R_<K>`. `convert.py` refuses other source types up front; `--splice PACK --ple-q iq4_nl|q8_0 --checkpoint DIR --out NEW.basalt`
+`Q5_1`, `Q8_0`, `BF16` and `EXL3R_<K>`. `convert.py` refuses other source types up front; `--splice PACK --ple-q iq4_nl|q8_0 --checkpoint DIR --out NEW.swaggifier`
 replaces a pack's n-gram table from the BF16 checkpoint.
 
 Each pack's sections, inputs and converter command are on the page for its model.

@@ -92,14 +92,14 @@ class ConvertTest(unittest.TestCase):
 
     def args(self, **kw):
         t = self.t
-        d = dict(gguf=[str(self.gguf)], mmproj=str(t / "mmproj.gguf"), out=str(t / "out.basalt"), mtp_source=None, mtp_dense=None,
+        d = dict(gguf=[str(self.gguf)], mmproj=str(t / "mmproj.gguf"), out=str(t / "out.swaggifier"), mtp_source=None, mtp_dense=None,
                  draft_vocab=None, name="Tiny",
                  compat_bf16=False, no_vision=False, force=False, sections_from=None)
         d.update(kw)
         return type("A", (), d)()
 
     def model(self):
-        return ModelFile(str(self.t / "out.basalt"))
+        return ModelFile(str(self.t / "out.swaggifier"))
 
     def planned(self, **kw):
         """Section name -> size, from the listing a --dry-run prints."""
@@ -112,7 +112,7 @@ class ConvertTest(unittest.TestCase):
     def test_sections(self):
         convert.convert(self.args())
         m = self.model()
-        self.assertFalse((self.t / "out.basalt.partial").exists())
+        self.assertFalse((self.t / "out.swaggifier.partial").exists())
         want = {"hc8", "vision/mmproj", "dense", "dense.index", "experts", "experts.layout", "gguf", "meta"}
         want |= {"tokenizer/" + k for k in self.tok}
         self.assertEqual(set(m.names()), want)
@@ -170,7 +170,7 @@ class ConvertTest(unittest.TestCase):
         convert.convert(self.args())
         m = self.model()
         meta = json.loads(m.read("meta"))
-        self.assertEqual(meta["format"], "basalt")
+        self.assertEqual(meta["format"], "swaggifier")
         self.assertEqual(meta["name"], "Tiny")
         self.assertEqual(meta["gguf_kv"]["qwen.block_count"], N_LAYERS)
         self.assertEqual(meta["gguf_kv"]["qwen.rope.freqs"], [0.5, 1.5])
@@ -216,20 +216,20 @@ class ConvertTest(unittest.TestCase):
 
     def test_a_dry_run_plans_the_sections_a_build_writes(self):
         planned = self.planned()
-        self.assertFalse((self.t / "out.basalt").exists() or (self.t / "out.basalt.partial").exists())
+        self.assertFalse((self.t / "out.swaggifier").exists() or (self.t / "out.swaggifier.partial").exists())
         convert.convert(self.args())
         m = self.model()
         self.assertEqual(planned, {k: m.sections[k][1] for k in m.names()})
 
     def test_dry_run_leaves_an_existing_partial_alone(self):
-        partial = self.t / "out.basalt.partial"
+        partial = self.t / "out.swaggifier.partial"
         partial.write_bytes(b"other conversion")
         self.assertTrue(self.planned())
         self.assertEqual(partial.read_bytes(), b"other conversion")
-        self.assertFalse((self.t / "out.basalt").exists())
+        self.assertFalse((self.t / "out.swaggifier").exists())
 
     def test_two_staged_writers_do_not_overwrite_each_other_without_force(self):
-        out = self.t / "shared.basalt"
+        out = self.t / "shared.swaggifier"
         first, w1 = S.stage_pack(out)
         second, w2 = S.stage_pack(out)
         self.assertNotEqual(first, second)
@@ -272,8 +272,8 @@ class ConvertTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as cm:
             convert.convert(self.args(gguf=[str(path)]))
         self.assertIn("requires BF16", str(cm.exception))
-        self.assertFalse((self.t / "out.basalt").exists())
-        self.assertFalse((self.t / "out.basalt.partial").exists())
+        self.assertFalse((self.t / "out.swaggifier").exists())
+        self.assertFalse((self.t / "out.swaggifier.partial").exists())
 
     # Non-standard GGUFs carrying unrecognized metadata namespaces or expert sidecar tensors (e.g. rotated-basis
     # formats like MACaQ) are refused rather than silently converted into a pack that serves wrong results (#333).
@@ -281,7 +281,7 @@ class ConvertTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as cm:
             convert.convert(self.args(gguf=[str(path)]))
         self.assertIn(expected_fragment, str(cm.exception))
-        self.assertFalse((self.t / "out.basalt").exists())
+        self.assertFalse((self.t / "out.swaggifier").exists())
 
     def test_unsupported_metadata_namespace_is_refused(self):
         self.writer.add("macaq.hadamard_block", 64, "u32")
@@ -366,12 +366,12 @@ class ConvertTest(unittest.TestCase):
     def test_sections_from_with_gguf(self):
         import pack_vision
         self.vision = pack_vision.vision_sections
-        convert.convert(self.args(out=str(self.t / "base.basalt")))
-        base = ModelFile(str(self.t / "base.basalt"))
+        convert.convert(self.args(out=str(self.t / "base.swaggifier")))
+        base = ModelFile(str(self.t / "base.swaggifier"))
         path, _ = self.mixed_gguf(["Q6_K", "Q5_K"])
-        convert.convert(self.args(gguf=[str(path)], out=str(self.t / "new.basalt"), sections_from=str(self.t / "base.basalt"),
+        convert.convert(self.args(gguf=[str(path)], out=str(self.t / "new.swaggifier"), sections_from=str(self.t / "base.swaggifier"),
                                   mmproj=None, name="Mixed"))
-        m = ModelFile(str(self.t / "new.basalt"))
+        m = ModelFile(str(self.t / "new.swaggifier"))
         for n in m.names():
             self.assertTrue(m.verify(n), n)
         self.assertEqual(m.read("vision/mmproj"), base.read("vision/mmproj"))
@@ -389,7 +389,7 @@ class ConvertTest(unittest.TestCase):
         # drafter beside it
         import pack_vision
         self.vision = pack_vision.vision_sections
-        base = self.t / "base.basalt"
+        base = self.t / "base.swaggifier"
         convert.convert(self.args(out=str(base)))
         meta = json.loads(ModelFile(str(base)).read("meta"))
         meta.update(mtp={"draft_vocab": True}, dflash2={"section": "dflash2", "bytes": 64},
@@ -402,10 +402,10 @@ class ConvertTest(unittest.TestCase):
             append_section(str(base), name, str(self.t / "section.bin"), json.dumps(meta).encode(), str(self.t / f"undo{i}"))
         path, _ = self.mixed_gguf(["Q6_K", "Q5_K"])
         with contextlib.redirect_stdout(io.StringIO()) as log:
-            convert.convert(self.args(gguf=[str(path)], out=str(self.t / "new.basalt"), sections_from=str(base), mmproj=None,
+            convert.convert(self.args(gguf=[str(path)], out=str(self.t / "new.swaggifier"), sections_from=str(base), mmproj=None,
                                       name="Mixed"))
         self.assertIn("MTP layer keeps its hyper-connection matrices only in hc_fp8", log.getvalue())
-        m = ModelFile(str(self.t / "new.basalt"))
+        m = ModelFile(str(self.t / "new.swaggifier"))
         new = json.loads(m.read("meta"))
         self.assertEqual(set(new["sections_from"]["copied"]), {"vision/mmproj", "mtp/draft_vocab", "dflash2"})
         self.assertTrue(set(convert.MTP_LAYER_SECTIONS).isdisjoint(m.names()))
@@ -415,14 +415,14 @@ class ConvertTest(unittest.TestCase):
     def test_sections_from_dry_run_matches_real_build(self):
         import pack_vision
         self.vision = pack_vision.vision_sections
-        convert.convert(self.args(out=str(self.t / "base.basalt")))
+        convert.convert(self.args(out=str(self.t / "base.swaggifier")))
         path, _ = self.mixed_gguf(["Q6_K", "Q5_K"])
-        planned = self.planned(gguf=[str(path)], out=str(self.t / "new.basalt"),
-                               sections_from=str(self.t / "base.basalt"), mmproj=None, name="Mixed")
-        self.assertFalse((self.t / "new.basalt").exists())
-        convert.convert(self.args(gguf=[str(path)], out=str(self.t / "new.basalt"),
-                                  sections_from=str(self.t / "base.basalt"), mmproj=None, name="Mixed"))
-        m = ModelFile(str(self.t / "new.basalt"))
+        planned = self.planned(gguf=[str(path)], out=str(self.t / "new.swaggifier"),
+                               sections_from=str(self.t / "base.swaggifier"), mmproj=None, name="Mixed")
+        self.assertFalse((self.t / "new.swaggifier").exists())
+        convert.convert(self.args(gguf=[str(path)], out=str(self.t / "new.swaggifier"),
+                                  sections_from=str(self.t / "base.swaggifier"), mmproj=None, name="Mixed"))
+        m = ModelFile(str(self.t / "new.swaggifier"))
         self.assertEqual(planned, {k: m.sections[k][1] for k in m.names()})
 
     def test_verify_pack_handles_converted_dense_v7_up_type_and_multi_shard(self):
@@ -448,7 +448,7 @@ class ConvertTest(unittest.TestCase):
             nb = t.expected_bytes()
             gw.add_raw(t.name, t.shape, t.type_name, raw[g0.data_start + t.offset:g0.data_start + t.offset + nb])
         g_tpl = gw.write(self.t / "with-tpl.gguf")
-        out_tpl = self.t / "with-tpl.basalt"
+        out_tpl = self.t / "with-tpl.swaggifier"
         convert.convert(self.args(gguf=[str(g_tpl)], out=str(out_tpl)))
         self.assertTrue(verify_pack.verify(str(out_tpl), str(g_tpl), workers=1))
 
@@ -475,7 +475,7 @@ class ConvertTest(unittest.TestCase):
         g2.add("split.tensors.count", total_t, "u32")
         s1 = g1.write(self.t / "part_a.gguf")
         s2 = g2.write(self.t / "part_b.gguf")
-        out_v7 = self.t / "v7.basalt"
+        out_v7 = self.t / "v7.swaggifier"
         convert.convert(self.args(gguf=[str(s1), str(s2)], out=str(out_v7)))
         self.assertTrue(verify_pack.verify(str(out_v7), [str(s1), str(s2)], workers=1))
         # CLI --verify with repeated --gguf must pass all shards, not drop a.gguf[1:].
@@ -485,7 +485,7 @@ class ConvertTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         # Corrupt up_type in experts.layout (rewrite pack with wrong 6th column -> verify must fail).
         m_v7 = ModelFile(str(out_v7))
-        bad_v7 = self.t / "bad_v7.basalt"
+        bad_v7 = self.t / "bad_v7.swaggifier"
         w = ModelWriter(str(bad_v7))
         for n in m_v7.names():
             data = m_v7.read(n)
@@ -512,7 +512,7 @@ class ConvertTest(unittest.TestCase):
             gw.add_raw(t.name, t.shape, t.type_name, raw[g0.data_start + t.offset:g0.data_start + t.offset + t.expected_bytes()])
         gw.add_f32("blk.0.ssm_beta_alpha.weight", small_ints(np.random.default_rng(1), (8, 2 * v_heads)))
         merged = gw.write(self.t / "merged.gguf")
-        out = self.t / "merged.basalt"
+        out = self.t / "merged.swaggifier"
         convert.convert(self.args(gguf=[str(merged)], out=str(out)))
         self.assertTrue(verify_pack.verify(str(out), str(merged), workers=1))
 
@@ -649,7 +649,7 @@ class DrafterTest(unittest.TestCase):
                 gw.add_raw(ti.name, ti.shape, ti.type_name, raw[g0.data_start + ti.offset:g0.data_start + ti.offset + nb])
             g_tpl = gw.write(t.t / "mtp-tpl.gguf")
             t.tok["vocab.json"] = json.dumps({tok: i for i, tok in enumerate(TOKENS)}).encode()
-            out_mtp = t.t / "mtp-verify.basalt"
+            out_mtp = t.t / "mtp-verify.swaggifier"
             convert.convert(t.args(gguf=[str(g_tpl)], out=str(out_mtp), mtp_source=str(self.src),
                                    draft_vocab=str(t.t / "dv.bin")))
             self.assertTrue(verify_pack.verify(str(out_mtp), str(g_tpl), workers=1))
@@ -876,7 +876,7 @@ class Q6KRequantTest(unittest.TestCase):
         qa, qb = S.q8_0(a), S.q8_0(b)
         with tempfile.TemporaryDirectory() as tmp:
             t = Path(tmp)
-            w = ModelWriter(str(t / "base.basalt"))
+            w = ModelWriter(str(t / "base.swaggifier"))
             w.add_bytes("dense", b"d" * 100)
             offs = w.add_parts("gguf", [qa, qb], 32)
             w.add_bytes("experts", b"e" * 300)
@@ -884,8 +884,8 @@ class Q6KRequantTest(unittest.TestCase):
                     "blk.0.attn_k.weight": {"type": "Q8_0", "type_id": 8, "shape": [160, 4], "bytes": len(qb), "offset": offs[1]}}
             w.add_bytes("meta", json.dumps({"tensors": tens}).encode())
             w.close()
-            out = t / "out.basalt"
-            args = type("A", (), {"out": str(out), "requant_dense_q6k": str(t / "base.basalt"), "checkpoint": None,
+            out = t / "out.swaggifier"
+            args = type("A", (), {"out": str(out), "requant_dense_q6k": str(t / "base.swaggifier"), "checkpoint": None,
                                   "workers": 2, "force": False})
             convert.requant_dense(args)
             m = ModelFile(str(out))
@@ -907,7 +907,7 @@ class Q6KRequantTest(unittest.TestCase):
         engram_blob = bytes(range(200))
         with tempfile.TemporaryDirectory() as tmp:
             t = Path(tmp)
-            w = ModelWriter(str(t / "base.basalt"))
+            w = ModelWriter(str(t / "base.swaggifier"))
             w.add_bytes("dense", b"d" * 100)
             offs = w.add_parts("gguf", [qa], 32)
             w.add_bytes("engram", engram_blob)
@@ -918,8 +918,8 @@ class Q6KRequantTest(unittest.TestCase):
             }
             w.add_bytes("meta", json.dumps({"tensors": tens}).encode())
             w.close()
-            out = t / "out.basalt"
-            args = type("A", (), {"out": str(out), "requant_dense_q6k": str(t / "base.basalt"), "checkpoint": None,
+            out = t / "out.swaggifier"
+            args = type("A", (), {"out": str(out), "requant_dense_q6k": str(t / "base.swaggifier"), "checkpoint": None,
                                   "workers": 2, "force": False})
             convert.requant_dense(args)
             m = ModelFile(str(out))
@@ -962,7 +962,7 @@ class Q6KRequantTest(unittest.TestCase):
             rows = verify_pack.parse_index(idx)
             self.assertNotEqual(int(rows["blk.0.attn_norm.weight"][3]), int(rows["blk.0.attn_norm.weight"][5]))
 
-            pack = t / "pack.basalt"
+            pack = t / "pack.swaggifier"
             w = ModelWriter(str(pack))
             w.add_bytes("dense", blob)
             w.add_bytes("dense.index", idx)
@@ -990,7 +990,7 @@ class Q6KRequantTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             t = Path(tmp)
             # 1) NaN in BF16 checkpoint source must raise ConvertError (not be masked by nan > 1.05 == False).
-            w = ModelWriter(str(t / "base.basalt"))
+            w = ModelWriter(str(t / "base.swaggifier"))
             offs = w.add_parts("gguf", [bytes(qa)], 32)
             tens = {"blk.0.attn_q.weight": {"type": "Q8_0", "type_id": 8, "shape": [256, 2], "bytes": len(qa), "offset": offs[0]}}
             w.add_bytes("meta", json.dumps({"tensors": tens}).encode())
@@ -1004,26 +1004,26 @@ class Q6KRequantTest(unittest.TestCase):
                 "dtype": "BF16", "shape": [2, 256], "data_offsets": [0, len(raw_bf16)]}}).encode()
             (ck / "model-00001-of-00001.safetensors").write_bytes(struct.pack("<Q", len(head)) + head + raw_bf16)
             plan = S.DenseQ6K(tens, str(ck))
-            m = ModelFile(str(t / "base.basalt"))
+            m = ModelFile(str(t / "base.swaggifier"))
             gguf_off, _ = m.section("gguf")
             import multiprocessing
             with multiprocessing.Pool(1) as pool:
                 with self.assertRaises(S.ConvertError):
-                    list(plan.chunks("blk.0.attn_q.weight", tens["blk.0.attn_q.weight"], str(t / "base.basalt"), gguf_off, pool))
+                    list(plan.chunks("blk.0.attn_q.weight", tens["blk.0.attn_q.weight"], str(t / "base.swaggifier"), gguf_off, pool))
 
             # 2) NaN fp16 scale in pack Q8_0 (st_path=None) must also raise ConvertError.
             qa[0:2] = b"\x00\x7e"  # fp16 NaN
-            w2 = ModelWriter(str(t / "nan_q8.basalt"))
+            w2 = ModelWriter(str(t / "nan_q8.swaggifier"))
             offs2 = w2.add_parts("gguf", [bytes(qa)], 32)
             tens2 = {"blk.0.attn_q.weight": {"type": "Q8_0", "type_id": 8, "shape": [256, 2], "bytes": len(qa), "offset": offs2[0]}}
             w2.add_bytes("meta", json.dumps({"tensors": tens2}).encode())
             w2.close()
             plan2 = S.DenseQ6K(tens2, None)
-            m2 = ModelFile(str(t / "nan_q8.basalt"))
+            m2 = ModelFile(str(t / "nan_q8.swaggifier"))
             gguf_off2, _ = m2.section("gguf")
             with multiprocessing.Pool(1) as pool:
                 with self.assertRaises(S.ConvertError):
-                    list(plan2.chunks("blk.0.attn_q.weight", tens2["blk.0.attn_q.weight"], str(t / "nan_q8.basalt"), gguf_off2, pool))
+                    list(plan2.chunks("blk.0.attn_q.weight", tens2["blk.0.attn_q.weight"], str(t / "nan_q8.swaggifier"), gguf_off2, pool))
 
 
 class Qwen4ExpDefaultNameTest(unittest.TestCase):

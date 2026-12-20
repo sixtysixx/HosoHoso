@@ -2,16 +2,16 @@
 // the cut follows the cards' free memory, or gpu-share, or --diag-gpu-cut; a card whose part does not fit is refused with
 // its numbers.  The bytes are what the 27B pack (NVFP4 layers, FP8 head, block drafter) and dense::split_spec give for each
 // setting; the free memory is what the cards report at start.
-#include "basalt/model/multi_gpu.hpp"
+#include "swaggifier/model/multi_gpu.hpp"
 
 #include <cstdint>
 #include <cstdio>
 #include <string>
 #include <vector>
 
-using basalt::model::GpuCards;
-using basalt::model::SplitCut;
-using basalt::model::SplitSpec;
+using swaggifier::model::GpuCards;
+using swaggifier::model::SplitCut;
+using swaggifier::model::SplitSpec;
 
 namespace {
 
@@ -32,7 +32,7 @@ constexpr uint64_t k5090 = 32622837760, k16GB = 15979839488;          // free at
 // two cards with this much free at start (the share's default) and the room past the margin the 27B keeps
 GpuCards cards(uint64_t free0, uint64_t free1, std::vector<double> given = {}, int diag = 0) {
     GpuCards c;
-    c.mode = basalt::program::GpuMode::Split;
+    c.mode = swaggifier::program::GpuMode::Split;
     c.given = given;
     c.diag_cut = diag;
     for (int i = 0; i < 2; ++i) {
@@ -59,14 +59,14 @@ SplitSpec spec(uint64_t attn_slot, int slots, uint64_t main_fixed, uint64_t free
 }
 
 void expect(const char* what, const GpuCards& c, const SplitSpec& s, int lo, int hi) {
-    const SplitCut cut = basalt::model::split_cut(c, s);
+    const SplitCut cut = swaggifier::model::split_cut(c, s);
     const int at = cut.first.size() > 1 ? cut.first[1] : 0;
     check(cut.error.empty() && at >= lo && at <= hi, std::string(what) + ": cut " + std::to_string(at) + " (want " + std::to_string(lo) +
                                                          "-" + std::to_string(hi) + ")" + (cut.error.empty() ? "" : ", " + cut.error));
 }
 
 void expect_error(const char* what, const GpuCards& c, const SplitSpec& s, const std::string& start) {
-    const SplitCut cut = basalt::model::split_cut(c, s);
+    const SplitCut cut = swaggifier::model::split_cut(c, s);
     check(cut.error.rfind(start, 0) == 0, std::string(what) + ": refused (" + cut.error + ")");
 }
 

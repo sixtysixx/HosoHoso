@@ -4,7 +4,7 @@ Three settings say how a run uses its cards. The engine never picks a mode or a 
 the proportions, and a mode the model cannot run, or a card that would hold nothing, is refused with the reason before the load.
 
 They mean the same in the server (`"gpu"`, `"gpu-mode"` and `"gpu-share"` in a model entry, or `--gpu`, `--gpu-mode`, `--gpu-share`),
-in `basalt` itself, in `basalt-bench` and in `basalt-probe`. The server also supports `gpu-mode pool`.
+in `swaggifier` itself, in `swaggifier-bench` and in `swaggifier-probe`. The server also supports `gpu-mode pool`.
 
 | Setting     | Values                                                      | Default                                                                                    |
 | ----------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -53,7 +53,7 @@ peer`. More cards than a mode takes is refused with the most it takes. One mode 
 
 ## Request pooling
 
-With `basalt serve --gpu 0,1 --gpu-mode pool`, the server runs one single-GPU engine per selected card. In a config file
+With `swaggifier serve --gpu 0,1 --gpu-mode pool`, the server runs one single-GPU engine per selected card. In a config file
 set `"gpu": "0,1", "gpu-mode": "pool"` in the model entry. `gpu: all` uses every visible card. Each card needs room for
 its own model and KV cache. The slot limit `max-running` applies per replica. Pool mode has no
 `gpu-share` setting.
@@ -99,7 +99,7 @@ or its room is gone) is refused too, with `use gpu 0`.
   that declines crosses to the second card as it does without it. The second card's prompt lane and its page-locked row buffers are
   opened once, on the first layer of a read that needs a non-zero share, and stay open for every read after them, until the prompt
   path is torn down; a read whose shares are all zero never opens them. If the lane cannot be opened for a layer the arena does not
-  cover, the whole prompt read fails (a `basalt::log::warn` line with the reason is the operator's clue) - a large prompt can fail
+  cover, the whole prompt read fails (a `swaggifier::log::warn` line with the reason is the operator's clue) - a large prompt can fail
   on a card that is out of room rather than run slower.
 - **Prompt layers (Flash-Next, Qwen3.8-27B).** A long fresh part of a prompt is read as a pipeline over the cards while no other
   conversation decodes: the main card reads the first layers of a chunk and hands it on, a peer reads the next layers while the cards
@@ -126,7 +126,7 @@ What a peer does and does not change:
 - **GLM-5.3-Flash:** over the perplexity gate's real text a GeForce RTX 4070 Ti SUPER peer took 51.6% of the main tier's expert lookups
   and ran the gate 28% faster (422.4 against 586.5 s), with perplexity inside the tier's own run-to-run band - 5.5328 against 5.5217,
   where two one-card runs of the same rows agree on 92.55% of the picks. Nothing pinned, which is what a user runs,
-  `basalt-bench` over two 1,200-token fixtures in alternating arms reads 15.2 against **20.1** tok/s over `conv` and
+  `swaggifier-bench` over two 1,200-token fixtures in alternating arms reads 15.2 against **20.1** tok/s over `conv` and
   16.8 against **23.2** over `prose` (+32% and +38%), the peer taking 48% of the lookups off the host's path. With the
   tier frozen, so the peer computes only the experts it holds, a decode run is 12.5% faster - the frozen arm
   understates the peer by 3x ([GLM-5.3-Flash](../models/glm-5-3-flash.md#two-cards)).

@@ -1,9 +1,9 @@
-// src/prefill/moe_fp4.cu - see include/basalt/prefill/moe_fp4.hpp.
+// src/prefill/moe_fp4.cu - see include/swaggifier/prefill/moe_fp4.hpp.
 // The block-scaled MMA wrapper and the tile structure (64-token tiles x 128 weight rows, eight warps, activation
 // fragments through ldmatrix, scale registers per 64-wide K step) follow Infernix's grouped NVFP4 GEMM
 // (src/ops/offloaded_sparse_moe/cuda/wide_expert.cuh, src/ops/common/mma.cuh).
 // Adapted from Infernix (Ian Ranson and contributors), Apache-2.0: see THIRD_PARTY_LICENSES.
-#include "basalt/prefill/moe_fp4.hpp"
+#include "swaggifier/prefill/moe_fp4.hpp"
 
 #include <cuda.h>
 #include <cuda_bf16.h>
@@ -16,9 +16,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include "basalt/log.hpp"
+#include "swaggifier/log.hpp"
 
-namespace basalt::prefill::fp4 {
+namespace swaggifier::prefill::fp4 {
 namespace {
 
 constexpr int kRowsPerBlock = 128;
@@ -38,12 +38,12 @@ constexpr int kThreads = 256;
 
 void ck(cudaError_t e, const char* what) {
     if (e != cudaSuccess) {
-        basalt::log::error("basalt", "prefill fp4: %s: %s", what, cudaGetErrorString(e));
+        swaggifier::log::error("swaggifier", "prefill fp4: %s: %s", what, cudaGetErrorString(e));
         std::exit(1);
     }
 }
 
-#if BASALT_CUDA_CC >= 100
+#if SWAGGIFIER_CUDA_CC >= 100
 __device__ __forceinline__ uint32_t smem_addr(const void* p) { return (uint32_t) __cvta_generic_to_shared(p); }
 
 __device__ __forceinline__ void ldmatrix_x4(unsigned& r0, unsigned& r1, unsigned& r2, unsigned& r3, unsigned addr) {
@@ -1492,7 +1492,7 @@ template <bool GATE> void launch(const Args& a, int map_rows, size_t w_off, int6
     using S = Shape<GATE>;
     const EncodeFn f = encode_fn();
     if (f == nullptr) {
-        basalt::log::error("basalt", "prefill fp4: cuTensorMapEncodeTiled is unavailable");
+        swaggifier::log::error("swaggifier", "prefill fp4: cuTensorMapEncodeTiled is unavailable");
         std::exit(1);
     }
     static thread_local Maps maps;
@@ -1500,7 +1500,7 @@ template <bool GATE> void launch(const Args& a, int map_rows, size_t w_off, int6
     for (int j = 0; j < a.n; ++j) {
         const uint8_t* base = a.blob[j] + w_off;
         if (((uintptr_t) base & 15u) != 0) {
-            basalt::log::error("basalt", "prefill fp4: an expert matrix is not 16-byte aligned");
+            swaggifier::log::error("swaggifier", "prefill fp4: an expert matrix is not 16-byte aligned");
             std::exit(1);
         }
         const cuuint64_t dim[2] = {row_bytes, (cuuint64_t) map_rows}, str[1] = {row_bytes};
@@ -1509,7 +1509,7 @@ template <bool GATE> void launch(const Args& a, int map_rows, size_t w_off, int6
               CU_TENSOR_MAP_INTERLEAVE_NONE, CU_TENSOR_MAP_SWIZZLE_NONE,
               GATE ? CU_TENSOR_MAP_L2_PROMOTION_L2_128B : CU_TENSOR_MAP_L2_PROMOTION_NONE,
               CU_TENSOR_MAP_FLOAT_OOB_FILL_NONE) != CUDA_SUCCESS) {
-            basalt::log::error("basalt", "prefill fp4: expert tensor map failed");
+            swaggifier::log::error("swaggifier", "prefill fp4: expert tensor map failed");
             std::exit(1);
         }
     }
@@ -1548,7 +1548,7 @@ void plan(const int32_t* bounds, int n, int32_t* tile_off, void* stream) {
 }
 
 void plan_blocks(const int32_t* bounds, int n, int32_t* tile_off, int32_t* blk_off, void* stream, int32_t* blk_gate) {
-    if (n <= 0 || n > 1024) { basalt::log::error("basalt", "prefill fp4: %d experts to plan", n); std::exit(1); }
+    if (n <= 0 || n > 1024) { swaggifier::log::error("swaggifier", "prefill fp4: %d experts to plan", n); std::exit(1); }
     plan_blocks_kernel<<<1, (n + 31) / 32 * 32, 0, (cudaStream_t) stream>>>(bounds, n, tile_off, blk_off, blk_gate, tma::kGateTiles);
     ck(cudaGetLastError(), "plan blocks");
 }
@@ -1566,14 +1566,14 @@ void quantize(const float* x, const int32_t* ids, const int32_t* bounds, const i
     if (two) {
         if (cols == 1152) quantize_kernel<3, false, true><<<grid, 256, 0, s>>>(x, ids, bounds, tile_off, n, (uint8_t*) a4, gs, (int) cols, ld, rows);
         else if (cols == 704) quantize_kernel<2, false, true><<<grid, 256, 0, s>>>(x, ids, bounds, tile_off, n, (uint8_t*) a4, gs, (int) cols, ld, rows);
-        else { basalt::log::error("basalt", "prefill fp4: %lld columns (two terms)", (long long) cols); std::exit(1); }
+        else { swaggifier::log::error("swaggifier", "prefill fp4: %lld columns (two terms)", (long long) cols); std::exit(1); }
     } else if (cols == 2560) quantize_kernel<5, false><<<grid, 256, 0, s>>>(x, ids, bounds, tile_off, n, (uint8_t*) a4, gs, (int) cols, ld, rows);
     else if (cols == 2048) quantize_kernel<4, false><<<grid, 256, 0, s>>>(x, ids, bounds, tile_off, n, (uint8_t*) a4, gs, (int) cols, ld, rows);
     else if (cols == 512) quantize_kernel<1, false><<<grid, 256, 0, s>>>(x, ids, bounds, tile_off, n, (uint8_t*) a4, gs, (int) cols, ld, rows);
     else if (cols == 640) quantize_kernel<2, false><<<grid, 256, 0, s>>>(x, ids, bounds, tile_off, n, (uint8_t*) a4, gs, (int) cols, ld, rows);
     else if (cols == 5120) quantize_kernel<10, false><<<grid, 256, 0, s>>>(x, ids, bounds, tile_off, n, (uint8_t*) a4, gs, (int) cols, ld, rows);
     else if (cols == 17408) quantize_kernel<34, false><<<grid, 256, 0, s>>>(x, ids, bounds, tile_off, n, (uint8_t*) a4, gs, (int) cols, ld, rows);
-    else { basalt::log::error("basalt", "prefill fp4: %lld columns", (long long) cols); std::exit(1); }
+    else { swaggifier::log::error("swaggifier", "prefill fp4: %lld columns", (long long) cols); std::exit(1); }
     ck(cudaGetLastError(), "quantize");
 }
 
@@ -1584,7 +1584,7 @@ void quantize_f16(const uint16_t* x, const int32_t* bounds, const int32_t* tile_
     const cudaStream_t s = (cudaStream_t) stream;
     if (cols == 1152 || cols == 1536) quantize_f16_kernel<3><<<grid, 256, 0, s>>>(x, bounds, tile_off, n, (uint8_t*) a4, gs, (int) cols, ld, rows);
     else if (cols == 512) quantize_f16_kernel<1><<<grid, 256, 0, s>>>(x, bounds, tile_off, n, (uint8_t*) a4, gs, (int) cols, ld, rows);
-    else { basalt::log::error("basalt", "prefill fp4: %lld fp16 columns", (long long) cols); std::exit(1); }
+    else { swaggifier::log::error("swaggifier", "prefill fp4: %lld fp16 columns", (long long) cols); std::exit(1); }
     ck(cudaGetLastError(), "quantize_f16");
 }
 
@@ -1594,7 +1594,7 @@ void quantize_tokens_f16(const uint16_t* x, int64_t tokens, int64_t cols, int64_
     const cudaStream_t s = (cudaStream_t) stream;
     if (cols == 2560) quantize_kernel<5, true, false, uint16_t><<<grid, 256, 0, s>>>(x, nullptr, nullptr, nullptr, 0, (uint8_t*) a4, gs, (int) cols, ld, tokens);
     else if (cols == 2048) quantize_kernel<4, true, false, uint16_t><<<grid, 256, 0, s>>>(x, nullptr, nullptr, nullptr, 0, (uint8_t*) a4, gs, (int) cols, ld, tokens);
-    else { basalt::log::error("basalt", "prefill fp4: %lld FP16 token columns", (long long) cols); std::exit(1); }
+    else { swaggifier::log::error("swaggifier", "prefill fp4: %lld FP16 token columns", (long long) cols); std::exit(1); }
     ck(cudaGetLastError(), "quantize tokens f16");
 }
 
@@ -1610,12 +1610,12 @@ void quantize_tokens(const float* x, int64_t tokens, int64_t cols, int64_t ld, v
         else if (cols == 2048) quantize_kernel<4, true, true><<<grid, 256, 0, s>>>(x, nullptr, nullptr, nullptr, 0, (uint8_t*) a4, gs, (int) cols, ld, tokens);
         else if (cols == 2816) quantize_kernel<6, true, true><<<grid, 256, 0, s>>>(x, nullptr, nullptr, nullptr, 0, (uint8_t*) a4, gs, (int) cols, ld, tokens);
         else if (cols == 1536) quantize_kernel<3, true, true><<<grid, 256, 0, s>>>(x, nullptr, nullptr, nullptr, 0, (uint8_t*) a4, gs, (int) cols, ld, tokens);
-        else { basalt::log::error("basalt", "prefill fp4: %lld token columns (two terms)", (long long) cols); std::exit(1); }
+        else { swaggifier::log::error("swaggifier", "prefill fp4: %lld token columns (two terms)", (long long) cols); std::exit(1); }
     } else if (cols == 2560) quantize_kernel<5, true><<<grid, 256, 0, s>>>(x, nullptr, nullptr, nullptr, 0, (uint8_t*) a4, gs, (int) cols, ld, tokens);
     else if (cols == 2048) quantize_kernel<4, true><<<grid, 256, 0, s>>>(x, nullptr, nullptr, nullptr, 0, (uint8_t*) a4, gs, (int) cols, ld, tokens);
     else if (cols == 512) quantize_kernel<1, true><<<grid, 256, 0, s>>>(x, nullptr, nullptr, nullptr, 0, (uint8_t*) a4, gs, (int) cols, ld, tokens);
     else if (cols == 640) quantize_kernel<2, true><<<grid, 256, 0, s>>>(x, nullptr, nullptr, nullptr, 0, (uint8_t*) a4, gs, (int) cols, ld, tokens);
-    else { basalt::log::error("basalt", "prefill fp4: %lld columns", (long long) cols); std::exit(1); }
+    else { swaggifier::log::error("swaggifier", "prefill fp4: %lld columns", (long long) cols); std::exit(1); }
     ck(cudaGetLastError(), "quantize tokens");
 }
 
@@ -1657,12 +1657,12 @@ void run(const Product& p, void* stream) {
     if (p.base || p.blobs) {   // a layer's experts in one launch
         if (p.n <= 0 || p.blocks <= 0) return;
         if ((p.ids != nullptr) != p.swiglu || !p.blk_off) {
-            basalt::log::error("basalt", "prefill fp4: a layer's experts need blk_off and token rows with the gate");
+            swaggifier::log::error("swaggifier", "prefill fp4: a layer's experts need blk_off and token rows with the gate");
             std::exit(1);
         }
         const bool wide = p.two && p.w_rows % kRows256 == 0;
         if (p.w_cols % 64 || (!wide && (p.w_cols / 64 * 36) % 8)) {
-            basalt::log::error("basalt", "prefill fp4: %lld weight columns (whole 64-value blocks; the 128-row tiles take 8-byte rows)",
+            swaggifier::log::error("swaggifier", "prefill fp4: %lld weight columns (whole 64-value blocks; the 128-row tiles take 8-byte rows)",
                                (long long) p.w_cols);
             std::exit(1);
         }
@@ -1689,7 +1689,7 @@ void run(const Product& p, void* stream) {
     }
     if (p.n <= 0 || p.max_rows <= 0) return;
     if ((p.ids != nullptr) != p.swiglu || p.gelu || p.w_cols % kKTile) {
-        basalt::log::error("basalt", "prefill fp4: token rows go with the SwiGLU output only (whole k-tiles, no GELU)");
+        swaggifier::log::error("swaggifier", "prefill fp4: token rows go with the SwiGLU output only (whole k-tiles, no GELU)");
         std::exit(1);
     }
     GemmArgs a{};
@@ -1717,7 +1717,7 @@ int run_length(const Group& g, int i0, int64_t row_cap) {
 
 void run_experts(const Group& g, int i0, int n, void* stream) {
     const int kN = g.n_embd, kFF = g.ff;
-    if (kN <= 0 || kFF <= 0) { basalt::log::error("basalt", "prefill fp4: the group names no expert widths"); std::exit(1); }
+    if (kN <= 0 || kFF <= 0) { swaggifier::log::error("swaggifier", "prefill fp4: the group names no expert widths"); std::exit(1); }
     const int32_t* bh = g.bounds_host + i0;
     const int64_t r0 = bh[0], nr = bh[n] - r0;
     int64_t maxr = 0;
@@ -1754,11 +1754,11 @@ int run_group(const Group& g, int64_t row_cap, void* stream) {
 void run_batch(const Batch& b, void* stream) {
     if (b.n <= 0 || b.total_rows <= 0) return;
     if (b.n > kMaxBatch) {
-        basalt::log::error("basalt", "prefill fp4: batch of %d experts exceeds %d", b.n, kMaxBatch);
+        swaggifier::log::error("swaggifier", "prefill fp4: batch of %d experts exceeds %d", b.n, kMaxBatch);
         std::exit(1);
     }
     const int kN = b.n_embd, kFF = b.ff;
-    if (kN <= 0 || kFF <= 0) { basalt::log::error("basalt", "prefill fp4: the batch names no expert widths"); std::exit(1); }
+    if (kN <= 0 || kFF <= 0) { swaggifier::log::error("swaggifier", "prefill fp4: the batch names no expert widths"); std::exit(1); }
     const cudaStream_t s = (cudaStream_t) stream;
     const int64_t blocks = max_blocks(b.total_rows, b.n);
     const unsigned qblocks = (unsigned) std::min<int64_t>(1024, (b.total_rows + 7) / 8);
@@ -1812,7 +1812,7 @@ void warm() {
     (void) cudaFuncGetAttributes(&a, rebase_kernel);
     (void) cudaGetLastError();
 }
-#elif BASALT_CUDA_CC >= 89
+#elif SWAGGIFIER_CUDA_CC >= 89
 // Ada Lovelace (sm_89): native mma.sync.aligned.m16n8k16.row.col.f32.f16.f16.f32 over in-place NVFP4 blobs.
 // Activations are stored row-major as FP16 (no FP4 double-term quantization); weights unpack E2M1 * UE4M3 directly
 // into FP16 pairs per 16-value sub-block in registers, matching NVFP4 precision with full FP32 accumulation.
@@ -2247,7 +2247,7 @@ void plan(const int32_t* bounds, int n, int32_t* tile_off, void* stream) {
 void plan_blocks(const int32_t* bounds, int n, int32_t* tile_off, int32_t* blk_off, void* stream, int32_t* blk_gate) {
     (void) blk_gate;
     if (n <= 0 || n > 1024) {
-        basalt::log::error("basalt", "prefill fp4: plan_blocks supports 1..1024 experts (got %d)", n);
+        swaggifier::log::error("swaggifier", "prefill fp4: plan_blocks supports 1..1024 experts (got %d)", n);
         std::exit(1);
     }
     int p2 = 1;
@@ -2291,7 +2291,7 @@ void quantize_tokens(const float* x, int64_t tokens, int64_t cols, int64_t ld, v
 void gather_tails(const Product& p, size_t tail_off, float* dst, void* stream) {
     if (p.n <= 0) return;
     if (p.n > kMaxExperts) {
-        basalt::log::error("basalt", "prefill fp4: gather_tails supports 1..%d experts (got %d)", kMaxExperts, p.n);
+        swaggifier::log::error("swaggifier", "prefill fp4: gather_tails supports 1..%d experts (got %d)", kMaxExperts, p.n);
         std::exit(1);
     }
     AdaGemmArgs a{};
@@ -2304,14 +2304,14 @@ void run(const Product& p, void* stream) {
     if (flat) {
         if (p.n <= 0 || p.blocks <= 0) return;
         if (p.w_rows % kAdaBR != 0 || p.w_cols % kAdaBK != 0 || p.n > 1024 || (p.ids != nullptr) != p.swiglu || !p.blk_off) {
-            basalt::log::error("basalt", "prefill fp4: bad Ada shape [%lld x %lld] n=%d",
+            swaggifier::log::error("swaggifier", "prefill fp4: bad Ada shape [%lld x %lld] n=%d",
                                (long long) p.w_rows, (long long) p.w_cols, p.n);
             std::exit(1);
         }
     } else {
         if (p.n <= 0 || p.max_rows <= 0) return;
         if (p.w_rows % kAdaBR != 0 || p.w_cols % kAdaBK != 0 || p.n > kMaxExperts || (p.ids != nullptr) != p.swiglu) {
-            basalt::log::error("basalt", "prefill fp4: bad Ada blob shape [%lld x %lld] n=%d",
+            swaggifier::log::error("swaggifier", "prefill fp4: bad Ada blob shape [%lld x %lld] n=%d",
                                (long long) p.w_rows, (long long) p.w_cols, p.n);
             std::exit(1);
         }
@@ -2424,10 +2424,10 @@ void quantize_tokens_f16(const uint16_t* x, int64_t tokens, int64_t cols, int64_
     }
 }
 void run_batch(const Batch&, void*) {
-    basalt::log::error("basalt", "prefill fp4: run_batch requires sm_100+");
+    swaggifier::log::error("swaggifier", "prefill fp4: run_batch requires sm_100+");
     std::exit(1);
 }
 void warm() {}
 
-#endif  // BASALT_CUDA_CC >= 100 / >= 89
-}  // namespace basalt::prefill::fp4
+#endif  // SWAGGIFIER_CUDA_CC >= 100 / >= 89
+}  // namespace swaggifier::prefill::fp4

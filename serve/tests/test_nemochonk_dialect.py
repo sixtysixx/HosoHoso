@@ -104,8 +104,8 @@ class NemoChonkDialectTests(unittest.TestCase):
         d = NemoChonk()
         self.assertIn("high", d.supported_efforts())
 
-    def test_basalt_config_is_nemochonk_full_context(self):
-        cfg_path = ROOT / "basalt_config.json"
+    def test_swaggifier_config_is_nemochonk_full_context(self):
+        cfg_path = ROOT / "swaggifier_config.json"
         cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
         self.assertEqual(cfg["engine"]["max-context"], 262144)
         self.assertEqual(cfg["models"][0]["alias"], "NemoChonk-Nano-95B-A7B-Preview")

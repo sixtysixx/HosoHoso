@@ -13,8 +13,8 @@
 // through read_row, issue/collect, gather_rows and gather_batch, in the mapped and Direct modes, with rows at every
 // head's boundaries (the bias follows the head, and the rows after the last head's vocabulary take the last head's bias), on
 // a table of a few dozen rows whose head ranges come in through PleIoOptions::consts; (4) the decoder against checksums computed by tools/convert/exl3.py.
-#include "basalt/artifact/gguf_reader.hpp"
-#include "basalt/models/qwen4exp/kernels/ngram.hpp"
+#include "swaggifier/artifact/gguf_reader.hpp"
+#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -29,7 +29,7 @@
 
 namespace {
 
-namespace k = basalt::kernels;
+namespace k = swaggifier::kernels;
 
 constexpr uint32_t kExl3TypeBase = 180;
 constexpr uint32_t kMul1 = 0x83DCD12Du;
@@ -168,15 +168,15 @@ void check_geometry() {
     for (int K = 1; K <= 8; ++K) {
         int elems = 0, bytes = 0;
         const uint32_t type = kExl3TypeBase + (uint32_t) K;
-        if (!basalt::block_geometry(type, elems, bytes) || elems != k::PLE_HEAD_DIM || bytes != 2 + 20 * K ||
+        if (!swaggifier::block_geometry(type, elems, bytes) || elems != k::PLE_HEAD_DIM || bytes != 2 + 20 * K ||
             bytes != k::ple_exl3_row_bytes(K) || bytes != (int) (sizeof(uint16_t) * (1 + k::PLE_HEAD_DIM * K / 16)))
             fail("geometry K=%d: block_geometry disagrees", K);
         char name[16];
         std::snprintf(name, sizeof name, "EXL3R_%d", K);
-        if (std::strcmp(basalt::ggml_type_name(type), name) != 0) fail("type name K=%d", K);
+        if (std::strcmp(swaggifier::ggml_type_name(type), name) != 0) fail("type name K=%d", K);
     }
     int e, b;
-    if (basalt::block_geometry(180, e, b) || basalt::block_geometry(189, e, b)) fail("geometry: 180 or 189 is a row type");
+    if (swaggifier::block_geometry(180, e, b) || swaggifier::block_geometry(189, e, b)) fail("geometry: 180 or 189 is a row type");
 }
 
 // (2)

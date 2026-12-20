@@ -1,8 +1,8 @@
 // tests/kernels/moe_mxfp8_test.cpp - prefill::mxfp8 parity against double-precision CPU reference on real Inkling 2
 // Mini expert shapes (E=2304, F=1152) and --bench TOP/s. Exit 77 without a GPU.
-#include "basalt/prefill/moe_mxfp8.hpp"
+#include "swaggifier/prefill/moe_mxfp8.hpp"
 #define GGML_COMMON_DECL_CPP
-#include "basalt/ggml/ggml_common.h"
+#include "swaggifier/ggml/ggml_common.h"
 
 #include <cuda_fp16.h>
 #include <cuda_fp8.h>
@@ -16,7 +16,7 @@
 #include <random>
 #include <vector>
 
-namespace mx = basalt::prefill::mxfp8;
+namespace mx = swaggifier::prefill::mxfp8;
 
 namespace {
 void ck(cudaError_t e, const char* what) {
@@ -253,7 +253,7 @@ int main(int argc, char** argv) {
         }
     }
     ck(cudaGetLastError(), "final");
-#if BASALT_CUDA_CC >= 100
+#if SWAGGIFIER_CUDA_CC >= 100
     std::printf("moe_mxfp8 parity: max_h_rel=%.3e (fp16), max_down_rel=%.3e (fp32), non_finite=%d\n", max_h_err, max_d_err, non_finite);
     if (non_finite > 0 || !std::isfinite(max_h_err) || !std::isfinite(max_d_err) || max_h_err > 2e-3 || max_d_err > 2e-5) {
         std::printf("FAIL parity!\n");

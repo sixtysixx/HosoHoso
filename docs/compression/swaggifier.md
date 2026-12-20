@@ -1,13 +1,13 @@
 # Swaggifier
 
-Swaggifier is the model-compression and Basalt-pack toolset. It is split into separate components so each workflow has its own entry point and documentation:
+Swaggifier is the model-compression and Swaggifier pack toolset. It is split into separate components so each workflow has its own entry point and documentation:
 
 | Component | What it covers | Details |
 | --- | --- | --- |
 | **Swaggifier** | Desktop GUI, CLI entry point, backends, build and script discovery | this page |
 | **Swaggified Compression** | Sensitivity allocation, `llama-quantize`, imatrix, AWQ/GPTQ, evaluation | [compression.md](compression.md) |
 | **Swaggified Finetune** | Benchmark-derived data, DistillKit QLoRA, knowledge training, export | [finetune.md](finetune.md) |
-| **Swaggified Basalt Packs** | Build, convert, serve and bench `.basalt` packs | [basalt.md](basalt.md) |
+| **Swaggifier Native Packs** | Build, convert, serve and bench `.swaggifier` packs | [swaggifier-packs.md](swaggifier-packs.md) |
 | **Abliteration** | Refusal-direction removal before compression | [abliteration.md](abliteration.md) |
 | **GUI** | Wails3 desktop app details | [gui.md](gui.md) |
 | **Results** | Measured PPL, throughput and model findings | [results.md](results.md) |
@@ -28,7 +28,7 @@ The CLI remains available directly:
 ## Backends
 
 - **llama.cpp GGUF compression** — see [Swaggified Compression](compression.md).
-- **Basalt** — build, convert, serve and bench `.basalt` packs; see [Swaggified Basalt Packs](basalt.md).
+- **Swaggifier** — build, convert, serve and bench `.swaggifier` packs; see [Swaggifier Native Packs](swaggifier-packs.md).
 - **Finetune** — prepare data and train/export before compression; see [Swaggified Finetune](finetune.md).
 
 ## Building the exe (Wails3)

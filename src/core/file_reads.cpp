@@ -1,14 +1,14 @@
 // src/core/file_reads.cpp - expert blobs read from the pack into RAM places, off the caller's thread.
-#include "basalt/core/file_reads.hpp"
+#include "swaggifier/core/file_reads.hpp"
 
-#include "basalt/log.hpp"
-#include "basalt/platform/file.hpp"
-#include "basalt/platform/memory.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/platform/file.hpp"
+#include "swaggifier/platform/memory.hpp"
 
 #include <algorithm>
 #include <cstring>
 
-namespace basalt::core {
+namespace swaggifier::core {
 namespace {
 
 constexpr uint32_t kPiece = 1u << 20;    // one unbuffered read
@@ -44,7 +44,7 @@ bool FileReads::open(const std::string& path, int fd, std::string& err) {
             return false;
         }
     } else {
-        basalt::log::warn("basalt", "file experts read through the file cache: %s", why.c_str());
+        swaggifier::log::warn("swaggifier", "file experts read through the file cache: %s", why.c_str());
     }
     try {
         thread_ = std::thread([this] { run(); });
@@ -167,4 +167,4 @@ bool FileReads::read_direct(const std::vector<Blob>& blobs) {
     return ok;
 }
 
-}  // namespace basalt::core
+}  // namespace swaggifier::core

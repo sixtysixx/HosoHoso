@@ -17,11 +17,11 @@
 // new vs old <= 2e-3 x scale). It takes batch independence bitwise and prints its output hash; the other
 // formats' hashes must not move.
 // Usage: qsa_prompt_attn_parity [context=32768] [queries=2048] [reps=5]
-#include "basalt/models/qwen4exp/kernels/qsa.hpp"
-#include "basalt/models/qwen4exp/kernels/qsa_decode_attn.hpp"
-#include "basalt/models/qwen4exp/kernels/qsa_prompt_attn.hpp"
-#include "basalt/models/qwen4exp/kernels/kv_q4.hpp"
-#include "basalt/models/qwen4exp/prefill/kernels.hpp"
+#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
+#include "swaggifier/models/qwen4exp/kernels/qsa_decode_attn.hpp"
+#include "swaggifier/models/qwen4exp/kernels/qsa_prompt_attn.hpp"
+#include "swaggifier/models/qwen4exp/kernels/kv_q4.hpp"
+#include "swaggifier/models/qwen4exp/prefill/kernels.hpp"
 #include "nvfp4_oracle.hpp"
 
 #include <cuda_fp16.h>
@@ -35,7 +35,7 @@
 #include <random>
 #include <vector>
 
-namespace k = basalt::kernels;
+namespace k = swaggifier::kernels;
 
 namespace {
 void ck(cudaError_t e, const char* w) {
@@ -316,9 +316,9 @@ int run(int fmt, int64_t ctx, int64_t nq, int reps) {
                     std::exit(2);
                 }
                 k::fwht256_inplace_cuda(d_at, nq * NH, nullptr);
-                basalt::prefill::gate_attn(d_at, d_qf, d_b, nq, nullptr);
+                swaggifier::prefill::gate_attn(d_at, d_qf, d_b, nq, nullptr);
             } else {
-                basalt::prefill::gate_attn(d_new, d_qf, d_b, nq, nullptr);
+                swaggifier::prefill::gate_attn(d_new, d_qf, d_b, nq, nullptr);
             }
         };
         fused_run();

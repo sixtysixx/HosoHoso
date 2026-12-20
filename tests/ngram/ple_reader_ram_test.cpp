@@ -1,7 +1,7 @@
 // tests/ngram/ple_reader_ram_test.cpp - CPU unit test for PleReader::open_ram (--ple-io ram), rows of a table held
 // in memory: byte-for-byte parity with Direct reads across misaligned rows, straddles, duplicates, out-of-range
 // zero-fill, empty tickets, concurrent issue/collect, mode switching, RAM accounting and error paths.
-#include "basalt/ngram/ple_reader.hpp"
+#include "swaggifier/ngram/ple_reader.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -15,7 +15,7 @@
 #include <thread>
 #include <vector>
 
-namespace ng = basalt::ngram;
+namespace ng = swaggifier::ngram;
 
 namespace {
 
@@ -209,7 +209,7 @@ void test_errors() {
 
 int main() {
     const auto tag = std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
-    const std::filesystem::path dir = std::filesystem::temp_directory_path() / ("basalt_ple_ram_" + tag);
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / ("swaggifier_ple_ram_" + tag);
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
     if (ec) {

@@ -1,23 +1,23 @@
 #include "common.hpp"
 #include "expert_plan.hpp"
 #include "diagnostics.hpp"
-#include "basalt/core/load_progress.hpp"
-#include "basalt/models/qwen4exp/decode/verify.hpp"
-#include "basalt/core/on_device.hpp"
-#include "basalt/platform/compiler.hpp"
-#include "basalt/core/peer_experts.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/core/progress.hpp"
-#include "basalt/models/qwen4exp/kernels/dec_moe.hpp"
-#include "basalt/kernels/wait_abort.hpp"
-#include "basalt/log.hpp"
+#include "swaggifier/core/load_progress.hpp"
+#include "swaggifier/models/qwen4exp/decode/verify.hpp"
+#include "swaggifier/core/on_device.hpp"
+#include "swaggifier/platform/compiler.hpp"
+#include "swaggifier/core/peer_experts.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/core/progress.hpp"
+#include "swaggifier/models/qwen4exp/kernels/dec_moe.hpp"
+#include "swaggifier/kernels/wait_abort.hpp"
+#include "swaggifier/log.hpp"
 #include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <string>
 #include <thread>
 
-namespace basalt::core {
+namespace swaggifier::core {
 using namespace verify_detail;
 
 namespace verify_detail {
@@ -40,7 +40,7 @@ void release_live_verifiers(std::FILE* f) {
             const Clock::time_point t0 = Clock::now();
             const bool done = v->release_gpu_waits(5000);
             if (f != nullptr)
-                std::fprintf(f, "basalt: released the verify window's GPU waits: the GPU %s\n",
+                std::fprintf(f, "swaggifier: released the verify window's GPU waits: the GPU %s\n",
                              done ? ("finished in " + std::to_string((long long) ms_since(t0)) + " ms").c_str()
                                   : "did not finish within 5 s");
         }
@@ -63,7 +63,7 @@ bool Verifier::release_gpu_waits(int timeout_ms) {
         *(volatile uint32_t*) (h_flag_ + 8) = UINT32_MAX;
         *(volatile uint32_t*) (h_flag_ + 12) = UINT32_MAX;   // the hand-off a later stage's graph waits for
     }
-    basalt::kernels::wait_abort_release();   // the bounded device waits (mid chain, commit finisher) fall through
+    swaggifier::kernels::wait_abort_release();   // the bounded device waits (mid chain, commit finisher) fall through
     if (dm_ != nullptr) {   // the peer window stops at its next ring; CUDA0's waits on it pass
         *(volatile uint32_t*) (dm_->h_w + 0) = UINT32_MAX;
         *(volatile uint32_t*) (dm_->h_w + 16) = UINT32_MAX;
@@ -77,7 +77,7 @@ bool Verifier::release_gpu_waits(int timeout_ms) {
         dm_->tag_dirty = true;
     }
     std::atomic_thread_fence(std::memory_order_seq_cst);
-    basalt::platform::store_fence();
+    swaggifier::platform::store_fence();
     const OnDevice on_device(device_);
     const Clock::time_point t0 = Clock::now();
     for (cudaStream_t s : {cs_}) {
@@ -100,7 +100,7 @@ std::string Verifier::dm_note() const {
     const uint32_t seq = rd(h_seq_);
     std::string s = "; device plan: ring " + std::to_string(seq) + " published";
     if (seq >= 1 && (int64_t) seq <= d->rings) {
-        const basalt::kernels::DmRing& r = d->h_ring[seq - 1];
+        const swaggifier::kernels::DmRing& r = d->h_ring[seq - 1];
         s += " (entries: VRAM " + std::to_string(r.n_vram) + ", peer " + std::to_string(r.n_peer) + ", CPU " +
              std::to_string(r.n_cpu) + ")";
     }
@@ -115,7 +115,7 @@ std::string Verifier::dm_note() const {
         }
         s += "; peer card: rung for ring " + std::to_string(w & 0xffffu) + ((w >> 28) & 1u ? " (with entries)" : "") +
              ", finished ring " + std::to_string(done) + ", its kernel " + st;
-        const std::string ab = basalt::kernels::dec_moe_peer_diag(d->h_w + 32);
+        const std::string ab = swaggifier::kernels::dec_moe_peer_diag(d->h_w + 32);
         if (!ab.empty()) s += "; the peer window " + ab;
     }
     for (size_t q = 0; q < d->xp.size(); ++q) {
@@ -123,7 +123,7 @@ std::string Verifier::dm_note() const {
         const uint32_t w = rd(x.h_w + 0), done = rd(x.h_w + 16);
         s += "; peer " + std::to_string(q + 2) + ": rung for ring " + std::to_string(w & 0xffffu) +
              ((w >> 28) & 1u ? " (with entries)" : "") + ", finished ring " + std::to_string(done);
-        const std::string ab = basalt::kernels::dec_moe_peer_diag(x.h_w + 32);
+        const std::string ab = swaggifier::kernels::dec_moe_peer_diag(x.h_w + 32);
         if (!ab.empty()) s += ", its window " + ab;
     }
     return s;
@@ -166,4 +166,4 @@ void Verifier::diag(std::FILE* f) const {
     if (tail_on()) std::fprintf(f, "  %s\n", dm_note().c_str() + 2);
 }
 
-}  // namespace basalt::core
+}  // namespace swaggifier::core

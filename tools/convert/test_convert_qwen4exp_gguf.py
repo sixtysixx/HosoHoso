@@ -3,7 +3,7 @@ a dense one has n_expert 0): the weights it merges are split back, a dense model
 --sections-from takes from a pack built from the checkpoint.
 
     python3 -m unittest discover -s tools/convert -p 'test_convert_qwen4exp_gguf.py'
-    BASALT_QWEN4_GGUF_DIR=<dir with moe/moe.gguf, nople/nople.gguf, dense/dense.gguf> ...   # also converts the real tiny GGUFs
+    SWAGGIFIER_QWEN4_GGUF_DIR=<dir with moe/moe.gguf, nople/nople.gguf, dense/dense.gguf> ...   # also converts the real tiny GGUFs
     (those come from ~/poc/qwen4/mk_gguf.py: tiny transformers checkpoints through llama.cpp's convert_hf_to_gguf.py at 74e7f4465)"""
 import json
 import os
@@ -128,12 +128,12 @@ class NextnTest(unittest.TestCase):
             A.for_architecture("qwen4exp").split_source(self.model(self.tensors()), {**self.MD, "qwen4exp.nextn_predict_layers": 3})
 
 
-@unittest.skipUnless(os.environ.get("BASALT_QWEN4_GGUF_DIR"), "set BASALT_QWEN4_GGUF_DIR to convert llama.cpp's tiny Qwen4 GGUFs")
+@unittest.skipUnless(os.environ.get("SWAGGIFIER_QWEN4_GGUF_DIR"), "set SWAGGIFIER_QWEN4_GGUF_DIR to convert llama.cpp's tiny Qwen4 GGUFs")
 class TinyGgufTest(unittest.TestCase):
     def convert(self, kind):
-        d = Path(os.environ["BASALT_QWEN4_GGUF_DIR"]) / kind / f"{kind}.gguf"
+        d = Path(os.environ["SWAGGIFIER_QWEN4_GGUF_DIR"]) / kind / f"{kind}.gguf"
         with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp) / "p.basalt"
+            out = Path(tmp) / "p.swaggifier"
             run = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "convert.py"), "--gguf", str(d), "--out",
                                   str(out), "--no-vision"], capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stderr + run.stdout)
@@ -200,12 +200,12 @@ class MtpLostTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             # --one-copy: the index has the norms only, hc_fp8 the matrices
-            m, meta = self.pack(d / "one_copy.basalt", ["attn_hyper_connection.hc_norm.weight"], mix + ["blk.0.hc_attn_down.weight"])
+            m, meta = self.pack(d / "one_copy.swaggifier", ["attn_hyper_connection.hc_norm.weight"], mix + ["blk.0.hc_attn_down.weight"])
             self.assertEqual(convert.mtp_lost_matrices(m, meta), mix)
             # --hc-fp8 without --one-copy: the layer keeps its own copies, so the MTP drafter still runs
-            m, meta = self.pack(d / "hc_fp8.basalt", ["attn_hyper_connection.hc_norm.weight"] + [n[4:] for n in mix], mix)
+            m, meta = self.pack(d / "hc_fp8.swaggifier", ["attn_hyper_connection.hc_norm.weight"] + [n[4:] for n in mix], mix)
             self.assertEqual(convert.mtp_lost_matrices(m, meta), [])
-            m, meta = self.pack(d / "plain.basalt", ["attn_hyper_connection.hc_norm.weight"], None)   # no hc_fp8 at all
+            m, meta = self.pack(d / "plain.swaggifier", ["attn_hyper_connection.hc_norm.weight"], None)   # no hc_fp8 at all
             self.assertEqual(convert.mtp_lost_matrices(m, meta), [])
 
 
@@ -235,7 +235,7 @@ class Bf16ProjTest(unittest.TestCase):
             g.add_raw("blk.0.attn_k.weight", [64, 16], "BF16", w_bf16.tobytes())
             g.add_f32("blk.0.ffn_gate_inp.weight", rng.standard_normal((2, 64)).astype(np.float32))
             gguf = g.write(d / "m-00001-of-00001.gguf")
-            out = d / "out.basalt"
+            out = d / "out.swaggifier"
 
             orig_exp = convert.export_tokenizer
             convert.export_tokenizer = lambda *_: []
@@ -295,12 +295,12 @@ class Bf16ProjTest(unittest.TestCase):
             g.add_f32("blk.0.ffn_gate_inp.weight", rng.standard_normal((2, 64)).astype(np.float32))
             gguf = g.write(d / "m-00001-of-00001.gguf")
 
-            base_pack = d / "base.basalt"
-            out_pack = d / "out.basalt"
+            base_pack = d / "base.swaggifier"
+            out_pack = d / "out.swaggifier"
             bw = ModelWriter(str(base_pack))
             bw.add_bytes("dflash2/data", b"DFLASH2_PAYLOAD_" * 16)
             bw.add_bytes("meta", json.dumps({
-                "format": "basalt", "version": 2, "arch": "qwen4exp",
+                "format": "swaggifier", "version": 2, "arch": "qwen4exp",
                 "gguf_kv": {"tokenizer.ggml.tokens": ["<a>", "<b>"]},
                 "dflash2": {"section": "dflash2/data", "source": "dflash2-test"},
             }).encode("utf-8"))
@@ -363,7 +363,7 @@ class Bf16ProjTest(unittest.TestCase):
             mtp_dir.mkdir()
             args = convert.argparse.Namespace(
                 gguf=[str(gguf)], mmproj=None, hf_dir=None, dspark=None, dfly=None,
-                out=str(d / "out.basalt"), mtp_source=str(mtp_dir), mtp_dense=None, draft_vocab=None,
+                out=str(d / "out.swaggifier"), mtp_source=str(mtp_dir), mtp_dense=None, draft_vocab=None,
                 name="Tiny", compat_bf16=True, no_vision=True, force=True,
                 sections_from=None, dry_run=False, workers=1, dense_q6k=False,
                 nvfp4=False, checkpoint=None, dflash2=None, legacy_pack=False,

@@ -11,7 +11,7 @@
 #include <random>
 #include <vector>
 
-using namespace basalt::models::deepseek41;
+using namespace swaggifier::models::deepseek41;
 
 namespace {
 
@@ -34,8 +34,8 @@ void ref_scale_min_k4(int j, const uint8_t* q, uint8_t& d, uint8_t& m) {
 void ref_dequantize_row_q5_K(const uint8_t* x, float* y) {
     const uint8_t* ql = x + 48;        // x->qs
     const uint8_t* qh = x + 16;        // x->qh
-    const float d = basalt::fp16_to_fp32(read_u16(x));
-    const float min = basalt::fp16_to_fp32(read_u16(x + 2));
+    const float d = swaggifier::fp16_to_fp32(read_u16(x));
+    const float min = swaggifier::fp16_to_fp32(read_u16(x + 2));
     int is = 0;
     uint8_t sc, m;
     uint8_t u1 = 1, u2 = 2;
@@ -59,7 +59,7 @@ void ref_dequantize_row_q6_K(const uint8_t* x, float* y) {
     const uint8_t* ql = x;
     const uint8_t* qh = x + 128;
     const int8_t* sc = (const int8_t*) (x + 192);
-    const float d = basalt::fp16_to_fp32(read_u16(x + 208));
+    const float d = swaggifier::fp16_to_fp32(read_u16(x + 208));
     for (int n = 0; n < 256; n += 128) {
         for (int l = 0; l < 32; ++l) {
             const int is = l / 16;
@@ -176,7 +176,7 @@ int main() {
     }
     std::vector<float> got(256), want(256);
     engram_row_f32(kEngramIq4Nl, 256, row.data(), got.data());
-    for (int b = 0; b < 8; ++b) basalt::dequantize_iq4_nl(row.data() + b * 18, want.data() + b * 32);
+    for (int b = 0; b < 8; ++b) swaggifier::dequantize_iq4_nl(row.data() + b * 18, want.data() + b * 32);
     bad2 = std::memcmp(got.data(), want.data(), 256 * sizeof(float)) != 0;
     std::printf("IQ4_NL rows: %s\n", bad2 ? "FAIL" : "same as the block dequantizer");
     // the row geometry the pack's meta must agree with: 256 values a row, whole blocks only, 0 otherwise

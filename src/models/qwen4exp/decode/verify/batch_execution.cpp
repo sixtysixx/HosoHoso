@@ -1,29 +1,29 @@
 #include "common.hpp"
 #include "expert_plan.hpp"
 #include "diagnostics.hpp"
-#include "basalt/core/device_copy.hpp"
-#include "basalt/core/load_progress.hpp"
-#include "basalt/models/qwen4exp/decode/verify.hpp"
-#include "basalt/core/on_device.hpp"
-#include "basalt/platform/compiler.hpp"
-#include "basalt/core/peer_experts.hpp"
-#include "basalt/kernels/gdn_window.hpp"
-#include "basalt/models/qwen4exp/kernels/native_ple_postops.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/models/qwen4exp/kernels/ngram.hpp"
-#include "basalt/models/qwen4exp/kernels/qsa.hpp"
-#include "basalt/kernels/sampler.hpp"
-#include "basalt/core/progress.hpp"
-#include "basalt/models/qwen4exp/kernels/verify_kernels.hpp"
-#include "basalt/kernels/wait_abort.hpp"
-#include "basalt/models/qwen4exp/kernels/dec_moe.hpp"
-#include "basalt/log.hpp"
+#include "swaggifier/core/device_copy.hpp"
+#include "swaggifier/core/load_progress.hpp"
+#include "swaggifier/models/qwen4exp/decode/verify.hpp"
+#include "swaggifier/core/on_device.hpp"
+#include "swaggifier/platform/compiler.hpp"
+#include "swaggifier/core/peer_experts.hpp"
+#include "swaggifier/kernels/gdn_window.hpp"
+#include "swaggifier/models/qwen4exp/kernels/native_ple_postops.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
+#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
+#include "swaggifier/kernels/sampler.hpp"
+#include "swaggifier/core/progress.hpp"
+#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "swaggifier/kernels/wait_abort.hpp"
+#include "swaggifier/models/qwen4exp/kernels/dec_moe.hpp"
+#include "swaggifier/log.hpp"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <string>
 
-namespace basalt::core {
+namespace swaggifier::core {
 using namespace verify_detail;
 
 uint64_t Verifier::batch_graph_charge() const {
@@ -33,7 +33,7 @@ uint64_t Verifier::batch_graph_charge() const {
 
 bool Verifier::stage_batch(const int* slots, const int* lens, int S, const int32_t* tokens, const int64_t* pos0,
                            std::string& err) {
-    using namespace basalt::kernels;
+    using namespace swaggifier::kernels;
     if (!commit_flush(err)) return false;
     if (early_) { err = "verify: commit_early committed a window the session never kept"; return false; }
     int R = 0;
@@ -51,7 +51,7 @@ bool Verifier::stage_batch(const int* slots, const int* lens, int S, const int32
         }
     }
     if (released_.load()) { err = "verify: an earlier window never finished on the GPU; restart the engine"; return false; }
-    if (basalt::kernels::wait_abort_code() != 0) { err = "verify: a device wait timed out in an earlier window; restart the engine"; return false; }
+    if (swaggifier::kernels::wait_abort_code() != 0) { err = "verify: a device wait timed out in an earlier window; restart the engine"; return false; }
     const ModelGeometry& g = *g_;
     for (int s = 0; s < S; ++s)
         if (pos0[s] < 0 || pos0[s] + (lens != nullptr ? lens[s] : 1) > slots_[(size_t) slots[s]]->max_cells) {
@@ -139,7 +139,7 @@ bool Verifier::stage_batch(const int* slots, const int* lens, int S, const int32
 
 bool Verifier::run_slot_segs(const int* rows, const int* lens, int S, const int32_t* tokens, const int64_t* pos,
                              PoolMultiFn pool, void* user, int32_t* out, std::string& err) {
-    using namespace basalt::kernels;
+    using namespace swaggifier::kernels;
     const OnDevice on_device(device_);
     const ModelGeometry& g = *g_;
     if (gs_live_ && !gs_move(false, err)) return false;
@@ -179,7 +179,7 @@ bool Verifier::run_slot_segs(const int* rows, const int* lens, int S, const int3
         uint32_t spins = 0;
         progress_at("verify batch: waiting for the GPU to reach layer", l);
         while (*seq < want) {
-            basalt::platform::cpu_relax();
+            swaggifier::platform::cpu_relax();
             if ((++spins & 1023u) != 0) continue;
             const auto now = Clock::now();
             if (now - last_flush > std::chrono::microseconds(2000)) {
@@ -199,20 +199,20 @@ bool Verifier::run_slot_segs(const int* rows, const int* lens, int S, const int3
                 return false;
             }
         }
-        basalt::platform::load_fence();   // the ring was seen: what it covers is read after it
+        swaggifier::platform::load_fence();   // the ring was seen: what it covers is read after it
         const Clock::time_point b = Clock::now();
         cur_layer_ = want - 1;
         set_plan_slot();
         progress_at("verify batch: the CPU experts of layer", l);
         if (dm) {   // the ring's own rows and tiers: the pool computes the CPU's entries only
-            const basalt::kernels::DmRing& Rg = dm_->h_ring[k];
+            const swaggifier::kernels::DmRing& Rg = dm_->h_ring[k];
             sink_.ext_kind = Rg.kind;
             if (pool != nullptr) pool(user, dm_->h_x + (size_t) k * dm_->x_stride, Rg.ids, R, ss_->k, h_ymiss_, l);
             sink_.ext_kind = nullptr;
         } else if (pool != nullptr) pool(user, h_x_, h_ids_, R, ss_->k, h_ymiss_, l);
         progress_tick();
         std::atomic_thread_fence(std::memory_order_seq_cst);
-        basalt::platform::store_fence();
+        swaggifier::platform::store_fence();
         if (*(volatile uint32_t*) h_flagA_ != want) {        // the pool did not publish a plan: an empty one
             sink_.counts[0] = 0;
             sink_.counts[1] = 0;
@@ -236,7 +236,7 @@ bool Verifier::run_slot_segs(const int* rows, const int* lens, int S, const int3
     const bool dm_ok = !dm || dm_end(err);
     if (!window_intact(err) || !dm_ok) return false;
     if (se != cudaSuccess) { err = std::string("verify batch: ") + cudaGetErrorString(se); return false; }
-    if (!basalt::core::cuda_drain_error("the batch window's end")) {
+    if (!swaggifier::core::cuda_drain_error("the batch window's end")) {
         err = "verify batch: an error latched at the window's end";
         return false;
     }
@@ -315,16 +315,16 @@ bool Verifier::commit_slots_end(std::string& err) {
 bool Verifier::sample_rows(int S, std::string& err, bool sync) {
     bool any = false, wide = false;
     for (int t = 0; t < S; ++t) {
-        const basalt::kernels::SamplerParams& sp = slot_sp_[(size_t) last_rows_[t]];
+        const swaggifier::kernels::SamplerParams& sp = slot_sp_[(size_t) last_rows_[t]];
         wide = wide || (!sp.greedy && sp.temperature > 0.0f &&
-                        basalt::kernels::sampler_list_len(sp.top_k, (int) n_vocab_) > basalt::kernels::kSamplerNarrowMax);
+                        swaggifier::kernels::sampler_list_len(sp.top_k, (int) n_vocab_) > swaggifier::kernels::kSamplerNarrowMax);
     }
     if (wide && !exact_head_rows(S, err)) return false;
     // one launch for the sampled rows: each row its own slot's params and position, as its one-row call had
-    std::vector<basalt::kernels::SamplerParams> rows((size_t) S);
+    std::vector<swaggifier::kernels::SamplerParams> rows((size_t) S);
     bool pen_any = false;
     for (int t = 0; t < S; ++t) {
-        basalt::kernels::SamplerParams sp = slot_sp_[(size_t) last_rows_[t]];
+        swaggifier::kernels::SamplerParams sp = slot_sp_[(size_t) last_rows_[t]];
 
         const int j = h_segb_[t].j;
         if (sp.n_drawn > 0 && j < sp.n_drawn) {
@@ -347,19 +347,19 @@ bool Verifier::sample_rows(int S, std::string& err, bool sync) {
         pen_any = pen_any || pen;
         rows[(size_t) t] = sp;
     }
-    const bool batched = basalt::kernels::sample_rows_supported(rows.data(), S, (int) n_vocab_, cs_);
+    const bool batched = swaggifier::kernels::sample_rows_supported(rows.data(), S, (int) n_vocab_, cs_);
     if (batched) {
-        basalt::kernels::sample_rows_sorted(head_logits_, S, (int) n_vocab_, pen_any ? bh_d_ : nullptr,
+        swaggifier::kernels::sample_rows_sorted(head_logits_, S, (int) n_vocab_, pen_any ? bh_d_ : nullptr,
                                             pen_any ? bh_len_ : 0, rows.data(), m_out_, cs_);
         any = true;
     }
     for (int t = 0; t < S; ++t) {
-        const basalt::kernels::SamplerParams& sp = rows[(size_t) t];
+        const swaggifier::kernels::SamplerParams& sp = rows[(size_t) t];
         const bool pen = sp.penalty_last_n > 0;
         const bool greedy = sp.greedy || sp.temperature <= 0.0f;
         if (greedy && !pen) continue;   // the recorded greedy pick stands
         if (batched && !greedy) continue;
-        basalt::kernels::sample_tokens(head_logits_ + (size_t) t * (size_t) n_vocab_, 1, (int) n_vocab_,
+        swaggifier::kernels::sample_tokens(head_logits_ + (size_t) t * (size_t) n_vocab_, 1, (int) n_vocab_,
                                        pen ? bh_d_ + (size_t) t * (size_t) bh_len_ : nullptr, pen ? bh_len_ : 0, sp,
                                        m_out_ + t, cs_);
         any = true;
@@ -368,4 +368,4 @@ bool Verifier::sample_rows(int S, std::string& err, bool sync) {
     return true;
 }
 
-}  // namespace basalt::core
+}  // namespace swaggifier::core

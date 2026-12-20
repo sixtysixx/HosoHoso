@@ -156,7 +156,7 @@ class DeepSeekCheckpointTest(unittest.TestCase):
             return sorted(d.iterdir())
         convert.export_tokenizer = tokenizer_files
         try:
-            out = self.t / ("swapped.basalt" if swap_q_a else "base.basalt")
+            out = self.t / ("swapped.swaggifier" if swap_q_a else "base.swaggifier")
             a = dict(gguf=[str(gguf)], mmproj=None, out=str(out), mtp_source=None, mtp_dense=None, draft_vocab=None,
                      name="Tiny", compat_bf16=False, no_vision=False, force=False, sections_from=None)
             convert.convert(type("A", (), a)())
@@ -192,7 +192,7 @@ class DeepSeekCheckpointTest(unittest.TestCase):
         return b"".join(out)
 
     def test_dense_and_engram(self):
-        m = self.run_ck("nv.basalt")
+        m = self.run_ck("nv.swaggifier")
         meta = json.loads(m.read("meta"))
         self.assertEqual(m.read("experts"), self.expected_experts())
         self.assertNotIn("dense", m.names())
@@ -229,16 +229,16 @@ class DeepSeekCheckpointTest(unittest.TestCase):
     def test_streamed_shards_are_deleted(self):
         ck = self.t / "ck2"
         shutil.copytree(self.ck, ck)
-        self.run_ck("nv2.basalt", stream=True, ck=ck)
+        self.run_ck("nv2.swaggifier", stream=True, ck=ck)
         self.assertEqual(sorted(p.name for p in ck.iterdir()), ["config.json", "model.safetensors.index.json"])
-        self.assertEqual(ModelFile(str(self.t / "nv2.basalt")).read("experts"), self.expected_experts())
+        self.assertEqual(ModelFile(str(self.t / "nv2.swaggifier")).read("experts"), self.expected_experts())
 
     def test_a_layout_error_is_refused(self):
         swapped = self.make_base(swap_q_a=True)
         with self.assertRaises(SystemExit) as cm:
-            self.run_ck("bad.basalt", base=swapped)
+            self.run_ck("bad.swaggifier", base=swapped)
         self.assertIn("attn_q_a", str(cm.exception))
-        self.assertFalse((self.t / "bad.basalt").exists())
+        self.assertFalse((self.t / "bad.swaggifier").exists())
 
     def test_mxfp4_base_engram_and_standalone_import(self):
         import subprocess
@@ -280,13 +280,13 @@ class DeepSeekCheckpointTest(unittest.TestCase):
             return sorted(d.iterdir())
         convert.export_tokenizer = tokenizer_files
         try:
-            base_mx = self.t / "base_mxfp4.basalt"
+            base_mx = self.t / "base_mxfp4.swaggifier"
             a = dict(gguf=[str(gguf)], mmproj=None, out=str(base_mx), mtp_source=None, mtp_dense=None, draft_vocab=None,
                      name="Tiny", compat_bf16=False, no_vision=False, force=False, sections_from=None)
             convert.convert(type("A", (), a)())
         finally:
             convert.export_tokenizer = orig
-        m = self.run_ck("nv_from_mxfp4.basalt", base=base_mx)
+        m = self.run_ck("nv_from_mxfp4.swaggifier", base=base_mx)
         meta = json.loads(m.read("meta"))
         self.assertEqual(meta["checkpoint"]["engram"]["rel_rms_vs_sections_from"], 0.0)
 
@@ -321,14 +321,14 @@ class DeepSeekCheckpointTest(unittest.TestCase):
         (ck_x / "model.safetensors.index.json").write_text(json.dumps({"weight_map": where}))
         shutil.copy(self.ck / "config.json", ck_x / "config.json")
 
-        ref = self.run_ck("ref_same_shard.basalt")
-        got = self.run_ck("cross_shard.basalt", ck=ck_x, stream=False)
+        ref = self.run_ck("ref_same_shard.swaggifier")
+        got = self.run_ck("cross_shard.swaggifier", ck=ck_x, stream=False)
         for sec in ("experts", "engram", "gguf"):
             self.assertEqual(got.read(sec), ref.read(sec), sec)
 
         ck_stream = self.t / "ck_cross_stream"
         shutil.copytree(ck_x, ck_stream)
-        got_s = self.run_ck("cross_shard_stream.basalt", ck=ck_stream, stream=True)
+        got_s = self.run_ck("cross_shard_stream.swaggifier", ck=ck_stream, stream=True)
         for sec in ("experts", "engram", "gguf"):
             self.assertEqual(got_s.read(sec), ref.read(sec), sec)
         self.assertEqual(sorted(p.name for p in ck_stream.iterdir()), ["config.json", "model.safetensors.index.json"])
@@ -342,7 +342,7 @@ class DeepSeekCheckpointTest(unittest.TestCase):
         raw[base + head["layers.1.engram.embed.scale"]["data_offsets"][0]] = 255
         f.write_bytes(bytes(raw))
         with self.assertRaises(SystemExit) as cm:
-            self.run_ck("nan.basalt", ck=ck_nan)
+            self.run_ck("nan.swaggifier", ck=ck_nan)
         self.assertIn("NaN", str(cm.exception))
 
 

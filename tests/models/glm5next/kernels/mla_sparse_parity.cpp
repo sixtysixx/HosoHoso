@@ -74,7 +74,7 @@ void run_case(const char* name, int n_tokens, int n_head, int n_sel, int n_cells
         }
         if (!placed) ids[(size_t) t * n_sel] = (int) (rng.next() % cache_len[t]);  // ensure >= 1 valid
     }
-    const size_t ws = basalt::models::glm5next::mla_sparse_workspace_floats(n_tokens, n_head, n_sel);
+    const size_t ws = swaggifier::models::glm5next::mla_sparse_workspace_floats(n_tokens, n_head, n_sel);
     std::vector<float> gpu((size_t) n_tokens * n_head * 512), cpu((size_t) n_tokens * n_head * 512);
 
     float* d_q = (float*) d_alloc(q_abs.size() * 4);
@@ -88,7 +88,7 @@ void run_case(const char* name, int n_tokens, int n_head, int n_sel, int n_cells
     cudaMemcpy(d_ids, ids.data(), ids.size() * 4, cudaMemcpyHostToDevice);
     cudaMemcpy(d_cl, cache_len.data(), cache_len.size() * 4, cudaMemcpyHostToDevice);
 
-    basalt::models::glm5next::mla_sparse(d_q, d_lat, d_ids, d_cl, d_out, scale, n_tokens, n_head, n_sel, d_ws, 0);
+    swaggifier::models::glm5next::mla_sparse(d_q, d_lat, d_ids, d_cl, d_out, scale, n_tokens, n_head, n_sel, d_ws, 0);
     check(cudaGetLastError() == cudaSuccess, "mla_sparse launches");
     check(cudaDeviceSynchronize() == cudaSuccess, "mla_sparse runs");
     cudaMemcpy(gpu.data(), d_out, gpu.size() * 4, cudaMemcpyDeviceToHost);
@@ -118,7 +118,7 @@ void run_case(const char* name, int n_tokens, int n_head, int n_sel, int n_cells
     float* d_one = (float*) d_alloc((size_t) n_head * 512 * 4);
     double alone = 0.0;
     for (int t = 0; t < n_tokens; ++t) {
-        basalt::models::glm5next::mla_sparse(d_q + (size_t) t * n_head * 512, d_lat, d_ids + (size_t) t * n_sel,
+        swaggifier::models::glm5next::mla_sparse(d_q + (size_t) t * n_head * 512, d_lat, d_ids + (size_t) t * n_sel,
                                              d_cl + t, d_one, scale, 1, n_head, n_sel, d_ws, 0);
         if (cudaGetLastError() != cudaSuccess || cudaDeviceSynchronize() != cudaSuccess) {
             check(false, "a lone token runs");

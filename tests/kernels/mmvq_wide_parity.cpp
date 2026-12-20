@@ -3,8 +3,8 @@
 //
 // Usage:
 //   ./bin/mmvq_wide_parity [--bench]
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/kernels/pdl.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/kernels/pdl.hpp"
 
 #include <cuda_runtime.h>
 
@@ -52,7 +52,7 @@ bool ck(cudaError_t e, const char* what) {
 }
 
 void fill_weights(std::vector<uint8_t>& w, const FormatSpec& fmt, int n_in, int n_out, std::mt19937& rng) {
-    const std::size_t wbytes = basalt::kernels::native_mmvq_weight_bytes(fmt.type, n_in, n_out);
+    const std::size_t wbytes = swaggifier::kernels::native_mmvq_weight_bytes(fmt.type, n_in, n_out);
     w.resize(wbytes);
     for (auto& b : w) b = uint8_t(rng() & 0xffu);
     const std::size_t n_blocks = std::size_t(n_out) * std::size_t(n_in / fmt.block_elems);
@@ -83,7 +83,7 @@ struct CaseBufs {
 
 bool compare_case(const FormatSpec& fmt, int n_in, int n_out, int T, int w_off, int x_off, int y_off,
                   bool with_pdl, cudaStream_t s) {
-    namespace K = basalt::kernels;
+    namespace K = swaggifier::kernels;
     const std::size_t wbytes = K::native_mmvq_weight_bytes(fmt.type, n_in, n_out);
     const std::size_t qcol = K::native_q8_1_bytes(n_in, 1);
     const std::size_t qall = K::native_q8_1_bytes(n_in, T);
@@ -150,7 +150,7 @@ bool compare_case(const FormatSpec& fmt, int n_in, int n_out, int T, int w_off, 
 }
 
 bool test_graph_capture(cudaStream_t s) {
-    namespace K = basalt::kernels;
+    namespace K = swaggifier::kernels;
     std::printf("\n=== CUDA Graph capture (ThreadLocal) ===\n");
     bool all_ok = true;
     for (const FormatSpec& fmt : FORMATS) {
@@ -225,7 +225,7 @@ bool test_graph_capture(cudaStream_t s) {
 }
 
 bool test_width_invariance_and_control(cudaStream_t s) {
-    namespace K = basalt::kernels;
+    namespace K = swaggifier::kernels;
     std::printf("\n=== Position/width invariance & multi_exact=false control ===\n");
     bool all_ok = true;
     const int n_in = 2048, n_out = 3072, maxT = 64;
@@ -299,7 +299,7 @@ bool test_width_invariance_and_control(cudaStream_t s) {
 }
 
 bool test_invalid_args(cudaStream_t s) {
-    namespace K = basalt::kernels;
+    namespace K = swaggifier::kernels;
     uint8_t* buf = nullptr;
     if (!ck(cudaMalloc(&buf, 65536), "inv malloc")) return false;
     bool ok = true;
@@ -324,7 +324,7 @@ bool test_invalid_args(cudaStream_t s) {
 }
 
 void run_bench(cudaStream_t s) {
-    namespace K = basalt::kernels;
+    namespace K = swaggifier::kernels;
     std::printf("\n=== --bench: wide exact MMA vs 8-col tiled baseline (L2-cold & L2-warm) ===\n");
     struct BenchCase {
         const char* label;

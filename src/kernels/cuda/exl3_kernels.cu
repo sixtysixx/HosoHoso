@@ -1,12 +1,12 @@
-// src/kernels/cuda/exl3_kernels.cu - see include/basalt/kernels/exl3_kernels.hpp.
+// src/kernels/cuda/exl3_kernels.cu - see include/swaggifier/kernels/exl3_kernels.hpp.
 //
 // The trellis layout, the mul1 codebook and the tile order are ExLlamaV3's (exllamav3_ext/quant, commit
 // bd1f519172406a9560bd5c90e61000691bb69a07; MIT, Copyright (c) 2025 Turboderp, see THIRD_PARTY_LICENSES).  The
-// kernels are Basalt's own.
-#include "basalt/kernels/exl3_kernels.hpp"
-#include "basalt/kernels/cpu/exl3_cpu.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/log.hpp"
+// kernels are Swaggifier's own.
+#include "swaggifier/kernels/exl3_kernels.hpp"
+#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/log.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -14,12 +14,12 @@
 #include <atomic>
 #include <cstdlib>
 
-namespace basalt::kernels {
+namespace swaggifier::kernels {
 namespace {
 
 void check(const char* what) {
     const cudaError_t e = cudaGetLastError();
-    if (e != cudaSuccess) { basalt::log::error("basalt", "%s: %s", what, cudaGetErrorString(e)); std::exit(1); }
+    if (e != cudaSuccess) { swaggifier::log::error("swaggifier", "%s: %s", what, cudaGetErrorString(e)); std::exit(1); }
 }
 
 constexpr int kHad = cpu::kExl3Had;
@@ -990,7 +990,7 @@ void launch_rows_w(int k2, dim3 grid, cudaStream_t s, const RowsArgs& a) {
 #define X(K2) case K2: launch_pdl(exl3_rows_kernel<K2, 0, NWARP>, grid, dim3(32 * NWARP), 0, s, a); break;
         EXL3_RATES(X)
 #undef X
-        default: basalt::log::error("basalt", "exl3_expert_grouped: bitrate %d/2", k2); std::exit(1);
+        default: swaggifier::log::error("swaggifier", "exl3_expert_grouped: bitrate %d/2", k2); std::exit(1);
     }
 }
 
@@ -1000,7 +1000,7 @@ void launch_pair_rows_w(int n, dim3 grid, cudaStream_t s, const RowsArgs& a) {
 #define X(N) case N: launch_pdl(exl3_rows_kernel<0, N, NWARP>, grid, dim3(32 * NWARP), 0, s, a); break;
         STQ_PAIR_RATES(X)
 #undef X
-        default: basalt::log::error("basalt", "exl3_expert_grouped: PAIR1 rate %d", n); std::exit(1);
+        default: swaggifier::log::error("swaggifier", "exl3_expert_grouped: PAIR1 rate %d", n); std::exit(1);
     }
 }
 
@@ -1082,7 +1082,7 @@ void dequant_matrices(int type, DqArgs& a, int nm, cudaStream_t s) {
         break;
             STQ_PAIR_RATES(X)
 #undef X
-            default: basalt::log::error("basalt", "exl3 dequantizer: PAIR1 type %d", type); std::exit(1);
+            default: swaggifier::log::error("swaggifier", "exl3 dequantizer: PAIR1 type %d", type); std::exit(1);
         }
         check("exl3 dequantizer");
         return;
@@ -1095,7 +1095,7 @@ void dequant_matrices(int type, DqArgs& a, int nm, cudaStream_t s) {
         break;
         EXL3_RATES(X)
 #undef X
-        default: basalt::log::error("basalt", "exl3 dequantizer: type %d", type); std::exit(1);
+        default: swaggifier::log::error("swaggifier", "exl3 dequantizer: type %d", type); std::exit(1);
     }
     check("exl3 dequantizer");
 }
@@ -1152,12 +1152,12 @@ void exl3_expert_grouped(const NativeExpertLayout& L, const unsigned long long* 
                          int64_t grid_groups, float swiglu_limit) {
     if (cap_groups <= 0 || cap_entries <= 0) return;
     if (!exl3_expert_supported(L.gu_type, L.d_type, L.n_embd, L.n_ff)) {
-        basalt::log::error("basalt", "exl3_expert_grouped: types %d / %d at %lld x %lld", L.gu_type, L.d_type,
+        swaggifier::log::error("swaggifier", "exl3_expert_grouped: types %d / %d at %lld x %lld", L.gu_type, L.d_type,
                            (long long) L.n_embd, (long long) L.n_ff);
         std::exit(1);
     }
     if (cap_entries > 65535 || cap_groups > 65535) {   // grid y
-        basalt::log::error("basalt", "exl3_expert_grouped: %lld entries, %lld groups", (long long) cap_entries,
+        swaggifier::log::error("swaggifier", "exl3_expert_grouped: %lld entries, %lld groups", (long long) cap_entries,
                            (long long) cap_groups);
         std::exit(1);
     }
@@ -1209,7 +1209,7 @@ void exl3_expert_grouped_v8(int64_t n_embd, int64_t n_ff, const unsigned long lo
                             float swiglu_limit) {
     if (cap_entries <= 0 || n_gu_buckets <= 0 || n_d_buckets <= 0) return;
     if (n_embd <= 0 || n_ff <= 0 || n_embd % kHad != 0 || n_ff % kHad != 0 || cap_entries > 65535) {
-        basalt::log::error("basalt", "exl3_expert_grouped_v8: bad geometry %lld x %lld, entries %lld",
+        swaggifier::log::error("swaggifier", "exl3_expert_grouped_v8: bad geometry %lld x %lld, entries %lld",
                            (long long) n_embd, (long long) n_ff, (long long) cap_entries);
         std::exit(1);
     }
@@ -1315,4 +1315,4 @@ void exl3_dequant_down_f16_multi(const NativeExpertLayout& L, const void* const*
     dequant_matrices(L.d_type, a, n, (cudaStream_t) stream);
 }
 
-}  // namespace basalt::kernels
+}  // namespace swaggifier::kernels

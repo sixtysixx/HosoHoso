@@ -15,10 +15,10 @@
 // Random Q8_0 rows (ggml's rounding of Gaussian weights) with 64 rows per column leaned towards it, so each column has
 // a head's spread of near-top logits, and random columns quantized by native_quantize_q8_1.
 //   q80_vhead_parity [rows] [iters]
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/kernels/q80_screen.hpp"
-#include "basalt/models/qwen4exp/kernels/q80_vhead.hpp"
-#include "basalt/kernels/sampler.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/kernels/q80_screen.hpp"
+#include "swaggifier/models/qwen4exp/kernels/q80_vhead.hpp"
+#include "swaggifier/kernels/sampler.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -34,7 +34,7 @@
 #include <thread>
 #include <vector>
 
-namespace k = basalt::kernels;
+namespace k = swaggifier::kernels;
 
 namespace {
 void ck(cudaError_t e, const char* w) {
@@ -75,7 +75,7 @@ std::vector<int> top_ids(const float* y, int rows, int n) {
     return id;
 }
 
-// The head's exact logit, on the CPU (include/basalt/kernels/q80p_dot.cuh): per 32-block the exact integer dot, dd = d_w d_x,
+// The head's exact logit, on the CPU (include/swaggifier/kernels/q80p_dot.cuh): per 32-block the exact integer dot, dd = d_w d_x,
 // 32 streams (blocks s, s + 32, ...) of fma chains, then the streams added by xor distance 16, 8, 4, 2, 1.
 float chain_ref(const uint8_t* row, const uint8_t* xq, int nb, int blk_bytes_w) {
     float st[32];

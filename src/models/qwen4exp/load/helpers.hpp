@@ -1,20 +1,20 @@
 #pragma once
 
-#include "basalt/models/qwen4exp/shared_names.hpp"
+#include "swaggifier/models/qwen4exp/shared_names.hpp"
 #include "dependencies.hpp"
 
-namespace basalt::models::qwen4exp::generate {
+namespace swaggifier::models::qwen4exp::generate {
 
-using basalt::models::qwen4exp::serve::vram_floor_mib;
-using basalt::models::qwen4exp::engine_local::kSatBoost;
+using swaggifier::models::qwen4exp::serve::vram_floor_mib;
+using swaggifier::models::qwen4exp::engine_local::kSatBoost;
 
 
 using Clock = std::chrono::steady_clock;
 
-using basalt::models::qwen4exp::Options;
-namespace cli = basalt::models::qwen4exp::cli;
-namespace engine_local = basalt::models::qwen4exp::engine_local;
-namespace serve_loans = basalt::models::qwen4exp::serve;
+using swaggifier::models::qwen4exp::Options;
+namespace cli = swaggifier::models::qwen4exp::cli;
+namespace engine_local = swaggifier::models::qwen4exp::engine_local;
+namespace serve_loans = swaggifier::models::qwen4exp::serve;
 using engine_local::Drive;
 using engine_local::GpuStage;
 using engine_local::JobRunner;
@@ -35,9 +35,9 @@ int fatal_start_error(const std::string& text);
 std::string vram_free_note();
 // A checkpoint's bytes over every session (the primary, then each stage's) and each session's part the checkpoint pool
 // reserves page-locked blocks of (0: none, for a session whose sizes are unknown or a part too small to pool).
-void checkpoint_parts(const basalt::core::ModelGeometry& g, const basalt::core::SessionState& ss,
+void checkpoint_parts(const swaggifier::core::ModelGeometry& g, const swaggifier::core::SessionState& ss,
                       const std::vector<std::unique_ptr<GpuStage>>& stages, uint64_t& bytes, std::vector<uint64_t>& parts);
-bool for_each_index_name(const basalt::core::FileRange& index, const std::function<void(const std::string&)>& f);
+bool for_each_index_name(const swaggifier::core::FileRange& index, const std::function<void(const std::string&)>& f);
 int argmax(const std::vector<float>& v);
 double pcie_frac_for_gbps(double gbps, double base);
 int adapt_swaps_for_gbps(double gbps, int base, int floor);
@@ -53,7 +53,7 @@ double link_gbps(bool reproducible, std::string* how = nullptr);
 // GPU commits and drafts: `copy_back(layer, slot, dst)` queues the copy of a slot of the layer's own cache (a layer
 // split keeps one cache per card) into the buffer, and `wait` waits for every queued copy before the refills are queued.
 template <class Swap, class CopyBack, class Wait>
-bool resident_stage_swaps(basalt::core::FileExpertSource& src, const std::vector<int32_t>& host_res, int64_t n_expert,
+bool resident_stage_swaps(swaggifier::core::FileExpertSource& src, const std::vector<int32_t>& host_res, int64_t n_expert,
                           std::vector<Swap>& swaps, CopyBack&& copy_back, Wait&& wait) {
     if (!src.complement_ready() || swaps.empty()) return true;
     struct Staged { int32_t layer, in, out; int64_t q; };

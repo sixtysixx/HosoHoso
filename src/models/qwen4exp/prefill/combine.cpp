@@ -1,10 +1,10 @@
 #include "experts.hpp"
-#include "basalt/models/qwen4exp/prefill/prefill.hpp"
-#include "basalt/models/qwen4exp/decode/mtp.hpp"
-#include "basalt/core/peer_experts.hpp"
-#include "basalt/models/qwen4exp/prefill/kernels.hpp"
+#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
+#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
+#include "swaggifier/core/peer_experts.hpp"
+#include "swaggifier/models/qwen4exp/prefill/kernels.hpp"
 
-namespace basalt::prefill {
+namespace swaggifier::prefill {
 using namespace detail;
 
 bool Prefill::Run::Chunk::Experts::finish() {
@@ -34,4 +34,4 @@ bool Prefill::Run::Chunk::Experts::finish() {
     return true;
 }
 
-}  // namespace basalt::prefill
+}  // namespace swaggifier::prefill

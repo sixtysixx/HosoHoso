@@ -18,7 +18,7 @@ func init() {
 func main() {
 	app := application.New(application.Options{
 		Name:        "swaggifier",
-		Description: "GGUF compression (llama.cpp) and Basalt pack build/convert/serve/bench",
+		Description: "GGUF compression (llama.cpp) and Swaggifier pack build/convert/serve/bench",
 		Services: []application.Service{
 			application.NewService(&AppService{}),
 		},

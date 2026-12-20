@@ -4,10 +4,10 @@
 // the output head and the drafter (cards(), card_of(), head_card()).
 #pragma once
 
-#include "basalt/core/expert_tier.hpp"
-#include "basalt/model/adapter.hpp"
-#include "basalt/model/split_hooks.hpp"
-#include "basalt/platform/mapped_file.hpp"
+#include "swaggifier/core/expert_tier.hpp"
+#include "swaggifier/model/adapter.hpp"
+#include "swaggifier/model/split_hooks.hpp"
+#include "swaggifier/platform/mapped_file.hpp"
 #include "models/ernie55/context_policy.hpp"
 #include "models/ernie55/dspark.hpp"
 #include "models/ernie55/pack.hpp"
@@ -19,11 +19,11 @@
 #include <string>
 #include <vector>
 
-namespace basalt::kernels::cpu {
+namespace swaggifier::kernels::cpu {
 class ExpertPool;
 }
 
-namespace basalt::models::ernie55 {
+namespace swaggifier::models::ernie55 {
 
 struct DevTensor {
     void* ptr = nullptr;
@@ -136,4 +136,4 @@ private:
 
 std::unique_ptr<model::ModelSession> make_session(ErnieModel& model, std::string& err);
 
-}  // namespace basalt::models::ernie55
+}  // namespace swaggifier::models::ernie55

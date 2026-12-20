@@ -1,11 +1,11 @@
-// src/models/inkling2/kernels/dspark.cu - the DSpark drafter's own kernels (basalt/models/inkling2/dspark_kernels.hpp).
-#include "basalt/models/inkling2/dspark_kernels.hpp"
+// src/models/inkling2/kernels/dspark.cu - the DSpark drafter's own kernels (swaggifier/models/inkling2/dspark_kernels.hpp).
+#include "swaggifier/models/inkling2/dspark_kernels.hpp"
 
-#include "basalt/kernels/head_proxy.cuh"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/kernels/q8_1_finite.hpp"
+#include "swaggifier/kernels/head_proxy.cuh"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/kernels/q8_1_finite.hpp"
 #include "../../../kernels/cuda/philox.cuh"
-#include "basalt/models/inkling2/kernels.hpp"
+#include "swaggifier/models/inkling2/kernels.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -14,13 +14,13 @@
 #include <stdexcept>
 #include <string>
 
-namespace basalt::models::inkling2 {
+namespace swaggifier::models::inkling2 {
 namespace {
 
-namespace px = basalt::kernels::px;
-using basalt::kernels::launch_pdl;
-using basalt::kernels::pdl_launch_dependents;
-using basalt::kernels::pdl_wait;
+namespace px = swaggifier::kernels::px;
+using swaggifier::kernels::launch_pdl;
+using swaggifier::kernels::pdl_launch_dependents;
+using swaggifier::kernels::pdl_wait;
 
 constexpr int kThreads = 256;
 constexpr int kPer = kWidth / kThreads;   // 9
@@ -204,9 +204,9 @@ __device__ __forceinline__ void markov_step_stage(int b, const float* __restrict
             const float xi = s_lat[lane];
             const float amax = warp_max(fabsf(xi));
             const float sum = warp_sum(xi);
-            const float d = basalt::kernels::q8_1_finite(amax / 127.0f);
-            lat_q8[b].qs[lane] = basalt::kernels::q8_1_quant(xi, d, amax);
-            if (lane == 0) lat_q8[b].ds = basalt::kernels::q8_1_ds(d, sum);
+            const float d = swaggifier::kernels::q8_1_finite(amax / 127.0f);
+            lat_q8[b].qs[lane] = swaggifier::kernels::q8_1_quant(xi, d, amax);
+            if (lane == 0) lat_q8[b].ds = swaggifier::kernels::q8_1_ds(d, sum);
         }
     }
 }
@@ -224,7 +224,7 @@ __global__ void __launch_bounds__(kStepWarps * 32) markov_step_kernel(const floa
 // ---- the head, screened ------------------------------------------------------------------------------------------------
 //
 // Draft i's logits are l[v] = cap tanh((head_v . h + fold_v . lat_i + fold_b[v]) / cap), h = block row i + 1 and lat_i
-// the recurrence's latent, both as q8_1. The screen (basalt/kernels/head_proxy.cuh) scores every row approximately from
+// the recurrence's latent, both as q8_1. The screen (swaggifier/kernels/head_proxy.cuh) scores every row approximately from
 // 2-bit copies of the head and the fold: the head term once for all the block's rows (one pass over the copy), the fold
 // term per draft; then the rows near the best are scored exactly (exact_logit) and the exact best is the pick. The
 // reference (dspark_head_exact) scores every row with the same exact_logit, so a pick is the full head's whenever the full
@@ -328,10 +328,10 @@ __global__ void __launch_bounds__(256) combine_h_kernel(const float* __restrict_
         const float xi = s_val[lane];
         const float amax = warp_max(fabsf(xi));
         const float sum = warp_sum(xi);
-        const float d = basalt::kernels::q8_1_finite(amax / 127.0f);
+        const float d = swaggifier::kernels::q8_1_finite(amax / 127.0f);
         Q81* dst = h_eff_q8 + (int64_t) b * kHeadNb + blk;
-        dst->qs[lane] = basalt::kernels::q8_1_quant(xi, d, amax);
-        if (lane == 0) dst->ds = basalt::kernels::q8_1_ds(d, sum);
+        dst->qs[lane] = swaggifier::kernels::q8_1_quant(xi, d, amax);
+        if (lane == 0) dst->ds = swaggifier::kernels::q8_1_ds(d, sum);
     }
 }
 
@@ -672,8 +672,8 @@ __device__ __forceinline__ void pick_or_draw_block(px::Final& f, int n, int n_ti
             e2[j] = exp((double) (s_ex[j] * inv_t) - smx);
             z2 += e2[j];
         }
-        const float u = basalt::kernels::philox_uniform(dm->seed, (uint64_t) ((int64_t) dm->pos + 1 + step_i),
-                                                        basalt::kernels::kPhiloxDraft);
+        const float u = swaggifier::kernels::philox_uniform(dm->seed, (uint64_t) ((int64_t) dm->pos + 1 + step_i),
+                                                        swaggifier::kernels::kPhiloxDraft);
         double cum = 0.0;
         int pick_idx = m - 1;
         bool found = false;
@@ -1033,7 +1033,7 @@ __global__ void __launch_bounds__(kThreads) mix_batch_kernel(const float* tap, i
     pdl_wait();
     __shared__ float red[kThreads / 32];
     const int r = (int) blockIdx.x, j = (int) blockIdx.y;
-    const int sk = segs.at_d ? basalt::kernels::seg_of(*segs.at_d, r) : 0;
+    const int sk = segs.at_d ? swaggifier::kernels::seg_of(*segs.at_d, r) : 0;
     mix_stage(r, j, tap, tap_stride, a, out, out_stride, pos, segs.fr[sk], fr_cap, nullptr, red);
 }
 
@@ -1056,7 +1056,7 @@ __global__ void __launch_bounds__(kHeadDim) kv_commit_batch_kernel(const float* 
     float sn, cs;
     sincosf((float) p * rope.inv[i], &sn, &cs);
     y = d < half ? y * cs - xs[d + half] * sn : y * cs + xs[d - half] * sn;
-    const int sk = segs.at_d ? basalt::kernels::seg_of(*segs.at_d, t) : 0;
+    const int sk = segs.at_d ? swaggifier::kernels::seg_of(*segs.at_d, t) : 0;
     const int64_t cell = cap > 0 ? (int64_t) p % cap : (int64_t) p;
     store_kv_row(cell * kKvHeads + head, d, y, vb[((int64_t) t * kKvHeads + head) * kHeadDim + d], segs.k[sk], segs.v[sk],
                  segs.ks[sk], segs.vs[sk]);
@@ -1621,4 +1621,4 @@ void dspark_head_pick_batch(const DsHead& h, const void* hq, const void* latq_st
     check("head pick batch");
 }
 
-}  // namespace basalt::models::inkling2
+}  // namespace swaggifier::models::inkling2

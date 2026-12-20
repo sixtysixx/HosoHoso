@@ -1,9 +1,9 @@
 #pragma once
-#include "basalt/model/adapter.hpp"
+#include "swaggifier/model/adapter.hpp"
 #include <memory>
 
-namespace basalt::models::nemochonk {
+namespace swaggifier::models::nemochonk {
 
 std::unique_ptr<model::ModelAdapter> make_adapter();
 
-} // namespace basalt::models::nemochonk
+} // namespace swaggifier::models::nemochonk

@@ -4,20 +4,20 @@
 // For Q2_K..Q6_K, ggml-cpu runs the same AVX2 integer chain in both its AVX2 and AVX-512 objects; moving the token
 // loop inside the block loop (and unpacking only one sub-block at a time so weight vectors stay in YMM registers)
 // amortizes weight loads and bit-unpacking across tokens while preserving every integer sum and float FMA order.
-#include "basalt/kernels/cpu/kq_avx2.hpp"
+#include "swaggifier/kernels/cpu/kq_avx2.hpp"
 
-#include "basalt/ggml/ggml.h"
+#include "swaggifier/ggml/ggml.h"
 
 #define GGML_COMMON_DECL_CPP
 #define GGML_COMMON_IMPL_CPP
-#include "basalt/ggml/ggml_common.h"
+#include "swaggifier/ggml/ggml_common.h"
 
 #include <immintrin.h>
 
 #include <cmath>
 #include <cstring>
 
-namespace basalt::kernels::cpu {
+namespace swaggifier::kernels::cpu {
 namespace {
 
 constexpr int MAXT = 8;   // the verify window's tokens per group (kVerifyMaxT)
@@ -576,4 +576,4 @@ void kq256_rows(int type, const uint8_t* w, size_t row_bytes, int n, const void*
     }
 }
 
-}  // namespace basalt::kernels::cpu
+}  // namespace swaggifier::kernels::cpu

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Launch the Ada server through Basalt's own server and basalt_config.json.
+"""Launch the Ada server through Swaggifier's own server and swaggifier_config.json.
 
-The default configuration is basalt_config.json, which serves NemoChonk Nano (GGUF through Basalt's llama.cpp
-backend) with the model's full 1,048,576-token context. --basalt selects configs/qwen4_ada.json (the Qwen4 .basalt
-pack and the native Basalt engine). --config FILE uses any Basalt v2 JSON config. Extra arguments are passed to
-`basalt serve`.
+The default configuration is swaggifier_config.json, which serves NemoChonk Nano (GGUF through Swaggifier's llama.cpp
+backend) with the model's full 1,048,576-token context. --swaggifier selects configs/qwen4_ada.json (the Qwen4 .swaggifier
+pack and the native Swaggifier engine). --config FILE uses any Swaggifier v2 JSON config. Extra arguments are passed to
+`swaggifier serve`.
 
 Examples:
     python tools/serve_ada.py
-    python tools/serve_ada.py --basalt
-    python tools/serve_ada.py --config basalt_config.json --print-command
+    python tools/serve_ada.py --swaggifier
+    python tools/serve_ada.py --config swaggifier_config.json --print-command
 """
 from __future__ import annotations
 
@@ -20,26 +20,26 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_CONFIG = ROOT / "basalt_config.json"
+DEFAULT_CONFIG = ROOT / "swaggifier_config.json"
 QWEN4_CONFIG = ROOT / "configs" / "qwen4_ada.json"
 
 
-def resolve_config(config: str | None, basalt: bool) -> Path:
+def resolve_config(config: str | None, swaggifier: bool) -> Path:
     if config:
         p = Path(config).expanduser()
         if not p.is_absolute():
             p = (Path.cwd() / p).resolve()
         return p
-    return QWEN4_CONFIG if basalt else DEFAULT_CONFIG
+    return QWEN4_CONFIG if swaggifier else DEFAULT_CONFIG
 
 
 def engine_binary(explicit: str | None = None) -> Path:
     if explicit:
         return Path(explicit).expanduser().resolve()
-    env = os.environ.get("BASALT_BIN")
+    env = os.environ.get("SWAGGIFIER_BIN")
     if env:
         return Path(env).expanduser().resolve()
-    return ROOT / "bin" / "basalt.exe"
+    return ROOT / "bin" / "swaggifier.exe"
 
 
 def build_command(config_path: Path, extra: list[str], binary: Path | None = None) -> list[str]:
@@ -47,22 +47,22 @@ def build_command(config_path: Path, extra: list[str], binary: Path | None = Non
         raise SystemExit(f"config not found: {config_path}")
     exe = binary or engine_binary()
     if not exe.is_file():
-        raise SystemExit(f"Basalt engine not found: {exe}")
+        raise SystemExit(f"Swaggifier engine not found: {exe}")
     return [str(exe), "serve", "--config", str(config_path), *extra]
 
 
 def parse_args(argv: list[str] | None) -> tuple[argparse.Namespace, list[str]]:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--config", help="Basalt v2 JSON config (default: basalt_config.json)")
-    ap.add_argument("--basalt", action="store_true", help="Use configs/qwen4_ada.json (Qwen4 .basalt pack)")
-    ap.add_argument("--engine-bin", help="Basalt engine binary (default: bin/basalt.exe)")
+    ap.add_argument("--config", help="Swaggifier v2 JSON config (default: swaggifier_config.json)")
+    ap.add_argument("--swaggifier", action="store_true", help="Use configs/qwen4_ada.json (Qwen4 .swaggifier pack)")
+    ap.add_argument("--engine-bin", help="Swaggifier engine binary (default: bin/swaggifier.exe)")
     ap.add_argument("--print-command", action="store_true", help="Print the command and exit")
     return ap.parse_known_args(list(sys.argv[1:] if argv is None else argv))
 
 
 def main(argv: list[str] | None = None) -> int:
     args, extra = parse_args(argv)
-    config_path = resolve_config(args.config, args.basalt)
+    config_path = resolve_config(args.config, args.swaggifier)
     binary = engine_binary(args.engine_bin) if args.engine_bin else None
     cmd = build_command(config_path, extra, binary)
     if args.print_command:

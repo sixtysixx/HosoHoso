@@ -1,13 +1,13 @@
 #include "run.hpp"
-#include "basalt/models/qwen4exp/prefill/prefill.hpp"
-#include "basalt/models/qwen4exp/decode/mtp.hpp"
-#include "basalt/core/progress.hpp"
-#include "basalt/core/peer_experts.hpp"
-#include "basalt/models/qwen4exp/prefill/kernels.hpp"
+#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
+#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
+#include "swaggifier/core/progress.hpp"
+#include "swaggifier/core/peer_experts.hpp"
+#include "swaggifier/models/qwen4exp/prefill/kernels.hpp"
 #include <string>
 #include <future>
 
-namespace basalt::prefill {
+namespace swaggifier::prefill {
 using namespace detail;
 
 int Prefill::Run::Chunk::finish() {
@@ -60,4 +60,4 @@ int Prefill::Run::Chunk::finish() {
     return 0;
 }
 
-}  // namespace basalt::prefill
+}  // namespace swaggifier::prefill

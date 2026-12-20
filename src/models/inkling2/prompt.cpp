@@ -7,21 +7,21 @@
 // (the chunk's keys are staged, then its last positions moved in) and the convolution rings' last kConvRing positions.
 #include "models/inkling2/prompt.hpp"
 
-#include "basalt/core/progress.hpp"
-#include "basalt/core/vmm.hpp"
-#include "basalt/kernels/dense_ops.hpp"
-#include "basalt/kernels/expert_plan.hpp"
-#include "basalt/kernels/iq_kernels.hpp"
-#include "basalt/kernels/router.hpp"
-#include "basalt/kernels/row_norm.hpp"
-#include "basalt/log.hpp"
-#include "basalt/model/beside.hpp"
-#include "basalt/models/inkling2/kernels.hpp"
-#include "basalt/models/inkling2/prompt_kernels.hpp"
-#include "basalt/prefill/moe_fp4.hpp"
-#include "basalt/prefill/moe_mxfp8.hpp"
-#include "basalt/prefill/q8_gemm.hpp"
-#include "basalt/prefill/moe_mmq.hpp"
+#include "swaggifier/core/progress.hpp"
+#include "swaggifier/core/vmm.hpp"
+#include "swaggifier/kernels/dense_ops.hpp"
+#include "swaggifier/kernels/expert_plan.hpp"
+#include "swaggifier/kernels/iq_kernels.hpp"
+#include "swaggifier/kernels/router.hpp"
+#include "swaggifier/kernels/row_norm.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/model/beside.hpp"
+#include "swaggifier/models/inkling2/kernels.hpp"
+#include "swaggifier/models/inkling2/prompt_kernels.hpp"
+#include "swaggifier/prefill/moe_fp4.hpp"
+#include "swaggifier/prefill/moe_mxfp8.hpp"
+#include "swaggifier/prefill/q8_gemm.hpp"
+#include "swaggifier/prefill/moe_mmq.hpp"
 #include "models/inkling2/dspark.hpp"
 #include "models/inkling2/peer_prefill_arena.hpp"
 #include "models/inkling2/walk.hpp"
@@ -34,14 +34,14 @@
 #include <stdexcept>
 #include <utility>
 
-namespace basalt::models::inkling2 {
+namespace swaggifier::models::inkling2 {
 namespace {
 
-namespace bk = basalt::kernels;
-namespace mmq = basalt::prefill::mmq;
-namespace fp4 = basalt::prefill::fp4;
-namespace mxfp8 = basalt::prefill::mxfp8;
-namespace q8 = basalt::prefill::q8;
+namespace bk = swaggifier::kernels;
+namespace mmq = swaggifier::prefill::mmq;
+namespace fp4 = swaggifier::prefill::fp4;
+namespace mxfp8 = swaggifier::prefill::mxfp8;
+namespace q8 = swaggifier::prefill::q8;
 
 constexpr int kTypeBF16 = 30;
 constexpr int kTypeNvfp4 = 40;
@@ -112,7 +112,7 @@ void carve(Carve& c, Bufs& b, const Geometry& g, int chunk, bool has_tap = false
     b.h = x.take<float>(P * (size_t) g.n_ff_exp);
     b.moe = b.h;
     // the NVFP4 experts' FP4 planes take xq's place (an NVFP4 layer has no q8_1 rows)
-#if BASALT_CUDA_CC >= 100
+#if SWAGGIFIER_CUDA_CC >= 100
     const size_t a4h = fp4::a4_bytes((int64_t) P, 2 * g.n_ff_exp, (int) g.n_expert), a4x = fp4::token_bytes((int64_t) R, 2 * (int64_t) E);
     if (a4h + 256 + a4x > mmq::q8_bytes((int64_t) P, (int64_t) E)) throw std::logic_error("inkling2 prompt: the FP4 planes outgrow xq");
     b.a4h = b.xq;
@@ -315,7 +315,7 @@ public:
             run_from_arena_ = true;
             const std::string e = cudaGetErrorString(cudaGetLastError());
             lane_open_why_ = "the second card's lane could not be opened" + (e.empty() ? "" : ": " + e);
-            basalt::log::warn("basalt inkling2", "%s", lane_open_why_.c_str());
+            swaggifier::log::warn("swaggifier inkling2", "%s", lane_open_why_.c_str());
             return false;
         }
         if (cudaSetDevice(lane_[0].device) != cudaSuccess ||
@@ -325,7 +325,7 @@ public:
             run_from_arena_ = true;
             const std::string e = cudaGetErrorString(cudaGetLastError());
             lane_open_why_ = "the second card's tables could not be opened" + (e.empty() ? "" : ": " + e);
-            basalt::log::warn("basalt inkling2", "%s", lane_open_why_.c_str());
+            swaggifier::log::warn("swaggifier inkling2", "%s", lane_open_why_.c_str());
             cur_ = 0;
             cudaSetDevice(lane_[0].device);
             return false;
@@ -337,7 +337,7 @@ public:
             run_from_arena_ = true;
             const std::string e = cudaGetErrorString(cudaGetLastError());
             lane_open_why_ = "the second card's stream could not be created" + (e.empty() ? "" : ": " + e);
-            basalt::log::warn("basalt inkling2", "%s", lane_open_why_.c_str());
+            swaggifier::log::warn("swaggifier inkling2", "%s", lane_open_why_.c_str());
             cur_ = 0;
             cudaSetDevice(lane_[0].device);
             return false;
@@ -346,7 +346,7 @@ public:
         if (!init_lane(err)) {
             run_from_arena_ = true;
             lane_open_why_ = "the second card's lane could not be opened" + (err.empty() ? "" : ": " + err);
-            basalt::log::warn("basalt inkling2", "%s", lane_open_why_.c_str());
+            swaggifier::log::warn("swaggifier inkling2", "%s", lane_open_why_.c_str());
             cur_ = 0;
             cudaSetDevice(lane_[0].device);
             return false;
@@ -444,10 +444,10 @@ public:
         const WideOpen w = wide_.open(extra, false);
         if (wide_.stuck()) {
             m_.wedge();
-            basalt::log::error("basalt inkling2", "the wide prompt chunk's memory could not be released; restart the engine");
+            swaggifier::log::error("swaggifier inkling2", "the wide prompt chunk's memory could not be released; restart the engine");
         }
         if (w == WideOpen::Narrow && wide_ops_.short_ && !std::exchange(wide_short_, true))
-            basalt::log::warn("basalt inkling2", "a long prompt read found no memory for its wider chunk: %d rows at a time",
+            swaggifier::log::warn("swaggifier inkling2", "a long prompt read found no memory for its wider chunk: %d rows at a time",
                               kPromptChunk);
         if (w != WideOpen::Wide) return w;
         chunk_ = kWidePromptChunk;
@@ -476,7 +476,7 @@ public:
     }
     static void quiet_error(const char* what) noexcept {
         try {
-            basalt::log::error("basalt inkling2", "%s", what);
+            swaggifier::log::error("swaggifier inkling2", "%s", what);
         } catch (...) {
         }
     }
@@ -705,7 +705,7 @@ private:
         if (cudaSetDevice(lane_[0].device) != cudaSuccess) out = false;
         cudaGetLastError();
         if (!out) {
-            basalt::core::gpu_left_running().store(true);
+            swaggifier::core::gpu_left_running().store(true);
             quiet_error("a failed prompt read's work could not be run out");
         }
         return out;
@@ -1142,13 +1142,13 @@ private:
     // as two FP4 terms (its rounding and the rounding of the rest, E4M3 scales per 16 under one token scale, about 8 bits;
     // one FP4 term costs KLD 0.0025 -> 0.0041), both through each weight fragment on one fp32 chain. Gate/up from the token
     // planes into H as the softcapped SwiGLU, H rounded per expert tile, then down into the pairs' rows.
-#if BASALT_CUDA_CC >= 100
+#if SWAGGIFIER_CUDA_CC >= 100
     bool fp4_shape() const { return g_.n_embd == 2304 && g_.n_ff_exp == 1152 && g_.n_expert <= 1024; }
     bool mxfp8_shape() const { return g_.n_embd % 128 == 0 && g_.n_ff_exp % 128 == 0 && g_.n_expert <= 1024; }
-#elif BASALT_CUDA_CC >= 89
+#elif SWAGGIFIER_CUDA_CC >= 89
     static bool ada_fp4_enabled() {
         static const bool on = []() {
-            const char* v = std::getenv("BASALT_ADA_FP4_PREFILL");
+            const char* v = std::getenv("SWAGGIFIER_FP4_PREFILL");
             return !v || std::string(v) != "0";
         }();
         return on;
@@ -1232,7 +1232,7 @@ private:
         gu.two = true;
         if (!staged_ready(w)) return false;
         fp4::run(gu, strm());
-#if BASALT_CUDA_CC >= 100
+#if SWAGGIFIER_CUDA_CC >= 100
         fp4::quantize_f16(h16, b().bounds, b().tile_off, n, b().a4h, b().gsh, F, F, pairs, strm());
 #endif
         fp4::Product d = gu;
@@ -1241,7 +1241,7 @@ private:
         d.w_off = L.down_off;
         d.w_rows = E;
         d.w_cols = F;
-#if BASALT_CUDA_CC >= 100
+#if SWAGGIFIER_CUDA_CC >= 100
         d.a4 = b().a4h;
 #else
         d.a4 = h16;
@@ -1317,4 +1317,4 @@ uint64_t prompt_bytes(const Geometry& g, bool drafter) {
     return (uint64_t) c.at + kMmqSpare;
 }
 
-}  // namespace basalt::models::inkling2
+}  // namespace swaggifier::models::inkling2

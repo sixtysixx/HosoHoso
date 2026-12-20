@@ -1,15 +1,15 @@
 // src/models/qwen4exp/serve/qfn_session.cpp - a slot as a session of the shared engine: its windows on the verifier, its kept
 // rows committed at once, its drafts from the drafter's store of the slot, its cells, state and prompt reads.
-#include "basalt/core/diag.hpp"
-#include "basalt/log.hpp"
-#include "basalt/models/qwen4exp/shared_names.hpp"
+#include "swaggifier/core/diag.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/models/qwen4exp/shared_names.hpp"
 #include "qfn_session.hpp"
 #include <utility>
 
-namespace basalt::models::qwen4exp::serve {
+namespace swaggifier::models::qwen4exp::serve {
 
-using basalt::model::Result;
-using basalt::model::Status;
+using swaggifier::model::Result;
+using swaggifier::model::Status;
 
 namespace {
 // stable insertion sort for the few slots a window holds
@@ -25,8 +25,8 @@ void sort_small(int* v, int n, Less less) {
 }  // namespace
 
 void QfnSession::reset() {
-    cum_ = basalt::core::DraftCumAdapt(e_.draft_table());
-    if (solo_now()) e_.solo_cum_ = basalt::core::DraftCumAdapt(e_.draft_table());
+    cum_ = swaggifier::core::DraftCumAdapt(e_.draft_table());
+    if (solo_now()) e_.solo_cum_ = swaggifier::core::DraftCumAdapt(e_.draft_table());
     acc_ = 0.6;
     since_draft_ = 0;
     n_dr_ = 0;
@@ -47,7 +47,7 @@ int QfnSession::round_rows(int slots) const {
         const int b = batch_rows(), want = slots * max_window();
         return b > 0 && want >= 2 * b ? want / b * b : b;
     }
-    const int dm = e_.ver.dm_rows() > 0 ? e_.ver.dm_rows() : basalt::kernels::kVerifyDmMaxT;
+    const int dm = e_.ver.dm_rows() > 0 ? e_.ver.dm_rows() : swaggifier::kernels::kVerifyDmMaxT;
     return std::min(batch_rows(), std::max(slots, dm));
 }
 
@@ -65,22 +65,22 @@ std::pair<int, int> QfnSession::routed_experts() const {
 // a window whose experts the host plans holds at most kVerifyHostMaxT rows (the host dispatch's tables)
 int QfnSession::batch_rows() const {
     if (e_.solo() || e_.turns) return 0;
-    return std::min(e_.ver.zero_doorbell() ? basalt::kernels::kVerifyMaxT : basalt::kernels::kVerifyHostMaxT, e_.ver.max_t());
+    return std::min(e_.ver.zero_doorbell() ? swaggifier::kernels::kVerifyMaxT : swaggifier::kernels::kVerifyHostMaxT, e_.ver.max_t());
 }
 int QfnSession::max_window() const { return e_.solo() ? (e_.mtp_on || e_.df_on ? e_.S : 1) : e_.batch_spec ? e_.S : 1; }
 int64_t QfnSession::batch_context() const { return e_.slot_cap[(size_t) b_]; }
-basalt::model::BatchShared& QfnSession::batch_shared() { return e_.slot_shared; }
+swaggifier::model::BatchShared& QfnSession::batch_shared() { return e_.slot_shared; }
 cudaStream_t QfnSession::batch_stream() const { return e_.ver.stream(); }
 
 // the last window's commit lands before this window's rows are staged
-bool QfnSession::batch_reserve(const basalt::model::DecodeRequest& r, std::string& err) {
+bool QfnSession::batch_reserve(const swaggifier::model::DecodeRequest& r, std::string& err) {
     if (!e_.commit_settle(err)) return false;
     return r.pos > 0 || e_.zero_slot(b_, err);
 }
 
-bool QfnSession::batch_forward(const basalt::model::BatchView& v, std::string& err) {
-    QfnSession* ss[basalt::kernels::kVerifyMaxT] = {};
-    if (v.n > basalt::kernels::kVerifyMaxT) { err = "a batch of more slots than the verifier's window"; return false; }
+bool QfnSession::batch_forward(const swaggifier::model::BatchView& v, std::string& err) {
+    QfnSession* ss[swaggifier::kernels::kVerifyMaxT] = {};
+    if (v.n > swaggifier::kernels::kVerifyMaxT) { err = "a batch of more slots than the verifier's window"; return false; }
     for (int i = 0; i < v.n; ++i) {
         ss[i] = static_cast<QfnSession*>(v.ss[i]);   // the driver checked they are this model's
         ss[i]->solo_win_ = false;                    // (a slot that ran alone before runs in this window's rows now)
@@ -88,17 +88,17 @@ bool QfnSession::batch_forward(const basalt::model::BatchView& v, std::string& e
     return e_.slot_windows(ss, v.reqs, v.n, err);
 }
 
-void QfnSession::batch_take(const basalt::model::BatchView& v, int i) {
-    const basalt::model::DecodeRequest& r = v.reqs[i];
+void QfnSession::batch_take(const swaggifier::model::BatchView& v, int i) {
+    const swaggifier::model::DecodeRequest& r = v.reqs[i];
     if (r.logits != nullptr) e_.ver.copy_logits(r0_ + rows_ - 1, r.logits);
 }
 
 // the window's picks are on the host already (the verifier draws every row with the slot's sampling)
-const int32_t* QfnSession::batch_draw(const basalt::model::BatchView& v, int i, std::string&) {
+const int32_t* QfnSession::batch_draw(const swaggifier::model::BatchView& v, int i, std::string&) {
     return e_.win_out + r0_ + rows_ - v.head[i];
 }
 
-Result QfnSession::decode_window(const basalt::model::DecodeRequest& r) {
+Result QfnSession::decode_window(const swaggifier::model::DecodeRequest& r) {
     QfnSession* self = this;
     std::string err;
     // a lone running slot takes the verifier's solo windows (captured graphs, no segment tables): faster than a batch window of one
@@ -116,11 +116,11 @@ Result QfnSession::decode_window(const basalt::model::DecodeRequest& r) {
 
 // The rows each segment of the last window keeps: the drafter's length rule and draft share learn from them, then the
 // commit, beside the drafts when they follow (draft_batch waits for it), else at once.
-Result QfnSession::decode_kept(basalt::model::ModelSession* const* sessions, const int* kept, int n) {
+Result QfnSession::decode_kept(swaggifier::model::ModelSession* const* sessions, const int* kept, int n) {
     if (static_cast<QfnSession*>(sessions[0])->solo_now()) return e_.solo_kept(kept[0]);
     QfnEngine& rt = e_;
     if (n != rt.win_segs) return {Status::Error, "qwen4exp: the kept rows do not match the last window's segments"};
-    int nk[basalt::kernels::kVerifyMaxT] = {};
+    int nk[swaggifier::kernels::kVerifyMaxT] = {};
     for (int i = 0; i < n; ++i) {
         QfnSession& s = *static_cast<QfnSession*>(sessions[i]);
         if (kept[i] < 1 || kept[i] > s.rows_) return {Status::Error, "qwen4exp: a kept row count out of range"};
@@ -134,12 +134,12 @@ Result QfnSession::decode_kept(basalt::model::ModelSession* const* sessions, con
         rt.bt_dr_acc += a;
         if (rt.logit_hash)
             for (int e = 0; e < kept[i]; ++e)
-                basalt::log::raw("LH %d %lld %016llx\n", s.b_, (long long) (s.pos0_ + e), (unsigned long long) rt.row_hash(s.r0_ + e));
+                swaggifier::log::raw("LH %d %lld %016llx\n", s.b_, (long long) (s.pos0_ + e), (unsigned long long) rt.row_hash(s.r0_ + e));
     }
     std::string err;
     if (rt.df_on) {   // the block drafter's context takes every window's kept rows, all slots in one pass
-        int sb[basalt::kernels::kVerifyMaxT], r0[basalt::kernels::kVerifyMaxT], nn[basalt::kernels::kVerifyMaxT];
-        int64_t p0[basalt::kernels::kVerifyMaxT];
+        int sb[swaggifier::kernels::kVerifyMaxT], r0[swaggifier::kernels::kVerifyMaxT], nn[swaggifier::kernels::kVerifyMaxT];
+        int64_t p0[swaggifier::kernels::kVerifyMaxT];
         for (int i = 0; i < n; ++i) {
             const QfnSession& s = *static_cast<QfnSession*>(sessions[i]);
             sb[i] = s.b_; r0[i] = s.r0_; nn[i] = s.kept_; p0[i] = s.pos0_;
@@ -147,8 +147,8 @@ Result QfnSession::decode_kept(basalt::model::ModelSession* const* sessions, con
         if (!rt.dflash2.commit_window(sb, r0, nn, p0, n, rt.ver.stream(), err)) return {Status::Error, err};
     }
     if (rt.dm_on) {   // the DMTP drafter's context: the same rows, all slots in one pass
-        int sb[basalt::kernels::kVerifyMaxT], r0[basalt::kernels::kVerifyMaxT], nn[basalt::kernels::kVerifyMaxT];
-        int64_t p0[basalt::kernels::kVerifyMaxT];
+        int sb[swaggifier::kernels::kVerifyMaxT], r0[swaggifier::kernels::kVerifyMaxT], nn[swaggifier::kernels::kVerifyMaxT];
+        int64_t p0[swaggifier::kernels::kVerifyMaxT];
         for (int i = 0; i < n; ++i) {
             const QfnSession& s = *static_cast<QfnSession*>(sessions[i]);
             sb[i] = s.b_; r0[i] = s.r0_; nn[i] = s.kept_; p0[i] = s.pos0_;
@@ -168,15 +168,15 @@ Result QfnSession::decode_kept(basalt::model::ModelSession* const* sessions, con
 
 Result QfnSession::draft_begin(int32_t anchor, int64_t pos, int n) {
     if (solo_now()) return e_.solo_draft(anchor, pos, n);
-    basalt::model::ModelSession* self = this;
+    swaggifier::model::ModelSession* self = this;
     return draft_batch(&self, &anchor, &pos, &n, 1);
 }
 
 // The next windows' drafts of the slots that go on, one slot at a time on its own draft K/V, beside the last window's
 // commit.  When not every slot can verify drafts (the window holds as many rows as slots), the slots likeliest to use
 // them draft and the others only advance their draft K/V.
-Result QfnSession::draft_batch(basalt::model::ModelSession* const* peers, const int32_t* anchors, const int64_t* pos, const int*, int count) {
-    constexpr int MR = basalt::kernels::kVerifyMaxT;
+Result QfnSession::draft_batch(swaggifier::model::ModelSession* const* peers, const int32_t* anchors, const int64_t* pos, const int*, int count) {
+    constexpr int MR = swaggifier::kernels::kVerifyMaxT;
     QfnEngine& rt = e_;
     if (count == 1 && static_cast<QfnSession*>(peers[0])->solo_now()) return rt.solo_draft(anchors[0], pos[0], 1);
     if (!rt.batch_spec) return {Status::NotImplemented, "qwen4exp: the slots draft nothing"};
@@ -255,8 +255,8 @@ Result QfnSession::draft_batch(basalt::model::ModelSession* const* peers, const 
             }
         }
         if (nd > 0) {
-            const float draw_scale = (float) basalt::core::exp_flag("df2_draw_temp", 0.4);
-            basalt::kernels::CandidateDraw dr_cfg[MR];
+            const float draw_scale = (float) swaggifier::core::exp_flag("df2_draw_temp", 0.4);
+            swaggifier::kernels::CandidateDraw dr_cfg[MR];
             bool any_draw = false;
             for (int ci = 0; ci < nd; ++ci) {
                 QfnSession& s = *ss[ord[ci]];
@@ -276,7 +276,7 @@ Result QfnSession::draft_batch(basalt::model::ModelSession* const* peers, const 
             }
             if (!rt.dflash2.draft_batch(sb, an, ps, nd, st, err, any_draw ? dr_cfg : nullptr)) return {Status::Error, err};
             // --exp dflash2_batch_check: each slot drafted again alone; the drafts that differ from the batch's, logged
-            static const bool check = basalt::core::exp_flag("dflash2_batch_check", 0) != 0;
+            static const bool check = swaggifier::core::exp_flag("dflash2_batch_check", 0) != 0;
             // the drafts stay in the pinned buffer for draft_end to read (the first read waits for the GPU), so the
             // host's per-slot work between the windows runs while the drafter does
             for (int ci = 0; ci < nd; ++ci) {
@@ -292,7 +292,7 @@ Result QfnSession::draft_batch(basalt::model::ModelSession* const* peers, const 
                     s.drawn_idx_ = -1;   // solo check reuses device draft buffers
                     int32_t ids[MR];
                     float conf[MR];
-                    const basalt::kernels::CandidateDraw* solo_dr =
+                    const swaggifier::kernels::CandidateDraw* solo_dr =
                         (any_draw && dr_cfg[ci].temperature > 0.0f) ? &dr_cfg[ci] : nullptr;
                     if (!rt.dflash2.draft(sb[ci], an[ci], ps[ci], st, err, solo_dr)) return {Status::Error, err};
                     const int n = rt.dflash2.take(st, ids, conf, MR);
@@ -304,7 +304,7 @@ Result QfnSession::draft_batch(basalt::model::ModelSession* const* peers, const 
                     slots_differ += d > 0;
                 }
                 if (slots % 256 < (int64_t) nd)
-                    basalt::log::info("basalt batch", "dflash2 batch check: %lld of %lld drafts differ from the slot's own "
+                    swaggifier::log::info("swaggifier batch", "dflash2 batch check: %lld of %lld drafts differ from the slot's own "
                                       "draft (%lld of %lld slots)", (long long) differ, (long long) seen,
                                       (long long) slots_differ, (long long) slots);
             }
@@ -347,7 +347,7 @@ Result QfnSession::draft_batch(basalt::model::ModelSession* const* peers, const 
 Result QfnSession::draft_end(int32_t* ids, float* conf, int max_n, int& n, const DraftNeed&) {
     if (solo_now()) return e_.solo_draft_end(ids, conf, max_n, n);
     if (take_i_ >= 0) {   // the block drafter's pass: the first read waits for the GPU, then the last window's commit lands
-        n_dr_ = e_.dflash2.take_batch(take_i_, e_.ver.stream(), dr_, dp_, basalt::kernels::kVerifyMaxT);
+        n_dr_ = e_.dflash2.take_batch(take_i_, e_.ver.stream(), dr_, dp_, swaggifier::kernels::kVerifyMaxT);
         take_i_ = -1;
         std::string err;
         if (!e_.commit_settle(err)) return {Status::Error, err};
@@ -361,13 +361,13 @@ Result QfnSession::draft_end(int32_t* ids, float* conf, int max_n, int& n, const
 // the drafts the draft-length rule keeps, as the chain applied it, within the drafter's windows
 int QfnSession::own_window(const float* chance, int n) const {
     const int cap = (e_.df_on || e_.dm_on) ? e_.S : e_.S_mtp;
-    if (solo_now() && e_.solo_rule_on_ && !e_.df_on && !e_.dm_on) return basalt::core::DraftRuleAdapt::window(e_.solo_rule_now_, chance, n, cap);
+    if (solo_now() && e_.solo_rule_on_ && !e_.df_on && !e_.dm_on) return swaggifier::core::DraftRuleAdapt::window(e_.solo_rule_now_, chance, n, cap);
     int T = 1;
-    const basalt::core::DraftCumAdapt& cum = solo_now() ? e_.solo_cum_ : cum_;
+    const swaggifier::core::DraftCumAdapt& cum = solo_now() ? e_.solo_cum_ : cum_;
     // DMTP has already paid for both T1 and the parallel block. Keep more of
     // that block when the extra verification rows cost less than another round.
     const float threshold = e_.dm_on ? 0.65f * cum.th() : cum.th();
-    while (T < cap && T - 1 < n && basalt::core::draft_keep(cum.table, chance, T - 1, threshold)) ++T;
+    while (T < cap && T - 1 < n && swaggifier::core::draft_keep(cum.table, chance, T - 1, threshold)) ++T;
     return T;
 }
 
@@ -429,7 +429,7 @@ std::string QfnSession::take_vram_line() { return std::exchange(e_.vram_line_, s
 
 size_t QfnSession::running_bytes() const { return e_.running_bytes(b_); }
 
-Result QfnSession::running_state(int64_t pos, bool save, basalt::core::RunningState& s) {
+Result QfnSession::running_state(int64_t pos, bool save, swaggifier::core::RunningState& s) {
     std::string err;
     if (!e_.slot_running_state(b_, pos, save, s, err)) return {Status::Error, err};
     return {};
@@ -443,7 +443,7 @@ Result QfnSession::running_restored(int64_t pos, const uint8_t* head) {
 
 size_t QfnSession::cells_bytes(int64_t positions) const { return e_.slot_cells_bytes(b_, positions); }
 
-size_t QfnSession::cells_capture_bytes(int64_t positions, const basalt::core::ConversationKvReuse* reuse) const {
+size_t QfnSession::cells_capture_bytes(int64_t positions, const swaggifier::core::ConversationKvReuse* reuse) const {
     size_t bytes = cells_bytes(positions);
     if (!reuse) return bytes;
     size_t i = 0;
@@ -454,9 +454,9 @@ size_t QfnSession::cells_capture_bytes(int64_t positions, const basalt::core::Co
             const auto& st = u.qsa_states[u.qsa_ord0 + j];
             size_t peak = 0;
             std::string err;
-            if (!basalt::core::conversation_kv_capture_bytes(reuse->kv[i], st, e_.g, positions, true, peak, err, reuse->unchanged_tokens > 0))
+            if (!swaggifier::core::conversation_kv_capture_bytes(reuse->kv[i], st, e_.g, positions, true, peak, err, reuse->unchanged_tokens > 0))
                 return SIZE_MAX;
-            const size_t fresh = basalt::core::conversation_kv_bytes(st, e_.g, positions, true);
+            const size_t fresh = swaggifier::core::conversation_kv_bytes(st, e_.g, positions, true);
             const size_t extra = peak > fresh ? peak - fresh : 0;
             if (extra > SIZE_MAX - bytes) return SIZE_MAX;
             bytes += extra;
@@ -465,7 +465,7 @@ size_t QfnSession::cells_capture_bytes(int64_t positions, const basalt::core::Co
     return bytes;
 }
 
-Result QfnSession::save_cells(std::vector<basalt::core::ConversationKv>& kv, int64_t positions) {
+Result QfnSession::save_cells(std::vector<swaggifier::core::ConversationKv>& kv, int64_t positions) {
     return save_park_cells(kv, positions, nullptr);
 }
 
@@ -480,21 +480,21 @@ std::vector<size_t> QfnSession::park_prefault_sizes(int64_t positions) const {
     return sizes;
 }
 
-Result QfnSession::save_park_cells(std::vector<basalt::core::ConversationKv>& kv, int64_t positions,
-                                  basalt::core::ConversationSegmentPool* pool) {
+Result QfnSession::save_park_cells(std::vector<swaggifier::core::ConversationKv>& kv, int64_t positions,
+                                  swaggifier::core::ConversationSegmentPool* pool) {
     std::string err;
     if (!e_.slot_save_cells(b_, kv, positions, err, pool)) return {Status::Error, err};
     return {};
 }
 
-Result QfnSession::save_reusing_cells(std::vector<basalt::core::ConversationKv>& kv, int64_t positions,
-                                     basalt::core::ConversationKvReuse& reuse, size_t* reused_bytes) {
+Result QfnSession::save_reusing_cells(std::vector<swaggifier::core::ConversationKv>& kv, int64_t positions,
+                                     swaggifier::core::ConversationKvReuse& reuse, size_t* reused_bytes) {
     std::string err;
     if (!e_.slot_save_cells(b_, kv, positions, err, nullptr, &reuse, reused_bytes)) return {Status::Error, err};
     return {};
 }
 
-Result QfnSession::restore_cells(const std::vector<basalt::core::ConversationKv>& kv, int64_t positions) {
+Result QfnSession::restore_cells(const std::vector<swaggifier::core::ConversationKv>& kv, int64_t positions) {
     std::string err;
     if (!e_.slot_restore_cells(b_, kv, positions, err)) return {Status::Error, err};
     return {};
@@ -504,13 +504,13 @@ bool QfnSession::copies_cells() const {
     return e_.o.batch > 1 && (!e_.draft_cells() || e_.batch_spec);
 }
 
-bool QfnSession::can_copy_cells_from(const basalt::model::ModelSession& from, int64_t positions) const {
+bool QfnSession::can_copy_cells_from(const swaggifier::model::ModelSession& from, int64_t positions) const {
     const auto* f = dynamic_cast<const QfnSession*>(&from);
     return f != nullptr && &f->e_ == &e_ && f->b_ != b_ && copies_cells() &&
            (!e_.draft_cells() || e_.mtp.can_copy_store(f->b_, positions));
 }
 
-Result QfnSession::copy_cells_from(basalt::model::ModelSession& from, int64_t positions) {
+Result QfnSession::copy_cells_from(swaggifier::model::ModelSession& from, int64_t positions) {
     const QfnSession* f = dynamic_cast<const QfnSession*>(&from);
     if (f == nullptr || &f->e_ != &e_) return {Status::Error, "cells copy only from another slot of this engine"};
     std::string err;
@@ -521,15 +521,15 @@ Result QfnSession::copy_cells_from(basalt::model::ModelSession& from, int64_t po
 // a layer split's later stages hold cells these do not reach
 bool QfnSession::streams_cells() const { return e_.n_stages <= 1; }
 
-Result QfnSession::cells_source(std::vector<basalt::core::ConversationKvSource>& kv, int64_t positions) {
+Result QfnSession::cells_source(std::vector<swaggifier::core::ConversationKvSource>& kv, int64_t positions) {
     std::string err;
     if (!streams_cells()) return {Status::NotImplemented, "a layer split's cells are copied"};
     if (!e_.slot_cells_source(b_, kv, positions, err)) return {Status::Error, err};
     return {};
 }
 
-Result QfnSession::restore_cells_read(const std::vector<basalt::core::ConversationKv>& shapes,
-                                      basalt::core::ConversationKvRead& kv, int64_t positions) {
+Result QfnSession::restore_cells_read(const std::vector<swaggifier::core::ConversationKv>& shapes,
+                                      swaggifier::core::ConversationKvRead& kv, int64_t positions) {
     std::string err;
     if (!streams_cells()) return {Status::NotImplemented, "a layer split's cells are copied"};
     if (!e_.slot_restore_cells_read(b_, shapes, kv, positions, err)) return {Status::Error, err};
@@ -554,7 +554,7 @@ int QfnSession::prefill_window_rows() const {
 
 // Positions [pos, pos + n) read into the slot, on the main card (or across the cards): the prompt path's buffers are
 // lent from the expert cache for the part and stay lent until end_prompt, while the read goes on in more parts.
-Result QfnSession::prefill_chunk(const basalt::model::PrefillRequest& r) {
+Result QfnSession::prefill_chunk(const swaggifier::model::PrefillRequest& r) {
     std::string err;
     // any read that is not beside a round settles the last window's commit first: on a layer split the later stages commit at
     // the settle, and a commit that lands after a read writes the old window into the slot's state (at position 0 it zeroes it)
@@ -579,7 +579,7 @@ void QfnSession::end_prompt() {
     std::string err;
     std::vector<uint32_t> hist;
     int64_t hist_tokens = 0;
-    if (!e_.read_finish(b_, hist, hist_tokens, err)) basalt::log::warn("basalt serve", "the prompt path's buffers: %s", err.c_str());
+    if (!e_.read_finish(b_, hist, hist_tokens, err)) swaggifier::log::warn("swaggifier serve", "the prompt path's buffers: %s", err.c_str());
     // --dump-routing on the serve path: the prompt's routed-entry counts per (layer, expert), summed over requests
     if (!hist.empty() && !e_.o.dump_routing.empty() && !e_.warming) {
         if (e_.routing_counts.size() != hist.size()) e_.routing_counts.assign(hist.size(), 0);
@@ -602,14 +602,14 @@ Result QfnSession::round_begin(int running) {
     return {};
 }
 
-basalt::core::DecodeHostTiming::AdaptStats QfnSession::decode_adapt_stats() const {
+swaggifier::core::DecodeHostTiming::AdaptStats QfnSession::decode_adapt_stats() const {
     return {e_.adapt_in_bytes.load(std::memory_order_relaxed), e_.adapt_out_bytes.load(std::memory_order_relaxed),
             e_.adapt_worker_ns.load(std::memory_order_relaxed)};
 }
 
 // ---- the engine's facts
 
-Result QfnSession::probe_env(basalt::program::ProbeEnv& env) { return e_.probe_env(env); }
+Result QfnSession::probe_env(swaggifier::program::ProbeEnv& env) { return e_.probe_env(env); }
 
 Result QfnSession::set_low_memory(bool low, int64_t& expert_slots) {
     std::string err;
@@ -624,7 +624,7 @@ Result QfnSession::set_vram_reserve(int64_t mib, int64_t& expert_slots) {
 }
 
 QfnSession::ExpertCounts QfnSession::expert_counts() const {
-    const basalt::program::serve::LookupCounts c = e_.lookup_counts_now();
+    const swaggifier::program::serve::LookupCounts c = e_.lookup_counts_now();
     ExpertCounts o;
     o.hits = c.hits;
     o.lookups = c.lookups;
@@ -641,4 +641,4 @@ bool QfnSession::expert_map(int64_t& total, std::vector<uint8_t>& homes, std::ve
 
 std::string QfnSession::info_words() const { return e_.info_words(); }
 
-}  // namespace basalt::models::qwen4exp::serve
+}  // namespace swaggifier::models::qwen4exp::serve

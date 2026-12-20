@@ -1,8 +1,8 @@
 // ple_dev_parity PACK [N]: the device PLE gather (ple_dev.hpp) against PleTable::gather_batch, bit for bit, for N
 // random windows of 1 to 8 tokens - predecessors absent, EOS in the history and out-of-vocabulary ids included.
-#include "basalt/models/qwen4exp/kernels/ple_dev.hpp"
-#include "basalt/artifact/gguf_reader.hpp"
-#include "basalt/core/model_file.hpp"
+#include "swaggifier/models/qwen4exp/kernels/ple_dev.hpp"
+#include "swaggifier/artifact/gguf_reader.hpp"
+#include "swaggifier/core/model_file.hpp"
 
 #include <cuda_runtime.h>
 #include <cstdio>
@@ -11,16 +11,16 @@
 #include <string>
 #include <vector>
 
-using namespace basalt::kernels;
+using namespace swaggifier::kernels;
 
 int main(int argc, char** argv) {
     if (argc < 2) { std::fprintf(stderr, "usage: ple_dev_parity PACK [N]\n"); return 2; }
     const int n_win = argc > 2 ? std::atoi(argv[2]) : 2000;
-    basalt::core::ModelFile mf;   // a pack registers its tensors and metadata as the GGUF view the loaders read
+    swaggifier::core::ModelFile mf;   // a pack registers its tensors and metadata as the GGUF view the loaders read
     std::string ferr;
     if (!mf.open(argv[1], ferr) || !mf.load_meta(ferr) || !mf.register_gguf_view(ferr)) { std::fprintf(stderr, "%s\n", ferr.c_str()); return 1; }
     PleConsts consts;
-    const std::string perr = ple_consts_from_meta(basalt::GgufFile(argv[1]), consts);
+    const std::string perr = ple_consts_from_meta(swaggifier::GgufFile(argv[1]), consts);
     if (!perr.empty()) { std::fprintf(stderr, "%s\n", perr.c_str()); return 1; }
     PleTable table;
     PleIoOptions io;

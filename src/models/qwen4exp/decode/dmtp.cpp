@@ -1,24 +1,24 @@
 // src/models/qwen4exp/decode/dmtp.cpp - see the header.
-#include "basalt/models/qwen4exp/decode/dmtp.hpp"
+#include "swaggifier/models/qwen4exp/decode/dmtp.hpp"
 
-#include "basalt/core/loader.hpp"
-#include "basalt/core/gpu_mem_info.hpp"
-#include "basalt/core/on_device.hpp"
-#include "basalt/kernels/dense_ops.hpp"
-#include "basalt/kernels/elementwise.hpp"
-#include "basalt/kernels/gqa_attn.hpp"
-#include "basalt/kernels/head_topk.hpp"
-#include "basalt/kernels/logprobs.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/kernels/nvfp4_planes.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/kernels/q80_screen.hpp"
-#include "basalt/kernels/window_segs.hpp"
-#include "basalt/log.hpp"
-#include "basalt/models/qwen4exp/decode/dmtp_checks.hpp"
-#include "basalt/models/qwen4exp/decode/native_head.hpp"
-#include "basalt/models/qwen4exp/kernels/dmtp_ops.hpp"
-#include "basalt/models/qwen4exp/kernels/q80_vhead.hpp"
+#include "swaggifier/core/loader.hpp"
+#include "swaggifier/core/gpu_mem_info.hpp"
+#include "swaggifier/core/on_device.hpp"
+#include "swaggifier/kernels/dense_ops.hpp"
+#include "swaggifier/kernels/elementwise.hpp"
+#include "swaggifier/kernels/gqa_attn.hpp"
+#include "swaggifier/kernels/head_topk.hpp"
+#include "swaggifier/kernels/logprobs.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/kernels/nvfp4_planes.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/kernels/q80_screen.hpp"
+#include "swaggifier/kernels/window_segs.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/models/qwen4exp/decode/dmtp_checks.hpp"
+#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
+#include "swaggifier/models/qwen4exp/kernels/dmtp_ops.hpp"
+#include "swaggifier/models/qwen4exp/kernels/q80_vhead.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -27,9 +27,9 @@
 #include <fstream>
 #include <vector>
 
-namespace basalt::core {
-namespace wg = basalt::kernels::wgemm;
-namespace dk = basalt::kernels;
+namespace swaggifier::core {
+namespace wg = swaggifier::kernels::wgemm;
+namespace dk = swaggifier::kernels;
 
 namespace {
 
@@ -321,7 +321,7 @@ void DmtpDrafter::set_case_dump(std::string path) {
               cudaHostAlloc((void**) &case_tok_, (size_t) c_.block * 4, cudaHostAllocDefault) == cudaSuccess;
     if (ok) std::memset(case_hist_, 0, (size_t) kCaseRows * ld * 4);
     if (!ok) {
-        basalt::log::warn("basalt dmtp", "--exp dmtp_case: the staging buffers failed, no case is written");
+        swaggifier::log::warn("swaggifier dmtp", "--exp dmtp_case: the staging buffers failed, no case is written");
         case_path_.clear();
     }
 }
@@ -355,10 +355,10 @@ void DmtpDrafter::case_write(int64_t pos) {
     const bool ok = (bool) f;
     f.close();
     if (ok)
-        basalt::log::info("basalt dmtp", "case: %d context rows, block at %lld -> %s", t_ctx, (long long) pos,
+        swaggifier::log::info("swaggifier dmtp", "case: %d context rows, block at %lld -> %s", t_ctx, (long long) pos,
                           case_path_.c_str());
     else
-        basalt::log::error("basalt dmtp", "case: writing %s failed", case_path_.c_str());
+        swaggifier::log::error("swaggifier dmtp", "case: writing %s failed", case_path_.c_str());
     case_path_.clear();   // one case per run: the commits stop being shadowed
     case_pos_.clear();
     case_n_ = 0;
@@ -637,7 +637,7 @@ bool DmtpDrafter::load(const FileRange& section, const Json& meta, const ModelGe
     if (!ok) { err = "dmtp: out of device memory for its workspace"; return false; }
     if (cudaGetLastError() != cudaSuccess) { err = "dmtp: load failed on the device"; return false; }
     if (wf == DmtpWeights::Nvfp4)
-        basalt::log::info("basalt dmtp", "dmtp: projections rounded at load to NVFP4 (fc, convolutions, mixers and conditioner Q8)");
+        swaggifier::log::info("swaggifier dmtp", "dmtp: projections rounded at load to NVFP4 (fc, convolutions, mixers and conditioner Q8)");
     loaded_ = true;
     return true;
 }
@@ -1101,13 +1101,13 @@ bool DmtpDrafter::prewarm(std::string& err) {
         return false;
     }
     size_t fb0 = 0, fb1 = 0, tb = 0;
-    basalt::core::gpu_mem_info(&fb0, &tb);
+    swaggifier::core::gpu_mem_info(&fb0, &tb);
     for (int sess = 0; (size_t) sess < rings_.size(); ++sess)
         if (!capture(sess, true, nullptr, h_mtp_src_, err)) return false;
-    basalt::core::gpu_mem_info(&fb1, &tb);
-    basalt::log::info("basalt dmtp", "draft graphs: %d sessions, %d KiB", (int) rings_.size(),
+    swaggifier::core::gpu_mem_info(&fb1, &tb);
+    swaggifier::log::info("swaggifier dmtp", "draft graphs: %d sessions, %d KiB", (int) rings_.size(),
                       (int) ((fb0 - fb1) >> 10));
     return true;
 }
 
-}  // namespace basalt::core
+}  // namespace swaggifier::core

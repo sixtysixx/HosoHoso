@@ -1,5 +1,5 @@
 // qsa_decode_attn_body.inc - the code of qsa_decode_attn.cu, included once per shape: Q4_NS names the namespace of the copy and Q4_SHAPE the
-// shape its constants come from (include/basalt/models/qwen4exp/shape.hpp).
+// shape its constants come from (include/swaggifier/models/qwen4exp/shape.hpp).
 namespace Q4_NS {
 namespace {
 
@@ -272,7 +272,7 @@ void qsa_decode_attn_batch(const float* q, const QsaAttnPools& pools, const int3
     if (n_q <= 0) return;
     if (s.head_dim != HD || s.n_head != (int64_t) G * s.n_head_kv || cap <= 0 || !scratch || !ids || !steps ||
         !pools.page_table || n_q > 65535) {
-        basalt::log::error("basalt", "qsa_decode_attn_batch: unsupported geometry or missing buffers");
+        swaggifier::log::error("swaggifier", "qsa_decode_attn_batch: unsupported geometry or missing buffers");
         std::exit(1);
     }
     const int kv_mode = pools.k_q80 != nullptr ? 7
@@ -309,7 +309,7 @@ void qsa_decode_attn_batch(const float* q, const QsaAttnPools& pools, const int3
                                                                                   attn, stride);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        basalt::log::error("basalt", "qsa_decode_attn_batch: %s", cudaGetErrorString(e));
+        swaggifier::log::error("swaggifier", "qsa_decode_attn_batch: %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }
@@ -319,7 +319,7 @@ void qsa_decode_attn_seg_k8v5(const float* q, const QsaSegTable& t, const int32_
     if (n_q <= 0) return;
     if (s.head_dim != HD || s.n_head != (int64_t) G * s.n_head_kv || cap <= 0 || !scratch || !ids || !steps ||
         n_q > 65535 || t.n_rows < n_q) {
-        basalt::log::error("basalt", "qsa_decode_attn_seg_k8v5: unsupported geometry or missing buffers");
+        swaggifier::log::error("swaggifier", "qsa_decode_attn_seg_k8v5: unsupported geometry or missing buffers");
         std::exit(1);
     }
     const int n_chunks = (int) ((cap + CHUNK - 1) / CHUNK);
@@ -336,7 +336,7 @@ void qsa_decode_attn_seg_k8v5(const float* q, const QsaSegTable& t, const int32_
                                                                                   attn, stride);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        basalt::log::error("basalt", "qsa_decode_attn_seg_k8v5: %s", cudaGetErrorString(e));
+        swaggifier::log::error("swaggifier", "qsa_decode_attn_seg_k8v5: %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }
@@ -352,7 +352,7 @@ void qsa_decode_attn_step(const float* q, const QsaAttnPools& pools, const int32
                           int64_t cap, const QsaShapes& s, float* scratch, float* attn, void* stream) {
     if (s.head_dim != HD || s.n_head != (int64_t) G * s.n_head_kv || cap <= 0 || !scratch || !ids || !step ||
         !pools.page_table) {
-        basalt::log::error("basalt", "qsa_decode_attn: unsupported geometry or missing buffers");
+        swaggifier::log::error("swaggifier", "qsa_decode_attn: unsupported geometry or missing buffers");
         std::exit(1);
     }
     const int kv_mode = pools.k_q80 != nullptr ? 7
@@ -362,7 +362,7 @@ void qsa_decode_attn_step(const float* q, const QsaAttnPools& pools, const int32
                      : (kv_mode == 3 ? (!pools.k_scale || !pools.v_q4)
                      : ((kv_mode == 2 || kv_mode == 4) ? (!pools.v_q4) : (kv_mode == 1 ? (!pools.v_q || !pools.k_scale || !pools.v_scale)
                                                                                        : (!pools.k_pool || !pools.v_pool))))) {
-        basalt::log::error("basalt", "qsa_decode_attn: incomplete KV pools");
+        swaggifier::log::error("swaggifier", "qsa_decode_attn: incomplete KV pools");
         std::exit(1);
     }
     const int n_chunks = (int) ((cap + CHUNK - 1) / CHUNK);
@@ -393,7 +393,7 @@ void qsa_decode_attn_step(const float* q, const QsaAttnPools& pools, const int32
     attn_merge_kernel<<<(unsigned) s.n_head, HD, 0, st>>>(part_acc, part_m, part_l, n_chunks, attn);
     const cudaError_t e = cudaGetLastError();
     if (e != cudaSuccess) {
-        basalt::log::error("basalt", "qsa_decode_attn: %s", cudaGetErrorString(e));
+        swaggifier::log::error("swaggifier", "qsa_decode_attn: %s", cudaGetErrorString(e));
         std::exit(1);
     }
 }

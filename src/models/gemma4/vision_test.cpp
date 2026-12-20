@@ -8,8 +8,8 @@
 #include <cstdio>
 #include <string>
 
-using namespace basalt;
-using namespace basalt::models::gemma4;
+using namespace swaggifier;
+using namespace swaggifier::models::gemma4;
 
 namespace {
 

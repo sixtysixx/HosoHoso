@@ -20,13 +20,13 @@
 // read-ahead (waiting for the pool or the peers, never waiting, every entry on CUDA0, the combine not started: the
 // launches end without the word turning, the wait for it bounded).  With --bench: its throughput
 // against the commit kernel, the cost of a launch with nothing owed and the read-ahead's rate.
-#include "basalt/models/qwen4exp/kernels/native_qsa_indexer.hpp"
-#include "basalt/models/qwen4exp/kernels/qsa.hpp"
-#include "basalt/models/qwen4exp/kernels/rope_scaling.hpp"
-#include "basalt/kernels/elementwise.hpp"
-#include "basalt/models/qwen4exp/kernels/verify_kernels.hpp"
-#include "basalt/models/qwen4exp/kernels/ngram.hpp"
-#include "basalt/kernels/wait_abort.hpp"
+#include "swaggifier/models/qwen4exp/kernels/native_qsa_indexer.hpp"
+#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
+#include "swaggifier/models/qwen4exp/kernels/rope_scaling.hpp"
+#include "swaggifier/kernels/elementwise.hpp"
+#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "swaggifier/models/qwen4exp/kernels/ngram.hpp"
+#include "swaggifier/kernels/wait_abort.hpp"
 
 #include <cuda_runtime.h>
 
@@ -43,7 +43,7 @@
 #include <string>
 #include <vector>
 
-using namespace basalt::kernels;
+using namespace swaggifier::kernels;
 
 namespace {
 
@@ -416,7 +416,7 @@ static int fin_blocks() {
     return sms;
 }
 static const int FIN_BLOCKS = fin_blocks();
-constexpr int64_t HS = (int64_t) basalt::kernels::NG_HIST * basalt::kernels::NG_HC_DIM;
+constexpr int64_t HS = (int64_t) swaggifier::kernels::NG_HIST * swaggifier::kernels::NG_HC_DIM;
 
 template<typename T> T* mapped(size_t n, T** dev) {
     void* h = nullptr;

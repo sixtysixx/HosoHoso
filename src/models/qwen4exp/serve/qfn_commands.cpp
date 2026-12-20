@@ -1,17 +1,17 @@
 // src/models/qwen4exp/serve/qfn_commands.cpp - the protocol commands that reach Flash-Next's tiers.
-#include "basalt/core/gpu_mem_info.hpp"
-#include "basalt/program/qwen_forms.hpp"
+#include "swaggifier/core/gpu_mem_info.hpp"
+#include "swaggifier/program/qwen_forms.hpp"
 #include "models/qwen4exp/adapter.hpp"
-#include "basalt/models/qwen4exp/shared_names.hpp"
+#include "swaggifier/models/qwen4exp/shared_names.hpp"
 #include "qfn_session.hpp"
-#include "basalt/model/batch_check.hpp"
-#include "basalt/vision/ffmpeg_api.hpp"
+#include "swaggifier/model/batch_check.hpp"
+#include "swaggifier/vision/ffmpeg_api.hpp"
 #include "../../../program/tokenizer/unicode_flags.hpp"
 #include "../../../program/cli/tokens.hpp"
 
 #include <algorithm>
 
-namespace basalt::models::qwen4exp::serve {
+namespace swaggifier::models::qwen4exp::serve {
 
 int64_t QfnEngine::gpu_slots() const {
     int64_t n = xcache.slots();
@@ -23,10 +23,10 @@ int64_t QfnEngine::gpu_slots() const {
 }
 
 // the experts each card holds: the main card's cache, each layer split stage's, each tier card's
-std::vector<basalt::model::ModelSession::CardExperts> QfnEngine::cards_experts() {
+std::vector<swaggifier::model::ModelSession::CardExperts> QfnEngine::cards_experts() {
     int dev = 0;
     if (cudaGetDevice(&dev) != cudaSuccess) dev = 0;
-    std::vector<basalt::model::ModelSession::CardExperts> out{{dev, (int64_t) xcache.slots(), (uint64_t) xcache.mapped_bytes()}};
+    std::vector<swaggifier::model::ModelSession::CardExperts> out{{dev, (int64_t) xcache.slots(), (uint64_t) xcache.mapped_bytes()}};
     for (const auto& st : stages) out.push_back({st->dev, (int64_t) st->cache.slots(), (uint64_t) st->cache.mapped_bytes()});
     if (peer.valid()) out.push_back({peer.device(), (int64_t) peer.cache().slots(), (uint64_t) peer.cache().mapped_bytes()});
     for (const auto& xpe : xpeers)
@@ -34,14 +34,14 @@ std::vector<basalt::model::ModelSession::CardExperts> QfnEngine::cards_experts()
     return out;
 }
 
-basalt::program::serve::LookupCounts QfnEngine::lookup_counts() {
-    const basalt::core::ExpertDispatch& d = drive.d;   // DONE's counts (done_counts)
+swaggifier::program::serve::LookupCounts QfnEngine::lookup_counts() {
+    const swaggifier::core::ExpertDispatch& d = drive.d;   // DONE's counts (done_counts)
     return {d.cache_hits, d.cache_hits + d.cache_admitted + d.cache_refused, d.offload_entries, src.file_reads()};
 }
 
 // a sampled expert's home as the start's tier report (report_expert_tiers) counts it: a card's cache, the peer tier, RAM, the file
 bool QfnEngine::expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) {
-    basalt::core::ExpertMapTally& m = drive.d.map;
+    swaggifier::core::ExpertMapTally& m = drive.d.map;
     if (!m.is_open()) m.open((int) g.n_layers, (int) g.n_expert);
     total = m.total();
     const bool ram_ok = srcp == &src && src.complement_ready(), arena = srcp != &src;
@@ -52,22 +52,22 @@ bool QfnEngine::expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vec
         for (const auto& st : stages) on_gpu = on_gpu || st->cache.slot_of(l, e) >= 0;
         bool on_peer = peer.valid() && peer.has(l, e);
         for (const auto& xpe : xpeers) on_peer = on_peer || (xpe->valid() && xpe->has(l, e));
-        homes.push_back((uint8_t) (on_gpu ? basalt::core::ExpertHome::Vram : on_peer ? basalt::core::ExpertHome::Peer
-                                   : arena || (ram_ok && src.has_resident(l, e)) ? basalt::core::ExpertHome::Ram
-                                                                                 : basalt::core::ExpertHome::File));
+        homes.push_back((uint8_t) (on_gpu ? swaggifier::core::ExpertHome::Vram : on_peer ? swaggifier::core::ExpertHome::Peer
+                                   : arena || (ram_ok && src.has_resident(l, e)) ? swaggifier::core::ExpertHome::Ram
+                                                                                 : swaggifier::core::ExpertHome::File));
     }
     m.take(routed);
     return true;
 }
 
 
-basalt::model::Result QfnEngine::probe_env(basalt::program::ProbeEnv& penv) {
+swaggifier::model::Result QfnEngine::probe_env(swaggifier::program::ProbeEnv& penv) {
     ba_join();
     penv.pool = &pool;
     penv.ram_blob = [this](int64_t l, int64_t e) { return srcp->resident_blob(l, e); };
-    if (const basalt::kernels::cpu::ExpertLayout& lay = basalt::kernels::cpu::expert_layout(); lay.native) penv.fmt = lay.fmt;
+    if (const swaggifier::kernels::cpu::ExpertLayout& lay = swaggifier::kernels::cpu::expert_layout(); lay.native) penv.fmt = lay.fmt;
     penv.peer_device = peer.valid() ? peer.device() : -1;
-    penv.peer_path = basalt::models::qwen4exp::make_probe_peer_path();
+    penv.peer_path = swaggifier::models::qwen4exp::make_probe_peer_path();
     penv.n_layers = g.n_layers;
     penv.n_expert = g.n_expert;
     return {};
@@ -88,7 +88,7 @@ bool QfnEngine::sleep_cache(bool down, int64_t& slots_now, std::string& verr) {
         src.repin_start(4);
         ready = [this](const void* p, uint64_t n) { return src.repin_wait(p, n); };
     }
-    std::vector<basalt::core::PeerExperts*> all_peers;
+    std::vector<swaggifier::core::PeerExperts*> all_peers;
     if (peer.valid()) all_peers.push_back(&peer);
     for (auto& xpe : xpeers)
         if (xpe && xpe->valid()) all_peers.push_back(xpe.get());
@@ -99,16 +99,16 @@ bool QfnEngine::sleep_cache(bool down, int64_t& slots_now, std::string& verr) {
     vram_command(down ? "VRAM " + std::to_string(1ll << 30) : std::string("VRAM"), verr, true, &reply);
     if (repin) {
         if (!src.repin_finish(uerr) && verr.empty()) verr = "WAKE: " + uerr;
-        basalt::log::info("basalt serve", "WAKE: the RAM copy registered again beside the caches' refill "
+        swaggifier::log::info("swaggifier serve", "WAKE: the RAM copy registered again beside the caches' refill "
                           "in %.0f ms", std::chrono::duration<double, std::milli>(Clock::now() - tp).count());
     }
     if (down && verr.empty() && cards_idle("SLEEP", verr) && src.complement_ready()) {
         const auto tu = Clock::now();
         if (src.unpin_complement(uerr))
-            basalt::log::info("basalt serve", "SLEEP: the RAM copy's registration dropped in %.0f ms",
+            swaggifier::log::info("swaggifier serve", "SLEEP: the RAM copy's registration dropped in %.0f ms",
                               std::chrono::duration<double, std::milli>(Clock::now() - tu).count());
         else
-            basalt::log::info("basalt serve", "SLEEP: the RAM copy stays registered (%s)", uerr.c_str());
+            swaggifier::log::info("swaggifier serve", "SLEEP: the RAM copy stays registered (%s)", uerr.c_str());
     }
     bool any_peer_fail = false;
     for (size_t i = 0; i < all_peers.size(); ++i) {
@@ -118,13 +118,13 @@ bool QfnEngine::sleep_cache(bool down, int64_t& slots_now, std::string& verr) {
             if (!down) {
                 if (verr.empty()) verr = "WAKE: the peer card's tier could not come back (" + perrs[i] + ")";
             } else {
-                basalt::log::warn("basalt serve", "SLEEP: the peer tier on CUDA%d stays as it is (%s)",
+                swaggifier::log::warn("swaggifier serve", "SLEEP: the peer tier on CUDA%d stays as it is (%s)",
                                   all_peers[i]->device(), perrs[i].c_str());
             }
         }
     }
     if (!all_peers.empty() && !any_peer_fail) {
-        basalt::log::info("basalt serve", "%s: the peer tier%s %s; %.0f ms with the main cache",
+        swaggifier::log::info("swaggifier serve", "%s: the peer tier%s %s; %.0f ms with the main cache",
                           (down ? "SLEEP" : "WAKE"), all_peers.size() > 1 ? "s" : "",
                           down ? "gave VRAM back" : "is back",
                           std::chrono::duration<double, std::milli>(Clock::now() - tp).count());
@@ -144,7 +144,7 @@ QfnEngine::~QfnEngine() {
     if (loan_return_.worker.joinable()) loan_return_.worker.join();
     ba_join();
     {
-        const basalt::core::OnDevice on0(0);
+        const swaggifier::core::OnDevice on0(0);
         if (adapt_stream != nullptr) (void) cudaStreamSynchronize(adapt_stream);
         (void) cudaDeviceSynchronize();
         for (cudaEvent_t event : loan_return_.events) cudaEventDestroy(event);
@@ -157,13 +157,13 @@ QfnEngine::~QfnEngine() {
         if (pair_snap != nullptr) { cudaFree(pair_snap); pair_snap = nullptr; }
     }
     for (auto& st : stages) {
-        const basalt::core::OnDevice on(st->dev);
+        const swaggifier::core::OnDevice on(st->dev);
         (void) cudaDeviceSynchronize();
     }
     if (rows_host_ != nullptr) cudaFreeHost(rows_host_);   // after the streams: the copy into it is synchronous, but no stream may still read it
     for (PfPart& p : pf_parts) {   // a read beside the decoding slots that ended with its own memory still held
         if (p.own == nullptr) continue;
-        const basalt::core::OnDevice on(p.dev);
+        const swaggifier::core::OnDevice on(p.dev);
         (void) cudaDeviceSynchronize();
         cudaFree(p.own);
         p.own = nullptr;
@@ -174,13 +174,13 @@ QfnEngine::~QfnEngine() {
     hand_hosts.clear();
     if (hb_host != nullptr) { cudaFreeHost(hb_host); hb_host = nullptr; }
     if (d_hist != nullptr) {
-        const basalt::core::OnDevice on_h(hist_dev >= 0 ? hist_dev : 0);
+        const swaggifier::core::OnDevice on_h(hist_dev >= 0 ? hist_dev : 0);
         cudaFree(d_hist);
         d_hist = nullptr;
     }
     for (auto& [d, p] : fixed_res_d) {
         if (p == nullptr) continue;
-        const basalt::core::OnDevice on(d);
+        const swaggifier::core::OnDevice on(d);
         cudaFree(p);
     }
     fixed_res_d.clear();
@@ -197,7 +197,7 @@ void QfnSession::before_request() {
     if (std::none_of(e_.heat.begin(), e_.heat.end(), [](double h) { return h > 0; })) return;
     std::string err;
     if (!e_.finish_loan_return(true, err)) {
-        basalt::log::warn("basalt serve", "expert profile save deferred: %s", err.c_str());
+        swaggifier::log::warn("swaggifier serve", "expert profile save deferred: %s", err.c_str());
         return;
     }
     e_.save_profile("periodic");
@@ -208,14 +208,14 @@ void QfnEngine::dump_routing_counts() {
     const uint32_t hdr[3] = {1u, (uint32_t) g.n_layers, (uint32_t) g.n_expert};
     std::FILE* f = std::fopen(o.dump_routing.c_str(), "wb");
     if (f == nullptr) {
-        basalt::log::error("basalt serve", "cannot write %s", o.dump_routing.c_str());
+        swaggifier::log::error("swaggifier serve", "cannot write %s", o.dump_routing.c_str());
         return;
     }
     const bool ok = std::fwrite(hdr, sizeof hdr, 1, f) == 1 &&
                     std::fwrite(routing_counts.data(), sizeof(uint64_t), routing_counts.size(), f) == routing_counts.size();
     std::fclose(f);
-    if (!ok) basalt::log::error("basalt serve", "the routing counts could not be written to %s", o.dump_routing.c_str());
-    else basalt::log::info("basalt serve", "routing counts: %zu entries written to %s", routing_counts.size(), o.dump_routing.c_str());
+    if (!ok) swaggifier::log::error("swaggifier serve", "the routing counts could not be written to %s", o.dump_routing.c_str());
+    else swaggifier::log::info("swaggifier serve", "routing counts: %zu entries written to %s", routing_counts.size(), o.dump_routing.c_str());
 }
 
 void QfnEngine::at_exit() {
@@ -225,7 +225,7 @@ void QfnEngine::at_exit() {
     apply_pending(true);
     (void) xq_drain();
     for (int st = 0; st < std::max(n_stages, 1); ++st)
-        for (const std::string& r : stage_ver(st).route_report()) basalt::log::info("basalt serve", "%s", r.c_str());
+        for (const std::string& r : stage_ver(st).route_report()) swaggifier::log::info("swaggifier serve", "%s", r.c_str());
     dump_routing_counts();
     save_profile("exit");   // QUIT, or the server closed stdin
 }
@@ -233,7 +233,7 @@ void QfnEngine::at_exit() {
 // what the server's Monitor tab shows (the server skips unknown lines until READY): the engine's own INFO words
 std::string QfnEngine::info_words() {
     size_t free_b = 0, total_b = 0;
-    basalt::core::gpu_mem_info(&free_b, &total_b);
+    swaggifier::core::gpu_mem_info(&free_b, &total_b);
     // "Experts in VRAM" is every stage's cache, not one card's.  The caches hold disjoint pairs, so they add.
     const int64_t slots_primary = (int64_t) xcache.slots();
     const int64_t mib_primary = (int64_t) (xcache.bytes() >> 20);
@@ -255,14 +255,14 @@ std::string QfnEngine::info_words() {
                   (long long) slots_primary, (long long) mib_primary,
                   o.spec, o.mtp_max_t,
                   o.suffix_draft, (long long) (free_b >> 20), cvec_summary.c_str(),
-                  (long long) ((o.mmap_experts ? src.resident_bytes() : basalt::kernels::cpu::expert_layout().total) >> 20),
+                  (long long) ((o.mmap_experts ? src.resident_bytes() : swaggifier::kernels::cpu::expert_layout().total) >> 20),
                   pool.workers(), o.pcie_frac,
                   (long long) o.conversation_cache_mib, o.conversation_cache_slots,
                   (long long) o.conversation_cache_min_free_mib, o.conversation_cache_min_tokens, (long long) o.tail_role_token,
                   o.vram_elastic && xcache.segmented() ? 1 : 0,
                   // the experts held in RAM: the pinned copy, or the arena of all of them; none when the file's pages are read
                   (long long) ((srcp == &src ? (src.complement_ready() ? src.resident_bytes() : 0)
-                                             : basalt::kernels::cpu::expert_layout().total) >> 20));
+                                             : swaggifier::kernels::cpu::expert_layout().total) >> 20));
     return line + kv_room_info;
 }
 
@@ -286,4 +286,4 @@ int run(Context& context) {
     return engine.serve();
 }
 
-}  // namespace basalt::models::qwen4exp::serve
+}  // namespace swaggifier::models::qwen4exp::serve

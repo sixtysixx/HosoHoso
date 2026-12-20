@@ -12,10 +12,10 @@
 //     RMS of the diff over the RMS of ref, per case; it fails above 1e-3 RMS.
 // --bench: native_mmvq and dense_tc timed per T as CUDA graphs over enough weight copies that the L2 holds none
 // (launched as programmatic dependents under PDL=1).
-#include "basalt/ggml/ggml.h"
-#include "basalt/models/qwen4exp/kernels/dense_tc.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/kernels/pdl.hpp"
+#include "swaggifier/ggml/ggml.h"
+#include "swaggifier/models/qwen4exp/kernels/dense_tc.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/kernels/pdl.hpp"
 
 #include <cuda_runtime.h>
 
@@ -102,7 +102,7 @@ bool ck(cudaError_t e, const char* what) {
 }
 
 std::vector<uint8_t> make_weights(const Case& c, std::mt19937& rng) {
-    const std::size_t wbytes = basalt::kernels::native_mmvq_weight_bytes(c.type, c.n_in, c.n_out);
+    const std::size_t wbytes = swaggifier::kernels::native_mmvq_weight_bytes(c.type, c.n_in, c.n_out);
     std::vector<uint8_t> w(wbytes);
     for (auto& b : w) b = (uint8_t) (rng() & 0xff);
     if (c.type == 1001) {   // the row scales: normal floats
@@ -187,7 +187,7 @@ bool parity(const Case& c, cudaStream_t s) {
     std::vector<float> x((std::size_t) TM * c.n_in);
     std::normal_distribution<float> nd(0.f, 1.f);
     for (auto& v : x) v = nd(rng);
-    const std::size_t qcol = basalt::kernels::native_q8_1_bytes(c.n_in, 1);
+    const std::size_t qcol = swaggifier::kernels::native_q8_1_bytes(c.n_in, 1);
     void *dw = nullptr, *xq = nullptr;
     float *dx = nullptr, *yref = nullptr, *yt = nullptr;
     const std::size_t ybytes = (std::size_t) TM * c.n_out * 4;
@@ -197,31 +197,31 @@ bool parity(const Case& c, cudaStream_t s) {
         return false;
     cudaMemcpy(dw, w.data(), w.size(), cudaMemcpyHostToDevice);
     cudaMemcpy(dx, x.data(), x.size() * 4, cudaMemcpyHostToDevice);
-    const auto lay = basalt::kernels::dense_tc_layout(c.type, c.n_in, c.n_out, dw);
-    if (!basalt::kernels::dense_tc_supported(c.type, c.n_in) ||
-        !basalt::kernels::dense_tc_supported(c.type, c.n_in, c.n_out, dw) ||
-        basalt::kernels::dense_tc_supported(c.type, c.n_in, c.n_out, nullptr) ||
-        basalt::kernels::dense_tc_layout(c.type, c.n_in, c.n_out, nullptr) != basalt::kernels::DenseTcLayout::none ||
-        basalt::kernels::dense_tc_supported(c.type, c.n_in, c.n_out, (const uint8_t*) dw + 1) ||
-        basalt::kernels::dense_tc_layout(c.type, c.n_in, c.n_out, (const uint8_t*) dw + 1) !=
-            basalt::kernels::DenseTcLayout::none ||
-        (c.type != 1001 && lay == basalt::kernels::DenseTcLayout::none)) {
+    const auto lay = swaggifier::kernels::dense_tc_layout(c.type, c.n_in, c.n_out, dw);
+    if (!swaggifier::kernels::dense_tc_supported(c.type, c.n_in) ||
+        !swaggifier::kernels::dense_tc_supported(c.type, c.n_in, c.n_out, dw) ||
+        swaggifier::kernels::dense_tc_supported(c.type, c.n_in, c.n_out, nullptr) ||
+        swaggifier::kernels::dense_tc_layout(c.type, c.n_in, c.n_out, nullptr) != swaggifier::kernels::DenseTcLayout::none ||
+        swaggifier::kernels::dense_tc_supported(c.type, c.n_in, c.n_out, (const uint8_t*) dw + 1) ||
+        swaggifier::kernels::dense_tc_layout(c.type, c.n_in, c.n_out, (const uint8_t*) dw + 1) !=
+            swaggifier::kernels::DenseTcLayout::none ||
+        (c.type != 1001 && lay == swaggifier::kernels::DenseTcLayout::none)) {
         std::printf("%-12s %5d x %5d  FAIL: unexpected dense_tc_supported/layout predicate\n", c.name, c.n_in, c.n_out);
         cudaFree(dw); cudaFree(xq); cudaFree(dx); cudaFree(yref); cudaFree(yt);
         return false;
     }
     cudaDeviceSynchronize();   // pageable copies may still be in flight for a non-blocking stream
-    basalt::kernels::native_quantize_q8_1(dx, xq, c.n_in, TM, s);
+    swaggifier::kernels::native_quantize_q8_1(dx, xq, c.n_in, TM, s);
     for (int j = 0; j < TM; ++j)
-        basalt::kernels::native_mmvq(c.type, dw, (const uint8_t*) xq + j * qcol, yref + (std::size_t) j * c.n_out,
+        swaggifier::kernels::native_mmvq(c.type, dw, (const uint8_t*) xq + j * qcol, yref + (std::size_t) j * c.n_out,
                                      c.n_in, c.n_out, 1, s);
     cudaMemsetAsync(yt, 0xff, ybytes * (TM + 1), s);
     for (int T = 1; T <= TM; ++T)
-        basalt::kernels::dense_tc(c.type, dw, xq, yt + (std::size_t) T * TM * c.n_out, c.n_in, c.n_out, T, s);
+        swaggifier::kernels::dense_tc(c.type, dw, xq, yt + (std::size_t) T * TM * c.n_out, c.n_in, c.n_out, T, s);
     // each column alone (into the unused row 0 of yt, a column at a time)
     std::vector<float> one((std::size_t) TM * c.n_out);
     for (int j = 0; j < TM; ++j) {
-        basalt::kernels::dense_tc(c.type, dw, (const uint8_t*) xq + j * qcol, yt, c.n_in, c.n_out, 1, s);
+        swaggifier::kernels::dense_tc(c.type, dw, (const uint8_t*) xq + j * qcol, yt, c.n_in, c.n_out, 1, s);
         cudaMemcpyAsync(one.data() + (std::size_t) j * c.n_out, yt, (std::size_t) c.n_out * 4, cudaMemcpyDeviceToHost, s);
     }
     if (!ck(cudaStreamSynchronize(s), "run")) return false;
@@ -284,7 +284,7 @@ bool parity(const Case& c, cudaStream_t s) {
             cudaMemcpy(xrep, hrep.data(), hrep.size(), cudaMemcpyHostToDevice);
             cudaDeviceSynchronize();
             cudaMemsetAsync(yt, 0xff, ybytes, s);
-            basalt::kernels::dense_tc(c.type, dw, xrep, yt, c.n_in, c.n_out, TM, s);
+            swaggifier::kernels::dense_tc(c.type, dw, xrep, yt, c.n_in, c.n_out, TM, s);
             cudaStreamSynchronize(s);
             std::vector<float> ypos((std::size_t) TM * c.n_out);
             cudaMemcpy(ypos.data(), yt, ypos.size() * 4, cudaMemcpyDeviceToHost);
@@ -298,13 +298,13 @@ bool parity(const Case& c, cudaStream_t s) {
             uint8_t* w4 = static_cast<uint8_t*>(dw4) + 4;
             cudaMemcpy(w4, w.data(), w.size(), cudaMemcpyHostToDevice);
             cudaDeviceSynchronize();
-            const auto lay4 = basalt::kernels::dense_tc_layout(c.type, c.n_in, c.n_out, w4);
-            off4_layout_ok = (lay4 == basalt::kernels::DenseTcLayout::split2 ||
-                              lay4 == basalt::kernels::DenseTcLayout::split1);
+            const auto lay4 = swaggifier::kernels::dense_tc_layout(c.type, c.n_in, c.n_out, w4);
+            off4_layout_ok = (lay4 == swaggifier::kernels::DenseTcLayout::split2 ||
+                              lay4 == swaggifier::kernels::DenseTcLayout::split1);
             cudaMemsetAsync(yt, 0xff, ybytes * (TM + 1), s);
             const int off4_ts[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, TM};
             for (int T : off4_ts)
-                basalt::kernels::dense_tc(c.type, w4, xq, yt + (std::size_t) T * TM * c.n_out,
+                swaggifier::kernels::dense_tc(c.type, w4, xq, yt + (std::size_t) T * TM * c.n_out,
                                           c.n_in, c.n_out, T, s);
             cudaStreamSynchronize(s);
             std::vector<float> got4((std::size_t) (TM + 1) * TM * c.n_out);
@@ -354,7 +354,7 @@ bool pair_parity(const Case& a, const Case& b, cudaStream_t s) {
     std::vector<float> x((std::size_t) TM * a.n_in);
     std::normal_distribution<float> nd(0.f, 1.f);
     for (auto& v : x) v = nd(rng);
-    const std::size_t qcol = basalt::kernels::native_q8_1_bytes(a.n_in, 1);
+    const std::size_t qcol = swaggifier::kernels::native_q8_1_bytes(a.n_in, 1);
     void *dwa = nullptr, *dwb = nullptr, *xq = nullptr;
     float *dx = nullptr, *ra = nullptr, *rb = nullptr, *ya = nullptr, *yb = nullptr;
     cudaMalloc(&dwa, wa.size()); cudaMalloc(&dwb, wb.size()); cudaMalloc(&xq, qcol * TM);
@@ -365,15 +365,15 @@ bool pair_parity(const Case& a, const Case& b, cudaStream_t s) {
     cudaMemcpy(dwb, wb.data(), wb.size(), cudaMemcpyHostToDevice);
     cudaMemcpy(dx, x.data(), x.size() * 4, cudaMemcpyHostToDevice);
     cudaDeviceSynchronize();
-    basalt::kernels::native_quantize_q8_1(dx, xq, a.n_in, TM, s);
+    swaggifier::kernels::native_quantize_q8_1(dx, xq, a.n_in, TM, s);
     for (int j = 0; j < TM; ++j) {
-        basalt::kernels::native_mmvq(a.type, dwa, (const uint8_t*) xq + j * qcol, ra + (std::size_t) j * a.n_out, a.n_in,
+        swaggifier::kernels::native_mmvq(a.type, dwa, (const uint8_t*) xq + j * qcol, ra + (std::size_t) j * a.n_out, a.n_in,
                                      a.n_out, 1, s);
-        basalt::kernels::native_mmvq(b.type, dwb, (const uint8_t*) xq + j * qcol, rb + (std::size_t) j * b.n_out, b.n_in,
+        swaggifier::kernels::native_mmvq(b.type, dwb, (const uint8_t*) xq + j * qcol, rb + (std::size_t) j * b.n_out, b.n_in,
                                      b.n_out, 1, s);
     }
     for (int T = 1; T <= TM; ++T)
-        basalt::kernels::dense_tc_pair(a.type, dwa, ya + (std::size_t) T * TM * a.n_out, a.n_out, b.type, dwb,
+        swaggifier::kernels::dense_tc_pair(a.type, dwa, ya + (std::size_t) T * TM * a.n_out, a.n_out, b.type, dwb,
                                        yb + (std::size_t) T * TM * b.n_out, b.n_out, xq, a.n_in, T, s);
     if (!ck(cudaStreamSynchronize(s), "pair run")) return false;
     bool ok = true;
@@ -421,7 +421,7 @@ double time_graph(F&& call, int NL, cudaStream_t s, int reps = 7) {
     cudaGraphExec_t ge;
     cudaStreamBeginCapture(s, cudaStreamCaptureModeGlobal);
     {
-        basalt::kernels::PdlScope ps(true);   // with PDL=1, as the verify graphs launch them
+        swaggifier::kernels::PdlScope ps(true);   // with PDL=1, as the verify graphs launch them
         for (int l = 0; l < NL; ++l) call(l);
     }
     cudaStreamEndCapture(s, &g);
@@ -471,7 +471,7 @@ void bench(cudaStream_t s, const char* pick, bool warm) {
     }
     std::printf("\nbench: us per call (median of 7 graph replays), GB/s of the weight bytes%s\n", warm ? ", L2-warm" : "");
     for (const Case* c : sel) {
-        const std::size_t wb = basalt::kernels::native_mmvq_weight_bytes(c->type, c->n_in, c->n_out);
+        const std::size_t wb = swaggifier::kernels::native_mmvq_weight_bytes(c->type, c->n_in, c->n_out);
         const int NL = warm ? 16 : (int) std::max<std::size_t>(8, (400u << 20) / wb);
         std::mt19937 rng(99u);
         const std::vector<uint8_t> w = make_weights(*c, rng);
@@ -481,7 +481,7 @@ void bench(cudaStream_t s, const char* pick, bool warm) {
         cudaMalloc(&dw, wb * NL);
         for (int l = 0; l < (warm ? 1 : NL); ++l) cudaMemcpy(dw + wb * l, w.data(), wb, cudaMemcpyHostToDevice);
         constexpr int TB = 224;   // the widest window timed
-        cudaMalloc(&xq, basalt::kernels::native_q8_1_bytes(c->n_in, TB));
+        cudaMalloc(&xq, swaggifier::kernels::native_q8_1_bytes(c->n_in, TB));
         cudaMalloc(&dx, (std::size_t) TB * c->n_in * 4);
         cudaMalloc(&y, (std::size_t) TB * c->n_out * 4);
         std::vector<float> x((std::size_t) TB * c->n_in);
@@ -489,21 +489,21 @@ void bench(cudaStream_t s, const char* pick, bool warm) {
         for (auto& v : x) v = nd(rng);
         cudaMemcpy(dx, x.data(), x.size() * 4, cudaMemcpyHostToDevice);
         cudaDeviceSynchronize();
-        basalt::kernels::native_quantize_q8_1(dx, xq, c->n_in, TB, s);
+        swaggifier::kernels::native_quantize_q8_1(dx, xq, c->n_in, TB, s);
         std::printf("%-12s %5d x %5d  %.1f MB  floor %.2f us at 1.79 TB/s\n", c->name, c->n_in, c->n_out, wb / 1e6,
                     wb / 1.79e6);
         std::printf("   T   native us   GB/s   dtc us   GB/s   speedup   dtc as 8-column launches us\n");
-        const std::size_t qcol = basalt::kernels::native_q8_1_bytes(c->n_in, 1);
+        const std::size_t qcol = swaggifier::kernels::native_q8_1_bytes(c->n_in, 1);
         for (const int T : {1, 2, 4, 8, 16, 32, 64, 128, TB}) {
             const double tn = time_graph([&](int l) {
-                basalt::kernels::native_mmvq(c->type, dw + wb * (warm ? 0 : l), xq, y, c->n_in, c->n_out, T, s);
+                swaggifier::kernels::native_mmvq(c->type, dw + wb * (warm ? 0 : l), xq, y, c->n_in, c->n_out, T, s);
             }, NL, s);
             const double td = time_graph([&](int l) {
-                basalt::kernels::dense_tc(c->type, dw + wb * (warm ? 0 : l), xq, y, c->n_in, c->n_out, T, s);
+                swaggifier::kernels::dense_tc(c->type, dw + wb * (warm ? 0 : l), xq, y, c->n_in, c->n_out, T, s);
             }, NL, s);
             const double t8 = time_graph([&](int l) {
                 for (int c0 = 0; c0 < T; c0 += 8)
-                    basalt::kernels::dense_tc(c->type, dw + wb * (warm ? 0 : l), (const uint8_t*) xq + c0 * qcol,
+                    swaggifier::kernels::dense_tc(c->type, dw + wb * (warm ? 0 : l), (const uint8_t*) xq + c0 * qcol,
                                               y + (std::size_t) c0 * c->n_out, c->n_in, c->n_out, std::min(8, T - c0), s);
             }, NL, s);
             std::printf("  %3d  %8.2f %7.0f %8.2f %7.0f   %.2fx   %8.2f\n", T, tn, wb / tn / 1e3, td, wb / td / 1e3, tn / td, t8);
@@ -518,8 +518,8 @@ void bench_pair(cudaStream_t s, bool warm) {
     std::printf("\npair bench: us per call (median of 7 graph replays)\n");
     for (const auto& pr : pairs) {
         const Case &a = CASES[pr[0]], &b = CASES[pr[1]];
-        const std::size_t wba = basalt::kernels::native_mmvq_weight_bytes(a.type, a.n_in, a.n_out);
-        const std::size_t wbb = basalt::kernels::native_mmvq_weight_bytes(b.type, b.n_in, b.n_out);
+        const std::size_t wba = swaggifier::kernels::native_mmvq_weight_bytes(a.type, a.n_in, a.n_out);
+        const std::size_t wbb = swaggifier::kernels::native_mmvq_weight_bytes(b.type, b.n_in, b.n_out);
         const std::size_t wb = ((wba + 255) & ~(std::size_t) 255) + ((wbb + 255) & ~(std::size_t) 255);
         const int NL = warm ? 16 : (int) std::max<std::size_t>(8, (400u << 20) / wb), NW = warm ? 1 : NL;
         std::mt19937 rng(5u);
@@ -533,7 +533,7 @@ void bench_pair(cudaStream_t s, bool warm) {
             cudaMemcpy(dw + wb * l, w0.data(), wba, cudaMemcpyHostToDevice);
             cudaMemcpy(dw + wb * l + off1, w1.data(), wbb, cudaMemcpyHostToDevice);
         }
-        cudaMalloc(&xq, basalt::kernels::native_q8_1_bytes(a.n_in, 8));
+        cudaMalloc(&xq, swaggifier::kernels::native_q8_1_bytes(a.n_in, 8));
         cudaMalloc(&dx, (std::size_t) 8 * a.n_in * 4);
         cudaMalloc(&y0, (std::size_t) 8 * a.n_out * 4);
         cudaMalloc(&y1, (std::size_t) 8 * b.n_out * 4);
@@ -542,18 +542,18 @@ void bench_pair(cudaStream_t s, bool warm) {
         for (auto& v : x) v = nd(rng);
         cudaMemcpy(dx, x.data(), x.size() * 4, cudaMemcpyHostToDevice);
         cudaDeviceSynchronize();
-        basalt::kernels::native_quantize_q8_1(dx, xq, a.n_in, 8, s);
+        swaggifier::kernels::native_quantize_q8_1(dx, xq, a.n_in, 8, s);
         std::printf("%-10s + %-10s %.1f MB  floor %.2f us at 1.79 TB/s\n   T   serial us   pair us   GB/s\n", a.name,
                     b.name, (wba + wbb) / 1e6, (wba + wbb) / 1.79e6);
         for (int T = 1; T <= 4; ++T) {
             const double ts = time_graph([&](int l0) {
                 const int l = warm ? 0 : l0;
-                basalt::kernels::dense_tc(a.type, dw + wb * l, xq, y0, a.n_in, a.n_out, T, s);
-                basalt::kernels::native_mmvq(b.type, dw + wb * l + off1, xq, y1, b.n_in, b.n_out, T, s);
+                swaggifier::kernels::dense_tc(a.type, dw + wb * l, xq, y0, a.n_in, a.n_out, T, s);
+                swaggifier::kernels::native_mmvq(b.type, dw + wb * l + off1, xq, y1, b.n_in, b.n_out, T, s);
             }, NL, s);
             const double tp = time_graph([&](int l0) {
                 const int l = warm ? 0 : l0;
-                basalt::kernels::dense_tc_pair(a.type, dw + wb * l, y0, a.n_out, b.type, dw + wb * l + off1, y1, b.n_out,
+                swaggifier::kernels::dense_tc_pair(a.type, dw + wb * l, y0, a.n_out, b.type, dw + wb * l + off1, y1, b.n_out,
                                                xq, a.n_in, T, s);
             }, NL, s);
             std::printf("  %2d  %8.2f  %8.2f  %6.0f\n", T, ts, tp, (wba + wbb) / tp / 1e3);
@@ -570,7 +570,7 @@ void bench_pair(cudaStream_t s, bool warm) {
 bool swiglu_down_identity(int n_ff, int n_embd, cudaStream_t s) {
     constexpr int TM = 32;
     std::mt19937 rng(99u + (unsigned) n_ff);
-    std::vector<uint8_t> w(basalt::kernels::native_mmvq_weight_bytes(1001, n_ff, n_embd));
+    std::vector<uint8_t> w(swaggifier::kernels::native_mmvq_weight_bytes(1001, n_ff, n_embd));
     for (auto& b : w) b = (uint8_t) (rng() & 0xff);
     std::normal_distribution<float> sd(0.01f, 0.002f), nd(0.f, 2.f);
     for (int r = 0; r < n_embd; ++r) {
@@ -584,7 +584,7 @@ bool swiglu_down_identity(int n_ff, int n_embd, cudaStream_t s) {
     uint8_t* xq = nullptr;
     float *dg = nullptr, *du = nullptr, *y = nullptr;
     cudaMalloc(&dw, w.size());
-    cudaMalloc(&xq, basalt::kernels::native_q8_1_bytes(n_ff, TM));
+    cudaMalloc(&xq, swaggifier::kernels::native_q8_1_bytes(n_ff, TM));
     cudaMalloc(&dg, gate.size() * 4);
     cudaMalloc(&du, up.size() * 4);
     cudaMalloc(&y, (std::size_t) TM * n_embd * 4);
@@ -594,8 +594,8 @@ bool swiglu_down_identity(int n_ff, int n_embd, cudaStream_t s) {
     std::vector<float> ref((std::size_t) TM * n_embd), got((std::size_t) 3 * n_embd);
     long long diff = 0;
     for (const int T : {32, 1, 3, 4, 8}) {   // the unfused window, the widest first
-        basalt::kernels::native_swiglu_quantize_q8_1(dg, du, xq, n_ff, T, s);
-        basalt::kernels::native_mmvq(1001, dw, xq, y, n_ff, n_embd, T, s);
+        swaggifier::kernels::native_swiglu_quantize_q8_1(dg, du, xq, n_ff, T, s);
+        swaggifier::kernels::native_mmvq(1001, dw, xq, y, n_ff, n_embd, T, s);
         cudaStreamSynchronize(s);
         std::vector<float> win((std::size_t) T * n_embd);
         cudaMemcpy(win.data(), y, win.size() * 4, cudaMemcpyDeviceToHost);
@@ -606,7 +606,7 @@ bool swiglu_down_identity(int n_ff, int n_embd, cudaStream_t s) {
     }
     // the fused launch's columns against the same rows of the widest window
     for (const int T : {1, 2, 3}) {
-        basalt::kernels::native_i8row_swiglu_down(dg, du, dw, y, n_ff, n_embd, T, s);
+        swaggifier::kernels::native_i8row_swiglu_down(dg, du, dw, y, n_ff, n_embd, T, s);
         cudaStreamSynchronize(s);
         cudaMemcpy(got.data(), y, (std::size_t) T * n_embd * 4, cudaMemcpyDeviceToHost);
         for (int j = 0; j < T; ++j)
@@ -628,7 +628,7 @@ bool i8_wide_identity(const Case& a, const Case* b, cudaStream_t s) {
     std::vector<float> x((std::size_t) TM * a.n_in);
     std::normal_distribution<float> nd(0.f, 1.f);
     for (auto& v : x) v = nd(rng);
-    const std::size_t qcol = basalt::kernels::native_q8_1_bytes(a.n_in, 1);
+    const std::size_t qcol = swaggifier::kernels::native_q8_1_bytes(a.n_in, 1);
     const int nb = b ? b->n_out : 0;
     void *dwa = nullptr, *dwb = nullptr, *xq = nullptr;
     float *dx = nullptr, *ya = nullptr, *yb = nullptr, *oa = nullptr, *ob = nullptr;
@@ -641,10 +641,10 @@ bool i8_wide_identity(const Case& a, const Case* b, cudaStream_t s) {
     if (b) cudaMemcpy(dwb, wb.data(), wb.size(), cudaMemcpyHostToDevice);
     cudaMemcpy(dx, x.data(), x.size() * 4, cudaMemcpyHostToDevice);
     cudaDeviceSynchronize();
-    basalt::kernels::native_quantize_q8_1(dx, xq, a.n_in, TM, s);
+    swaggifier::kernels::native_quantize_q8_1(dx, xq, a.n_in, TM, s);
     auto run = [&](const void* xc, float* y0, float* y1, int cols) {
-        if (b) basalt::kernels::dense_tc_pair(a.type, dwa, y0, a.n_out, b->type, dwb, y1, nb, xc, a.n_in, cols, s);
-        else basalt::kernels::dense_tc(a.type, dwa, xc, y0, a.n_in, a.n_out, cols, s);
+        if (b) swaggifier::kernels::dense_tc_pair(a.type, dwa, y0, a.n_out, b->type, dwb, y1, nb, xc, a.n_in, cols, s);
+        else swaggifier::kernels::dense_tc(a.type, dwa, xc, y0, a.n_in, a.n_out, cols, s);
     };
     for (int j = 0; j < TM; ++j)   // each column alone
         run((const uint8_t*) xq + j * qcol, oa + (std::size_t) j * a.n_out, ob + (std::size_t) j * nb, 1);

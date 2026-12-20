@@ -163,12 +163,12 @@ function setBackend(name) {
   });
   const isLlama = name === "llama";
   $("llamaPanel").classList.toggle("hidden", !isLlama);
-  $("basaltPanel").classList.toggle("hidden", isLlama);
+  $("swaggifierPanel").classList.toggle("hidden", isLlama);
   const note = $("archNote");
   if (note) note.textContent = archNotes[name] || "";
   statusText.textContent = isLlama
     ? "Ready to compress GGUF via llama.cpp backend."
-    : `Basalt backend set to ${name}.`;
+    : `Swaggifier backend set to ${name}.`;
 }
 document
   .querySelectorAll("#backendSeg .seg")
@@ -186,9 +186,9 @@ const pickers = {
   routingStats: () => AppService.PickFile("any"),
   gptqStats: () => AppService.PickFile("any"),
   ablDirection: () => AppService.PickFile("any"),
-  basaltDir: () => AppService.PickDir(),
+  swaggifierDir: () => AppService.PickDir(),
   checkpoint: () => AppService.PickDir(),
-  pack: () => AppService.PickSave("basalt"),
+  pack: () => AppService.PickSave("swaggifier"),
 };
 const pickTargets = {
   model: "f-model",
@@ -199,7 +199,7 @@ const pickTargets = {
   routingStats: "f-routingStats",
   gptqStats: "f-gptqStats",
   ablDirection: "f-ablDirection",
-  basaltDir: "b-basaltDir",
+  swaggifierDir: "b-swaggifierDir",
   checkpoint: "b-checkpoint",
   pack: "b-pack",
 };
@@ -293,32 +293,32 @@ $("btnDismissUpdate").addEventListener("click", () => {
 
 initVersion();
 
-// ---------- basalt actions ----------
-function basaltReq() {
+// ---------- swaggifier actions ----------
+function swaggifierReq() {
   return {
     backend: backend,
-    basaltDir: $("b-basaltDir").value.trim(),
+    swaggifierDir: $("b-swaggifierDir").value.trim(),
     checkpoint: $("b-checkpoint").value.trim(),
-    basaltModels: $("b-models").value.trim(),
+    swaggifierModels: $("b-models").value.trim(),
     packOut: $("b-pack").value.trim(),
     dq8: $("c-dq8").checked,
   };
 }
 $("btnBuild").addEventListener("click", () =>
-  run("Building basalt (can take tens of minutes)…", () =>
-    AppService.BasaltBuild(basaltReq()),
+  run("Building swaggifier (can take tens of minutes)…", () =>
+    AppService.SwaggifierBuild(swaggifierReq()),
   ),
 );
 $("btnConvert").addEventListener("click", () =>
-  run("Converting checkpoint to .basalt pack…", () =>
-    AppService.BasaltConvert(basaltReq()),
+  run("Converting checkpoint to .swaggifier pack…", () =>
+    AppService.SwaggifierConvert(swaggifierReq()),
   ),
 );
 $("btnServe").addEventListener("click", () =>
-  run("Serving pack…", () => AppService.BasaltServe(basaltReq())),
+  run("Serving pack…", () => AppService.SwaggifierServe(swaggifierReq())),
 );
 $("btnBench").addEventListener("click", () =>
-  run("Benching pack…", () => AppService.BasaltBench(basaltReq())),
+  run("Benching pack…", () => AppService.SwaggifierBench(swaggifierReq())),
 );
 
 // ---------- stop / clear ----------

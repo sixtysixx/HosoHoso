@@ -31,5 +31,5 @@
   "draft_len_struct": 6.4,
   "draft_len_prose": 1.8,
   "engine_args": "--gpu 0 --max-context 66661 --kv int8",
-  "notes": "single RTX 5090 at its 600 W default limit, 121 GiB DDR5; official UD-IQ4_XS pack (91 GiB) from Qwen3.8-Flash-Next-Basalt, cuda0 28 GiB + ram-experts 49.9 GB"
+  "notes": "single RTX 5090 at its 600 W default limit, 121 GiB DDR5; official UD-IQ4_XS pack (91 GiB) from Qwen3.8-Flash-Next-Swaggifier, cuda0 28 GiB + ram-experts 49.9 GB"
 }

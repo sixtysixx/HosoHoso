@@ -13,12 +13,12 @@
 // and glibc, so they are checked against the reference instead of a frozen bit pattern.  The fixture uses only the raw
 // generator output, so it is the same on every standard library.
 // `--print` prints the hashes, `--bench` one in-cache thread's rate per format and token count.
-#include "basalt/models/qwen4exp/geometry.hpp"
-#include "basalt/ggml/ggml.h"
-#include "basalt/kernels/cpu/expert.hpp"
-#include "basalt/kernels/cpu/expert_layout.hpp"
-#include "basalt/kernels/cpu/iq_avx512.hpp"
-#include "basalt/kernels/cpu/native_expert.hpp"
+#include "swaggifier/models/qwen4exp/geometry.hpp"
+#include "swaggifier/ggml/ggml.h"
+#include "swaggifier/kernels/cpu/expert.hpp"
+#include "swaggifier/kernels/cpu/expert_layout.hpp"
+#include "swaggifier/kernels/cpu/iq_avx512.hpp"
+#include "swaggifier/kernels/cpu/native_expert.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -31,7 +31,7 @@
 #include <string>
 #include <vector>
 
-namespace cpu = basalt::kernels::cpu;
+namespace cpu = swaggifier::kernels::cpu;
 
 namespace {
 

@@ -1,12 +1,12 @@
 // src/program/serve/request_parse.cpp - request parse operations.
 #include "request.hpp"
-#include "basalt/core/progress.hpp"
+#include "swaggifier/core/progress.hpp"
 #include "../cli/tokens.hpp"
 #include "logprobs.hpp"
 
 #include <algorithm>
 
-namespace basalt::program::serve {
+namespace swaggifier::program::serve {
 
 Flow Request::parse() {
     runtime_.stop_req.store(false);   // a STOP that arrived between requests is stale
@@ -55,11 +55,11 @@ Flow Request::parse() {
     req_gprompt = -1;       // gprompt=N: the first N ids are the prompt, the rest tokens the request has already generated
     req_cvec = 1;   // cvec=0|1: a loaded control vector for this request (on when absent)
     req_relax = default_relax();   // relax=P: this request's --relaxed-drafting (0 = exact)
-    // ppl=K [ppl_t=T]: quality gate (basalt/program/ppl_gate.hpp) - chunk K of --ppl-base, the rest of
+    // ppl=K [ppl_t=T]: quality gate (swaggifier/program/ppl_gate.hpp) - chunk K of --ppl-base, the rest of
     // the chunk teacher-forced through verify windows of T tokens, every token committed
     req_ppl = -1;
     req_ppl_t = 3;
-    // score=N [score_top=K]: the ids are a token stream scored from position N on (basalt/program/ppl_gate.hpp)
+    // score=N [score_top=K]: the ids are a token stream scored from position N on (swaggifier/program/ppl_gate.hpp)
     req_score = -1;
     req_score_top = 20;
     req_logprobs = -1;   // logprobs=K (0..20): each sent pick's log probability and the row's K likeliest tokens
@@ -81,9 +81,9 @@ Flow Request::parse() {
             else if (key == "grammar") req_grammar_text = tok.substr(eq + 1);
             else if (key == "script_filter") {
                 const std::string val = tok.substr(eq + 1);
-                if (val == "off") req_script_filter = basalt::program::CommonOptions::ScriptFilter::off;
-                else if (val == "auto") req_script_filter = basalt::program::CommonOptions::ScriptFilter::auto_mode;
-                else if (val == "ban-cjk") req_script_filter = basalt::program::CommonOptions::ScriptFilter::ban_cjk;
+                if (val == "off") req_script_filter = swaggifier::program::CommonOptions::ScriptFilter::off;
+                else if (val == "auto") req_script_filter = swaggifier::program::CommonOptions::ScriptFilter::auto_mode;
+                else if (val == "ban-cjk") req_script_filter = swaggifier::program::CommonOptions::ScriptFilter::ban_cjk;
                 else { std::printf("ERR script_filter: expected off, auto, or ban-cjk\n"); return Flow::next; }
             }
             else if (key == "reply") req_reply = std::atoll(tok.c_str() + eq + 1);
@@ -164,12 +164,12 @@ Flow Request::parse() {
              req_xtc_prob > 0.0f) {
         // the list filters run on the top_k survivors (koboldcpp's chain applies them after top_k too); the
         // wide path (top_k off or over 64) does not carry them
-        if (req_top_k <= 0 || req_top_k > basalt::kernels::kSamplerNarrowMax)
+        if (req_top_k <= 0 || req_top_k > swaggifier::kernels::kSamplerNarrowMax)
             bad = "tfs, typ, top_a, xtc_p: the list filters need top_k 1..64";
     } else if (req_dyna_low != req_dyna_high || req_smooth_factor > 0.0f) {
         // dynatemp and smoothing reshape the list the pick softmaxes; the engine implements them on the
         // narrow path only (the same list scope), so they are refused on the wide path too
-        if (req_top_k <= 0 || req_top_k > basalt::kernels::kSamplerNarrowMax)
+        if (req_top_k <= 0 || req_top_k > swaggifier::kernels::kSamplerNarrowMax)
             bad = "dyna_lo/dyna_hi, sm_f: the dynamic temperature needs top_k 1..64";
     }
     else if (!(req_relax >= 0.0f && req_relax <= 1.0f)) bad = "relax: 0..1";
@@ -183,7 +183,7 @@ Flow Request::parse() {
         std::string bias_error;
         const bool slots_ok = runtime_.o.batch <= 0 || runtime_.slot_logit_bias();
         if (!slots_ok) bias_error = "continuous batching is not supported";
-        const bool ok = slots_ok && basalt::core::parse_logit_bias(req_bias_text, (int) runtime_.n_vocab, req_bias, bias_error);
+        const bool ok = slots_ok && swaggifier::core::parse_logit_bias(req_bias_text, (int) runtime_.n_vocab, req_bias, bias_error);
         if (!ok) { std::printf("ERR logit_bias: %s\n", bias_error.c_str()); return Flow::next; }
     }
 
@@ -235,7 +235,7 @@ Flow Request::parse() {
 
     if (!req_grammar_text.empty() && runtime_.grammar_vocab) {
         std::string gerr;
-        gguard = std::make_unique<basalt::program::grammar::Guard>(*runtime_.grammar_vocab);
+        gguard = std::make_unique<swaggifier::program::grammar::Guard>(*runtime_.grammar_vocab);
         const size_t gp = req_gprompt > 0 && (size_t) req_gprompt < ids.size() ? (size_t) req_gprompt : ids.size();
         if (!gguard->begin(req_grammar_text, ids.data(), gp, gerr)) gguard.reset();
         else if (gp < ids.size() && gguard->on()) {
@@ -248,7 +248,7 @@ Flow Request::parse() {
                     bad = true;
                     break;
                 }
-                basalt::core::progress_beat();
+                swaggifier::core::progress_beat();
             }
             if (bad) {
                 gerr = "the tokens already generated do not satisfy the grammar";
@@ -258,7 +258,7 @@ Flow Request::parse() {
         else if (!gguard->on()) gguard.reset();
         if (!gerr.empty()) { std::printf("ERR grammar: %s\n", gerr.c_str()); return Flow::next; }
     } else if (!req_grammar_text.empty()) {
-        basalt::log::warn("basalt grammar", "the request has a grammar but this engine runs with --grammar off; ignored");
+        swaggifier::log::warn("swaggifier grammar", "the request has a grammar but this engine runs with --grammar off; ignored");
     }
     size_t sg_start = ids.size() > 512 ? ids.size() - 512 : 0;
     uint16_t sys_scripts = 0;
@@ -294,4 +294,4 @@ Flow Request::parse() {
     return Flow::proceed;
 }
 
-}  // namespace basalt::program::serve
+}  // namespace swaggifier::program::serve

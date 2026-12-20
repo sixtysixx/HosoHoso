@@ -11,7 +11,7 @@
 // --bench: one launch of the window kernel at the largest window, timed over many launches.
 #include <cstddef>
 
-#include "basalt/kernels/route_lossy.hpp"
+#include "swaggifier/kernels/route_lossy.hpp"
 
 #include <cuda_runtime.h>
 
@@ -25,7 +25,7 @@
 #include <string>
 #include <vector>
 
-using namespace basalt::kernels;
+using namespace swaggifier::kernels;
 
 namespace {
 constexpr int kMaxExperts = 512, kMaxT = 8;

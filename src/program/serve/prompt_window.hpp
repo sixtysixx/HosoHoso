@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace basalt::program::serve {
+namespace swaggifier::program::serve {
 
 /// A prompt may release control without consuming the serving loop's other commands.
 inline bool prompt_yield_queue(std::deque<std::string>& lines, int slot) {
@@ -116,4 +116,4 @@ inline PromptGridSlice plan_prompt_grid(int64_t at, int64_t text_end, bool gridd
     return s;
 }
 
-}  // namespace basalt::program::serve
+}  // namespace swaggifier::program::serve

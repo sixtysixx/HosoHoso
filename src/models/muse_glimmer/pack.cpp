@@ -1,9 +1,9 @@
 // src/models/muse_glimmer/pack.cpp - MuseGlimmer pack reader implementation
 #include "models/muse_glimmer/pack.hpp"
 
-#include "basalt/log.hpp"
+#include "swaggifier/log.hpp"
 
-namespace basalt::models::muse_glimmer {
+namespace swaggifier::models::muse_glimmer {
 
 bool open_pack(const std::string& path, Pack& p, std::string& err) {
     if (!p.file.open(path, err)) return false;
@@ -44,4 +44,4 @@ bool open_pack(const std::string& path, Pack& p, std::string& err) {
     return true;
 }
 
-}  // namespace basalt::models::muse_glimmer
+}  // namespace swaggifier::models::muse_glimmer

@@ -15,16 +15,16 @@
 //   5. the policy is pure: the same stamps, the same victim;
 //   6. a pool shared by every chain: sized by its bytes, never past what the chains can hold, and its victim the least
 //      recently used checkpoint across the chains, a chain's root only when nothing else is left.
-#include "basalt/program/conv_cache.hpp"
+#include "swaggifier/program/conv_cache.hpp"
 
 #include <cstdint>
 #include <cstdio>
 #include <vector>
 
-using basalt::program::conv_cache::eviction_victim;
-using basalt::program::conv_cache::pool_checkpoints;
-using basalt::program::conv_cache::pool_most;
-using basalt::program::conv_cache::pool_victim;
+using swaggifier::program::conv_cache::eviction_victim;
+using swaggifier::program::conv_cache::pool_checkpoints;
+using swaggifier::program::conv_cache::pool_most;
+using swaggifier::program::conv_cache::pool_victim;
 
 namespace {
 int g_fail = 0;

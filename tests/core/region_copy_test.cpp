@@ -5,8 +5,8 @@
 // back to back, and the scatter puts every byte back (the bytes between the regions untouched). A restore through the
 // spare gives the regions a direct copy in gives. --bench: GB/s of the gather and the scatter over a model's ~290
 // regions of a checkpoint (window rings and convolution rings).
-#include "basalt/core/checkpoint_transfer.hpp"
-#include "basalt/core/region_copy.hpp"
+#include "swaggifier/core/checkpoint_transfer.hpp"
+#include "swaggifier/core/region_copy.hpp"
 
 #include <chrono>
 #include <cstdio>
@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 
-using namespace basalt::core;
+using namespace swaggifier::core;
 
 namespace {
 int checks = 0;

@@ -1,6 +1,6 @@
 // tests/program/protocol_lines_test.cpp - the protocol lines the server reads for the conversation cache and for a
-// prompt that does not fit the context or the KV pool (include/basalt/protocol.hpp): their exact form, one line each.
-#include "basalt/protocol.hpp"
+// prompt that does not fit the context or the KV pool (include/swaggifier/protocol.hpp): their exact form, one line each.
+#include "swaggifier/protocol.hpp"
 
 #include <cstdio>
 #include <string>
@@ -15,7 +15,7 @@ static void expect(const std::string& got, const std::string& want, int line) {
 #define EXPECT(got, want) expect((got), (want), __LINE__)
 
 int main() {
-    using namespace basalt::protocol;
+    using namespace swaggifier::protocol;
 
     // a park reports the RAM tier's figures
     EXPECT(conversation_line(6, 13314398618ull, 3, 0), "CONV parked=6 bytes=13314398618 evictions=3 refused=0\n");

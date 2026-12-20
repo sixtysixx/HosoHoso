@@ -1,19 +1,19 @@
 #include "experts.hpp"
-#include "basalt/models/qwen4exp/prefill/prefill.hpp"
-#include "basalt/models/qwen4exp/decode/mtp.hpp"
-#include "basalt/models/qwen4exp/prefill/moe_fused.hpp"
-#include "basalt/models/qwen4exp/prefill/moe_fused_iq.hpp"
-#include "basalt/core/peer_experts.hpp"
+#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
+#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
+#include "swaggifier/models/qwen4exp/prefill/moe_fused.hpp"
+#include "swaggifier/models/qwen4exp/prefill/moe_fused_iq.hpp"
+#include "swaggifier/core/peer_experts.hpp"
 #include <algorithm>
 #include <cmath>
 
-namespace basalt::prefill {
+namespace swaggifier::prefill {
 using namespace detail;
 
 bool Prefill::Run::Chunk::Experts::fused() {
     if (static bool said = false; !said) {
         said = true;
-        basalt::log::info("basalt", "prompt experts on the fused int8 kernels");
+        swaggifier::log::info("swaggifier", "prompt experts on the fused int8 kernels");
     }
     // the layer's input to int8 once per token; the rows of each expert from the router's ids
     if (fused_nat) fused::quantize_act_native(m.mixed32(T, m.cs), T, N, m.Xq, m.cs);
@@ -67,4 +67,4 @@ bool Prefill::Run::Chunk::Experts::fused() {
     return true;
 }
 
-}  // namespace basalt::prefill
+}  // namespace swaggifier::prefill

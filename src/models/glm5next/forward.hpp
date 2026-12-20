@@ -19,11 +19,11 @@
 
 #include "models/glm5next/pack.hpp"
 
-namespace basalt::prefill::mmq {
+namespace swaggifier::prefill::mmq {
 class Context;
-}  // namespace basalt::prefill::mmq
+}  // namespace swaggifier::prefill::mmq
 
-namespace basalt::models::glm5next {
+namespace swaggifier::models::glm5next {
 
 class GlmModel;
 class GlmSession;
@@ -267,4 +267,4 @@ private:
     uint32_t join_seq_ = 0;            ///< the value the next block's sum queues behind
 };
 
-}  // namespace basalt::models::glm5next
+}  // namespace swaggifier::models::glm5next

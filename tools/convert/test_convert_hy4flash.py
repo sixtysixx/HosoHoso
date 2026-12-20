@@ -108,7 +108,7 @@ class Hy4FlashTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def args(self, **kw):
-        d = dict(gguf=[str(self.gguf)], mmproj=None, out=str(self.t / "out.basalt"), mtp_source=None, mtp_dense=None,
+        d = dict(gguf=[str(self.gguf)], mmproj=None, out=str(self.t / "out.swaggifier"), mtp_source=None, mtp_dense=None,
                  draft_vocab=None, name="Tiny", compat_bf16=False, no_vision=False, force=False, sections_from=None,
                  hf_dir=str(self.hf))
         d.update(kw)
@@ -116,7 +116,7 @@ class Hy4FlashTest(unittest.TestCase):
 
     def build(self):
         convert.convert(self.args())
-        return ModelFile(str(self.t / "out.basalt"))
+        return ModelFile(str(self.t / "out.swaggifier"))
 
     def test_sections_and_meta(self):
         m = self.build()
@@ -182,7 +182,7 @@ class Hy4FlashTest(unittest.TestCase):
 
     def test_verify_agrees_and_catches_a_flipped_byte(self):
         m = self.build()
-        pack = self.t / "out.basalt"
+        pack = self.t / "out.swaggifier"
         self.assertTrue(verify_pack.verify(str(pack), str(self.gguf)))
         off, _ = m.section("experts")
         with open(pack, "r+b") as f:
@@ -205,8 +205,8 @@ class Hy4FlashTest(unittest.TestCase):
 
     def test_dry_run_writes_nothing(self):
         convert.convert(self.args(dry_run=True))
-        self.assertFalse((self.t / "out.basalt").exists())
-        self.assertFalse((self.t / "out.basalt.partial").exists())
+        self.assertFalse((self.t / "out.swaggifier").exists())
+        self.assertFalse((self.t / "out.swaggifier.partial").exists())
 
     def test_mmproj_preserves_meta_vision_and_license_quantized_by(self):
         from gguf_reader import GGUFFile
@@ -229,7 +229,7 @@ class Hy4FlashTest(unittest.TestCase):
         mmproj = self.t / "mmproj.gguf"
         mmproj.write_bytes(b"GGUF" + b"\0" * 16 + b"hy_v4_flash" + b"\0" * 100)
         convert.convert(self.args(gguf=[str(q_gguf)], mmproj=str(mmproj)))
-        m = ModelFile(str(self.t / "out.basalt"))
+        m = ModelFile(str(self.t / "out.swaggifier"))
         meta = json.loads(m.read("meta"))
         self.assertEqual(meta["vision"]["mmproj"], "vision/mmproj")
         self.assertEqual(meta["vision"]["mmproj_bytes"], mmproj.stat().st_size)
@@ -245,7 +245,7 @@ class Hy4FlashTest(unittest.TestCase):
         (self.hf / "config.json").write_text(json.dumps(cfg))
         mmproj = self.t / "mmproj.gguf"
         mmproj.write_bytes(b"GGUF" + b"\0" * 16 + b"hy_v4_flash" + b"\0" * 100)
-        base_path = self.t / "base.basalt"
+        base_path = self.t / "base.swaggifier"
         convert.convert(self.args(mmproj=str(mmproj), out=str(base_path)))
         dfly = self.t / "dfly.safetensors"
         names = [dfly_attach.PREFIX + n for n in sorted(dfly_attach.wanted(2))]
@@ -256,7 +256,7 @@ class Hy4FlashTest(unittest.TestCase):
                                                 undo_dir=str(self.t / "undo"), roll_back=False))())
 
         # --sections-from --dry-run must succeed cleanly and write nothing.
-        new_path = self.t / "new.basalt"
+        new_path = self.t / "new.swaggifier"
         convert.convert(self.args(sections_from=str(base_path), out=str(new_path), dry_run=True))
         self.assertFalse(new_path.exists())
 

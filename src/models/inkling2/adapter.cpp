@@ -2,18 +2,18 @@
 // loads the pack into an InklingModel.
 #include "models/inkling2/adapter.hpp"
 
-#include "basalt/artifact/gguf_reader.hpp"
-#include "basalt/log.hpp"
-#include "basalt/kernels/window_segs.hpp"
-#include "basalt/model/flags.hpp"
-#include "basalt/program/options.hpp"
+#include "swaggifier/artifact/gguf_reader.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/kernels/window_segs.hpp"
+#include "swaggifier/model/flags.hpp"
+#include "swaggifier/program/options.hpp"
 #include "models/inkling2/dspark.hpp"   // DSPARK HOOK
 #include "models/inkling2/meta.hpp"
 #include "models/inkling2/model.hpp"
 
 #include <cstdlib>
 
-namespace basalt::models::inkling2 {
+namespace swaggifier::models::inkling2 {
 namespace {
 
 class Adapter final : public model::ModelAdapter {
@@ -48,7 +48,7 @@ public:
     }
     PreTokenizer pretokenizer() const override { return {"inkling2", pretok_inkling2, kIgnoreMerges}; }
     // peer: the second card holds and computes experts the main card cannot (model.hpp peer_held); split: it runs the later layers (card_of)
-    int max_slots() const override { return basalt::kernels::kWindowSegsMax; }   // segments of one batch window
+    int max_slots() const override { return swaggifier::kernels::kWindowSegsMax; }   // segments of one batch window
     // an idle slot on the KV pool costs its counters alone
     bool pooled_slots(const program::CommonOptions& o) const override { return o.kv_pool; }
     // on two cards (a gpu-mode) a prompt reads alone (Session::prefill_window_rows)
@@ -66,7 +66,7 @@ public:
 
     std::optional<int> finish_flags(program::CommonOptions& o) const override {
         if (!o.kv.empty() && o.kv != "fp16" && o.kv != "fp8" && o.kv != "int8" && o.kv != "nvfp4") {
-            basalt::log::error("basalt inkling2", "--kv %s: the attention caches are fp16 (the default), fp8, int8 or nvfp4", o.kv.c_str());
+            swaggifier::log::error("swaggifier inkling2", "--kv %s: the attention caches are fp16 (the default), fp8, int8 or nvfp4", o.kv.c_str());
             return 2;
         }
         dspark_finish_flags(o);   // DSPARK HOOK
@@ -84,4 +84,4 @@ public:
 
 std::unique_ptr<model::ModelAdapter> make_adapter() { return std::make_unique<Adapter>(); }
 
-}  // namespace basalt::models::inkling2
+}  // namespace swaggifier::models::inkling2

@@ -3,7 +3,7 @@
 
 #include <cstdio>
 
-using namespace basalt::models::deepseek41::prefillp;
+using namespace swaggifier::models::deepseek41::prefillp;
 
 static int g_fail = 0;
 #define CHECK(c)                                                          \
@@ -91,11 +91,11 @@ int main() {
 
     // give-back: a short context keeps what it has; a long one drops to the kept positions
     const std::vector<int> ratios = {2, 2, 2, 1};
-    CHECK(keep_positions(1000, ratios, basalt::models::deepseek41::CacheFormat::Fp8) == 1000);
-    CHECK(keep_positions(kKeepPositions, ratios, basalt::models::deepseek41::CacheFormat::Fp8) == kKeepPositions);
-    CHECK(keep_positions(kKeepPositions + 4096, ratios, basalt::models::deepseek41::CacheFormat::Fp8) == kKeepPositions + 4096);   // too little to free
-    CHECK(keep_positions(700000, ratios, basalt::models::deepseek41::CacheFormat::Fp8) == kKeepPositions);
-    CHECK(keep_positions(1048576, ratios, basalt::models::deepseek41::CacheFormat::Fp8) == kKeepPositions);
+    CHECK(keep_positions(1000, ratios, swaggifier::models::deepseek41::CacheFormat::Fp8) == 1000);
+    CHECK(keep_positions(kKeepPositions, ratios, swaggifier::models::deepseek41::CacheFormat::Fp8) == kKeepPositions);
+    CHECK(keep_positions(kKeepPositions + 4096, ratios, swaggifier::models::deepseek41::CacheFormat::Fp8) == kKeepPositions + 4096);   // too little to free
+    CHECK(keep_positions(700000, ratios, swaggifier::models::deepseek41::CacheFormat::Fp8) == kKeepPositions);
+    CHECK(keep_positions(1048576, ratios, swaggifier::models::deepseek41::CacheFormat::Fp8) == kKeepPositions);
 
     // Engram layer ordering: picture rows skip Engram completely (nothing staged or timed); text rows sort & filter by n_run
     {

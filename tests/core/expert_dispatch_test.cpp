@@ -2,9 +2,9 @@
 // back empty after every window, an early return included, and the device-planned branch tolerates a missing
 // residency table.  CPU only: a none-layout, a source whose blobs are missing, and both windows fail before
 // the pool is reached.
-#include "basalt/models/qwen4exp/decode/expert_dispatch.hpp"
+#include "swaggifier/models/qwen4exp/decode/expert_dispatch.hpp"
 
-#include "basalt/kernels/cpu/expert_layout.hpp"
+#include "swaggifier/kernels/cpu/expert_layout.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -19,23 +19,23 @@ int fail(const char* what) {
 
 // Every blob is missing except (0, 3): the first window builds one job before its out-of-range id fails it,
 // the second fails at the first job.  Neither window reaches the pool.
-struct MissingSource : basalt::core::ExpertSource {
+struct MissingSource : swaggifier::core::ExpertSource {
     const uint8_t* blob(int64_t layer, int64_t expert) override {
         static const uint8_t held[16] = {};
         return (layer == 0 && expert == 3) ? held : nullptr;
     }
 };
 
-bool job_of_clean(const basalt::core::ExpertDispatch& d) {
+bool job_of_clean(const swaggifier::core::ExpertDispatch& d) {
     return d.job_of.size() == (size_t) d.n_expert &&
            std::all_of(d.job_of.begin(), d.job_of.end(), [](int16_t j) { return j == -1; });
 }
 }  // namespace
 
 int main() {
-    using basalt::core::ExpertDispatch;
+    using swaggifier::core::ExpertDispatch;
     constexpr int64_t kNE = 8, kLayers = 2;
-    basalt::kernels::cpu::expert_layout_none(kLayers);
+    swaggifier::kernels::cpu::expert_layout_none(kLayers);
     std::vector<float> x(8, 0.5f), out(8, 0.0f);
     MissingSource src;
 
@@ -46,7 +46,7 @@ int main() {
         d.layers = 0;
         d.src = &src;
         const int32_t ids[2] = {3, 99};
-        basalt::core::expert_pool_dispatch_multi(d, x.data(), ids, 2, 1, out.data());
+        swaggifier::core::expert_pool_dispatch_multi(d, x.data(), ids, 2, 1, out.data());
         if (!d.failed || d.fail_layer != 0 || d.fail_expert != 99) return fail("the out-of-range id");
         if (!job_of_clean(d)) return fail("job_of after the early return");
     }
@@ -59,7 +59,7 @@ int main() {
         d.src = &src;
         std::vector<int32_t> counts(4), start(3), dst(2), tok(2), start2(2);
         std::vector<unsigned long long> ptr(2), ptr2(2);
-        basalt::core::GpuPlanSink sink;
+        swaggifier::core::GpuPlanSink sink;
         sink.counts = counts.data();
         sink.start = start.data();
         sink.dst = dst.data();
@@ -71,7 +71,7 @@ int main() {
         sink.cap = 2;
         d.plan = &sink;
         const int32_t ids[1] = {5};
-        basalt::core::expert_pool_dispatch_multi(d, x.data(), ids, 1, 1, out.data());
+        swaggifier::core::expert_pool_dispatch_multi(d, x.data(), ids, 1, 1, out.data());
         if (!d.failed || d.fail_layer != 1 || d.fail_expert != 5) return fail("the missing blob under a plan");
         if (!job_of_clean(d)) return fail("job_of after the second early return");
     }

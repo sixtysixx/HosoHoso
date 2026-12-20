@@ -1,6 +1,6 @@
 """A crash inside the server process leaves a Python traceback on stderr, not just a dead process.
 
-`basalt serve` runs `python -m serve.server`; importing that module enables `faulthandler`, so a SIGSEGV in the
+`swaggifier serve` runs `python -m serve.server`; importing that module enables `faulthandler`, so a SIGSEGV in the
 engine boundary or in a native extension dumps the Python stack of the process. Issue #956 is a crash report
 with no traceback to attach to it.
 """

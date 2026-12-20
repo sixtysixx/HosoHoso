@@ -1,9 +1,9 @@
 @echo off
 rem Ada server launcher.
 rem
-rem   serve_ada.cmd                     basalt serve --config basalt_config.json (NemoChonk Nano, full 1M context)
-rem   serve_ada.cmd --basalt            basalt serve --config configs\qwen4_ada.json (Qwen4 .basalt pack)
-rem   serve_ada.cmd --config FILE ...   any Basalt v2 JSON config; extra flags go to basalt serve
+rem   serve_ada.cmd                     swaggifier serve --config swaggifier_config.json (NemoChonk Nano, full 1M context)
+rem   serve_ada.cmd --swaggifier            swaggifier serve --config configs\qwen4_ada.json (Qwen4 .swaggifier pack)
+rem   serve_ada.cmd --config FILE ...   any Swaggifier v2 JSON config; extra flags go to swaggifier serve
 rem
 setlocal
 set "CUDA_PATH=C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.5"

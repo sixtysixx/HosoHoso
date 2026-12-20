@@ -10,12 +10,12 @@ tensors are quantized once from BF16.
 hf download nvidia/Qwen3.8-Flash-Next-NVFP4 --revision fc694b54 --local-dir nvidia
 
 # 6-bit dense (the official file)
-python3 tools/convert/convert.py --sections-from Qwen3.8-FN-UD-Q4_K_XL.basalt --checkpoint nvidia \
-    --out Qwen3.8-FN-NVIDIA-NVFP4.basalt --name "Qwen3.8-Flash-Next NVIDIA-NVFP4"
+python3 tools/convert/convert.py --sections-from Qwen3.8-FN-UD-Q4_K_XL.swaggifier --checkpoint nvidia \
+    --out Qwen3.8-FN-NVIDIA-NVFP4.swaggifier --name "Qwen3.8-Flash-Next NVIDIA-NVFP4"
 
 # 8-bit dense variant
-python3 tools/convert/convert.py --sections-from Qwen3.8-FN-UD-Q4_K_XL.basalt --checkpoint nvidia --dense-q8-0 \
-    --out Qwen3.8-FN-NVIDIA-NVFP4-Q8.basalt --name "Qwen3.8-Flash-Next NVIDIA-NVFP4"
+python3 tools/convert/convert.py --sections-from Qwen3.8-FN-UD-Q4_K_XL.swaggifier --checkpoint nvidia --dense-q8-0 \
+    --out Qwen3.8-FN-NVIDIA-NVFP4-Q8.swaggifier --name "Qwen3.8-Flash-Next NVIDIA-NVFP4"
 ```
 
 `--mtp-dense FILE` (the `mtp/dense` bytes of an official NVFP4, UD-IQ1_M, UD-IQ2_XS or UD-IQ3_XXS pack) swaps in a tuned drafter layer; the converter
@@ -31,8 +31,8 @@ GDN a/b rows BF16, the FP8 n-gram shards Q8_0. The drafter and the vision tower 
 
 ```sh
 hf download nvidia/Qwen3.8-Flash-Next-NVFP4-QAD --local-dir qad
-python3 tools/convert/convert.py --sections-from Qwen3.8-FN-NVFP4.basalt --checkpoint qad \
-    --out Qwen3.8-FN-NVFP4-QAD.basalt --name "Qwen3.8-Flash-Next NVFP4-QAD"
+python3 tools/convert/convert.py --sections-from Qwen3.8-FN-NVFP4.swaggifier --checkpoint qad \
+    --out Qwen3.8-FN-NVFP4-QAD.swaggifier --name "Qwen3.8-Flash-Next NVFP4-QAD"
 ```
 
 ## Flash-Next FP4-Local pack
@@ -50,8 +50,8 @@ projections are MXFP8, the norm weights F32 and the n-gram table NVFP4.
 
 ```sh
 hf download nvidia/Qwen3.8-Flash-Next-FP4-Local --revision b9ce18a6 --local-dir fp4-local
-python3 tools/convert/convert.py --sections-from Qwen3.8-FN-NVFP4.basalt --checkpoint fp4-local \
-    --out Qwen3.8-FN-FP4-Local.basalt --name "Qwen3.8-Flash-Next FP4-Local"
+python3 tools/convert/convert.py --sections-from Qwen3.8-FN-NVFP4.swaggifier --checkpoint fp4-local \
+    --out Qwen3.8-FN-FP4-Local.swaggifier --name "Qwen3.8-Flash-Next FP4-Local"
 ```
 
 ## Flash-Next EXL3 pack
@@ -62,7 +62,7 @@ stored once ([precision](../precision/exl3.md)). The tokenizer, drafter and visi
 of the same model; so does the n-gram table unless the checkpoint has `ngram_embedding.safetensors`.
 
 ```sh
-python3 tools/convert/convert.py --sections-from Qwen3.8-FN-NVFP4-DQ8.basalt --exl3 DIR --out Qwen3.8-FN-EXL3.basalt
+python3 tools/convert/convert.py --sections-from Qwen3.8-FN-NVFP4-DQ8.swaggifier --exl3 DIR --out Qwen3.8-FN-EXL3.swaggifier
 ```
 
 The tokenizer section, and with it the chat template, is the base pack's. A tuned template of the same model goes in with

@@ -1,29 +1,29 @@
-"""Build the single .basalt model file from the source GGUF shards.
+"""Build the single .swaggifier model file from the source GGUF shards.
 
-    python3 tools/convert/convert.py --gguf MODEL-00001-of-0000N.gguf --mmproj MMPROJ.gguf --out MODEL.basalt \\
+    python3 tools/convert/convert.py --gguf MODEL-00001-of-0000N.gguf --mmproj MMPROJ.gguf --out MODEL.swaggifier \\
         [--mtp-source DIR] [--mtp-dense FILE] [--draft-vocab FILE] [--name NAME] [--compat-bf16] [--no-vision] [--force]
-    python3 tools/convert/convert.py --gguf MODEL-00001-of-0000N.gguf --sections-from BASE.basalt --out MODEL.basalt [--name NAME] [--force]
-    python3 tools/convert/convert.py --gguf MODEL-00001-of-0000N.gguf --hf-dir HF_DIR --out MODEL.basalt [--name NAME] [--force]
-    python3 tools/convert/convert.py --gguf Hy4-flash-BF16.gguf --nvfp4 --hf-dir HF_DIR --mmproj MMPROJ.gguf [--dfly FILE] --out MODEL.basalt \\
+    python3 tools/convert/convert.py --gguf MODEL-00001-of-0000N.gguf --sections-from BASE.swaggifier --out MODEL.swaggifier [--name NAME] [--force]
+    python3 tools/convert/convert.py --gguf MODEL-00001-of-0000N.gguf --hf-dir HF_DIR --out MODEL.swaggifier [--name NAME] [--force]
+    python3 tools/convert/convert.py --gguf Hy4-flash-BF16.gguf --nvfp4 --hf-dir HF_DIR --mmproj MMPROJ.gguf [--dfly FILE] --out MODEL.swaggifier \\
         [--dense-q6k] [--name NAME] [--workers N] [--force]
-    python3 tools/convert/convert.py --verify PACK.basalt --gguf MODEL-00001-of-0000N.gguf
-    python3 tools/convert/convert.py --dspark FILE --into PACK.basalt --undo-dir DIR
-    python3 tools/convert/convert.py --drafter DFLASH2_DIR --into QWEN4EXP_PACK.basalt --undo-dir DIR
-    python3 tools/convert/convert.py --dmtp DMTP_DIR --into QWEN4EXP_PACK.basalt --undo-dir DIR
-    python3 tools/convert/convert.py --sections-from BASE.basalt --checkpoint DIR --out MODEL.basalt [--dense-q8-0] [--mtp-dense FILE] \\
+    python3 tools/convert/convert.py --verify PACK.swaggifier --gguf MODEL-00001-of-0000N.gguf
+    python3 tools/convert/convert.py --dspark FILE --into PACK.swaggifier --undo-dir DIR
+    python3 tools/convert/convert.py --drafter DFLASH2_DIR --into QWEN4EXP_PACK.swaggifier --undo-dir DIR
+    python3 tools/convert/convert.py --dmtp DMTP_DIR --into QWEN4EXP_PACK.swaggifier --undo-dir DIR
+    python3 tools/convert/convert.py --sections-from BASE.swaggifier --checkpoint DIR --out MODEL.swaggifier [--dense-q8-0] [--mtp-dense FILE] \\
         [--name NAME] [--workers N] [--force]
-    python3 tools/convert/convert.py --sections-from DEEPSEEK.basalt --checkpoint DIR --out MODEL.basalt [--stream-shards] \\
+    python3 tools/convert/convert.py --sections-from DEEPSEEK.swaggifier --checkpoint DIR --out MODEL.swaggifier [--stream-shards] \\
         [--name NAME] [--workers N] [--force]
-    python3 tools/convert/convert.py --checkpoint QWEN4_MOE_DIR --out MODEL.basalt [--name NAME] [--workers N] [--force]
-    python3 tools/convert/convert.py --checkpoint QWEN35_DIR --out MODEL.basalt [--drafter DFLASH2_DIR] [--head nvfp4] [--name NAME] [--workers N] [--force]
-    python3 tools/convert/convert.py --checkpoint INKLING2_DIR --out MODEL.basalt [--dflash2 DFLASH2_DIR] [--trunk bf16] [--name NAME] [--workers N] [--force]
-    python3 tools/convert/convert.py --checkpoint ERNIE55_DIR --out MODEL.basalt [--name NAME] [--workers N] [--force]
-    python3 tools/convert/convert.py --sections-from BASE.basalt --exl3 DIR --out MODEL.basalt [--dense-q8-0] [--ngram-from-base] \\
+    python3 tools/convert/convert.py --checkpoint QWEN4_MOE_DIR --out MODEL.swaggifier [--name NAME] [--workers N] [--force]
+    python3 tools/convert/convert.py --checkpoint QWEN35_DIR --out MODEL.swaggifier [--drafter DFLASH2_DIR] [--head nvfp4] [--name NAME] [--workers N] [--force]
+    python3 tools/convert/convert.py --checkpoint INKLING2_DIR --out MODEL.swaggifier [--dflash2 DFLASH2_DIR] [--trunk bf16] [--name NAME] [--workers N] [--force]
+    python3 tools/convert/convert.py --checkpoint ERNIE55_DIR --out MODEL.swaggifier [--name NAME] [--workers N] [--force]
+    python3 tools/convert/convert.py --sections-from BASE.swaggifier --exl3 DIR --out MODEL.swaggifier [--dense-q8-0] [--ngram-from-base] \\
         [--name NAME] [--workers N] [--force]
 
 Inputs
   --gguf FILE        the model's GGUF: shard 1 of a split model (the others are found beside it) or --gguf per shard
-  --sections-from BASE.basalt  with --gguf: the drafter, DSpark and vision sections are copied from BASE byte for byte
+  --sections-from BASE.swaggifier  with --gguf: the drafter, DSpark and vision sections are copied from BASE byte for byte
                      (BASE's vocabulary must be the GGUF's; an unused id may be [PADn] in one and <|reserved_token_n|> in
                      the other); replaces --mmproj, --mtp-*, --draft-vocab and --dspark. A tensor with a section of its own
                      (the Engram table) whose shard stops after its header is copied from BASE's section of the same
@@ -47,7 +47,7 @@ Inputs
 From an NVFP4 checkpoint (--sections-from with --checkpoint)
   --checkpoint DIR   NVIDIA Model Optimizer's NVFP4 safetensors (config.json, the model-NNNNN-of-NNNNN shards, the FP8
                      n-gram table shards, tokenizer files, generation_config.json, README.md). The routed experts keep
-                     their E2M1 codes and UE4M3 scales, moved into Basalt's blocks with the FP32 tail {s_gate, s_up,
+                     their E2M1 codes and UE4M3 scales, moved into Swaggifier's blocks with the FP32 tail {s_gate, s_up,
                      s_down, 0} from weight_scale_2. A dense projection the checkpoint stores in a quantized form is
                      decoded to its values and quantized once: MXFP8 (E4M3 codes, one E8M0 scale per 32) and FP8 (one
                      FP32 scale) to Q6_K, NVFP4 (as NVIDIA's quantization-aware distillation exports its shared
@@ -99,7 +99,7 @@ From an ERNIE-5.5-Flash checkpoint (no --sections-from; tools/convert/checkpoint
   --checkpoint DIR   Baidu's ERNIE-5.5-Flash-Preview checkpoint (baidu/ERNIE-5.5-Flash-Preview): MXFP4 routed experts
                      kept bit for bit, 128x128 FP8 dense projections rounded once to Q8_0, embeddings and head BF16,
                      norms / mHC / sinks / routers F32. Attach the bundled DSpark drafter (`model.mtp.*`) afterwards
-                     with tools/convert/dspark_ernie55_attach.py --checkpoint DIR --into MODEL.basalt.
+                     with tools/convert/dspark_ernie55_attach.py --checkpoint DIR --into MODEL.swaggifier.
 
 From an EXL3 checkpoint (--sections-from with --exl3)
   --exl3 DIR         an ExLlamaV3 EXL3 checkpoint of the model (config.json and the model-NNNNN-of-NNNNN shards). The
@@ -122,14 +122,14 @@ From an EXL3 checkpoint (--sections-from with --exl3)
   --ngram-from-base  BASE's n-gram table even when DIR holds ngram_embedding.safetensors
 
 Qwen4 routed experts as MXFP8 (a qwen4exp pack spliced)
-    python3 tools/convert/convert.py --splice BASE.basalt --experts-mxfp8 LAYERS --checkpoint DIR --out MODEL.basalt [--workers N] [--force]
+    python3 tools/convert/convert.py --splice BASE.swaggifier --experts-mxfp8 LAYERS --checkpoint DIR --out MODEL.swaggifier [--workers N] [--force]
   BASE is a qwen4exp pack built from DIR, a BF16 checkpoint. The routed experts of LAYERS (0-39 for every layer of
   Qwen4-35B-A3B) are rounded once from DIR's BF16 weights to MXFP8 (type 46: per 32 values the UE8M0 scale that brings
   the largest magnitude within 448, E4M3 codes to nearest), gate, up and down alike; the other layers keep BASE's
   experts and every other section is copied byte for byte. A Q8_0 n-gram table is a separate --splice --ple-q q8_0 pass.
 
 The 8-bit Qwen4 pack (MXFP8 experts, Q8_0 projections), straight from the BF16 checkpoint
-    python3 tools/convert/convert.py --checkpoint DIR --experts-mxfp8 0-39 --dense-q8-0 --ple-q q8_0 --head-i8 --drafter DFLASH2_DIR --out MODEL.basalt [--workers N] [--force]
+    python3 tools/convert/convert.py --checkpoint DIR --experts-mxfp8 0-39 --dense-q8-0 --ple-q q8_0 --head-i8 --drafter DFLASH2_DIR --out MODEL.swaggifier [--workers N] [--force]
   DIR is the BF16 checkpoint (its mtp.* tensors become the draft layer; its vision tower the vision sections). Every
   layer's routed experts are rounded once to MXFP8 (as in the splice above, with no NVFP4 pack to start from), the
   projections and shared experts stay Q8_0 blocks, the n-gram table is Q8_0, the output head also gets the head_i8
@@ -138,16 +138,16 @@ The 8-bit Qwen4 pack (MXFP8 experts, Q8_0 projections), straight from the BF16 c
   --drafter, --dense-q8-0 and --ple-q also work without --experts-mxfp8 (NVFP4 experts).
 
 Dense requantization
-    python3 tools/convert/convert.py --requant-dense-q6k PACK.basalt [--checkpoint DIR] --out MODEL.basalt [--workers N] [--force]
+    python3 tools/convert/convert.py --requant-dense-q6k PACK.swaggifier [--checkpoint DIR] --out MODEL.swaggifier [--workers N] [--force]
   Every Q8_0 dense projection whose rows are whole 256-value blocks (GDN qkv/z/out, attention q/k/v/o, the shared
   experts' gate and up) is written as Q6_K; everything else is copied byte for byte. --checkpoint DIR quantizes from the
   BF16 shards (each tensor is checked against the Q8_0 copy in PACK); without it the Q8_0 values are requantized.
 
 Adding the drafter to a deepseek41 pack that exists
-  --dspark FILE --into PACK.basalt --undo-dir DIR
+  --dspark FILE --into PACK.swaggifier --undo-dir DIR
                      writes dspark/gguf and a new meta past the file's end and replaces the header in one write: no other
                      section moves or changes. DIR (new) keeps the old header and meta;
-  --roll-back --into PACK.basalt --undo-dir DIR
+  --roll-back --into PACK.swaggifier --undo-dir DIR
                      puts them back and cuts the file to its old size.
 
 Options
@@ -158,7 +158,7 @@ Options
   --force            overwrite --out
 
 Every mode writes a version 2 file; its `hc8` section is computed from the file's own hyper-connection matrices
-(tools/convert/hc8.py). Sections are listed in include/basalt/core/model_format.hpp. Everything is streamed.
+(tools/convert/hc8.py). Sections are listed in include/swaggifier/core/model_format.hpp. Everything is streamed.
 """
 from __future__ import annotations
 
@@ -1270,7 +1270,7 @@ def convert(a) -> None:
 
             sources = [source_record(p) for p in model.paths + ([mmproj] if vision and base is None else []) + ([dspark] if dspark else [])]
             meta = {
-                "format": "basalt", "version": 2, "name": a.name,
+                "format": "swaggifier", "version": 2, "name": a.name,
                 "converter": {"tool": "tools/convert/convert.py"},
                 "sources": sources,
                 "gguf_kv": kv,
@@ -1348,7 +1348,7 @@ def convert_bf16(a) -> None:
 
 
 def warn_unofficial():
-    msg = ("WARNING: packs converted yourself are significantly slower than the official .basalt files. "
+    msg = ("WARNING: packs converted yourself are significantly slower than the official .swaggifier files. "
            "Download them from https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt")
     if sys.stderr.isatty():
         msg = f"\033[1;31m{msg}\033[0m"
@@ -1378,7 +1378,7 @@ def qwen4_draft_vocab(n_vocab: int) -> bytes | None:
 
 
 def from_checkpoint(a) -> None:
-    """The language model straight from an NVFP4 safetensors checkpoint (routed experts moved into Basalt's layout,
+    """The language model straight from an NVFP4 safetensors checkpoint (routed experts moved into Swaggifier's layout,
     every other tensor converted once from BF16, the n-gram table from FP8 or NVFP4, metadata and tokenizer from the
     checkpoint's files); drafter and vision are copied from BASE byte for byte."""
     import multiprocessing
@@ -1560,7 +1560,7 @@ def from_checkpoint(a) -> None:
                             "bytes": ple.nbytes, "offset": tensor_offsets[pn]}
             ck_files = sorted(set(ck.shards) | {p for ple in ples for p in ple.paths})
             meta = {
-                "format": "basalt", "version": 2, "name": a.name or base_meta.get("name") or ck.dir.name,
+                "format": "swaggifier", "version": 2, "name": a.name or base_meta.get("name") or ck.dir.name,
                 "converter": {"tool": "tools/convert/convert.py"},
                 "sources": [{"path": p.name, "size": p.stat().st_size,
                              "fingerprint_sha256_first_last_64mib_and_size": fingerprint(p)} for p in ck_files],
@@ -1931,14 +1931,14 @@ def checkpoint_model_type(d: Path) -> str | None:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--sections-from", metavar="PACK.basalt",
-                    help="with --checkpoint or --gguf: the drafter and vision projector come from this .basalt; everything "
+    ap.add_argument("--sections-from", metavar="PACK.swaggifier",
+                    help="with --checkpoint or --gguf: the drafter and vision projector come from this .swaggifier; everything "
                          "else from the checkpoint or the GGUF")
     ap.add_argument("--gguf", action="append", metavar="FILE",
                     help="the model's GGUF: shard 1 of a split model (the others are found beside it), or repeat per shard")
     ap.add_argument("--mmproj", help="vision projector GGUF (required unless --no-vision)")
     ap.add_argument("--hf-dir", metavar="DIR", help="hy_v4_flash: the tencent/Hy4-flash directory (LICENSE, config.json)")
-    ap.add_argument("--verify", metavar="PACK.basalt", help="read PACK back against its source --gguf and report; writes nothing")
+    ap.add_argument("--verify", metavar="PACK.swaggifier", help="read PACK back against its source --gguf and report; writes nothing")
     ap.add_argument("--dspark", metavar="FILE", help="deepseek41: the DSpark drafter GGUF, stored whole as dspark/gguf")
     ap.add_argument("--dfly", metavar="FILE", help="hy4flash: the DFly2 drafter's safetensors (model.dfly_layers.*), stored whole as dfly")
     ap.add_argument("--experts-mxfp8", metavar="LAYERS",
@@ -1948,10 +1948,10 @@ def main():
     ap.add_argument("--nvfp4", action="store_true",
                     help="hy4flash: from the BF16 GGUF, the routed experts as NVFP4, projections Q8_0, the Engram table E4M3 (needs --hf-dir)")
     ap.add_argument("--dense-q6k", action="store_true", help="with --nvfp4: the attention, shared-expert and dense FFN projections as Q6_K")
-    ap.add_argument("--into", metavar="PACK.basalt", help="with --dspark, --dfly, --drafter or --dmtp: add it to this pack, whose other sections stay as they are")
+    ap.add_argument("--into", metavar="PACK.swaggifier", help="with --dspark, --dfly, --drafter or --dmtp: add it to this pack, whose other sections stay as they are")
     ap.add_argument("--undo-dir", metavar="DIR", help="with --into: a new directory for what --roll-back restores")
     ap.add_argument("--roll-back", action="store_true", help="with --into and --undo-dir: restore the pack as it was")
-    ap.add_argument("--out", help="the .basalt file to write")
+    ap.add_argument("--out", help="the .swaggifier file to write")
     ap.add_argument("--mtp-source", metavar="DIR", help="the drafter's BF16 tensors written by tools/convert/mtp_fetch.py fetch")
     ap.add_argument("--mtp-dense", metavar="FILE", help="a tuned (self-distilled) mtp/dense section to embed (needs --mtp-source)")
     ap.add_argument("--draft-vocab", metavar="FILE", help="int32 token ids the draft head may propose (needs --mtp-source)")
@@ -1999,7 +1999,7 @@ def main():
                          "converted again from DIR's mtp.* tensors (mtp/dense, mtp/experts and the draft layer's hc_fp8 "
                          "matrices); DIR holds the same tensors at the same shapes, every other section is copied byte "
                          "for byte")
-    ap.add_argument("--splice", metavar="PACK.basalt",
+    ap.add_argument("--splice", metavar="PACK.swaggifier",
                     help="with --dense-i8 only, --checkpoint DIR and --out: PACK (built from DIR, without an int8 copy) "
                          "with the int8 copy in place of the layers' Q6_K/Q8_0 projections; the rest of gguf keeps its "
                          "tensors' bytes and every other section is copied byte for byte")
@@ -2009,7 +2009,7 @@ def main():
                     help="the PLE n-gram table's rows: iq4_nl (90 B/row, what the engine calls the model's own format "
                          "and 24 GiB smaller) or q8_0 (170 B/row, the default; the FP8 source is re-rounded either way); "
                          "with --splice PACK, --checkpoint DIR and --out: PACK with its table rounded again from DIR")
-    ap.add_argument("--requant-dense-q6k", metavar="PACK.basalt",
+    ap.add_argument("--requant-dense-q6k", metavar="PACK.swaggifier",
                     help="copy PACK with its Q8_0 dense projections requantized to Q6_K")
     ap.add_argument("--checkpoint", metavar="DIR",
                     help="an NVFP4, FP4-Local, or ERNIE-5.5 safetensors checkpoint: with --sections-from, the language model is read from it; "

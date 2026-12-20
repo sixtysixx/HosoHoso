@@ -18,13 +18,13 @@
 //
 // --bench: per card, the whole layer and each share's slice as CUDA graphs over eight layers' distinct weights, in
 // microseconds per layer.
-#include "basalt/artifact/dequant.hpp"
-#include "basalt/core/device_copy.hpp"
-#include "basalt/models/qwen4exp/decode/gdn_head_split.hpp"
-#include "basalt/kernels/gdn_window.hpp"
-#include "basalt/models/qwen4exp/kernels/dec_moe.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "swaggifier/artifact/dequant.hpp"
+#include "swaggifier/core/device_copy.hpp"
+#include "swaggifier/models/qwen4exp/decode/gdn_head_split.hpp"
+#include "swaggifier/kernels/gdn_window.hpp"
+#include "swaggifier/models/qwen4exp/kernels/dec_moe.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
 
 #include <cuda_runtime.h>
 
@@ -38,9 +38,9 @@
 #include <string>
 #include <vector>
 
-using namespace basalt::kernels;
-using basalt::core::GdnHeadSlice;
-using basalt::core::GdnRun;
+using namespace swaggifier::kernels;
+using swaggifier::core::GdnHeadSlice;
+using swaggifier::core::GdnRun;
 
 namespace {
 
@@ -65,10 +65,10 @@ struct Fmt {
     void (*deq)(const uint8_t*, float*);
 };
 const Fmt FMTS[] = {
-    {12, "Q4_K", 144, {0, 2}, basalt::dequantize_q4_K},
-    {13, "Q5_K", 176, {0, 2}, basalt::dequantize_q5_K},
-    {14, "Q6_K", 210, {208, -1}, basalt::dequantize_q6_K},
-    {23, "IQ4_XS", 136, {0, -1}, basalt::dequantize_iq4_xs},
+    {12, "Q4_K", 144, {0, 2}, swaggifier::dequantize_q4_K},
+    {13, "Q5_K", 176, {0, 2}, swaggifier::dequantize_q5_K},
+    {14, "Q6_K", 210, {208, -1}, swaggifier::dequantize_q6_K},
+    {23, "IQ4_XS", 136, {0, -1}, swaggifier::dequantize_iq4_xs},
 };
 const Fmt& fmt(int t) {
     for (const Fmt& f : FMTS)
@@ -137,7 +137,7 @@ HostLayer make_layer(int tq, int tz, int to, std::mt19937& rng) {
 
 // the layer as one card holds it: the whole layer, or a slice packed by gdn_head_split
 HostLayer slice_layer(const HostLayer& L, const GdnHeadSlice& g) {
-    using namespace basalt::core;
+    using namespace swaggifier::core;
     HostLayer R;
     R.tq = L.tq; R.tz = L.tz; R.to = L.to;
     const std::vector<GdnRun> qr = gdn_qkv_runs(g), v1 = gdn_vhead_runs(g, 1), vs = gdn_vhead_runs(g, S);
@@ -166,7 +166,7 @@ V* upload(const std::vector<V>& h) {
     V* d = nullptr;
     CK(cudaMalloc(&d, h.size() * sizeof(V) + 64));
     // device_copy: on an integrated GPU a copy from pageable memory lands after cudaMemcpy returns
-    CK(basalt::core::device_copy(d, h.data(), h.size() * sizeof(V), cudaMemcpyHostToDevice));
+    CK(swaggifier::core::device_copy(d, h.data(), h.size() * sizeof(V), cudaMemcpyHostToDevice));
     return d;
 }
 template<typename V>
@@ -243,7 +243,7 @@ long long diff_slice(const void* whole, size_t whole_row, const void* sl, size_t
     std::vector<uint8_t> g(sl_row);
     long long d = 0;
     for (int t = 0; t < T; ++t) {
-        basalt::core::gdn_gather_rows((const uint8_t*) whole + (size_t) t * whole_row, unit, runs, g.data());
+        swaggifier::core::gdn_gather_rows((const uint8_t*) whole + (size_t) t * whole_row, unit, runs, g.data());
         const uint8_t* b = (const uint8_t*) sl + (size_t) t * sl_row;
         for (size_t i = 0; i < sl_row; ++i) d += g[i] != b[i];
     }
@@ -252,7 +252,7 @@ long long diff_slice(const void* whole, size_t whole_row, const void* sl, size_t
 
 // one card's slice outputs against the whole layer's, bitwise; the state untouched
 long long check_slice(const Card& whole, const Card& k, const GdnHeadSlice& g, int T, const std::vector<float>& st0) {
-    using namespace basalt::core;
+    using namespace swaggifier::core;
     CK(cudaSetDevice(whole.dev));
     const auto wq = down(whole.qkv, (size_t) T * C), wz = down(whole.z, (size_t) T * ZV), wh = down(whole.h, (size_t) T * C),
                wg = down(whole.gate, (size_t) T * HV), wb = down(whole.beta, (size_t) T * HV);
@@ -281,10 +281,10 @@ long long check_slice(const Card& whole, const Card& k, const GdnHeadSlice& g, i
 // rows `runs` of each of T tokens of a row-major output, packed
 template<typename V>
 std::vector<V> pack_rows(const std::vector<V>& full, size_t row, const std::vector<GdnRun>& runs, int T) {
-    const size_t n = (size_t) basalt::core::gdn_runs_len(runs);
+    const size_t n = (size_t) swaggifier::core::gdn_runs_len(runs);
     std::vector<V> out((size_t) T * n);
     for (int t = 0; t < T; ++t)
-        basalt::core::gdn_gather_rows(full.data() + (size_t) t * row, sizeof(V), runs, out.data() + (size_t) t * n);
+        swaggifier::core::gdn_gather_rows(full.data() + (size_t) t * row, sizeof(V), runs, out.data() + (size_t) t * n);
     return out;
 }
 
@@ -292,7 +292,7 @@ std::vector<V> pack_rows(const std::vector<V>& full, size_t row, const std::vect
 // packed qkv/z rows in; the layer's state, conv and gate weights; h, the gates and the raw qkv written at the full
 // layout, y packed.  The one-launch and the split recurrence; bytes that differ from the whole layer's outputs.
 long long check_mapped(const Card& whole, const GdnHeadSlice& g, int T, const std::vector<float>& st0, cudaStream_t s) {
-    using namespace basalt::core;
+    using namespace swaggifier::core;
     CK(cudaSetDevice(whole.dev));
     CK(cudaStreamSynchronize(s));
     const std::vector<GdnRun> qr = gdn_qkv_runs(g), v1 = gdn_vhead_runs(g, 1), vs = gdn_vhead_runs(g, S),
@@ -428,7 +428,7 @@ std::vector<double> cpu_out(const HostLayer& L, const std::vector<uint8_t>& yq, 
     for (int t = 0; t < T; ++t)
         for (int b = 0; b < ZV / 32; ++b) {
             const uint8_t* p = &yq[((size_t) t * (ZV / 32) + b) * Q81];
-            const double d = basalt::fp16_to_fp32(basalt::read_u16(p));
+            const double d = swaggifier::fp16_to_fp32(swaggifier::read_u16(p));
             for (int i = 0; i < 32; ++i) y[(size_t) t * ZV + b * 32 + i] = d * (int8_t) p[4 + i];
         }
     std::vector<float> w(ZV);
@@ -452,10 +452,10 @@ std::vector<double> cpu_out(const HostLayer& L, const std::vector<uint8_t>& yq, 
 // the state slicing round trip on the CPU: both ranks' slices put back give the whole state
 bool check_state_roundtrip(const HostLayer& L, const GdnHeadSlice& g0, const GdnHeadSlice& g1) {
     std::vector<float> full(L.state.size(), 0.f), a(gdn_slice_state_floats(g0, HIST)), b(gdn_slice_state_floats(g1, HIST));
-    basalt::core::gdn_slice_state(g0, HIST, L.state.data(), a.data());
-    basalt::core::gdn_slice_state(g1, HIST, L.state.data(), b.data());
-    basalt::core::gdn_unslice_state(g0, HIST, a.data(), full.data());
-    basalt::core::gdn_unslice_state(g1, HIST, b.data(), full.data());
+    swaggifier::core::gdn_slice_state(g0, HIST, L.state.data(), a.data());
+    swaggifier::core::gdn_slice_state(g1, HIST, L.state.data(), b.data());
+    swaggifier::core::gdn_unslice_state(g0, HIST, a.data(), full.data());
+    swaggifier::core::gdn_unslice_state(g1, HIST, b.data(), full.data());
     return std::memcmp(full.data(), L.state.data(), full.size() * 4) == 0;
 }
 
@@ -474,7 +474,7 @@ bool parity() {
         for (int peer8 : {2, 4, 6, 7}) {
             const int nk1 = 2 * peer8, nk0 = HK - nk1;
             const GdnHeadSlice g0{HK, HV, S, 0, nk0}, g1{HK, HV, S, nk0, nk1};
-            if (!basalt::core::gdn_slice_aligned(g0, 256) || !basalt::core::gdn_slice_aligned(g1, 256)) {
+            if (!swaggifier::core::gdn_slice_aligned(g0, 256) || !swaggifier::core::gdn_slice_aligned(g1, 256)) {
                 std::printf("share %d/8: out-projection runs off the block grid\n", peer8);
                 ok = false;
                 continue;
@@ -529,11 +529,11 @@ bool parity() {
                 long long scale_steps = 0;
                 int max_scale_step = 0;
                 for (size_t b = 0; b < pyq.size(); b += Q81) {
-                    const int ds = std::abs((int) basalt::read_u16(&pyq[b]) - (int) basalt::read_u16(&kyq[b]));
+                    const int ds = std::abs((int) swaggifier::read_u16(&pyq[b]) - (int) swaggifier::read_u16(&kyq[b]));
                     if (ds != 0) {
                         std::printf("    scale step: block %zu (token %zu) d %.6g vs %.6g, %d fp16 steps\n", b / Q81,
-                                    b / Q81 / (k1.zv / 32), basalt::fp16_to_fp32(basalt::read_u16(&pyq[b])),
-                                    basalt::fp16_to_fp32(basalt::read_u16(&kyq[b])), ds);
+                                    b / Q81 / (k1.zv / 32), swaggifier::fp16_to_fp32(swaggifier::read_u16(&pyq[b])),
+                                    swaggifier::fp16_to_fp32(swaggifier::read_u16(&kyq[b])), ds);
                         ++scale_steps;
                         max_scale_step = std::max(max_scale_step, ds);
                     }

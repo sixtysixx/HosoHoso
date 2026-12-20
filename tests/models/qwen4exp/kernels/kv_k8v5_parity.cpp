@@ -9,12 +9,12 @@
 //   4. step and batched attention: vs a host attention over the SAME dequantized K/V (fp32 math), and bounded
 //      against the fp32-true attention from the unquantized K/V.
 // Cells 0..4 cover zeros, a constant, subnormals, a large value and an asymmetric range; the rest are random.
-#include "basalt/kernels/f16_bits.hpp"
-#include "basalt/models/qwen4exp/kernels/kv_q4.hpp"
-#include "basalt/models/qwen4exp/kernels/kv_k8v5.hpp"
-#include "basalt/models/qwen4exp/kernels/qsa.hpp"
-#include "basalt/models/qwen4exp/kernels/qsa_decode_attn.hpp"
-#include "basalt/models/qwen4exp/kernels/qsa_prompt_attn.hpp"
+#include "swaggifier/kernels/f16_bits.hpp"
+#include "swaggifier/models/qwen4exp/kernels/kv_q4.hpp"
+#include "swaggifier/models/qwen4exp/kernels/kv_k8v5.hpp"
+#include "swaggifier/models/qwen4exp/kernels/qsa.hpp"
+#include "swaggifier/models/qwen4exp/kernels/qsa_decode_attn.hpp"
+#include "swaggifier/models/qwen4exp/kernels/qsa_prompt_attn.hpp"
 
 #include <cuda_runtime.h>
 
@@ -26,7 +26,7 @@
 #include <random>
 #include <vector>
 
-namespace k = basalt::kernels;
+namespace k = swaggifier::kernels;
 
 namespace {
 int g_fail = 0;

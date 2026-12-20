@@ -1,21 +1,21 @@
 // src/models/qwen4exp/serve/qfn_serve.cpp - Flash-Next's engine handed to the shared server: the slots' sessions, the model they
 // belong to, and the checks that run in place of serving.
-#include "basalt/core/elastic_kv.hpp"
-#include "basalt/core/gpu_mem_info.hpp"
-#include "basalt/core/load_progress.hpp"
-#include "basalt/model/batch_check.hpp"
-#include "basalt/models/qwen4exp/kernels/dec_moe.hpp"
-#include "basalt/models/qwen4exp/shared_names.hpp"
+#include "swaggifier/core/elastic_kv.hpp"
+#include "swaggifier/core/gpu_mem_info.hpp"
+#include "swaggifier/core/load_progress.hpp"
+#include "swaggifier/model/batch_check.hpp"
+#include "swaggifier/models/qwen4exp/kernels/dec_moe.hpp"
+#include "swaggifier/models/qwen4exp/shared_names.hpp"
 #include "../../../program/serve/session_engine.hpp"
 #include "qfn_session.hpp"
 
-namespace basalt::models::qwen4exp::serve {
+namespace swaggifier::models::qwen4exp::serve {
 
 namespace {
 
 // The engine's face as a loaded model: what the shared server asks of a model besides its sessions.  The start itself ran
 // before (the engine's own placement of every byte), so plan and attach have nothing left to do.
-class QfnModel final : public basalt::model::LoadedModel {
+class QfnModel final : public swaggifier::model::LoadedModel {
 public:
     QfnModel(int64_t n_vocab, int64_t n_embd, int64_t n_layers) {
         desc_.arch = "qwen4exp";
@@ -23,41 +23,41 @@ public:
         desc_.n_embd = n_embd;
         desc_.n_layers = n_layers;
     }
-    const basalt::model::ModelDesc& desc() const override { return desc_; }
-    basalt::model::Result plan(const basalt::model::LoadRequest&, basalt::core::LoadPlan&,
-                               std::vector<std::unique_ptr<basalt::model::ModelSession>>&) override {
-        return {basalt::model::Status::Error, "qwen4exp starts through its own load"};
+    const swaggifier::model::ModelDesc& desc() const override { return desc_; }
+    swaggifier::model::Result plan(const swaggifier::model::LoadRequest&, swaggifier::core::LoadPlan&,
+                               std::vector<std::unique_ptr<swaggifier::model::ModelSession>>&) override {
+        return {swaggifier::model::Status::Error, "qwen4exp starts through its own load"};
     }
-    basalt::model::Result attach(const basalt::model::LoadRequest&, std::vector<std::unique_ptr<basalt::model::ModelSession>>&) override {
-        return {basalt::model::Status::Error, "qwen4exp starts through its own load"};
+    swaggifier::model::Result attach(const swaggifier::model::LoadRequest&, std::vector<std::unique_ptr<swaggifier::model::ModelSession>>&) override {
+        return {swaggifier::model::Status::Error, "qwen4exp starts through its own load"};
     }
 
 private:
-    basalt::model::ModelDesc desc_;
+    swaggifier::model::ModelDesc desc_;
 };
 
 }  // namespace
 
 int QfnEngine::init_slots() {
-    rviews = std::vector<basalt::core::SessionState>((size_t) std::max(o.batch, 1));
-    sviews.assign(stages.size(), std::vector<basalt::core::SessionState>((size_t) std::max(o.batch, 1)));
+    rviews = std::vector<swaggifier::core::SessionState>((size_t) std::max(o.batch, 1));
+    sviews.assign(stages.size(), std::vector<swaggifier::core::SessionState>((size_t) std::max(o.batch, 1)));
     // stage_evicted is sized in init_verify; kv_side() hands out pointers into it, so keep it here
     if (stage_evicted.size() != stages.size()) stage_evicted.assign(stages.size(), {});
     vis_slot.assign((size_t) std::max(o.batch, 1), SlotVision{});
     commit_open = false;
     // the real MTP drafts in the batch windows (a draft K/V per slot)
     batch_spec = ((mtp_on && mtp.main_store() > 0) || df_on) && o.batch > 0;
-    solo_cum_ = basalt::core::DraftCumAdapt(draft_table());
+    solo_cum_ = swaggifier::core::DraftCumAdapt(draft_table());
     S_all = S;
     bt_draft = 0;
     bt_slotwin = 0;
     bt_dr_off = 0;
     bt_dr_acc = 0;
     // concur9_logit_hash: a hash of the head logits of every accepted row, on stderr
-    logit_hash = basalt::core::exp_flag("concur9_logit_hash", 0) != 0;
-    solo_rule_on_ = basalt::core::exp_flag("mtp_rule", 0) != 0;
-    solo_skip_on_ = solo_rule_on_ && basalt::core::exp_flag("mtp_skip", 0) != 0;
-    solo_rule_.use_top1 = solo_rule_on_ && basalt::core::exp_flag("mtp_top1", 0) != 0;
+    logit_hash = swaggifier::core::exp_flag("concur9_logit_hash", 0) != 0;
+    solo_rule_on_ = swaggifier::core::exp_flag("mtp_rule", 0) != 0;
+    solo_skip_on_ = solo_rule_on_ && swaggifier::core::exp_flag("mtp_skip", 0) != 0;
+    solo_rule_.use_top1 = solo_rule_on_ && swaggifier::core::exp_flag("mtp_top1", 0) != 0;
     // adaptive tier rounds in the batch windows (routing counts from every row of every slot)
     batch_adapt = adapt_fast && !drive.d.usage.empty();
     ba_win = ba_swaps = ba_rounds = ba_swaps_l = ba_rounds_l = ba_h_l = ba_m_l = ba_noplace = ba_ahead = ba_ahead_l = 0;
@@ -83,19 +83,19 @@ void QfnEngine::warm_host_planned_graphs() {
     const auto t0 = Clock::now();
     std::string err;
     if (!graph_room(kHostPlannedWarmBytes, err)) {
-        basalt::log::warn("basalt serve", "batch window graphs: no room at the start (%s); they capture on first use", err.c_str());
+        swaggifier::log::warn("swaggifier serve", "batch window graphs: no room at the start (%s); they capture on first use", err.c_str());
         return;
     }
     int n = 0;
     for (int R = 1; R <= std::min(S + 1, ver.max_t()); ++R) {
         if (!ver.capture_batch_rows(R, err)) {
-            basalt::log::warn("basalt serve", "batch window graphs: the %d-row window did not capture (%s); later row counts "
+            swaggifier::log::warn("swaggifier serve", "batch window graphs: the %d-row window did not capture (%s); later row counts "
                                  "capture on first use", R, err.c_str());
             break;
         }
         ++n;
     }
-    basalt::log::info("basalt serve", "batch window graphs: %d row counts of a decoding slot captured at the start in %.1f ms", n,
+    swaggifier::log::info("swaggifier serve", "batch window graphs: %d row counts of a decoding slot captured at the start in %.1f ms", n,
                       std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
 }
 
@@ -105,7 +105,7 @@ void QfnEngine::warm_batch_graphs() {
     const auto t0 = Clock::now();
     size_t f0 = 0, f1 = 0, total_b = 0;
     cudaDeviceSynchronize();
-    basalt::core::gpu_mem_info(&f0, &total_b);
+    swaggifier::core::gpu_mem_info(&f0, &total_b);
     // the graphs take at most the VRAM the start set aside for them (Options::window_graph_bytes), and leave the reserve
     // and the pool's graph headroom free
     const int64_t keep = ((int64_t) o.vram_reserve_mib << 20) + (int64_t) kGraphHeadroom;
@@ -115,22 +115,22 @@ void QfnEngine::warm_batch_graphs() {
     for (int R = 1; R <= ver.max_t(); ++R) {
         if (R > kBatchGraphDense && R % kBatchGraphStep != 0) continue;
         size_t fr = 0;
-        basalt::core::gpu_mem_info(&fr, &total_b);
+        swaggifier::core::gpu_mem_info(&fr, &total_b);
         if ((int64_t) fr < keep + step || (int64_t) f0 - (int64_t) fr + step > o.window_graph_bytes) break;
         if (!ver.capture_batch_rows(R, err)) {
-            basalt::log::warn("basalt serve", "batch window graphs: the %d-row window did not capture (%s); later row counts "
+            swaggifier::log::warn("swaggifier serve", "batch window graphs: the %d-row window did not capture (%s); later row counts "
                                  "capture on first use", R, err.c_str());
             break;
         }
         size_t fa = 0;
-        basalt::core::gpu_mem_info(&fa, &total_b);
+        swaggifier::core::gpu_mem_info(&fa, &total_b);
         step = std::max<int64_t>(step, (int64_t) fr - (int64_t) fa);
         ++n;
         last = R;
     }
-    basalt::core::gpu_mem_info(&f1, &total_b);
+    swaggifier::core::gpu_mem_info(&f1, &total_b);
     batch_graphs_warm = last == ver.max_t() || (last >= kBatchGraphDense && last + kBatchGraphStep > ver.max_t());
-    basalt::log::info("basalt serve", "batch window graphs: %d row counts up to %d captured at the start in %.1f s, %.0f MiB%s", n,
+    swaggifier::log::info("swaggifier serve", "batch window graphs: %d row counts up to %d captured at the start in %.1f s, %.0f MiB%s", n,
                       last, std::chrono::duration<double>(Clock::now() - t0).count(),
                       f0 > f1 ? (double) (f0 - f1) / 1048576.0 : 0.0,
                       batch_graphs_warm ? "" : " (not every count: the rest capture on first use)");
@@ -142,7 +142,7 @@ void QfnEngine::warm_prompt_path(QfnSession& s) {
     warming = true;
     const std::vector<float> usage = drive.d.usage;   // the warm prompts' routing must not seed the first request's adaptation
     // a pass of `n` tokens: only when its cells fit beside the cache as it is (no expert leaves the cache for them)
-    const int64_t cells0 = basalt::core::session_kv_cells(slot_state(0));
+    const int64_t cells0 = swaggifier::core::session_kv_cells(slot_state(0));
     int64_t read_n[2] = {0, 0};
     int k = 0;
     const auto pass = [&](int64_t n) {
@@ -155,13 +155,13 @@ void QfnEngine::warm_prompt_path(QfnSession& s) {
             x = x * 1664525u + 1013904223u;
             t = (int32_t) (1000 + (x >> 8) % 4000);
         }
-        basalt::model::PrefillRequest r;
+        swaggifier::model::PrefillRequest r;
         r.tokens = ids.data();
         r.n_tokens = (int) (n - 1);
         r.pos = 0;
         r.total_tokens = (int) (n - 1);
         r.rows_after = 0;
-        const basalt::model::Result kb = s.kv_back(n);
+        const swaggifier::model::Result kb = s.kv_back(n);
         bool ok = kb.ok() && s.prefill_chunk(r).ok();
         s.end_prompt();
         std::string ke;
@@ -175,7 +175,7 @@ void QfnEngine::warm_prompt_path(QfnSession& s) {
     warming = false;
     cudaDeviceSynchronize();
     (void) cudaGetLastError();
-    basalt::log::info("basalt serve", "prompt path warmed by two internal prompts of %lld and %lld tokens (%s) in %.1f s",
+    swaggifier::log::info("swaggifier serve", "prompt path warmed by two internal prompts of %lld and %lld tokens (%s) in %.1f s",
                       (long long) read_n[0], (long long) read_n[1], a && b ? "both read" : "one or both skipped",
                       std::chrono::duration<double>(Clock::now() - t0).count());
 }
@@ -184,17 +184,17 @@ void QfnEngine::warm_prompt_path(QfnSession& s) {
 // the word the INFO facts carry at READY (its cells, and the VRAM the sessions' state can still take on the card).  On a
 // layer split there is one word per card: the same cells, and the bytes that card's sessions take to hold them.
 void QfnEngine::state_kv_ceiling() {
-    const basalt::program::KvCeiling c = kv_ceiling_fit();
+    const swaggifier::program::KvCeiling c = kv_ceiling_fit();
     if (c.cells < 0) return;
     const int n = std::max(o.batch, 1);
     int64_t floor = 0;
     for (int k = 0; k <= (int) stages.size(); ++k) floor += cache_floor_slots_side(kv_side(k));
-    basalt::core::log_elastic_kv_ceiling(c.cells, n, (int64_t) n * o.max_context, floor, !stages.empty());
+    swaggifier::core::log_elastic_kv_ceiling(c.cells, n, (int64_t) n * o.max_context, floor, !stages.empty());
     kv_room_info.clear();
     for (int k = 0; k <= (int) stages.size(); ++k) {
         if (k > 0) kv_room_info += " ";
         const int dev = k == 0 ? 0 : stages[(size_t) k - 1]->dev;
-        kv_room_info += basalt::core::kv_room_word(basalt::core::LoadProgress::cuda(dev),
+        kv_room_info += swaggifier::core::kv_room_word(swaggifier::core::LoadProgress::cuda(dev),
                                                    (uint64_t) kv_ceiling_side(kv_side(k), c.cells).grow_bytes, c.cells);
     }
 }
@@ -207,17 +207,17 @@ void QfnEngine::init_repro_stage_budgets() {
     for (size_t k = 0; k < stages.size(); ++k) {
         auto& st = *stages[k];
         if (!st.cache.segmented()) continue;
-        const basalt::core::OnDevice on(st.dev);
+        const swaggifier::core::OnDevice on(st.dev);
         size_t free_b = 0, total_b = 0;
-        if (const cudaError_t status = basalt::core::gpu_mem_info(&free_b, &total_b); status != cudaSuccess) {
+        if (const cudaError_t status = swaggifier::core::gpu_mem_info(&free_b, &total_b); status != cudaSuccess) {
             (void) cudaGetLastError();
-            basalt::log::warn("basalt serve", "reproducible elastic KV: CUDA%d: startup free VRAM query failed (%s), using live room",
+            swaggifier::log::warn("swaggifier serve", "reproducible elastic KV: CUDA%d: startup free VRAM query failed (%s), using live room",
                               st.dev, cudaGetErrorString(status));
             continue;
         }
         const int64_t tracked = tracked_kv_vram((int) k + 1);
-        stage_repro_kv_budget_[k] = basalt::program::kv_startup_budget((int64_t) free_b, tracked);
-        basalt::log::info("basalt serve", "reproducible elastic KV: CUDA%d: %lld MiB free in the startup budget", st.dev,
+        stage_repro_kv_budget_[k] = swaggifier::program::kv_startup_budget((int64_t) free_b, tracked);
+        swaggifier::log::info("swaggifier serve", "reproducible elastic KV: CUDA%d: %lld MiB free in the startup budget", st.dev,
                           (long long) ((*stage_repro_kv_budget_[k] - tracked) >> 20));
     }
 }
@@ -225,21 +225,21 @@ void QfnEngine::init_repro_stage_budgets() {
 void QfnEngine::init_repro_kv_budget() {
     init_repro_stage_budgets();
     if (!o.reproducible || kv_floor <= 0 || !xcache.segmented()) return;
-    const basalt::core::OnDevice on_main(0);
+    const swaggifier::core::OnDevice on_main(0);
     size_t free_b = 0, total_b = 0;
-    if (const cudaError_t status = basalt::core::gpu_mem_info(&free_b, &total_b); status != cudaSuccess) {
+    if (const cudaError_t status = swaggifier::core::gpu_mem_info(&free_b, &total_b); status != cudaSuccess) {
         (void) cudaGetLastError();
-        basalt::log::warn("basalt serve", "reproducible elastic KV: startup free VRAM query failed (%s), using live room",
+        swaggifier::log::warn("swaggifier serve", "reproducible elastic KV: startup free VRAM query failed (%s), using live room",
                           cudaGetErrorString(status));
         return;
     }
     const int64_t tracked = tracked_kv_vram();
-    repro_kv_budget_ = basalt::program::kv_startup_budget((int64_t) free_b, tracked);
-    basalt::log::info("basalt serve", "reproducible elastic KV: %lld MiB free in the startup budget",
+    repro_kv_budget_ = swaggifier::program::kv_startup_budget((int64_t) free_b, tracked);
+    swaggifier::log::info("swaggifier serve", "reproducible elastic KV: %lld MiB free in the startup budget",
                       (long long) ((*repro_kv_budget_ - tracked) >> 20));
 }
 
-basalt::model::Result QfnSession::prepare() {
+swaggifier::model::Result QfnSession::prepare() {
     // Take the shared snapshot once, after the server has reserved its checkpoint buffers; the ceiling is stated then too,
     // with nothing left to allocate.
     if (b_ == 0) {
@@ -252,12 +252,12 @@ basalt::model::Result QfnSession::prepare() {
 int QfnEngine::serve() {
     const int n = std::max(o.batch, 1);
     slot_shared.set_slots(n);
-    basalt::model::Started started;
+    swaggifier::model::Started started;
     started.model = std::make_unique<QfnModel>(n_vocab, g.n_embd, g.n_layers);
     for (int b = 0; b < n; ++b) started.sessions.push_back(std::make_unique<QfnSession>(*this, b));
-    const basalt::model::ModelAdapter* adapter = basalt::model::find_adapter("qwen4exp");
+    const swaggifier::model::ModelAdapter* adapter = swaggifier::model::find_adapter("qwen4exp");
     if (adapter == nullptr) {
-        basalt::log::error("basalt serve", "the qwen4exp adapter is not registered");
+        swaggifier::log::error("swaggifier serve", "the qwen4exp adapter is not registered");
         return 1;
     }
     if (o.diag_batch_check) {   // the diag drives batch windows over a post-window commit: it never wedges, and it
@@ -275,32 +275,32 @@ int QfnEngine::serve() {
         return rc;
     }
     loan_return_ready_ = true;
-    const int code = basalt::program::serve::run_session(o, model_file, *adapter, started);
+    const int code = swaggifier::program::serve::run_session(o, model_file, *adapter, started);
     at_exit();
     return code;
 }
 
 // --diag-batch-check: the shared batch check over the slots' sessions (model/batch_check.hpp) in place of serving (after the same warm-up)
-int QfnEngine::batch_check(basalt::model::Started& started) {
+int QfnEngine::batch_check(swaggifier::model::Started& started) {
     if (started.sessions.size() < 2) {
-        basalt::log::error("basalt batch", "the batch check needs --max-running 2 or more slots");
+        swaggifier::log::error("swaggifier batch", "the batch check needs --max-running 2 or more slots");
         return 1;
     }
-    std::vector<basalt::model::ModelSession*> ss;
+    std::vector<swaggifier::model::ModelSession*> ss;
     for (const auto& s : started.sessions) ss.push_back(s.get());
     const std::vector<int32_t> prompt(o.tokens.begin(), o.tokens.end());
-    basalt::model::BatchCheck bc;
-    basalt::model::Result r = basalt::model::check_batch(ss.data(), (int) ss.size(), prompt, (int) std::max<int64_t>(o.max_new, 4), n_vocab, bc);
-    if (std::string ce; r.ok() && !commit_settle(ce)) r = {basalt::model::Status::Error, ce};
+    swaggifier::model::BatchCheck bc;
+    swaggifier::model::Result r = swaggifier::model::check_batch(ss.data(), (int) ss.size(), prompt, (int) std::max<int64_t>(o.max_new, 4), n_vocab, bc);
+    if (std::string ce; r.ok() && !commit_settle(ce)) r = {swaggifier::model::Status::Error, ce};
     std::printf("%s", bc.report.c_str());
     std::fflush(stdout);
-    basalt::log::info("basalt batch", "%s", bc.report.c_str());
+    swaggifier::log::info("swaggifier batch", "%s", bc.report.c_str());
     if (!r.ok()) {
-        basalt::log::error("basalt batch", "%s", r.message.c_str());
+        swaggifier::log::error("swaggifier batch", "%s", r.message.c_str());
         return 1;
     }
     std::printf("%s", bc.summary().c_str());
     return bc.failed() ? 1 : 0;
 }
 
-}  // namespace basalt::models::qwen4exp::serve
+}  // namespace swaggifier::models::qwen4exp::serve

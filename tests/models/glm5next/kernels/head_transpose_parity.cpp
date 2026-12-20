@@ -78,7 +78,7 @@ int main() {
         float* dx = d_alloc(n * sizeof(float));
         float* dxt = d_alloc(n * sizeof(float));
         cudaMemcpy(dx, x.data(), n * sizeof(float), cudaMemcpyHostToDevice);
-        basalt::models::glm5next::head_major(dx, dxt, g.n_tok, g.n_head, g.width, 0);
+        swaggifier::models::glm5next::head_major(dx, dxt, g.n_tok, g.n_head, g.width, 0);
         check(cudaGetLastError() == cudaSuccess, "head_major launches");
         check(cudaDeviceSynchronize() == cudaSuccess, "head_major runs");
         std::vector<float> got(n);
@@ -97,7 +97,7 @@ int main() {
         bool same_alone = true;
         for (int t = 0; t < g.n_tok; ++t) {
             cudaMemcpy(d_one, dx + (size_t) t * row, row * sizeof(float), cudaMemcpyDeviceToDevice);
-            basalt::models::glm5next::head_major(d_one, d_one_t, 1, g.n_head, g.width, 0);
+            swaggifier::models::glm5next::head_major(d_one, d_one_t, 1, g.n_head, g.width, 0);
             if (cudaDeviceSynchronize() != cudaSuccess) {
                 same_alone = false;
                 break;
@@ -126,7 +126,7 @@ int main() {
         float* dsrc = d_alloc(src_n * sizeof(float));
         cudaMemcpy(dsrc, src.data(), src_n * sizeof(float), cudaMemcpyHostToDevice);
         const int head = g.n_head > 1 ? 1 : 0;
-        basalt::models::glm5next::head_store(dsrc, dy, g.n_tok, g.n_head, head, g.width, 0);
+        swaggifier::models::glm5next::head_store(dsrc, dy, g.n_tok, g.n_head, head, g.width, 0);
         check(cudaGetLastError() == cudaSuccess, "head_store launches");
         check(cudaDeviceSynchronize() == cudaSuccess, "head_store runs");
         cudaMemcpy(y.data(), dy, n * sizeof(float), cudaMemcpyDeviceToHost);

@@ -1,13 +1,13 @@
 // src/models/qwen4exp/serve/batch.cpp - the batch slots' rounds on Flash-Next: the shared rounds (batch_round.cpp) over
 // the slots' sessions (slot_session.cpp), with the elastic KV and the adaptive tier between rounds.
-#include "basalt/core/device_copy.hpp"
-#include "basalt/core/diag.hpp"
-#include "basalt/core/decode_host_timing.hpp"
-#include "basalt/core/window_clock.hpp"
-#include "basalt/models/qwen4exp/shared_names.hpp"
+#include "swaggifier/core/device_copy.hpp"
+#include "swaggifier/core/diag.hpp"
+#include "swaggifier/core/decode_host_timing.hpp"
+#include "swaggifier/core/window_clock.hpp"
+#include "swaggifier/models/qwen4exp/shared_names.hpp"
 #include "qfn_session.hpp"
 
-namespace basalt::models::qwen4exp::serve {
+namespace swaggifier::models::qwen4exp::serve {
 
 uint64_t QfnEngine::row_hash(int t) {
     lh_buf.resize((size_t) n_vocab);
@@ -30,14 +30,14 @@ bool QfnEngine::round_begin(int running, std::string& e) {
     if (last_window_end_ != Clock::time_point{}) bt_gap += std::chrono::duration<double, std::milli>(rb0 - last_window_end_).count();
     if (bt_windows >= 256) {   // the engine's share of a round and the window's, over the last 256 windows
         const double w = (double) bt_windows;
-        basalt::log::info("basalt batch", "%lld windows, %.2f rows each: window %.2f ms (commit %.2f, draft %.2f), between windows %.2f ms, "
+        swaggifier::log::info("swaggifier batch", "%lld windows, %.2f rows each: window %.2f ms (commit %.2f, draft %.2f), between windows %.2f ms, "
                           "round upkeep %.2f ms", (long long) bt_windows, bt_rows / w, bt_run / w, bt_commit / w, bt_draft / w,
                           bt_gap / w, bt_up / w);
         {   // the windows' host side by section, and the experts the CPU served, a window and a layer
             const auto& d = drive.d;
             const DispSnap n1{ver.ms_wait, ver.ms_pool, ver.ms_host, d.ms_plan, d.ms_actq, d.ms_jobs, d.ms_run, d.multi_misses, d.multi_entries, d.cache_hits, d.pcie_experts, d.peer_entries};
             const double L = (double) g.n_layers;
-            basalt::log::info("basalt batch", "per window: GPU-reach wait %.2f ms, host per layer %.2f ms (plan %.2f, activations %.2f, jobs %.2f, CPU run %.2f), stage %.2f; "
+            swaggifier::log::info("swaggifier batch", "per window: GPU-reach wait %.2f ms, host per layer %.2f ms (plan %.2f, activations %.2f, jobs %.2f, CPU run %.2f), stage %.2f; "
                               "per layer: %.2f CPU experts (%.2f entries), %.2f VRAM hits, %.2f over PCIe, %.2f on the peer GPU; staged copies %.1f GB/s measured",
                               (n1.wait - bt_ds.wait) / w, (n1.pool - bt_ds.pool) / w, (n1.plan - bt_ds.plan) / w, (n1.actq - bt_ds.actq) / w,
                               (n1.jobs - bt_ds.jobs) / w, (n1.run - bt_ds.run) / w, (n1.host - bt_ds.host) / w,
@@ -46,8 +46,8 @@ bool QfnEngine::round_begin(int running, std::string& e) {
             bt_ds = n1;
         }
         const std::string pr = ver.profile_report();   // --profile: the window's GPU stages
-        if (!pr.empty()) basalt::log::raw("basalt batch GPU stages (ms/window):%s\n", pr.c_str());
-        basalt::log::info("basalt batch", "per window: %.2f slots, %.2f tokens kept, %.2f drafts offered, %.2f accepted",
+        if (!pr.empty()) swaggifier::log::raw("swaggifier batch GPU stages (ms/window):%s\n", pr.c_str());
+        swaggifier::log::info("swaggifier batch", "per window: %.2f slots, %.2f tokens kept, %.2f drafts offered, %.2f accepted",
                           (double) bt_slotwin / w, (double) bt_tokens / w, (double) bt_dr_off / w, (double) bt_dr_acc / w);
         bt_slotwin = bt_tokens = bt_dr_off = bt_dr_acc = 0;
         bt_windows = bt_rows = 0;
@@ -56,7 +56,7 @@ bool QfnEngine::round_begin(int running, std::string& e) {
     slots_running_ = running;
     kv_keep_routed = running > 1;   // a fit while slots decode keeps their routed experts
     room_take();
-    using Host = basalt::core::DecodeHostTiming;
+    using Host = swaggifier::core::DecodeHostTiming;
     Host::mark(-1);
     apply_pending(o.reproducible);   // --reproducible: swaps take their next phase at each round
     Host::mark(Host::kApplyPending);
@@ -75,7 +75,7 @@ bool QfnEngine::round_begin(int running, std::string& e) {
         {
             auto spawn_copies = [&] {
                 if (std::function<void()> copies = ver.take_post_launch()) {
-                    if (basalt::core::diagnostics().decode_timing) {
+                    if (swaggifier::core::diagnostics().decode_timing) {
                         ba_thr.run([this, copies = std::move(copies)] {
                             const auto start = Clock::now();
                             copies();
@@ -106,12 +106,12 @@ bool QfnEngine::round_begin(int running, std::string& e) {
             }
         }
         std::string perr;
-        if (ok && acted && !ver.dm_presync(perr)) basalt::log::warn("basalt serve", "%s", perr.c_str());
+        if (ok && acted && !ver.dm_presync(perr)) swaggifier::log::warn("swaggifier serve", "%s", perr.c_str());
         if (!ok) { e = "an adaptive refill failed"; return false; }
         ba_ms += std::chrono::duration<double, std::milli>(Clock::now() - ta).count();
         if (ba_win % 2000 == 0 && ba_win > 0) {   // the swap rate and the hit rate over the last 2000 windows
             const int64_t h = drive.d.cache_hits, m = drive.d.multi_misses;
-            basalt::log::info("basalt batch adapt", "window %lld: %lld swaps in %lld rounds, VRAM hits %.2f and CPU "
+            swaggifier::log::info("swaggifier batch adapt", "window %lld: %lld swaps in %lld rounds, VRAM hits %.2f and CPU "
                                  "experts %.2f per layer-window, %lld rounds ranked during the drafts", (long long) ba_win,
                          (long long) (ba_swaps - ba_swaps_l), (long long) (ba_rounds - ba_rounds_l),
                          (double) (h - ba_h_l) / (2000.0 * g.n_layers), (double) (m - ba_m_l) / (2000.0 * g.n_layers),
@@ -132,7 +132,7 @@ bool QfnEngine::round_begin(int running, std::string& e) {
         ba_ms += std::chrono::duration<double, std::milli>(Clock::now() - ta).count();
         if (ba_win % 2000 == 0 && ba_win > 0) {   // the swap rate and the hit rate over the last 2000 windows
             const int64_t h = drive.d.cache_hits, m = drive.d.multi_misses;
-            basalt::log::info("basalt batch adapt", "split window %lld: %lld swaps in %lld rounds, VRAM hits %.2f and CPU "
+            swaggifier::log::info("swaggifier batch adapt", "split window %lld: %lld swaps in %lld rounds, VRAM hits %.2f and CPU "
                                  "experts %.2f per layer-window", (long long) ba_win, (long long) (ba_swaps - ba_swaps_l),
                          (long long) (ba_rounds - ba_rounds_l), (double) (h - ba_h_l) / (2000.0 * g.n_layers),
                          (double) (m - ba_m_l) / (2000.0 * g.n_layers));
@@ -146,8 +146,8 @@ bool QfnEngine::round_begin(int running, std::string& e) {
 
 // One window of the slots' segments on the verifier: segment i is reqs[i] in slot ss[i]'s state.  The last window's
 // commit lands first; each row's pick goes to win_out.
-bool QfnEngine::slot_windows(QfnSession* const* ss, const basalt::model::DecodeRequest* reqs, int n, std::string& e) {
-    constexpr int MR = basalt::kernels::kVerifyMaxT;
+bool QfnEngine::slot_windows(QfnSession* const* ss, const swaggifier::model::DecodeRequest* reqs, int n, std::string& e) {
+    constexpr int MR = swaggifier::kernels::kVerifyMaxT;
     solo_leave(e);
     if (!commit_settle(e)) return false;
     int slots[MR] = {}, lens[MR] = {};
@@ -158,12 +158,12 @@ bool QfnEngine::slot_windows(QfnSession* const* ss, const basalt::model::DecodeR
     for (int i = 0; i < n; ++i)
         if (!df_rings(ss[i]->b_, e)) return false;
     for (int i = 0; i < n; ++i) {
-        const basalt::model::DecodeRequest& r = reqs[i];
+        const swaggifier::model::DecodeRequest& r = reqs[i];
         if (r.n_tokens < 1 || R + r.n_tokens > MR) { e = "a batch window of more than " + std::to_string(MR) + " rows"; return false; }
         QfnSession& s = *ss[i];
         slots[i] = s.b_;
         {   // the slot's draws: the request's sampling and its draw counter (greedy without one)
-            basalt::kernels::SamplerParams sp;
+            swaggifier::kernels::SamplerParams sp;
             sp.greedy = true;
             if (r.sampling != nullptr) sp = *r.sampling;
             s.last_sp_ = sp;
@@ -174,7 +174,7 @@ bool QfnEngine::slot_windows(QfnSession* const* ss, const basalt::model::DecodeR
             sp.q_n = 0;
             const int drawn_idx = s.drawn_idx_;
             s.drawn_idx_ = -1;   // single-use: never pair an older proposal with a later window
-            const float draw_scale = (float) basalt::core::exp_flag("df2_draw_temp", 0.4);
+            const float draw_scale = (float) swaggifier::core::exp_flag("df2_draw_temp", 0.4);
             if (df_on && draw_scale > 0.0f && sp.draw_drafts && !sp.greedy && sp.temperature > 0.0f && r.drawn_drafts &&
                 r.n_tokens > 1 && drawn_idx >= 0 && s.drawn_pos_ == r.pos && s.drawn_anchor_ == r.tokens[0] &&
                 r.n_tokens - 1 <= s.n_dr_) {
@@ -205,7 +205,7 @@ bool QfnEngine::slot_windows(QfnSession* const* ss, const basalt::model::DecodeR
     // sampler reads only a row's last penalty_last_n); a window without penalties hands the sampler no buffer
     if (pen_h > 0) {
         for (int i = 0; i < n; ++i) {
-            const basalt::model::DecodeRequest& r = reqs[i];
+            const swaggifier::model::DecodeRequest& r = reqs[i];
             const int hl = r.history != nullptr ? r.history_len : 0;
             for (int j = 0; j < r.n_tokens; ++j) {
                 int32_t* row = hist_stage.data() + (size_t) (ss[i]->r0_ + j) * (size_t) pen_h;
@@ -213,8 +213,8 @@ bool QfnEngine::slot_windows(QfnSession* const* ss, const basalt::model::DecodeR
                 if (hl > 0) std::copy(r.history + (size_t) j * hl, r.history + (size_t) (j + 1) * hl, row + (pen_h - hl));
             }
         }
-        const basalt::core::OnDevice on_h(hist_dev);
-        if (basalt::core::device_copy(d_hist, hist_stage.data(), (size_t) R * (size_t) pen_h * sizeof(int32_t), cudaMemcpyHostToDevice) != cudaSuccess) {
+        const swaggifier::core::OnDevice on_h(hist_dev);
+        if (swaggifier::core::device_copy(d_hist, hist_stage.data(), (size_t) R * (size_t) pen_h * sizeof(int32_t), cudaMemcpyHostToDevice) != cudaSuccess) {
             e = "batch: the penalty histories could not be staged";
             return false;
         }
@@ -242,10 +242,10 @@ bool QfnEngine::slot_windows(QfnSession* const* ss, const basalt::model::DecodeR
 
 void QfnEngine::measure_link() {
     const std::vector<int32_t>& fg = drive.d.fetch_groups;
-    if (o.reproducible || fg.empty() || win_rows <= (ver.dm_rows() > 0 ? ver.dm_rows() : basalt::kernels::kVerifyDmMaxT)) return;   // only the host-planned windows copy inline
+    if (o.reproducible || fg.empty() || win_rows <= (ver.dm_rows() > 0 ? ver.dm_rows() : swaggifier::kernels::kVerifyDmMaxT)) return;   // only the host-planned windows copy inline
     std::vector<unsigned long long> st;
     if (!ver.link_stamps(st)) return;
-    const auto& lay = basalt::kernels::cpu::expert_layout();
+    const auto& lay = swaggifier::kernels::cpu::expert_layout();
     double bytes = 0.0, ns = 0.0;
     for (size_t l = 0; l < fg.size() && 2 * l + 1 < st.size(); ++l) {
         if (fg[l] <= 0 || st[2 * l] == 0 || st[2 * l + 1] <= st[2 * l]) continue;
@@ -269,12 +269,12 @@ bool QfnEngine::commit_settle(std::string& e) {
     return ok;
 }
 
-bool QfnEngine::window_parts(basalt::core::WindowParts& p) const {
+bool QfnEngine::window_parts(swaggifier::core::WindowParts& p) const {
     // both chains' stages: the dedup guards against the two chains overlapping or a chain cycling (ver_same can be
     // its own next with split_same), so no Verifier is summed twice and a cycle stops the walk instead of looping
-    const basalt::core::Verifier* seen[16];
+    const swaggifier::core::Verifier* seen[16];
     int n_seen = 0;
-    const auto add = [&](const basalt::core::Verifier* v) {
+    const auto add = [&](const swaggifier::core::Verifier* v) {
         for (int i = 0; i < n_seen; ++i) {
             if (seen[i] == v) return false;
         }
@@ -286,14 +286,14 @@ bool QfnEngine::window_parts(basalt::core::WindowParts& p) const {
         p.launch_ms += v->ms_launch;
         return true;
     };
-    for (const basalt::core::Verifier* v = &ver; v != nullptr && add(v); v = v->next_stage()) {}
-    for (const basalt::core::Verifier* v = &ver_b; v != nullptr && add(v); v = v->next_stage()) {}
+    for (const swaggifier::core::Verifier* v = &ver; v != nullptr && add(v); v = v->next_stage()) {}
+    for (const swaggifier::core::Verifier* v = &ver_b; v != nullptr && add(v); v = v->next_stage()) {}
     // the side time is not the verifier chains' own: take it from the shared clock's side totals so the gap lines
     // show measured side time instead of 0
-    const basalt::core::window_clock::Totals w = basalt::core::window_clock::read();
+    const swaggifier::core::window_clock::Totals w = swaggifier::core::window_clock::read();
     p.side_gpu_wait_ms = (double) w.side_gpu_wait / 1e6;
     p.side_cpu_ms = (double) w.side_cpu / 1e6;
     return true;
 }
 
-}  // namespace basalt::models::qwen4exp::serve
+}  // namespace swaggifier::models::qwen4exp::serve

@@ -3,12 +3,12 @@
 // Markov recurrence, the screened head over the whole vocabulary (against its exact rows, its tie rule), the head folds and
 // the recurrence's split (each timed), and the cache writes into the int8 cache against their fp16 writes. Exit 77 without
 // a GPU.
-#include "basalt/core/device_copy.hpp"
-#include "basalt/models/inkling2/dspark_kernels.hpp"
-#include "basalt/kernels/bf16_gemv.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/models/inkling2/kernels.hpp"
+#include "swaggifier/core/device_copy.hpp"
+#include "swaggifier/models/inkling2/dspark_kernels.hpp"
+#include "swaggifier/kernels/bf16_gemv.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/models/inkling2/kernels.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -23,7 +23,7 @@
 #include <random>
 #include <vector>
 
-using namespace basalt::models::inkling2;
+using namespace swaggifier::models::inkling2;
 
 namespace {
 
@@ -42,13 +42,13 @@ std::vector<float> randn(size_t n, float s = 1.f, float mean = 0.f) {
 template <class T> T* dev(const std::vector<T>& h) {
     T* p = nullptr;
     cudaMalloc(&p, h.size() * sizeof(T) + 16);
-    basalt::core::device_copy(p, h.data(), h.size() * sizeof(T), cudaMemcpyHostToDevice);
+    swaggifier::core::device_copy(p, h.data(), h.size() * sizeof(T), cudaMemcpyHostToDevice);
     return p;
 }
 template <class T> std::vector<T> host(const T* d, size_t n) {
     std::vector<T> h(n);
     cudaDeviceSynchronize();
-    basalt::core::device_copy(h.data(), d, n * sizeof(T), cudaMemcpyDeviceToHost);
+    swaggifier::core::device_copy(h.data(), d, n * sizeof(T), cudaMemcpyDeviceToHost);
     return h;
 }
 template <class T> T* zeros(size_t n) {
@@ -258,13 +258,13 @@ void test_markov_step() {
     report("Markov step (state)", out, ref_s, 2e-5);
     report("Markov step (latent)", lat, ref_l, 2e-5);
     // Verify fused q8_1 output matches native_quantize_q8_1(latent) closely (and bitwise on codes/scales).
-    const size_t q8b = basalt::kernels::native_q8_1_bytes(kDsRank, 1);
+    const size_t q8b = swaggifier::kernels::native_q8_1_bytes(kDsRank, 1);
     void* d_lq_fused = zeros<uint8_t>(q8b);
     void* d_lq_ref = zeros<uint8_t>(q8b);
     cudaStream_t qs = nullptr;
     cudaStreamCreate(&qs);
     dspark_markov_step(d_ch, d_cf, d_b, d_wsp, d_w1 + (size_t) prev * kDsRank, d_state, d_out, d_lat, qs, d_lq_fused);
-    basalt::kernels::native_quantize_q8_1(d_lat, d_lq_ref, kDsRank, 1, qs);
+    swaggifier::kernels::native_quantize_q8_1(d_lat, d_lq_ref, kDsRank, 1, qs);
     cudaStreamSynchronize(qs);
     cudaStreamDestroy(qs);
     const auto h_fused = host<uint8_t>((const uint8_t*) d_lq_fused, q8b);
@@ -449,9 +449,9 @@ void test_head() {
         std::memcpy(&h2[(size_t) 777 * (E / 32) * 34], &head[(size_t) 150000 * (E / 32) * 34], (size_t) (E / 32) * 34);
         std::memcpy(&f2[(size_t) 777 * (kDsRank / 32) * 34], &fold[(size_t) 150000 * (kDsRank / 32) * 34], (size_t) (kDsRank / 32) * 34);
         fb2[777] = fb[150000];
-        basalt::core::device_copy(d_head, h2.data(), h2.size(), cudaMemcpyHostToDevice);
-        basalt::core::device_copy(d_fold, f2.data(), f2.size(), cudaMemcpyHostToDevice);
-        basalt::core::device_copy(d_fb, fb2.data(), fb2.size() * 4, cudaMemcpyHostToDevice);
+        swaggifier::core::device_copy(d_head, h2.data(), h2.size(), cudaMemcpyHostToDevice);
+        swaggifier::core::device_copy(d_fold, f2.data(), f2.size(), cudaMemcpyHostToDevice);
+        swaggifier::core::device_copy(d_fb, fb2.data(), fb2.size() * 4, cudaMemcpyHostToDevice);
         dspark_screen_pack(d_head, E, V, d_hsc, nullptr);
         dspark_screen_pack(d_fold, kDsRank, V, d_fsc, nullptr);
         dspark_screen_order(d_fb, V, d_fbp, nullptr);
@@ -460,9 +460,9 @@ void test_head() {
         bool ok = differ == 0;
         for (int i = 0; i < R; ++i) ok = ok && ids[i] == 777;
         check("head: a tie takes the lower row", ok);
-        basalt::core::device_copy(d_head, head.data(), head.size(), cudaMemcpyHostToDevice);
-        basalt::core::device_copy(d_fold, fold.data(), fold.size(), cudaMemcpyHostToDevice);
-        basalt::core::device_copy(d_fb, fb.data(), fb.size() * 4, cudaMemcpyHostToDevice);
+        swaggifier::core::device_copy(d_head, head.data(), head.size(), cudaMemcpyHostToDevice);
+        swaggifier::core::device_copy(d_fold, fold.data(), fold.size(), cudaMemcpyHostToDevice);
+        swaggifier::core::device_copy(d_fb, fb.data(), fb.size() * 4, cudaMemcpyHostToDevice);
         dspark_screen_pack(d_head, E, V, d_hsc, nullptr);
         dspark_screen_pack(d_fold, kDsRank, V, d_fsc, nullptr);
         dspark_screen_order(d_fb, V, d_fbp, nullptr);
@@ -662,8 +662,8 @@ void test_head_batch() {
     for (int b = 0; b < BMax; ++b) anchors[b] = 17 + b * 101;
     float *d_hd = dev(hd), *d_frc = dev(frc);
 
-    const size_t hrow = basalt::kernels::native_q8_1_bytes(E, 1);
-    const size_t lrow = basalt::kernels::native_q8_1_bytes(kDsRank, 1);
+    const size_t hrow = swaggifier::kernels::native_q8_1_bytes(E, 1);
+    const size_t lrow = swaggifier::kernels::native_q8_1_bytes(kDsRank, 1);
     const size_t scr_stride = (dspark_head_scratch_bytes(V) + 255) & ~(size_t) 255;
 
     cudaStream_t st = nullptr;
@@ -685,14 +685,14 @@ void test_head_batch() {
             cudaMemsetAsync(s_st, 0, 2 * kDsRank * 4, st);
             cudaMemcpyAsync(s_prev, &anchors[b], 4, cudaMemcpyHostToDevice, st);
             cudaMemcpyAsync(s_w1r, w1.data() + (size_t) anchors[b] * kDsRank, kDsRank * 2, cudaMemcpyHostToDevice, st);
-            basalt::kernels::native_quantize_q8_1(d_hd + (size_t) b * R * E, s_hq, E, R, st);
+            swaggifier::kernels::native_quantize_q8_1(d_hd + (size_t) b * R * E, s_hq, E, R, st);
             dspark_head_base(h, s_hq, R, s_approx, st);
-            basalt::kernels::bf16_gemv_fp32_mmvf_multi(d_hd + (size_t) b * R * E, E, d_wh, s_ch, kDsRnn, E, kDsRnn, R, st);
-            basalt::kernels::bf16_gemv_fp32_mmvf_multi(d_frc + (size_t) b * E, E, d_wf, s_cf, kDsRnn, E, kDsRnn, 1, st);
+            swaggifier::kernels::bf16_gemv_fp32_mmvf_multi(d_hd + (size_t) b * R * E, E, d_wh, s_ch, kDsRnn, E, kDsRnn, R, st);
+            swaggifier::kernels::bf16_gemv_fp32_mmvf_multi(d_frc + (size_t) b * E, E, d_wf, s_cf, kDsRnn, E, kDsRnn, 1, st);
             for (int i = 0; i < R; ++i) {
                 dspark_markov_step(s_ch + (size_t) i * kDsRnn, s_cf, d_rb, d_wsp, s_w1r,
                                    s_st + (i & 1) * kDsRank, s_st + ((i + 1) & 1) * kDsRank, s_lat, st);
-                basalt::kernels::native_quantize_q8_1(s_lat, s_lq + i * lrow, kDsRank, 1, st);
+                swaggifier::kernels::native_quantize_q8_1(s_lat, s_lq + i * lrow, kDsRank, 1, st);
                 dspark_head_pick(h, s_hq, s_lq + i * lrow, s_approx, i, s_scr, s_prev, s_ids, s_conf, d_w1, s_w1r, st);
             }
             cudaStreamSynchronize(st);
@@ -728,17 +728,17 @@ void test_head_batch() {
                 cudaMemcpyAsync(b_w1r + (size_t) b * kDsRank, w1.data() + (size_t) anchors[b] * kDsRank,
                                 kDsRank * 2, cudaMemcpyHostToDevice, st);
             {
-                basalt::kernels::PdlScope pdl(pdl_on, true);
+                swaggifier::kernels::PdlScope pdl(pdl_on, true);
                 for (int r0 = 0; r0 < B * R; r0 += 128)   // the quantizer takes 128 rows a call
-                    basalt::kernels::native_quantize_q8_1(d_hd + (size_t) r0 * E, b_hq + (size_t) r0 * hrow, E,
+                    swaggifier::kernels::native_quantize_q8_1(d_hd + (size_t) r0 * E, b_hq + (size_t) r0 * hrow, E,
                                                           std::min(128, B * R - r0), st);
                 dspark_head_base_batch(h, b_hq, B, R, b_cols, b_approx, st);
-                basalt::kernels::bf16_gemv_fp32_mmvf_cols(d_hd, d_wh, b_ch, E, kDsRnn, B * R, st);
-                basalt::kernels::bf16_gemv_fp32_mmvf_cols(d_frc, d_wf, b_cf, E, kDsRnn, B, st);
+                swaggifier::kernels::bf16_gemv_fp32_mmvf_cols(d_hd, d_wh, b_ch, E, kDsRnn, B * R, st);
+                swaggifier::kernels::bf16_gemv_fp32_mmvf_cols(d_frc, d_wf, b_cf, E, kDsRnn, B, st);
                 for (int i = 0; i < R; ++i) {
                     dspark_markov_step_batch(b_ch, b_cf, d_rb, d_wsp, b_w1r, b_st, i, R, B, b_lat, st);
                     void* lq_step = b_lq + (size_t) i * B * lrow;
-                    basalt::kernels::native_quantize_q8_1(b_lat, lq_step, kDsRank, B, st);
+                    swaggifier::kernels::native_quantize_q8_1(b_lat, lq_step, kDsRank, B, st);
                     dspark_head_pick_batch(h, b_hq, lq_step, b_approx, i, R, B, b_lc, b_scr, scr_stride,
                                            b_prev, b_ids, b_conf, d_w1, b_w1r, st);
                 }
@@ -776,7 +776,7 @@ void test_combine_h() {
     const auto ob = randn(E, 0.1f);
     float *d_hd = dev(hd), *d_lat = dev(lat), *d_ob = dev(ob);
     uint16_t* d_ow = dev(ow);
-    const size_t qrow = basalt::kernels::native_q8_1_bytes(E, 1);
+    const size_t qrow = swaggifier::kernels::native_q8_1_bytes(E, 1);
     uint8_t* d_q_solo = zeros<uint8_t>(qrow);
     uint8_t* d_q_batch = zeros<uint8_t>((size_t) B * qrow);
     uint8_t* d_q_ref = zeros<uint8_t>(qrow);
@@ -800,7 +800,7 @@ void test_combine_h() {
             ref[e] = (float) (acc + (double) hd[((size_t) b * R + step_i) * E + e] + (double) ob[e]);
         }
         float* d_ref = dev(ref);
-        basalt::kernels::native_quantize_q8_1(d_ref, d_q_ref, E, 1, qs);
+        swaggifier::kernels::native_quantize_q8_1(d_ref, d_q_ref, E, 1, qs);
         const auto h_ref = host(d_q_ref, qrow);
         cudaFree(d_ref);
         // Check dequantized values match within 1 Q8_1 step + fp32/bf16 rounding
@@ -869,12 +869,12 @@ void test_head_base_batch() {
     DsHead h{};
     h.head = d_head; h.head_sc = d_hsc; h.n_vocab = V;
     const int64_t n_pad = dspark_screen_rows(V);
-    const size_t hrow = basalt::kernels::native_q8_1_bytes(E, 1);
+    const size_t hrow = swaggifier::kernels::native_q8_1_bytes(E, 1);
     const auto hd = randn((size_t) CMax * E, 2.5f);
     float* d_hd = dev(hd);
     uint8_t* d_hq = zeros<uint8_t>((size_t) CMax * hrow);
     for (int c0 = 0; c0 < CMax; c0 += 128)
-        basalt::kernels::native_quantize_q8_1(d_hd + (size_t) c0 * E, d_hq + (size_t) c0 * hrow, E, 128, st);
+        swaggifier::kernels::native_quantize_q8_1(d_hd + (size_t) c0 * E, d_hq + (size_t) c0 * hrow, E, 128, st);
     float* ref = zeros<float>((size_t) CMax * n_pad);
     for (int r0 = 0; r0 < CMax; r0 += kDsDrafts) {
         const int rows = std::min(kDsDrafts, CMax - r0);

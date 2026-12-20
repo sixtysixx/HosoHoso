@@ -8,8 +8,8 @@
 
 #include <cstdio>
 
-using namespace basalt::models::glm5next;
-using namespace basalt::models::glm5next::prefillp;
+using namespace swaggifier::models::glm5next;
+using namespace swaggifier::models::glm5next::prefillp;
 
 namespace {
 

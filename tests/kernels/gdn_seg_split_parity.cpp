@@ -3,7 +3,7 @@
 // segment mixes up to the batch window's 16 rows, with and without SegDst, both widths and both output gates, the
 // norm in place (a.o == a.y), and tree segments (a parent per row).  dec_gdn_rec_seg is itself bitwise to dec_gdn_rec per segment (dec_gdn_parity).
 // Exit 77 without a GPU.
-#include "basalt/kernels/gdn_window.hpp"
+#include "swaggifier/kernels/gdn_window.hpp"
 
 #include <cuda_runtime.h>
 
@@ -12,7 +12,7 @@
 #include <random>
 #include <vector>
 
-using namespace basalt::kernels;
+using namespace swaggifier::kernels;
 
 namespace {
 
@@ -165,7 +165,7 @@ void run(const Geo& g, const std::vector<int>& seg, bool use_dst, GdnGate gate, 
 int main() {
     int n_dev = 0;
     if (cudaGetDeviceCount(&n_dev) != cudaSuccess || n_dev == 0) return 77;
-#if BASALT_CUDA_CC < 90
+#if SWAGGIFIER_CUDA_CC < 90
     std::printf("SKIP: gdn_seg_split_parity requires sm_90+ thread-block clusters\n");
     return 77;
 #endif

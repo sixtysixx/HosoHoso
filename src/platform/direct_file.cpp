@@ -1,7 +1,7 @@
-// src/platform/direct_file.cpp - see include/basalt/platform/direct_file.hpp.
-#include "basalt/platform/direct_file.hpp"
+// src/platform/direct_file.cpp - see include/swaggifier/platform/direct_file.hpp.
+#include "swaggifier/platform/direct_file.hpp"
 
-#include "basalt/platform/file.hpp"
+#include "swaggifier/platform/file.hpp"
 
 #include <cerrno>
 #include <chrono>
@@ -15,14 +15,14 @@
 #include <vector>
 
 #if defined(_WIN32)
-#include "basalt/platform/win.hpp"
+#include "swaggifier/platform/win.hpp"
 #else
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
 
-namespace basalt::platform {
+namespace swaggifier::platform {
 
 double now_us() {
     using namespace std::chrono;
@@ -484,4 +484,4 @@ int DirectFile::wait(Completion* out, int max, int timeout_ms) {
 }
 #endif
 
-}  // namespace basalt::platform
+}  // namespace swaggifier::platform

@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace basalt::prefill::detail {
+namespace swaggifier::prefill::detail {
 
 struct StreamEntry {
     int32_t l, e;
@@ -33,4 +33,4 @@ private:
     const uint32_t* counts_ = nullptr;
 };
 
-}  // namespace basalt::prefill::detail
+}  // namespace swaggifier::prefill::detail

@@ -8,8 +8,8 @@
 #include <set>
 #include <string>
 
-using namespace basalt;
-using namespace basalt::models::qwen4exp;
+using namespace swaggifier;
+using namespace swaggifier::models::qwen4exp;
 
 static int failures = 0;
 static void check(bool ok, const char* what) {

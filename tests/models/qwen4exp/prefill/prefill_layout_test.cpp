@@ -8,12 +8,12 @@
 // layout is process-wide, so the layout is the argument: nvfp4 (every layer NVFP4 with a tail: the FP4 path), mixed
 // (NVFP4 and K-quant layers), kquant (Q4_K / Q5_1) and q2 (no native layout, as in the IQ and Q2_0 packs).  Needs a
 // CUDA device for the MMQ plan (exit 77 without).
-#include "basalt/models/qwen4exp/decode/layout.hpp"
-#include "basalt/models/qwen4exp/decode/session.hpp"
-#include "basalt/kernels/cpu/expert_layout.hpp"
-#include "basalt/models/qwen4exp/geometry.hpp"
-#include "basalt/kernels/cpu/native_expert.hpp"
-#include "basalt/models/qwen4exp/prefill/prefill.hpp"
+#include "swaggifier/models/qwen4exp/decode/layout.hpp"
+#include "swaggifier/models/qwen4exp/decode/session.hpp"
+#include "swaggifier/kernels/cpu/expert_layout.hpp"
+#include "swaggifier/models/qwen4exp/geometry.hpp"
+#include "swaggifier/kernels/cpu/native_expert.hpp"
+#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
 
 #include <cuda_runtime.h>
 
@@ -24,8 +24,8 @@
 #include <vector>
 
 namespace {
-namespace cpu = basalt::kernels::cpu;
-using basalt::prefill::Prefill;
+namespace cpu = swaggifier::kernels::cpu;
+using swaggifier::prefill::Prefill;
 
 constexpr int kNvfp4 = 40, kQ4K = 12, kQ51 = 7;
 
@@ -54,7 +54,7 @@ int main(int argc, char** argv) {
         return 77;
     }
     const std::string mode = argc > 1 ? argv[1] : "nvfp4";
-    basalt::core::ModelGeometry g;
+    swaggifier::core::ModelGeometry g;
     std::string err;
     if (!load_layout(mode, g.n_layers, err)) {
         std::printf("layout %s: %s\n", mode.c_str(), err.c_str());
@@ -65,8 +65,8 @@ int main(int argc, char** argv) {
     for (int pass = 0; pass < 4; ++pass) {
         const int kv_mode = pass % 2;
         g.hc_bf16 = pass >= 2;   // BF16 hyper-connection matrices (a pack without int8 or FP8 hc rows)
-        basalt::core::SessionState ss;
-        basalt::core::QsaState qs;
+        swaggifier::core::SessionState ss;
+        swaggifier::core::QsaState qs;
         qs.max_cells = 300000;
         qs.kv_mode = kv_mode;
         qs.kv_int8 = true;

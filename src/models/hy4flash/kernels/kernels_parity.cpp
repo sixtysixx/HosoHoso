@@ -1,17 +1,17 @@
 // src/models/hy4flash/kernels/kernels_parity.cpp - the Hy4-flash decode kernels against plain CPU references (double
 // accumulation) at the model's geometry: the identity hyper-connections, the per-head Q8_0 products, the MLA
 // preparation and attention with a sink, the router and the Engram apply. Exit 77 without a GPU.
-#include "basalt/core/device_copy.hpp"
-#include "basalt/kernels/dense_ops.hpp"
-#include "basalt/kernels/expert_plan.hpp"
-#include "basalt/kernels/mhc.hpp"
-#include "basalt/kernels/router.hpp"
-#include "basalt/kernels/iq_kernels.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/ggml/ggml.h"
-#include "basalt/prefill/moe_fp4.hpp"
-#include "basalt/prefill/moe_mmq.hpp"
-#include "basalt/models/hy4flash/kernels.hpp"
+#include "swaggifier/core/device_copy.hpp"
+#include "swaggifier/kernels/dense_ops.hpp"
+#include "swaggifier/kernels/expert_plan.hpp"
+#include "swaggifier/kernels/mhc.hpp"
+#include "swaggifier/kernels/router.hpp"
+#include "swaggifier/kernels/iq_kernels.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/ggml/ggml.h"
+#include "swaggifier/prefill/moe_fp4.hpp"
+#include "swaggifier/prefill/moe_mmq.hpp"
+#include "swaggifier/models/hy4flash/kernels.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -24,8 +24,8 @@
 #include <random>
 #include <vector>
 
-using namespace basalt::models::hy4flash;
-namespace bk = basalt::kernels;
+using namespace swaggifier::models::hy4flash;
+namespace bk = swaggifier::kernels;
 
 namespace {
 
@@ -39,12 +39,12 @@ std::vector<float> randn(size_t n, float s = 1.f) {
 template <class T> T* dev(const std::vector<T>& h) {
     T* p = nullptr;
     cudaMalloc(&p, h.size() * sizeof(T) + 16);
-    basalt::core::device_copy(p, h.data(), h.size() * sizeof(T), cudaMemcpyHostToDevice);
+    swaggifier::core::device_copy(p, h.data(), h.size() * sizeof(T), cudaMemcpyHostToDevice);
     return p;
 }
 template <class T> std::vector<T> host(const T* d, size_t n) {
     std::vector<T> h(n);
-    basalt::core::device_copy(h.data(), d, n * sizeof(T), cudaMemcpyDeviceToHost);
+    swaggifier::core::device_copy(h.data(), d, n * sizeof(T), cudaMemcpyDeviceToHost);
     return h;
 }
 float* devf(size_t n) {
@@ -933,7 +933,7 @@ void test_select_long() {
             for (int r = 0; r < 8; ++r) m8.insert(m8.end(), {NP, NP * P, tail_n});
             int32_t* dm8 = dev(m8);
             float* ds8 = devf((size_t) 8 * NP);
-            for (int r = 0; r < 8; ++r) basalt::core::device_copy(ds8 + (size_t) r * NP, ds, (size_t) NP * 4, cudaMemcpyDeviceToDevice);
+            for (int r = 0; r < 8; ++r) swaggifier::core::device_copy(ds8 + (size_t) r * NP, ds, (size_t) NP * 4, cudaMemcpyDeviceToDevice);
             int32_t* dc8 = nullptr;
             cudaMalloc(&dc8, (size_t) 8 * cs * 4);
             idx_select(ds, NP, K, P, NP * P, tail_n, d1, nullptr);
@@ -1264,7 +1264,7 @@ void test_read_ahead() {
     cudaMemset(mark, 0, 8);
     wait_word_mark(d_word, 7, mark, st);
     std::vector<uint32_t> m0(2);
-    basalt::core::device_copy(m0.data(), mark, 8, cudaMemcpyDeviceToHost);   // another stream: the wait is still holding its own
+    swaggifier::core::device_copy(m0.data(), mark, 8, cudaMemcpyDeviceToHost);   // another stream: the wait is still holding its own
     const bool held = cudaStreamQuery(st) == cudaErrorNotReady && m0[0] == 0;
     *(volatile uint32_t*) h_word = 7;
     cudaStreamSynchronize(st);
@@ -1421,7 +1421,7 @@ void test_fp8_chunk() {
 }
 
 void test_mmq_dense() {
-    namespace mmq = basalt::prefill::mmq;
+    namespace mmq = swaggifier::prefill::mmq;
     const int R = 64, rows = 1536, K = 3072;
     if (!mmq::built() || !mmq::fits(8, rows)) {
         std::printf("%-30s skipped (no MMQ for Q8_0)\n", "mmq dense Q8_0");
@@ -1438,7 +1438,7 @@ void test_mmq_dense() {
     cudaMalloc(&ident, R * 4);
     mmq::iota(ident, R, nullptr);
     const int32_t b[2] = {0, R};
-    basalt::core::device_copy(bounds, b, 8, cudaMemcpyHostToDevice);
+    swaggifier::core::device_copy(bounds, b, 8, cudaMemcpyHostToDevice);
     mmq::load(8, rows);
     mmq::quantize(dx, nullptr, xq, 8, K, K, R, nullptr);
     mmq::Product p;
@@ -1472,7 +1472,7 @@ void test_mmq_dense() {
 
 // the expert matrices of the K-quant formats through MMQ, as the prompt path runs them: n experts at a stride, rows given by bounds
 void test_mmq_expert(int type, const char* label) {
-    namespace mmq = basalt::prefill::mmq;
+    namespace mmq = swaggifier::prefill::mmq;
     const int rows = 1536, K = 1536, NE = 3, R0 = 5, R1 = 3, R2 = 9;
     if (!mmq::built() || !mmq::fits(type, rows)) {
         std::printf("%-30s skipped\n", label);
@@ -1541,7 +1541,7 @@ void test_mmq_expert(int type, const char* label) {
 bool peer_only = false;   // an older peer card: only the expert-tier kernels it runs
 
 void test_prompt_vs_decode_nvfp4() {
-    namespace mmq = basalt::prefill::mmq;
+    namespace mmq = swaggifier::prefill::mmq;
     constexpr int kNvfp4 = 40;
     const int L = 1536, F = 1536, NE = 3, R0 = 5, R1 = 3, R2 = 9, R = R0 + R1 + R2;
     const float limit = 10.f;
@@ -1700,8 +1700,8 @@ void test_prompt_vs_decode_nvfp4() {
 // 2-term W4A8 FP4 expert pipeline (1536x1536, NE=140, clamped & unclamped SwiGLU, fp16 H/down + weighted_sum_tokens_f16)
 // against the MMQ NVFP4 prompt chain.
 void test_fp4_batch_nvfp4() {
-    namespace fp4 = basalt::prefill::fp4;
-    namespace mmq = basalt::prefill::mmq;
+    namespace fp4 = swaggifier::prefill::fp4;
+    namespace mmq = swaggifier::prefill::mmq;
     const int kNvfp4 = 40, L = 1536, F = 1536, NE = 140, R = 64, K = 4, NP = R * K;
     if (!mmq::built()) return;
     const bk::NativeExpertLayout lay = bk::native_expert_layout(kNvfp4, kNvfp4, L, F, 10.0f);
@@ -1803,7 +1803,7 @@ void test_fp4_batch_nvfp4() {
         const std::vector<int32_t> hdst = host(dst, NP);
         std::vector<int32_t> hmap(NP);
         for (int i = 0; i < NP; ++i) hmap[hdst[i]] = i;
-        basalt::core::device_copy(pair_map, hmap.data(), NP * 4, cudaMemcpyHostToDevice);
+        swaggifier::core::device_copy(pair_map, hmap.data(), NP * 4, cudaMemcpyHostToDevice);
         int64_t maxr = 0;
         for (int e = 0; e < NE; ++e) maxr = std::max<int64_t>(maxr, hb[e + 1] - hb[e]);
         mmq::quantize(dx, tok, xq1, kNvfp4, L, L, NP, st);
@@ -1879,7 +1879,7 @@ int main() {
         test_mmq_expert(12, "mmq experts Q4_K");
         test_mmq_expert(14, "mmq experts Q6_K");
         test_prompt_vs_decode_nvfp4();
-#if BASALT_CUDA_CC >= 89
+#if SWAGGIFIER_CUDA_CC >= 89
         test_fp4_batch_nvfp4();
 #endif
         std::printf(failures ? "FAILED\n" : "all ok\n");

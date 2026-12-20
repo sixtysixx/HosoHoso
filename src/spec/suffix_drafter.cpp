@@ -1,10 +1,10 @@
-// src/spec/suffix_drafter.cpp - see include/basalt/spec/suffix_drafter.hpp.
-#include "basalt/spec/suffix_drafter.hpp"
+// src/spec/suffix_drafter.cpp - see include/swaggifier/spec/suffix_drafter.hpp.
+#include "swaggifier/spec/suffix_drafter.hpp"
 
 #include <algorithm>
 #include <cstring>
 
-namespace basalt::spec {
+namespace swaggifier::spec {
 
 namespace {
 uint64_t mix(uint64_t x) {
@@ -208,4 +208,4 @@ int SuffixDrafter::propose_after(const int32_t* extra, size_t extra_n, int max_k
     return k;
 }
 
-}  // namespace basalt::spec
+}  // namespace swaggifier::spec

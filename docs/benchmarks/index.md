@@ -4,7 +4,7 @@ This page covers the benchmark tooling: a catalog of public benchmarks from
 [Kaggle Benchmarks](https://www.kaggle.com/benchmarks) and
 [Artificial Analysis Evaluations](https://artificialanalysis.ai/evaluations),
 adapters that download open datasets into one unified JSONL schema, a runner
-that scores a local Basalt server, and a converter that turns benchmark records
+that scores a local Swaggifier server, and a converter that turns benchmark records
 into supervised fine-tuning (SFT) text for `tools/swaggifier/finetune/train_knowledge.py`.
 
 ## Sources
@@ -70,7 +70,7 @@ limit. Fetch public Kaggle leaderboards for catalog entries that have one:
 python tools/benchmarks/fetch_benchmarks.py --kaggle-leaderboards
 ```
 
-Run benchmarks against a local Basalt server (OpenAI-compatible endpoint):
+Run benchmarks against a local Swaggifier server (OpenAI-compatible endpoint):
 
 ```bash
 python tools/benchmarks/run_benchmarks.py \
@@ -91,7 +91,7 @@ python tools/benchmarks/make_finetune_data.py --out-dir data/benchmarks/finetune
 notebook that installs `notebooks/requirements.txt`, generates or uploads
 benchmark-derived SFT JSONL, and runs the QLoRA fine-tune through
 `tools/swaggifier/finetune/train_knowledge.py`, exporting a merged bf16 Hugging Face
-checkpoint for GGUF/Basalt conversion. On Kaggle, enable a GPU accelerator and
+checkpoint for GGUF/Swaggifier conversion. On Kaggle, enable a GPU accelerator and
 add the datasets/training files as notebook inputs; on Colab, mount Google
 Drive or upload the train/val JSONL. The notebook accepts the output of
 `make_finetune_data.py` directly.

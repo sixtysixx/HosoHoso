@@ -1,9 +1,9 @@
 // src/models/nemotron_h_moe/pack.cpp - NemotronH pack reader implementation
 #include "models/nemotron_h_moe/pack.hpp"
 
-#include "basalt/log.hpp"
+#include "swaggifier/log.hpp"
 
-namespace basalt::models::nemotron_h_moe {
+namespace swaggifier::models::nemotron_h_moe {
 
 bool open_pack(const std::string& path, Pack& p, std::string& err) {
     if (!p.file.open(path, err)) return false;
@@ -44,4 +44,4 @@ bool open_pack(const std::string& path, Pack& p, std::string& err) {
     return true;
 }
 
-}  // namespace basalt::models::nemotron_h_moe
+}  // namespace swaggifier::models::nemotron_h_moe

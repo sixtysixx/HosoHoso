@@ -4,9 +4,9 @@
 // part of the start line; this states the bytes and takes the cut and the stages' devices.
 #pragma once
 
-#include "basalt/core/weights.hpp"
-#include "basalt/model/split_hooks.hpp"
-#include "basalt/models/qwen4exp/decode/layout.hpp"
+#include "swaggifier/core/weights.hpp"
+#include "swaggifier/model/split_hooks.hpp"
+#include "swaggifier/models/qwen4exp/decode/layout.hpp"
 #include "dense_i8.hpp"
 
 #include <cstdint>
@@ -15,16 +15,16 @@
 #include <string>
 #include <vector>
 
-namespace basalt::models::qwen4exp::engine_local {
+namespace swaggifier::models::qwen4exp::engine_local {
 
-class LayerSplit final : public basalt::model::SplitHooks {
+class LayerSplit final : public swaggifier::model::SplitHooks {
 public:
     /// What the bytes are counted over, once the geometry is known.
     struct Open {
-        const basalt::core::PackFiles* pack = nullptr;
+        const swaggifier::core::PackFiles* pack = nullptr;
         const std::vector<std::string>* native_shards = nullptr;
         const std::set<std::string>* skip = nullptr;    ///< tensors no card loads
-        const basalt::core::ModelGeometry* g = nullptr;
+        const swaggifier::core::ModelGeometry* g = nullptr;
         const DenseI8* dense_i8 = nullptr;              ///< the int8 projections by layer
         int64_t k = 0, max_context = 0;
         std::function<uint64_t(size_t card)> room;      ///< per card: its free memory past its reserves
@@ -37,12 +37,12 @@ public:
     std::function<std::string(size_t card)> part;
 
 protected:
-    basalt::model::SplitSpec split_spec(const basalt::model::GpuCards& c) const override;
-    bool split_place(const basalt::model::SplitCut& cut, const std::vector<int>& devices, std::string& err) override;
+    swaggifier::model::SplitSpec split_spec(const swaggifier::model::GpuCards& c) const override;
+    bool split_place(const swaggifier::model::SplitCut& cut, const std::vector<int>& devices, std::string& err) override;
     std::string split_part(size_t card) const override { return part ? part(card) : std::string(); }
 
 private:
     Open in_;
 };
 
-}  // namespace basalt::models::qwen4exp::engine_local
+}  // namespace swaggifier::models::qwen4exp::engine_local

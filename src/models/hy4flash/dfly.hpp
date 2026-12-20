@@ -36,10 +36,10 @@
 // (dfly_context_local_window) is refused.
 #pragma once
 
-#include "basalt/core/loader.hpp"
-#include "basalt/core/model_file.hpp"
-#include "basalt/model/adapter.hpp"
-#include "basalt/program/options.hpp"
+#include "swaggifier/core/loader.hpp"
+#include "swaggifier/core/model_file.hpp"
+#include "swaggifier/model/adapter.hpp"
+#include "swaggifier/program/options.hpp"
 
 #include <cstdint>
 #include <functional>
@@ -49,7 +49,7 @@
 #include <string>
 #include <vector>
 
-namespace basalt::models::hy4flash {
+namespace swaggifier::models::hy4flash {
 
 struct Pack;
 
@@ -280,4 +280,4 @@ bool dfly_parse_flag(const std::string& a, model::FlagArgs& args, program::Commo
 /// drafter or an oracle file is dropped with a warning.
 void dfly_finish_flags(program::CommonOptions& o);
 
-}  // namespace basalt::models::hy4flash
+}  // namespace swaggifier::models::hy4flash

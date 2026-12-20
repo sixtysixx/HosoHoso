@@ -1,9 +1,9 @@
 // tests/models/qwen4exp/kernels/loop_ops_parity.cpp
 // Parity and invariance tests for Looped-Qwen4-35B-A3B CUDA kernels and schedule builder.
 
-#include "basalt/models/qwen4exp/kernels/loop_adapter.hpp"
-#include "basalt/kernels/bf16_bits.hpp"
-#include "basalt/kernels/bf16_gemv.hpp"
+#include "swaggifier/models/qwen4exp/kernels/loop_adapter.hpp"
+#include "swaggifier/kernels/bf16_bits.hpp"
+#include "swaggifier/kernels/bf16_gemv.hpp"
 
 #include <cuda_runtime.h>
 
@@ -18,8 +18,8 @@
 
 namespace {
 
-using basalt::kernels::LoopAdapter;
-using basalt::kernels::LoopStep;
+using swaggifier::kernels::LoopAdapter;
+using swaggifier::kernels::LoopStep;
 
 constexpr int64_t kHC = 4;
 constexpr int64_t kN = 2048;
@@ -152,7 +152,7 @@ int main() {
         }
         float *dR = dalloc<float>(T * kD), *dbo = dalloc<float>(T * kN), *dinj = dalloc<float>(T * kHC);
         h2d(dR, R); h2d(dbo, bo); h2d(dinj, inj);
-        basalt::kernels::loop_hc_flush(dR, dbo, dinj, kHC, kN, T, nullptr);
+        swaggifier::kernels::loop_hc_flush(dR, dbo, dinj, kHC, kN, T, nullptr);
         cudaDeviceSynchronize();
         all_ok &= check_close("loop_hc_flush(T=64)", d2h(dR, T * kD), ref, 1e-5, 1e-5);
         cudaFree(dR); cudaFree(dbo); cudaFree(dinj);
@@ -181,7 +181,7 @@ int main() {
               *ddelta = dalloc<float>(T * kD), *drms = dalloc<float>(T * 2 * kHC);
         h2d(da, anchor); h2d(ds, mprev);
 
-        basalt::kernels::loop_apply_workspace_entry_decode(la, 1, da, ds, dout, dcat, dmid, ddelta, drms, T, nullptr);
+        swaggifier::kernels::loop_apply_workspace_entry_decode(la, 1, da, ds, dout, dcat, dmid, ddelta, drms, T, nullptr);
         cudaDeviceSynchronize();
         auto got8 = d2h(dout, T * kD);
 
@@ -236,7 +236,7 @@ int main() {
         // Bit-exact T=1 vs T=8 invariance at every row
         double max_inv_diff = 0.0;
         for (int t = 0; t < T; ++t) {
-            basalt::kernels::loop_apply_workspace_entry_decode(
+            swaggifier::kernels::loop_apply_workspace_entry_decode(
                 la, 1, da + t * kD, ds + t * kD, dout, dcat, dmid, ddelta, drms, 1, nullptr);
             cudaDeviceSynchronize();
             auto got1 = d2h(dout, kD);
@@ -272,7 +272,7 @@ int main() {
         h2d(dx, x); h2d(ds, mprev);
 
         // Test in-place R_out == x
-        basalt::kernels::loop_apply_mixer_decode(la, 1, 0, dx, ds, dx, du, dmid, ddelta, T, nullptr);
+        swaggifier::kernels::loop_apply_mixer_decode(la, 1, 0, dx, ds, dx, du, dmid, ddelta, T, nullptr);
         cudaDeviceSynchronize();
         auto got8 = d2h(dx, T * kD);
 
@@ -317,7 +317,7 @@ int main() {
         double max_inv_diff = 0.0;
         for (int t = 0; t < T; ++t) {
             h2d(dx, x);
-            basalt::kernels::loop_apply_mixer_decode(la, 1, 0, dx + t * kD, ds + t * kD, dx + t * kD, du, dmid, ddelta, 1, nullptr);
+            swaggifier::kernels::loop_apply_mixer_decode(la, 1, 0, dx + t * kD, ds + t * kD, dx + t * kD, du, dmid, ddelta, 1, nullptr);
             cudaDeviceSynchronize();
             auto got1 = d2h(dx + t * kD, kD);
             for (int64_t i = 0; i < kD; ++i) {
@@ -368,7 +368,7 @@ int main() {
 
         float *dmp = dalloc<float>(T * kD), *dmr = dalloc<float>(T * kD);
         h2d(dmp, mp); h2d(dmr, mr);
-        basalt::kernels::loop_cd_hidden(dmp, dmr, dmp, kHC, kN, T, omega, true, thresh, kEps, nullptr);
+        swaggifier::kernels::loop_cd_hidden(dmp, dmr, dmp, kHC, kN, T, omega, true, thresh, kEps, nullptr);
         cudaDeviceSynchronize();
         all_ok &= check_close("loop_cd_hidden(T=16, outlier_guard)", d2h(dmp, T * kD), ref, 1e-4, 1e-4);
         cudaFree(dmp); cudaFree(dmr);

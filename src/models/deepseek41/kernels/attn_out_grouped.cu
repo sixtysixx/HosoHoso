@@ -23,8 +23,8 @@
 // DeepSeek-V4.1 wo_a for decode: all 8 groups (and every token) of the block-diagonal projection in one launch.
 // Each output row runs the arithmetic of native_q5_k_mmvq / native_q6_k_mmvq / native_q8_0_mmvq with one column
 // (same q8_1 activation, same per-block order, same cross-warp and shuffle reduction), so the results are bitwise equal.
-#include "basalt/kernels/dp4a.hpp"
-#include "basalt/models/deepseek41/attn.hpp"
+#include "swaggifier/kernels/dp4a.hpp"
+#include "swaggifier/models/deepseek41/attn.hpp"
 #include "attn_out_grouped.hpp"
 
 #include <cuda_fp16.h>
@@ -34,7 +34,7 @@
 #include <cstdint>
 #include <stdexcept>
 
-namespace basalt::models::deepseek41 {
+namespace swaggifier::models::deepseek41 {
 namespace {
 
 constexpr int QK = 256;
@@ -304,4 +304,4 @@ bool wo_a_grouped(int type, const void* wo_a, const void* xq, float* oa, int n_t
     return true;
 }
 
-}  // namespace basalt::models::deepseek41
+}  // namespace swaggifier::models::deepseek41

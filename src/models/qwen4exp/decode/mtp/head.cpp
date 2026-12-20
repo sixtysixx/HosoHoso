@@ -1,10 +1,10 @@
-#include "basalt/core/gpu_mem_info.hpp"
-#include "basalt/core/device_copy.hpp"
+#include "swaggifier/core/gpu_mem_info.hpp"
+#include "swaggifier/core/device_copy.hpp"
 #include "common.hpp"
-#include "basalt/models/qwen4exp/kernels/q80_vhead.hpp"
-#include "basalt/kernels/q80_screen.hpp"
+#include "swaggifier/models/qwen4exp/kernels/q80_vhead.hpp"
+#include "swaggifier/kernels/q80_screen.hpp"
 
-namespace basalt::core {
+namespace swaggifier::core {
 
 using namespace mtp_detail;
 
@@ -16,13 +16,13 @@ constexpr int kI8Head = -1;   // NativeHead::type() of an int8 head (head_i8)
 bool draft_ctx_rows(int head_type) { return head_type == 13 || head_type == GGML_Q8_0 || head_type == kI8Head; }
 // (a Q8_0 head only at the width its 2-bit copy and its mapped-row kernels are built for, 2560; at others its rows are
 // copied, read back from the bit planes when the head is in them)
-bool q80_planed(int64_t n_in) { return n_in == 2560 && basalt::kernels::q80p_supported((int) n_in, 1); }
+bool q80_planed(int64_t n_in) { return n_in == 2560 && swaggifier::kernels::q80p_supported((int) n_in, 1); }
 bool draft_rows_mapped(int head_type, int64_t n_in) {
     return head_type == 14 || head_type == kI8Head || (head_type == GGML_Q8_0 && q80_planed(n_in));
 }
 // (the 2-bit copy only at the widths its kernels are built for; at others the subset's rows are scored as they are)
 bool draft_proxy(int head_type, int64_t n_in) {
-    return ((head_type == 13 || head_type == 14) && basalt::kernels::q5k_proxy_supported((int) n_in)) ||
+    return ((head_type == 13 || head_type == 14) && swaggifier::kernels::q5k_proxy_supported((int) n_in)) ||
            (head_type == GGML_Q8_0 && q80_planed(n_in));
 }
 }  // namespace
@@ -39,9 +39,9 @@ uint64_t MtpDrafter::bind_bytes(uint64_t head_row_bytes, int head_type, int64_t 
     uint64_t bytes = head_logits_ ? 0 : (uint64_t) max_t_ * (uint64_t) n_vocab * sizeof(float);
     const bool q4 = head_type == GGML_Q8_0 && q4_mode() > 0;
     if (q4 && q4_mode() == 2) return q4_ ? bytes : bytes + (uint64_t) n_vocab * q4_row_bytes(g_->n_embd);
-    if (q4 && q4_mode() == 3 && basalt::kernels::q80_screen_supported((int) g_->n_embd))
-        return screen_ ? bytes : bytes + basalt::kernels::q80_screen_bytes((int) g_->n_embd, n_vocab) +
-                                     basalt::kernels::q80_screen_scratch_bytes(n_vocab);
+    if (q4 && q4_mode() == 3 && swaggifier::kernels::q80_screen_supported((int) g_->n_embd))
+        return screen_ ? bytes : bytes + swaggifier::kernels::q80_screen_bytes((int) g_->n_embd, n_vocab) +
+                                     swaggifier::kernels::q80_screen_scratch_bytes(n_vocab);
     if (dhead_ == nullptr && !rows_mapped_) {
         if (!draft_vocab_.empty() && draft_vocab_.exists()) {
             const long size = (long) draft_vocab_.size();
@@ -58,8 +58,8 @@ uint64_t MtpDrafter::bind_bytes(uint64_t head_row_bytes, int head_type, int64_t 
                     for (int64_t i = 1; i < size / 4; ++i)
                         if (ids[i] < ids[i - 1]) { n_base = i; break; }
                     if (draft_proxy(head_type, g_->n_embd))
-                        bytes += basalt::kernels::q5k_proxy_bytes(n_base + (int64_t) xr) +
-                                 basalt::kernels::q5k_proxy_scratch_bytes(n_base + (int64_t) xr);
+                        bytes += swaggifier::kernels::q5k_proxy_bytes(n_base + (int64_t) xr) +
+                                 swaggifier::kernels::q5k_proxy_scratch_bytes(n_base + (int64_t) xr);
                 }
             }
         }
@@ -71,16 +71,16 @@ namespace {
 // What to change when the draft head's token subset does not fit the VRAM left.  Text only, after the failure.
 void draft_head_hint(int64_t n_tokens, uint64_t bytes) {
     size_t free_b = 0, total_b = 0;
-    const bool have_free = basalt::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess;
+    const bool have_free = swaggifier::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess;
     std::string free_s;
     if (have_free) {
         char b[64];
         std::snprintf(b, sizeof(b), " and %.0f MiB is free", (double) free_b / 1048576.0);
         free_s = b;
     }
-    basalt::log::warn("basalt mtp", "the draft head over %lld tokens needs %.0f MiB of VRAM%s.",
+    swaggifier::log::warn("swaggifier mtp", "the draft head over %lld tokens needs %.0f MiB of VRAM%s.",
                  (long long) n_tokens, (double) bytes / 1048576.0, free_s.c_str());
-    basalt::log::info("basalt mtp", "hint: a smaller draft vocabulary (--draft-vocab when converting the model), "
+    swaggifier::log::info("swaggifier mtp", "hint: a smaller draft vocabulary (--draft-vocab when converting the model), "
                          "a smaller --max-context, or closing what else uses the GPU leaves it room.");
 }
 }  // namespace
@@ -122,26 +122,26 @@ bool MtpDrafter::bind(const WeightTable& wt, const NativeHead* head, const float
         const size_t nb = (size_t) n_vocab_ * (size_t) (g_->n_embd / 32);
         if (cudaMalloc((void**) &q4_, nb * 18) != cudaSuccess) { err = "mtp: the Q4 proposal head does not fit"; return false; }
         void* hw = const_cast<void*>(head->weights());   // a head in planes: read back in place, then packed again
-        if (head->planes()) basalt::kernels::q80p_unpack(hw, (int) g_->n_embd, n_vocab_, nullptr);
-        basalt::kernels::q80_to_q40(hw, q4_, (int64_t) nb, nullptr);
-        if (head->planes()) basalt::kernels::q80p_pack(hw, (int) g_->n_embd, n_vocab_, nullptr);
+        if (head->planes()) swaggifier::kernels::q80p_unpack(hw, (int) g_->n_embd, n_vocab_, nullptr);
+        swaggifier::kernels::q80_to_q40(hw, q4_, (int64_t) nb, nullptr);
+        if (head->planes()) swaggifier::kernels::q80p_pack(hw, (int) g_->n_embd, n_vocab_, nullptr);
         cudaDeviceSynchronize();
         vram_ += nb * 18;
-        basalt::log::info("basalt mtp", "draft head: Q4_0 over the whole vocabulary (%.1f MiB)", (double) (nb * 18) / 1048576.0);
+        swaggifier::log::info("swaggifier mtp", "draft head: Q4_0 over the whole vocabulary (%.1f MiB)", (double) (nb * 18) / 1048576.0);
     }
-    const bool screened = q4 && q4_mode() == 3 && basalt::kernels::q80_screen_supported((int) g_->n_embd);
+    const bool screened = q4 && q4_mode() == 3 && swaggifier::kernels::q80_screen_supported((int) g_->n_embd);
     if (screened && screen_ == nullptr) {   // the whole vocabulary through the head's 2-bit screen, no subset
-        const size_t sb = basalt::kernels::q80_screen_bytes((int) g_->n_embd, n_vocab_);
-        const size_t xb = basalt::kernels::q80_screen_scratch_bytes(n_vocab_);
+        const size_t sb = swaggifier::kernels::q80_screen_bytes((int) g_->n_embd, n_vocab_);
+        const size_t xb = swaggifier::kernels::q80_screen_scratch_bytes(n_vocab_);
         if (cudaMalloc(&screen_, sb) != cudaSuccess || cudaMalloc(&screen_scr_, xb) != cudaSuccess) {
             err = "mtp: the draft head's screen does not fit";
             return false;
         }
         cudaMemset(screen_scr_, 0, xb);
-        basalt::kernels::q80_screen_pack(head->weights(), (int) g_->n_embd, n_vocab_, screen_, nullptr, head->planes());
+        swaggifier::kernels::q80_screen_pack(head->weights(), (int) g_->n_embd, n_vocab_, screen_, nullptr, head->planes());
         cudaDeviceSynchronize();
         vram_ += sb + xb;
-        basalt::log::info("basalt mtp", "draft head: the whole vocabulary through its 2-bit screen (%.1f MiB)",
+        swaggifier::log::info("swaggifier mtp", "draft head: the whole vocabulary through its 2-bit screen (%.1f MiB)",
                           (double) sb / 1048576.0);
     }
     // the draft head's token subset, when the model file carries one
@@ -177,29 +177,29 @@ bool MtpDrafter::bind(const WeightTable& wt, const NativeHead* head, const float
                 uint64_t need = map.size() * 4 + (uint64_t) n_xcap_ * 4;
                 if (!mapped) need += (uint64_t) (n_dvocab_ * row_bytes);
                 if (draft_proxy(head->type(), g_->n_embd))
-                    need += basalt::kernels::q5k_proxy_bytes(n_base + n_xcap_) +
-                            basalt::kernels::q5k_proxy_scratch_bytes(n_base + n_xcap_);
+                    need += swaggifier::kernels::q5k_proxy_bytes(n_base + n_xcap_) +
+                            swaggifier::kernels::q5k_proxy_scratch_bytes(n_base + n_xcap_);
                 draft_head_hint(n_dvocab_, need);
                 return false;
             }
             rows_mapped_ = mapped;
             if (mapped) {
-                basalt::core::device_copy(dvocab_, map.data(), map.size() * 4, cudaMemcpyHostToDevice);
+                swaggifier::core::device_copy(dvocab_, map.data(), map.size() * 4, cudaMemcpyHostToDevice);
                 vram_ += map.size() * 4;
-                basalt::log::info("basalt mtp", "draft head over %lld tokens (rows read from the main head)",
+                swaggifier::log::info("swaggifier mtp", "draft head over %lld tokens (rows read from the main head)",
                              (long long) n_dvocab_);
             } else {
                 // unused context rows read the first row's weights for the gather, then take their id -1
                 std::vector<int32_t> gmap = map;
                 for (int32_t& v : gmap) if (v < 0) v = ids[0];
-                basalt::core::device_copy(dvocab_, gmap.data(), gmap.size() * 4, cudaMemcpyHostToDevice);
-                basalt::kernels::gather_rows((const uint8_t*) head->weights(), row_bytes, dvocab_, n_dvocab_, dhead_,
+                swaggifier::core::device_copy(dvocab_, gmap.data(), gmap.size() * 4, cudaMemcpyHostToDevice);
+                swaggifier::kernels::gather_rows((const uint8_t*) head->weights(), row_bytes, dvocab_, n_dvocab_, dhead_,
                                              nullptr);
-                if (head->planes()) basalt::kernels::q80p_unpack(dhead_, (int) g_->n_embd, n_dvocab_, nullptr);   // Q8_0 rows
+                if (head->planes()) swaggifier::kernels::q80p_unpack(dhead_, (int) g_->n_embd, n_dvocab_, nullptr);   // Q8_0 rows
                 cudaDeviceSynchronize();
-                basalt::core::device_copy(dvocab_, map.data(), map.size() * 4, cudaMemcpyHostToDevice);
+                swaggifier::core::device_copy(dvocab_, map.data(), map.size() * 4, cudaMemcpyHostToDevice);
                 vram_ += (uint64_t) (n_dvocab_ * row_bytes) + map.size() * 4 + (uint64_t) n_xcap_ * 4;
-                basalt::log::info("basalt mtp", "draft head over %lld tokens (%.1f MiB)", (long long) n_dvocab_,
+                swaggifier::log::info("swaggifier mtp", "draft head over %lld tokens (%.1f MiB)", (long long) n_dvocab_,
                              (double) (n_dvocab_ * row_bytes) / 1048576.0);
                 if (q4) {   // the subset's rows in Q4_0, scored in their place
                     const size_t nb = (size_t) n_dvocab_ * (size_t) (g_->n_embd / 32);
@@ -207,25 +207,25 @@ bool MtpDrafter::bind(const WeightTable& wt, const NativeHead* head, const float
                         err = "mtp: the Q4 proposal head does not fit";
                         return false;
                     }
-                    basalt::kernels::q80_to_q40(dhead_, q4_, (int64_t) nb, nullptr);
+                    swaggifier::kernels::q80_to_q40(dhead_, q4_, (int64_t) nb, nullptr);
                     cudaDeviceSynchronize();
                     vram_ += nb * 18;
-                    basalt::log::info("basalt mtp", "draft head: its rows scored in Q4_0 (%.1f MiB)", (double) (nb * 18) / 1048576.0);
+                    swaggifier::log::info("swaggifier mtp", "draft head: its rows scored in Q4_0 (%.1f MiB)", (double) (nb * 18) / 1048576.0);
                 }
             }
             if (exp_flag("spec_log", 0) != 0) diag_map_ = map;
             n_tier1_ = n_base + n_xcap_;
             if (draft_proxy(head->type(), g_->n_embd)) {   // the 2-bit copy of the leading rows: a fraction of the bytes
-                const size_t pb = basalt::kernels::q5k_proxy_bytes(n_tier1_);
-                const size_t sb = basalt::kernels::q5k_proxy_scratch_bytes(n_tier1_);
+                const size_t pb = swaggifier::kernels::q5k_proxy_bytes(n_tier1_);
+                const size_t sb = swaggifier::kernels::q5k_proxy_scratch_bytes(n_tier1_);
                 if (cudaMalloc((void**) &proxy_, pb) == cudaSuccess && cudaMalloc(&proxy_scratch_, sb) == cudaSuccess) {
                     cudaMemset(proxy_, 0, pb);
-                    if (head->type() == 13) basalt::kernels::q5k_proxy_pack(dhead_, 0, n_tier1_, proxy_, n_tier1_, nullptr);
+                    if (head->type() == 13) swaggifier::kernels::q5k_proxy_pack(dhead_, 0, n_tier1_, proxy_, n_tier1_, nullptr);
                     else if (head->type() == GGML_Q8_0)   // the context rows (id -1) are packed as they fill
-                        basalt::kernels::q80_proxy_pack(head->weights(), 0, n_tier1_, proxy_, n_tier1_, nullptr, dvocab_);
+                        swaggifier::kernels::q80_proxy_pack(head->weights(), 0, n_tier1_, proxy_, n_tier1_, nullptr, dvocab_);
                     else if (mapped)
-                        basalt::kernels::q6k_proxy_pack(head->weights(), 0, n_tier1_, proxy_, n_tier1_, nullptr, dvocab_);
-                    else basalt::kernels::q6k_proxy_pack(dhead_, 0, n_tier1_, proxy_, n_tier1_, nullptr);
+                        swaggifier::kernels::q6k_proxy_pack(head->weights(), 0, n_tier1_, proxy_, n_tier1_, nullptr, dvocab_);
+                    else swaggifier::kernels::q6k_proxy_pack(dhead_, 0, n_tier1_, proxy_, n_tier1_, nullptr);
                     cudaDeviceSynchronize();
                     vram_ += pb + sb;
                 } else {
@@ -238,7 +238,7 @@ bool MtpDrafter::bind(const WeightTable& wt, const NativeHead* head, const float
                 in_sub_.assign((size_t) n_vocab_, 0);
                 for (int64_t i = 0; i < n_raw; ++i)
                     if (ids[i] >= 0 && ids[i] < n_vocab_) in_sub_[(size_t) ids[i]] = 1;
-                basalt::log::info("basalt mtp", "draft head context rows: %lld", (long long) n_xcap_);
+                swaggifier::log::info("swaggifier mtp", "draft head context rows: %lld", (long long) n_xcap_);
             }
             if (n_base < n_raw) {
                 tier2_.assign((size_t) n_vocab_, 0);
@@ -246,7 +246,7 @@ bool MtpDrafter::bind(const WeightTable& wt, const NativeHead* head, const float
                     if (ids[i] >= 0 && ids[i] < n_vocab_) tier2_[(size_t) ids[i]] = 1;
                 for (int64_t i = 0; i < n_base; ++i)
                     if (ids[i] >= 0 && ids[i] < n_vocab_) tier2_[(size_t) ids[i]] = 0;
-                basalt::log::info("basalt mtp", "draft head tiers: %lld base rows, %lld added rows read after an "
+                swaggifier::log::info("swaggifier mtp", "draft head tiers: %lld base rows, %lld added rows read after an "
                                      "added token", (long long) n_base, (long long) (n_raw - n_base));
             }
         }
@@ -257,7 +257,7 @@ bool MtpDrafter::bind(const WeightTable& wt, const NativeHead* head, const float
             diag_ = nullptr;
     }
     if (top_scratch_ == nullptr) {
-        const size_t b = basalt::kernels::q5k_head_top1_scratch_bytes();
+        const size_t b = swaggifier::kernels::q5k_head_top1_scratch_bytes();
         if (cudaMalloc(&top_scratch_, b) != cudaSuccess) { err = "mtp: the draft head's argmax scratch does not fit"; return false; }
         cudaMemset(top_scratch_, 0, b);
         cudaDeviceSynchronize();

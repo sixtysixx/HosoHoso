@@ -5,11 +5,11 @@
 #include <memory>
 #include <vector>
 
-namespace basalt::model {
+namespace swaggifier::model {
 class ModelAdapter;
 }
 
-namespace basalt::models::inkling2 {
+namespace swaggifier::models::inkling2 {
 
 std::unique_ptr<model::ModelAdapter> make_adapter();
 
@@ -20,4 +20,4 @@ void pretok_inkling2(const char* text, size_t size, std::vector<size_t>& ends);
 /// cannot be built from the merges).
 inline constexpr bool kIgnoreMerges = true;
 
-}  // namespace basalt::models::inkling2
+}  // namespace swaggifier::models::inkling2

@@ -3,9 +3,9 @@
 // attn_qk_prepare writes rotated Q8_0 K and Q5_1 V blocks and rotated queries; gqa_decode_attn and
 // gqa_prompt_attn read them back; kv8_rotate_rows un-rotates the output. This checks each link against a host
 // reference over the SAME dequantized blocks, so a layout or rotation mismatch fails here rather than in a KLD run.
-#include "basalt/kernels/dense_ops.hpp"
-#include "basalt/kernels/gqa_attn.hpp"
-#include "basalt/kernels/kv_k8v5.cuh"
+#include "swaggifier/kernels/dense_ops.hpp"
+#include "swaggifier/kernels/gqa_attn.hpp"
+#include "swaggifier/kernels/kv_k8v5.cuh"
 
 #include <cuda_runtime.h>
 
@@ -16,7 +16,7 @@
 #include <random>
 #include <vector>
 
-namespace k = basalt::kernels;
+namespace k = swaggifier::kernels;
 
 namespace {
 int g_fail = 0;

@@ -1,14 +1,14 @@
 # Swaggified Finetune
 
-Swaggified Finetune covers the fine-tuning and knowledge-injection workflow from benchmark-derived SFT data to a local Basalt pack. See the [Swaggifier component index](index.md) for the other components.
+Swaggified Finetune covers the fine-tuning and knowledge-injection workflow from benchmark-derived SFT data to a local Swaggifier pack. See the [Swaggifier component index](index.md) for the other components.
 
-This guide covers the full path from benchmark-derived SFT data to a local Basalt pack:
+This guide covers the full path from benchmark-derived SFT data to a local Swaggifier pack:
 
 1. Prepare `{"text": ...}` SFT data from [Kaggle Benchmarks](https://www.kaggle.com/benchmarks) and [Artificial Analysis Evaluations](https://artificialanalysis.ai/evaluations).
 2. Fine-tune `Qwen/Qwen4-35B-A3B` with **Arcee AI DistillKit** (`DistillationTrainer`, cross-entropy SFT) and PEFT QLoRA on a Kaggle Notebook or Google Colab GPU.
 3. Export the adapter / merged checkpoint, convert to BF16 GGUF with llama.cpp.
 4. Quantize with **Swaggifier** (`tools/swaggifier/compression/auto_compress.py`).
-5. Convert the GGUF to a `.basalt` pack and serve it with Basalt.
+5. Convert the GGUF to a `.swaggifier` pack and serve it with Swaggifier.
 
 The companion notebook is [`notebooks/finetune_qwen4_distillkit_kaggle_colab.ipynb`](../../notebooks/finetune_qwen4_distillkit_kaggle_colab.ipynb). It also has a `MODEL_FAMILY` switch for NemoChonk Nano / Flash; see [NemoChonk](../guides/nemochonk.md) for that path.
 
@@ -16,7 +16,7 @@ The companion notebook is [`notebooks/finetune_qwen4_distillkit_kaggle_colab.ipy
 
 | Model                                         | Parameters                     | Context | Recommended inference hardware   | Kaggle / Colab fine-tuning note                                                                                                  |
 | --------------------------------------------- | ------------------------------ | ------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `Qwen/Qwen4-35B-A3B`                          | 35B total, 3B active MoE       | 1M      | 1 GPU (Basalt pack)              | QLoRA 4-bit NF4 fits a Colab L4 (24 GB) / A100 (40+ GB) or Kaggle GPU with enough VRAM. Free Colab T4 16 GB is likely too small. |
+| `Qwen/Qwen4-35B-A3B`                          | 35B total, 3B active MoE       | 1M      | 1 GPU (Swaggifier pack)              | QLoRA 4-bit NF4 fits a Colab L4 (24 GB) / A100 (40+ GB) or Kaggle GPU with enough VRAM. Free Colab T4 16 GB is likely too small. |
 | `mistralai/NemoChonk-Nano-95B-A7B-Preview`    | 95.2B total, 6.7B active MoE   | 1M      | 1x H100 / H200 (MXFP4)           | Standard Transformers/DistillKit training is not available yet; see [NemoChonk](../guides/nemochonk.md).                                   |
 | `mistralai/NemoChonk-Flash-422B-A24B-Preview` | 422.1B total, 24.1B active MoE | 1M      | 8x H100, 4x H200, 2-4x Blackwell | Large-cluster training only; see [NemoChonk](../guides/nemochonk.md).                                                                      |
 
@@ -192,7 +192,7 @@ python llama.cpp/convert_hf_to_gguf.py qwen4-distillkit-merged \
   --outfile qwen4-ft-BF16.gguf --outtype bf16
 ```
 
-If llama.cpp emits a separate multimodal projector (`mmproj`), keep it next to the text GGUF. When building the `.basalt` pack, `--sections-from models/Qwen4-35B-A3B-NVFP4.basalt` copies the tokenizer, drafter and vision sections from an existing Qwen4 pack.
+If llama.cpp emits a separate multimodal projector (`mmproj`), keep it next to the text GGUF. When building the `.swaggifier` pack, `--sections-from models/Qwen4-35B-A3B-NVFP4.swaggifier` copies the tokenizer, drafter and vision sections from an existing Qwen4 pack.
 
 ## 6. Quantize with Swaggifier
 
@@ -223,21 +223,21 @@ Add `--dry-run` to inspect the tensor allocation first. Optional `--abliterate-d
 
 Note: in local measurements, the `--speed` preset produced repetitive long code/reasoning output compared with the NVFP4 pack, while `--quality-4bit` trades size for quality. Choose based on your deployment target and validate on held-out prompts.
 
-## 7. Convert to `.basalt` and serve
+## 7. Convert to `.swaggifier` and serve
 
 ```bash
 python tools/convert/convert.py \
   --gguf qwen4-ft-Swaggifier.gguf \
-  --sections-from models/Qwen4-35B-A3B-NVFP4.basalt \
+  --sections-from models/Qwen4-35B-A3B-NVFP4.swaggifier \
   --compat-bf16 \
-  --out models/Qwen4-35B-A3B-FT-Swaggifier.basalt \
+  --out models/Qwen4-35B-A3B-FT-Swaggifier.swaggifier \
   --name "Qwen4-35B-A3B-FT" --force
 ```
 
-Add the pack to `basalt_config.json` with `"vision": "dynamic"` (and your desired sampling settings), then serve and verify:
+Add the pack to `swaggifier_config.json` with `"vision": "dynamic"` (and your desired sampling settings), then serve and verify:
 
 ```bash
-basalt serve --config basalt_config.json
+swaggifier serve --config swaggifier_config.json
 python tools/benchmarks/run_benchmarks.py --base-url http://127.0.0.1:8099/v1 \
   --model Qwen4-35B-A3B-FT --datasets math500,mmlu_pro --limit 5
 ```
@@ -246,7 +246,7 @@ The `--sections-from` pack supplies the tokenizer, drafter and vision sections; 
 
 ## NemoChonk switch
 
-To target Mistral's NemoChonk family instead of Qwen4, set `MODEL_FAMILY` in the notebook to `nemochonk-nano` or `nemochonk-flash`. Training is not yet supported by standard Transformers/DistillKit because NemoChonk uses Mistral's custom GDP + sparse-MQA + MXFP4 architecture and currently ships inference support through Mistral's vLLM fork and llama.cpp PR #35028. See [NemoChonk](../guides/nemochonk.md) for model specs, vLLM serving, GGUF conversion, Swaggifier notes, license terms, and the Basalt engine limitation.
+To target Mistral's NemoChonk family instead of Qwen4, set `MODEL_FAMILY` in the notebook to `nemochonk-nano` or `nemochonk-flash`. Training is not yet supported by standard Transformers/DistillKit because NemoChonk uses Mistral's custom GDP + sparse-MQA + MXFP4 architecture and currently ships inference support through Mistral's vLLM fork and llama.cpp PR #35028. See [NemoChonk](../guides/nemochonk.md) for model specs, vLLM serving, GGUF conversion, Swaggifier notes, license terms, and the Swaggifier engine limitation.
 
 ## Caveats
 

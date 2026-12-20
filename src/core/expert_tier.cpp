@@ -1,24 +1,24 @@
 // src/core/expert_tier.cpp - the routed-expert tiers.
-#include "basalt/core/device_copy.hpp"
-#include "basalt/log.hpp"
-#include "basalt/core/expert_tier.hpp"
-#include "basalt/kernels/cpu/exl3_cpu.hpp"
-#include "basalt/kernels/cpu/expert_layout.hpp"
+#include "swaggifier/core/device_copy.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/core/expert_tier.hpp"
+#include "swaggifier/kernels/cpu/exl3_cpu.hpp"
+#include "swaggifier/kernels/cpu/expert_layout.hpp"
 
-#include "basalt/core/device.hpp"
-#include "basalt/core/exact_slots.hpp"
+#include "swaggifier/core/device.hpp"
+#include "swaggifier/core/exact_slots.hpp"
 
-#include "basalt/core/load_progress.hpp"
-#include "basalt/core/route_report.hpp"
-#include "basalt/core/loader.hpp"
-#include "basalt/core/vmm.hpp"
+#include "swaggifier/core/load_progress.hpp"
+#include "swaggifier/core/route_report.hpp"
+#include "swaggifier/core/loader.hpp"
+#include "swaggifier/core/vmm.hpp"
 #include <cstdio>
 #include <optional>
 
-#include "basalt/core/expert_source.hpp"
-#include "basalt/platform/file.hpp"
-#include "basalt/platform/memory.hpp"
-#include "basalt/prefill/moe_mmq.hpp"
+#include "swaggifier/core/expert_source.hpp"
+#include "swaggifier/platform/file.hpp"
+#include "swaggifier/platform/memory.hpp"
+#include "swaggifier/prefill/moe_mmq.hpp"
 
 #include <algorithm>
 #include <array>
@@ -32,7 +32,7 @@
 #include <utility>
 #include <vector>
 
-namespace basalt::core {
+namespace swaggifier::core {
 namespace {
 
 constexpr size_t kMaxPending = 128;              // copies claimed a window
@@ -345,27 +345,27 @@ bool ExpertTier::open(const Reserve& reserve, float* h_rows, core::LoadPlan& rea
                     (double) resident_bytes / 1e9, pool_->workers());   // the server keeps the words after the name
         std::fflush(stdout);
     }
-    basalt::log::info("basalt generate", "RAM floor %.1f GiB of %.1f GiB free", (double) ram_floor / 1073741824.0,
+    swaggifier::log::info("swaggifier generate", "RAM floor %.1f GiB of %.1f GiB free", (double) ram_floor / 1073741824.0,
                       (double) avail / 1073741824.0);
     for (size_t c = 0; c < peers_.size(); ++c) {   // one card: the single second card's line; several: each with its block of layers
         const int nl = blocks_.hi[c] - blocks_.lo[c];
         if (peers_.size() == 1)
-            basalt::log::info(s_.area.c_str(), "peer GPU %d: %lld experts", peers_[c]->device(), (long long) nl * homes_.peer);
+            swaggifier::log::info(s_.area.c_str(), "peer GPU %d: %lld experts", peers_[c]->device(), (long long) nl * homes_.peer);
         else
-            basalt::log::info(s_.area.c_str(), "peer GPU %d: %lld experts (layers %d-%d)", peers_[c]->device(),
+            swaggifier::log::info(s_.area.c_str(), "peer GPU %d: %lld experts (layers %d-%d)", peers_[c]->device(),
                               (long long) nl * homes_.peer, blocks_.lo[c], blocks_.hi[c] - 1);
     }
-    basalt::log::info(s_.area.c_str(), "expert homes of %d per layer: main card %d, second card %d, RAM %d, file %d; main card copies %lld",
+    swaggifier::log::info(s_.area.c_str(), "expert homes of %d per layer: main card %d, second card %d, RAM %d, file %d; main card copies %lld",
                  n_expert_, homes_.main, homes_.peer, homes_.ram, homes_.file, (long long) (per_layer_ + ext_per_layer_ - homes_.main));
     program::warn_spill(spill(), peers_.empty() ? ", or --gpu 0,1 --gpu-mode peer" : "");
-    basalt::log::info(s_.area.c_str(), "VRAM expert tier %.2f GiB, %lld of %d experts per layer (%.0f%%); CPU pool %d workers",
+    swaggifier::log::info(s_.area.c_str(), "VRAM expert tier %.2f GiB, %lld of %d experts per layer (%.0f%%); CPU pool %d workers",
                  cache_.gib(), (long long) per_layer_, n_expert_, 100.0 * (double) per_layer_ / n_expert_, pool_->workers());
     bool uniform = true;
     for (int l = 0; l < n_layers_; ++l) uniform = uniform && base_n(l) == per_layer_;
     if (!uniform) {
         std::string by;
         for (int l = 0; l < n_layers_; ++l) by += (l ? " " : "") + std::to_string(base_n(l));
-        basalt::log::info(s_.area.c_str(), "VRAM expert tier copies by layer (the model's weights): %s", by.c_str());
+        swaggifier::log::info(s_.area.c_str(), "VRAM expert tier copies by layer (the model's weights): %s", by.c_str());
     }
     // the RAM the tier took emptied the file cache; with no expert read from the file, it takes the token embedding back
     if (homes_.file == 0 && s_.host.ram_only) s_.host.ram_only();
@@ -623,7 +623,7 @@ bool ExpertTier::load_ram(core::LoadPlan& plan, std::string& err) {
             const int n = room > keep ? (int) std::min<uint64_t>(core::policy::kPeerFetchSlots, (room - keep) / slot) : 0;
             std::string se;
             if (n > 0 && !peers_[c]->open_scratch(n, max_blob, se))
-                basalt::log::warn(s_.area.c_str(), "second card GPU %d fetches no misses over its link: %s",
+                swaggifier::log::warn(s_.area.c_str(), "second card GPU %d fetches no misses over its link: %s",
                                   peers_[c]->device(), se.c_str());
         }
     }
@@ -837,8 +837,8 @@ bool ExpertTier::open_route(std::string& err) {
     for (int l = 0; all && l < n_layers_; ++l)
         for (int e = 0; all && e < n_expert_; ++e) all = held(l, e);
     if (all) {
-        if (s_.route_tail_skip > 0) basalt::log::info(s_.area.c_str(), "route-tail-skip is off: every expert is held by a GPU");
-        if (s_.route_prior > 0.0f) basalt::log::info(s_.area.c_str(), "route-prior is off: every expert is held by a GPU");
+        if (s_.route_tail_skip > 0) swaggifier::log::info(s_.area.c_str(), "route-tail-skip is off: every expert is held by a GPU");
+        if (s_.route_prior > 0.0f) swaggifier::log::info(s_.area.c_str(), "route-prior is off: every expert is held by a GPU");
         return true;
     }
     const size_t n = (size_t) n_layers_ * n_expert_;
@@ -900,11 +900,11 @@ bool ExpertTier::land_ram(std::string& err) {
             if (a.allocation_pinned()) host_pinned += a.capacity();
         ram_pins_ = core::pin_ram_spans(ram_allocations_, /*mapped=*/false);
         if (host_pinned)
-            basalt::log::info(s_.area.c_str(), "RAM expert tier: %.2f GiB CUDA-pinned through host VMM", host_pinned / 1073741824.0);
+            swaggifier::log::info(s_.area.c_str(), "RAM expert tier: %.2f GiB CUDA-pinned through host VMM", host_pinned / 1073741824.0);
         int unpinned = 0;
         for (const core::RamPin& p : ram_pins_) unpinned += p.registered_bytes == 0;
         if (unpinned > 0)
-            basalt::log::warn(s_.area.c_str(), "RAM expert tier: %d of %d layers not pinned, locked: %s", unpinned, n_layers_,
+            swaggifier::log::warn(s_.area.c_str(), "RAM expert tier: %d of %d layers not pinned, locked: %s", unpinned, n_layers_,
                               ram_pins_[(size_t) n_layers_ - 1].lock_note.c_str());
         // Pinned past what the driver backs, the runtime stops answering on every card, and returning the pages does not
         // bring it back: the start ends here rather than at the first request.
@@ -925,7 +925,7 @@ bool ExpertTier::land_ram(std::string& err) {
         loaded_bytes += (!ram_compact_.empty() && ram_compact_[(size_t) l])
                             ? ram_compact_span_[(size_t) l]
                             : s_.layers[(size_t) l].blob_bytes * (uint64_t) cover_;
-    basalt::log::info(s_.area.c_str(), "RAM expert tier %.1f GiB (%d of %d experts per layer) loaded in %.1f s",
+    swaggifier::log::info(s_.area.c_str(), "RAM expert tier %.1f GiB (%d of %d experts per layer) loaded in %.1f s",
                  (double) loaded_bytes / 1073741824.0, cover_, n_expert_, s);
     return true;
 }
@@ -1072,7 +1072,7 @@ void ExpertTier::seed_copies(int64_t n_each, bool base_shares) {
             ++tick_;
             if (claim(l, e, blob_of(l, e), copy_stream_) < 0) {
                 if (const cudaError_t ce = cudaStreamSynchronize(copy_stream_); ce != cudaSuccess)
-                    basalt::log::error(s_.area.c_str(), "tier seed copy sync: %s", cudaGetErrorString(ce));
+                    swaggifier::log::error(s_.area.c_str(), "tier seed copy sync: %s", cudaGetErrorString(ce));
                 land_all();
                 ++tick_;
                 if (claim(l, e, blob_of(l, e), copy_stream_) < 0) {
@@ -1084,7 +1084,7 @@ void ExpertTier::seed_copies(int64_t n_each, bool base_shares) {
         }
     }
     if (const cudaError_t ce = cudaStreamSynchronize(copy_stream_); ce != cudaSuccess)
-        basalt::log::error(s_.area.c_str(), "tier seed sync: %s", cudaGetErrorString(ce));
+        swaggifier::log::error(s_.area.c_str(), "tier seed sync: %s", cudaGetErrorString(ce));
     land_all();
 }
 
@@ -1134,7 +1134,7 @@ void ExpertTier::land(int layer) {
             continue;
         }
         if (const cudaError_t ce = cudaEventSynchronize(events_[(size_t) p.event]); ce != cudaSuccess)
-            basalt::log::error(s_.area.c_str(), "tier land layer %d sync: %s", layer, cudaGetErrorString(ce));
+            swaggifier::log::error(s_.area.c_str(), "tier land layer %d sync: %s", layer, cudaGetErrorString(ce));
         apply(p);
     }
     pending_.resize(keep);
@@ -1157,7 +1157,7 @@ void ExpertTier::land_all() {
     issue(-1, kAllPieces);
     for (const Pending& p : pending_) {
         if (const cudaError_t ce = cudaEventSynchronize(events_[(size_t) p.event]); ce != cudaSuccess)
-            basalt::log::error(s_.area.c_str(), "tier land_all layer %d sync: %s", p.layer, cudaGetErrorString(ce));
+            swaggifier::log::error(s_.area.c_str(), "tier land_all layer %d sync: %s", p.layer, cudaGetErrorString(ce));
         apply(p);
     }
     pending_.clear();
@@ -1171,12 +1171,12 @@ void ExpertTier::land_all() {
 
 void ExpertTier::settle() {
     std::string err;
-    if (!await_reads(err)) basalt::log::error(s_.area.c_str(), "%s", err.c_str());
+    if (!await_reads(err)) swaggifier::log::error(s_.area.c_str(), "%s", err.c_str());
     land_all();
     for (const auto& [name, st] : std::array<std::pair<const char*, cudaStream_t>, 3>{
              {{"copy", copy_stream_}, {"out", out_stream_}, {"fetch", fetch_stream_}}}) {
         if (const cudaError_t ce = cudaStreamSynchronize(st); ce != cudaSuccess)
-            basalt::log::error(s_.area.c_str(), "tier settle %s sync: %s", name, cudaGetErrorString(ce));
+            swaggifier::log::error(s_.area.c_str(), "tier settle %s sync: %s", name, cudaGetErrorString(ce));
     }
 }
 
@@ -1907,7 +1907,7 @@ void ExpertTier::restore(bool ranked_too) {
             ++tick_;
             if (claim(l, e, blob_of(l, e), copy_stream_) < 0) {
                 if (const cudaError_t ce = cudaStreamSynchronize(copy_stream_); ce != cudaSuccess)
-                    basalt::log::error(s_.area.c_str(), "tier restore sync: %s", cudaGetErrorString(ce));
+                    swaggifier::log::error(s_.area.c_str(), "tier restore sync: %s", cudaGetErrorString(ce));
                 land_all();
                 ++tick_;
                 if (claim(l, e, blob_of(l, e), copy_stream_) < 0) return false;
@@ -1947,7 +1947,7 @@ void ExpertTier::restore(bool ranked_too) {
         }
     }
     if (const cudaError_t ce = cudaStreamSynchronize(copy_stream_); ce != cudaSuccess)
-        basalt::log::error(s_.area.c_str(), "tier restore sync: %s", cudaGetErrorString(ce));
+        swaggifier::log::error(s_.area.c_str(), "tier restore sync: %s", cudaGetErrorString(ce));
     land_all();
     promoted_ = promoted;
 }
@@ -2241,7 +2241,7 @@ void ExpertTier::keep_hottest(const std::vector<int64_t>& keep) {
         for (int64_t s = nb + (int64_t) l * ext_per_layer_; ext_per_layer_ && s < nb + (int64_t) (l + 1) * ext_per_layer_; ++s) drop(s);
     }
     if (const cudaError_t ce = cudaStreamSynchronize(copy_stream_); ce != cudaSuccess)
-        basalt::log::error(s_.area.c_str(), "tier keep sync: %s", cudaGetErrorString(ce));
+        swaggifier::log::error(s_.area.c_str(), "tier keep sync: %s", cudaGetErrorString(ce));
 }
 
 bool ExpertTier::lend(uint64_t bytes) {
@@ -2275,11 +2275,11 @@ bool ExpertTier::lend(uint64_t bytes) {
         const bool ok = cache_.shrink(keep_b, e);
         count_live();
         if (!ok) {
-            basalt::log::warn(s_.area.c_str(), "VRAM expert tier could not lend its slots: %s", e.c_str());
+            swaggifier::log::warn(s_.area.c_str(), "VRAM expert tier could not lend its slots: %s", e.c_str());
             return false;
         }
     }
-    basalt::log::info(s_.area.c_str(), "VRAM expert tier lends %.2f GiB: %lld of its %lld slots stay (their most recent experts)",
+    swaggifier::log::info(s_.area.c_str(), "VRAM expert tier lends %.2f GiB: %lld of its %lld slots stay (their most recent experts)",
                       (double) (beside + (uint64_t) (mapped - cache_.mapped_bytes())) / 1073741824.0, (long long) slots(), (long long) had);
     return true;
 }
@@ -2310,7 +2310,7 @@ bool ExpertTier::reclaim(std::string& err, bool restore_lent) {
         const bool ok = cache_.grow(all ? INT64_MAX : mapped + room, e);
         count_live();
         if (!ok || !all)
-            basalt::log::warn(s_.area.c_str(), "VRAM expert tier takes back %.2f of its %.2f GiB lent (%lld MiB free)%s%s",
+            swaggifier::log::warn(s_.area.c_str(), "VRAM expert tier takes back %.2f of its %.2f GiB lent (%lld MiB free)%s%s",
                               (double) (cache_.mapped_bytes() - mapped) / 1073741824.0, (double) lent / 1073741824.0, (long long) (free_b >> 20),
                               ok ? "" : ": ", e.c_str());
         if (restore_lent) restore(false);
@@ -2352,7 +2352,7 @@ bool ExpertTier::reclaim(std::string& err, bool restore_lent) {
     open_fetch_scratch(/*after_reclaim=*/true);
     if (restore_lent) restore(false);
     if (n < want)
-        basalt::log::warn(s_.area.c_str(), "VRAM expert tier takes back %lld of its %lld slots per layer (%lld MiB free)", (long long) n,
+        swaggifier::log::warn(s_.area.c_str(), "VRAM expert tier takes back %lld of its %lld slots per layer (%lld MiB free)", (long long) n,
                           (long long) want, (long long) (free_b >> 20));
     return true;
 }
@@ -2414,14 +2414,14 @@ void ExpertTier::grow() {
         for (int64_t s = 0; s < n; ++s) slot_bytes.push_back((int64_t) s_.layers[(size_t) l].blob_bytes);
     std::string err;
     if (!ext_.open_sized(slot_bytes, n_layers_, n_expert_, err)) {
-        basalt::log::warn(s_.area.c_str(), "VRAM expert tier cannot take back its %lld slots per layer beside the prompt workspaces: %s",
+        swaggifier::log::warn(s_.area.c_str(), "VRAM expert tier cannot take back its %lld slots per layer beside the prompt workspaces: %s",
                           (long long) n, err.c_str());
         return;
     }
     ext_per_layer_ = n;
     owner_.resize((size_t) slot_total(), -1);
     busy_.resize((size_t) slot_total(), 0);
-    basalt::log::info(s_.area.c_str(), "VRAM expert tier %lld of %d experts per layer (%lld beside the prompt workspaces)",
+    swaggifier::log::info(s_.area.c_str(), "VRAM expert tier %lld of %d experts per layer (%lld beside the prompt workspaces)",
                  (long long) (per_layer_ + n), n_expert_, (long long) per_layer_);
     cudaDeviceSynchronize();   // the arena's zeroing is not ordered against the copy stream
     if (recalled()) {   // what a shrink or lend took off the card goes back first
@@ -2483,20 +2483,20 @@ void ExpertTier::set_free_floor(int64_t mib) { free_floor_ = mib < 0 ? start_flo
 void ExpertTier::report(const char* tag) const {
     const int64_t n = hits_ + cpu_ + fetched_ + peer_hits_;
     if (n == 0) return;
-    basalt::log::info(s_.area.c_str(), "TIER %s: %lld lookups: %.1f%% VRAM, %.1f%% second card, %.1f%% bus copy, %.1f%% CPU (file %.1f%%); promoted %lld, dropped %lld, bus %.0f%%/%.0f%%", tag,
+    swaggifier::log::info(s_.area.c_str(), "TIER %s: %lld lookups: %.1f%% VRAM, %.1f%% second card, %.1f%% bus copy, %.1f%% CPU (file %.1f%%); promoted %lld, dropped %lld, bus %.0f%%/%.0f%%", tag,
                  (long long) n, 100.0 * (double) hits_ / (double) n, 100.0 * (double) peer_hits_ / (double) n, 100.0 * (double) fetched_ / (double) n,
                  100.0 * (double) cpu_ / (double) n, 100.0 * (double) file_hits_ / (double) n, (long long) promoted_, (long long) dropped_,
                  100.0 * (double) bus_share_[0].load(std::memory_order_relaxed),
                  100.0 * (double) bus_share_[1].load(std::memory_order_relaxed));
     if (reads_.is_open())
-        basalt::log::info(s_.area.c_str(), "TIER %s: %lld experts read into the RAM tier (%s)", tag, (long long) read_,
+        swaggifier::log::info(s_.area.c_str(), "TIER %s: %lld experts read into the RAM tier (%s)", tag, (long long) read_,
                           reads_.unbuffered() ? "unbuffered" : "through the file cache");
     unsigned long long c[8] = {};
-    if (route_counts_ != nullptr && basalt::core::device_copy(c, route_counts_, sizeof c, cudaMemcpyDeviceToHost) == cudaSuccess)
+    if (route_counts_ != nullptr && swaggifier::core::device_copy(c, route_counts_, sizeof c, cudaMemcpyDeviceToHost) == cudaSuccess)
         for (const std::string& line : route_report(c, route_tail_skip_, route_prior_))
-            basalt::log::info(s_.area.c_str(), "TIER %s: %s", tag, line.c_str());
+            swaggifier::log::info(s_.area.c_str(), "TIER %s: %s", tag, line.c_str());
     else
         cudaGetLastError();
 }
 
-}  // namespace basalt::core
+}  // namespace swaggifier::core

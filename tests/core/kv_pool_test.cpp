@@ -1,6 +1,6 @@
 // core::KvPool: takes stop at the budget with nothing counted, gives never go below zero, and a smaller budget leaves no
 // free bytes until enough are given back (CPU only).
-#include "basalt/core/kv_pool.hpp"
+#include "swaggifier/core/kv_pool.hpp"
 
 #include <cstdio>
 
@@ -15,7 +15,7 @@ void check(bool ok, const char* what) {
 }  // namespace
 
 int main() {
-    basalt::core::KvPool p;
+    swaggifier::core::KvPool p;
     check(p.free() == 0 && !p.take(1) && p.take(0), "an empty pool takes nothing but zero");
     p.set_budget(100);
     check(p.take(60) && p.taken() == 60 && p.free() == 40, "a take within the budget");

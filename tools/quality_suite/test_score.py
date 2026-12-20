@@ -1,4 +1,4 @@
-"""Tests for tools/quality_suite: the scorer's KLD, top-1 and PPL on a toy reference with known values, the Basalt rows
+"""Tests for tools/quality_suite: the scorer's KLD, top-1 and PPL on a toy reference with known values, the Swaggifier rows
 reader, the role masks (Gemma 4, Qwen4) and the smoke slice. CPU only; vLLM is not needed."""
 import json
 import subprocess
@@ -64,7 +64,7 @@ class ScorerTest(unittest.TestCase):
         out, info = score.summarize(d, pr, d["role"] == 1, boot)
         return pr, out, info
 
-    def test_basalt_refuses_a_later_target_mismatch_for_text_and_binary(self):
+    def test_swaggifier_refuses_a_later_target_mismatch_for_text_and_binary(self):
         for binary in (0, 16):
             with self.subTest(binary=binary):
                 path = Path(self.dir.name) / "conv.out"
@@ -75,34 +75,34 @@ class ScorerTest(unittest.TestCase):
                 else:
                     path.write_text("0 10 0 0 10:-1\n1 99 0 0 10:-1\n2 12 0 0 10:-1\n")
                 with self.assertRaisesRegex(ValueError, r"conversation 0.*position 1 has target 99, expected 11"):
-                    score.load_basalt(self.ref, [path], binary=binary, sel=[0])
+                    score.load_swaggifier(self.ref, [path], binary=binary, sel=[0])
 
-    def test_basalt_refuses_incomplete_binary_and_duplicate_positions(self):
+    def test_swaggifier_refuses_incomplete_binary_and_duplicate_positions(self):
         path = Path(self.dir.name) / "conv.out"
         path.write_bytes(b"partial")
         with self.assertRaisesRegex(ValueError, "incomplete binary record"):
-            score.load_basalt(self.ref, [path], binary=16, sel=[0])
+            score.load_swaggifier(self.ref, [path], binary=16, sel=[0])
         path.write_text("0 10 0 0 10:-1\n0 10 0 0 10:-1\n")
         with self.assertRaisesRegex(ValueError, "duplicate position 0"):
-            score.load_basalt(self.ref, [path], sel=[0])
+            score.load_swaggifier(self.ref, [path], sel=[0])
 
-    def test_basalt_detects_target_indices(self):
+    def test_swaggifier_detects_target_indices(self):
         path = Path(self.dir.name) / "conv.out"
         path.write_text("1 10 0 0 10:-1\n2 11 0 0 10:-1\n3 12 0 0 10:-1\n")
-        data = score.load_basalt(self.ref, [path], sel=[0])
+        data = score.load_swaggifier(self.ref, [path], sel=[0])
         self.assertEqual(data["rows"].tolist(), [0, 1, 2])
 
-    def test_basalt_requires_an_explicit_position_when_both_match(self):
+    def test_swaggifier_requires_an_explicit_position_when_both_match(self):
         ref = load_file(str(self.ref))
         ref["tokens"][:4] = 10
         save_file(ref, str(self.ref))
         path = Path(self.dir.name) / "conv.out"
         path.write_text("".join(f"{i} 10 0 0 10:-1 11:-2\n" for i in range(4)))
         with self.assertRaisesRegex(ValueError, "ambiguous positions"):
-            score.load_basalt(self.ref, [path], sel=[0])
+            score.load_swaggifier(self.ref, [path], sel=[0])
         for position in ("source", "target"):
             with self.subTest(position=position):
-                data = score.load_basalt(self.ref, [path], sel=[0], position=position)
+                data = score.load_swaggifier(self.ref, [path], sel=[0], position=position)
                 self.assertEqual(data["rows"].tolist(), [0, 1, 2])
 
     def test_identical_model_has_zero_kld_and_full_top1(self):
@@ -144,7 +144,7 @@ class ScorerTest(unittest.TestCase):
         self.assertAlmostEqual(res["top1"]["A"], 1.0)
         self.assertAlmostEqual(res["top1"]["B"], 0.6)
 
-    def test_paired_mode_reads_both_builds_as_basalt_rows(self):
+    def test_paired_mode_reads_both_builds_as_swaggifier_rows(self):
         def write(name, q):   # per row ((id, p), (id, p)), the likeliest first; one file per conversation
             files = []
             for c, rows in enumerate([[0, 1, 2], [3, 4]]):
@@ -159,7 +159,7 @@ class ScorerTest(unittest.TestCase):
         out = Path(self.dir.name) / "out.json"
         for extra, n, kb, top1_b in (([], 2, (3 * kb0 + 2 * kb1) / 5, 0.6), (["--smoke"], 1, kb0, 1.0)):   # smoke: conversation 0
             with self.subTest(extra=extra):
-                r = subprocess.run([sys.executable, str(Path(score.__file__)), str(self.ref), "--basalt", *a[:n], "--basalt2", *b[:n],
+                r = subprocess.run([sys.executable, str(Path(score.__file__)), str(self.ref), "--swaggifier", *a[:n], "--swaggifier2", *b[:n],
                                     "--boot", "50", "--json", str(out), *extra], capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 res = json.loads(out.read_text())["paired"]
@@ -169,12 +169,12 @@ class ScorerTest(unittest.TestCase):
                 self.assertAlmostEqual(res["top1"]["A"], 1.0)
                 self.assertAlmostEqual(res["top1"]["B"], top1_b)
 
-    def test_basalt_target_below_test_topk(self):
+    def test_swaggifier_target_below_test_topk(self):
         path = Path(self.dir.name) / "conv_0.txt"
         lines = [f"{i} {target} {np.log(prob):.9f} 0 99:{np.log(0.4):.9f} 11:{np.log(0.35):.9f}"
                  for i, (target, prob) in enumerate([(10, 0.01), (11, 0.35), (12, 0.01)])]
         path.write_text("\n".join(lines) + "\n")
-        d = score.load_basalt(str(self.ref), [path], sel=[0])
+        d = score.load_swaggifier(str(self.ref), [path], sel=[0])
         pr = score.per_row(d)
         self.assertAlmostEqual(pr["kld"][0], kld(REF_P, 0.1, (0.01, 0.35), 0.64), places=6)
         self.assertAlmostEqual(pr["nllq"][0], -np.log(0.01), places=6)
@@ -182,7 +182,7 @@ class ScorerTest(unittest.TestCase):
         self.assertEqual(d["ttop1"].tolist(), [99] * 3)
         self.assertEqual(pr["has"].tolist(), [True, True, False])
 
-    def test_basalt_rows_match_the_binary_path(self):
+    def test_swaggifier_rows_match_the_binary_path(self):
         q = [(0.5, 0.3)] * 3 + [(0.6, 0.25)] * 2
         left = [0.2] * 3 + [0.15] * 2
         test = Path(self.dir.name) / "q.bin"
@@ -200,14 +200,14 @@ class ScorerTest(unittest.TestCase):
                 lines.append(f"{pos} {target} 0.0 0.0 10:{lp[0]:.9f} 11:{lp[1]:.9f} 99:-9.0")
             f.write_text("\n".join(lines) + "\n")
             files.append(str(f))
-        d = score.load_basalt(str(self.ref), files)
+        d = score.load_swaggifier(str(self.ref), files)
         got = score.per_row(d)
-        # a Basalt row's leftover is 1 - sum p over the reference ids, so it equals the test's leftover above
+        # a Swaggifier row's leftover is 1 - sum p over the reference ids, so it equals the test's leftover above
         np.testing.assert_allclose(got["kld"], want, rtol=1e-5)
         self.assertEqual(list(d["ttop1"]), [10] * 5)
 
     def named(self, d, convs):
-        """basalt_score.py's files for `convs` in d: conv_N.txt, the reference's own probabilities on every row."""
+        """swaggifier_score.py's files for `convs` in d: conv_N.txt, the reference's own probabilities on every row."""
         d.mkdir(exist_ok=True)
         files = []
         for c in convs:
@@ -218,30 +218,30 @@ class ScorerTest(unittest.TestCase):
         return files
 
     def test_named_files_select_their_conversations_in_any_order(self):
-        # basalt_score.py skipped conversation 0 (too long): conv_0001.txt alone scores conversation 1
+        # swaggifier_score.py skipped conversation 0 (too long): conv_0001.txt alone scores conversation 1
         one = self.named(Path(self.dir.name) / "a", [1])
-        self.assertEqual(score.load_basalt(str(self.ref), one)["rows"].tolist(), [4, 5])
+        self.assertEqual(score.load_swaggifier(str(self.ref), one)["rows"].tolist(), [4, 5])
         both = self.named(Path(self.dir.name) / "b", [1, 0])
-        d = score.load_basalt(str(self.ref), both)
+        d = score.load_swaggifier(str(self.ref), both)
         self.assertEqual(d["rows"].tolist(), ROWS)
         self.assertAlmostEqual(self.stats(d)[1]["KLD"][0], 0.0, places=6)
 
     def test_named_files_must_cover_the_selection(self):
         one = self.named(Path(self.dir.name) / "a", [1])
         with self.assertRaisesRegex(ValueError, r"missing \[0\], not selected \[1\]"):
-            score.load_basalt(str(self.ref), one, sel=[0])
+            score.load_swaggifier(str(self.ref), one, sel=[0])
         twice = one + [str(Path(self.dir.name) / "conv_1.txt")]
         Path(twice[1]).write_text(Path(one[0]).read_text())
         with self.assertRaisesRegex(ValueError, "conversation 1 has more than one file"):
-            score.load_basalt(str(self.ref), twice)
+            score.load_swaggifier(str(self.ref), twice)
 
     def test_paired_runs_of_different_conversations_are_refused(self):
         a, b = self.named(Path(self.dir.name) / "a", [0, 1]), self.named(Path(self.dir.name) / "b", [1])
-        r = subprocess.run([sys.executable, str(Path(score.__file__)), str(self.ref), "--basalt", *a, "--basalt2", *b, "--boot", "50"],
+        r = subprocess.run([sys.executable, str(Path(score.__file__)), str(self.ref), "--swaggifier", *a, "--swaggifier2", *b, "--boot", "50"],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("A and B cover different conversations (2 and 1)", r.stderr)
-        r = subprocess.run([sys.executable, str(Path(score.__file__)), str(self.ref), "--basalt", *b, "--basalt2", *b, "--boot", "50"],
+        r = subprocess.run([sys.executable, str(Path(score.__file__)), str(self.ref), "--swaggifier", *b, "--swaggifier2", *b, "--boot", "50"],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("rows=2 conversations=1", r.stdout)

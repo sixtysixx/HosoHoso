@@ -5,7 +5,7 @@
 // (kv_fp4.cuh) in float arithmetic, and the decoder mirrors what the gather and the attention kernels read back.
 #pragma once
 
-#include "basalt/models/qwen4exp/kernels/kv_q4.hpp"
+#include "swaggifier/models/qwen4exp/kernels/kv_q4.hpp"
 
 #include <cuda_fp16.h>
 
@@ -83,7 +83,7 @@ inline uint32_t e2m1_code(float v) {
 }
 
 // The block an append kernel writes for these 32 values: two E4M3 group scales and 32 E2M1 nibbles.
-inline void block_from_values(const float* x, basalt::kernels::block_q4_0& blk) {
+inline void block_from_values(const float* x, swaggifier::kernels::block_q4_0& blk) {
     uint32_t sc[2] = {0, 0}, code[32] = {0};
     for (int g = 0; g < 2; ++g) {
         float amax = 0.0f;
@@ -98,7 +98,7 @@ inline void block_from_values(const float* x, basalt::kernels::block_q4_0& blk) 
 }
 
 // The value a reader decodes for element d of the block: its group's scale times its E2M1 code.
-inline double value_of(const basalt::kernels::block_q4_0& blk, int d) {
+inline double value_of(const swaggifier::kernels::block_q4_0& blk, int d) {
     const int j = d & 15;
     const double s = (double) e4m3_value(d < 16 ? (blk.d & 0xffu) : (blk.d >> 8)) * 16384.0;
     const uint32_t nibble = d < 16 ? (blk.qs[j] & 0x0Fu) : (uint32_t) (blk.qs[j] >> 4);

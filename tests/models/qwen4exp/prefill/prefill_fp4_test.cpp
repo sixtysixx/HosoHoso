@@ -17,10 +17,10 @@
 // next to non-zero ones, tokens scaled by 1e-30 and 1e30, one huge sub-block in a tiny token: finite, zero stays zero,
 // and the gate/up product follows the A4 reference.  Then a microbench line (--no-bench skips it).  Exit 77 without a
 // CUDA device.
-#include "basalt/prefill/moe_fp4.hpp"
-#include "basalt/prefill/moe_mmq.hpp"
+#include "swaggifier/prefill/moe_fp4.hpp"
+#include "swaggifier/prefill/moe_mmq.hpp"
 
-#include "basalt/ggml/ggml.h"
+#include "swaggifier/ggml/ggml.h"
 
 #include <cuda_runtime.h>
 
@@ -39,8 +39,8 @@
 #include <vector>
 
 namespace {
-namespace mmq = basalt::prefill::mmq;
-namespace fp4 = basalt::prefill::fp4;
+namespace mmq = swaggifier::prefill::mmq;
+namespace fp4 = swaggifier::prefill::fp4;
 
 constexpr int N = 2560, FF = 640, K = 10, GROUP = 16;
 constexpr size_t GU_ROW = (size_t) N / 64 * 36, D_ROW = (size_t) FF / 64 * 36;

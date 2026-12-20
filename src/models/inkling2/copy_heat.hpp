@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-namespace basalt::models::inkling2 {
+namespace swaggifier::models::inkling2 {
 
 class CopyHeat {
 public:
@@ -111,4 +111,4 @@ std::vector<CopySwap> plan_swaps(const CopyHeat& h, const std::vector<size_t>& c
     return all;
 }
 
-}  // namespace basalt::models::inkling2
+}  // namespace swaggifier::models::inkling2

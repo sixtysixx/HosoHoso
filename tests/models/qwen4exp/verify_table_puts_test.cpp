@@ -7,10 +7,10 @@
 #include <vector>
 
 namespace {
-using basalt::core::verify_detail::kMirrorUnknown;
-using basalt::core::verify_detail::TablePuts;
-using basalt::core::verify_detail::publish_table_puts;
-using basalt::kernels::DmTablePut;
+using swaggifier::core::verify_detail::kMirrorUnknown;
+using swaggifier::core::verify_detail::TablePuts;
+using swaggifier::core::verify_detail::publish_table_puts;
+using swaggifier::kernels::DmTablePut;
 
 constexpr size_t kEntries = 40 * 256;   // Qwen4-35B-A3B: layers x experts
 
@@ -140,10 +140,10 @@ int main() {
         Case none(start);
         if (!expect(none.publish() == TablePuts::Skipped && none.dev.calls == 0, "an unchanged table launched"))
             return 1;
-        for (size_t n : {(size_t) basalt::kernels::kDmTablePutMax, (size_t) basalt::kernels::kDmTablePutMax + 1}) {
+        for (size_t n : {(size_t) swaggifier::kernels::kDmTablePutMax, (size_t) swaggifier::kernels::kDmTablePutMax + 1}) {
             Case c(start);
             for (size_t k = 0; k < n; ++k) c.want[k * 3 + 1] = (int32_t) (200000 + k);
-            const bool fits = n <= (size_t) basalt::kernels::kDmTablePutMax;
+            const bool fits = n <= (size_t) swaggifier::kernels::kDmTablePutMax;
             const TablePuts r = c.publish();
             if (!expect(r == (fits ? TablePuts::Published : TablePuts::Skipped), "the put capacity boundary") ||
                 !expect(fits ? c.dev.holds(c.want) : (c.dev.calls == 0 && c.mirror == start), "the boundary's tables"))

@@ -1,9 +1,9 @@
 @echo off
-rem Setup and launch entrypoint for Basalt and Swaggifier GUI.
+rem Setup and launch entrypoint for Swaggifier and Swaggifier GUI.
 rem
 rem   setup_ada.cmd              Sets up environment and launches server with NemoChonk Nano (default)
 rem   setup_ada.cmd --swaggifier Launches the Swaggifier compression and quantization Wails desktop GUI
-rem   setup_ada.cmd --basalt     Launches with Qwen4 pack instead of NemoChonk
+rem   setup_ada.cmd --swaggifier     Launches with Qwen4 pack instead of NemoChonk
 rem
 setlocal
 cd /d "%~dp0"

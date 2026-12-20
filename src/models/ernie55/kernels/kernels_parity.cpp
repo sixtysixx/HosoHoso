@@ -9,12 +9,12 @@
 //      multi-query attention w/ attn_sink, inv_rope
 //   7. MLA-DSA + Lightning Indexer pipeline: dsa_qkv_rope_and_store, dsa_indexer_prepare,
 //      dsa_indexer_topk_merge, dsa_mla_attention w/ Q8_0 kv_b and attn_sink
-#include "basalt/models/ernie55/kernels.hpp"
-#include "basalt/models/ernie55/cache_layout.hpp"
-#include "basalt/kernels/bf16_gemv.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/kernels/row_norm.hpp"
+#include "swaggifier/models/ernie55/kernels.hpp"
+#include "swaggifier/models/ernie55/cache_layout.hpp"
+#include "swaggifier/kernels/bf16_gemv.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/kernels/row_norm.hpp"
 
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
@@ -33,7 +33,7 @@
 
 namespace {
 
-using namespace basalt::models::ernie55;
+using namespace swaggifier::models::ernie55;
 
 #define CUDA_CHECK(expr)                                                                                 \
     do {                                                                                                 \
@@ -759,7 +759,7 @@ void check_bits(const char* name, bool ok) {
 }
 
 void test_fused() {
-    namespace bk = basalt::kernels;
+    namespace bk = swaggifier::kernels;
     {   // many values: the quantization's division is native_mmvq.cu's fast-math one
         cudaStream_t st = nullptr;
         CUDA_CHECK(cudaStreamCreate(&st));
@@ -1153,7 +1153,7 @@ void test_prefill_fast_kernels() {
         drx.upload(rx);
         drw.upload(rw_bf16);
         bf16_widen_f32(drw.ptr, drw_wide.ptr, (int64_t) rw_f.size(), nullptr);
-        basalt::kernels::bf16_gemv_fp32_mmvf_cols(drx.ptr, drw.ptr, dry_dec.ptr, RH, RN, RT, nullptr);
+        swaggifier::kernels::bf16_gemv_fp32_mmvf_cols(drx.ptr, drw.ptr, dry_dec.ptr, RH, RN, RT, nullptr);
         CUDA_CHECK(cudaDeviceSynchronize());
         std::vector<float> hw_wide(rw_f.size()), hy_dec((size_t) RT * RN);
         drw_wide.download(hw_wide);
@@ -1919,7 +1919,7 @@ void test_long_ctx_decode_kernels() {
         cudaGraph_t graph = nullptr;
         cudaGraphExec_t exec = nullptr;
         {
-            basalt::kernels::PdlScope pdl(true, /*first_plain=*/true);
+            swaggifier::kernels::PdlScope pdl(true, /*first_plain=*/true);
             CUDA_CHECK(cudaStreamBeginCapture(st, cudaStreamCaptureModeRelaxed));
             dsa_indexer_topk_merge(diq.ptr, diw.ptr, didxk.ptr, dpos.ptr, T, 64, 128, tk, win, true, dsel_g.ptr, st,
                                    dsc.ptr, max_pos + 1, dws.ptr);

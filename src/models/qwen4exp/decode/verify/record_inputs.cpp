@@ -1,25 +1,25 @@
 #include "common.hpp"
 #include "record.hpp"
 #include "expert_plan.hpp"
-#include "basalt/models/qwen4exp/decode/verify.hpp"
-#include "basalt/models/qwen4exp/decode/native_head.hpp"
-#include "basalt/kernels/bf16_gemv.hpp"
-#include "basalt/kernels/elementwise.hpp"
-#include "basalt/models/qwen4exp/kernels/ple_dev.hpp"
-#include "basalt/models/qwen4exp/kernels/verify_kernels.hpp"
-#include "basalt/core/diag.hpp"
-#include "basalt/log.hpp"
+#include "swaggifier/models/qwen4exp/decode/verify.hpp"
+#include "swaggifier/models/qwen4exp/decode/native_head.hpp"
+#include "swaggifier/kernels/bf16_gemv.hpp"
+#include "swaggifier/kernels/elementwise.hpp"
+#include "swaggifier/models/qwen4exp/kernels/ple_dev.hpp"
+#include "swaggifier/models/qwen4exp/kernels/verify_kernels.hpp"
+#include "swaggifier/core/diag.hpp"
+#include "swaggifier/log.hpp"
 #include <algorithm>
 #include <exception>
 #include <string>
 
-namespace basalt::core {
+namespace swaggifier::core {
 using namespace verify_detail;
 
 // layer 1's PLE projections on their side branch: the host-gated rows' wait, their copy and the two GEMVs; layer 1
 // joins it before its PLE window
 bool Verifier::WindowRecorder::ple_fork() {
-    using namespace basalt::kernels;
+    using namespace swaggifier::kernels;
     try {
         cudaEventRecord(v_.ev_ple_fork_, cs);
         cudaStreamWaitEvent(v_.ple_s_, v_.ev_ple_fork_, 0);
@@ -42,12 +42,12 @@ bool Verifier::WindowRecorder::ple_fork() {
 
 // --exp ple_side_ar: the side branch in the zero-doorbell graph too (ar_handoff raises the rows' flag with its own)
 static bool ple_side_ar() {
-    static const bool on = basalt::core::exp_flag("ple_side_ar", 0) != 0;
+    static const bool on = swaggifier::core::exp_flag("ple_side_ar", 0) != 0;
     return on;
 }
 
 bool Verifier::WindowRecorder::inputs() {
-    using namespace basalt::kernels;
+    using namespace swaggifier::kernels;
     if (v_.prof_on_ && !v_.batch_rec_) gpu_stamp(v_.prof_, (int) (v_.n_steps_ * kProfPer + 2), cs);
     // layer 1's PLE projections read only the host-gated rows: they run on a side branch, forked once no mid chain is
     // left before layer 1's join (ple_fork), so its spin kernel never holds an SM the mid chain needs
@@ -143,4 +143,4 @@ bool Verifier::WindowRecorder::inputs() {
     return true;
 }
 
-}  // namespace basalt::core
+}  // namespace swaggifier::core

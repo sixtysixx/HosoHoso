@@ -1,6 +1,6 @@
 # NemoChonk pack
 
-The `.basalt` pack (`NemoChonk-Nano-95B-A7B-Preview.basalt`) packages Mistral AI's NemoChonk Nano 95B-A7B Preview weights into Basalt's unified container format.
+The `.swaggifier` pack (`NemoChonk-Nano-95B-A7B-Preview.swaggifier`) packages Mistral AI's NemoChonk Nano 95B-A7B Preview weights into Swaggifier's unified container format.
 
 ## Overview and architecture
 
@@ -22,7 +22,7 @@ Build the pack from the official Hugging Face release (`mistralai/NemoChonk-Nano
 python3 tools/convert/convert.py \
     --checkpoint /path/to/NemoChonk-Nano-95B-A7B-Preview \
     --mmproj models/mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf \
-    --out models/NemoChonk-Nano-95B-A7B-Preview.basalt \
+    --out models/NemoChonk-Nano-95B-A7B-Preview.swaggifier \
     --workers 16
 ```
 
@@ -32,12 +32,12 @@ Or from a GGUF checkpoint:
 python3 tools/convert/convert.py \
     --gguf models/NemoChonk-Nano-95B-A7B-Preview-IQ2_XXS.gguf \
     --mmproj models/mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf \
-    --out models/NemoChonk-Nano-95B-A7B-Preview.basalt
+    --out models/NemoChonk-Nano-95B-A7B-Preview.swaggifier
 ```
 
 ## Geometry and metadata keys
 
-The pack metadata header stores geometry configuration parsed by `basalt::models::nemochonk::make_adapter()`:
+The pack metadata header stores geometry configuration parsed by `swaggifier::models::nemochonk::make_adapter()`:
 
 | Key | Value | Description |
 | --- | ----- | ----------- |
@@ -54,7 +54,7 @@ The pack metadata header stores geometry configuration parsed by `basalt::models
 
 ## Pack sections and tensor layout
 
-A NemoChonk `.basalt` pack contains the following sections aligned to 2 MiB boundaries:
+A NemoChonk `.swaggifier` pack contains the following sections aligned to 2 MiB boundaries:
 
 1. **`meta` and `tokenizer/*`:**
    - JSON metadata describing model shapes, expert routing parameters, hyper-parameters, and sampling defaults (`temperature=1.0`, `top_p=1.0`, `min_p=0.005`).

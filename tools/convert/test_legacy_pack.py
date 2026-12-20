@@ -50,7 +50,7 @@ def fp8_encode(w):
 
 def make_pack(dirpath: Path) -> Path:
     rng = np.random.default_rng(7)
-    path = dirpath / "mini.basalt"
+    path = dirpath / "mini.swaggifier"
     w = ModelWriter(str(path))
 
     def rnd(r, c):
@@ -179,7 +179,7 @@ def make_pack(dirpath: Path) -> Path:
         df_add(f"layers.{l}.self_attn.k_norm.weight", bf16_bits(rnd(1, 128)).ravel(), "BF16", [128])
 
     meta = {
-        "format": "basalt", "version": 2, "name": "mini",
+        "format": "swaggifier", "version": 2, "name": "mini",
         "gguf_kv": {
             "general.architecture": "qwen4exp",
             "qwen4exp.block_count": LAYERS,

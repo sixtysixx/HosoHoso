@@ -13,7 +13,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace basalt::models::deepseek41 {
+namespace swaggifier::models::deepseek41 {
 
 namespace {
 
@@ -136,4 +136,4 @@ void pretok_joyai(const char* text, size_t size, std::vector<size_t>& ends) {
     for (const Span& piece : pieces) ends.push_back(off[piece.b]);
 }
 
-}  // namespace basalt::models::deepseek41
+}  // namespace swaggifier::models::deepseek41

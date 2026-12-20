@@ -1,11 +1,11 @@
 @echo off
-rem Build Basalt-Ada for this machine: Windows x64, CUDA 13.5, sm_89.
+rem Build Swaggifier for this machine: Windows x64, CUDA 13.5, sm_89.
 rem
-rem   build_ada.cmd            configure build-ada (BASALT_MODELS defaults to nemochonk;qwen4exp)
+rem   build_ada.cmd            configure build-ada (SWAGGIFIER_MODELS defaults to nemochonk;qwen4exp)
 rem   build_ada.cmd build      build what was configured
 rem   build_ada.cmd clean      remove build-ada
 rem
-rem Override the model set with:  set BASALT_MODELS=all   (or "nemochonk;qwen4exp")
+rem Override the model set with:  set SWAGGIFIER_MODELS=all   (or "nemochonk;qwen4exp")
 rem Extra arguments are passed to the first cmake configure.
 setlocal
 call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat" >nul
@@ -31,9 +31,9 @@ if /I "%~1"=="build" (
   cmake --build build-ada -j %BUILD_JOBS%
   exit /b %errorlevel%
 )
-if not defined BASALT_MODELS set "BASALT_MODELS=nemochonk;qwen4exp"
+if not defined SWAGGIFIER_MODELS set "SWAGGIFIER_MODELS=nemochonk;qwen4exp"
 
 cmake -S . -B build-ada -G Ninja ^
   -DCMAKE_BUILD_TYPE=Release ^
   -DCMAKE_CUDA_ARCHITECTURES=89 ^
-  "-DBASALT_MODELS=%BASALT_MODELS%" %*
+  "-DSWAGGIFIER_MODELS=%SWAGGIFIER_MODELS%" %*

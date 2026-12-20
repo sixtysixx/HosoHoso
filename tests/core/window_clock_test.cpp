@@ -7,7 +7,7 @@
 // totals to milliseconds, and a Timer pushes a ring event only when its span reaches kRingMinNs: shorter pushes
 // nothing, longer pushes exactly one.  The single-thread checks compare before/after differences (the totals are
 // running sums); the two-owners checks use fresh threads whose parts start at 0, so they read exact amounts.
-#include "basalt/core/window_clock.hpp"
+#include "swaggifier/core/window_clock.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -15,8 +15,8 @@
 #include <cstdio>
 #include <thread>
 
-namespace wc = basalt::core::window_clock;
-namespace trace = basalt::core::trace;
+namespace wc = swaggifier::core::window_clock;
+namespace trace = swaggifier::core::trace;
 
 static int g_fail = 0;
 #define CHECK(c)                                                                          \
@@ -81,7 +81,7 @@ void two_owners_only_see_their_own_parts() {
     // two threads own windows at once; each fresh thread's parts start at 0, so the amounts it reads back are only
     // the ones it added itself - neither owner sees the other's parts
     wc::Totals r1{}, r2{};
-    basalt::core::WindowParts wp1{}, wp2{};
+    swaggifier::core::WindowParts wp1{}, wp2{};
     std::thread a([&] {
         wc::Owner o;
         wc::add(wc::Part::gpu_wait, 1111);
@@ -212,7 +212,7 @@ void totals_grow_and_fill_converts() {
     CHECK(after.launch >= before.launch && after.side_gpu_wait >= before.side_gpu_wait);
     CHECK(after.side_cpu >= before.side_cpu);
 
-    basalt::core::WindowParts p;
+    swaggifier::core::WindowParts p;
     wc::fill(p);
     CHECK(p.host_ms == 0);   // nothing times host work yet
     CHECK(p.gpu_wait_ms == (double) after.gpu_wait / 1e6);

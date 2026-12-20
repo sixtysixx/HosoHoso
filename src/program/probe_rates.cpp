@@ -2,13 +2,13 @@
 //
 // Each step reuses the code the microbenches use: the startup PCIe probe's burst timing and avx_bench's cold-expert
 // pool loop and its idle read.  A model's own peer path is measured through its ProbePeerPath.
-#include "basalt/core/gpu_mem_info.hpp"
-#include "basalt/program/probe_rates.hpp"
+#include "swaggifier/core/gpu_mem_info.hpp"
+#include "swaggifier/program/probe_rates.hpp"
 
-#include "basalt/kernels/cpu/cpu_quota.hpp"
-#include "basalt/kernels/cpu/native_expert.hpp"
-#include "basalt/platform/dynlib.hpp"
-#include "basalt/platform/memory.hpp"
+#include "swaggifier/kernels/cpu/cpu_quota.hpp"
+#include "swaggifier/kernels/cpu/native_expert.hpp"
+#include "swaggifier/platform/dynlib.hpp"
+#include "swaggifier/platform/memory.hpp"
 
 #include <cuda_runtime.h>
 
@@ -21,10 +21,10 @@
 #include <thread>
 #include <vector>
 
-namespace basalt::program {
+namespace swaggifier::program {
 namespace {
 
-namespace C = basalt::kernels::cpu;
+namespace C = swaggifier::kernels::cpu;
 double median(std::vector<double> v) {
     if (v.empty()) return 0.0;
     std::sort(v.begin(), v.end());
@@ -136,7 +136,7 @@ void step_facts(Probe& P) {
         size_t fr = 0, tot = 0;
         {
             core::OnDevice od(d);
-            basalt::core::gpu_mem_info(&fr, &tot);
+            swaggifier::core::gpu_mem_info(&fr, &tot);
         }
         int mclk = 0, bus = 0;
         cudaDeviceGetAttribute(&mclk, cudaDevAttrMemoryClockRate, d);
@@ -478,4 +478,4 @@ bool probe_rates(const ProbeEnv& env, std::FILE* out, std::string& err) {
     return true;
 }
 
-}  // namespace basalt::program
+}  // namespace swaggifier::program

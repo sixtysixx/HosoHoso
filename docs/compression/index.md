@@ -22,9 +22,9 @@ The fine-tuning and knowledge-injection workflow: benchmark-derived SFT data, Ar
 
 The companion notebook is [`notebooks/finetune_qwen4_distillkit_kaggle_colab.ipynb`](../../notebooks/finetune_qwen4_distillkit_kaggle_colab.ipynb).
 
-## Swaggified Basalt Packs
+## Swaggifier Native Packs
 
-Build the native Basalt engine, convert checkpoints to `.basalt` packs, and serve or benchmark them. See [Swaggified Basalt Packs](basalt.md).
+Build the native Swaggifier engine, convert checkpoints to `.swaggifier` packs, and serve or benchmark them. See [Swaggifier Native Packs](swaggifier-packs.md).
 
 ## Abliteration
 
@@ -57,7 +57,7 @@ Refusal-direction removal before allocation and quantization, with the direction
 | `tools/swaggifier/` | Component tree: `common/`, `compression/`, `finetune/`, `abliteration/`, `tuning/`, `gui/`, `tests/` |
 | `tools/swaggifier/gui/` | Wails3 GUI app (Go backend + vanilla-JS frontend); exe at `tools/swaggifier/gui/bin/swaggifier.exe` |
 | `tools/swaggifier/tests/` | Unit tests for compression, knowledge and abliteration scripts (`test_swaggifier.py`, `test_knowledge_data.py`, `test_abliterate.py`) |
-| `docs/compression/` | Component docs: `index.md`, `swaggifier.md`, `compression.md`, `finetune.md`, `basalt.md`, `abliteration.md`, `gui.md`, `results.md` |
+| `docs/compression/` | Component docs: `index.md`, `swaggifier.md`, `compression.md`, `finetune.md`, `swaggifier-packs.md`, `abliteration.md`, `gui.md`, `results.md` |
 | `docs/compression/results/` | Bench, PPL, type-map and log evidence |
 | large artifacts and logs | Gitignored and regenerable; keep them out of the repo |
 

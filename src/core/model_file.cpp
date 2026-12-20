@@ -1,10 +1,10 @@
-// src/core/model_file.cpp - the .basalt reader, the byte ranges the loaders share, a small JSON parser and the
+// src/core/model_file.cpp - the .swaggifier reader, the byte ranges the loaders share, a small JSON parser and the
 // hc8 table.  Host only.  See the header.
-#include "basalt/core/model_file.hpp"
+#include "swaggifier/core/model_file.hpp"
 
-#include "basalt/artifact/gguf_reader.hpp"
-#include "basalt/platform/file.hpp"
-#include "basalt/platform/memory.hpp"
+#include "swaggifier/artifact/gguf_reader.hpp"
+#include "swaggifier/platform/file.hpp"
+#include "swaggifier/platform/memory.hpp"
 
 #include <algorithm>
 #include <cerrno>
@@ -15,7 +15,7 @@
 #include <limits>
 #include <string>
 
-namespace basalt::core {
+namespace swaggifier::core {
 
 // ================================ byte ranges ================================
 
@@ -41,7 +41,7 @@ bool pread_direct(const std::string& path, void* dst, uint64_t n, uint64_t off) 
     if (n > kMaxU64 - off || off + n > kMaxU64 - (kAlign - 1)) return false;
     const int fd = platform::open_unbuffered(path);
     if (fd < 0) return false;
-    void* bounce = basalt::platform::alloc_aligned((size_t) (std::min<uint64_t>(n, kChunk) + 2 * kAlign), kAlign);
+    void* bounce = swaggifier::platform::alloc_aligned((size_t) (std::min<uint64_t>(n, kChunk) + 2 * kAlign), kAlign);
     if (bounce == nullptr) { platform::close_fd(fd); return false; }
     bool ok = true;
     for (uint64_t done = 0; ok && done < n;) {
@@ -58,7 +58,7 @@ bool pread_direct(const std::string& path, void* dst, uint64_t n, uint64_t off) 
         if (ok) std::memcpy((uint8_t*) dst + done, (uint8_t*) bounce + (pos - a0), (size_t) len);
         done += len;
     }
-    basalt::platform::free_aligned(bounce);
+    swaggifier::platform::free_aligned(bounce);
     platform::close_fd(fd);
     return ok;
 }
@@ -295,7 +295,7 @@ bool ModelFile::open(const std::string& path, std::string& err) {
     meta_loaded_ = false;
     uint64_t actual = 0;
     if (!platform::file_size(path, actual)) { err = "cannot open " + path; return false; }
-    if (actual < kHeaderBytes) { err = path + ": not a .basalt model file (too short)"; return false; }
+    if (actual < kHeaderBytes) { err = path + ": not a .swaggifier model file (too short)"; return false; }
     std::vector<uint8_t> head((size_t) kHeaderBytes);
     {
         const int fd = platform::open_fd_utf8(path);
@@ -306,14 +306,14 @@ bool ModelFile::open(const std::string& path, std::string& err) {
     }
     FileHeader h;
     std::memcpy(&h, head.data(), sizeof h);
-    if (std::memcmp(h.magic, kModelMagic, sizeof kModelMagic) != 0) {
-        err = path + ": not a .basalt model file (bad magic)";
+    if (!is_model_magic(h.magic)) {
+        err = path + ": not a .swaggifier model file (bad magic)";
         return false;
     }
     if (h.version != kModelVersion) {
-        err = path + ": .basalt version " + std::to_string(h.version) + ", this build reads version " +
+        err = path + ": .swaggifier version " + std::to_string(h.version) + ", this build reads version " +
               std::to_string(kModelVersion) +
-              (h.version < kModelVersion ? "; upgrade it with tools/migrations/basalt_v1_to_v2.py" : "");
+              (h.version < kModelVersion ? "; upgrade it with tools/migrations/swaggifier_v1_to_v2.py" : "");
         return false;
     }
     if (h.n_sections > kMaxSections) { err = path + ": the section table is too long"; return false; }
@@ -497,7 +497,11 @@ bool hc8_read(const FileRange& r, std::map<std::string, Hc8Copy>& out, std::stri
     out.clear();
     Hc8Header h{};
     if (!read_range_at(r, 0, &h, sizeof h, err)) return false;
-    if (std::memcmp(h.magic, "BASALTH8", 8) != 0 || h.version != 1) { err = "hc8: bad magic or version in " + r.path; return false; }
+    static constexpr char kLegacyHc8Magic[8] = {0x42, 0x41, 0x53, 0x41, 0x4C, 0x54, 0x48, 0x38};
+    if ((std::memcmp(h.magic, "SWAGGIF8", 8) != 0 && std::memcmp(h.magic, kLegacyHc8Magic, 8) != 0) || h.version != 1) {
+        err = "hc8: bad magic or version in " + r.path;
+        return false;
+    }
     const uint64_t total = r.size();
     if (h.n_entries > 4096) { err = "hc8: implausible entry count"; return false; }
     std::vector<Hc8Entry> entries(h.n_entries);
@@ -585,4 +589,4 @@ const HcFp8Copy* hc_fp8_find(const std::string& name, int rows, int cols) {
 bool hc_fp8_loaded() { return !hc_fp8_table().empty(); }
 const std::map<std::string, HcFp8Copy>& hc_fp8_all() { return hc_fp8_table(); }
 
-}  // namespace basalt::core
+}  // namespace swaggifier::core

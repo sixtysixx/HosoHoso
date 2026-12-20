@@ -14,26 +14,26 @@
 // The layer split (model.hpp card_of): the second card runs its layers' visits on its own scratch and streams, and a window
 // crosses between the cards where walk.hpp's split_walk says, the row buffers the next card reads going through page-locked
 // RAM (consumer cards have no peer access). The whole window, both cards' launches and the crossings, is one graph.
-#include "basalt/core/device_copy.hpp"
-#include "basalt/core/conversation_cache.hpp"
-#include "basalt/core/graph.hpp"
-#include "basalt/core/pooled_kv.hpp"
-#include "basalt/core/on_device.hpp"
-#include "basalt/core/vmm.hpp"
-#include "basalt/core/window_sync.hpp"
-#include "basalt/kernels/bf16_gemv.hpp"
-#include "basalt/kernels/dense_ops.hpp"
-#include "basalt/kernels/iq_kernels.hpp"
-#include "basalt/kernels/logprobs.hpp"
-#include "basalt/kernels/native_mmvq.hpp"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/kernels/router.hpp"
-#include "basalt/kernels/row_norm.hpp"
-#include "basalt/kernels/sampler.hpp"
-#include "basalt/log.hpp"
-#include "basalt/model/batch_driver.hpp"
-#include "basalt/models/inkling2/kernels.hpp"
-#include "basalt/program/expert_spill.hpp"
+#include "swaggifier/core/device_copy.hpp"
+#include "swaggifier/core/conversation_cache.hpp"
+#include "swaggifier/core/graph.hpp"
+#include "swaggifier/core/pooled_kv.hpp"
+#include "swaggifier/core/on_device.hpp"
+#include "swaggifier/core/vmm.hpp"
+#include "swaggifier/core/window_sync.hpp"
+#include "swaggifier/kernels/bf16_gemv.hpp"
+#include "swaggifier/kernels/dense_ops.hpp"
+#include "swaggifier/kernels/iq_kernels.hpp"
+#include "swaggifier/kernels/logprobs.hpp"
+#include "swaggifier/kernels/native_mmvq.hpp"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/kernels/router.hpp"
+#include "swaggifier/kernels/row_norm.hpp"
+#include "swaggifier/kernels/sampler.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/model/batch_driver.hpp"
+#include "swaggifier/models/inkling2/kernels.hpp"
+#include "swaggifier/program/expert_spill.hpp"
 #include "models/inkling2/caches.hpp"
 #include "models/inkling2/cpu_experts.hpp"
 #include "models/inkling2/dspark.hpp"   // DSPARK HOOK
@@ -59,10 +59,10 @@
 #include <utility>
 #include <vector>
 
-namespace basalt::models::inkling2 {
+namespace swaggifier::models::inkling2 {
 namespace {
 
-namespace bk = basalt::kernels;
+namespace bk = swaggifier::kernels;
 
 // A card with less L2 than this loses more to the guessed experts' prefetch (it evicts the core layers' attention and
 // projection working set from L2) than the prefetch saves; such a card leaves the guess out.
@@ -282,15 +282,15 @@ public:
                 const CardShare sh = lookup_share(tally_h_, loan);
                 const uint64_t all = sh.all, card = sh.card;
                 if (m_.peer_device() >= 0)
-                    basalt::log::info("basalt inkling2", "experts: %llu decode lookups, %.2f%% on the card, %llu on GPU %d, %llu on the CPU",
+                    swaggifier::log::info("swaggifier inkling2", "experts: %llu decode lookups, %.2f%% on the card, %llu on GPU %d, %llu on the CPU",
                                       (unsigned long long) all, all ? 100.0 * (double) card / (double) all : 100.0,
                                       (unsigned long long) sh.peer, m_.peer_device(), (unsigned long long) (all - card - sh.peer));
                 else
-                    basalt::log::info("basalt inkling2", "experts: %llu decode lookups, %.2f%% on the card, %llu on the CPU",
+                    swaggifier::log::info("swaggifier inkling2", "experts: %llu decode lookups, %.2f%% on the card, %llu on the CPU",
                                       (unsigned long long) all, all ? 100.0 * (double) card / (double) all : 100.0,
                                       (unsigned long long) (all - card));
                 if (loan > 0)
-                    basalt::log::info("basalt inkling2", "experts: %llu of the card's decode lookups went to loaned copies",
+                    swaggifier::log::info("swaggifier inkling2", "experts: %llu of the card's decode lookups went to loaned copies",
                                       (unsigned long long) loan);
             }
         }
@@ -459,7 +459,7 @@ public:
             visit_layer_ = (int32_t*) alloc(g_.visits.size() * 4, ok);
             std::vector<int32_t> layer;
             for (const Visit& v : g_.visits) layer.push_back(v.layer);
-            if (ok && basalt::core::device_copy(visit_layer_, layer.data(), layer.size() * 4, cudaMemcpyHostToDevice) != cudaSuccess) ok = false;
+            if (ok && swaggifier::core::device_copy(visit_layer_, layer.data(), layer.size() * 4, cudaMemcpyHostToDevice) != cudaSuccess) ok = false;
         }
         rec_blobs_ = (unsigned long long*) alloc((size_t) g_.visits.size() * kAheadExperts * 8, ok);
         rec_n_ = (int32_t*) alloc((size_t) g_.visits.size() * 4, ok);
@@ -497,7 +497,7 @@ public:
         lane_[0].fl_ev = fl_ev_;
         lane_[0].fl_join = fl_join_;
         for (int c = 0; c < m_.cards(); ++c) lane_[c].fl_blocks = fill_blocks(m_.card_device(c));
-        if (first) basalt::log::info("basalt inkling2", "projection fill: %d blocks", lane_[0].fl_blocks);
+        if (first) swaggifier::log::info("swaggifier inkling2", "projection fill: %d blocks", lane_[0].fl_blocks);
         lane_[0].guess_pf = guess_prefetch_fits(lane_[0].device);
         lane_[1].x = &sh_->x1;
         for (const VisitCache& c : vc_) {   // (a pooled region's pages come zeroed when it is mapped)
@@ -563,7 +563,7 @@ public:
             if (!forward(r.tokens + t0, nullptr, n, r.pos + t0, head, err)) {
                 if (!m_.wedged() && m_.loaned() != loaned_before) {
                     m_.wedge();
-                    basalt::log::error("basalt inkling2", "a window failed after publishing prompt loan copies; restart the engine");
+                    swaggifier::log::error("swaggifier inkling2", "a window failed after publishing prompt loan copies; restart the engine");
                 }
                 return {model::Status::Error, "inkling2: " + err};
             }
@@ -959,7 +959,7 @@ public:
 
     model::Result copy_logits(int row, float* out) override {
         if (!logits_ || logits_gen_ != sh_->logits_gen || row < 0 || row >= head_rows_) return {model::Status::Error, "inkling2: no logits for that row"};
-        if (basalt::core::device_copy(out, logits_ + (size_t) row * g_.n_vocab, (size_t) g_.n_vocab * 4, cudaMemcpyDeviceToHost) != cudaSuccess)
+        if (swaggifier::core::device_copy(out, logits_ + (size_t) row * g_.n_vocab, (size_t) g_.n_vocab * 4, cudaMemcpyDeviceToHost) != cudaSuccess)
             return {model::Status::Error, "inkling2: copying the logits failed"};
         return {};
     }
@@ -1041,7 +1041,7 @@ public:
         for (const core::PooledKv& p : pooled_) ok = ok && p.usable();
         if (!ok && !m_.wedged()) {
             m_.wedge();
-            basalt::log::error("basalt inkling2", "a cache's device memory could not be confirmed: every later request is refused");
+            swaggifier::log::error("swaggifier inkling2", "a cache's device memory could not be confirmed: every later request is refused");
         }
         return ok;
     }
@@ -1161,7 +1161,7 @@ public:
             // took it). As without the count: read the card again, send copies back for the grow and try once more. From
             // here placement depends on that reading, which the line says once for each episode of refusals.
             if (m_.grow_short())
-                basalt::log::warn("basalt inkling2", "elastic spill: placement changed by a memory shortage at position %lld (%s)",
+                swaggifier::log::warn("swaggifier inkling2", "elastic spill: placement changed by a memory shortage at position %lld (%s)",
                                   (long long) at, err.c_str());
             m_.sync_room();
             backing0 = backing_bytes();   // the reading includes what the first try mapped
@@ -1264,9 +1264,9 @@ public:
             Session& o = *owners[i];
             samples[i].resize((size_t) expert_pairs());
             if (core::window_sync::host_sync(o.stream_) != cudaSuccess ||
-                basalt::core::device_copy(samples[i].data(), o.heat_tally_, samples[i].size() * 4, cudaMemcpyDeviceToHost) != cudaSuccess) {
+                swaggifier::core::device_copy(samples[i].data(), o.heat_tally_, samples[i].size() * 4, cudaMemcpyDeviceToHost) != cudaSuccess) {
                 m_.wedge();   // no ranking from a partial sample
-                basalt::log::error("basalt inkling2", "expert lookup counters could not be read; restart the engine");
+                swaggifier::log::error("swaggifier inkling2", "expert lookup counters could not be read; restart the engine");
                 return false;
             }
         }
@@ -1319,7 +1319,7 @@ public:
         tally_dirty_ = true;
         if (!refresh_tally()) {
             m_.wedge();
-            basalt::log::error("basalt inkling2", "expert lookup counters could not be read; restart the engine");
+            swaggifier::log::error("swaggifier inkling2", "expert lookup counters could not be read; restart the engine");
             return false;
         }
         hits_.settle(tally_h_, g_.n_expert, [&](int l, int e) { return served(l, e); });
@@ -1427,7 +1427,7 @@ public:
             k.v.resize_for_overwrite(run);
             const auto down = [](const void* dev, core::ConversationBuffer& to) {
                 return to.visit(0, to.size(), [&](uint8_t* p, size_t n, size_t at) {
-                    return basalt::core::device_copy(p, (const uint8_t*) dev + at, n, cudaMemcpyDeviceToHost) == cudaSuccess;
+                    return swaggifier::core::device_copy(p, (const uint8_t*) dev + at, n, cudaMemcpyDeviceToHost) == cudaSuccess;
                 });
             };
             if (!down(c.k, k.k) || !down(c.v, k.v)) return {model::Status::Error, "inkling2: reading a cache back failed"};
@@ -1454,7 +1454,7 @@ public:
                 return {model::Status::Error, "inkling2: a parked conversation has other caches"};
             const auto up = [&](void* dev, const core::ConversationBuffer& from) {
                 return from.visit(0, run, [&](const uint8_t* p, size_t n, size_t at) {
-                    return basalt::core::device_copy((uint8_t*) dev + at, p, n, cudaMemcpyHostToDevice) == cudaSuccess;
+                    return swaggifier::core::device_copy((uint8_t*) dev + at, p, n, cudaMemcpyHostToDevice) == cudaSuccess;
                 });
             };
             if (!up(c.k, kv[i].k) || !up(c.v, kv[i].v)) return {model::Status::Error, "inkling2: writing a cache back failed"};
@@ -1851,7 +1851,7 @@ private:
                                w.blob_table, x.ex_ptr_, x.ex_start_, x.ex_ng_, x.ex_dst_, x.ex_tok_, k.stream,
                                k.ex_tally + (size_t) l * g_.n_expert, k.rec_blobs + (size_t) vi * kAheadExperts, k.rec_n + vi);
         } else {
-            basalt::kernels::moe_plan(ids, rows, g_.n_used, g_.n_expert, w.blob_table, x.ex_ptr_, x.ex_start_, x.ex_ng_, x.ex_dst_, x.ex_tok_, k.stream,
+            swaggifier::kernels::moe_plan(ids, rows, g_.n_used, g_.n_expert, w.blob_table, x.ex_ptr_, x.ex_start_, x.ex_ng_, x.ex_dst_, x.ex_tok_, k.stream,
                      k.ex_tally + (size_t) l * g_.n_expert, k.rec_blobs + (size_t) vi * kAheadExperts, k.rec_n + vi);
         }
         if (on_cpu) sh_->cpu->start(l, rows, ids, k.stream);
@@ -2051,7 +2051,7 @@ private:
             err.clear();
             if (!retried && graphs_.evict_oldest()) continue;
             if (graphless_.empty())
-                basalt::log::warn("basalt inkling2", "a window's graph found no device memory: windows of its shape run without one");
+                swaggifier::log::warn("swaggifier inkling2", "a window's graph found no device memory: windows of its shape run without one");
             graphless_.insert(key);
             body(rows, head, full_keys);
             return true;
@@ -2087,7 +2087,7 @@ private:
         }
         if (!out) {
             m_.wedge();
-            basalt::log::error("basalt inkling2", "a projection fill's completion could not be confirmed; restart the engine");
+            swaggifier::log::error("swaggifier inkling2", "a projection fill's completion could not be confirmed; restart the engine");
         }
         return out;
     }
@@ -2506,4 +2506,4 @@ std::unique_ptr<model::ModelSession> make_session(InklingModel& model, std::stri
     return s;
 }
 
-}  // namespace basalt::models::inkling2
+}  // namespace swaggifier::models::inkling2

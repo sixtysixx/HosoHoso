@@ -8,11 +8,11 @@
 // stages V in shared memory, then sums four output channels. For deep INT8 reads, a block instead shares its slice's K/V tiles
 // across consecutive rows of the same conversation. Both paths merge a row's slices with its sink, gate the heads and round to
 // the output projection's q8_1 blocks.
-#include "basalt/kernels/kv_fp4.cuh"
-#include "basalt/kernels/pdl.hpp"
-#include "basalt/kernels/q8_1_finite.hpp"
-#include "basalt/log.hpp"
-#include "basalt/models/inkling2/kernels.hpp"
+#include "swaggifier/kernels/kv_fp4.cuh"
+#include "swaggifier/kernels/pdl.hpp"
+#include "swaggifier/kernels/q8_1_finite.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/models/inkling2/kernels.hpp"
 #include "window_plan.hpp"
 #include "attn_mma.cuh"
 #include "prep.cuh"
@@ -32,10 +32,10 @@
 #include <tuple>
 #include <vector>
 
-namespace basalt::models::inkling2 {
+namespace swaggifier::models::inkling2 {
 namespace {
 
-namespace bk = basalt::kernels;
+namespace bk = swaggifier::kernels;
 
 constexpr int kWarps = 4;
 constexpr int kTile = 32;
@@ -1463,7 +1463,7 @@ struct FusedSmem {
     float pacc[kGroup][kHeadDim];
 };
 
-#if BASALT_CUDA_CC >= 90
+#if SWAGGIFIER_CUDA_CC >= 90
 template <bool FP8, bool INT8, int ROWS, bool NVFP4 = false>
 __global__ void __cluster_dims__(1, 1, kClusterSplits) __launch_bounds__(kWarps * 32) attn_fused_kernel(AttnPrep pa, AttnArgs a) {
     namespace cg = cooperative_groups;
@@ -1781,7 +1781,7 @@ __global__ void __cluster_dims__(1, 1, kClusterSplits) __launch_bounds__(kWarps 
     // are complete, their values are in the stores above
     asm volatile("barrier.cluster.arrive.relaxed.aligned;\n\tbarrier.cluster.wait.aligned;" ::: "memory");
 }
-#endif  // BASALT_CUDA_CC >= 90
+#endif  // SWAGGIFIER_CUDA_CC >= 90
 
 int launch_splits(int64_t max_keys, int slices) {
     return (int) std::min<int64_t>(slices, std::max<int64_t>(kWindowMmaSplits, (max_keys + 63) / 64));
@@ -1874,7 +1874,7 @@ void log_mma_plan(int dev, const MmaDevice& d, const char* geometry, const char*
                   bool registers = false) {
     const char* name = registers ? (plan.ping_pong ? "registers-ping-pong" : "registers") :
                        plan.stages == 0 ? "direct" : plan.ping_pong ? "ping-pong-ring" : "ring";
-    basalt::log::info("basalt inkling2", "INT8 MMA CUDA%d %s/%s plan=%s stages=%d shared=%zuB resident=%d CTAs/SM slots=%d",
+    swaggifier::log::info("swaggifier inkling2", "INT8 MMA CUDA%d %s/%s plan=%s stages=%d shared=%zuB resident=%d CTAs/SM slots=%d",
                       dev, geometry, regime, name, plan.stages, plan.shared, plan.resident, d.sms * plan.resident);
 }
 
@@ -1909,7 +1909,7 @@ const MmaDevice& mma_device(int dev) {
         check_mma_probe(cudaMemcpyToSymbol(c_slices, &d.slices, sizeof(int)));
         std::string per;
         for (const int r : resident) per += (per.empty() ? "" : "/") + std::to_string(r);
-        basalt::log::info("basalt inkling2", "attention slices %d (SMs %d, resident %s)", d.slices, d.sms, per.c_str());
+        swaggifier::log::info("swaggifier inkling2", "attention slices %d (SMs %d, resident %s)", d.slices, d.sms, per.c_str());
         if (d.singleton.resident > 0) log_mma_plan(dev, d, "singleton", "all", d.singleton);
         const char* geometries[] = {"narrow", "one-slab", "two-slab"};
         for (int g = 0; g < 3; ++g) {
@@ -1958,7 +1958,7 @@ bool mma_windows(int dev, cudaStream_t stream) {
         const bool ok = probe_registers(attn_mma_split_kernel<1, false, false, true>, sizeof(MmaSmem<1>), found[0]) &&
                         probe_registers(attn_mma_split_kernel<2, false, false, true>, sizeof(MmaSmem<2>), found[1]);
         if (!ok)
-            basalt::log::warn("basalt inkling2",
+            swaggifier::log::warn("swaggifier inkling2",
                               "INT8 MMA CUDA%d windows: the register plans could not be loaded; the rings serve", dev);
         const char* geometries[] = {"one-slab", "two-slab"};
         for (int s = 0; s < 2; ++s) {
@@ -2305,7 +2305,7 @@ void attention_decode_int8_test_set_slices(int slices) {
 
 void attention_window(const AttnPrep& pa, const AttnArgs& a, int rows, int64_t max_keys, void* scratch, void* stream) {
     if (rows <= 0) return;
-#if BASALT_CUDA_CC < 90
+#if SWAGGIFIER_CUDA_CC < 90
     decode_prepare(pa, rows, stream);
     attention_decode(a, rows, max_keys, scratch, nullptr, stream);
 #else
@@ -2354,4 +2354,4 @@ void attention_window(const AttnPrep& pa, const AttnArgs& a, int rows, int64_t m
 #endif
 }
 
-}  // namespace basalt::models::inkling2
+}  // namespace swaggifier::models::inkling2

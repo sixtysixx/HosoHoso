@@ -1,6 +1,6 @@
 // Device waits with a host writer of mapped flags and payloads.
-#include "basalt/kernels/doorbell.cuh"
-#include "basalt/kernels/elementwise.hpp"
+#include "swaggifier/kernels/doorbell.cuh"
+#include "swaggifier/kernels/elementwise.hpp"
 
 #include <cuda_runtime.h>
 
@@ -13,7 +13,7 @@
 
 namespace {
 
-namespace bk = basalt::kernels;
+namespace bk = swaggifier::kernels;
 using Clock = std::chrono::steady_clock;
 using SystemWord = cuda::atomic_ref<uint32_t, cuda::thread_scope_system>;
 using namespace std::chrono_literals;

@@ -1,17 +1,17 @@
 // src/models/nemochonk/adapter.cpp - NemoChonk ModelAdapter implementation
 #include "models/nemochonk/adapter.hpp"
 
-#include "basalt/model/adapter.hpp"
-#include "basalt/model/flags.hpp"
-#include "basalt/program/grammar/tool_form.hpp"
-#include "basalt/program/options.hpp"
-#include "basalt/program/tekken_forms.hpp"
+#include "swaggifier/model/adapter.hpp"
+#include "swaggifier/model/flags.hpp"
+#include "swaggifier/program/grammar/tool_form.hpp"
+#include "swaggifier/program/options.hpp"
+#include "swaggifier/program/tekken_forms.hpp"
 #include "models/nemochonk/meta.hpp"
 #include "models/nemochonk/model.hpp"
 
 #include <memory>
 
-namespace basalt::models::nemochonk {
+namespace swaggifier::models::nemochonk {
 namespace {
 
 class Adapter final : public model::ModelAdapter {
@@ -88,4 +88,4 @@ std::unique_ptr<model::ModelAdapter> make_adapter() {
     return std::make_unique<Adapter>();
 }
 
-}  // namespace basalt::models::nemochonk
+}  // namespace swaggifier::models::nemochonk

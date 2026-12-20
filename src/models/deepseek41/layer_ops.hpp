@@ -2,18 +2,18 @@
 // experts and the shared expert. The layer loop calls these; the default implementation reports what is missing.
 #pragma once
 
-#include "basalt/core/checkpoint_regions.hpp"
-#include "basalt/core/conversation_cache.hpp"
+#include "swaggifier/core/checkpoint_regions.hpp"
+#include "swaggifier/core/conversation_cache.hpp"
 
 #include <cstdint>
 #include <memory>
 #include <string>
 
-namespace basalt::core {
+namespace swaggifier::core {
 class ExpertTier;
 }
 
-namespace basalt::models::deepseek41 {
+namespace swaggifier::models::deepseek41 {
 
 class DsModel;
 
@@ -135,4 +135,4 @@ public:
 /// every layer, the way a single card runs them.
 std::unique_ptr<LayerOps> make_kernel_ops(const DsModel& model, std::string& err, int card = 0, uint64_t extra_fixed = 0);
 
-}  // namespace basalt::models::deepseek41
+}  // namespace swaggifier::models::deepseek41

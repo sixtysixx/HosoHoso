@@ -1,14 +1,14 @@
 // src/models/ernie55/context_policy.hpp - KV cache precision & context sizing for ERNIE-5.5-Flash (CPU-only).
 #pragma once
 
-#include "basalt/core/elastic_kv.hpp"
-#include "basalt/models/ernie55/cache_layout.hpp"
+#include "swaggifier/core/elastic_kv.hpp"
+#include "swaggifier/models/ernie55/cache_layout.hpp"
 
 #include <algorithm>
 #include <cstdint>
 #include <string>
 
-namespace basalt::models::ernie55::ctxp {
+namespace swaggifier::models::ernie55::ctxp {
 
 enum class CacheFormat { Fp8, Fp16 };
 
@@ -109,4 +109,4 @@ inline TierReserve plan_tier_reserve(uint64_t home_prompt_bytes, uint64_t mmq_he
     return r;
 }
 
-}  // namespace basalt::models::ernie55::ctxp
+}  // namespace swaggifier::models::ernie55::ctxp

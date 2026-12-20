@@ -1,10 +1,10 @@
 // src/models/qwen4exp/serve/tier_profile.cpp - tier profile operations.
-#include "basalt/models/qwen4exp/shared_names.hpp"
+#include "swaggifier/models/qwen4exp/shared_names.hpp"
 #include "qfn_engine.hpp"
 
 #include <functional>
 
-namespace basalt::models::qwen4exp::serve {
+namespace swaggifier::models::qwen4exp::serve {
 
 // write the learned profile (between requests and at QUIT: a prompt's lent slots are back by then).  A swap
 // still in flight counts as done - its expert is resident once the copy lands.  `why`: for the log.
@@ -14,17 +14,17 @@ void QfnEngine::save_profile(const char* why) {
     for (size_t i = 0; i < host_res.size(); ++i) resident[i] = host_res[i] >= 0;
     for (const auto& p : pending) resident[(size_t) p.first] = 1;
     std::string e;
-    const auto ranked = basalt::core::rank_learned_profile(g.n_layers, g.n_expert, resident, heat,
+    const auto ranked = swaggifier::core::rank_learned_profile(g.n_layers, g.n_expert, resident, heat,
                                                            profile_loaded);
-    if (basalt::core::write_expert_profile(o.expert_profile_save, g.n_layers, g.n_expert, ranked, e))
-        basalt::log::info("basalt serve", "expert profile saved to %s (%s)", o.expert_profile_save.c_str(),
+    if (swaggifier::core::write_expert_profile(o.expert_profile_save, g.n_layers, g.n_expert, ranked, e))
+        swaggifier::log::info("swaggifier serve", "expert profile saved to %s (%s)", o.expert_profile_save.c_str(),
                      why);
     else
-        basalt::log::warn("basalt serve", "the expert profile was not saved: %s", e.c_str());
+        swaggifier::log::warn("swaggifier serve", "the expert profile was not saved: %s", e.c_str());
     profile_saved_at = Clock::now();
 }
 
-// PROBE adapt [every=N] [swaps=N] [decay=F] [profile=FILE], between requests (basalt-probe): the expert tiers
+// PROBE adapt [every=N] [swaps=N] [decay=F] [profile=FILE], between requests (swaggifier-probe): the expert tiers
 // go back to their placement at READY, or with FILE to its ranking placed rank for rank into the same slots;
 // the routing counts, the round counter and the draft policy start again; the session's cached prompts are
 // dropped; the adaptive tier's settings apply to the requests that follow.  Only slots whose expert differs
@@ -69,13 +69,13 @@ bool QfnEngine::probe_adapt(const std::string& cmd, std::string& e) {
         for (size_t i = 0; i < peer_at_start.size(); ++i)
             if (peer_at_start[i] >= 0) want_peer.emplace_back(peer_at_start[i], (int32_t) i);
     } else {
-        const auto& lay = basalt::kernels::cpu::expert_layout();
+        const auto& lay = swaggifier::kernels::cpu::expert_layout();
         for (int64_t l = 1; l < g.n_layers; ++l)
             if (lay.blob_bytes(l) != lay.blob_bytes(0)) { e = "PROBE adapt: profile= needs one blob size"; return false; }
         if (xcache.per_layer_admission()) { e = "PROBE adapt: profile= needs a cache shared by all layers"; return false; }
         std::vector<std::pair<int32_t, int32_t>> q;
         int64_t qslots = 0;
-        if (!basalt::core::read_expert_profile(basalt::core::FileRange(pfile), g.n_layers, g.n_expert, q, qslots, e)) {
+        if (!swaggifier::core::read_expert_profile(swaggifier::core::FileRange(pfile), g.n_layers, g.n_expert, q, qslots, e)) {
             e = "PROBE adapt: " + e;
             return false;
         }
@@ -123,7 +123,7 @@ bool QfnEngine::probe_adapt(const std::string& cmd, std::string& e) {
         return false;
     }
     // the main card: an expert leaving a slot without a RAM place takes a free one first (as a round's swap)
-    const auto& lay = basalt::kernels::cpu::expert_layout();
+    const auto& lay = swaggifier::kernels::cpu::expert_layout();
     const int64_t live_slots = xcache.slots();
     std::vector<int32_t> holder((size_t) live_slots, -1);   // slot -> residency index
     for (size_t i = 0; i < host_res.size(); ++i)
@@ -133,7 +133,7 @@ bool QfnEngine::probe_adapt(const std::string& cmd, std::string& e) {
     std::vector<std::pair<int32_t, int32_t>> todo, later;
     // a missing expert takes only a free slot its blob fits: with sized slots (layers of different blob sizes) a
     // smaller layer's slot would be overrun
-    const auto fits_in = [&](const basalt::core::ExpertCache& c) {
+    const auto fits_in = [&](const swaggifier::core::ExpertCache& c) {
         return [&c, &lay, n_expert = g.n_expert](size_t sl, int32_t i) {
             const uint64_t* off = c.slot_offsets();
             if (off == nullptr) return true;
@@ -227,7 +227,7 @@ bool QfnEngine::probe_adapt(const std::string& cmd, std::string& e) {
                     e = "PROBE adapt: an evicted expert has no RAM place";
                     return false;
                 }
-                host_res[(size_t) m.out] = basalt::core::kNotResident;
+                host_res[(size_t) m.out] = swaggifier::core::kNotResident;
                 holder[(size_t) m.slot] = -1;
                 srcp->prefetch(lo, eo);
             }
@@ -297,7 +297,7 @@ bool QfnEngine::probe_adapt(const std::string& cmd, std::string& e) {
 
 
 // PROBE set share=F: the CPU pool's share of a prompt's streamed experts; PROBE adapt: above
-basalt::model::Result QfnEngine::probe_command(const std::string& line) {
+swaggifier::model::Result QfnEngine::probe_command(const std::string& line) {
     std::string e;
     if (line.rfind("PROBE set ", 0) == 0) {
         std::istringstream kvs(line.substr(10));
@@ -306,16 +306,16 @@ basalt::model::Result QfnEngine::probe_command(const std::string& line) {
             const std::string key = eq == std::string::npos ? kv : kv.substr(0, eq);
             const double v = eq == std::string::npos ? -1.0 : std::atof(kv.c_str() + eq + 1);
             if (key == "share" && v >= 0 && v <= 1) sp.set_cpu_share(v);
-            else return {basalt::model::Status::Error, "PROBE: bad setting " + kv};
+            else return {swaggifier::model::Status::Error, "PROBE: bad setting " + kv};
         }
         return {};
     }
     if (line == "PROBE adapt" || line.rfind("PROBE adapt ", 0) == 0) {
         ba_join();
-        if (!finish_loan_return(true, e) || !probe_adapt(line, e)) return {basalt::model::Status::Error, e};
+        if (!finish_loan_return(true, e) || !probe_adapt(line, e)) return {swaggifier::model::Status::Error, e};
         return {};
     }
-    return {basalt::model::Status::NotImplemented, "PROBE: expected PROBE rates, PROBE set or PROBE adapt"};
+    return {swaggifier::model::Status::NotImplemented, "PROBE: expected PROBE rates, PROBE set or PROBE adapt"};
 }
 
-}  // namespace basalt::models::qwen4exp::serve
+}  // namespace swaggifier::models::qwen4exp::serve

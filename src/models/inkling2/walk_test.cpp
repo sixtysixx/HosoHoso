@@ -1,7 +1,7 @@
 // src/models/inkling2/walk_test.cpp - the walk against the forward it replaces: a forward that copies each kept input into
 // a buffer of its own. Both are run over symbols (each visit's output a distinct value); every input, block and bank entry
 // a step reads must hold the value that forward reads there.
-#include "basalt/core/model_format.hpp"
+#include "swaggifier/core/model_format.hpp"
 #include "models/inkling2/pack.hpp"
 #include "models/inkling2/walk.hpp"
 
@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-using namespace basalt::models::inkling2;
+using namespace swaggifier::models::inkling2;
 
 namespace {
 
@@ -171,7 +171,7 @@ void check_split(int cut) {
 }
 
 bool write_pack_file(const std::filesystem::path& path, const std::string& meta, const std::string& layout) {
-    namespace bc = basalt::core;
+    namespace bc = swaggifier::core;
     const uint64_t off_meta = bc::kSectionAlign;
     const uint64_t off_layout = 2 * bc::kSectionAlign;
     const uint64_t file_bytes = off_layout + layout.size();
@@ -241,7 +241,7 @@ std::string make_layout(int layers, unsigned long long blob_bytes, int dup_layer
 void check_pack_validation() {
     const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     const std::filesystem::path tmp =
-        std::filesystem::temp_directory_path() / ("basalt_inkling2_pack_test_" + std::to_string(stamp) + ".basalt");
+        std::filesystem::temp_directory_path() / ("swaggifier_inkling2_pack_test_" + std::to_string(stamp) + ".swaggifier");
     struct Cleanup {
         const std::filesystem::path& p;
         ~Cleanup() {

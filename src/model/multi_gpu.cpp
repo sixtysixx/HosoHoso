@@ -1,5 +1,5 @@
-// src/model/multi_gpu.cpp - see include/basalt/model/multi_gpu.hpp.
-#include "basalt/model/multi_gpu.hpp"
+// src/model/multi_gpu.cpp - see include/swaggifier/model/multi_gpu.hpp.
+#include "swaggifier/model/multi_gpu.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -7,7 +7,7 @@
 #include <cstdio>
 #include <limits>
 
-namespace basalt::model {
+namespace swaggifier::model {
 
 namespace {
 
@@ -283,4 +283,4 @@ std::string gpu_parts_line(const GpuCards& c, const std::vector<std::string>& pa
     return line;
 }
 
-}  // namespace basalt::model
+}  // namespace swaggifier::model

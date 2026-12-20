@@ -34,7 +34,7 @@ bool file_exists(const std::string& p) {
 std::string fixture() {
     if (const char* e = std::getenv("GLM5NEXT_TINY_PACK"); e && *e && file_exists(e)) return e;
 #ifdef GLM_SRC_DIR
-    const std::string out = "/tmp/glm5next_tiny_test.basalt";
+    const std::string out = "/tmp/glm5next_tiny_test.swaggifier";
     const std::string cmd = "python3 '" GLM_SRC_DIR "/tools/convert/glm5next_tiny_pack.py' '" + out + "' >/dev/null 2>&1";
     if (std::system(cmd.c_str()) == 0 && file_exists(out)) return out;
 #endif
@@ -68,9 +68,9 @@ int main() {
         return 0;
     }
 
-    basalt::models::glm5next::Pack p;
+    swaggifier::models::glm5next::Pack p;
     std::string err;
-    const bool ok = basalt::models::glm5next::open_pack(path, p, err);
+    const bool ok = swaggifier::models::glm5next::open_pack(path, p, err);
     check(ok, "open_pack succeeds");
     if (!ok) {
         std::printf("open_pack error: %s\n", err.c_str());
@@ -172,7 +172,7 @@ int main() {
         if (shaped) {
             bytes[line + 2] = '0';   // ggml type 0 (F32) for the gate/up rows
             bytes[line + 3] = ' ';
-            const std::string copy = "/tmp/glm5next_fp32_experts.basalt";
+            const std::string copy = "/tmp/glm5next_fp32_experts.swaggifier";
             bool written = false;
             if (FILE* w = std::fopen(copy.c_str(), "wb")) {
                 written = std::fwrite(bytes.data(), 1, bytes.size(), w) == bytes.size();
@@ -180,9 +180,9 @@ int main() {
             }
             check(written, "the patched copy was written");
             if (written) {
-                basalt::models::glm5next::Pack q;
+                swaggifier::models::glm5next::Pack q;
                 std::string qerr;
-                check(!basalt::models::glm5next::open_pack(copy, q, qerr),
+                check(!swaggifier::models::glm5next::open_pack(copy, q, qerr),
                       "a pack whose experts are fp32 is refused at the open");
                 check(qerr.find("F32 (gate/up)") != std::string::npos, "the refusal names the type");
                 check(qerr.find("layer 1") != std::string::npos, "the refusal names the layer");
@@ -208,7 +208,7 @@ int main() {
             check(at != std::string::npos, "the fixture's meta names block_count");
             if (at != std::string::npos) {
                 bytes[at + 1] = 'x';   // "block_count" -> "xbck_count", same length, so only the name changed
-                const std::string copy = "/tmp/glm5next_renamed_key.basalt";
+                const std::string copy = "/tmp/glm5next_renamed_key.swaggifier";
                 bool written = false;
                 if (FILE* w = std::fopen(copy.c_str(), "wb")) {
                     written = std::fwrite(bytes.data(), 1, bytes.size(), w) == bytes.size();
@@ -216,9 +216,9 @@ int main() {
                 }
                 check(written, "the renamed copy was written");
                 if (written) {
-                    basalt::models::glm5next::Pack q;
+                    swaggifier::models::glm5next::Pack q;
                     std::string qerr;
-                    check(!basalt::models::glm5next::open_pack(copy, q, qerr),
+                    check(!swaggifier::models::glm5next::open_pack(copy, q, qerr),
                           "a pack with a renamed geometry key is refused at the open");
                     check(qerr.find("block_count") != std::string::npos, "the refusal names the missing key");
                     if (!qerr.empty()) std::printf("      refusal: %s\n", qerr.c_str());

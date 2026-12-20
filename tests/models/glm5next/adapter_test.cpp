@@ -14,18 +14,18 @@
 #include "models/glm5next/adapter.hpp"
 #include "models/glm5next/meta.hpp"
 
-#include "basalt/program/glm_forms.hpp"
-#include "basalt/program/grammar/guard.hpp"
-#include "basalt/program/grammar/tool_form.hpp"
+#include "swaggifier/program/glm_forms.hpp"
+#include "swaggifier/program/grammar/guard.hpp"
+#include "swaggifier/program/grammar/tool_form.hpp"
 
 #include <cstdio>
 #include <cstring>
 #include <memory>
 #include <string>
 
-using namespace basalt;
-using namespace basalt::models;
-using namespace basalt::program;
+using namespace swaggifier;
+using namespace swaggifier::models;
+using namespace swaggifier::program;
 
 namespace {
 
@@ -90,7 +90,7 @@ int main() {
     std::unique_ptr<model::ModelAdapter> a = glm5next::make_adapter();
     check(a != nullptr, "make_adapter() returns an adapter");
     if (!a) return 1;
-    check(std::strcmp(a->arch(), glm5next::kArch) == 0, "the adapter answers for the Basalt id");
+    check(std::strcmp(a->arch(), glm5next::kArch) == 0, "the adapter answers for the Swaggifier id");
     check(model::find_adapter(glm5next::kGgufArch) != nullptr,
           "and registers itself under the GGUF's own architecture name");
     model::register_adapter(std::move(a));

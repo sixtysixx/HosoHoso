@@ -1,12 +1,12 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/basalt-ada-lockup-dark.png"><img src="assets/basalt-ada-lockup-light.png" alt="Basalt-Ada" width="460"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/swaggifier-lockup-dark.png"><img src="assets/swaggifier-lockup-light.png" alt="Swaggifier" width="460"></picture></p>
 
-**Basalt-Ada** is the NVIDIA Ada Lovelace (`sm_89`) fork of [Basalt](https://github.com/jesdga95/basalt), rebased on upstream v0.7.2+. It is a local 3-tier inference engine (VRAM, system RAM, and NVMe SSD) for large language models: **Qwen3.8-Flash-Next**, **DeepSeek-V4.1-Flash**, **Qwen3.8-27B**, **Qwen4-35B-A3B**, **Qwen3.6-35B-A3B**, **Hy4-flash**, **Inkling 2 Mini**, **ERNIE-5.5-Flash**, **Gemma 4**, **GLM-5.3-Flash**, and **NemoChonk-Nano-95B-A7B-Preview**. It runs on RTX 40-series GPUs (`sm_89`) on Windows x64 and Linux x86-64, with optional multi-GPU peer, split, and pool modes. The built-in server speaks the OpenAI and Anthropic APIs.
+**Swaggifier** is the NVIDIA Ada Lovelace (`sm_89`) fork of [Basalt](https://github.com/jesdga95/basalt), rebased on upstream v0.7.2+ and previously distributed as Basalt Ada. See [credits.md](credits.md) for attribution. It is a local 3-tier inference engine (VRAM, system RAM, and NVMe SSD) for large language models: **Qwen3.8-Flash-Next**, **DeepSeek-V4.1-Flash**, **Qwen3.8-27B**, **Qwen4-35B-A3B**, **Qwen3.6-35B-A3B**, **Hy4-flash**, **Inkling 2 Mini**, **ERNIE-5.5-Flash**, **Gemma 4**, **GLM-5.3-Flash**, and **NemoChonk-Nano-95B-A7B-Preview**. It runs on RTX 40-series GPUs (`sm_89`) on Windows x64 and Linux x86-64, with optional multi-GPU peer, split, and pool modes. The built-in server speaks the OpenAI and Anthropic APIs.
 
-<p align="center"><img src="docs/img/frontend.gif" alt="The Basalt-Ada web UI while a reply streams" width="720"></p>
+<p align="center"><img src="docs/img/frontend.gif" alt="The Swaggifier web UI while a reply streams" width="720"></p>
 
-Fork issues and pull requests: [KurrynDev13/Basalt-Ada](https://github.com/KurrynDev13/Basalt-Ada). Upstream project: [basalt.jgulfo.com](https://basalt.jgulfo.com) and [Discord](https://discord.gg/HMakYWw9G6).
+Fork issues and pull requests: [sixtysixx/swaggifier](https://github.com/sixtysixx/swaggifier). Upstream project: [basalt.jgulfo.com](https://basalt.jgulfo.com) and [Discord](https://discord.gg/HMakYWw9G6).
 
-## What Basalt-Ada Adds Over Upstream
+## What Swaggifier Adds Over Upstream
 
 - **Native `sm_89` CUDA kernels:** `hc_fused` `cp.async` fast paths, NVFP4/MXFP8/MMQ prefill, wide `Q8_0`/`Q6_K`/`Q5_K`/`Q4_K` decode, and `Q6_K` AVX2 CPU offload.
 - **Hybrid `k8v4` paged KV streaming:** `--kv k8v4 --kv-resident` to fit long context on 8 GB to 16 GB cards.
@@ -23,15 +23,15 @@ Fork issues and pull requests: [KurrynDev13/Basalt-Ada](https://github.com/Kurry
 ## Quick start
 
 ```sh
-git clone https://github.com/KurrynDev13/Basalt-Ada && cd Basalt-Ada
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=89 -DBASALT_MODELS=all
-cmake --build build                     # bin/basalt, bin/basalt-bench, bin/basalt-probe, bin/basalt-vision
+git clone https://github.com/sixtysixx/swaggifier && cd Swaggifier
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=89 -DSWAGGIFIER_MODELS=all
+cmake --build build                     # bin/swaggifier, bin/swaggifier-bench, bin/swaggifier-probe, bin/swaggifier-vision
                                         # Windows: from an x64 VS 2022+ Developer prompt ([platforms](docs/platforms.md#building-on-windows))
-                                        # -DBASALT_MODELS is required: all, or specific models such as -DBASALT_MODELS=qwen4exp
+                                        # -DSWAGGIFIER_MODELS is required: all, or specific models such as -DSWAGGIFIER_MODELS=qwen4exp
 pip install -r requirements.txt
 ```
 
-Put the settings in `basalt_config.json`. The checked-in `basalt_config.json` serves **NemoChonk Nano** from GGUF at its full 1,048,576-token context through Basalt's GGUF backend:
+Put the settings in `swaggifier_config.json`. The checked-in `swaggifier_config.json` serves **NemoChonk Nano** from GGUF at its full 1,048,576-token context through Swaggifier's GGUF backend:
 
 ```json
 {
@@ -53,10 +53,10 @@ Put the settings in `basalt_config.json`. The checked-in `basalt_config.json` se
 ```
 
 ```sh
-bin/basalt serve --config basalt_config.json
+bin/swaggifier serve --config swaggifier_config.json
 ```
 
-On Windows, `serve_ada.cmd` runs the same command; `serve_ada.cmd --basalt` uses `configs/qwen4_ada.json` for the Qwen4-35B-A3B-Abliterated `.basalt` pack and the native Basalt engine. NemoChonk runs through Basalt's server with a llama.cpp backend; the C++ engine still has no native NemoChonk adapter. See [NemoChonk](docs/guides/nemochonk.md#ada-server-nemochonk-nano-in-basalt-full-1m-context).
+On Windows, `serve_ada.cmd` runs the same command; `serve_ada.cmd --swaggifier` uses `configs/qwen4_ada.json` for the Qwen4-35B-A3B-Abliterated `.swaggifier` pack and the native Swaggifier engine. NemoChonk runs through Swaggifier's server with a llama.cpp backend; the C++ engine still has no native NemoChonk adapter. See [NemoChonk](docs/guides/nemochonk.md#ada-server-nemochonk-nano-in-swaggifier-full-1m-context).
 
 The server listens on `127.0.0.1`. Every setting: [configuration](docs/configuration/index.md). More examples: [example configurations](docs/configuration/examples.md).
 
@@ -84,18 +84,18 @@ Qwen4-35B-A3B, Qwen3.8-Flash-Next, and Qwen3.8-27B read video; DeepSeek, Hy4-fla
 
 ## Documentation
 
-- **Run:** [running](docs/running.md), [configuration](docs/configuration/index.md), [models and the router](docs/configuration/models.md), [sampling](docs/configuration/sampling.md), [image sources](docs/configuration/image-sources.md), [documents](docs/configuration/documents.md), [diagnostics](docs/configuration/diagnostics.md), [basalt-probe](docs/probe.md), [platforms](docs/platforms.md).
-- **Models:** [models](docs/models/index.md), [Flash-Next](docs/models/qwen38-flash-next.md), [DeepSeek](docs/models/deepseek41.md), [Qwen3.8-27B](docs/models/qwen38-27b.md), [Qwen4-35B-A3B](docs/models/qwen4-35b-a3b.md), [Qwen3.6-35B-A3B](docs/models/qwen36-35b-a3b.md), [Hy4-flash](docs/models/hy4-flash.md), [Inkling 2 Mini](docs/models/inkling2.md), [ERNIE-5.5-Flash](docs/models/ernie55.md), [Gemma 4](docs/models/gemma4.md), [NemoChonk](docs/models/nemochonk.md), [the `.basalt` file](docs/model-file.md), [file format changes](docs/basalt-file-changelog.md).
+- **Run:** [running](docs/running.md), [configuration](docs/configuration/index.md), [models and the router](docs/configuration/models.md), [sampling](docs/configuration/sampling.md), [image sources](docs/configuration/image-sources.md), [documents](docs/configuration/documents.md), [diagnostics](docs/configuration/diagnostics.md), [swaggifier-probe](docs/probe.md), [platforms](docs/platforms.md).
+- **Models:** [models](docs/models/index.md), [Flash-Next](docs/models/qwen38-flash-next.md), [DeepSeek](docs/models/deepseek41.md), [Qwen3.8-27B](docs/models/qwen38-27b.md), [Qwen4-35B-A3B](docs/models/qwen4-35b-a3b.md), [Qwen3.6-35B-A3B](docs/models/qwen36-35b-a3b.md), [Hy4-flash](docs/models/hy4-flash.md), [Inkling 2 Mini](docs/models/inkling2.md), [ERNIE-5.5-Flash](docs/models/ernie55.md), [Gemma 4](docs/models/gemma4.md), [NemoChonk](docs/models/nemochonk.md), [the `.swaggifier` file](docs/model-file.md), [file format changes](docs/swaggifier-file-changelog.md).
 - **Quality:** [precision](docs/precision/index.md), [method](docs/precision/quality-suite.md).
-- **Swaggifier:** [component index](docs/compression/index.md), [Swaggifier](docs/compression/swaggifier.md), [Swaggified Compression](docs/compression/compression.md), [Swaggified Finetune](docs/compression/finetune.md), [Swaggified Basalt Packs](docs/compression/basalt.md), [Abliteration](docs/compression/abliteration.md), [measured results](docs/compression/results.md), [GUI](docs/compression/gui.md).
+- **Swaggifier:** [component index](docs/compression/index.md), [Swaggifier](docs/compression/swaggifier.md), [Swaggified Compression](docs/compression/compression.md), [Swaggified Finetune](docs/compression/finetune.md), [Swaggifier Native Packs](docs/compression/swaggifier-packs.md), [Abliteration](docs/compression/abliteration.md), [measured results](docs/compression/results.md), [GUI](docs/compression/gui.md).
 - **Guides:** [NemoChonk (Mistral 5 Nano/Flash)](docs/guides/nemochonk.md).
 - **Benchmarks:** [benchmarks and fine-tuning](docs/benchmarks/index.md).
 - **Build and develop:** [building](docs/building.md), [adding a model](docs/architecture/adding-a-model.md), [changelog](docs/changelog/index.md), [contributing](CONTRIBUTING.md).
 
 ## Credits
 
-- **Upstream:** [Basalt](https://github.com/jesdga95/basalt) by Jesús Gulfo (`jesdga95`) and [contributors](https://github.com/jesdga95/basalt/graphs/contributors).
-- **Basalt-Ada contributors:** [KurrynDev13](https://github.com/KurrynDev13), [BenjaminBilbro](https://github.com/BenjaminBilbro), [briancappello](https://github.com/briancappello), [dunkman](https://github.com/dunkman), [akodoreign](https://github.com/akodoreign), [damien1141](https://github.com/damien1141), [chenwenqing550-source](https://github.com/chenwenqing550-source), and [yusrmuttaqien](https://github.com/yusrmuttaqien).
+- **Upstream:** [Basalt](https://github.com/jesdga95/basalt) by Jesús Gulfo (`jesdga95`) and [contributors](https://github.com/jesdga95/basalt/graphs/contributors), and [Basalt Ada](https://github.com/KurrynDev13/Basalt-Ada). See [credits.md](credits.md).
+- **Swaggifier contributors:** [KurrynDev13](https://github.com/KurrynDev13), [BenjaminBilbro](https://github.com/BenjaminBilbro), [briancappello](https://github.com/briancappello), [dunkman](https://github.com/dunkman), [akodoreign](https://github.com/akodoreign), [damien1141](https://github.com/damien1141), [chenwenqing550-source](https://github.com/chenwenqing550-source), and [yusrmuttaqien](https://github.com/yusrmuttaqien).
 - **Code:** [Strata](https://github.com/Niko1221/Strata) (MIT); [Infernix](https://github.com/Wallawalla47/Infernix) (Ian Ranson and contributors, Apache-2.0); [ggml and llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT); and [NInfer](https://github.com/Neroued/ninfer) (Neroued and contributors, Apache-2.0). Licences: [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).
 - **Models:** [Qwen](https://huggingface.co/Qwen), [DeepSeek](https://huggingface.co/deepseek-ai), [Tencent](https://huggingface.co/tencent) (Hy4-flash), Thinking Machines Lab (Inkling 2 Mini), [Baidu](https://huggingface.co/baidu) (ERNIE-5.5-Flash), and [Google](https://huggingface.co/google) (Gemma 4), under the licences on their cards; [Unsloth](https://huggingface.co/unsloth)'s GGUFs; [NVIDIA](https://huggingface.co/nvidia)'s NVFP4 checkpoints; [QUASAR-QAT](https://huggingface.co/QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4)'s NVFP4 27B (Apache-2.0); [z-lab](https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2)'s DFlash 2 drafter.
 

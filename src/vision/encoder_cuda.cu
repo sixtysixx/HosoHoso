@@ -1,7 +1,7 @@
-// src/vision/encoder_cuda.cu - see basalt/vision/encoder_cuda.hpp.
-#include "basalt/core/device_copy.hpp"
-#include "basalt/core/on_device.hpp"
-#include "basalt/vision/encoder_cuda.hpp"
+// src/vision/encoder_cuda.cu - see swaggifier/vision/encoder_cuda.hpp.
+#include "swaggifier/core/device_copy.hpp"
+#include "swaggifier/core/on_device.hpp"
+#include "swaggifier/vision/encoder_cuda.hpp"
 
 #include <cublas_v2.h>
 #include <cuda_bf16.h>
@@ -14,11 +14,11 @@
 #include <cstdint>
 #include <cstring>
 
-#include "basalt/vision/preprocess.hpp"
+#include "swaggifier/vision/preprocess.hpp"
 #include "hy4_weights.hpp"
 #include "vision_kernels.cuh"
 
-namespace basalt::vision {
+namespace swaggifier::vision {
 
 #define CK(x)                                                                                    \
     do {                                                                                         \
@@ -160,7 +160,7 @@ struct CudaEncoder::Impl {
 
     void fail(const std::string& s) { err = s; }
     ~Impl() {
-        const basalt::core::OnDevice od(device);
+        const swaggifier::core::OnDevice od(device);
         if (stream) (void) cudaStreamSynchronize(stream);
         if (own) {
             cudaFree(own);
@@ -178,7 +178,7 @@ struct CudaEncoder::Impl {
     void release_image() {
         if (!image) return;
         if (image_pinned) {
-            const basalt::core::OnDevice od(image_device >= 0 ? image_device : device);
+            const swaggifier::core::OnDevice od(image_device >= 0 ? image_device : device);
             cudaFreeHost(image);
         } else {
             std::free(image);
@@ -596,7 +596,7 @@ struct CudaEncoder::Impl {
         const int new_nmax = max_tokens * K * K;
         const Work w = work((size_t) new_nmax);
         if (bytes < dev_weights() + w.total()) { e = "the encoder's device region is too small"; return false; }
-        const basalt::core::OnDevice od(device);
+        const swaggifier::core::OnDevice od(device);
         struct AttachGuard {
             Impl* self;
             bool ok = false;
@@ -656,7 +656,7 @@ struct CudaEncoder::Impl {
     }
 
     void detach() {
-        const basalt::core::OnDevice od(device);
+        const swaggifier::core::OnDevice od(device);
         if (stream) cudaStreamSynchronize(stream);
         arena = nullptr;
         arena_size = 0;
@@ -666,14 +666,14 @@ struct CudaEncoder::Impl {
     bool init(const Mmproj& m, int max_tokens, std::string& e) {
         if (max_tokens <= 0 || max_tokens > INT_MAX / (K * K)) { e = "invalid max_tokens"; return false; }
         if (own) {
-            const basalt::core::OnDevice od(device);
+            const swaggifier::core::OnDevice od(device);
             detach();
             cudaFree(own);
             own = nullptr;
         }
         if (!stage(m, false, e)) return false;
         if (!create(e)) { release_image(); return false; }
-        const basalt::core::OnDevice od(device);
+        const swaggifier::core::OnDevice od(device);
         void* base = nullptr;
         const size_t bytes = arena_bytes(max_tokens);
         if (cudaMalloc(&base, bytes) != cudaSuccess) {
@@ -713,16 +713,16 @@ struct CudaEncoder::Impl {
             fail("image outside the sized range");
             return false;
         }
-        const basalt::core::OnDevice od(device);
+        const swaggifier::core::OnDevice od(device);
         StreamSyncOnFail guard{stream};
         auto host_tap = [&](const std::string& name, const void* dev, size_t count, bool bf) -> bool {
             if (!tap) return true;
             CK(cudaStreamSynchronize(stream));
             std::vector<float> h(count);
-            if (!bf) CK(basalt::core::device_copy(h.data(), dev, count * 4, cudaMemcpyDeviceToHost));
+            if (!bf) CK(swaggifier::core::device_copy(h.data(), dev, count * 4, cudaMemcpyDeviceToHost));
             else {
                 std::vector<__nv_bfloat16> b(count);
-                CK(basalt::core::device_copy(b.data(), dev, count * 2, cudaMemcpyDeviceToHost));
+                CK(swaggifier::core::device_copy(b.data(), dev, count * 2, cudaMemcpyDeviceToHost));
                 for (size_t i = 0; i < count; ++i) h[i] = __bfloat162float(b[i]);
             }
             tap(name, h.data(), count);
@@ -789,13 +789,13 @@ struct CudaEncoder::Impl {
         }
         const int cols = (int) cols64, rows = (int) rows64;
         const int gx = 2 * cols, gy = 2 * rows, n = (int) n64, T = n + 1, m = cols * rows;
-        const basalt::core::OnDevice od(device);
+        const swaggifier::core::OnDevice od(device);
         StreamSyncOnFail guard{stream};
         auto host_tap = [&](const std::string& name, const float* dev, size_t count) -> bool {
             if (!tap) return true;
             CK(cudaStreamSynchronize(stream));
             std::vector<float> hbuf(count);
-            CK(basalt::core::device_copy(hbuf.data(), dev, count * 4, cudaMemcpyDeviceToHost));
+            CK(swaggifier::core::device_copy(hbuf.data(), dev, count * 4, cudaMemcpyDeviceToHost));
             tap(name, hbuf.data(), count);
             return true;
         };
@@ -859,16 +859,16 @@ struct CudaEncoder::Impl {
             fail("image outside the sized range");
             return false;
         }
-        const basalt::core::OnDevice od(device);
+        const swaggifier::core::OnDevice od(device);
         StreamSyncOnFail guard{stream};
         auto host_tap = [&](const std::string& name, const void* dev, size_t count, bool bf) -> bool {
             if (!tap) return true;
             CK(cudaStreamSynchronize(stream));
             std::vector<float> hbuf(count);
-            if (!bf) CK(basalt::core::device_copy(hbuf.data(), dev, count * 4, cudaMemcpyDeviceToHost));
+            if (!bf) CK(swaggifier::core::device_copy(hbuf.data(), dev, count * 4, cudaMemcpyDeviceToHost));
             else {
                 std::vector<__nv_bfloat16> b(count);
-                CK(basalt::core::device_copy(b.data(), dev, count * 2, cudaMemcpyDeviceToHost));
+                CK(swaggifier::core::device_copy(b.data(), dev, count * 2, cudaMemcpyDeviceToHost));
                 for (size_t i = 0; i < count; ++i) hbuf[i] = __bfloat162float(b[i]);
             }
             tap(name, hbuf.data(), count);
@@ -960,4 +960,4 @@ void CudaEncoder::detach() { impl_->detach(); }
 size_t CudaEncoder::device_bytes() const { return impl_->arena_size; }
 std::string CudaEncoder::last_error() const { return impl_->err; }
 
-}  // namespace basalt::vision
+}  // namespace swaggifier::vision

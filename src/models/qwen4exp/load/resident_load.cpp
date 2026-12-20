@@ -1,7 +1,7 @@
-#include "basalt/models/qwen4exp/shared_names.hpp"
+#include "swaggifier/models/qwen4exp/shared_names.hpp"
 #include "context.hpp"
 
-namespace basalt::models::qwen4exp::generate {
+namespace swaggifier::models::qwen4exp::generate {
 
 int resident_load(Context& context) {
     auto& o = *context.o;
@@ -39,7 +39,7 @@ int resident_load(Context& context) {
     // share-of-pinned figure above (which sizes the prompt path) is left as the mmap mode's for the same reason.
     if (o.resident_cpu_experts) {
         // the RAM copy is sized from the available RAM: without a reading the experts would silently stay in the file
-        if (basalt::platform::HostMemory hm; !basalt::platform::host_available_memory(hm))
+        if (swaggifier::platform::HostMemory hm; !swaggifier::platform::host_available_memory(hm))
             return fatal_start_error(
                 "cannot determine the available RAM (no MemAvailable in /proc/meminfo, or a malformed cgroup memory "
                 "limit or memory.stat), which the resident RAM mode (--resident-experts) sizes its copy of the "
@@ -50,13 +50,13 @@ int resident_load(Context& context) {
                                             : o.adapt_swaps * kSatBoost);
         // the copy leaves the reserve free (or the legacy headroom, when larger), and the driver's tracking of the
         // buffers whose RAM is held for them
-        const uint64_t reserve = basalt::core::plan_reserve(basalt::platform::ram_reserve());
+        const uint64_t reserve = swaggifier::core::plan_reserve(swaggifier::platform::ram_reserve());
         uint64_t resident_headroom =
-            std::max(o.resident_headroom, reserve) + basalt::core::pin_tracking_bytes(basalt::core::host_plan_bytes());
+            std::max(o.resident_headroom, reserve) + swaggifier::core::pin_tracking_bytes(swaggifier::core::host_plan_bytes());
         // the adaptive swaps' exchange buffers, before the copy reads the free memory
         if (o.adapt_every > 0 && o.adapt_swaps > 0 && !adapt_fast_on &&
             !src.reserve_exchanges(std::min<int64_t>(o.adapt_swaps, 96), err)) {
-            basalt::log::error("basalt", "CPU expert residency: %s", err.c_str());
+            swaggifier::log::error("swaggifier", "CPU expert residency: %s", err.c_str());
             return 1;
         }
         // The experts no GPU tier holds, and the RAM there is for them: when the copy cannot hold them all, the rest
@@ -67,24 +67,24 @@ int resident_load(Context& context) {
         {
             const uint64_t gpu_held = std::min(expert_total_bytes, cache_fill_bytes + peer_only_bytes);
             const uint64_t complement = expert_total_bytes - gpu_held;
-            basalt::platform::HostMemory hm;
-            const bool have_hm = basalt::platform::host_available_memory(hm);
+            swaggifier::platform::HostMemory hm;
+            const bool have_hm = swaggifier::platform::host_available_memory(hm);
             const uint64_t avail = have_hm ? (o.resident_pin ? hm.pinnable : hm.available) : 0;
             // With async DirectDecode active, off-RAM decode reads stay in a fixed scratch ring rather than faulting
             // mapped pages into the working set; keep 512 MiB headroom above plan_reserve.
             uint64_t cache_keep =
                 src.direct_decode_active()
                     ? (512ull << 20)
-                    : basalt::core::file_cache_keep(avail, resident_headroom, o.resident_pin, complement, *context.file_cache);
+                    : swaggifier::core::file_cache_keep(avail, resident_headroom, o.resident_pin, complement, *context.file_cache);
             if (o.resident_pin && !src.direct_decode_active())
-                cache_keep = basalt::core::pinned_cache_keep(cache_keep, hm.available - hm.pinnable);
+                cache_keep = swaggifier::core::pinned_cache_keep(cache_keep, hm.available - hm.pinnable);
             resident_headroom += cache_keep;
-            uint64_t room = basalt::core::ram_tier_room(avail, resident_headroom, o.resident_pin);
+            uint64_t room = swaggifier::core::ram_tier_room(avail, resident_headroom, o.resident_pin);
             if (o.resident_pin && src.direct_decode_active() && room < complement) {
                 uint64_t pin_lim = 0;
                 std::string pin_why;
                 constexpr uint64_t kPinRuntimeReserve = 1024ull << 20;
-                if (basalt::core::host_pin_budget(pin_lim, pin_why)) {
+                if (swaggifier::core::host_pin_budget(pin_lim, pin_why)) {
                     const uint64_t pin_cap = pin_lim > kPinRuntimeReserve ? pin_lim - kPinRuntimeReserve : 0;
                     if (pin_cap < room) room = pin_cap;
                 }
@@ -98,7 +98,7 @@ int resident_load(Context& context) {
             const uint64_t file_bytes = complement - copy;
             if (avail > 0 && file_bytes > 0) {
                 constexpr double kGiB = 1073741824.0;
-                basalt::log::info("basalt generate", "RAM floor %.1f GiB (%.1f file cache) of %.1f GiB free, %.1f GiB "
+                swaggifier::log::info("swaggifier generate", "RAM floor %.1f GiB (%.1f file cache) of %.1f GiB free, %.1f GiB "
                                      "experts on SSD, RAM copy <= %.1f GiB",
                                   (double) (avail - room) / kGiB, (double) cache_keep / kGiB, (double) avail / kGiB,
                                   (double) file_bytes / kGiB,
@@ -110,29 +110,29 @@ int resident_load(Context& context) {
         std::vector<std::pair<int32_t, int32_t>> gpu_only = peer_only;
         gpu_only.insert(gpu_only.end(), stage_held.begin(), stage_held.end());
         const auto& rank = stages.empty() ? profile : profile_all;
-        if (o.serve) basalt::platform::stop_memory_watchdog();
+        if (o.serve) swaggifier::platform::stop_memory_watchdog();
         bool resident_ok = src.plan_cache_complement(*context.reads, xcache, err, o.resident_pin, gpu_only, lend_from,
                                                      resident_headroom, plan_budget, &rank);
         std::string whole_err;
         if (!resident_ok && o.resident_soft) {
             whole_err = err;
             resident_ok = src.plan_cache_complement(*context.reads, xcache, err, o.resident_pin, gpu_only, -1, resident_headroom,
-                                                    basalt::core::FileExpertSource::kResidentWhatFits, &rank, o.serve);
+                                                    swaggifier::core::FileExpertSource::kResidentWhatFits, &rank, o.serve);
             if (resident_ok) {
-                basalt::log::warn("basalt generate", "the whole complement does not fit in RAM (%s); the hottest %.2f GiB "
+                swaggifier::log::warn("swaggifier generate", "the whole complement does not fit in RAM (%s); the hottest %.2f GiB "
                                      "are kept in RAM", whole_err.c_str(), (double) src.resident_bytes() / 1073741824.0);
             }
             else
                 err = whole_err + "; " + err;
         }
-        if (o.serve) basalt::platform::start_memory_watchdog(o.resident_budget > 0 ? 0 : (1ull << 30));
+        if (o.serve) swaggifier::platform::start_memory_watchdog(o.resident_budget > 0 ? 0 : (1ull << 30));
         if (resident_ok && o.prefill_auto_fit && lend_from >= 0) {
             // A lent slot whose expert the complement holds is refilled from RAM; the others are read from the file.
             // Allow the backed slots plus a fixed amount of file reading per prompt.  Those reads are evictable page
             // cache that the refill passes through once, so two chunks' worth are funded; the read-time cap
             // (kMaxAutoChunk) bounds the chunk, so the ceiling stops there too.
             const int64_t allow = std::max<int64_t>(0, src.resident_lent_slots() - kv_tail_slots) +
-                                  (int64_t) (2 * basalt::platform::kPromptFileReadBytes / std::max<uint64_t>(1, basalt::kernels::cpu::expert_layout().max_blob));
+                                  (int64_t) (2 * swaggifier::platform::kPromptFileReadBytes / std::max<uint64_t>(1, swaggifier::kernels::cpu::expert_layout().max_blob));
             const auto funded = [&](int64_t t) { return serve_loans::lend_slots(xcache, g, ss, t) <= allow; };
             const int64_t cap = std::min<int64_t>(auto_ceiling, kMaxAutoChunk);
             int64_t chunk_cap = engine_local::biggest_chunk(cap, funded);
@@ -144,8 +144,8 @@ int resident_load(Context& context) {
             // the copy is registered with the driver once the pass has filled it, and what it pinned then sizes the loans
             context.after->push_back([&](std::string& e) {
                 if (!src.finish_complement(context.loader->unbuffered(), e)) return false;
-                if (o.serve) basalt::platform::watch_resident_ram(true, src.resident_bytes());
-                basalt::log::info("basalt generate", "resident RAM mode: %.2f GiB of experts in RAM (%s), %lld in the GPU "
+                if (o.serve) swaggifier::platform::watch_resident_ram(true, src.resident_bytes());
+                swaggifier::log::info("swaggifier generate", "resident RAM mode: %.2f GiB of experts in RAM (%s), %lld in the GPU "
                                      "cache; adaptive swaps %s",
                              (double) src.resident_bytes() / 1073741824.0,
                              src.complement_pinned() ? "page-locked" : src.locked_bytes() > 0 ? "locked" : "pageable",
@@ -155,20 +155,20 @@ int resident_load(Context& context) {
                 measure_pinned_share();   // the loans sized from here on see the pinned complement
                 auto_lend_pct = lend_pct_for_share();
                 if (o.prefill_auto)
-                    basalt::log::info("basalt generate", "prompt path lends at most %lld%% of the cache (%.0f%% of the expert "
+                    swaggifier::log::info("swaggifier generate", "prompt path lends at most %lld%% of the cache (%.0f%% of the expert "
                                          "bytes pinned)", (long long) auto_lend_pct,
-                                 100.0 * basalt::prefill::Prefill::pinned_share());
+                                 100.0 * swaggifier::prefill::Prefill::pinned_share());
                 return true;
             });
         } else if (o.resident_soft) {
-            basalt::log::warn("basalt generate", "the resident RAM mode does not fit (%s)", err.c_str());
+            swaggifier::log::warn("swaggifier generate", "the resident RAM mode does not fit (%s)", err.c_str());
         } else if (o.resident_budget > 0) {
             // a RAM budget that cannot be kept is not a reason to stop - the experts it would have held are read from
             // the files like the ones outside it (pin_cache_complement leaves nothing half-built)
-            basalt::log::warn("basalt generate", "the RAM budget (--resident-budget-gib) cannot be kept (%s)",
+            swaggifier::log::warn("swaggifier generate", "the RAM budget (--resident-budget-gib) cannot be kept (%s)",
                          err.c_str());
         } else {
-            basalt::log::error("basalt generate", "CPU expert residency: %s", err.c_str());
+            swaggifier::log::error("swaggifier generate", "CPU expert residency: %s", err.c_str());
             return 1;
         }
     }

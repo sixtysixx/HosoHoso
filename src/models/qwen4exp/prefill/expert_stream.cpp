@@ -1,16 +1,16 @@
 #include "experts.hpp"
-#include "basalt/models/qwen4exp/prefill/prefill.hpp"
-#include "basalt/models/qwen4exp/decode/mtp.hpp"
-#include "basalt/kernels/cpu/expert_layout.hpp"
-#include "basalt/models/qwen4exp/geometry.hpp"
-#include "basalt/prefill/moe_fp4.hpp"
-#include "basalt/core/peer_experts.hpp"
-#include "basalt/log.hpp"
+#include "swaggifier/models/qwen4exp/prefill/prefill.hpp"
+#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
+#include "swaggifier/kernels/cpu/expert_layout.hpp"
+#include "swaggifier/models/qwen4exp/geometry.hpp"
+#include "swaggifier/prefill/moe_fp4.hpp"
+#include "swaggifier/core/peer_experts.hpp"
+#include "swaggifier/log.hpp"
 #include <algorithm>
 #include <utility>
 #include <vector>
 
-namespace basalt::prefill {
+namespace swaggifier::prefill {
 using namespace detail;
 
 // set_ring_remote: an expert with no pinned host copy that the other card's cache holds (its blob there), or null
@@ -159,4 +159,4 @@ bool Prefill::Run::Chunk::Experts::Group::walk() {
     return true;
 }
 
-}  // namespace basalt::prefill
+}  // namespace swaggifier::prefill

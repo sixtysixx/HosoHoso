@@ -1,11 +1,11 @@
-#include "basalt/models/qwen4exp/shared_names.hpp"
+#include "swaggifier/models/qwen4exp/shared_names.hpp"
 #include "loop_adapter.hpp"
 
-#include "basalt/core/model_file.hpp"
-#include "basalt/log.hpp"
-#include "basalt/models/qwen4exp/decode/layout.hpp"
-#include "basalt/models/qwen4exp/kernels/loop_adapter.hpp"
-#include "basalt/models/qwen4exp/options.hpp"
+#include "swaggifier/core/model_file.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/models/qwen4exp/decode/layout.hpp"
+#include "swaggifier/models/qwen4exp/kernels/loop_adapter.hpp"
+#include "swaggifier/models/qwen4exp/options.hpp"
 
 #include <cuda_runtime.h>
 
@@ -19,11 +19,11 @@
 #include <string>
 #include <vector>
 
-namespace basalt::models::qwen4exp::cli {
+namespace swaggifier::models::qwen4exp::cli {
 namespace {
 
-using basalt::core::Json;
-using basalt::kernels::LoopAdapter;
+using swaggifier::core::Json;
+using swaggifier::kernels::LoopAdapter;
 
 struct SafeTensorEntry {
     std::string dtype;
@@ -65,7 +65,7 @@ bool parse_safetensors(const std::vector<uint8_t>& buf, std::map<std::string, Sa
         return false;
     }
     Json hdr;
-    if (!basalt::core::parse_json(reinterpret_cast<const char*>(buf.data() + 8), (size_t) hdr_len, hdr, err)) {
+    if (!swaggifier::core::parse_json(reinterpret_cast<const char*>(buf.data() + 8), (size_t) hdr_len, hdr, err)) {
         err = "safetensors JSON header: " + err;
         return false;
     }
@@ -194,8 +194,8 @@ bool get_bf16_transposed(const std::vector<uint8_t>& buf, uint64_t data_base,
 
 }  // namespace
 
-bool load_loop_adapter(const Options& o, const basalt::core::ModelGeometry& g, std::string& error) {
-    LoopAdapter& la = basalt::kernels::loop_adapter();
+bool load_loop_adapter(const Options& o, const swaggifier::core::ModelGeometry& g, std::string& error) {
+    LoopAdapter& la = swaggifier::kernels::loop_adapter();
     la.reset();
     if (o.loop_path.empty()) return true;
 
@@ -219,7 +219,7 @@ bool load_loop_adapter(const Options& o, const basalt::core::ModelGeometry& g, s
     if (!read_file_bytes(st_path, st_bytes, error)) return false;
 
     Json cfg;
-    if (!basalt::core::parse_json(reinterpret_cast<const char*>(json_bytes.data()), json_bytes.size(), cfg, error)) {
+    if (!swaggifier::core::parse_json(reinterpret_cast<const char*>(json_bytes.data()), json_bytes.size(), cfg, error)) {
         error = json_path.string() + ": " + error;
         return false;
     }
@@ -285,7 +285,7 @@ bool load_loop_adapter(const Options& o, const basalt::core::ModelGeometry& g, s
             return false;
         }
         if (o.loop_depth < (int) json_passes) {
-            basalt::log::warn("basalt loop", "--loop-depth %d < adapter num_passes %lld; pass gates were folded for T=%lld",
+            swaggifier::log::warn("swaggifier loop", "--loop-depth %d < adapter num_passes %lld; pass gates were folded for T=%lld",
                               o.loop_depth, (long long) json_passes, (long long) json_passes);
         }
         num_passes = o.loop_depth;
@@ -324,7 +324,7 @@ bool load_loop_adapter(const Options& o, const basalt::core::ModelGeometry& g, s
     }
 
     const int64_t D = hc * hidden_size;
-    std::vector<basalt::kernels::LoopStep> steps;
+    std::vector<swaggifier::kernels::LoopStep> steps;
     int64_t n_gdn_virt = 0, n_qsa_virt = 0;
     if (!LoopAdapter::build_schedule(g.n_layers, g.qsa_interval, core_start, core_end, num_passes, mixer_layers,
                                      steps, n_gdn_virt, n_qsa_virt, error)) {
@@ -446,7 +446,7 @@ bool load_loop_adapter(const Options& o, const basalt::core::ModelGeometry& g, s
     la.digest_ = h;
     la.loaded_ = true;
 
-    basalt::log::info("basalt loop", "loaded %s: core=[%lld,%lld) T=%d (%lld virtual steps: %lld GDN, %lld QSA), "
+    swaggifier::log::info("swaggifier loop", "loaded %s: core=[%lld,%lld) T=%d (%lld virtual steps: %lld GDN, %lld QSA), "
                       "rank=%lld delta_rms_match=%d sushi_compat=%d loopcd_omega=%.3g (%s)",
                       st_path.string().c_str(), (long long) core_start, (long long) core_end, num_passes,
                       (long long) la.n_steps(), (long long) n_gdn_virt, (long long) n_qsa_virt, (long long) rank,
@@ -455,4 +455,4 @@ bool load_loop_adapter(const Options& o, const basalt::core::ModelGeometry& g, s
     return true;
 }
 
-}  // namespace basalt::models::qwen4exp::cli
+}  // namespace swaggifier::models::qwen4exp::cli

@@ -1,12 +1,12 @@
 // tests/core/expert_tier_test.cpp - the shared expert tier on a synthetic pack: its per-layer LRU slots follow a routing
 // stream with an admission threshold exactly as a host model of the rule does, and every resident slot holds the pack's bytes.
-#include "basalt/core/expert_tier.hpp"
+#include "swaggifier/core/expert_tier.hpp"
 
-#include "basalt/core/gpu_mem_info.hpp"
-#include "basalt/core/loader.hpp"
-#include "basalt/core/vmm.hpp"
-#include "basalt/kernels/iq_kernels.hpp"
-#include "basalt/platform/file.hpp"
+#include "swaggifier/core/gpu_mem_info.hpp"
+#include "swaggifier/core/loader.hpp"
+#include "swaggifier/core/vmm.hpp"
+#include "swaggifier/kernels/iq_kernels.hpp"
+#include "swaggifier/platform/file.hpp"
 
 #include <cuda_runtime.h>
 
@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-using namespace basalt;
+using namespace swaggifier;
 
 static int g_fail = 0;
 #define CHECK(c)                                                              \
@@ -94,7 +94,7 @@ int main() {
     }
     const kernels::NativeExpertLayout L = kernels::native_expert_layout(kQ4K, kQ4K, kDim, kDim);
     const uint64_t blob = L.bytes;
-    const std::string path = std::string(BASALT_TEST_TMPDIR) + "/expert_tier_test.bin";
+    const std::string path = std::string(SWAGGIFIER_TEST_TMPDIR) + "/expert_tier_test.bin";
     std::vector<uint8_t> data((size_t) kLayers * kExperts * blob);
     {
         Lcg r{7};
@@ -108,7 +108,7 @@ int main() {
 
     for (int k : {1, 2, 3}) {
         core::ExpertTierSpec spec;
-        spec.area = "basalt test";
+        spec.area = "swaggifier test";
         spec.name = "test";
         spec.n_layers = kLayers;
         spec.n_expert = kExperts;
@@ -216,7 +216,7 @@ int main() {
     // the pack's bytes, and reclaim maps the slots again
     {
         core::ExpertTierSpec spec;
-        spec.area = "basalt test";
+        spec.area = "swaggifier test";
         spec.name = "test";
         spec.n_layers = kLayers;
         spec.n_expert = kExperts;
@@ -359,7 +359,7 @@ int main() {
     // a second card holding homes of its own: a lookup of one of them is a second card hit, and its slots hold the pack's bytes
     if (n_dev >= 2) {
         core::ExpertTierSpec spec;
-        spec.area = "basalt test";
+        spec.area = "swaggifier test";
         spec.name = "test";
         spec.n_layers = kLayers;
         spec.n_expert = kExperts;
@@ -375,7 +375,7 @@ int main() {
         spec.admit_uses = 2;
         spec.share_stride = blob;
         spec.share_max_tokens = 64;
-        spec.gpus.mode = basalt::program::GpuMode::Peer;   // GPU 0 main, GPU 1 its peer
+        spec.gpus.mode = swaggifier::program::GpuMode::Peer;   // GPU 0 main, GPU 1 its peer
         spec.gpus.cards.resize(2);
         spec.gpus.cards[1].device = 1;
         // the card is left room for only some of the homes
@@ -445,7 +445,7 @@ int main() {
         const kernels::NativeExpertLayout L_hi = kernels::native_expert_layout(kQ6K, kQ6K, kDim, kDim);
         const kernels::NativeExpertLayout L_lo = kernels::native_expert_layout(kQ4K, kQ4K, kDim, kDim);
         CHECK(L_hi.bytes > L_lo.bytes);
-        const std::string v8_path = std::string(BASALT_TEST_TMPDIR) + "/expert_tier_v8_compact.bin";
+        const std::string v8_path = std::string(SWAGGIFIER_TEST_TMPDIR) + "/expert_tier_v8_compact.bin";
         std::vector<uint8_t> v8_data;
         std::vector<core::ExpertTierSpec::Layer> v8_layers(kV8Layers);
         uint64_t expected_cold_bytes = 0;
@@ -486,7 +486,7 @@ int main() {
         CHECK(v8_fd >= 0);
         if (v8_fd >= 0) {
             core::ExpertTierSpec spec;
-            spec.area = "basalt test";
+            spec.area = "swaggifier test";
             spec.name = "test-v8-compact";
             spec.n_layers = kV8Layers;
             spec.n_expert = kExperts;
@@ -562,7 +562,7 @@ int main() {
             // v8 copies-only 2-class VRAM cache (small + big slots), byte-aware fetch_impl, and capacity-safe lend/reclaim
             {
                 core::ExpertTierSpec s2;
-                s2.area = "basalt test";
+                s2.area = "swaggifier test";
                 s2.name = "test-v8-tiered";
                 s2.n_layers = kV8Layers;
                 s2.n_expert = kExperts;
@@ -689,7 +689,7 @@ int main() {
                 const uint64_t a_xl = (L_xl.bytes + 255) / 256 * 256;
                 const uint64_t a_md = (L_md.bytes + 255) / 256 * 256;
                 const uint64_t a_sm = (L_sm.bytes + 255) / 256 * 256;
-                const std::string v3_path = std::string(BASALT_TEST_TMPDIR) + "/expert_tier_v8_3class.bin";
+                const std::string v3_path = std::string(SWAGGIFIER_TEST_TMPDIR) + "/expert_tier_v8_3class.bin";
                 std::vector<uint8_t> v3_data;
                 std::vector<core::ExpertTierSpec::Layer> v3_layers(k3Layers);
                 Lcg rng3{67890};
@@ -728,7 +728,7 @@ int main() {
                 CHECK(v3_fd >= 0);
                 if (v3_fd >= 0) {
                     core::ExpertTierSpec s3;
-                    s3.area = "basalt test";
+                    s3.area = "swaggifier test";
                     s3.name = "test-v8-3class";
                     s3.n_layers = k3Layers;
                     s3.n_expert = kExperts;

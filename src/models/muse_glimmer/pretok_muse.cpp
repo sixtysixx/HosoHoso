@@ -18,7 +18,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace basalt::models::muse_glimmer {
+namespace swaggifier::models::muse_glimmer {
 
 using program::tokenizer::cpt_flag_table;
 using program::tokenizer::decode_cp;
@@ -482,4 +482,4 @@ void pretok_muse(const char* text, size_t size, std::vector<size_t>& ends) {
     }
 }
 
-}  // namespace basalt::models::muse_glimmer
+}  // namespace swaggifier::models::muse_glimmer

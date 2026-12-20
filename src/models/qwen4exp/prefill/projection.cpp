@@ -1,13 +1,13 @@
 #include "state.hpp"
 #include "layout.hpp"
-#include "basalt/models/qwen4exp/decode/mtp.hpp"
-#include "basalt/models/qwen4exp/decode/layout.hpp"
-#include "basalt/models/qwen4exp/prefill/gemm.hpp"
-#include "basalt/models/qwen4exp/prefill/kernels.hpp"
-#include "basalt/log.hpp"
+#include "swaggifier/models/qwen4exp/decode/mtp.hpp"
+#include "swaggifier/models/qwen4exp/decode/layout.hpp"
+#include "swaggifier/models/qwen4exp/prefill/gemm.hpp"
+#include "swaggifier/models/qwen4exp/prefill/kernels.hpp"
+#include "swaggifier/log.hpp"
 #include <string>
 
-namespace basalt::prefill {
+namespace swaggifier::prefill {
 using namespace detail;
 
 namespace detail {
@@ -92,4 +92,4 @@ bool bf16_proj(Gemm& gm, const core::WeightRef* w, const uint16_t* X, float* Y, 
 
 }
 
-}  // namespace basalt::prefill
+}  // namespace swaggifier::prefill

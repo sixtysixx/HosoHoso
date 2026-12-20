@@ -7,14 +7,14 @@
 #include "models/glm5next/kernels/mla_sparse.hpp"
 #include "models/glm5next/session.hpp"
 
-#include "basalt/log.hpp"
-#include "basalt/core/expert_tier.hpp"          // lend(), the card room a window borrows back from the tier's copies
-#include "basalt/core/window_sync.hpp"
-#include "basalt/core/device_copy.hpp"          // device_copy, a parked conversation's cells
-#include "basalt/core/gpu_mem_info.hpp"         // gpu_mem_info, the card room a window is sized from
-#include "basalt/core/conversation_cache.hpp"   // ConversationKv, what a parked conversation keeps by position
-#include "basalt/core/checkpoint_regions.hpp"   // RunningState
-#include "basalt/kernels/sampler.hpp"
+#include "swaggifier/log.hpp"
+#include "swaggifier/core/expert_tier.hpp"          // lend(), the card room a window borrows back from the tier's copies
+#include "swaggifier/core/window_sync.hpp"
+#include "swaggifier/core/device_copy.hpp"          // device_copy, a parked conversation's cells
+#include "swaggifier/core/gpu_mem_info.hpp"         // gpu_mem_info, the card room a window is sized from
+#include "swaggifier/core/conversation_cache.hpp"   // ConversationKv, what a parked conversation keeps by position
+#include "swaggifier/core/checkpoint_regions.hpp"   // RunningState
+#include "swaggifier/kernels/sampler.hpp"
 #include "models/glm5next/forward.hpp"
 #include "models/glm5next/model.hpp"
 #include "models/glm5next/prefill_plan.hpp"
@@ -30,7 +30,7 @@
 #include <string>
 #include <vector>
 
-namespace basalt::models::glm5next {
+namespace swaggifier::models::glm5next {
 
 GlmSession::GlmSession(GlmModel& model, const CacheDims& dims, uint64_t context, int n_seq, std::string& err)
     : model_(model), device_(model.device()), dims_(dims), context_(context), n_seq_(n_seq), n_vocab_(model.desc().n_vocab) {
@@ -49,7 +49,7 @@ GlmSession::GlmSession(GlmModel& model, const CacheDims& dims, uint64_t context,
         err = "glm5next session: out of device memory for the sampled pick";
         return;
     }
-    basalt::log::info("basalt glm5next session", "context=%llu n_seq=%d caches=%llu bytes", (unsigned long long) context,
+    swaggifier::log::info("swaggifier glm5next session", "context=%llu n_seq=%d caches=%llu bytes", (unsigned long long) context,
                       n_seq, (unsigned long long) caches_.bytes());
 }
 
@@ -126,12 +126,12 @@ int GlmSession::window_cap() {
     const uint64_t one = window_cost(g, context_, 1);
     for (int pass = 0;; ++pass) {
         size_t free_now = 0, total_bytes = 0;
-        if (basalt::core::gpu_mem_info(&free_now, &total_bytes) != cudaSuccess) return std::numeric_limits<int>::max();
+        if (swaggifier::core::gpu_mem_info(&free_now, &total_bytes) != cudaSuccess) return std::numeric_limits<int>::max();
         const uint64_t free_bytes = (uint64_t) free_now + scratch;
         const int cap = fit_window(g, context_, free_bytes > own ? free_bytes - own : 0);
         if (cap > 0) return cap;
         if (pass) {
-            basalt::log::warn("basalt glm5next session",
+            swaggifier::log::warn("swaggifier glm5next session",
                               "no window fits: %.0f MiB free, the pass still takes %.0f MiB outside a window and a "
                               "token's window costs %.0f MiB",
                               free_bytes / 1048576.0, own / 1048576.0, one / 1048576.0);
@@ -143,18 +143,18 @@ int GlmSession::window_cap() {
         lent_ = true;
         if (!t->partial_lend()) {
             t->shrink();
-            basalt::log::warn("basalt glm5next session",
+            swaggifier::log::warn("swaggifier glm5next session",
                               "%.0f MiB short of a window: the expert tier gives up the card copies beside its arena",
                               need / 1048576.0);
             continue;
         }
         if (!t->lend(need)) {
-            basalt::log::warn("basalt glm5next session",
+            swaggifier::log::warn("swaggifier glm5next session",
                               "%.0f MiB short of a window, and the expert tier cannot give up that much of its card copies",
                               need / 1048576.0);
             return 0;
         }
-        basalt::log::warn("basalt glm5next session",
+        swaggifier::log::warn("swaggifier glm5next session",
                           "the expert tier gives up %.0f MiB of card copies so a window fits; fewer experts stay on the card",
                           need / 1048576.0);
     }
@@ -483,7 +483,7 @@ model::Result GlmSession::save_cells(std::vector<core::ConversationKv>& kv, int6
     const int64_t pools = pooled_rows_for(d, context_, positions);
     const auto down = [&](const float* dev, core::ConversationBuffer& to, size_t bytes) {
         return to.visit(0, bytes, [&](uint8_t* p, size_t n, size_t at) {
-            return basalt::core::device_copy(p, (const uint8_t*) dev + at, n, cudaMemcpyDeviceToHost) == cudaSuccess;
+            return swaggifier::core::device_copy(p, (const uint8_t*) dev + at, n, cudaMemcpyDeviceToHost) == cudaSuccess;
         });
     };
     const auto layer = [&](const float* latent, const float* pooled) {
@@ -528,7 +528,7 @@ model::Result GlmSession::restore_cells(const std::vector<core::ConversationKv>&
     const int64_t pools = pooled_rows_for(d, context_, positions);
     const auto up = [&](float* dev, const core::ConversationBuffer& from, size_t bytes) {
         return from.visit(0, bytes, [&](const uint8_t* p, size_t n, size_t at) {
-            return basalt::core::device_copy((uint8_t*) dev + at, p, n, cudaMemcpyHostToDevice) == cudaSuccess;
+            return swaggifier::core::device_copy((uint8_t*) dev + at, p, n, cudaMemcpyHostToDevice) == cudaSuccess;
         });
     };
     for (size_t i = 0; i < kv.size(); ++i) {
@@ -565,7 +565,7 @@ model::Result GlmSession::prefill_chunk(const model::PrefillRequest& r) {
                 "glm5next: the free device memory does not carry even one prompt token's window; the glm5next session "
                 "log says what the card has left and what the pass needs of it"};
     if (r.n_tokens > cap)
-        basalt::log::info("basalt glm5next session", "a %d-token prompt part reads in chunks of %d tokens%s", r.n_tokens, cap,
+        swaggifier::log::info("swaggifier glm5next session", "a %d-token prompt part reads in chunks of %d tokens%s", r.n_tokens, cap,
                           f->prompt_moe() && f->prompt_moe()->ring_on() ? ", its experts through the ring" : "");
     // A prompt starting at position 0 is a new conversation, and the engine keeps this session across them with no
     // checkpoint to restore, so the KDA state and conv window are the one thing that cannot start clean by itself.
@@ -608,7 +608,7 @@ void GlmSession::open_ring(GlmForward* f, int total) {
         }
     }
     if (!pm->open_ring())
-        basalt::log::info("basalt glm5next session", "no room for the expert ring (%.2f GiB): the prompt stages its experts per launch",
+        swaggifier::log::info("swaggifier glm5next session", "no room for the expert ring (%.2f GiB): the prompt stages its experts per launch",
                           pm->ring_bytes() / 1073741824.0);
 }
 
@@ -620,7 +620,7 @@ void GlmSession::end_prompt() {
     // what a window borrowed comes back with the experts it held, the most recently used first
     if (lent_) {
         std::string e;
-        if (!t->reclaim(e, /*restore=*/true)) basalt::log::warn("basalt glm5next session", "the expert tier stays small: %s", e.c_str());
+        if (!t->reclaim(e, /*restore=*/true)) swaggifier::log::warn("swaggifier glm5next session", "the expert tier stays small: %s", e.c_str());
         lent_ = false;
     }
     t->grow();
@@ -634,4 +634,4 @@ std::unique_ptr<model::ModelSession> make_session_impl(GlmModel& model, const Ca
     return s;
 }
 
-}  // namespace basalt::models::glm5next
+}  // namespace swaggifier::models::glm5next

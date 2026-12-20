@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A seeded reply that continues in a new run draws what one run draws (`--serve` with two slots, `--prompt-cache 1`).
 
-    reply_seed_test.py ENGINE MODEL.basalt [ENGINE ARGS...]
+    reply_seed_test.py ENGINE MODEL.swaggifier [ENGINE ARGS...]
 
 The server writes one reply in several engine runs: a lone request moves into a batch slot when another arrives and
 back to the solo path when it is alone again, each run naming the held prompt and the reply so far after it
@@ -71,7 +71,7 @@ def main() -> int:
     n = len(prompt)
 
     failures = 0
-    with tempfile.TemporaryDirectory(prefix="basalt_reply_seed_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="swaggifier_reply_seed_") as tmp:
         eng = Engine([args.engine, "--model", args.model, "--serve", "--max-running", "2",
                       "--prompt-cache", "1", "--max-context", "4096", *extra], Path(tmp) / "engine.log")
         try:

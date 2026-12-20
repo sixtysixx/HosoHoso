@@ -1,6 +1,6 @@
 // tests/model/batch_window_test.cpp - several sessions' windows as one window of segments: rows, positions, the device
 // segment table and a row's segment, the refusals, and the composition graphs' least recently used eviction (CPU).
-#include "basalt/model/batch_window.hpp"
+#include "swaggifier/model/batch_window.hpp"
 
 #include <cstdio>
 #include <memory>
@@ -16,9 +16,9 @@ void check(bool ok, const char* what) {
 }  // namespace
 
 int main() {
-    using basalt::model::BatchWindow;
-    using basalt::model::DecodeRequest;
-    namespace bk = basalt::kernels;
+    using swaggifier::model::BatchWindow;
+    using swaggifier::model::DecodeRequest;
+    namespace bk = swaggifier::kernels;
     const int32_t a[3] = {11, 12, 13}, b[1] = {21}, c[4] = {31, 32, 33, 34};
     DecodeRequest r[3];
     r[0].tokens = a, r[0].n_tokens = 3, r[0].pos = 100;
@@ -44,7 +44,7 @@ int main() {
     r[1].n_tokens = 0;
     check(!w.build(r, 3, 8, 4096, err), "an empty window refused");
 
-    basalt::model::GraphLru<std::unique_ptr<int>> lru(2);
+    swaggifier::model::GraphLru<std::unique_ptr<int>> lru(2);
     lru.insert({1}, std::make_unique<int>(1));
     lru.insert({2}, std::make_unique<int>(2));
     check(lru.find({1}) && **lru.find({1}) == 1, "a composition found");
@@ -54,7 +54,7 @@ int main() {
     lru.make_room();   // {3} was used longest ago
     check(lru.size() == 1 && lru.find({3}) == nullptr && lru.find({1}), "room for one more before an insert");
     check(lru.evict_oldest() && lru.size() == 0 && !lru.evict_oldest(), "the last entry goes, then none");
-    basalt::model::GraphLru<int, std::pair<uint64_t, uint64_t>> pairs(1);
+    swaggifier::model::GraphLru<int, std::pair<uint64_t, uint64_t>> pairs(1);
     pairs.insert({1, 2}, 12);
     check(pairs.find({1, 2}) && *pairs.find({1, 2}) == 12 && !pairs.find({2, 1}), "a fixed key compared whole");
     return failures ? 1 : 0;
