@@ -8,7 +8,12 @@ Start with `bin/hosohoso serve --config hosohoso_config.json`. Model paths are r
 {
   "version": 2,
   "models": [
-    { "model": "model.hosohoso", "gpu": "0", "max-context": 262144, "kv": "int8" }
+    {
+      "model": "model.hosohoso",
+      "gpu": "0",
+      "max-context": 262144,
+      "kv": "int8"
+    }
   ],
   "engine": { "resident-experts": true, "vram-reserve-mib": 700 },
   "server": { "host": "127.0.0.1", "port": 8080 }

@@ -28,21 +28,21 @@ CUDA 13+ is required. One compute capability per build: Blackwell by default (`s
 
 ## Key Directories
 
-| Path | Purpose |
-|------|---------|
-| `src/`, `include/hosohoso/` | C++/CUDA engine shared code and public headers (mirrored layout) |
-| `src/models/<arch>/` | Per-model adapter, session, packing, load/serve/decode/prefill/kernels |
-| `serve/` | Python server: config, handler, router, service, engine protocol, APIs, frontend, web UI |
-| `serve/tests/` | Python `unittest` suite and fixtures |
-| `tests/` | C++/CUDA tests by area (`core/`, `kernels/`, `models/`, `prefill/`, `program/`, `platform/`, `spec/`, `ngram/`, `vision/`, `lean/`) |
-| `tools/` | Compression, abliteration, fine-tuning, conversion, tuning, benchmark/quality scripts, repo checks, tests |
-| `tools/hosohoso/gui/` | Wails3 (Go + Vite/Bun) desktop GUI and its Go tests |
-| `scripts/` | Evaluation runners (`eval_suite.py`, `run_benchmarks.py`, `summarize.py`) |
-| `cmake/` | Build modules (`target_arch`, `platform`, `models`, `engine_flags`, `arm64`) |
-| `docs/` | Building, running, configuration, models, precision, architecture, compression, benchmarks, changelog |
-| `bin/` | Built executables: `hosohoso`, `hosohoso-bench`, `hosohoso-probe`, `hosohoso-vision` |
-| `configs/`, `models/`, `data/` | Local configs, model files, benchmark/abliteration data (mostly gitignored) |
-| `notebooks/` | Fine-tuning companion notebooks and their `requirements.txt` |
+| Path                           | Purpose                                                                                                                             |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `src/`, `include/hosohoso/`    | C++/CUDA engine shared code and public headers (mirrored layout)                                                                    |
+| `src/models/<arch>/`           | Per-model adapter, session, packing, load/serve/decode/prefill/kernels                                                              |
+| `serve/`                       | Python server: config, handler, router, service, engine protocol, APIs, frontend, web UI                                            |
+| `serve/tests/`                 | Python `unittest` suite and fixtures                                                                                                |
+| `tests/`                       | C++/CUDA tests by area (`core/`, `kernels/`, `models/`, `prefill/`, `program/`, `platform/`, `spec/`, `ngram/`, `vision/`, `lean/`) |
+| `tools/`                       | Compression, abliteration, fine-tuning, conversion, tuning, benchmark/quality scripts, repo checks, tests                           |
+| `tools/hosohoso/gui/`          | Wails3 (Go + Vite/Bun) desktop GUI and its Go tests                                                                                 |
+| `scripts/`                     | Evaluation runners (`eval_suite.py`, `run_benchmarks.py`, `summarize.py`)                                                           |
+| `cmake/`                       | Build modules (`target_arch`, `platform`, `models`, `engine_flags`, `arm64`)                                                        |
+| `docs/`                        | Building, running, configuration, models, precision, architecture, compression, benchmarks, changelog                               |
+| `bin/`                         | Built executables: `hosohoso`, `hosohoso-bench`, `hosohoso-probe`, `hosohoso-vision`                                                |
+| `configs/`, `models/`, `data/` | Local configs, model files, benchmark/abliteration data (mostly gitignored)                                                         |
+| `notebooks/`                   | Fine-tuning companion notebooks and their `requirements.txt`                                                                        |
 
 ## Development Commands
 
@@ -141,27 +141,27 @@ python3 tools/check_benchmarks.py --fix docs/community
 
 ## Important Files
 
-| Path | Role |
-|------|------|
-| `CMakeLists.txt`, `cmake/models.cmake`, `cmake/target_arch.cmake` | Root build, model selection, GPU arch validation (`{89,120,121}`) |
-| `build_hoso.cmd`, `setup_hoso.cmd`, `serve_hoso.cmd` | The only shipped Windows convenience launchers |
-| `requirements.txt`, `requirements-test.txt`, `notebooks/requirements.txt` | Pinned runtime/test deps; fine-tuning stack |
-| `include/hosohoso/model/adapter.hpp` | Model/session/adapter seam and registry |
-| `include/hosohoso/log.hpp` | Required engine logging interface |
-| `src/dense/model.cpp`, `src/dense/session.cpp` | Shared dense model and session (streams, arenas, KV, graphs) |
-| `src/model/registry.cpp`, `src/model/start.cpp` | Adapter registry and plan/place/attach start flow |
-| `src/program/options.hpp` | `CommonOptions` and CLI flag surface |
-| `serve/server.py`, `serve/config.py` | Server entry point and v2 config parsing/validation |
-| `serve/handler.py`, `serve/router.py`, `serve/service.py` | HTTP handling, model routing/queueing, request service |
-| `serve/engine/process.py`, `serve/engine/mock.py` | Engine line protocol and GPU-free test engine |
-| `hosohoso_config.example.json` | Tracked config template (`hosohoso_config.json` is gitignored) |
-| `tools/convert/convert.py` | Builds/verifies `.hosohoso` packs |
-| `tools/hosohoso/compression/auto_compress.py` | GGUF compression pipeline |
-| `tools/hosohoso/abliteration/abliterate.py` | Direction-based abliteration |
-| `tools/hosohoso/finetune/train_knowledge.py` | QLoRA fine-tune and merged export |
-| `docs/architecture/adding-a-model.md`, `docs/architecture/serving.md` | Required architecture reading for new models/serving changes |
-| `docs/precision/quality-suite.md` | KLD/top-1/PPL quality-suite procedure |
-| `CONTRIBUTING.md` | Full rulebook (scope, change requirements, benchmark hygiene) |
+| Path                                                                      | Role                                                              |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `CMakeLists.txt`, `cmake/models.cmake`, `cmake/target_arch.cmake`         | Root build, model selection, GPU arch validation (`{89,120,121}`) |
+| `build_hoso.cmd`, `setup_hoso.cmd`, `serve_hoso.cmd`                      | The only shipped Windows convenience launchers                    |
+| `requirements.txt`, `requirements-test.txt`, `notebooks/requirements.txt` | Pinned runtime/test deps; fine-tuning stack                       |
+| `include/hosohoso/model/adapter.hpp`                                      | Model/session/adapter seam and registry                           |
+| `include/hosohoso/log.hpp`                                                | Required engine logging interface                                 |
+| `src/dense/model.cpp`, `src/dense/session.cpp`                            | Shared dense model and session (streams, arenas, KV, graphs)      |
+| `src/model/registry.cpp`, `src/model/start.cpp`                           | Adapter registry and plan/place/attach start flow                 |
+| `src/program/options.hpp`                                                 | `CommonOptions` and CLI flag surface                              |
+| `serve/server.py`, `serve/config.py`                                      | Server entry point and v2 config parsing/validation               |
+| `serve/handler.py`, `serve/router.py`, `serve/service.py`                 | HTTP handling, model routing/queueing, request service            |
+| `serve/engine/process.py`, `serve/engine/mock.py`                         | Engine line protocol and GPU-free test engine                     |
+| `hosohoso_config.example.json`                                            | Tracked config template (`hosohoso_config.json` is gitignored)    |
+| `tools/convert/convert.py`                                                | Builds/verifies `.hosohoso` packs                                 |
+| `tools/hosohoso/compression/auto_compress.py`                             | GGUF compression pipeline                                         |
+| `tools/hosohoso/abliteration/abliterate.py`                               | Direction-based abliteration                                      |
+| `tools/hosohoso/finetune/train_knowledge.py`                              | QLoRA fine-tune and merged export                                 |
+| `docs/architecture/adding-a-model.md`, `docs/architecture/serving.md`     | Required architecture reading for new models/serving changes      |
+| `docs/precision/quality-suite.md`                                         | KLD/top-1/PPL quality-suite procedure                             |
+| `CONTRIBUTING.md`                                                         | Full rulebook (scope, change requirements, benchmark hygiene)     |
 
 ## Runtime/Tooling Preferences
 

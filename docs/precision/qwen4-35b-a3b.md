@@ -78,9 +78,9 @@ ubatches of 2,048, `--kv f16`, experts and n-gram table in host memory, RTX 5060
 the difference to the quoted figure is the method, not the weights. HosoHoso packs as in the table above (`--kv int8`,
 `--ple-io ram`, RTX 5090):
 
-| Pack                             | Routed experts | Dense projections | Hyper-connections                 | Output head |        KLD mean |         Top-1 |
-| -------------------------------- | -------------- | ----------------- | --------------------------------- | ----------- | --------------: | ------------: |
-| Unsloth UD-Q8_K_XL (llama.cpp)   | Q8_0           | BF16              | BF16 up, Q8_0 down                | Q8_0        | 0.0330 ± 0.0019 | 95.78 ± 0.17% |
+| Pack                               | Routed experts | Dense projections | Hyper-connections                 | Output head |        KLD mean |         Top-1 |
+| ---------------------------------- | -------------- | ----------------- | --------------------------------- | ----------- | --------------: | ------------: |
+| Unsloth UD-Q8_K_XL (llama.cpp)     | Q8_0           | BF16              | BF16 up, Q8_0 down                | Q8_0        | 0.0330 ± 0.0019 | 95.78 ± 0.17% |
 | HosoHoso Q8_0 dense                | Q8_0           | Q8_0              | int8, an fp16 scale per 32 values | int8 rows   | 0.0345 ± 0.0018 | 95.69 ± 0.17% |
 | HosoHoso int8-row dense            | Q8_0           | int8 rows         | E4M3 rows                         | int8 rows   | 0.0401 ± 0.0021 |        95.27% |
 | HosoHoso MXFP8 experts, Q8_0 dense | MXFP8          | Q8_0              | int8, an fp16 scale per 32 values | int8 rows   | 0.0390 ± 0.0020 | 95.37 ± 0.19% |

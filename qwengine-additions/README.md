@@ -43,11 +43,11 @@ so the Qwen4-35B-A3B GGUF exports work out of the box.
 
 ### Knowledge-injection training pipeline
 
-| file                                                       | role                                                                                                                                                                                                            |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/knowledge_data.py`                                | SFT parquet (aya / sc2 / smoltalk) + wiki text → deduplicated, shuffled `train.jsonl` / `val.jsonl` (`{"text", "source"}` per line)                                                                             |
-| `scripts/train_knowledge.py`                               | QLoRA fine-tune of the unsloth bnb-4bit Inkling-2-Mini snapshot → LoRA adapter + merged bf16 HF checkpoint in the raw key layout llama.cpp's `convert_hf_to_gguf.py` expects, plus before/after validation loss |
-| `scripts/knowledge_pipeline.py`                            | end-to-end orchestrator: data → QLoRA train/merge → `convert_hf_to_gguf.py` (bf16) → `auto_compress.py` → `summary.json`                                                                                        |
+| file                                                     | role                                                                                                                                                                                                            |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/knowledge_data.py`                              | SFT parquet (aya / sc2 / smoltalk) + wiki text → deduplicated, shuffled `train.jsonl` / `val.jsonl` (`{"text", "source"}` per line)                                                                             |
+| `scripts/train_knowledge.py`                             | QLoRA fine-tune of the unsloth bnb-4bit Inkling-2-Mini snapshot → LoRA adapter + merged bf16 HF checkpoint in the raw key layout llama.cpp's `convert_hf_to_gguf.py` expects, plus before/after validation loss |
+| `scripts/knowledge_pipeline.py`                          | end-to-end orchestrator: data → QLoRA train/merge → `convert_hf_to_gguf.py` (bf16) → `auto_compress.py` → `summary.json`                                                                                        |
 | `tests/test_hosohoso.py`, `tests/test_knowledge_data.py` | unit tests (17 tests, numpy-only; CLI `--help` checks prove the heavy imports are lazy)                                                                                                                         |
 
 ## Requirements

@@ -11,25 +11,25 @@ Quantization format characteristics, memory footprint, and numerical behavior fo
 
 ## Tensor format mapping
 
-| Tensor Group | Stored Format | Execution Arithmetic | Notes |
-| ------------ | ------------- | -------------------- | ----- |
-| Routed experts (40 layers, 512/layer) | MXFP4 (`type 39`) | GPU: `q8_1` MMVQ Tensor-Core; CPU: AVX2/AVX-VNNI `vpdpbusd` | Bit for bit identical to release bits (17 bytes/32 values) |
-| Shared experts | MXFP8 / Q8_0 | F32 accumulation, SiLU activation | Active on every token |
-| Gated DeltaNet SSM matrices (`ssm_a`, `ssm_b`, `ssm_dt`, `conv1d`) | MXFP8 / FP16 | F32 state space accumulation | Fused DeltaNet scan kernel |
-| Sparse MLA/DSA attention projections | MXFP8 / Q8_0 / BF16 | Tensor-Core GEMM / FP16 | Key/value compression and indexer |
-| `token_embd.weight`, `output.weight` | BF16 / Q8_0 | F32 logits | Embeddings memory-mapped |
-| Normalization scales & biases | F32 | F32 | RMSNorm eps = `1e-6` |
-| Router | BF16 / F32 | F32 softmax, bitonic top-10 | Lower expert id tie-breaking |
-| Pixtral vision projector (`mmproj`) | BF16 | FP16 / F32 | Loaded dynamically via `--vision dynamic` |
+| Tensor Group                                                       | Stored Format       | Execution Arithmetic                                        | Notes                                                      |
+| ------------------------------------------------------------------ | ------------------- | ----------------------------------------------------------- | ---------------------------------------------------------- |
+| Routed experts (40 layers, 512/layer)                              | MXFP4 (`type 39`)   | GPU: `q8_1` MMVQ Tensor-Core; CPU: AVX2/AVX-VNNI `vpdpbusd` | Bit for bit identical to release bits (17 bytes/32 values) |
+| Shared experts                                                     | MXFP8 / Q8_0        | F32 accumulation, SiLU activation                           | Active on every token                                      |
+| Gated DeltaNet SSM matrices (`ssm_a`, `ssm_b`, `ssm_dt`, `conv1d`) | MXFP8 / FP16        | F32 state space accumulation                                | Fused DeltaNet scan kernel                                 |
+| Sparse MLA/DSA attention projections                               | MXFP8 / Q8_0 / BF16 | Tensor-Core GEMM / FP16                                     | Key/value compression and indexer                          |
+| `token_embd.weight`, `output.weight`                               | BF16 / Q8_0         | F32 logits                                                  | Embeddings memory-mapped                                   |
+| Normalization scales & biases                                      | F32                 | F32                                                         | RMSNorm eps = `1e-6`                                       |
+| Router                                                             | BF16 / F32          | F32 softmax, bitonic top-10                                 | Lower expert id tie-breaking                               |
+| Pixtral vision projector (`mmproj`)                                | BF16                | FP16 / F32                                                  | Loaded dynamically via `--vision dynamic`                  |
 
 ## KV cache options and context scaling
 
 NemoChonk supports context windows up to 1,048,576 tokens. Memory consumption for the attention and SSM states depends on the chosen `--kv` mode:
 
-| Mode | Bytes / token / layer | Context 32k | Context 262k | Context 1M (1,048,576) | Recommended Usage |
-| ---- | --------------------- | ----------- | ------------ | ---------------------- | ----------------- |
-| `--kv int8` | ~512 B | ~0.64 GiB | ~5.2 GiB | ~21.0 GiB | Recommended for >= 256k and 16 GB - 24 GB GPUs |
-| `--kv fp16` | ~1,024 B | ~1.28 GiB | ~10.5 GiB | ~42.0 GiB | High-VRAM clusters or short contexts (<= 32k) |
+| Mode        | Bytes / token / layer | Context 32k | Context 262k | Context 1M (1,048,576) | Recommended Usage                              |
+| ----------- | --------------------- | ----------- | ------------ | ---------------------- | ---------------------------------------------- |
+| `--kv int8` | ~512 B                | ~0.64 GiB   | ~5.2 GiB     | ~21.0 GiB              | Recommended for >= 256k and 16 GB - 24 GB GPUs |
+| `--kv fp16` | ~1,024 B              | ~1.28 GiB   | ~10.5 GiB    | ~42.0 GiB              | High-VRAM clusters or short contexts (<= 32k)  |
 
 Gated DeltaNet SSM layers maintain a fixed-size recurrent state independent of sequence length, so the per-token KV growth is driven primarily by the sparse MLA/DSA attention layers.
 

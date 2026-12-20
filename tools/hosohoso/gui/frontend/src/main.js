@@ -332,7 +332,4 @@ $("btnClear").addEventListener("click", () => {
   logEl.innerHTML = "";
 });
 
-appendLog(
-  "HosoHoso ready. Pick Simple/Advanced mode or backend above.",
-  "ok",
-);
+appendLog("HosoHoso ready. Pick Simple/Advanced mode or backend above.", "ok");

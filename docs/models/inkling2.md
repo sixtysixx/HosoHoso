@@ -287,11 +287,11 @@ checkerboard (8 x 8 squares of 204 and 153), as the model saw in training; the m
 `hosohoso-bench` (seeded, `-r 2`), RTX 5090 alone at 400 W, the pack above, drafting on:
 
 |                      |     Inkling 2 Mini |      llama.cpp, IQ4_NL GGUF | Qwen3.8-27B (HosoHoso) |
-| -------------------- | -----------------: | --------------------------: | -------------------: |
-| Decode: conversation |          347 tok/s |                        94.5 |                  261 |
-| Decode: struct       |          628 tok/s |                        92.5 |                  768 |
-| Decode: prose        |          296 tok/s |                        94.5 |                  192 |
-| Prompt read          | 15,820 tok/s (16K) | 3,093 (`llama-bench` pp512) |         10,757 (16K) |
+| -------------------- | -----------------: | --------------------------: | ---------------------: |
+| Decode: conversation |          347 tok/s |                        94.5 |                    261 |
+| Decode: struct       |          628 tok/s |                        92.5 |                    768 |
+| Decode: prose        |          296 tok/s |                        94.5 |                    192 |
+| Prompt read          | 15,820 tok/s (16K) | 3,093 (`llama-bench` pp512) |           10,757 (16K) |
 
 Drafts accepted: conversation 68.0 %, struct 97.5 %, prose 50.7 %. llama.cpp (29b52d398, `-fa 1`, full offload, no drafting)
 ran the same token ids through `llama-server` with the same lengths and temperatures; `llama-bench` tg128 reads 96.3 tok/s.

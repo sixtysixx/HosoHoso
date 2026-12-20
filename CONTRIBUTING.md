@@ -1,14 +1,8 @@
 # Contributing to HosoHoso
 
-
-
 HosoHoso is a local compression and inference toolkit. Every rule below exists to keep its engine fast and correct on its supported NVIDIA targets.
 
-
-
 ## Scope
-
-
 
 - **CUDA on NVIDIA GPUs, one compute capability per build: Blackwell by default (sm_120 on x86-64, sm_121 on integrated Blackwell Arm64), or Ada Lovelace (sm_89) with an explicit build.** The default `CMAKE_CUDA_ARCHITECTURES` is 120 on x86-64 and 121 on Arm64; `-DCMAKE_CUDA_ARCHITECTURES=89` (or `build_hoso.cmd` on Windows) builds the sm_89 Ada target. No ROCm/HIP, no AMD, no Intel/SYCL/oneAPI, no Apple/Metal, no CPU-only main path (a CPU fallback is fine where the GPU path is the default, like the experts held in RAM or `--vision cpu`). The main card is the build's target capability, and split and tensor need every card the same; an older NVIDIA card (Ada sm_89, Ampere sm_86) is accepted in a Blackwell build only in a role that computes no model layers, the peer card holding experts or the `--vision` sidecar encoder, when built with the matching off-by-default option (`-DPEER_HOSO=ON`, `-DPEER_AMPERE=ON`). Each option adds its own cubins and leaves the Blackwell path unchanged. No compatibility layers or `#if` branches for anything else, and pull requests adding a non-CUDA backend will be closed.
 
@@ -30,11 +24,7 @@ HosoHoso is a local compression and inference toolkit. Every rule below exists t
 
 - **Decode comes first.** A prefill gain never costs decode speed; every prefill change shows a decode number too.
 
-
-
 ## Code structure
-
-
 
 - **Shared code is model-agnostic.** It sees a model only through the adapter, a model's own code stays in `src/models/<model>`, and a change for one model leaves the others' output and speed as they were. See [adding a model](docs/architecture/adding-a-model.md).
 
@@ -46,11 +36,7 @@ HosoHoso is a local compression and inference toolkit. Every rule below exists t
 
 - **Build structure: no slow TU.** A clean Release build must finish in under 10 minutes on 32 threads, and nvcc compiles a translation unit on one core, so the build takes as long as its slowest `.cu`. Keep every `.cu` to about a minute or two alone: a kernel that is instantiated in several variants (like `dm_peer_kernel`) gets one `.cu` per variant, behind a getter that returns its address (no relocatable device code), and shared device code goes in a header with no kernel in it. A `.cu` does not include another `.cu` (`tools/check_cu_includes.sh` fails on a new one; `tools/cu_includes.allow` lists the few that must inline). Time a new or changed `.cu` alone (`nvcc --time`) and report it with the change.
 
-
-
 ## What every change must include
-
-
 
 1. **A parity test** for every new or changed kernel: random inputs plus the real model geometry, compared against (a) the current HosoHoso kernel it replaces and (b) the plain CPU reference for that operation (dequantize, then accumulate in double precision). Report the max absolute and relative error against both. A kernel meant to be bitwise-neutral must match the frozen output hashes of the current kernels. The output for a token must not depend on the batch/window width or the token's position in it; the test must check that.
 
@@ -78,11 +64,7 @@ HosoHoso is a local compression and inference toolkit. Every rule below exists t
 
    - Keep warm-up and fixture order as `hosohoso-bench` defines them.
 
-
-
 ## Code style
-
-
 
 - Kernels are `__device__` stage functions that take their block/warp index as an argument, with thin `__global__` wrappers, so they can be fused into persistent kernels. Never use `cp.async.bulk.shared::cluster`; use `cp.async.bulk.tensor.*.shared::cta` for TMA.
 
@@ -90,11 +72,7 @@ HosoHoso is a local compression and inference toolkit. Every rule below exists t
 
 - Keep adapted third-party code's license headers intact (ggml/llama.cpp is MIT).
 
-
-
 ## Commits and pull requests
-
-
 
 - Small, logical commits with the message style `area: what it does`. Each commit must build. A small change across areas is one commit.
 
@@ -116,11 +94,7 @@ HosoHoso is a local compression and inference toolkit. Every rule below exists t
 
 - For changed numerics, include the full quality-suite results (not only `--smoke`): exact command, candidate and baseline revisions, reference name and checksum, mean KLD, top-1 agreement and PPL ratio with error bars, and raw output or a durable artifact link. The [HosoHoso quality dataset](https://huggingface.co/datasets/jesdga/basalt-quality-v2/tree/main) and [KLD bases dataset](https://huggingface.co/datasets/jesdga/basalt-kld-bases) hold the published quality data and reference bases.
 
-
-
 ## Other ways to help
-
-
 
 - Cannot contribute code? Add a benchmark run from your hardware to the community table (details in [community runs](docs/community.md)):
 
@@ -140,11 +114,6 @@ HosoHoso is a local compression and inference toolkit. Every rule below exists t
 
 - Or sponsor the project through GitHub Sponsors (the repository's Sponsor button): it pays for tokens for agentic development and for time on different hardware to test on.
 
-
-
 ## License
 
-
-
 HosoHoso is MIT licensed and is based on Strata (MIT, Copyright (c) 2026 Niko1221 and the Strata contributors). By contributing you agree your contribution is licensed under the same terms. See `LICENSE` and `THIRD_PARTY_LICENSES`.
-

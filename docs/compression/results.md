@@ -25,7 +25,7 @@ Every cell traces to a file on disk (`results/bench/bench_*.json`, `results/ppl/
 | ----------------------- | -------------- | ----- | ------------- | -------------------------- | --------------- | -------------- | -------------------------------------------------------------------------- |
 | IQ4_XS baseline         | 15,085,532,224 | 4.629 | 6.5445 ±0.103 | 59.9 / 16.44               | 71.0 / 13.29    | 36.8 / 6.51    | NOT MEASURED (killed at user request, baseline dir bench_65536.json empty) |
 | Ora original            | 8,449,059,776  | 2.593 | 7.0576 ±0.113 | 2077.3 / 75.20             | NOT MEASURED    | NOT MEASURED   | NOT MEASURED                                                               |
-| HosoHoso               | 8,374,730,976  | 2.570 | 7.9472 ±0.127 | 2106.1 / 78.57             | 2273.2 / 101.76 | 1733.5 / 91.82 | 1172.1 / 78.29                                                             |
+| HosoHoso                | 8,374,730,976  | 2.570 | 7.9472 ±0.127 | 2106.1 / 78.57             | 2273.2 / 101.76 | 1733.5 / 91.82 | 1172.1 / 78.29                                                             |
 | Auto                    | 8,592,940,512  | 2.637 | 8.7271 ±0.141 | 3074.3 / 104.14 (r=1 file) | 2226.4 / 93.06  | 1824.7 / 88.07 | 1210.4 / 76.15                                                             |
 | AutoImp                 | 8,608,865,760  | 2.642 | 8.7729 ±0.142 | 2653.9 / 96.93             | NOT MEASURED    | NOT MEASURED   | NOT MEASURED                                                               |
 | Native                  | 8,484,844,832  | 2.604 | 8.7181 ±0.138 | 2677.7 / 115.5             | NOT MEASURED    | NOT MEASURED   | NOT MEASURED                                                               |
@@ -44,10 +44,10 @@ Definitions: pp TPS = prompt-processing tok/s (`avg_ts`, `-p 512`); tg TPS = gen
 | IQ4_XS       | 16K   | 71.0 ±2.27     | 13.29 ±0.12  | 7.2165      | 9.6347        | 16.8512   | 3   |
 | IQ4_XS       | 32K   | 36.76 ±0.64    | 6.51 ±0.44   | 13.9297     | 19.7052       | 33.6349   | 3   |
 | Ora original | 2K    | 2077.3 ±21.39  | 75.20 ±2.24  | 0.2465      | 1.7031        | 1.9496    | 3   |
-| HosoHoso    | 2K    | 2106.1 ±39.33  | 78.57 ±2.34  | 0.2432      | 1.6300        | 1.8732    | 3   |
-| HosoHoso    | 16K   | 2273.2 ±0.00   | 101.76 ±0.00 | 0.2252      | 1.2578        | 1.4830    | 1   |
-| HosoHoso    | 32K   | 1733.5 ±0.00   | 91.82 ±0.00  | 0.2954      | 1.3941        | 1.6895    | 1   |
-| HosoHoso    | 64K   | 1172.1 ±0.00   | 78.29 ±0.00  | 0.4368      | 1.6350        | 2.0718    | 1   |
+| HosoHoso     | 2K    | 2106.1 ±39.33  | 78.57 ±2.34  | 0.2432      | 1.6300        | 1.8732    | 3   |
+| HosoHoso     | 16K   | 2273.2 ±0.00   | 101.76 ±0.00 | 0.2252      | 1.2578        | 1.4830    | 1   |
+| HosoHoso     | 32K   | 1733.5 ±0.00   | 91.82 ±0.00  | 0.2954      | 1.3941        | 1.6895    | 1   |
+| HosoHoso     | 64K   | 1172.1 ±0.00   | 78.29 ±0.00  | 0.4368      | 1.6350        | 2.0718    | 1   |
 | Auto         | 2K    | 3074.3 ±0.00   | 104.14 ±0.00 | 0.1665      | 1.2291        | 1.3956    | 1   |
 | Auto         | 16K   | 2226.4 ±0.00   | 93.06 ±0.00  | 0.2300      | 1.3755        | 1.6055    | 1   |
 | Auto         | 32K   | 1824.7 ±0.00   | 88.07 ±0.00  | 0.2806      | 1.4533        | 1.7339    | 1   |
@@ -71,7 +71,7 @@ Rule (baseline Inkling-2-Mini measurements): first depth where tg < 50% of @16K 
 | Model                           | @16K tg           | 50% threshold | Knee                     |
 | ------------------------------- | ----------------- | ------------- | ------------------------ |
 | IQ4_XS                          | 13.29             | 6.65          | 32K (tg 6.51)            |
-| HosoHoso                       | 101.76            | 50.88         | none ≤64K (64K tg 78.29) |
+| HosoHoso                        | 101.76            | 50.88         | none ≤64K (64K tg 78.29) |
 | Auto                            | 93.06             | 46.53         | none ≤64K (64K tg 76.15) |
 | AWQ winner                      | 92.74             | 46.37         | none ≤64K (64K tg 71.54) |
 | Ora original / AutoImp / Native | NOT MEASURED @16K | —             | unknown                  |
@@ -92,10 +92,10 @@ The table below is the earlier sub-4-bit pack (pre Qwen4-aware tensor classifica
 PPL evaluated on calibration sample (`Qwen4-35B-A3B-HosoHoso-2.6bpw.gguf.ppl.txt`, 21 chunks × 2048, `-c 2048 -ngl 99`).
 Bench evaluated at depth 2048 (`-p 512 -n 128 -r 3`).
 
-| Model / Quantization            | Size (B)       | bpw   | Wikitext PPL      | pp TPS       | tg TPS     | Notes                                                                                       |
-| ------------------------------- | -------------- | ----- | ----------------- | ------------ | ---------- | ------------------------------------------------------------------------------------------- |
+| Model / Quantization          | Size (B)       | bpw   | Wikitext PPL      | pp TPS       | tg TPS     | Notes                                                                                       |
+| ----------------------------- | -------------- | ----- | ----------------- | ------------ | ---------- | ------------------------------------------------------------------------------------------- |
 | Qwen4-35B-A3B-HosoHoso-2.6bpw | 24,489,029,120 | 3.475 | 11.1746 ±0.211    | 3608.1 ±73.3 | 131.4 ±1.7 | Sub-4-bit: experts IQ1_S (1.56 bpw), attn IQ2_XS (2.31 bpw), high quality loss              |
-| **Qwen4-35B-A3B-4bit**          | 36,289,814,016 | 5.150 | **6.7993 ±0.120** | 111.5 ±0.19  | 8.87 ±0.16 | Strict 4-bit floor: experts Q4_K (4.5 bpw), attn Q8_0/Q6_K, PLE IQ4_NL, **-39.1% PPL drop** |
+| **Qwen4-35B-A3B-4bit**        | 36,289,814,016 | 5.150 | **6.7993 ±0.120** | 111.5 ±0.19  | 8.87 ±0.16 | Strict 4-bit floor: experts Q4_K (4.5 bpw), attn Q8_0/Q6_K, PLE IQ4_NL, **-39.1% PPL drop** |
 
 Abliterated rebuild (`data/abliteration/qwen4_refusal_dirs.npy` layer 16, strength 1.5, then `--speed`): 23,631,028,256 bytes, 3.353 bpw, PPL 10.7224 (vs 10.5847 unabliterated speed preset). Final pack: `models/Qwen4-35B-A3B-abliterated-HosoHoso-2.6bpw.hosohoso`.
 

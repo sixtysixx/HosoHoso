@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
-      actions: write        # approve the pull request's CI runs that wait for a maintainer
+      actions: write # approve the pull request's CI runs that wait for a maintainer
       contents: read
       issues: write
       pull-requests: write

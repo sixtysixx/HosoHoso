@@ -41,31 +41,31 @@ saved alongside the catalog under `data/benchmarks/`.
 These datasets are public on Hugging Face and are fetched through the
 datasets-server `/rows` API (or the `datasets` library when installed):
 
-| Benchmark id       | Hugging Face dataset                                                                                                           | Config / split      | Task type               |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ------------------- | ----------------------- |
-| `math500`          | [HuggingFaceH4/MATH-500](https://huggingface.co/datasets/HuggingFaceH4/MATH-500)                                               | `default` / `test`  | `math`                  |
-| `mmlu_pro`         | [TIGER-Lab/MMLU-Pro](https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro)                                                       | `default` / `test`  | `multiple_choice`       |
-| `aa_omniscience`   | [ArtificialAnalysis/AA-Omniscience-Public-v1.1](https://huggingface.co/datasets/ArtificialAnalysis/AA-Omniscience-Public-v1.1) | `default` / `test`  | `short_answer`          |
-| `global_mmlu_lite` | [CohereLabs/Global-MMLU-Lite](https://huggingface.co/datasets/CohereLabs/Global-MMLU-Lite)                                     | `en` / `test`       | `multiple_choice`       |
-| `ifbench`          | [allenai/IFBench_test](https://huggingface.co/datasets/allenai/IFBench_test)                                                   | `default` / `train` | `instruction_following` |
-| `aa_lcr`           | [ArtificialAnalysis/AA-LCR](https://huggingface.co/datasets/ArtificialAnalysis/AA-LCR)                                         | `default` / `test`  | `long_context`          |
-| `scicode`          | [SciCode1/SciCode](https://huggingface.co/datasets/SciCode1/SciCode)                                                           | `default` / `test`  | `code`                  |
-| `gsm8k`            | [openai/gsm8k](https://huggingface.co/datasets/openai/gsm8k)                                                                   | `main` / `test`     | `math`                  |
-| `aime_2025`        | [opencompass/AIME2025](https://huggingface.co/datasets/opencompass/AIME2025)                                                   | `AIME2025-I`, `AIME2025-II` / `test` | `math`   |
-| `ifeval`           | [google/IFEval](https://huggingface.co/datasets/google/IFEval)                                                                 | `default` / `train` | `instruction_following` |
-| `bfcl_v3`          | [teddyyyy123/bfcl_v3](https://huggingface.co/datasets/teddyyyy123/bfcl_v3)                                                     | `default` / `train` | `tool_call`             |
-| `truthfulqa`       | [truthfulqa/truthful_qa](https://huggingface.co/datasets/truthfulqa/truthful_qa)                                               | `multiple_choice` / `validation` | `multiple_choice` |
-| `humaneval`        | [openai/openai_humaneval](https://huggingface.co/datasets/openai/openai_humaneval)                                             | `openai_humaneval` / `test` | `code`          |
+| Benchmark id       | Hugging Face dataset                                                                                                           | Config / split                       | Task type               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ | ----------------------- |
+| `math500`          | [HuggingFaceH4/MATH-500](https://huggingface.co/datasets/HuggingFaceH4/MATH-500)                                               | `default` / `test`                   | `math`                  |
+| `mmlu_pro`         | [TIGER-Lab/MMLU-Pro](https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro)                                                       | `default` / `test`                   | `multiple_choice`       |
+| `aa_omniscience`   | [ArtificialAnalysis/AA-Omniscience-Public-v1.1](https://huggingface.co/datasets/ArtificialAnalysis/AA-Omniscience-Public-v1.1) | `default` / `test`                   | `short_answer`          |
+| `global_mmlu_lite` | [CohereLabs/Global-MMLU-Lite](https://huggingface.co/datasets/CohereLabs/Global-MMLU-Lite)                                     | `en` / `test`                        | `multiple_choice`       |
+| `ifbench`          | [allenai/IFBench_test](https://huggingface.co/datasets/allenai/IFBench_test)                                                   | `default` / `train`                  | `instruction_following` |
+| `aa_lcr`           | [ArtificialAnalysis/AA-LCR](https://huggingface.co/datasets/ArtificialAnalysis/AA-LCR)                                         | `default` / `test`                   | `long_context`          |
+| `scicode`          | [SciCode1/SciCode](https://huggingface.co/datasets/SciCode1/SciCode)                                                           | `default` / `test`                   | `code`                  |
+| `gsm8k`            | [openai/gsm8k](https://huggingface.co/datasets/openai/gsm8k)                                                                   | `main` / `test`                      | `math`                  |
+| `aime_2025`        | [opencompass/AIME2025](https://huggingface.co/datasets/opencompass/AIME2025)                                                   | `AIME2025-I`, `AIME2025-II` / `test` | `math`                  |
+| `ifeval`           | [google/IFEval](https://huggingface.co/datasets/google/IFEval)                                                                 | `default` / `train`                  | `instruction_following` |
+| `bfcl_v3`          | [teddyyyy123/bfcl_v3](https://huggingface.co/datasets/teddyyyy123/bfcl_v3)                                                     | `default` / `train`                  | `tool_call`             |
+| `truthfulqa`       | [truthfulqa/truthful_qa](https://huggingface.co/datasets/truthfulqa/truthful_qa)                                               | `multiple_choice` / `validation`     | `multiple_choice`       |
+| `humaneval`        | [openai/openai_humaneval](https://huggingface.co/datasets/openai/openai_humaneval)                                             | `openai_humaneval` / `test`          | `code`                  |
 
 Catalog-only entries (no local dataset adapter, skipped with a reason):
 
-| Key | Source | URL | Task type | Reason |
-| --- | --- | --- | --- | --- |
-| `gpqa_diamond` | Hugging Face | [Idavidrein/gpqa](https://huggingface.co/datasets/Idavidrein/gpqa) | `multiple_choice` | Gated on Hugging Face (requires authentication) |
-| `livecodebench` | Hugging Face | [livecodebench/code_generation](https://huggingface.co/datasets/livecodebench/code_generation) | `code` | Official harness/private tests required |
-| `swebench_verified` | Hugging Face | [princeton-nlp/SWE-bench_Verified](https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified) | `code` | Official repository execution harness required |
-| `tau2_bench` | Official | [sierra-research/tau2-bench](https://github.com/sierra-research/tau2-bench) | `instruction_following` | Official GitHub harness required |
-| `terminal_bench` | Official | [laude-institute/terminal-bench](https://github.com/laude-institute/terminal-bench) | `code` | Official GitHub harness required |
+| Key                 | Source       | URL                                                                                                  | Task type               | Reason                                          |
+| ------------------- | ------------ | ---------------------------------------------------------------------------------------------------- | ----------------------- | ----------------------------------------------- |
+| `gpqa_diamond`      | Hugging Face | [Idavidrein/gpqa](https://huggingface.co/datasets/Idavidrein/gpqa)                                   | `multiple_choice`       | Gated on Hugging Face (requires authentication) |
+| `livecodebench`     | Hugging Face | [livecodebench/code_generation](https://huggingface.co/datasets/livecodebench/code_generation)       | `code`                  | Official harness/private tests required         |
+| `swebench_verified` | Hugging Face | [princeton-nlp/SWE-bench_Verified](https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified) | `code`                  | Official repository execution harness required  |
+| `tau2_bench`        | Official     | [sierra-research/tau2-bench](https://github.com/sierra-research/tau2-bench)                          | `instruction_following` | Official GitHub harness required                |
+| `terminal_bench`    | Official     | [laude-institute/terminal-bench](https://github.com/laude-institute/terminal-bench)                  | `code`                  | Official GitHub harness required                |
 
 `aa_briefcase_lite` ([ArtificialAnalysis/AA-Briefcase-Lite](https://huggingface.co/datasets/ArtificialAnalysis/AA-Briefcase-Lite))
 is rubric-structured rather than question/answer, so it appears in the catalog
@@ -144,23 +144,23 @@ is also available as [index.pdf](index.pdf).
 
 ### Related files and tool map
 
-| Path | Contents |
-| --- | --- |
-| [`tools/benchmarks/fetch_benchmarks.py`](../../tools/benchmarks/fetch_benchmarks.py) | Catalog listing, dataset adapters, Kaggle leaderboard fetch |
-| [`tools/benchmarks/run_benchmarks.py`](../../tools/benchmarks/run_benchmarks.py) | OpenAI-compatible local server runner and scorer |
-| [`tools/benchmarks/run_model_matrix.py`](../../tools/benchmarks/run_model_matrix.py) | Manifest-driven model/preset matrix runner |
-| [`tools/benchmarks/make_finetune_data.py`](../../tools/benchmarks/make_finetune_data.py) | Benchmark records to `{"text": ...}` SFT JSONL |
-| [`tools/benchmarks/distillkit_sft.py`](../../tools/benchmarks/distillkit_sft.py) | DistillKit `DistillationTrainer` + QLoRA launcher |
-| [`tools/benchmarks/tool_calling.py`](../../tools/benchmarks/tool_calling.py) | Deterministic tool-calling smoke suite |
-| [`tools/benchmarks/lean_facts.py`](../../tools/benchmarks/lean_facts.py) | Facts exported to the Lean invariant model |
-| [`tests/lean/BenchmarkInvariants.lean`](../../tests/lean/BenchmarkInvariants.lean) | Lean model of benchmark invariants |
-| [`tools/test_benchmarks_lean.py`](../../tools/test_benchmarks_lean.py) | Lean invariant tests |
-| [`data/benchmarks/model_matrix.json`](../../data/benchmarks/model_matrix.json) | Model/preset matrix manifest |
-| [`data/benchmarks/catalog.json`](../../data/benchmarks/catalog.json) | Benchmark catalog |
-| [`scripts/eval_suite.py`](../../scripts/eval_suite.py) | IFEval and HumanEval runners |
-| [`docs/benchmarks/results.md`](results.md) | Measured matrix results, reduced limits, NOT MEASURED rows |
-| [`docs/benchmarks/results.pdf`](results.pdf) | PDF of the matrix results |
-| [`docs/benchmarks/index.pdf`](index.pdf) | PDF of this page |
+| Path                                                                                     | Contents                                                    |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| [`tools/benchmarks/fetch_benchmarks.py`](../../tools/benchmarks/fetch_benchmarks.py)     | Catalog listing, dataset adapters, Kaggle leaderboard fetch |
+| [`tools/benchmarks/run_benchmarks.py`](../../tools/benchmarks/run_benchmarks.py)         | OpenAI-compatible local server runner and scorer            |
+| [`tools/benchmarks/run_model_matrix.py`](../../tools/benchmarks/run_model_matrix.py)     | Manifest-driven model/preset matrix runner                  |
+| [`tools/benchmarks/make_finetune_data.py`](../../tools/benchmarks/make_finetune_data.py) | Benchmark records to `{"text": ...}` SFT JSONL              |
+| [`tools/benchmarks/distillkit_sft.py`](../../tools/benchmarks/distillkit_sft.py)         | DistillKit `DistillationTrainer` + QLoRA launcher           |
+| [`tools/benchmarks/tool_calling.py`](../../tools/benchmarks/tool_calling.py)             | Deterministic tool-calling smoke suite                      |
+| [`tools/benchmarks/lean_facts.py`](../../tools/benchmarks/lean_facts.py)                 | Facts exported to the Lean invariant model                  |
+| [`tests/lean/BenchmarkInvariants.lean`](../../tests/lean/BenchmarkInvariants.lean)       | Lean model of benchmark invariants                          |
+| [`tools/test_benchmarks_lean.py`](../../tools/test_benchmarks_lean.py)                   | Lean invariant tests                                        |
+| [`data/benchmarks/model_matrix.json`](../../data/benchmarks/model_matrix.json)           | Model/preset matrix manifest                                |
+| [`data/benchmarks/catalog.json`](../../data/benchmarks/catalog.json)                     | Benchmark catalog                                           |
+| [`scripts/eval_suite.py`](../../scripts/eval_suite.py)                                   | IFEval and HumanEval runners                                |
+| [`docs/benchmarks/results.md`](results.md)                                               | Measured matrix results, reduced limits, NOT MEASURED rows  |
+| [`docs/benchmarks/results.pdf`](results.pdf)                                             | PDF of the matrix results                                   |
+| [`docs/benchmarks/index.pdf`](index.pdf)                                                 | PDF of this page                                            |
 
 Generate benchmark-derived SFT text for fine-tuning:
 

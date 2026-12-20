@@ -1553,7 +1553,7 @@
       "linked_harness": [],
       "benchmark": "global_mmlu_lite"
     },
-{
+    {
       "id": "hf:gsm8k",
       "name": "GSM8K",
       "source": "huggingface",
@@ -1566,7 +1566,7 @@
       "linked_harness": null,
       "benchmark": "gsm8k"
     },
-{
+    {
       "id": "hf:aime_2025",
       "name": "AIME 2025",
       "source": "huggingface",
@@ -1575,11 +1575,13 @@
       "categories": ["math", "reasoning"],
       "task_type": "math",
       "access": "open",
-      "linked_dataset": ["https://huggingface.co/datasets/opencompass/AIME2025"],
+      "linked_dataset": [
+        "https://huggingface.co/datasets/opencompass/AIME2025"
+      ],
       "linked_harness": null,
       "benchmark": "aime_2025"
     },
-{
+    {
       "id": "hf:ifeval",
       "name": "IFEval",
       "source": "huggingface",
@@ -1589,10 +1591,12 @@
       "task_type": "instruction_following",
       "access": "open",
       "linked_dataset": ["https://huggingface.co/datasets/google/IFEval"],
-      "linked_harness": ["https://github.com/google-research/google-research/tree/master/instruction_following_eval"],
+      "linked_harness": [
+        "https://github.com/google-research/google-research/tree/master/instruction_following_eval"
+      ],
       "benchmark": "ifeval"
     },
-{
+    {
       "id": "hf:bfcl_v3",
       "name": "Berkeley Function Calling Leaderboard v3",
       "source": "huggingface",
@@ -1602,10 +1606,12 @@
       "task_type": "tool_call",
       "access": "open",
       "linked_dataset": ["https://huggingface.co/datasets/teddyyyy123/bfcl_v3"],
-      "linked_harness": ["https://github.com/ShishirPatil/gorilla/tree/main/berkeley-function-call-leaderboard"],
+      "linked_harness": [
+        "https://github.com/ShishirPatil/gorilla/tree/main/berkeley-function-call-leaderboard"
+      ],
       "benchmark": "bfcl_v3"
     },
-{
+    {
       "id": "hf:truthfulqa",
       "name": "TruthfulQA",
       "source": "huggingface",
@@ -1614,11 +1620,13 @@
       "categories": ["knowledge", "truthfulness", "safety"],
       "task_type": "multiple_choice",
       "access": "open",
-      "linked_dataset": ["https://huggingface.co/datasets/truthfulqa/truthful_qa"],
+      "linked_dataset": [
+        "https://huggingface.co/datasets/truthfulqa/truthful_qa"
+      ],
       "linked_harness": null,
       "benchmark": "truthfulqa"
     },
-{
+    {
       "id": "hf:humaneval",
       "name": "HumanEval",
       "source": "huggingface",
@@ -1627,11 +1635,13 @@
       "categories": ["coding"],
       "task_type": "code",
       "access": "open",
-      "linked_dataset": ["https://huggingface.co/datasets/openai/openai_humaneval"],
+      "linked_dataset": [
+        "https://huggingface.co/datasets/openai/openai_humaneval"
+      ],
       "linked_harness": ["https://github.com/openai/human-eval"],
       "benchmark": "humaneval"
     },
-{
+    {
       "id": "hf:gpqa_diamond",
       "name": "GPQA Diamond",
       "source": "huggingface",
@@ -1644,7 +1654,7 @@
       "linked_harness": ["https://github.com/idavidrein/gpqa"],
       "notes": "Gated on Hugging Face (requires authentication); catalog entry only, skipped by --datasets."
     },
-{
+    {
       "id": "hf:livecodebench",
       "name": "LiveCodeBench",
       "source": "huggingface",
@@ -1653,11 +1663,13 @@
       "categories": ["coding", "reasoning"],
       "task_type": "code",
       "access": "open",
-      "linked_dataset": ["https://huggingface.co/datasets/livecodebench/code_generation"],
+      "linked_dataset": [
+        "https://huggingface.co/datasets/livecodebench/code_generation"
+      ],
       "linked_harness": ["https://github.com/LiveCodeBench/LiveCodeBench"],
       "notes": "Public tests exist but official harness/private tests required; catalog entry only."
     },
-{
+    {
       "id": "hf:swebench_verified",
       "name": "SWE-bench Verified",
       "source": "huggingface",
@@ -1666,11 +1678,13 @@
       "categories": ["coding", "software_engineering", "agents"],
       "task_type": "code",
       "access": "open",
-      "linked_dataset": ["https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified"],
+      "linked_dataset": [
+        "https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified"
+      ],
       "linked_harness": ["https://github.com/princeton-nlp/SWE-bench"],
       "notes": "Official repository execution harness required; catalog entry only."
     },
-{
+    {
       "id": "official:tau2_bench",
       "name": "tau2-bench",
       "source": "official",
@@ -1683,7 +1697,7 @@
       "linked_harness": ["https://github.com/sierra-research/tau2-bench"],
       "notes": "Official GitHub harness required; catalog entry only."
     },
-{
+    {
       "id": "official:terminal_bench",
       "name": "Terminal-Bench",
       "source": "official",

@@ -144,14 +144,14 @@ The model runs one slot and takes no slot flag (`--max-running`).
 
 ### Long-Context Serve (`--gpu 0,1 --gpu-mode peer --kv fp8`)
 
-| Workload                                     |             Throughput | Details                                                      |
-| -------------------------------------------- | ---------------------: | ------------------------------------------------------------ |
-| **Prefill `0–8K` (`R=8192`)**                |        **836–844 t/s** | `pp=7,554` in `9.0 s`, `pp=8,192` in `10 s`                  |
-| **Prefill `16K` (16,608 tok)**               |            **751 t/s** | `hosohoso-bench pp16384` (`749 t/s` wall)                      |
-| **Prefill `64K` (66,363 tok)**               |            **621 t/s** | `hosohoso-bench pp65536` (BF16 Tensor-Core Lightning Indexer)  |
-| **Prefill `131K` (131,072 tok)**             |            **489 t/s** | `278 s` (`ctx=262144`)                                       |
-| **Prefill `170K` (170,328 tok)**             |            **433 t/s** | `393.3 s`, `tg=27.7 t/s`, `acc=82%`, `dl=2.1` (`ctx=262144`) |
-| **Sustained Decode (`7.5K` ctx, 1,305 tok)** |           **46.4 t/s** | `acc=74%`, `dl=2.7`, `hit=28.8%`, `pcie=44.8%`               |
-| **Decode @ `16K / 24K` ctx**                 |    **40.9 / 42.0 t/s** | `ctx=65536`                                                  |
-| **DSpark Draft Latency**                     |            **4.27 ms** | `conv --spec 3`                                              |
-| **CPU MXFP4 Kernel (1-thread, 2-tok down)**  | **700 µs (8.95 GB/s)** | **8.3×** vs. ggml (`5805 µs`), bitwise `memcmp == 0`         |
+| Workload                                     |             Throughput | Details                                                       |
+| -------------------------------------------- | ---------------------: | ------------------------------------------------------------- |
+| **Prefill `0–8K` (`R=8192`)**                |        **836–844 t/s** | `pp=7,554` in `9.0 s`, `pp=8,192` in `10 s`                   |
+| **Prefill `16K` (16,608 tok)**               |            **751 t/s** | `hosohoso-bench pp16384` (`749 t/s` wall)                     |
+| **Prefill `64K` (66,363 tok)**               |            **621 t/s** | `hosohoso-bench pp65536` (BF16 Tensor-Core Lightning Indexer) |
+| **Prefill `131K` (131,072 tok)**             |            **489 t/s** | `278 s` (`ctx=262144`)                                        |
+| **Prefill `170K` (170,328 tok)**             |            **433 t/s** | `393.3 s`, `tg=27.7 t/s`, `acc=82%`, `dl=2.1` (`ctx=262144`)  |
+| **Sustained Decode (`7.5K` ctx, 1,305 tok)** |           **46.4 t/s** | `acc=74%`, `dl=2.7`, `hit=28.8%`, `pcie=44.8%`                |
+| **Decode @ `16K / 24K` ctx**                 |    **40.9 / 42.0 t/s** | `ctx=65536`                                                   |
+| **DSpark Draft Latency**                     |            **4.27 ms** | `conv --spec 3`                                               |
+| **CPU MXFP4 Kernel (1-thread, 2-tok down)**  | **700 µs (8.95 GB/s)** | **8.3×** vs. ggml (`5805 µs`), bitwise `memcmp == 0`          |

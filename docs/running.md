@@ -299,12 +299,12 @@ identical embeddings. All of them read the projector in place from the model fil
 differ between modes: the sidecar's VRAM cost shrinks the expert cache, and which experts run on the GPU or the CPU shifts the
 last bits of the logits, so a greedy answer can fork after some tokens (`dynamic` does the same with a different cache size).
 
-| Mode       | Encoder runs                             | VRAM cost                      | Fresh-image latency |
-| ---------- | ---------------------------------------- | ------------------------------ | ------------------- |
-| `off`      | none                                     | none                           |                     |
+| Mode       | Encoder runs                               | VRAM cost                      | Fresh-image latency |
+| ---------- | ------------------------------------------ | ------------------------------ | ------------------- |
+| `off`      | none                                       | none                           |                     |
 | GPU number | sidecar `bin/hosohoso-vision` on that card | a slice of its expert cache    | GPU encode          |
-| `dynamic`  | inside the engine, on the main GPU       | none at rest (some pinned RAM) | GPU encode          |
-| `cpu`      | sidecar on the CPU                       | none                           | much slower         |
+| `dynamic`  | inside the engine, on the main GPU         | none at rest (some pinned RAM) | GPU encode          |
+| `cpu`      | sidecar on the CPU                         | none                           | much slower         |
 
 `--vision-exe PATH` (config: `"vision-exe"` in a model entry) names the sidecar executable of a GPU-number or `cpu` mode; the
 default is `hosohoso-vision` (with the engine's suffix, `.exe` on Windows) beside the engine binary.
