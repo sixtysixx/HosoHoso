@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Launch the HosoHoso server through its own server and hosohoso_config.json.
+"""Launch the HosoHoso server with the Qwen4 NVFP4 256k vision configuration.
 
-The default configuration is hosohoso_config.json, which serves NemoChonk Nano (GGUF through HosoHoso's llama.cpp
-backend) with the model's full 1,048,576-token context. --hosohoso selects configs/qwen4_hoso.json (the Qwen4 .hosohoso
-pack and the native HosoHoso engine). --config FILE uses any HosoHoso v2 JSON config. Extra arguments are passed to
-`hosohoso serve`.
+The default configuration is configs/qwen4_hoso.json: the Qwen4-35B-A3B-NVFP4
+.hosohoso pack with 262,144-token context and dynamic vision. --hosohoso is an
+alias for the same config. --config FILE uses any HosoHoso v2 JSON config, for
+example a NemoChonk config. Extra arguments are passed to `hosohoso serve`.
 
 Examples:
     python tools/serve_hoso.py
@@ -20,8 +20,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_CONFIG = ROOT / "hosohoso_config.json"
-QWEN4_CONFIG = ROOT / "configs" / "qwen4_hoso.json"
+DEFAULT_CONFIG = ROOT / "configs" / "qwen4_hoso.json"
+QWEN4_CONFIG = DEFAULT_CONFIG
 
 
 def resolve_config(config: str | None, hosohoso: bool) -> Path:
@@ -30,7 +30,7 @@ def resolve_config(config: str | None, hosohoso: bool) -> Path:
         if not p.is_absolute():
             p = (Path.cwd() / p).resolve()
         return p
-    return QWEN4_CONFIG if hosohoso else DEFAULT_CONFIG
+    return QWEN4_CONFIG
 
 
 def engine_binary(explicit: str | None = None) -> Path:
@@ -53,8 +53,8 @@ def build_command(config_path: Path, extra: list[str], binary: Path | None = Non
 
 def parse_args(argv: list[str] | None) -> tuple[argparse.Namespace, list[str]]:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--config", help="HosoHoso v2 JSON config (default: hosohoso_config.json)")
-    ap.add_argument("--hosohoso", action="store_true", help="Use configs/qwen4_hoso.json (Qwen4 .hosohoso pack)")
+    ap.add_argument("--config", help="HosoHoso v2 JSON config (default: configs/qwen4_hoso.json)")
+    ap.add_argument("--hosohoso", action="store_true", help="Use configs/qwen4_hoso.json (Qwen4 NVFP4 256k vision)")
     ap.add_argument("--engine-bin", help="HosoHoso engine binary (default: bin/hosohoso.exe)")
     ap.add_argument("--print-command", action="store_true", help="Print the command and exit")
     return ap.parse_known_args(list(sys.argv[1:] if argv is None else argv))

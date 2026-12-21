@@ -44,6 +44,54 @@ python tools/benchmarks/make_finetune_data.py \
 
 Outputs are `data/benchmarks/finetune/train.jsonl` and `val.jsonl`. Each line is `{"text": "..."}`. The unified source schema and benchmark catalog are documented in [benchmarks](../benchmarks/index.md).
 
+### Domain presets and mixtures
+
+`configs/finetune_presets.json` defines Qwen4 fine-tuning recipes by work field. Each preset selects benchmark datasets with optional metadata filters, renders records with Qwen4's own chat/tool protocol, and recommends LoRA/training settings.
+
+| Preset | Focus |
+| --- | --- |
+| `coding` | Python/code generation and software engineering |
+| `tool_usage` | Function calling, argument extraction, parallel calls |
+| `legal` | Legal reasoning, statutes, regulatory knowledge |
+| `financial` | Finance, accounting, economics, business analysis |
+| `reasoning` | In-depth chain-of-thought reasoning |
+| `problem_solving` | Multi-step math, code, and applied STEM |
+| `math` | Mathematics and quantitative reasoning |
+| `science` | STEM knowledge and scientific reasoning |
+| `medical` | Medical knowledge and clinical reasoning |
+| `general` | Broad knowledge and general assistant behavior |
+
+List, build, and mix presets:
+
+```bash
+python tools/benchmarks/finetune_presets.py --list
+
+# Single domain
+python tools/benchmarks/finetune_presets.py --presets coding \
+  --out-dir data/benchmarks/finetune/coding
+
+# Mix several domains with weights (smooth weighted round-robin)
+python tools/benchmarks/finetune_presets.py --mix coding:0.6,tool_usage:0.4 \
+  --max-records 2000 --out-dir data/benchmarks/finetune/coding_tools
+
+# Config-only (no dataset build) for a custom recipe
+python tools/benchmarks/finetune_presets.py --mix legal:0.5,financial:0.5 \
+  --config-only --config-out configs/finetune_presets/qwen4_mixed_legal_financial.yaml
+```
+
+Each build writes `train.jsonl`, `val.jsonl`, `recipe.json` (source counts, skipped rows, weights), and `distillkit.yaml`. Run the generated config with:
+
+```bash
+python tools/benchmarks/distillkit_sft.py \
+  --config data/benchmarks/finetune/coding/distillkit.yaml --dry-run
+python tools/benchmarks/distillkit_sft.py \
+  --config data/benchmarks/finetune/coding/distillkit.yaml
+```
+
+Ready-made single-domain configs and mixed examples are in `configs/finetune_presets/` (`qwen4_coding.yaml`, `qwen4_tool_usage.yaml`, `qwen4_mixed_coding_tool_usage.yaml`, and so on). They expect the corresponding `data/benchmarks/finetune/<preset>/` files, so run the builder first. Mixing takes the largest sequence length, LoRA rank/alpha, and step/accumulation counts; learning rate and dropout are weight-averaged. Override with `--sequence-length`, `--lora-r`, `--lora-alpha`, `--max-steps`, `--learning-rate`, `--model`, or `--output-dir`.
+
+For legal, financial, and other domains missing from the local benchmark sample, fetch the full open datasets or drop domain JSONL files at `data/benchmarks/finetune_sources/<preset>.jsonl`. Both unified benchmark records and pre-rendered `{"text": ...}` rows are accepted. `tool_usage` renders tool schemas and Qwen4 `<tool_call>` blocks; `make_finetune_data.py --format qwen4` provides the same renderer for ad-hoc datasets.
+
 ## 2. Install Arcee DistillKit and QLoRA dependencies
 
 On Colab or Kaggle, PyTorch is preinstalled; keep it and install the rest:

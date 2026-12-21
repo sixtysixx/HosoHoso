@@ -12,7 +12,7 @@ HosoHoso provides two paths for running NemoChonk:
 
 The native `nemochonk` architecture (`hosohoso::models::nemochonk` in `src/models/nemochonk/` and `src/models/registry_table.cpp`) loads a `.hosohoso` pack and runs its embedded GGUF through llama.cpp in-process (`gguf.source`). The Python server, tokenizer, chat template, and streaming parser remain HosoHoso's; no separate `llama-server` process is started.
 
-The local `hosohoso_config.json` (gitignored; template `hosohoso_config.example.json`) serves the NemoChonk Nano `.hosohoso` pack:
+The NemoChonk Nano `.hosohoso` pack uses this v2 config (the local `hosohoso_config.json` is gitignored; `configs/qwen4_hoso.json` is the default Qwen4 NVFP4 config):
 
 ```json
 {
@@ -48,12 +48,11 @@ The local `hosohoso_config.json` (gitignored; template `hosohoso_config.example.
 }
 ```
 
-Start the server using `serve_hoso.cmd` or directly:
+Start the server directly, or pass the config through the launcher:
 
 ```sh
-
 bin/hosohoso serve --config hosohoso_config.json
-
+serve_hoso.cmd --config hosohoso_config.json
 ```
 
 Key runtime parameters:

@@ -15,8 +15,8 @@
   },
   "models": [
     {
-      "alias": "Qwen4-35B-A3B-Abliterated",
-      "model": "models/Qwen4-35B-A3B-abliterated-HosoHoso-2.6bpw.hosohoso",
+      "alias": "Qwen4-35B-A3B-NVFP4",
+      "model": "../models/Qwen4-35B-A3B-NVFP4.hosohoso",
       "vision": "dynamic",
       "max-running": 1,
       "max-queued": 3,

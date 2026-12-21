@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "model": "Qwen/Qwen4-35B-A3B",
+  "description": "Domain fine-tuning presets for Qwen4-35B-A3B. Sources use unified benchmark JSONL under data/benchmarks/datasets; optional external files can be added under data/benchmarks/finetune_sources/.",
+  "defaults": {
+    "model": "Qwen/Qwen4-35B-A3B",
+    "output_dir": "qwen4-ft",
+    "train_file": "data/benchmarks/finetune/train.jsonl",
+    "val_file": "data/benchmarks/finetune/val.jsonl",
+    "sequence_length": 1024,
+    "load_in_4bit": true,
+    "unwrap_language_model": true,
+    "lora": {
+      "enabled": true,
+      "r": 16,
+      "alpha": 32,
+      "dropout": 0.05,
+      "target_modules": "all-linear"
+    },
+    "training_args": {
+      "max_steps": 200,
+      "per_device_train_batch_size": 1,
+      "per_device_eval_batch_size": 1,
+      "gradient_accumulation_steps": 8,
+      "learning_rate": 2.0e-4,
+      "lr_scheduler_type": "cosine",
+      "warmup_ratio": 0.03,
+      "logging_steps": 5,
+      "save_steps": 100,
+      "save_total_limit": 2,
+      "gradient_checkpointing": true,
+      "gradient_checkpointing_kwargs": {
+        "use_reentrant": false
+      },
+      "report_to": "none",
+      "remove_unused_columns": false,
+      "dataset_text_field": "text",
+      "packing": false
+    }
+  },
+  "presets": {
+    "coding": {
+      "description": "Python/code generation and software-engineering reasoning.",
+      "format": "qwen4",
+      "sequence_length": 2048,
+      "lora": {"r": 32, "alpha": 64, "dropout": 0.05},
+      "training_args": {"max_steps": 300, "learning_rate": 1.5e-4, "gradient_accumulation_steps": 8},
+      "sources": [
+        {"benchmark": "humaneval", "weight": 1.0},
+        {"benchmark": "mmlu_pro", "weight": 0.5, "filters": [{"fields": ["metadata.category", "metadata.src"], "contains_any": ["computer", "engineering", "code"]}]},
+        {"path": "data/benchmarks/finetune_sources/coding.jsonl", "optional": true, "weight": 1.0}
+      ]
+    },
+    "tool_usage": {
+      "description": "Function-calling, tool selection, argument extraction, and parallel calls.",
+      "format": "qwen4",
+      "sequence_length": 2048,
+      "lora": {"r": 32, "alpha": 64, "dropout": 0.05},
+      "training_args": {"max_steps": 250, "learning_rate": 1.5e-4, "gradient_accumulation_steps": 8},
+      "sources": [
+        {"benchmark": "bfcl_v3", "weight": 1.0},
+        {"benchmark": "tool_calling", "weight": 1.0},
+        {"path": "data/benchmarks/finetune_sources/tool_usage.jsonl", "optional": true, "weight": 1.0}
+      ]
+    },
+    "legal": {
+      "description": "Legal reasoning, statutory/regulatory knowledge, and professional legal tasks.",
+      "format": "qwen4",
+      "sequence_length": 2048,
+      "lora": {"r": 16, "alpha": 32, "dropout": 0.05},
+      "training_args": {"max_steps": 250, "learning_rate": 1.0e-4, "gradient_accumulation_steps": 8},
+      "sources": [
+        {"benchmark": "mmlu_pro", "weight": 1.0, "filters": [{"fields": ["metadata.category", "metadata.src"], "contains_any": ["law", "legal", "jurisprudence"]}]},
+        {"benchmark": "global_mmlu_lite", "weight": 0.5, "filters": [{"fields": ["metadata.subject", "metadata.subject_category"], "contains_any": ["law", "legal", "jurisprudence"]}]},
+        {"benchmark": "aa_omniscience", "weight": 0.5, "filters": [{"fields": ["metadata.domain", "metadata.subtopic"], "contains_any": ["law", "legal", "jurisprudence"]}]},
+        {"path": "data/benchmarks/finetune_sources/legal.jsonl", "optional": true, "weight": 1.0}
+      ]
+    },
+    "financial": {
+      "description": "Finance, accounting, economics, business analysis, and financial reasoning.",
+      "format": "qwen4",
+      "sequence_length": 2048,
+      "lora": {"r": 16, "alpha": 32, "dropout": 0.05},
+      "training_args": {"max_steps": 250, "learning_rate": 1.0e-4, "gradient_accumulation_steps": 8},
+      "sources": [
+        {"benchmark": "mmlu_pro", "weight": 1.0, "filters": [{"fields": ["metadata.category", "metadata.src"], "contains_any": ["business", "econom", "financ", "account"]}]},
+        {"benchmark": "global_mmlu_lite", "weight": 0.5, "filters": [{"fields": ["metadata.subject", "metadata.subject_category"], "contains_any": ["business", "econom", "financ", "account"]}]},
+        {"benchmark": "aa_omniscience", "weight": 0.5, "filters": [{"fields": ["metadata.domain", "metadata.subtopic"], "contains_any": ["business", "econom", "financ", "account"]}]},
+        {"path": "data/benchmarks/finetune_sources/financial.jsonl", "optional": true, "weight": 1.0}
+      ]
+    },
+    "reasoning": {
+      "description": "In-depth chain-of-thought reasoning across math, science, and general knowledge.",
+      "format": "qwen4",
+      "sequence_length": 2048,
+      "lora": {"r": 32, "alpha": 64, "dropout": 0.05},
+      "training_args": {"max_steps": 300, "learning_rate": 1.5e-4, "gradient_accumulation_steps": 8},
+      "sources": [
+        {"benchmark": "math500", "weight": 1.0},
+        {"benchmark": "gsm8k", "weight": 1.0},
+        {"benchmark": "aime_2025", "weight": 1.0},
+        {"benchmark": "mmlu_pro", "weight": 0.5},
+        {"benchmark": "aa_omniscience", "weight": 0.5},
+        {"benchmark": "truthfulqa", "weight": 0.5},
+        {"path": "data/benchmarks/finetune_sources/reasoning.jsonl", "optional": true, "weight": 1.0}
+      ]
+    },
+    "problem_solving": {
+      "description": "Multi-step problem solving with math, code, and applied STEM.",
+      "format": "qwen4",
+      "sequence_length": 2048,
+      "lora": {"r": 32, "alpha": 64, "dropout": 0.05},
+      "training_args": {"max_steps": 300, "learning_rate": 1.5e-4, "gradient_accumulation_steps": 8},
+      "sources": [
+        {"benchmark": "math500", "weight": 1.0},
+        {"benchmark": "gsm8k", "weight": 1.0},
+        {"benchmark": "aime_2025", "weight": 1.0},
+        {"benchmark": "humaneval", "weight": 0.5},
+        {"benchmark": "mmlu_pro", "weight": 0.5, "filters": [{"fields": ["metadata.category", "metadata.src"], "contains_any": ["math", "physics", "engineering", "computer"]}]},
+        {"benchmark": "aa_omniscience", "weight": 0.5, "filters": [{"fields": ["metadata.domain", "metadata.subtopic"], "contains_any": ["science", "math", "engineering", "statistic"]}]},
+        {"path": "data/benchmarks/finetune_sources/problem_solving.jsonl", "optional": true, "weight": 1.0}
+      ]
+    },
+    "math": {
+      "description": "Mathematics and quantitative reasoning.",
+      "format": "qwen4",
+      "sequence_length": 2048,
+      "lora": {"r": 32, "alpha": 64, "dropout": 0.05},
+      "training_args": {"max_steps": 300, "learning_rate": 1.5e-4, "gradient_accumulation_steps": 8},
+      "sources": [
+        {"benchmark": "math500", "weight": 1.0},
+        {"benchmark": "gsm8k", "weight": 1.0},
+        {"benchmark": "aime_2025", "weight": 1.0},
+        {"path": "data/benchmarks/finetune_sources/math.jsonl", "optional": true, "weight": 1.0}
+      ]
+    },
+    "science": {
+      "description": "STEM knowledge and scientific reasoning.",
+      "format": "qwen4",
+      "sequence_length": 2048,
+      "lora": {"r": 16, "alpha": 32, "dropout": 0.05},
+      "training_args": {"max_steps": 250, "learning_rate": 1.0e-4, "gradient_accumulation_steps": 8},
+      "sources": [
+        {"benchmark": "mmlu_pro", "weight": 1.0, "filters": [{"fields": ["metadata.category", "metadata.src"], "contains_any": ["biology", "chemistry", "physics", "health", "engineering", "science"]}]},
+        {"benchmark": "global_mmlu_lite", "weight": 0.5, "filters": [{"fields": ["metadata.subject", "metadata.subject_category"], "contains_any": ["stem", "physics", "chemistry", "biology", "astronomy", "mathematics", "engineering"]}]},
+        {"benchmark": "aa_omniscience", "weight": 0.5, "filters": [{"fields": ["metadata.domain", "metadata.subtopic"], "contains_any": ["science", "engineering", "mathematics", "biology", "chemistry", "physics"]}]},
+        {"path": "data/benchmarks/finetune_sources/science.jsonl", "optional": true, "weight": 1.0}
+      ]
+    },
+    "medical": {
+      "description": "Medical knowledge and clinical reasoning.",
+      "format": "qwen4",
+      "sequence_length": 2048,
+      "lora": {"r": 16, "alpha": 32, "dropout": 0.05},
+      "training_args": {"max_steps": 250, "learning_rate": 1.0e-4, "gradient_accumulation_steps": 8},
+      "sources": [
+        {"benchmark": "mmlu_pro", "weight": 1.0, "filters": [{"fields": ["metadata.category", "metadata.src"], "contains_any": ["health", "medic", "clinical", "anatomy"]}]},
+        {"benchmark": "global_mmlu_lite", "weight": 0.5, "filters": [{"fields": ["metadata.subject", "metadata.subject_category"], "contains_any": ["medic", "clinical", "anatomy", "health"]}]},
+        {"benchmark": "aa_omniscience", "weight": 0.5, "filters": [{"fields": ["metadata.domain", "metadata.subtopic"], "contains_any": ["medic", "clinical", "anatomy", "health"]}]},
+        {"path": "data/benchmarks/finetune_sources/medical.jsonl", "optional": true, "weight": 1.0}
+      ]
+    },
+    "general": {
+      "description": "Broad knowledge, instruction following, and general assistant behavior.",
+      "format": "qwen4",
+      "sequence_length": 1024,
+      "lora": {"r": 16, "alpha": 32, "dropout": 0.05},
+      "training_args": {"max_steps": 200, "learning_rate": 2.0e-4, "gradient_accumulation_steps": 8},
+      "sources": [
+        {"benchmark": "mmlu_pro", "weight": 1.0},
+        {"benchmark": "global_mmlu_lite", "weight": 1.0},
+        {"benchmark": "aa_omniscience", "weight": 1.0},
+        {"benchmark": "truthfulqa", "weight": 0.5},
+        {"benchmark": "gsm8k", "weight": 0.5},
+        {"path": "data/benchmarks/finetune_sources/general.jsonl", "optional": true, "weight": 1.0}
+      ]
+    }
+  }
+}

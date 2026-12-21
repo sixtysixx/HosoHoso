@@ -94,7 +94,7 @@ NemoChonk-Nano-95B-A7B-Preview (`nemochonk` arch id) is Mistral AI's 95B-paramet
 
 Two serving modes are available in HosoHoso:
 
-1. **Native `.hosohoso` adapter:** the `nemochonk` architecture (`hosohoso::models::nemochonk` in `src/models/nemochonk/` and `src/models/registry_table.cpp`) loads a `.hosohoso` pack and runs its embedded GGUF (`gguf.source`) through llama.cpp in-process. The local `hosohoso_config.json` serves `models/NemoChonk-Nano-HosoHoso-fixed.hosohoso` at 262,144-token context with `int8` KV and vision off. Build packs with `tools/convert/nemochonk_pack.py --gguf ... --out ...`.
+1. **Native `.hosohoso` adapter:** the `nemochonk` architecture (`hosohoso::models::nemochonk` in `src/models/nemochonk/` and `src/models/registry_table.cpp`) loads a `.hosohoso` pack and runs its embedded GGUF (`gguf.source`) through llama.cpp in-process. The NemoChonk example config serves `models/NemoChonk-Nano-HosoHoso-fixed.hosohoso` at 262,144-token context with `int8` KV and vision off. Build packs with `tools/convert/nemochonk_pack.py --gguf ... --out ...`.
 
 2. **GGUF serving via llama.cpp backend:** HosoHoso's server can also run NemoChonk GGUF checkpoints (e.g. `AtomicChat/NemoChonk-Nano-95B-A7B-Preview-GGUF` at `models/NemoChonk-Nano-95B-A7B-Preview-IQ2_XXS.gguf`) using an internal `llama-server` process driven over its token-level `/completion` API.
 

@@ -66,12 +66,100 @@ def load_records(paths):
 
 
 def is_eval_only(rec):
+    task_type = rec.get("task_type")
+    if task_type in EVAL_ONLY_TYPES:
+        return True
+    if (rec.get("metadata") or {}).get("eval_only"):
+        return True
+    if task_type == "code" and str(rec.get("solution") or "").strip():
+        return False
     answer = rec.get("answer")
     if answer is None or str(answer).strip() == "":
         return True
-    if rec.get("task_type") in EVAL_ONLY_TYPES:
-        return True
     return False
+
+
+def _unwrap_single(values):
+    """BFCL stores accepted argument values as lists; unwrap a single accepted value."""
+    if isinstance(values, list) and len(values) == 1:
+        return _unwrap_single(values[0])
+    if isinstance(values, dict):
+        return {k: _unwrap_single(v) for k, v in values.items()}
+    if isinstance(values, list):
+        return [_unwrap_single(v) for v in values]
+    return values
+
+
+def normalize_tool_calls(answer):
+    """Parse a tool-call answer into ``[{"name": ..., "arguments": {...}}]``."""
+    data = answer
+    if isinstance(data, str):
+        text = data.strip()
+        if not text:
+            return []
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError:
+            return []
+    if isinstance(data, dict):
+        data = [data]
+    if not isinstance(data, list):
+        return []
+    calls = []
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        if "name" in item and ("arguments" in item or "args" in item):
+            name = item.get("name")
+            args = item.get("arguments", item.get("args", {}))
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args)
+                except json.JSONDecodeError:
+                    pass
+            calls.append({"name": str(name), "arguments": _unwrap_single(args)})
+            continue
+        for name, args in item.items():
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args)
+                except json.JSONDecodeError:
+                    pass
+            calls.append({"name": str(name), "arguments": _unwrap_single(args)})
+    return calls
+
+
+_JSON_TYPES = {"dict": "object", "list": "array", "float": "number", "int": "integer", "str": "string", "bool": "boolean"}
+
+
+def _normalize_schema_types(node):
+    if isinstance(node, dict):
+        out = {}
+        for key, value in node.items():
+            if key == "type" and isinstance(value, str):
+                out[key] = _JSON_TYPES.get(value.lower(), value)
+            else:
+                out[key] = _normalize_schema_types(value)
+        return out
+    if isinstance(node, list):
+        return [_normalize_schema_types(v) for v in node]
+    return node
+
+
+def normalize_tools(tools):
+    """Normalize tool schemas (BFCL uses dict/list type names) for Qwen4 rendering."""
+    out = []
+    for tool in tools or []:
+        if not isinstance(tool, dict):
+            continue
+        if "function" in tool and isinstance(tool["function"], dict):
+            fn = dict(tool["function"])
+            if "parameters" in fn:
+                fn["parameters"] = _normalize_schema_types(fn["parameters"])
+            out.append({"type": "function", "function": fn})
+        else:
+            out.append(_normalize_schema_types(tool))
+    return out
 
 
 def build_parts(rec):
@@ -102,12 +190,56 @@ def build_parts(rec):
         user = prompt
         assistant = solution if solution else answer
         return user, assistant
+    if task_type == "tool_call":
+        tools = normalize_tools((rec.get("metadata") or {}).get("tools") or [])
+        user = prompt
+        if tools:
+            user += "\n\nAvailable tools:\n" + json.dumps(tools, ensure_ascii=False, indent=2)
+        calls = normalize_tool_calls(answer)
+        assistant = json.dumps(calls, ensure_ascii=False) if calls else answer
+        return user, assistant
     user = prompt
     assistant = solution if solution else answer
     return user, assistant
 
 
+def render_qwen4(rec, reasoning_effort="high"):
+    """Render one record with Qwen4's own chat/tool protocol."""
+    try:
+        from serve.models.qwen4_encoding import Qwen4ChatEncoder
+    except ImportError:
+        root = str(Path(__file__).resolve().parents[2])
+        if root not in sys.path:
+            sys.path.insert(0, root)
+        from serve.models.qwen4_encoding import Qwen4ChatEncoder
+    encoder = Qwen4ChatEncoder()
+    if rec.get("task_type") == "tool_call":
+        prompt = str(rec.get("prompt") or "").strip()
+        tools = normalize_tools((rec.get("metadata") or {}).get("tools") or [])
+        calls = normalize_tool_calls(rec.get("answer"))
+        messages = [{"role": "user", "content": prompt}]
+        assistant = {"role": "assistant", "content": None}
+        if calls:
+            assistant["tool_calls"] = [
+                {"type": "function", "function": {"name": call["name"], "arguments": call["arguments"]}}
+                for call in calls
+            ]
+        else:
+            assistant["content"] = str(rec.get("answer") or "")
+        messages.append(assistant)
+        segments = encoder.encode(messages, tools=tools, reasoning_effort=reasoning_effort)
+    else:
+        user, assistant = build_parts(rec)
+        segments = encoder.encode(
+            [{"role": "user", "content": user}, {"role": "assistant", "content": assistant}],
+            reasoning_effort=reasoning_effort,
+        )
+    return "".join(segment.text for segment in segments)
+
+
 def render_text(rec, fmt="plain"):
+    if fmt == "qwen4":
+        return render_qwen4(rec)
     user, assistant = build_parts(rec)
     if fmt == "chatml":
         return (
@@ -243,7 +375,7 @@ def main(argv=None):
     parser.add_argument("--val-frac", type=float, default=0.05)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--include-eval-only", action="store_true")
-    parser.add_argument("--format", choices=["plain", "chatml"], default="plain")
+    parser.add_argument("--format", choices=["plain", "chatml", "qwen4"], default="plain")
     args = parser.parse_args(argv)
     summary = run(args)
     print("FINETUNE_DATA_DONE " + json.dumps(summary, ensure_ascii=False))

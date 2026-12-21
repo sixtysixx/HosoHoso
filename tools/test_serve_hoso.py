@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -11,9 +12,9 @@ import serve_hoso # noqa: E402
 
 
 class ServeHosoTests(unittest.TestCase):
-    def test_default_is_hosohoso_config(self):
+    def test_default_is_qwen4_config(self):
         cmd = serve_hoso.build_command(serve_hoso.resolve_config(None, False), ["--print-command"])
-        self.assertTrue(any(c.endswith("hosohoso_config.json") for c in cmd))
+        self.assertTrue(any(c.endswith("qwen4_hoso.json") for c in cmd))
 
     def test_hosohoso_flag_selects_qwen(self):
         cmd = serve_hoso.build_command(serve_hoso.resolve_config(None, True), ["--print-command"])
@@ -36,17 +37,23 @@ class ServeHosoTests(unittest.TestCase):
         bin_path = serve_hoso.engine_binary()
         self.assertTrue(bin_path.name.lower().startswith("hosohoso"))
 
-    def test_default_config_is_nemochonk_full_context(self):
-        cfg_path = ROOT / "hosohoso_config.json"
+    def test_default_config_is_qwen4_nvfp4_256k_vision(self):
+        cfg_path = ROOT / "configs" / "qwen4_hoso.json"
         cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
         self.assertEqual(cfg["engine"]["max-context"], 262144)
-        self.assertEqual(cfg["models"][0]["alias"], "NemoChonk-Nano-95B-A7B-Preview")
-        self.assertEqual(cfg["models"][0]["vision"], "off")
+        self.assertEqual(cfg["models"][0]["alias"], "Qwen4-35B-A3B-NVFP4")
+        self.assertTrue(cfg["models"][0]["model"].endswith("Qwen4-35B-A3B-NVFP4.hosohoso"))
+        self.assertTrue((cfg_path.parent / cfg["models"][0]["model"]).resolve().is_file())
+        self.assertEqual(cfg["models"][0]["vision"], "dynamic")
 
-    def test_qwen_config_exists(self):
-        qcfg_path = ROOT / "configs" / "qwen4_hoso.json"
-        cfg = json.loads(qcfg_path.read_text(encoding="utf-8"))
-        self.assertEqual(cfg["models"][0]["alias"], "Qwen4-35B-A3B-Abliterated")
+    def test_local_config_matches_qwen4_default(self):
+        local = ROOT / "hosohoso_config.json"
+        if not local.is_file():
+            self.skipTest("local hosohoso_config.json is not present")
+        cfg = json.loads(local.read_text(encoding="utf-8"))
+        self.assertEqual(cfg["engine"]["max-context"], 262144)
+        self.assertEqual(cfg["models"][0]["alias"], "Qwen4-35B-A3B-NVFP4")
+        self.assertTrue((local.parent / cfg["models"][0]["model"]).resolve().is_file())
         self.assertEqual(cfg["models"][0]["vision"], "dynamic")
 
 
