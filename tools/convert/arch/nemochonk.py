@@ -1,5 +1,5 @@
 import struct
-from tools.convert.arch import Arch
+from . import Arch
 
 class NemoChonkArch(Arch):
     def __init__(self):

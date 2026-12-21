@@ -17,6 +17,7 @@ __pycache__/
 .DS_Store
 .arive/
 .omp/
+/temp/
 hosohoso_config.json
 hosohoso_config.totals.json
 hosohoso_config.totals.prev.json

@@ -66,7 +66,7 @@ std::string profile_key(const hosohoso::core::Json& meta) {
     if (nn != nullptr && nn->type == T::Int && !nn->neg) {
         const uint64_t nextn = nn->u64();
         const hosohoso::core::Json* iv = kv->get(prefix + ".full_attention_interval");
-        uint64_t interval = arch->s == "qwen4exp" ? 4 : 0;
+        uint64_t interval = 0;
         if (iv != nullptr && iv->type == T::Int && !iv->neg) interval = iv->u64();
         if (nextn > 0 && n_layers > nextn && (interval == 0 || (n_layers - nextn) % interval == 0))
             n_layers -= nextn;

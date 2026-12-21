@@ -1,0 +1,98 @@
+{
+  "name": "reasoning",
+  "presets": [
+    {
+      "name": "reasoning",
+      "weight": 1.0,
+      "description": "In-depth chain-of-thought reasoning across math, science, and general knowledge."
+    }
+  ],
+  "format": "qwen4",
+  "seed": 0,
+  "val_frac": 0.1,
+  "out_dir": "data/benchmarks/finetune/reasoning",
+  "config": "configs/finetune_presets/qwen4_reasoning.yaml",
+  "model": "Qwen/Qwen4-35B-A3B",
+  "config_only": false,
+  "train": 252,
+  "val": 28,
+  "total": 280,
+  "train_path": "data/benchmarks/finetune/reasoning/train.jsonl",
+  "val_path": "data/benchmarks/finetune/reasoning/val.jsonl",
+  "preset_stats": [
+    {
+      "name": "reasoning",
+      "weight": 1.0,
+      "items": 280,
+      "sources": [
+        {
+          "source": "math500",
+          "path": "data/benchmarks/datasets/math500.jsonl",
+          "weight": 1.0,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "gsm8k",
+          "path": "data/benchmarks/datasets/gsm8k.jsonl",
+          "weight": 1.0,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "aime_2025",
+          "path": "data/benchmarks/datasets/aime_2025.jsonl",
+          "weight": 1.0,
+          "matched": 30,
+          "selected": 30
+        },
+        {
+          "source": "mmlu_pro",
+          "path": "data/benchmarks/datasets/mmlu_pro.jsonl",
+          "weight": 0.5,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "aa_omniscience",
+          "path": "data/benchmarks/datasets/aa_omniscience.jsonl",
+          "weight": 0.5,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "truthfulqa",
+          "path": "data/benchmarks/datasets/truthfulqa.jsonl",
+          "weight": 0.5,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "data/benchmarks/finetune_sources/reasoning.jsonl",
+          "path": "data/benchmarks/finetune_sources/reasoning.jsonl",
+          "weight": 1.0,
+          "matched": 0,
+          "selected": 0,
+          "skipped": "missing_optional_source"
+        }
+      ],
+      "skipped": {
+        "missing_optional_source": 1
+      }
+    }
+  ],
+  "by_preset": {
+    "reasoning": 280
+  },
+  "by_source": {
+    "reasoning:aa_omniscience": 50,
+    "reasoning:aime_2025": 30,
+    "reasoning:gsm8k": 50,
+    "reasoning:math500": 50,
+    "reasoning:mmlu_pro": 50,
+    "reasoning:truthfulqa": 50
+  },
+  "skipped": {
+    "missing_optional_source": 1
+  }
+}

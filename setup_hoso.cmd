@@ -6,6 +6,27 @@ rem   setup_hoso.cmd --hosohoso Launches the HosoHoso compression and quantizati
 rem   setup_hoso.cmd --hosohoso     Launches with Qwen4 pack instead of NemoChonk
 rem
 setlocal
+rem Command-line only: Explorer a double-click starts cmd with /c and this path.
+echo %cmdcmdline% | "%SystemRoot%\System32\findstr.exe" /i /c:"/c" >nul
+if errorlevel 1 goto :setup_hoso_cli
+echo %cmdcmdline% | "%SystemRoot%\System32\findstr.exe" /i /c:"%~nx0" >nul
+if errorlevel 1 goto :setup_hoso_cli
+echo.
+echo   ##############################################################
+echo   #                                                            #
+echo   #   WARNING: RUN THIS LAUNCHER FROM A COMMAND LINE ONLY      #
+echo   #                                                            #
+echo   #   Double-clicking does not run it.                         #
+echo   #   Open Command Prompt (cmd) or PowerShell in this folder   #
+echo   #   and run:                                                 #
+echo   #                                                            #
+echo   ##############################################################
+echo.
+echo       %~nx0
+echo.
+pause
+exit /b 1
+:setup_hoso_cli
 cd /d "%~dp0"
 
 if /I "%~1"=="--hosohoso" (

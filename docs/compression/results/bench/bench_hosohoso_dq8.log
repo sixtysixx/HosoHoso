@@ -1,4 +1,4 @@
-swaggifier-bench: starting C:\Users\sixxx\Documents\development\localAI\bin\swaggifier.exe (log: C:\Users\sixxx\AppData\Local\Temp/swaggifier-bench-32852\engine.log)
+swaggifier-bench: starting %USERPROFILE%\Documents\development\localAI\bin\swaggifier.exe (log: %USERPROFILE%\AppData\Local\Temp/swaggifier-bench-32852\engine.log)
 swaggifier-bench: engine: warning: startup placement: 185 MiB short beside the requested context; replanning fixed experts (1/3)
 swaggifier-bench: loading 17.1 GiB
 swaggifier-bench: loading weights 17.1 / 17.1 GiB done (2 s)

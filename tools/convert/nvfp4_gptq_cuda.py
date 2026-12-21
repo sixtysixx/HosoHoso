@@ -8,10 +8,11 @@ import torch
 import checkpoint_qwen35 as Q
 
 DEV = "cuda"
+torch.backends.cuda.matmul.allow_tf32 = True
+torch.backends.cudnn.allow_tf32 = True
+torch.set_float32_matmul_precision("high")
 _UE = _E2 = None
 STEPS = sorted(Q.FP4Q_STEPS, key=abs)
-
-
 def _tables():
     global _UE, _E2
     if _UE is None:

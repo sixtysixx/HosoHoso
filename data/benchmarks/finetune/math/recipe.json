@@ -1,0 +1,74 @@
+{
+  "name": "math",
+  "presets": [
+    {
+      "name": "math",
+      "weight": 1.0,
+      "description": "Mathematics and quantitative reasoning."
+    }
+  ],
+  "format": "qwen4",
+  "seed": 0,
+  "val_frac": 0.1,
+  "out_dir": "data/benchmarks/finetune/math",
+  "config": "configs/finetune_presets/qwen4_math.yaml",
+  "model": "Qwen/Qwen4-35B-A3B",
+  "config_only": false,
+  "train": 117,
+  "val": 13,
+  "total": 130,
+  "train_path": "data/benchmarks/finetune/math/train.jsonl",
+  "val_path": "data/benchmarks/finetune/math/val.jsonl",
+  "preset_stats": [
+    {
+      "name": "math",
+      "weight": 1.0,
+      "items": 130,
+      "sources": [
+        {
+          "source": "math500",
+          "path": "data/benchmarks/datasets/math500.jsonl",
+          "weight": 1.0,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "gsm8k",
+          "path": "data/benchmarks/datasets/gsm8k.jsonl",
+          "weight": 1.0,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "aime_2025",
+          "path": "data/benchmarks/datasets/aime_2025.jsonl",
+          "weight": 1.0,
+          "matched": 30,
+          "selected": 30
+        },
+        {
+          "source": "data/benchmarks/finetune_sources/math.jsonl",
+          "path": "data/benchmarks/finetune_sources/math.jsonl",
+          "weight": 1.0,
+          "matched": 0,
+          "selected": 0,
+          "skipped": "missing_optional_source"
+        }
+      ],
+      "skipped": {
+        "missing_optional_source": 1
+      }
+    }
+  ],
+  "by_preset": {
+    "math": 130
+  },
+  "by_source": {
+    "math:aime_2025": 30,
+    "math:gsm8k": 50,
+    "math:math500": 50
+  },
+  "skipped": {
+    "missing_optional_source": 1
+  }
+}

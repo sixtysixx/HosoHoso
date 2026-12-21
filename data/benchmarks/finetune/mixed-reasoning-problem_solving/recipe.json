@@ -1,0 +1,172 @@
+{
+  "name": "mixed-reasoning-problem_solving",
+  "presets": [
+    {
+      "name": "reasoning",
+      "weight": 0.5,
+      "description": "In-depth chain-of-thought reasoning across math, science, and general knowledge."
+    },
+    {
+      "name": "problem_solving",
+      "weight": 0.5,
+      "description": "Multi-step problem solving with math, code, and applied STEM."
+    }
+  ],
+  "format": "qwen4",
+  "seed": 0,
+  "val_frac": 0.1,
+  "out_dir": "data/benchmarks/finetune/mixed-reasoning-problem_solving",
+  "config": "configs/finetune_presets/qwen4_mixed-reasoning-problem_solving.yaml",
+  "model": "Qwen/Qwen4-35B-A3B",
+  "config_only": false,
+  "train": 297,
+  "val": 33,
+  "total": 330,
+  "train_path": "data/benchmarks/finetune/mixed-reasoning-problem_solving/train.jsonl",
+  "val_path": "data/benchmarks/finetune/mixed-reasoning-problem_solving/val.jsonl",
+  "preset_stats": [
+    {
+      "name": "reasoning",
+      "weight": 0.5,
+      "items": 280,
+      "sources": [
+        {
+          "source": "math500",
+          "path": "data/benchmarks/datasets/math500.jsonl",
+          "weight": 1.0,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "gsm8k",
+          "path": "data/benchmarks/datasets/gsm8k.jsonl",
+          "weight": 1.0,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "aime_2025",
+          "path": "data/benchmarks/datasets/aime_2025.jsonl",
+          "weight": 1.0,
+          "matched": 30,
+          "selected": 30
+        },
+        {
+          "source": "mmlu_pro",
+          "path": "data/benchmarks/datasets/mmlu_pro.jsonl",
+          "weight": 0.5,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "aa_omniscience",
+          "path": "data/benchmarks/datasets/aa_omniscience.jsonl",
+          "weight": 0.5,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "truthfulqa",
+          "path": "data/benchmarks/datasets/truthfulqa.jsonl",
+          "weight": 0.5,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "data/benchmarks/finetune_sources/reasoning.jsonl",
+          "path": "data/benchmarks/finetune_sources/reasoning.jsonl",
+          "weight": 1.0,
+          "matched": 0,
+          "selected": 0,
+          "skipped": "missing_optional_source"
+        }
+      ],
+      "skipped": {
+        "missing_optional_source": 1
+      }
+    },
+    {
+      "name": "problem_solving",
+      "weight": 0.5,
+      "items": 230,
+      "sources": [
+        {
+          "source": "math500",
+          "path": "data/benchmarks/datasets/math500.jsonl",
+          "weight": 1.0,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "gsm8k",
+          "path": "data/benchmarks/datasets/gsm8k.jsonl",
+          "weight": 1.0,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "aime_2025",
+          "path": "data/benchmarks/datasets/aime_2025.jsonl",
+          "weight": 1.0,
+          "matched": 30,
+          "selected": 30
+        },
+        {
+          "source": "humaneval",
+          "path": "data/benchmarks/datasets/humaneval.jsonl",
+          "weight": 0.5,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "mmlu_pro",
+          "path": "data/benchmarks/datasets/mmlu_pro.jsonl",
+          "weight": 0.5,
+          "matched": 0,
+          "selected": 0
+        },
+        {
+          "source": "aa_omniscience",
+          "path": "data/benchmarks/datasets/aa_omniscience.jsonl",
+          "weight": 0.5,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "data/benchmarks/finetune_sources/problem_solving.jsonl",
+          "path": "data/benchmarks/finetune_sources/problem_solving.jsonl",
+          "weight": 1.0,
+          "matched": 0,
+          "selected": 0,
+          "skipped": "missing_optional_source"
+        }
+      ],
+      "skipped": {
+        "filtered_out": 50,
+        "missing_optional_source": 1
+      }
+    }
+  ],
+  "by_preset": {
+    "problem_solving": 155,
+    "reasoning": 175
+  },
+  "by_source": {
+    "problem_solving:aa_omniscience": 26,
+    "problem_solving:aime_2025": 19,
+    "problem_solving:gsm8k": 33,
+    "problem_solving:humaneval": 50,
+    "problem_solving:math500": 27,
+    "reasoning:aa_omniscience": 24,
+    "reasoning:aime_2025": 11,
+    "reasoning:gsm8k": 17,
+    "reasoning:math500": 23,
+    "reasoning:mmlu_pro": 50,
+    "reasoning:truthfulqa": 50
+  },
+  "skipped": {
+    "missing_optional_source": 2,
+    "filtered_out": 50,
+    "duplicate": 180
+  }
+}

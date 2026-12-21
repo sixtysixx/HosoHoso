@@ -121,6 +121,11 @@ def tune_scales_torch(W: np.ndarray, importance: np.ndarray | None = None,
                       lr: float = 1e-2, device: str = "cpu") -> np.ndarray:
     import torch
 
+    if device.startswith("cuda") and torch.cuda.is_available():
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+        torch.set_float32_matmul_precision("high")
+
     Wp, ng, pad = _group_reshape(W, group_size)
     Wt = torch.from_numpy(np.ascontiguousarray(Wp, dtype=np.float32)).to(device)
     imp_t = None
@@ -241,8 +246,7 @@ def main() -> None:
     ap.add_argument("--qmax", type=int, default=127, help="symmetric quantization max (127 for int8)")
     ap.add_argument("--steps", type=int, default=100)
     ap.add_argument("--lr", type=float, default=1e-2)
-    ap.add_argument("--device", default="cpu")
-    ap.add_argument("--tensors", default=None, help="comma-separated name substrings to tune")
+    ap.add_argument("--device", default="auto", help="torch device: auto (cuda if available else cpu), cpu, or cuda[:idx]")
     ap.add_argument("--max-tensors", type=int, default=None)
     ap.add_argument("--max-tensor-gb", type=float, default=2.0, help="skip tensors larger than this (default 2 GiB)")
     ap.add_argument("--include-large", action="store_true")
@@ -272,6 +276,12 @@ def main() -> None:
     print(f"selected {len(selected)} tensors for scale tuning")
 
     scales_out = {}
+    if args.device == "auto":
+        try:
+            import torch
+            args.device = "cuda" if torch.cuda.is_available() else "cpu"
+        except ImportError:
+            args.device = "cpu"
     report = []
     with open(args.model, "rb") as f:
         for t in selected:

@@ -1,0 +1,17 @@
+{
+  "name": "legal",
+  "presets": [
+    {
+      "name": "legal",
+      "weight": 1.0,
+      "description": "Legal reasoning, statutory/regulatory knowledge, and professional legal tasks."
+    }
+  ],
+  "format": "qwen4",
+  "seed": 0,
+  "val_frac": 0.1,
+  "out_dir": "data/benchmarks/finetune/legal",
+  "config": ".omp/t_legal.yaml",
+  "model": "Qwen/Qwen4-35B-A3B",
+  "config_only": true
+}

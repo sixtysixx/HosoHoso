@@ -60,7 +60,7 @@ class TestKnowledgeData(unittest.TestCase):
         script = TRAIN_KNOWLEDGE
         res = subprocess.run([sys.executable, script, "--help"], capture_output=True, text=True)
         self.assertEqual(res.returncode, 0, msg=res.stderr)
-        for flag in ("--model", "--train", "--export-dir", "--max-steps"):
+        for flag in ("--model", "--train", "--export-dir", "--max-steps", "--attn-implementation"):
             self.assertIn(flag, res.stdout)
 
 

@@ -1,0 +1,75 @@
+{
+  "name": "science",
+  "presets": [
+    {
+      "name": "science",
+      "weight": 1.0,
+      "description": "STEM knowledge and scientific reasoning."
+    }
+  ],
+  "format": "qwen4",
+  "seed": 0,
+  "val_frac": 0.1,
+  "out_dir": "data/benchmarks/finetune/science",
+  "config": "configs/finetune_presets/qwen4_science.yaml",
+  "model": "Qwen/Qwen4-35B-A3B",
+  "config_only": false,
+  "train": 63,
+  "val": 7,
+  "total": 70,
+  "train_path": "data/benchmarks/finetune/science/train.jsonl",
+  "val_path": "data/benchmarks/finetune/science/val.jsonl",
+  "preset_stats": [
+    {
+      "name": "science",
+      "weight": 1.0,
+      "items": 70,
+      "sources": [
+        {
+          "source": "mmlu_pro",
+          "path": "data/benchmarks/datasets/mmlu_pro.jsonl",
+          "weight": 1.0,
+          "matched": 0,
+          "selected": 0
+        },
+        {
+          "source": "global_mmlu_lite",
+          "path": "data/benchmarks/datasets/global_mmlu_lite.jsonl",
+          "weight": 0.5,
+          "matched": 20,
+          "selected": 20
+        },
+        {
+          "source": "aa_omniscience",
+          "path": "data/benchmarks/datasets/aa_omniscience.jsonl",
+          "weight": 0.5,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "data/benchmarks/finetune_sources/science.jsonl",
+          "path": "data/benchmarks/finetune_sources/science.jsonl",
+          "weight": 1.0,
+          "matched": 0,
+          "selected": 0,
+          "skipped": "missing_optional_source"
+        }
+      ],
+      "skipped": {
+        "filtered_out": 80,
+        "missing_optional_source": 1
+      }
+    }
+  ],
+  "by_preset": {
+    "science": 70
+  },
+  "by_source": {
+    "science:aa_omniscience": 50,
+    "science:global_mmlu_lite": 20
+  },
+  "skipped": {
+    "filtered_out": 80,
+    "missing_optional_source": 1
+  }
+}

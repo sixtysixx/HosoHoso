@@ -34,8 +34,12 @@ def disassembler():
         path = shutil.which(name)
         if path:
             return path
-    win = pathlib.Path("C:/Program Files/LLVM/bin/llvm-objdump.exe")
-    return str(win) if win.exists() else sys.exit("no objdump found")
+    program_files = os.environ.get("ProgramFiles")
+    if program_files:
+        win = pathlib.Path(program_files) / "LLVM" / "bin" / "llvm-objdump.exe"
+        if win.exists():
+            return str(win)
+    return sys.exit("no objdump found")
 
 
 def scan(tool, obj):

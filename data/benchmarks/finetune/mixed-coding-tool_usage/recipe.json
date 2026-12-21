@@ -1,0 +1,107 @@
+{
+  "name": "mixed-coding-tool_usage",
+  "presets": [
+    {
+      "name": "coding",
+      "weight": 0.5,
+      "description": "Python/code generation and software-engineering reasoning."
+    },
+    {
+      "name": "tool_usage",
+      "weight": 0.5,
+      "description": "Function-calling, tool selection, argument extraction, and parallel calls."
+    }
+  ],
+  "format": "qwen4",
+  "seed": 0,
+  "val_frac": 0.1,
+  "out_dir": "data/benchmarks/finetune/mixed-coding-tool_usage",
+  "config": "configs/finetune_presets/qwen4_mixed-coding-tool_usage.yaml",
+  "model": "Qwen/Qwen4-35B-A3B",
+  "config_only": false,
+  "train": 94,
+  "val": 11,
+  "total": 105,
+  "train_path": "data/benchmarks/finetune/mixed-coding-tool_usage/train.jsonl",
+  "val_path": "data/benchmarks/finetune/mixed-coding-tool_usage/val.jsonl",
+  "preset_stats": [
+    {
+      "name": "coding",
+      "weight": 0.5,
+      "items": 50,
+      "sources": [
+        {
+          "source": "humaneval",
+          "path": "data/benchmarks/datasets/humaneval.jsonl",
+          "weight": 1.0,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "mmlu_pro",
+          "path": "data/benchmarks/datasets/mmlu_pro.jsonl",
+          "weight": 0.5,
+          "matched": 0,
+          "selected": 0
+        },
+        {
+          "source": "data/benchmarks/finetune_sources/coding.jsonl",
+          "path": "data/benchmarks/finetune_sources/coding.jsonl",
+          "weight": 1.0,
+          "matched": 0,
+          "selected": 0,
+          "skipped": "missing_optional_source"
+        }
+      ],
+      "skipped": {
+        "filtered_out": 50,
+        "missing_optional_source": 1
+      }
+    },
+    {
+      "name": "tool_usage",
+      "weight": 0.5,
+      "items": 55,
+      "sources": [
+        {
+          "source": "bfcl_v3",
+          "path": "data/benchmarks/datasets/bfcl_v3.jsonl",
+          "weight": 1.0,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "tool_calling",
+          "path": "data/benchmarks/datasets/tool_calling.jsonl",
+          "weight": 1.0,
+          "matched": 5,
+          "selected": 5
+        },
+        {
+          "source": "data/benchmarks/finetune_sources/tool_usage.jsonl",
+          "path": "data/benchmarks/finetune_sources/tool_usage.jsonl",
+          "weight": 1.0,
+          "matched": 0,
+          "selected": 0,
+          "skipped": "missing_optional_source"
+        }
+      ],
+      "skipped": {
+        "missing_optional_source": 1
+      }
+    }
+  ],
+  "by_preset": {
+    "coding": 50,
+    "tool_usage": 55
+  },
+  "by_source": {
+    "coding:humaneval": 50,
+    "tool_usage:bfcl_v3": 50,
+    "tool_usage:tool_calling": 5
+  },
+  "skipped": {
+    "filtered_out": 50,
+    "missing_optional_source": 2
+  }
+}

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -55,10 +56,26 @@ def build_command(config_path: Path, extra: list[str], binary: Path | None = Non
 def parse_args(argv: list[str] | None) -> tuple[argparse.Namespace, list[str]]:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", help="HosoHoso v2 JSON config (default: hosohoso_config.json)")
-    ap.add_argument("--hosohoso", action="store_true", help="Use hosohoso_config.json (Qwen4 NVFP4 256k vision)")
+    ap.add_argument("--hosohoso", action="store_true", help="Use hosohoso_config.json")
     ap.add_argument("--engine-bin", help="HosoHoso engine binary (default: bin/hosohoso.exe)")
     ap.add_argument("--print-command", action="store_true", help="Print the command and exit")
     return ap.parse_known_args(list(sys.argv[1:] if argv is None else argv))
+
+
+def cuda_home() -> Path | None:
+    env = os.environ.get("CUDA_PATH")
+    if env and Path(env).is_dir():
+        return Path(env)
+    program_files = os.environ.get("ProgramFiles")
+    if not program_files:
+        return None
+    root = Path(program_files) / "NVIDIA GPU Computing Toolkit" / "CUDA"
+    if not root.is_dir():
+        return None
+    versions = [p for p in root.iterdir() if p.is_dir() and (p / "bin" / "nvcc.exe").is_file()]
+    if not versions:
+        return None
+    return max(versions, key=lambda p: tuple(int(n) for n in re.findall(r"\d+", p.name)))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -70,10 +87,10 @@ def main(argv: list[str] | None = None) -> int:
         print(" ".join(cmd))
         return 0
     env = os.environ.copy()
-    cuda = env.get("CUDA_PATH", r"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.5")
-    if Path(cuda).is_dir():
-        env["CUDA_PATH"] = cuda
-        env["PATH"] = os.pathsep.join([str(Path(cuda) / "bin" / "x64"), str(Path(cuda) / "bin"), env.get("PATH", "")])
+    cuda = cuda_home()
+    if cuda is not None:
+        env["CUDA_PATH"] = str(cuda)
+        env["PATH"] = os.pathsep.join([str(cuda / "bin" / "x64"), str(cuda / "bin"), env.get("PATH", "")])
     print("serve_hoso:", " ".join(cmd), flush=True)
     try:
         return subprocess.call(cmd, cwd=str(ROOT), env=env)

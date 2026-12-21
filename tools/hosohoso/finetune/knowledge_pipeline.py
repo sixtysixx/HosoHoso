@@ -101,6 +101,8 @@ def main() -> None:
     ap.add_argument("--seq-len", type=int, default=1024)
     ap.add_argument("--warmup-ratio", type=float, default=None, help="forwarded to train_knowledge.py if provided")
     ap.add_argument("--lr-scheduler-type", default=None, help="forwarded to train_knowledge.py if provided")
+    ap.add_argument("--attn-implementation", default=None, choices=["eager", "sdpa", "flash_attention_2"],
+                    help="forwarded to train_knowledge.py if provided")
     ap.add_argument("--skip-train", action="store_true", help="reuse <out>/adapter and <out>/merged")
     ap.add_argument("--abliterate-direction", default=None, help="path to refusal direction .npy/.npz; forwarded to auto_compress.py")
     ap.add_argument("--abliterate-layer", type=int, default=16, help="residual layer for abliteration (default 16)")
@@ -148,6 +150,8 @@ def main() -> None:
             train_cmd += ["--warmup-ratio", str(args.warmup_ratio)]
         if args.lr_scheduler_type is not None:
             train_cmd += ["--lr-scheduler-type", args.lr_scheduler_type]
+        if args.attn_implementation is not None:
+            train_cmd += ["--attn-implementation", args.attn_implementation]
         train_summary = run(
             python_for(
                 ["torch", "transformers", "peft", "bitsandbytes", "accelerate", "safetensors", "numpy"],

@@ -1,0 +1,99 @@
+{
+  "name": "problem_solving",
+  "presets": [
+    {
+      "name": "problem_solving",
+      "weight": 1.0,
+      "description": "Multi-step problem solving with math, code, and applied STEM."
+    }
+  ],
+  "format": "qwen4",
+  "seed": 0,
+  "val_frac": 0.1,
+  "out_dir": "data/benchmarks/finetune/problem_solving",
+  "config": "configs/finetune_presets/qwen4_problem_solving.yaml",
+  "model": "Qwen/Qwen4-35B-A3B",
+  "config_only": false,
+  "train": 207,
+  "val": 23,
+  "total": 230,
+  "train_path": "data/benchmarks/finetune/problem_solving/train.jsonl",
+  "val_path": "data/benchmarks/finetune/problem_solving/val.jsonl",
+  "preset_stats": [
+    {
+      "name": "problem_solving",
+      "weight": 1.0,
+      "items": 230,
+      "sources": [
+        {
+          "source": "math500",
+          "path": "data/benchmarks/datasets/math500.jsonl",
+          "weight": 1.0,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "gsm8k",
+          "path": "data/benchmarks/datasets/gsm8k.jsonl",
+          "weight": 1.0,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "aime_2025",
+          "path": "data/benchmarks/datasets/aime_2025.jsonl",
+          "weight": 1.0,
+          "matched": 30,
+          "selected": 30
+        },
+        {
+          "source": "humaneval",
+          "path": "data/benchmarks/datasets/humaneval.jsonl",
+          "weight": 0.5,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "mmlu_pro",
+          "path": "data/benchmarks/datasets/mmlu_pro.jsonl",
+          "weight": 0.5,
+          "matched": 0,
+          "selected": 0
+        },
+        {
+          "source": "aa_omniscience",
+          "path": "data/benchmarks/datasets/aa_omniscience.jsonl",
+          "weight": 0.5,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "data/benchmarks/finetune_sources/problem_solving.jsonl",
+          "path": "data/benchmarks/finetune_sources/problem_solving.jsonl",
+          "weight": 1.0,
+          "matched": 0,
+          "selected": 0,
+          "skipped": "missing_optional_source"
+        }
+      ],
+      "skipped": {
+        "filtered_out": 50,
+        "missing_optional_source": 1
+      }
+    }
+  ],
+  "by_preset": {
+    "problem_solving": 230
+  },
+  "by_source": {
+    "problem_solving:aa_omniscience": 50,
+    "problem_solving:aime_2025": 30,
+    "problem_solving:gsm8k": 50,
+    "problem_solving:humaneval": 50,
+    "problem_solving:math500": 50
+  },
+  "skipped": {
+    "filtered_out": 50,
+    "missing_optional_source": 1
+  }
+}

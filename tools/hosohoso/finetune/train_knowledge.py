@@ -21,6 +21,14 @@ Dispatch is based on the checkpoint config's `model_type`:
         room for the 4-bit text backbone on a 16 GB GPU.
       - The merged bf16 checkpoint is ~53 GB, so it is streamed to safetensors
         shards one/two decoder layers at a time.
+  * `qwen4_moe`: Qwen4-35B-A3B text backbone trained as LoRA on BF16 dense
+    layers. transformers stores the routed experts as fused 3-D parameters
+    that bitsandbytes does not quantize (66 GB) and the n-gram table as 128
+    BF16 shards (41 GB), so both load outside the model: the experts are
+    NF4-quantized from the raw shards by load_qwen4_experts (part on GPU,
+    the rest in CPU RAM), the n-gram table is read memory-mapped from the
+    checkpoint (Qwen4DiskNGramEmbedding), and the merged export streams
+    BF16 shards back out (_export_merged_qwen4).
   * Everything else: generic AutoModelForCausalLM + AutoTokenizer QLoRA path
     with standard LoRA target modules and a save_pretrained merged export.
 
@@ -59,6 +67,315 @@ EXPERT_STAT_KEYS = (
     "nested_quant_map",
     "quant_map",
 )
+QWEN4_TEXT_PREFIX = "model.language_model."
+QWEN4_EXPERT_ATTRS = ("gate_up_proj", "down_proj")
+QWEN4_NF4_BLOCKSIZE = 64
+
+
+def _safetensors_file_index(model_dir: str) -> dict[str, str]:
+    """Return the checkpoint's tensor name -> shard file map."""
+    with open(os.path.join(model_dir, "model.safetensors.index.json"), encoding="utf-8") as f:
+        return json.load(f)["weight_map"]
+
+
+def _qwen4_quant_state(absmax, rows: int, cols: int, code):
+    """Per-expert bnb QuantState for one flat NF4 expert slice."""
+    import torch
+    from bitsandbytes.functional import QuantState
+
+    return QuantState(
+        absmax=absmax.contiguous(),
+        shape=torch.Size([rows, cols]),
+        code=code,
+        blocksize=QWEN4_NF4_BLOCKSIZE,
+        quant_type="nf4",
+        dtype=torch.bfloat16,
+        offset=None,
+        state2=None,
+    )
+
+
+def patch_qwen4_ple(model_dir: str) -> None:
+    """Read the Qwen4 n-gram table from the checkpoint's memory-mapped shards.
+
+    The table is ~41 GB in BF16 (128 safetensors shards). The checkpoint keys
+    are the raw `ngram_embedding.shard_N.weight` tensors; the transformers
+    loader would concatenate them into one ~95 GiB embedding, so the module
+    drops its `weight` parameter and looks rows up from the files instead.
+    """
+    import mmap
+
+    import torch
+    import torch.nn as nn
+    from transformers.models.qwen4_moe import modeling_qwen4_moe as m
+
+    weight_map = _safetensors_file_index(model_dir)
+    shard_keys = sorted(
+        (k for k in weight_map if "ngram_embedding.shard_" in k),
+        key=lambda k: int(k.rpartition("shard_")[2].partition(".")[0]),
+    )
+    if not shard_keys:
+        raise ValueError(f"no ngram_embedding shard tensors in {model_dir}")
+    handles: dict[str, list] = {}
+    shards: list[tuple] = []
+    for key in shard_keys:
+        path = os.path.join(model_dir, weight_map[key])
+        entry = handles.get(path)
+        if entry is None:
+            fh = open(path, "rb")
+            mm = mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ)
+            header_len = int.from_bytes(mm[:8], "little")
+            header = json.loads(bytes(mm[8:8 + header_len]))
+            entry = [fh, mm, 8 + header_len, header]
+            handles[path] = entry
+        _, mm, data_start, header = entry
+        meta = header[key]
+        rows, dim = (int(x) for x in meta["shape"])
+        shards.append((mm, data_start + meta["data_offsets"][0], rows, dim))
+
+    class Qwen4DiskNGramEmbedding(nn.Module):
+        """nn.Embedding-like lookup over the memory-mapped n-gram shards."""
+
+        def __init__(self, rows: int, dim: int, shards: list[tuple]):
+            super().__init__()
+            self.rows = rows
+            self.dim = dim
+            self.shards = shards
+            bounds: list[int] = []
+            total = 0
+            for _, _, nrows, sdim in shards:
+                if sdim != dim:
+                    raise ValueError(f"n-gram shard row width {sdim} != table width {dim}")
+                total += nrows
+                bounds.append(total)
+            if rows > total:
+                raise ValueError(f"n-gram table has {rows} rows but the shards hold {total}")
+            self.bounds = bounds
+            self._bounds_t = torch.tensor(bounds, dtype=torch.long, device="cpu")
+            self._prev_t = torch.cat([torch.zeros(1, dtype=torch.long, device="cpu"), self._bounds_t[:-1]])
+            # the PLE forward reads `.weight.device`; no table weight exists on the module
+            self._probe = torch.empty(0)
+            self._handles = list(handles.values())
+
+        @property
+        def weight(self):
+            return self._probe
+
+        def forward(self, ids):
+            import numpy as np
+
+            flat = ids.reshape(-1).to("cpu")
+            shard_of = torch.searchsorted(self._bounds_t, flat, right=True)
+            local = flat - self._prev_t[shard_of]
+            out = torch.empty((flat.numel(), self.dim), dtype=torch.bfloat16)
+            for s in shard_of.unique().tolist():
+                mask = shard_of == s
+                mm, offset, nrows, sdim = self.shards[s]
+                view = np.frombuffer(mm, dtype=np.uint16, count=nrows * sdim, offset=offset).reshape(nrows, sdim)
+                picked = view[local[mask].numpy()]
+                out[mask] = torch.from_numpy(picked).view(torch.bfloat16)
+            return out.view(*ids.shape, self.dim)
+
+    orig_init = m.Qwen4MoeTextNGramEmbedding.__init__
+
+    def init(self, config, embedding_dim, layer_idx, ple_layer_index=0):
+        with torch.device("meta"):
+            orig_init(self, config, embedding_dim, layer_idx, ple_layer_index)
+        emb = self.ngram_embedding
+        self.ngram_embedding = Qwen4DiskNGramEmbedding(int(emb.num_embeddings), int(emb.embedding_dim), shards)
+
+    m.Qwen4MoeTextNGramEmbedding.__init__ = init
+
+
+def patch_qwen4_experts() -> None:
+    """Replace Qwen4MoeTextExperts with an NF4 4-bit expert implementation.
+
+    The per-layer expert stacks live outside nn.Parameters (in `_q_experts`),
+    so from_pretrained skips the checkpoint's `mlp.experts.*` tensors and
+    load_qwen4_experts fills them from the raw shards afterwards.
+    """
+    import torch
+    import torch.nn as nn
+    from transformers.models.qwen4_moe import modeling_qwen4_moe as m
+
+    Experts = m.Qwen4MoeTextExperts
+
+    class Qwen4ExpertTensor:
+        """4-bit NF4 expert stack (num_experts, rows, cols) with per-expert matmul."""
+
+        def __init__(self, packed, scales, code, num_experts: int, rows: int, cols: int, offloaded: bool = False):
+            self.packed = packed     # uint8 [num_experts, rows * cols // 2]
+            self.scales = scales     # float32 [num_experts, rows * cols // 64]
+            self.code = code
+            self.num_experts = num_experts
+            self.rows = rows
+            self.cols = cols
+            self.offloaded = offloaded
+
+        def linear(self, x, i: int):
+            import bitsandbytes as bnb
+
+            if self.offloaded:
+                return Qwen4OffloadMatmul.apply(x, self.packed[i], self.scales[i], self.rows, self.cols, self.code)
+            qs = _qwen4_quant_state(self.scales[i], self.rows, self.cols, self.code)
+            return bnb.matmul_4bit(x, self.packed[i].view(-1, 1), quant_state=qs)
+
+    class Qwen4OffloadMatmul(torch.autograd.Function):
+        """Per-expert matmul over a CPU-resident expert slice.
+
+        The GPU copies live only during the call; the backward copies and
+        dequantizes the slice again instead of holding it from the forward.
+        """
+
+        @staticmethod
+        def forward(ctx, x, packed_cpu, scales_cpu, rows, cols, code):
+            import bitsandbytes as bnb
+
+            dev = x.device
+            code_dev = code if code.device == dev else code.to(dev, non_blocking=True)
+            qs = _qwen4_quant_state(scales_cpu.to(dev, non_blocking=True), rows, cols, code_dev)
+            out = bnb.matmul_4bit(x.detach(), packed_cpu.to(dev, non_blocking=True).view(-1, 1), quant_state=qs)
+            ctx.save_for_backward(packed_cpu, scales_cpu)
+            ctx.dims = (rows, cols)
+            ctx.code = code
+            return out
+
+        @staticmethod
+        def backward(ctx, grad_out):
+            from bitsandbytes.functional import dequantize_4bit
+
+            packed_cpu, scales_cpu = ctx.saved_tensors
+            rows, cols = ctx.dims
+            dev = grad_out.device
+            code_dev = ctx.code if ctx.code.device == dev else ctx.code.to(dev, non_blocking=True)
+            qs = _qwen4_quant_state(scales_cpu.to(dev, non_blocking=True), rows, cols, code_dev)
+            weight = dequantize_4bit(packed_cpu.to(dev, non_blocking=True).view(-1, 1), qs).to(grad_out.dtype)
+            return torch.matmul(grad_out, weight), None, None, None, None, None
+
+    def init(self, config):
+        nn.Module.__init__(self)
+        self.num_experts = config.num_experts
+        self.hidden_dim = config.hidden_size
+        self.intermediate_dim = config.moe_intermediate_size
+        self.act_fn = m.ACT2FN[config.hidden_act]
+        self._q_experts = None
+        # placeholders for the model's _init_weights; plain tensors are not Parameters,
+        # so from_pretrained skips the checkpoint's expert stacks and load_qwen4_experts fills them
+        self.gate_up_proj = torch.empty(0, dtype=torch.bfloat16)
+        self.down_proj = torch.empty(0, dtype=torch.bfloat16)
+
+    def forward(self, hidden_states, top_k_index, top_k_weights):
+        qe = self._q_experts
+        final_hidden_states = torch.zeros_like(hidden_states)
+        with torch.no_grad():
+            # Group token-expert pairs on CPU: one device sync per layer.
+            idx_cpu = top_k_index.detach().to("cpu")
+            n_tokens, top_k = idx_cpu.shape
+            flat_experts = idx_cpu.reshape(-1)
+            flat_tokens = torch.arange(n_tokens).repeat_interleave(top_k)
+            flat_pos = torch.arange(top_k).repeat(n_tokens)
+            order = torch.argsort(flat_experts, stable=True)
+            sorted_experts = flat_experts[order]
+            sorted_tokens = flat_tokens[order].to(hidden_states.device)
+            sorted_pos = flat_pos[order].to(hidden_states.device)
+            uniq, counts = torch.unique_consecutive(sorted_experts, return_counts=True)
+            uniq_list = uniq.tolist()
+            ends = torch.cumsum(counts, 0).tolist()
+        start = 0
+        for expert_idx, end in zip(uniq_list, ends):
+            lo, hi = start, end
+            start = end
+            if expert_idx == self.num_experts:
+                continue
+            token_idx = sorted_tokens[lo:hi]
+            top_k_pos = sorted_pos[lo:hi]
+            current_state = hidden_states[token_idx]
+            gate, up = qe["gate_up_proj"].linear(current_state, expert_idx).chunk(2, dim=-1)
+            current_hidden_states = self.act_fn(gate) * up
+            current_hidden_states = qe["down_proj"].linear(current_hidden_states, expert_idx)
+            current_hidden_states = current_hidden_states * top_k_weights[token_idx, top_k_pos, None]
+            final_hidden_states.index_add_(0, token_idx, current_hidden_states.to(final_hidden_states.dtype))
+        return final_hidden_states
+
+    Experts.__init__ = init
+    Experts.forward = forward
+    Experts._expert_tensor_cls = Qwen4ExpertTensor
+
+
+def _auto_qwen4_offload_layers(n_layers: int, device, reserve_gb: float = 4.5, per_layer_gb: float = 0.48) -> int:
+    """Estimate how many Qwen4 NF4 expert layers must stay on CPU for `device`.
+
+    Measures current free VRAM after dense layers/PLE are placed on `device`,
+    holds back `reserve_gb` for activations, LoRA states, and allocator
+    headroom (seq_len=1024 with gradient checkpointing), and fits as many
+    remaining NF4 expert stacks (~0.48 GB/layer) on GPU as possible.
+    """
+    import torch
+
+    if getattr(device, "type", None) != "cuda" or not torch.cuda.is_available():
+        return n_layers
+    free_bytes, _total_bytes = torch.cuda.mem_get_info(device)
+    available_gb = max(0.0, free_bytes / (1024 ** 3) - reserve_gb)
+    fit_on_gpu = int(available_gb // per_layer_gb)
+    n_offload = max(0, min(n_layers, n_layers - fit_on_gpu))
+    print(
+        f"auto offload-experts: free={free_bytes / (1024 ** 3):.2f} GiB, "
+        f"reserve={reserve_gb:.1f} GiB, fit_gpu={n_layers - n_offload}/{n_layers} -> offload={n_offload}",
+        flush=True,
+    )
+    return n_offload
+
+
+def load_qwen4_experts(model, model_dir: str, device, offload_layers=None) -> None:
+    """Quantize the Qwen4 expert stacks to NF4 from the raw checkpoint shards.
+
+    Each layer's fused gate_up_proj/down_proj stack [num_experts, rows, cols]
+    is quantized as one tensor (NF4 blocks never cross an expert boundary) and
+    split per expert. Layers in `offload_layers` keep the packed stack in CPU
+    RAM; the rest hold it on `device`.
+    """
+    import torch
+    from bitsandbytes.functional import quantize_4bit
+    from safetensors import safe_open
+
+    offload_layers = set(offload_layers or ())
+    text = model.model
+    weight_map = _safetensors_file_index(model_dir)
+    ExpertTensor = type(text.layers[0].mlp.experts)._expert_tensor_cls
+    for layer_idx, layer in enumerate(text.layers):
+        experts = layer.mlp.experts
+        offloaded = layer_idx in offload_layers
+        qe = {}
+        for attr in QWEN4_EXPERT_ATTRS:
+            key = f"{QWEN4_TEXT_PREFIX}layers.{layer_idx}.mlp.experts.{attr}"
+            with safe_open(os.path.join(model_dir, weight_map[key]), framework="pt", device="cpu") as f:
+                w = f.get_tensor(key)
+            ne, rows, cols = (int(x) for x in w.shape)
+            w_dev = w.to(device)
+            del w
+            packed, qs = quantize_4bit(w_dev, quant_type="nf4", blocksize=QWEN4_NF4_BLOCKSIZE, compress_statistics=False)
+            del w_dev
+            per_expert = rows * cols // 2
+            if packed.numel() != ne * per_expert:
+                raise ValueError(f"{key}: packed size {packed.numel()} != {ne} x {per_expert}")
+            packed = packed.view(ne, per_expert)
+            scales = qs.absmax.view(ne, rows * cols // QWEN4_NF4_BLOCKSIZE)
+            code = qs.code.to(device)
+            if offloaded:
+                packed_cpu = packed.cpu().contiguous()
+                scales_cpu = scales.cpu().contiguous()
+                if getattr(device, "type", None) == "cuda":
+                    packed_cpu = packed_cpu.pin_memory()
+                    scales_cpu = scales_cpu.pin_memory()
+                qe[attr] = ExpertTensor(packed_cpu, scales_cpu, code, ne, rows, cols, offloaded=True)
+            else:
+                qe[attr] = ExpertTensor(packed.contiguous(), scales.contiguous(), code, ne, rows, cols)
+        experts._q_experts = qe
+        if torch.cuda.is_available():
+            free_mem, _total_mem = torch.cuda.mem_get_info(device)
+            if free_mem < 1536 * 1024 * 1024:
+                torch.cuda.empty_cache()
+    print(f"loaded {len(text.layers)} Qwen4 expert layers (NF4): {len(offload_layers)} on CPU, rest on {device}", flush=True)
 
 
 def generic_lora_targets(model) -> list[str] | str:
@@ -85,6 +402,193 @@ def inkling2_lora_targets(model) -> list[str]:
         names = [n for n in names if n.startswith(text_prefix)]
     targets = [c for c in candidates if any(n == c or n.endswith("." + c) for n in names)]
     return targets or default_targets
+
+
+def export_merged(
+    model,
+    out_dir: str,
+    base_model_dir: str | None = None,
+    shard_bytes: int = 4_000_000_000,
+    model_type: str | None = None,
+    tokenizer=None,
+) -> None:
+    if model_type == "inkling2_loop":
+        _export_merged_inkling2(model, out_dir, base_model_dir, shard_bytes, tokenizer=tokenizer)
+    elif model_type == "qwen4_moe":
+        _export_merged_qwen4(model, out_dir, base_model_dir, shard_bytes, tokenizer=tokenizer)
+    else:
+        _export_merged_generic(model, out_dir, base_model_dir, tokenizer)
+
+
+def _qwen4_dequant_stack(et):
+    """Dequantize one Qwen4ExpertTensor back to bf16 [num_experts, rows, cols] on CPU."""
+    import torch
+    from bitsandbytes.functional import dequantize_4bit
+
+    packed = et.packed.reshape(-1, 1)
+    scales = et.scales.reshape(-1)
+    if packed.is_cuda:
+        dev = packed.device
+    elif torch.cuda.is_available():
+        dev = torch.device("cuda:0")
+    else:
+        dev = torch.device("cpu")
+    packed = packed.to(dev)
+    scales = scales.to(dev)
+    qs = _qwen4_quant_state_full(scales, et.num_experts, et.rows, et.cols, et.code.to(dev))
+    w = dequantize_4bit(packed, qs)
+    w = w.to("cpu")
+    if packed.device.type == "cuda":
+        del packed, scales
+        torch.cuda.empty_cache()
+    return w
+
+
+def _qwen4_quant_state_full(absmax, num_experts: int, rows: int, cols: int, code):
+    """QuantState for a whole stacked NF4 expert tensor [num_experts, rows, cols]."""
+    import torch
+    from bitsandbytes.functional import QuantState
+
+    return QuantState(
+        absmax=absmax.contiguous(),
+        shape=torch.Size([num_experts, rows, cols]),
+        code=code,
+        blocksize=QWEN4_NF4_BLOCKSIZE,
+        quant_type="nf4",
+        dtype=torch.bfloat16,
+        offset=None,
+        state2=None,
+    )
+
+
+def _export_merged_qwen4(
+    model,
+    out_dir: str,
+    base_model_dir: str | None = None,
+    shard_bytes: int = 4_000_000_000,
+    tokenizer=None,
+) -> None:
+    """Write the Qwen4 LoRA result as a BF16 HF checkpoint in the base layout.
+
+    State tensors are streamed to ~4 GB shards: dense BF16 weights (LoRA
+    merged), expert stacks dequantized layer by layer, the n-gram table and
+    MTP tensors copied from the base checkpoint shards. Writes
+    model.safetensors.index.json and prints EXPORT_DONE.
+    """
+    import torch
+    from safetensors import safe_open
+    from safetensors.torch import save_file
+    from transformers.core_model_loading import revert_weight_conversion
+
+    if not base_model_dir:
+        raise ValueError("qwen4_moe export needs the base checkpoint directory")
+    merged = model.merge_and_unload()
+    merged.eval()
+    text = merged.model
+    weight_map = _safetensors_file_index(base_model_dir)
+
+    os.makedirs(out_dir, exist_ok=True)
+    for fn in os.listdir(out_dir):
+        if fn.endswith(".safetensors") or fn == "model.safetensors.index.json":
+            os.remove(os.path.join(out_dir, fn))
+
+    shard_files: list[str] = []
+    index_map: dict[str, str] = {}
+    total_bytes = 0
+    pending: dict = {}
+    pending_bytes = 0
+
+    def add_raw(key: str, tensor) -> None:
+        nonlocal pending_bytes
+        pending[key] = tensor.contiguous()
+        pending_bytes += tensor.numel() * tensor.element_size()
+
+    def flush() -> None:
+        nonlocal pending, pending_bytes, total_bytes
+        if not pending:
+            return
+        idx = len(shard_files) + 1
+        name = f"shard-{idx:05d}.safetensors"
+        save_file(pending, os.path.join(out_dir, name))
+        for k, v in pending.items():
+            index_map[k] = name
+            total_bytes += v.numel() * v.element_size()
+        shard_files.append(name)
+        pending = {}
+        pending_bytes = 0
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+    # dense weights and small buffers; the n-gram table is not in the state dict
+    state = {name: tensor.detach().to("cpu") for name, tensor in merged.state_dict().items()}
+    raw = revert_weight_conversion(merged, state)
+    state.clear()
+    for key in sorted(raw):
+        add_raw(key, raw[key])
+        if pending_bytes >= shard_bytes:
+            flush()
+    raw.clear()
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+    # expert stacks, dequantized per layer and released afterwards
+    for layer_idx, layer in enumerate(text.layers):
+        experts = layer.mlp.experts
+        qe = experts._q_experts
+        for attr in QWEN4_EXPERT_ATTRS:
+            key = f"{QWEN4_TEXT_PREFIX}layers.{layer_idx}.mlp.experts.{attr}"
+            w = _qwen4_dequant_stack(qe[attr])
+            add_raw(key, w)
+            del w
+            if pending_bytes >= shard_bytes:
+                flush()
+        experts._q_experts = None
+        qe.clear()
+
+    # n-gram table and MTP tensors come from the base checkpoint unchanged
+    ngram_keys = sorted(
+        (k for k in weight_map if "ngram_embedding.shard_" in k),
+        key=lambda k: int(k.rpartition("shard_")[2].partition(".")[0]),
+    )
+    copy_keys = ngram_keys + sorted(k for k in weight_map if k.startswith("mtp."))
+    for key in copy_keys:
+        with safe_open(os.path.join(base_model_dir, weight_map[key]), framework="pt", device="cpu") as f:
+            t = f.get_tensor(key)
+        add_raw(key, t)
+        del t
+        if pending_bytes >= shard_bytes:
+            flush()
+    flush()
+
+    total = len(shard_files)
+    renamed: dict[str, str] = {}
+    for i, name in enumerate(shard_files, start=1):
+        new = f"model-{i:05d}-of-{total:05d}.safetensors"
+        os.rename(os.path.join(out_dir, name), os.path.join(out_dir, new))
+        renamed[name] = new
+    index_map = {k: renamed[v] for k, v in index_map.items()}
+    with open(os.path.join(out_dir, "model.safetensors.index.json"), "w", encoding="utf-8") as f:
+        json.dump({"metadata": {"total_size": total_bytes}, "weight_map": index_map}, f, indent=2)
+
+    for name in os.listdir(base_model_dir):
+        if name.endswith(".safetensors") or name == "model.safetensors.index.json":
+            continue
+        src = os.path.join(base_model_dir, name)
+        dst = os.path.join(out_dir, name)
+        if os.path.isdir(src):
+            shutil.copytree(src, dst, dirs_exist_ok=True)
+        elif os.path.isfile(src) and not os.path.exists(dst):
+            shutil.copy2(src, dst)
+    if tokenizer is not None:
+        tokenizer.save_pretrained(out_dir)
+
+    print(
+        f"wrote {total} shards ({total_bytes / 1e9:.1f} GB), {len(index_map)} tensors to {out_dir}",
+        flush=True,
+    )
+    print(f"EXPORT_DONE {out_dir}", flush=True)
 
 
 def load_records(path: str) -> list[str]:
@@ -421,20 +925,6 @@ def _filtered_conversions(model) -> list:
     return kept
 
 
-def export_merged(
-    model,
-    out_dir: str,
-    base_model_dir: str | None = None,
-    shard_bytes: int = 4_000_000_000,
-    model_type: str | None = None,
-    tokenizer=None,
-) -> None:
-    if model_type == "inkling2_loop":
-        _export_merged_inkling2(model, out_dir, base_model_dir, shard_bytes, tokenizer=tokenizer)
-    else:
-        _export_merged_generic(model, out_dir, base_model_dir, tokenizer)
-
-
 def _export_merged_generic(model, out_dir: str, base_model_dir: str | None = None, tokenizer=None) -> None:
     import torch
     from bitsandbytes.functional import dequantize_4bit
@@ -645,6 +1135,9 @@ def main() -> None:
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--warmup-ratio", type=float, default=0.05)
     ap.add_argument("--lr-scheduler-type", default="cosine")
+    ap.add_argument("--attn-implementation", default=None,
+                    choices=["eager", "sdpa", "flash_attention_2"],
+                    help="attention kernel passed to from_pretrained (sdpa or flash_attention_2 on Ampere+); default: transformers auto-selection")
     ap.add_argument("--lora-r", type=int, default=16)
     ap.add_argument("--lora-alpha", type=int, default=32)
     ap.add_argument("--lora-dropout", type=float, default=0.05)
@@ -653,9 +1146,14 @@ def main() -> None:
     ap.add_argument("--eval-steps", type=int, default=None,
                     help="evaluate and checkpoint every N steps when --val is provided (defaults to max(1, max_steps // 4))")
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--offload-experts", type=int, default=15,
-                    help="inkling2_loop only: layers whose expert stacks stay in pinned CPU memory (single-pass layers first)")
+    ap.add_argument("--offload-experts", type=str, default=None,
+                    help="layers whose expert stacks stay in CPU RAM (inkling2_loop default 15; qwen4_moe default: auto by free VRAM, or pass an int)")
     args = ap.parse_args()
+    if args.offload_experts is not None and args.offload_experts != "auto":
+        try:
+            args.offload_experts = int(args.offload_experts)
+        except ValueError:
+            ap.error(f"argument --offload-experts: expected an int or 'auto', got {args.offload_experts!r}")
 
     import torch
     import bitsandbytes  # noqa: F401  (registers bnb quantizers)
@@ -670,6 +1168,10 @@ def main() -> None:
     from peft import LoraConfig, get_peft_model
 
     torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+        torch.set_float32_matmul_precision("high")
 
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     if tokenizer.pad_token is None:
@@ -684,6 +1186,7 @@ def main() -> None:
     )
     config = AutoConfig.from_pretrained(args.model)
     model_type = getattr(config, "model_type", "")
+    attn_kwargs = {"attn_implementation": args.attn_implementation} if args.attn_implementation else {}
 
     if model_type == "inkling2_loop":
         from transformers import Inkling2LoopForConditionalGeneration
@@ -699,13 +1202,22 @@ def main() -> None:
         bnb_dict["llm_int8_skip_modules"] = orig_qc.get("llm_int8_skip_modules", [])
         config.quantization_config = bnb_dict
 
+        use_triton_kernels = False
+        if torch.cuda.is_available():
+            try:
+                import fla  # noqa: F401
+                import triton  # noqa: F401
+                use_triton_kernels = True
+            except ImportError:
+                pass
         model = Inkling2LoopForConditionalGeneration.from_pretrained(
             args.model,
             config=config,
             dtype=torch.bfloat16,
             device_map={"": 0, "model.vision_tower": "cpu"},
             ignore_mismatched_sizes=True,
-            use_kernels=False,
+            use_kernels=use_triton_kernels,
+            **attn_kwargs,
         )
         loop_cfg = dict(getattr(config.text_config, "loop_config", None) or {})
         core_start = int(loop_cfg.get("core_start", getattr(config.text_config, "loop_layer_index_start", 0)))
@@ -715,7 +1227,8 @@ def main() -> None:
         loop_layers = list(range(core_start, core_end))
         # Prefer single-pass layers (streamed once per forward), then loop-core layers.
         candidates = single_pass + loop_layers
-        offload_layers = set(candidates[: max(0, min(args.offload_experts, len(candidates)))])
+        n_offload = 15 if args.offload_experts is None or args.offload_experts == "auto" else args.offload_experts
+        offload_layers = set(candidates[: max(0, min(n_offload, len(candidates)))])
         load_q_experts(model, args.model, torch.device("cuda:0"), offload_layers=offload_layers)
         # accelerate's dispatch hooks move module outputs back to the input device,
         # which would pull the CPU-computed logits back onto the GPU. Everything we
@@ -753,6 +1266,89 @@ def main() -> None:
             target_modules=inkling2_lora_targets(model),
             task_type="CAUSAL_LM",
         )
+    elif model_type == "qwen4_moe":
+        # Transformers keeps the fused 3-D experts and the 41 GB n-gram table
+        # out of bitsandbytes' reach; both are handled outside the modules.
+        patch_qwen4_ple(args.model)
+        patch_qwen4_experts()
+        use_triton_kernels = False
+        if torch.cuda.is_available():
+            try:
+                import fla  # noqa: F401
+                import triton  # noqa: F401
+                use_triton_kernels = True
+            except ImportError:
+                pass
+        model = AutoModelForCausalLM.from_pretrained(
+            args.model,
+            config=config,
+            dtype=torch.bfloat16,
+            device_map={"": 0} if torch.cuda.is_available() else None,
+            use_kernels=use_triton_kernels,
+            **attn_kwargs,
+        )
+        compute_device = torch.device("cuda:0") if torch.cuda.is_available() else torch.device("cpu")
+        for layer in model.model.layers:
+            ple = getattr(layer, "ple", None)
+            if ple is not None:
+                ple.to(compute_device)
+                # Qwen4MoeTextNGramEmbedding multiplies shifted_tokens by layer_multipliers;
+                # under offload/accelerate/PEFT hooks, ensure both input_ids and hashing
+                # buffers reside on compute_device before entering forward().
+                ple_emb = ple.ple_embedding
+                # Qwen4MoeTextNGramEmbedding buffers are materialized during from_pretrained;
+                # align them (and input_ids) onto compute_device if any hook left them on CPU.
+                for name in ("layer_multipliers", "ngram_heads_vocab_sizes", "ngram_heads_offsets"):
+                    t = getattr(ple_emb, name, None)
+                    if isinstance(t, torch.Tensor) and t.device != compute_device:
+                        setattr(ple_emb, name, t.to(compute_device))
+                orig_ple_forward = ple_emb.forward
+
+                def _ple_forward_on_device(input_ids, cache, _orig=orig_ple_forward, _mod=ple_emb, _dev=compute_device, **ple_kwargs):
+                    if isinstance(input_ids, torch.Tensor) and input_ids.device != _dev:
+                        input_ids = input_ids.to(_dev)
+                    for name in ("layer_multipliers", "ngram_heads_vocab_sizes", "ngram_heads_offsets"):
+                        t = getattr(_mod, name, None)
+                        if isinstance(t, torch.Tensor) and t.device != _dev:
+                            setattr(_mod, name, t.to(_dev))
+                    return _orig(input_ids, cache, **ple_kwargs)
+
+                ple_emb.forward = _ple_forward_on_device
+        offload_to_cpu(model.model.embed_tokens, compute_device)
+        # The 200k-vocab logits stay on CPU: bf16 logits at seq 1024 are ~0.5 GB.
+        offload_to_cpu(model.lm_head, compute_device, return_to_device=False)
+        # A single-device device_map gets no accelerate dispatch, so hf_device_map is
+        # unset; without it Trainer/accelerator call model.to(device) and pull the
+        # CPU-offloaded modules back onto the GPU.
+        model.hf_device_map = {"": compute_device, "model.embed_tokens": "cpu", "lm_head": "cpu"}
+        orig_loss_fn = model.loss_function
+
+        def cpu_loss_function(logits, labels, *loss_args, **loss_kwargs):
+            loss = orig_loss_fn(logits, labels.to(logits.device), *loss_args, **loss_kwargs)
+            return loss.to(compute_device) if isinstance(loss, torch.Tensor) else loss
+
+        model.loss_function = cpu_loss_function
+        n_layers = len(model.model.layers)
+        if args.offload_experts is None or args.offload_experts == "auto":
+            n_offload = _auto_qwen4_offload_layers(n_layers, compute_device)
+        else:
+            n_offload = args.offload_experts
+        load_qwen4_experts(model, args.model, compute_device, offload_layers=range(min(n_offload, n_layers)))
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        for p in model.parameters():
+            p.requires_grad = False
+        model.enable_input_require_grads()
+        model.gradient_checkpointing_enable()
+        model.config.use_cache = False
+
+        lora = LoraConfig(
+            r=args.lora_r,
+            lora_alpha=args.lora_alpha,
+            lora_dropout=args.lora_dropout,
+            target_modules="all-linear",
+            task_type="CAUSAL_LM",
+        )
     else:
         from peft import prepare_model_for_kbit_training
 
@@ -762,6 +1358,7 @@ def main() -> None:
             quantization_config=bnb,
             dtype=torch.bfloat16,
             device_map={"": 0} if torch.cuda.is_available() else None,
+            **attn_kwargs,
         )
         model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
         model.config.use_cache = False
@@ -778,20 +1375,20 @@ def main() -> None:
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
     print(f"trainable LoRA params: {trainable / 1e6:.2f}M", flush=True)
 
-    class JsonlTextDataset(torch.utils.data.Dataset):
-        def __init__(self, texts: list[str]):
-            self.texts = texts
+    def tokenize_corpus(texts: list[str]) -> list[list[int]]:
+        """Tokenize the whole corpus once up front instead of per __getitem__ call."""
+        batch = tokenizer(texts, truncation=True, max_length=args.seq_len, add_special_tokens=False)
+        return [list(ids) for ids in batch["input_ids"]]
+
+    class IdsDataset(torch.utils.data.Dataset):
+        def __init__(self, records: list[list[int]]):
+            self.records = records
 
         def __len__(self) -> int:
-            return len(self.texts)
+            return len(self.records)
 
         def __getitem__(self, i: int) -> dict:
-            ids = tokenizer(
-                self.texts[i],
-                truncation=True,
-                max_length=args.seq_len,
-                add_special_tokens=False,
-            )["input_ids"]
+            ids = self.records[i]
             return {"input_ids": ids, "labels": list(ids)}
 
     def collate(batch: list[dict]) -> dict:
@@ -826,7 +1423,7 @@ def main() -> None:
                 ids = enc["input_ids"]
                 if ids.shape[1] == 0:
                     continue
-                device = model.device
+                device = torch.device("cuda:0") if (model_type == "qwen4_moe" and torch.cuda.is_available()) else model.device
                 batch = {
                     "input_ids": ids.to(device),
                     "attention_mask": enc["attention_mask"].to(device),
@@ -840,10 +1437,10 @@ def main() -> None:
     if not train_texts:
         print("error: no non-empty training records", file=sys.stderr)
         sys.exit(1)
-    train_ds = JsonlTextDataset(train_texts)
+    train_ds = IdsDataset(tokenize_corpus(train_texts))
 
     val_texts = load_records(args.val) if args.val else []
-    eval_ds = JsonlTextDataset(val_texts[: args.eval_samples]) if val_texts else None
+    eval_ds = IdsDataset(tokenize_corpus(val_texts[: args.eval_samples])) if val_texts else None
     eval_steps = None
     if eval_ds is not None:
         if args.eval_steps is not None:
@@ -868,11 +1465,12 @@ def main() -> None:
         logging_steps=1,
         report_to="none",
         gradient_checkpointing=True,
-        optim="adamw_torch",
-        seed=args.seed,
+        optim="adamw_torch_fused" if torch.cuda.is_available() else "adamw_torch",
         dataloader_num_workers=0,
         remove_unused_columns=False,
     )
+    if model_type == "qwen4_moe":
+        ta_kwargs["gradient_checkpointing_kwargs"] = {"use_reentrant": False}
     if eval_ds is not None:
         ta_kwargs.update(
             per_device_eval_batch_size=1,

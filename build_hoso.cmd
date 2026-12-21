@@ -8,14 +8,55 @@ rem
 rem Override the model set with:  set HOSOHOSO_MODELS=nemochonk;qwen4exp   (or "all")
 rem Extra arguments are passed to the first cmake configure.
 setlocal
-call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat" >nul
-if errorlevel 1 (
+rem Command-line only: Explorer a double-click starts cmd with /c and this path.
+echo %cmdcmdline% | "%SystemRoot%\System32\findstr.exe" /i /c:"/c" >nul
+if errorlevel 1 goto :build_hoso_cli
+echo %cmdcmdline% | "%SystemRoot%\System32\findstr.exe" /i /c:"%~nx0" >nul
+if errorlevel 1 goto :build_hoso_cli
+echo.
+echo   ##############################################################
+echo   #                                                            #
+echo   #   WARNING: RUN THIS LAUNCHER FROM A COMMAND LINE ONLY      #
+echo   #                                                            #
+echo   #   Double-clicking does not run it.                         #
+echo   #   Open Command Prompt (cmd) or PowerShell in this folder   #
+echo   #   and run:                                                 #
+echo   #                                                            #
+echo   ##############################################################
+echo.
+echo       %~nx0
+echo.
+pause
+exit /b 1
+:build_hoso_cli
+set "VCVARS="
+set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+if exist "%VSWHERE%" (
+  for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find VC\Auxiliary\Build\vcvars64.bat 2^>nul`) do set "VCVARS=%%i"
+)
+if not defined VCVARS (
+  for %%v in (2022 2019) do (
+    if not defined VCVARS for %%e in (Community Professional Enterprise BuildTools) do (
+      if not defined VCVARS if exist "%ProgramFiles%\Microsoft Visual Studio\%%v\%%e\VC\Auxiliary\Build\vcvars64.bat" set "VCVARS=%ProgramFiles%\Microsoft Visual Studio\%%v\%%e\VC\Auxiliary\Build\vcvars64.bat"
+    )
+  )
+)
+if not defined VCVARS (
   echo build_hoso: vcvars64.bat not found - install Visual Studio 2022+ with the C++ workload
   exit /b 1
 )
-set "CUDA_PATH=C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.5"
-set "CUDAToolkit_ROOT=%CUDA_PATH%"
-set "PATH=C:\Program Files\CMake\bin;%LOCALAPPDATA%\Microsoft\WinGet\Links;%USERPROFILE%\.bun\bin;%CUDA_PATH%\bin\x64;%CUDA_PATH%\bin;%PATH%"
+call "%VCVARS%" >nul
+if errorlevel 1 (
+  echo build_hoso: vcvars64.bat failed
+  exit /b 1
+)
+if not defined CUDA_PATH (
+  for /f "delims=" %%i in ('dir /b /o-n "%ProgramFiles%\NVIDIA GPU Computing Toolkit\CUDA\v*" 2^>nul') do (
+    if not defined CUDA_PATH if exist "%ProgramFiles%\NVIDIA GPU Computing Toolkit\CUDA\%%i\bin\nvcc.exe" set "CUDA_PATH=%ProgramFiles%\NVIDIA GPU Computing Toolkit\CUDA\%%i"
+  )
+)
+if defined CUDA_PATH set "CUDAToolkit_ROOT=%CUDA_PATH%"
+set "PATH=%ProgramFiles%\CMake\bin;%LOCALAPPDATA%\Microsoft\WinGet\Links;%USERPROFILE%\.bun\bin;%CUDA_PATH%\bin\x64;%CUDA_PATH%\bin;%PATH%"
 cd /d "%~dp0"
 
 if /I "%~1"=="clean" (

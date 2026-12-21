@@ -121,7 +121,7 @@ rc=0 9.8s
 
 ggml_cuda_init: found 1 CUDA devices (Total VRAM: 16375 MiB):
   Device 0: NVIDIA GeForce RTX 4080 SUPER, compute capability 8.9, VMM: yes, VRAM: 16375 MiB
-load_backend: loaded CUDA backend from C:\Users\sixxx\Documents\development\localAI\baseline-inkling2\llama\ggml-cuda.dll
-load_backend: loaded RPC backend from C:\Users\sixxx\Documents\development\localAI\baseline-inkling2\llama\ggml-rpc.dll
-load_backend: loaded CPU backend from C:\Users\sixxx\Documents\development\localAI\baseline-inkling2\llama\ggml-cpu-zen4.dll
+load_backend: loaded CUDA backend from %USERPROFILE%\Documents\development\localAI\baseline-inkling2\llama\ggml-cuda.dll
+load_backend: loaded RPC backend from %USERPROFILE%\Documents\development\localAI\baseline-inkling2\llama\ggml-rpc.dll
+load_backend: loaded CPU backend from %USERPROFILE%\Documents\development\localAI\baseline-inkling2\llama\ggml-cpu-zen4.dll
 

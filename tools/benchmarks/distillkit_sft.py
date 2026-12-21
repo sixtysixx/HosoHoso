@@ -257,6 +257,10 @@ def train(cfg: dict, plan: dict) -> None:
     if not torch.cuda.is_available():
         raise SystemExit("No CUDA GPU detected. Enable a Colab/Kaggle GPU runtime first.")
 
+    torch.backends.cuda.matmul.allow_tf32 = True
+    torch.backends.cudnn.allow_tf32 = True
+    torch.set_float32_matmul_precision("high")
+
     use_bf16 = torch.cuda.is_bf16_supported()
     tokenizer = _load_tokenizer(cfg["model"])
     model = _load_model(cfg, use_bf16)

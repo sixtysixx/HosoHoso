@@ -1,0 +1,120 @@
+{
+  "name": "mixed-legal-financial",
+  "presets": [
+    {
+      "name": "legal",
+      "weight": 0.5,
+      "description": "Legal reasoning, statutory/regulatory knowledge, and professional legal tasks."
+    },
+    {
+      "name": "financial",
+      "weight": 0.5,
+      "description": "Finance, accounting, economics, business analysis, and financial reasoning."
+    }
+  ],
+  "format": "qwen4",
+  "seed": 0,
+  "val_frac": 0.1,
+  "out_dir": "data/benchmarks/finetune/mixed-legal-financial",
+  "config": "configs/finetune_presets/qwen4_mixed-legal-financial.yaml",
+  "model": "Qwen/Qwen4-35B-A3B",
+  "config_only": false,
+  "train": 59,
+  "val": 7,
+  "total": 66,
+  "train_path": "data/benchmarks/finetune/mixed-legal-financial/train.jsonl",
+  "val_path": "data/benchmarks/finetune/mixed-legal-financial/val.jsonl",
+  "preset_stats": [
+    {
+      "name": "legal",
+      "weight": 0.5,
+      "items": 0,
+      "sources": [
+        {
+          "source": "mmlu_pro",
+          "path": "data/benchmarks/datasets/mmlu_pro.jsonl",
+          "weight": 1.0,
+          "matched": 0,
+          "selected": 0
+        },
+        {
+          "source": "global_mmlu_lite",
+          "path": "data/benchmarks/datasets/global_mmlu_lite.jsonl",
+          "weight": 0.5,
+          "matched": 0,
+          "selected": 0
+        },
+        {
+          "source": "aa_omniscience",
+          "path": "data/benchmarks/datasets/aa_omniscience.jsonl",
+          "weight": 0.5,
+          "matched": 0,
+          "selected": 0
+        },
+        {
+          "source": "data/benchmarks/finetune_sources/legal.jsonl",
+          "path": "data/benchmarks/finetune_sources/legal.jsonl",
+          "weight": 1.0,
+          "matched": 0,
+          "selected": 0,
+          "skipped": "missing_optional_source"
+        }
+      ],
+      "skipped": {
+        "filtered_out": 150,
+        "missing_optional_source": 1
+      }
+    },
+    {
+      "name": "financial",
+      "weight": 0.5,
+      "items": 66,
+      "sources": [
+        {
+          "source": "mmlu_pro",
+          "path": "data/benchmarks/datasets/mmlu_pro.jsonl",
+          "weight": 1.0,
+          "matched": 50,
+          "selected": 50
+        },
+        {
+          "source": "global_mmlu_lite",
+          "path": "data/benchmarks/datasets/global_mmlu_lite.jsonl",
+          "weight": 0.5,
+          "matched": 16,
+          "selected": 16
+        },
+        {
+          "source": "aa_omniscience",
+          "path": "data/benchmarks/datasets/aa_omniscience.jsonl",
+          "weight": 0.5,
+          "matched": 0,
+          "selected": 0
+        },
+        {
+          "source": "data/benchmarks/finetune_sources/financial.jsonl",
+          "path": "data/benchmarks/finetune_sources/financial.jsonl",
+          "weight": 1.0,
+          "matched": 0,
+          "selected": 0,
+          "skipped": "missing_optional_source"
+        }
+      ],
+      "skipped": {
+        "filtered_out": 84,
+        "missing_optional_source": 1
+      }
+    }
+  ],
+  "by_preset": {
+    "financial": 66
+  },
+  "by_source": {
+    "financial:global_mmlu_lite": 16,
+    "financial:mmlu_pro": 50
+  },
+  "skipped": {
+    "filtered_out": 234,
+    "missing_optional_source": 2
+  }
+}

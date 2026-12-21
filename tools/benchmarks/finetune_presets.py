@@ -179,7 +179,7 @@ def select_preset_items(
     for spec in preset.get("sources") or []:
         label = source_label(spec)
         path = resolve_source_path(spec, in_dir)
-        stat = {"source": label, "path": str(path), "weight": float(spec.get("weight", 1.0)), "matched": 0, "selected": 0}
+        stat = {"source": label, "path": _portable_path(path), "weight": float(spec.get("weight", 1.0)), "matched": 0, "selected": 0}
         if not path.is_file():
             if spec.get("optional"):
                 skipped["missing_optional_source"] += 1
@@ -354,8 +354,8 @@ def build(args) -> dict:
         "format": args.format or manifest["presets"][selection[0][0]].get("format", "qwen4"),
         "seed": args.seed,
         "val_frac": args.val_frac,
-        "out_dir": str(out_dir),
-        "config": str(config_path),
+        "out_dir": _portable_path(out_dir),
+        "config": _portable_path(config_path),
         "model": cfg["model"],
         "config_only": bool(args.config_only),
     }
@@ -413,8 +413,8 @@ def build(args) -> dict:
                 "train": len(train),
                 "val": len(val),
                 "total": len(deduped),
-                "train_path": str(train_path),
-                "val_path": str(val_path),
+                "train_path": _portable_path(train_path),
+                "val_path": _portable_path(val_path),
                 "preset_stats": preset_stats,
                 "by_preset": dict(sorted(by_preset.items())),
                 "by_source": dict(sorted(by_source.items())),
