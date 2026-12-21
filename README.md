@@ -110,7 +110,7 @@ bin/hosohoso serve --config hosohoso_config.json
 bin/hosohoso serve models/model.hosohoso --max-context 262144 --kv int8 --vision dynamic   # no config
 ```
 
-On Windows, `serve_hoso.cmd` runs `tools/serve_hoso.py` over `hosohoso_config.example.json` (Qwen4-35B-A3B-NVFP4, 262,144-token context, dynamic vision); `serve_hoso.cmd --hosohoso` is an alias for the same config, and `serve_hoso.cmd --config hosohoso_config.json` selects a local v2 config. `tools/serve_hoso.py --print-command` prints the resolved command. The server listens on the config's address (default `127.0.0.1:8099`); `GET /` is the live stats page. Settings: [configuration](docs/configuration/index.md); multi-model router: [models and the router](docs/configuration/models.md); multi-GPU (`peer`, `split`, `pool`): [GPUs](docs/configuration/gpus.md).
+On Windows, `serve_hoso.cmd` runs `tools/serve_hoso.py` over `hosohoso_config.json` (create it from `hosohoso_config.example.json`; the example serves Qwen4-35B-A3B-NVFP4, 262,144-token context, dynamic vision); `serve_hoso.cmd --hosohoso` is an alias for the same local config, and `serve_hoso.cmd --config FILE` selects another v2 config. `tools/serve_hoso.py --print-command` prints the resolved command. The server listens on the config's address (default `127.0.0.1:8099`); `GET /` is the live stats page. Settings: [configuration](docs/configuration/index.md); multi-model router: [models and the router](docs/configuration/models.md); multi-GPU (`peer`, `split`, `pool`): [GPUs](docs/configuration/gpus.md).
 
 ## Usage examples
 

@@ -12,13 +12,13 @@ import serve_hoso # noqa: E402
 
 
 class ServeHosoTests(unittest.TestCase):
-    def test_default_is_example_config(self):
-        cmd = serve_hoso.build_command(serve_hoso.resolve_config(None, False), ["--print-command"])
-        self.assertTrue(any(c.endswith("hosohoso_config.example.json") for c in cmd))
+    def test_default_is_local_config(self):
+        path = serve_hoso.resolve_config(None, False)
+        self.assertEqual(path, ROOT / "hosohoso_config.json")
 
     def test_hosohoso_flag_selects_qwen(self):
-        cmd = serve_hoso.build_command(serve_hoso.resolve_config(None, True), ["--print-command"])
-        self.assertTrue(any("hosohoso_config.example.json" in c for c in cmd))
+        path = serve_hoso.resolve_config(None, True)
+        self.assertEqual(path, ROOT / "hosohoso_config.json")
 
     def test_custom_config(self):
         with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as tf:
@@ -37,7 +37,7 @@ class ServeHosoTests(unittest.TestCase):
         bin_path = serve_hoso.engine_binary()
         self.assertTrue(bin_path.name.lower().startswith("hosohoso"))
 
-    def test_default_config_is_qwen4_nvfp4_256k_vision(self):
+    def test_example_config_is_qwen4_nvfp4_256k_vision(self):
         cfg_path = ROOT / "hosohoso_config.example.json"
         cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
         self.assertEqual(cfg["engine"]["max-context"], 262144)

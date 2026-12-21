@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Launch the HosoHoso server with the Qwen4 NVFP4 256k vision configuration.
+"""Launch the HosoHoso server with the local hosohoso_config.json configuration.
 
-The default configuration is hosohoso_config.example.json: the
-Qwen4-35B-A3B-NVFP4 .hosohoso pack with 262,144-token context and dynamic
-vision. --hosohoso is an alias for the same config. --config FILE uses any
-HosoHoso v2 JSON config, for example a local hosohoso_config.json or a
-NemoChonk config. Extra arguments are passed to `hosohoso serve`.
+The default configuration is hosohoso_config.json (create it from
+hosohoso_config.example.json); it serves the Qwen4-35B-A3B-NVFP4 .hosohoso pack
+with 262,144-token context and dynamic vision. --hosohoso is an alias for the
+same config. --config FILE uses any HosoHoso v2 JSON config. Extra arguments are
+passed to `hosohoso serve`.
 
 Examples:
     python tools/serve_hoso.py
@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_CONFIG = ROOT / "hosohoso_config.example.json"
+DEFAULT_CONFIG = ROOT / "hosohoso_config.json"
 QWEN4_CONFIG = DEFAULT_CONFIG
 
 
@@ -54,8 +54,8 @@ def build_command(config_path: Path, extra: list[str], binary: Path | None = Non
 
 def parse_args(argv: list[str] | None) -> tuple[argparse.Namespace, list[str]]:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--config", help="HosoHoso v2 JSON config (default: hosohoso_config.example.json)")
-    ap.add_argument("--hosohoso", action="store_true", help="Use hosohoso_config.example.json (Qwen4 NVFP4 256k vision)")
+    ap.add_argument("--config", help="HosoHoso v2 JSON config (default: hosohoso_config.json)")
+    ap.add_argument("--hosohoso", action="store_true", help="Use hosohoso_config.json (Qwen4 NVFP4 256k vision)")
     ap.add_argument("--engine-bin", help="HosoHoso engine binary (default: bin/hosohoso.exe)")
     ap.add_argument("--print-command", action="store_true", help="Print the command and exit")
     return ap.parse_known_args(list(sys.argv[1:] if argv is None else argv))

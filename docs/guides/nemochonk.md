@@ -54,7 +54,7 @@ HosoHoso supports NemoChonk in two ways:
 
 2. **GGUF backend (`llama-server`):** the Python server can also serve a `.gguf` directly through `serve/engine/gguf_model.py` and `serve/engine/llama_server.py`, which drives a private `llama-server` over its token-level `/completion` API. The OpenAI and Anthropic APIs, tokenizer, chat template and streaming parser stay HosoHoso's.
 
-To serve the NemoChonk Nano `.hosohoso` pack, use a v2 config with these values (the local `hosohoso_config.json` is gitignored; `hosohoso_config.example.json` is the default Qwen4 NVFP4 config):
+To serve the NemoChonk Nano `.hosohoso` pack, use a v2 config with these values (the local `hosohoso_config.json` is gitignored; `hosohoso_config.example.json` is the tracked Qwen4 NVFP4 template):
 
 | Setting | Value |
 
@@ -83,7 +83,7 @@ bin\hosohoso.exe serve --config hosohoso_config.json
 serve_hoso.cmd --config hosohoso_config.json
 ```
 
-`serve_hoso.cmd` defaults to `hosohoso_config.example.json` (Qwen4-35B-A3B-NVFP4, 262,144-token context, dynamic vision); `--hosohoso` is an alias for that config. `tools/serve_hoso.py --print-command` prints the resolved command without starting.
+`serve_hoso.cmd` defaults to `hosohoso_config.json` (create it from `hosohoso_config.example.json`; the example serves Qwen4-35B-A3B-NVFP4, 262,144-token context, dynamic vision); `--hosohoso` is an alias for the same local config. `tools/serve_hoso.py --print-command` prints the resolved command without starting.
 
 To use the GGUF backend instead, point a model entry in `hosohoso_config.json` at a `.gguf` file (for example
 
