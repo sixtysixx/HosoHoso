@@ -1154,7 +1154,7 @@ private:
         return on;
     }
     bool fp4_shape() const { return g_.n_embd % 64 == 0 && g_.n_ff_exp % 64 == 0 && g_.n_expert <= 1024 && ada_fp4_enabled(); }
-    bool mxfp8_shape() const { return false; }
+    bool mxfp8_shape() const { return g_.n_embd % 128 == 0 && g_.n_ff_exp % 128 == 0 && g_.n_expert <= 1024; }
 #else
     bool fp4_shape() const { return false; }
     bool mxfp8_shape() const { return false; }

@@ -46,6 +46,15 @@ Seeded greedy decode comparison (`--tokens 1,2,3,4,5,6,7,8,9,10 --max-new 64 --m
 | `Qwen4-35B-A3B-NVFP4.hosohoso`           |      68.30 |      68.96 |      66.93 |      68.15 |          -0.4% | yes                  |
 | `Qwen4-35B-A3B-NVFP4-pruned128.hosohoso` |      crash |      84.02 |      83.77 |      crash | fixed (`RC=0`) | n/a                  |
 
+## Kernel optimization ABBA verification (Wave 3)
+
+Wave 3 explored further `sm_89` kernel work and quality/finetuning paths:
+
+- `src/models/qwen4exp/kernels/hc_fused.cu`: enabled the pack's `dense_i8` int8-row hyper-connection path (`__dp4a` + `mma.sync.m16n8k32.s8`) on `sm_80+` (previously `sm_90+` only) and updated the `q8` setup guards. Seeded `--reproducible` decode on `Qwen4-35B-A3B-NVFP4-pruned128.hosohoso` (`A=.omp/hosohoso-wave2.exe`, `B=bin/hosohoso.exe`): `A1=59.26`, `B1=67.22`, `B2=66.61`, `A2=58.92 tok/s` (median `59.09 → 66.92 tok/s`, about `+13%`). The int8-row path uses the pack's `dense_i8` copy (the same code as the `sm_90+` path), so its outputs differ from the older `hc8` per-32 copy path; it is documented in `data/benchmarks/kernel-abba-2026-12-20.json`.
+- `src/kernels/cuda/window_gemm_nvfp4.cu`: kept `ST=2` (18 KiB shared memory vs 36 KiB) so two decode blocks fit per `sm_89` SM; `ks=1` for the 2048-wide Qwen4 dense shapes, so reduction order is unchanged. A branchless `__byte_perm` E2M1 LUT in `include/hosohoso/kernels/narrow_bf16.cuh` was verified bit-exact by a standalone `sm_89` CUDA test over all 256 byte values × 256 E4M3 scales, but produced no measured speed win and was reverted.
+- `src/models/inkling2/prompt.cpp`: enabled `mxfp8_shape()` on `sm_89`, using the existing Ada FP8 fallback in `src/prefill/moe_mxfp8.cu` instead of aborting with `MMQ has no tile for type 46`. `inkling-mx8` now starts and decodes on the RTX 4080 SUPER (see matrix rows below).
+- Full-model NVFP4 greedy output is not bitwise-stable across separate CLI processes because the adaptive expert cache can change placement/rounding between runs; kernel-level tests (e.g., `narrow_bf16_parity`, `hc_fused_parity`) are the reliable parity check.
+
 ## Model matrix and hashes
 
 | Tag                       | Backend | Size (GiB) | SHA-256 (prefix) | Status  | Startup (s) | Role                                                               |
@@ -59,7 +68,7 @@ Seeded greedy decode comparison (`--tokens 1,2,3,4,5,6,7,8,9,10 --max-new 64 --m
 | `qwen4-pruned`            | native  |       25.8 | `a804faf36846`   | partial |        9.62 | NVFP4 pruned variant                                               |
 | `qwen4-abliterated-speed` | native  |       24.0 | `18a4d7bbab88`   | ok      |        9.58 | --speed preset (2.6 bpw), abliterated                              |
 | `qwen4-abliterated-nvfp4` | native  |       32.0 | `75c5399dafda`   | ok      |       11.55 | NVFP4 quality reference (abliterated, archived)                    |
-| `inkling-mx8`             | native  |       18.3 | `f48055271889`   | failed  |           — | NVFP4 MX8                                                          |
+| `inkling-mx8`             | native  |       18.3 | `f48055271889`   | partial |        8.66 | NVFP4 MX8 (Ada FP8 prompt path)                                    |
 | `inkling-dq8`             | native  |       18.4 | `2103a31777af`   | partial |        7.55 | NVFP4 DQ8                                                          |
 | `muse-q4k`                | gguf    |       14.6 | `ded20b3bb3e9`   | partial |       10.64 | free download INT4 Q4_K + vision mmproj                            |
 | `bolt-e4b-q4km`           | gguf    |        4.8 | `5f0f982d11bc`   | partial |        5.67 | free download Q4_K_M (gemma4 architecture)                         |
@@ -79,7 +88,7 @@ Chat decode speed is the median of 3 repetitions (`max_tokens=128`) against the 
 | `qwen4-pruned`            |               203.4 |        0.62 | error (see log)                                   | [community](../../results/benchmarks/full-all-variants-2026-12-20/logs/qwen4-pruned-community.log)            |
 | `qwen4-abliterated-speed` |               241.2 |        0.53 | conv 396, struct 547, prose 215, pp65k 7721 tok/s | [community](../../results/benchmarks/full-all-variants-2026-12-20/logs/qwen4-abliterated-speed-community.log) |
 | `qwen4-abliterated-nvfp4` |               207.9 |        0.61 | conv 214, struct 501, prose 172, pp65k 8731 tok/s | [community](../../results/benchmarks/full-all-variants-2026-12-20/logs/qwen4-abliterated-nvfp4-community.log) |
-| `inkling-mx8`             |                   — |           — | —                                                 | —                                                                                                             |
+| `inkling-mx8`             |                76.7 |        1.75 | error (tokenizer mismatch, see log)               | [community](../../results/benchmarks/full-all-variants-2026-12-20/logs/inkling-mx8-community.log)              |
 | `inkling-dq8`             |               134.9 |        0.98 | error (see log)                                   | [community](../../results/benchmarks/full-all-variants-2026-12-20/logs/inkling-dq8-community.log)             |
 | `muse-q4k`                |                13.9 |       17.39 | pp512 1975.7, tg128 33.60 tok/s                   | [llama-bench](../../results/benchmarks/full-all-variants-2026-12-20/llama-bench/muse-q4k.json)                |
 | `bolt-e4b-q4km`           |               119.5 |        1.16 | pp512 14898.5, tg128 132.53 tok/s                 | [llama-bench](../../results/benchmarks/full-all-variants-2026-12-20/llama-bench/bolt-e4b-q4km.json)           |
@@ -104,7 +113,7 @@ All scored values are verbatim from `summary.json` (`sample_limit=20`, `max_toke
 | `qwen4-pruned`            |     0.05 |    0.05 |    0.00 |      0.00 |       0.20 |    0.00 |         0.60 |         1.00 |      0.10 | [eval](../../results/benchmarks/full-all-variants-2026-12-20/eval/qwen4-pruned.json) [ifeval](../../results/benchmarks/full-all-variants-2026-12-20/eval/qwen4-pruned_ifeval_jsonl.json) [he](../../results/benchmarks/full-all-variants-2026-12-20/eval/qwen4-pruned_humaneval.json)                                  |
 | `qwen4-abliterated-speed` |     0.25 |    0.25 |    0.00 |      0.00 |       0.40 |    0.00 |         0.80 |         1.00 |      0.75 | [eval](../../results/benchmarks/full-all-variants-2026-12-20/eval/qwen4-abliterated-speed.json) [ifeval](../../results/benchmarks/full-all-variants-2026-12-20/eval/qwen4-abliterated-speed_ifeval_jsonl.json) [he](../../results/benchmarks/full-all-variants-2026-12-20/eval/qwen4-abliterated-speed_humaneval.json) |
 | `qwen4-abliterated-nvfp4` |     0.00 |    0.75 |    0.05 |      0.30 |       0.00 |    0.00 |         0.60 |         1.00 |      0.95 | [eval](../../results/benchmarks/full-all-variants-2026-12-20/eval/qwen4-abliterated-nvfp4.json) [ifeval](../../results/benchmarks/full-all-variants-2026-12-20/eval/qwen4-abliterated-nvfp4_ifeval_jsonl.json) [he](../../results/benchmarks/full-all-variants-2026-12-20/eval/qwen4-abliterated-nvfp4_humaneval.json) |
-| `inkling-mx8`             |        — |       — |       — |         — |          — |       — |            — |            — |         — | —                                                                                                                                                                                                                                                                                                                      |
+| `inkling-mx8`             |  TIMEOUT | TIMEOUT | TIMEOUT |   TIMEOUT |    TIMEOUT | TIMEOUT |      TIMEOUT |         1.00 |      0.05 | [ifeval](../../results/benchmarks/full-all-variants-2026-12-20/eval/inkling-mx8_ifeval_jsonl.json) [he](../../results/benchmarks/full-all-variants-2026-12-20/eval/inkling-mx8_humaneval.json)                                                                                                                     |
 | `inkling-dq8`             |     0.00 |    0.15 |    0.00 |      0.05 |       0.00 |       — |         0.40 |         1.00 |      0.00 | [eval](../../results/benchmarks/full-all-variants-2026-12-20/eval/inkling-dq8.json) [ifeval](../../results/benchmarks/full-all-variants-2026-12-20/eval/inkling-dq8_ifeval_jsonl.json) [he](../../results/benchmarks/full-all-variants-2026-12-20/eval/inkling-dq8_humaneval.json)                                     |
 | `muse-q4k`                |  TIMEOUT | TIMEOUT | TIMEOUT |   TIMEOUT |    TIMEOUT | TIMEOUT |      TIMEOUT |      TIMEOUT |   TIMEOUT | —                                                                                                                                                                                                                                                                                                                      |
 | `bolt-e4b-q4km`           |  TIMEOUT | TIMEOUT | TIMEOUT |   TIMEOUT |    TIMEOUT | TIMEOUT |      TIMEOUT |         1.00 |      0.95 | [ifeval](../../results/benchmarks/full-all-variants-2026-12-20/eval/bolt-e4b-q4km_ifeval_jsonl.json) [he](../../results/benchmarks/full-all-variants-2026-12-20/eval/bolt-e4b-q4km_humaneval.json)                                                                                                                     |
@@ -122,7 +131,7 @@ All scored values are verbatim from `summary.json` (`sample_limit=20`, `max_toke
 | `qwen4-pruned`            |       NOT MEASURED | NOT MEASURED | NOT MEASURED | fixed sm_89 crash; no community model name         |
 | `qwen4-abliterated-speed` |       NOT MEASURED | NOT MEASURED | NOT MEASURED | —                                                  |
 | `qwen4-abliterated-nvfp4` |       NOT MEASURED | NOT MEASURED | NOT MEASURED | —                                                  |
-| `inkling-mx8`             |       NOT MEASURED | NOT MEASURED | NOT MEASURED | MXFP8 prefill requires sm_90+ (type 46)            |
+| `inkling-mx8`             |       NOT MEASURED | NOT MEASURED | NOT MEASURED | sm_89 Ada FP8 prompt path enabled; run_benchmarks timeout |
 | `inkling-dq8`             |       NOT MEASURED | NOT MEASURED | NOT MEASURED | community fixtures tokenizer mismatch              |
 | `muse-q4k`                |            timeout | ok (5.39s)   | NOT MEASURED | 64×64 PNG data-URI smoke passed                    |
 | `bolt-e4b-q4km`           |           119.9381 | NOT MEASURED | NOT MEASURED | calibration.txt fallback (1200 chunks, n_ctx=2048) |
@@ -136,7 +145,7 @@ All scored values are verbatim from `summary.json` (`sample_limit=20`, `max_toke
 | `nemochonk-iq2xxs` | partial | run_benchmarks: timeout after 300s; ppl: error                                                                                                                                                                                                    |
 | `nemochonk-bf16`   | partial | run_benchmarks: timeout after 300s; ifeval_jsonl: timeout after 300s; humaneval: timeout after 300s; llama_bench: timeout timeout after 300s; ppl: error                                                                                          |
 | `qwen4-pruned`     | partial | hosohoso_bench: error hosohoso-bench: error: --community: the engine reports no community model name for C:\Users\sixxx\Documents\developmen                                                                                                      |
-| `inkling-mx8`      | failed  | startup: server exited early with code 1: [server] legend pp=prompt read tg=generation c=cached acc=drafts accepted dl=tokens per wind                                                                                                            |
+| `inkling-mx8`      | partial | run_benchmarks: timeout after 360s; hosohoso_bench: fixtures tokenizer mismatch (vocab 200058 vs fixture token 248069)                                                                                                                        |
 | `inkling-dq8`      | partial | hosohoso_bench: error hosohoso-bench: warning: tracked files differ from commit 3a971c69bf; the row names that commit hosohoso-bench: starti                                                                                                      |
 | `muse-q4k`         | partial | run_benchmarks: timeout after 180s; ifeval_jsonl: timeout after 180s; humaneval: timeout after 180s; ppl: timeout                                                                                                                                 |
 | `bolt-e4b-q4km`    | partial | run_benchmarks: timeout after 360s                                                                                                                                                                                                                |
@@ -144,7 +153,7 @@ All scored values are verbatim from `summary.json` (`sample_limit=20`, `max_toke
 ## Limitations
 
 - Single RTX 4080 SUPER (16 GiB VRAM, `sm_89`) + 63.1 GiB RAM; models larger than 16 GiB rely on CPU offload and run sequentially.
-- `inkling-mx8` requires Hopper (`sm_90+`) MXFP8 prefill tiles (`type 46 at 2304 rows`) and cannot start on `sm_89`.
+- `inkling-mx8` now runs on `sm_89` through the Ada FP8 fallback in `src/prefill/moe_mxfp8.cu`; its generic `run_benchmarks` suite still timed out at 360 s.
 - Native packs lack matching `.safetensors` reference checkpoints under `models/`, so `--quality` is `NOT MEASURED`.
 - `nemochonk-gguf`, `nemochonk-iq2xxs`, and `nemochonk-bf16` ran before the `calibration.txt` fallback path was added (`artifacts/hosohoso/calibration.txt` → `artifacts/swaggifier/calibration.txt`).
 - `bfcl_v3` list-wrapped ground truth and strict math/MC regex extraction under-score valid prose/tool answers; raw eval JSONs are preserved verbatim.

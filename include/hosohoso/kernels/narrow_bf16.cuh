@@ -60,14 +60,11 @@ __device__ __forceinline__ void e2m1x8_bf16x2_via_f16(unsigned w, unsigned (&h)[
 #pragma unroll
     for (int i = 0; i < 4; ++i) h[i] = f16x2_bf16x2(f[i]);
 #else
-    // Branchless __byte_perm LUT for E2M1 magnitude -> BF16 (0, 0.5, 1, 1.5, 2, 3, 4, 6), preserving sign bit.
-    constexpr unsigned kHi0 = 0x3f3f3f00u, kHi1 = 0x40404040u;
-    constexpr unsigned kLo0 = 0xc0800000u, kLo1 = 0xc0804000u;
     auto nibble_bf16 = [](unsigned c) -> unsigned {
         const unsigned m = c & 7u;
-        const unsigned hi = __byte_perm(kHi0, kHi1, m) & 0xffu;
-        const unsigned lo = __byte_perm(kLo0, kLo1, m) & 0xffu;
-        return ((c & 8u) << 12) | (hi << 8) | lo;
+        const unsigned hi = m == 0u ? 0u : (m < 4u ? 0x3F00u : 0x4000u);
+        const unsigned lo = m >= 2u ? ((m & 3u) << 6) : 0u;
+        return ((c & 8u) << 12) | hi | lo;
     };
 #pragma unroll
     for (int i = 0; i < 4; ++i) {

@@ -1,0 +1,97 @@
+{
+  "schema": "hosohoso-kernel-abba-v1",
+  "hardware": "RTX 4080 SUPER 16 GB (sm_89), Windows 11, CUDA 13.5",
+  "method": "seeded greedy CLI decode, A1/B1/B2/A2 order, 64 generated tokens, --seed 1",
+  "entries": [
+    {
+      "model": "Qwen4-35B-A3B-HosoHoso-2.6bpw",
+      "wave": "wave1",
+      "baseline_milli": [
+        84530,
+        84540
+      ],
+      "candidate_milli": [
+        90650,
+        89590
+      ],
+      "baseline_median_milli": 84535,
+      "candidate_median_milli": 90120,
+      "kept": true,
+      "bitwise_identical": true,
+      "parity_note": "",
+      "note": "iq_kernels.cu TG==19 n_embd==2048 KC=64 and TD==20 n_ff==512 sub8"
+    },
+    {
+      "model": "Qwen4-35B-A3B-NVFP4",
+      "wave": "wave1",
+      "baseline_milli": [
+        71710,
+        72580
+      ],
+      "candidate_milli": [
+        72280,
+        70820
+      ],
+      "baseline_median_milli": 72145,
+      "candidate_median_milli": 71550,
+      "kept": false,
+      "bitwise_identical": true,
+      "parity_note": "",
+      "note": "NVFP4 unaffected by IQ expert specialization; not a speed win"
+    },
+    {
+      "model": "Qwen4-35B-A3B-HosoHoso-2.6bpw",
+      "wave": "wave2",
+      "baseline_milli": [
+        83980,
+        84970
+      ],
+      "candidate_milli": [
+        91150,
+        90800
+      ],
+      "baseline_median_milli": 84475,
+      "candidate_median_milli": 90975,
+      "kept": true,
+      "bitwise_identical": true,
+      "parity_note": "",
+      "note": "branchless fp4_cvt E2M1 unpack and two redundant inkling2 sync removals; 2.6bpw remains bitwise identical"
+    },
+    {
+      "model": "Qwen4-35B-A3B-NVFP4",
+      "wave": "wave2",
+      "baseline_milli": [
+        68300,
+        68150
+      ],
+      "candidate_milli": [
+        68960,
+        66930
+      ],
+      "baseline_median_milli": 68225,
+      "candidate_median_milli": 67945,
+      "kept": false,
+      "bitwise_identical": true,
+      "parity_note": "",
+      "note": "NVFP4 dense path not affected by fp4_cvt; not a speed win"
+    },
+    {
+      "model": "Qwen4-35B-A3B-NVFP4-pruned128",
+      "wave": "wave3",
+      "baseline_milli": [
+        59260,
+        58920
+      ],
+      "candidate_milli": [
+        67220,
+        66610
+      ],
+      "baseline_median_milli": 59090,
+      "candidate_median_milli": 66915,
+      "kept": true,
+      "bitwise_identical": false,
+      "parity_note": "dense_i8 int8-row path matches the sm_90 path; differs from the hc8 per-32 copy path used before enabling sm_89 i8",
+      "note": "hc_fused.cu enables i8_down/i8_up (__dp4a + mma.m16n8k32.s8) on sm_80+; --reproducible decode"
+    }
+  ]
+}
