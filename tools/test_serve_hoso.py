@@ -46,6 +46,9 @@ class ServeHosoTests(unittest.TestCase):
         self.assertTrue(cfg["models"][0]["model"].endswith("Qwen4-35B-A3B-NVFP4.hosohoso"))
         self.assertTrue((cfg_path.parent / cfg["models"][0]["model"]).resolve().is_file())
         self.assertEqual(cfg["models"][0]["vision"], "dynamic")
+        self.assertEqual(cfg["models"][0]["reasoning-effort"], "high")
+        self.assertEqual(cfg["models"][0]["reasoning-budget-tokens"], 8192)
+        self.assertEqual(cfg["models"][0]["answer-room"], 256)
 
     def test_local_config_matches_qwen4_default(self):
         local = ROOT / "hosohoso_config.json"
