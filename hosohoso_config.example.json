@@ -2,7 +2,7 @@
   "version": 2,
   "server": {
     "host": "127.0.0.1",
-    "port": 8080,
+    "port": 8099,
     "allowed-host": ["localhost"],
     "cors-origin": ["http://localhost:3000"],
     "max-payload-mib": 256,
@@ -11,22 +11,26 @@
   "engine": {
     "max-context": 262144,
     "kv": "nvfp4",
-    "vram-reserve-mib": 1024,
-    "ram-reserve-mib": 4096,
-    "pool-workers": 0
+    "vram-reserve-mib": 2048,
+    "ram-reserve-mib": 2048,
+    "pool-workers": 12,
+    "resident-budget-gib": 6
   },
   "models": [
     {
-      "model": "models/Inkling-2-Mini-NVFP4-MX8.hosohoso",
-      "alias": "Inkling-2-Mini",
-      "gpu": "0",
-      "parallel": 4,
+      "model": "models/Qwen4-35B-A3B-NVFP4.hosohoso",
+      "alias": "Qwen4-35B-A3B-NVFP4",
       "vision": "dynamic",
-      "fit-max-tokens": true,
-      "reasoning-effort": "high",
-      "temperature": 0.7,
+      "max-running": 1,
+      "max-queued": 3,
+      "gpu": "0",
+      "reasoning-effort": "medium",
+      "temperature": 0.8,
       "top-p": 0.95,
-      "repetition-penalty": 1.05
+      "top-k": 20,
+      "presence-penalty": 0.0,
+      "repetition-penalty": 1.05,
+      "fit-max-tokens": true
     }
   ]
 }

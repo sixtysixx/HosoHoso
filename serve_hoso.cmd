@@ -1,8 +1,8 @@
 @echo off
 rem HosoHoso server launcher.
 rem
-rem   serve_hoso.cmd                     hosohoso serve --config configs\qwen4_hoso.json (Qwen4 NVFP4, 256k context, vision)
-rem   serve_hoso.cmd --hosohoso            same Qwen4 NVFP4 config (alias)
+rem   serve_hoso.cmd                     hosohoso serve --config hosohoso_config.example.json (Qwen4 NVFP4, 256k context, vision)
+rem   serve_hoso.cmd --hosohoso            same Qwen4 NVFP4 example config (alias)
 rem   serve_hoso.cmd --config FILE ...   any HosoHoso v2 JSON config; extra flags go to hosohoso serve
 rem
 setlocal

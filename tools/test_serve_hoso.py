@@ -12,13 +12,13 @@ import serve_hoso # noqa: E402
 
 
 class ServeHosoTests(unittest.TestCase):
-    def test_default_is_qwen4_config(self):
+    def test_default_is_example_config(self):
         cmd = serve_hoso.build_command(serve_hoso.resolve_config(None, False), ["--print-command"])
-        self.assertTrue(any(c.endswith("qwen4_hoso.json") for c in cmd))
+        self.assertTrue(any(c.endswith("hosohoso_config.example.json") for c in cmd))
 
     def test_hosohoso_flag_selects_qwen(self):
         cmd = serve_hoso.build_command(serve_hoso.resolve_config(None, True), ["--print-command"])
-        self.assertTrue(any("qwen4_hoso.json" in c for c in cmd))
+        self.assertTrue(any("hosohoso_config.example.json" in c for c in cmd))
 
     def test_custom_config(self):
         with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as tf:
@@ -38,9 +38,10 @@ class ServeHosoTests(unittest.TestCase):
         self.assertTrue(bin_path.name.lower().startswith("hosohoso"))
 
     def test_default_config_is_qwen4_nvfp4_256k_vision(self):
-        cfg_path = ROOT / "configs" / "qwen4_hoso.json"
+        cfg_path = ROOT / "hosohoso_config.example.json"
         cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
         self.assertEqual(cfg["engine"]["max-context"], 262144)
+        self.assertEqual(cfg["engine"]["kv"], "nvfp4")
         self.assertEqual(cfg["models"][0]["alias"], "Qwen4-35B-A3B-NVFP4")
         self.assertTrue(cfg["models"][0]["model"].endswith("Qwen4-35B-A3B-NVFP4.hosohoso"))
         self.assertTrue((cfg_path.parent / cfg["models"][0]["model"]).resolve().is_file())

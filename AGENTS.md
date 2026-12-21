@@ -95,7 +95,7 @@ cd tools/hosohoso/gui && go test ./...
 ```sh
 bin/hosohoso serve --config hosohoso_config.json          # default 127.0.0.1:8099
 python -m serve.server --config hosohoso_config.json      # or --mock-engine for no GPU
-serve_hoso.cmd                                            # Windows wrapper (configs/qwen4_hoso.json with --hosohoso)
+serve_hoso.cmd                                            # Windows wrapper (hosohoso_config.example.json, Qwen4 NVFP4 256k vision)
 ```
 
 **Tools (run with `uv` or a venv):**
@@ -154,7 +154,7 @@ python3 tools/check_benchmarks.py --fix docs/community
 | `serve/server.py`, `serve/config.py`                                      | Server entry point and v2 config parsing/validation               |
 | `serve/handler.py`, `serve/router.py`, `serve/service.py`                 | HTTP handling, model routing/queueing, request service            |
 | `serve/engine/process.py`, `serve/engine/mock.py`                         | Engine line protocol and GPU-free test engine                     |
-| `hosohoso_config.example.json`                                            | Tracked config template (`hosohoso_config.json` is gitignored)    |
+| `hosohoso_config.example.json`                                            | Tracked config template and `serve_hoso` default (`hosohoso_config.json` is gitignored) |
 | `tools/convert/convert.py`                                                | Builds/verifies `.hosohoso` packs                                 |
 | `tools/hosohoso/compression/auto_compress.py`                             | GGUF compression pipeline                                         |
 | `tools/hosohoso/abliteration/abliterate.py`                               | Direction-based abliteration                                      |
