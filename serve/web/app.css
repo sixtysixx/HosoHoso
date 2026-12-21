@@ -18,22 +18,10 @@
   --hosohoso-700: #2a333c;
   --hosohoso-500: #56616c;
   --hosohoso-300: #9aa4ad;
-  --ember: #f2662b;
-  --ember-hot: #ffb547;
-  --ember-deep: #b8401a;
   --olivine: #a3b84b;
   --sulfur: #e9c341;
   --garnet: #d93a5b;
   --glass: #6e9cc9;
-  --heat: linear-gradient(
-    90deg,
-    #2a333c 0%,
-    #5a2a1e 30%,
-    #b8401a 48%,
-    #f2662b 64%,
-    #ffb547 82%,
-    #fff1d6 100%
-  );
 
   --font-sans: "Geist", "Helvetica Neue", Arial, sans-serif;
   --font-mono:
@@ -47,8 +35,8 @@
   --fg: #e9ecee;
   --fg-2: #a7b0b8; /* hosohoso-300, lifted a touch for small text on 950 */
   --fg-3: #7e8993; /* the dimmest text: 5.3:1 on the ground */
-  --accent: #ff7a3d;
-  --accent-line: rgba(255, 122, 61, 0.45); /* the landing page's .btn border */
+  --accent: #a78bfa;
+  --accent-line: rgba(167, 139, 250, 0.45); /* the landing page's .btn border */
   --warn: var(--sulfur);
   --err: var(--garnet);
   --ok: var(--olivine);
@@ -388,7 +376,7 @@ th,
   padding: 8px 14px;
   border-radius: 6px;
   background: var(--accent);
-  color: #1a0d06;
+  color: #1b1033;
   font-weight: 600;
 }
 
@@ -2234,7 +2222,7 @@ a.tot {
 }
 .price-in:focus-within {
   border-color: var(--accent-line);
-  box-shadow: 0 0 0 3px rgba(255, 122, 61, 0.12);
+  box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.12);
 }
 .price-in i {
   font: 400 13px/1 var(--font-mono);
@@ -2321,7 +2309,7 @@ a.tot {
 }
 .price-save:hover {
   filter: brightness(1.1);
-  background: rgba(255, 122, 61, 0.06);
+  background: rgba(167, 139, 250, 0.06);
 }
 
 /* ---------- support: the footer heart and its dialog ---------- */
@@ -2361,7 +2349,7 @@ a.tot {
 }
 .support-link:hover {
   border-color: var(--accent-line);
-  background: rgba(255, 122, 61, 0.04);
+  background: rgba(167, 139, 250, 0.04);
 }
 .support-link b {
   font: 500 14px/1 var(--font-sans);

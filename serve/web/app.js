@@ -134,7 +134,7 @@ let gid = 0;
 // a hardware chart: filled line between lo and hi; `limit` draws a dashed line at the top
 function sbChart(a, lo, hi, accent, limit) {
   const id = `sbg${++gid}`,
-    tint = accent ? "255,122,61" : "154,164,173";
+    tint = accent ? "167,139,250" : "154,164,173";
   const segs = lines(a, (v) =>
     clamp(100 - ((v - lo) / (hi - lo)) * 100, 1, 99),
   );
@@ -328,11 +328,11 @@ function drawTotals(t) {
 /* ---- the heat scale: 0..400 tok/s and up; only the colour of the live decode and prefill numbers uses it ---- */
 const HEAT = [
   [0, [42, 51, 60]],
-  [0.3, [90, 42, 30]],
-  [0.48, [184, 64, 26]],
-  [0.64, [242, 102, 43]],
-  [0.82, [255, 181, 71]],
-  [1, [255, 241, 214]],
+  [0.3, [61, 42, 92]],
+  [0.48, [124, 58, 237]],
+  [0.64, [167, 139, 250]],
+  [0.82, [201, 184, 255]],
+  [1, [241, 237, 255]],
 ];
 function heatAt(t) {
   t = clamp(t, 0, 1);
@@ -398,7 +398,7 @@ function drawHero(live, hist, reqs, best, slots, total) {
     miniChart(
       tail(hist.tok_s),
       liveDec ? "var(--accent)" : "var(--fg-2)",
-      liveDec ? "rgba(255,122,61,.14)" : "rgba(154,164,173,.08)",
+      liveDec ? "rgba(167,139,250,.14)" : "rgba(154,164,173,.08)",
       dec,
     ),
   );
@@ -481,7 +481,7 @@ function drawHero(live, hist, reqs, best, slots, total) {
 /* ---- the expert map. Its cells fill the column. Without a per-expert map from the server (PENDING) it is the last request's lookup
    split drawn as cells: one cell per 1/N of the lookups, in tier order, static until the next request. A dense model's weights
    are drawn the same way, by bytes. With a map, each cell is one sampled expert: colour for where it lives, brightness for recent
-   lookups, an ember edge for a lookup off the GPUs in the last second. Cells change only when the data does. ---- */
+   lookups, a violet edge for a lookup off the GPUs in the last second. Cells change only when the data does. ---- */
 const T_VRAM = "var(--t-vram)",
   T_PEER = "var(--t-peer)",
   T_CPU = "var(--t-cpu)",
@@ -583,7 +583,7 @@ function drawExpertMap(map) {
     ),
   );
   $("#exp-map").title =
-    `Each cell is one expert: ${fmt(map.tier.length)} of ${fmt(map.total)} sampled. Colour: where it lives. Brightness: lookups in the last seconds. Ember edge: looked up from RAM in the last second.`;
+    `Each cell is one expert: ${fmt(map.tier.length)} of ${fmt(map.total)} sampled. Colour: where it lives. Brightness: lookups in the last seconds. Violet edge: looked up from RAM in the last second.`;
 }
 new ResizeObserver(() => {
   mapKey = "";
@@ -1105,7 +1105,7 @@ function slotCard(s, series, reqs, max, size, want) {
   const run = s.is_processing,
     X = slotSections(s, series, reqs, size),
     gap = "<section></section>";
-  // "Slot 1 · OpenAI · chat", the API name in orange while the slot runs, then the request's endpoint; the state word is the tooltip
+  // "Slot 1 · OpenAI · chat", the API name in violet while the slot runs, then the request's endpoint; the state word is the tooltip
   const head =
     `<header title="Slot ${s.id + 1} · ${slotWord(s)}"><b>Slot ${s.id + 1}</b><span class="sep">·</span><span class="${run ? "hot" : ""}">${esc(API[s.api] || s.api || slotWord(s))}</span>` +
     `${X.where ? `<span class="sep">·</span><span>${esc(ep(X.where))}</span>` : ""}</header>`;
@@ -1824,8 +1824,8 @@ $("#unload").addEventListener("click", (e) =>
 );
 
 /* ---- the no-model screen saver: a field of hosohoso column tops seen from above, on its own. A soft band of light crosses it every ~40 s,
-   and now and then one column flares ember and cools back to stone over ~9 s. The mark's seven columns sit at the centre, its
-   middle one ember. Canvas at 8 frames a second, skipped while the tab is hidden and stopped when a model loads;
+   and now and then one column flares violet and cools back to stone over ~9 s. The mark's seven columns sit at the centre, its
+   middle one violet. Canvas at 8 frames a second, skipped while the tab is hidden and stopped when a model loads;
    prefers-reduced-motion draws one still frame. ---- */
 const SS = {
   on: false,
@@ -1919,13 +1919,13 @@ function saverFrame(still) {
     if (h != null)
       col =
         h > 0.7
-          ? mix([242, 102, 43], [255, 181, 71], (h - 0.7) / 0.3)
+          ? mix([167, 139, 250], [201, 184, 255], (h - 0.7) / 0.3)
           : mix(
               col,
-              h > 0.35 ? [242, 102, 43] : [184, 64, 26],
+              h > 0.35 ? [167, 139, 250] : [124, 58, 237],
               Math.min(1, h / 0.35),
             );
-    if (i === SS.mark[0]) col = [242, 102, 43];
+    if (i === SS.mark[0]) col = [167, 139, 250];
     hexPath(g, c.x, c.y, SS.R);
     g.fillStyle = `rgb(${col})`;
     g.fill();
