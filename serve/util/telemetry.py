@@ -13,7 +13,8 @@ import sys
 import threading
 import time
 
-HISTORY = 60
+HISTORY = 240
+SAMPLE_INTERVAL_S = 0.25
 
 
 # ------------------------------------------------------------------------------------------------ NVML
@@ -266,11 +267,12 @@ def _r2(v):
 
 
 class Telemetry:
-    def __init__(self, extra=None, gpu_indices=None, gpu_factory=gpu_reader):
-        """`extra()` returns the server's own speeds, recorded each second. `gpu_indices`: the engine's cards
-        (NVML numbering); `gpu_factory(index)` returns a reader with ok(), read(), name() and optionally
-        driver_version(), cuda_version()."""
+    def __init__(self, extra=None, gpu_indices=None, gpu_factory=gpu_reader, sample_interval_s=SAMPLE_INTERVAL_S):
+        """`extra()` returns the server's own speeds, recorded every `sample_interval_s` (default 0.25 s, 60 s window).
+        `gpu_indices`: the engine's cards (NVML numbering); `gpu_factory(index)` returns a reader with ok(), read(),
+        name() and optionally driver_version(), cuda_version()."""
         self.extra = extra
+        self.sample_interval_s = max(0.05, float(sample_interval_s))
         self.lock = threading.Lock()
         self.now: dict = {"gpus": [], "cpu": None, "cpu_cores": None, "ram_used": None, "ram_total": None, "ram_cached": None,
                           "disk_read_mb": None}       # a sample's keys, before the first sample
@@ -368,7 +370,7 @@ class Telemetry:
     def _loop(self):
         while not self._stopped.is_set():
             self.record(self.sample())
-            self._stopped.wait(1.0)
+            self._stopped.wait(self.sample_interval_s)
 
     def snapshot(self):
         with self.lock:

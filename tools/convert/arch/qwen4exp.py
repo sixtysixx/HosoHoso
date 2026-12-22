@@ -78,7 +78,10 @@ class Qwen4Exp(Arch):
                 where[name] = (g, t, p)
                 continue
             from model_sections import ConvertError
-            rows = t.shape[1] if len(t.shape) == 2 else 0
+            shape = list(t.shape)
+            while len(shape) > 1 and shape[-1] == 1:
+                shape.pop()
+            rows = shape[1] if len(shape) == 2 else 0
             parts = halves[m.group(2)]
             if rows != sum(r for _, r in parts) or t.expected_bytes() is None or t.expected_bytes() % rows:
                 raise ConvertError(f"{name}: [{', '.join(str(d) for d in t.shape)}] does not hold {parts[0][1]} + {parts[1][1]} rows "
@@ -87,7 +90,7 @@ class Qwen4Exp(Arch):
             at = 0
             for part, n in parts:
                 where[m.group(1) + part + ".weight"] = (g, dataclasses.replace(
-                    t, name=m.group(1) + part + ".weight", shape=[t.shape[0], n], offset=t.offset + at * row_bytes), p)
+                    t, name=m.group(1) + part + ".weight", shape=[shape[0], n], offset=t.offset + at * row_bytes), p)
                 at += n
         model.where.clear()
         model.where.update(where)

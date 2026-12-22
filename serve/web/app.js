@@ -33,7 +33,8 @@ const html = (el, h) => {
 const text = (el, v) => {
   if (el.textContent !== v) el.textContent = v;
 };
-const HIST = 60;
+const HIST = 240; // 60 s at 4 Hz (0.25 s telemetry sample cadence)
+const HIST_WINDOW_S = 60;
 const kt = (n) =>
   n >= 100000
     ? `${Math.round(n / 1000)}k`
@@ -72,6 +73,7 @@ const storeSet = (k, v) => {
   }
 };
 let apiKey = storeGet("hosohoso.key") || "";
+let smoothCharts = storeGet("hosohoso.smooth") !== "0";
 let M = null; // the last combined state snapshot
 
 /* ---- fields the page draws once the server sends them. Each is read only through ahead(); until it arrives, its panel is
@@ -116,73 +118,167 @@ function lines(a, y, W = 100) {
       cur = [];
       return;
     }
-    cur.push(`${((i / (a.length - 1)) * W).toFixed(2)},${y(v).toFixed(2)}`);
+    cur.push([((i / (a.length - 1)) * W), y(v)]);
   });
   if (cur.length) out.push(cur);
   return out.map((c) =>
     c.length === 1
-      ? [c[0], c[0].replace(/^[\d.]+/, (x) => String(+x + 0.01))]
-      : c,
+      ? [`${c[0][0].toFixed(2)},${c[0][1].toFixed(2)}`, `${(c[0][0] + 0.01).toFixed(2)},${c[0][1].toFixed(2)}`]
+      : c.map(([px, py]) => `${px.toFixed(2)},${py.toFixed(2)}`),
   );
+}
+// smooth SVG cubic Bezier path: hermite/monotone cubic interpolation between adjacent points
+// ensuring no rigid corners while strictly preventing overshoot/ringing beyond local bounds
+function smoothPath(a, y, W = 100) {
+  const segs = [];
+  let cur = [];
+  const n = a.length;
+  a.forEach((v, i) => {
+    if (v == null) {
+      if (cur.length) segs.push(cur);
+      cur = [];
+      return;
+    }
+    cur.push([(i / (n - 1)) * W, y(v)]);
+  });
+  if (cur.length) segs.push(cur);
+
+  return segs.map((pts) => {
+    const len = pts.length;
+    if (len === 1) {
+      const [x, py] = pts[0];
+      return {
+        d: `M${x.toFixed(2)},${py.toFixed(2)}L${(x + 0.01).toFixed(2)},${py.toFixed(2)}`,
+        x0: x.toFixed(2),
+        x1: (x + 0.01).toFixed(2),
+      };
+    }
+
+    // Compute tangents (slopes) with Fritsch-Carlson style monotonicity protection
+    const slopes = new Float32Array(len - 1);
+    const deltas = new Float32Array(len - 1);
+    for (let i = 0; i < len - 1; i++) {
+      const dx = pts[i + 1][0] - pts[i][0];
+      const dy = pts[i + 1][1] - pts[i][1];
+      slopes[i] = dx === 0 ? 0 : dy / dx;
+      deltas[i] = dx;
+    }
+
+    const tangents = new Float32Array(len);
+    tangents[0] = slopes[0];
+    tangents[len - 1] = slopes[len - 2];
+    for (let i = 1; i < len - 1; i++) {
+      if (slopes[i - 1] * slopes[i] <= 0) {
+        tangents[i] = 0;
+      } else {
+        // harmonic mean of adjacent secants ensures gentle, perfectly smooth transitions
+        tangents[i] = (2 * slopes[i - 1] * slopes[i]) / (slopes[i - 1] + slopes[i]);
+      }
+    }
+
+    let d = `M${pts[0][0].toFixed(2)},${pts[0][1].toFixed(2)}`;
+    for (let i = 0; i < len - 1; i++) {
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const dx = deltas[i];
+      const c1x = p1[0] + dx / 3;
+      const c1y = clamp(p1[1] + (tangents[i] * dx) / 3, 1, 99);
+      const c2x = p2[0] - dx / 3;
+      const c2y = clamp(p2[1] - (tangents[i + 1] * dx) / 3, 1, 99);
+      d += `C${c1x.toFixed(2)},${c1y.toFixed(2)},${c2x.toFixed(2)},${c2y.toFixed(2)},${p2[0].toFixed(2)},${p2[1].toFixed(2)}`;
+    }
+    return { d, x0: pts[0][0].toFixed(2), x1: pts[len - 1][0].toFixed(2) };
+  });
 }
 const poly = (pts, attrs) =>
   `<polyline points="${pts.join(" ")}" fill="none" vector-effect="non-scaling-stroke" stroke-linejoin="round" ${attrs}/>`;
 const area = (pts, fill) =>
   `<polygon points="${pts[0].split(",")[0]},100 ${pts.join(" ")} ${pts[pts.length - 1].split(",")[0]},100" fill="${fill}"/>`;
+const smoothLine = (seg, attrs) =>
+  `<path d="${seg.d}" fill="none" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" ${attrs}/>`;
+const smoothArea = (seg, fill) =>
+  `<path d="${seg.d}L${seg.x1},100L${seg.x0},100Z" fill="${fill}"/>`;
 const baseLine = `<line x1="0" y1="100" x2="100" y2="100" stroke="var(--line)" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
 let gid = 0;
 // a hardware chart: filled line between lo and hi; `limit` draws a dashed line at the top
 function sbChart(a, lo, hi, accent, limit) {
   const id = `sbg${++gid}`,
     tint = accent ? "167,139,250" : "154,164,173";
-  const segs = lines(a, (v) =>
-    clamp(100 - ((v - lo) / (hi - lo)) * 100, 1, 99),
-  );
+  const y = (v) => clamp(100 - ((v - lo) / (hi - lo)) * 100, 1, 99);
+  const segs = smoothCharts
+    ? smoothPath(a, y)
+        .map(
+          (s) =>
+            smoothArea(s, `url(#${id})`) +
+            smoothLine(
+              s,
+              `stroke="${accent ? "var(--accent)" : "var(--fg-2)"}" stroke-width="1.5"`,
+            ),
+        )
+        .join("")
+    : lines(a, y)
+        .map(
+          (p) =>
+            area(p, `url(#${id})`) +
+            poly(
+              p,
+              `stroke="${accent ? "var(--accent)" : "var(--fg-2)"}" stroke-width="1.5"`,
+            ),
+        )
+        .join("");
   return (
     `<div class="sb-ch"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">` +
     `<stop offset="0" stop-color="rgba(${tint},.16)"/><stop offset="1" stop-color="rgba(${tint},.02)"/></linearGradient></defs>${baseLine}` +
     (limit
       ? `<line x1="0" y1="1" x2="100" y2="1" stroke="var(--hosohoso-500)" stroke-width="1" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>`
       : "") +
-    segs
-      .map(
-        (p) =>
-          area(p, `url(#${id})`) +
-          poly(
-            p,
-            `stroke="${accent ? "var(--accent)" : "var(--fg-2)"}" stroke-width="1.5"`,
-          ),
-      )
-      .join("") +
+    segs +
     `</svg></div>`
   );
 }
 function spark(a, max) {
-  const segs = lines(a, (v) => 100 - (Math.min(v, max) / max) * 96 - 2);
+  const y = (v) => 100 - (Math.min(v, max) / max) * 96 - 2;
+  const segs = smoothCharts
+    ? smoothPath(a, y)
+        .map(
+          (s) =>
+            smoothArea(s, "rgba(154,164,173,.08)") +
+            smoothLine(s, `stroke="var(--fg-2)" stroke-width="1.4"`),
+        )
+        .join("")
+    : lines(a, y)
+        .map(
+          (p) =>
+            area(p, "rgba(154,164,173,.08)") +
+            poly(p, `stroke="var(--fg-2)" stroke-width="1.4"`),
+        )
+        .join("");
   return (
     `<div class="spark"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${baseLine}` +
-    segs
-      .map(
-        (p) =>
-          area(p, "rgba(154,164,173,.08)") +
-          poly(p, `stroke="var(--fg-2)" stroke-width="1.4"`),
-      )
-      .join("") +
+    segs +
     `</svg></div>`
   );
 }
-// a hero chart: one 60 s line with its fill, and the top of the axis as the only tick
+// a hero chart: one 60 s line (smooth curve or rigid segments) with its fill, and the top of the axis as the only tick
 // `shown`: the number above the chart, so an idle chart's axis is not smaller than its headline
 function miniChart(a, color, fill, shown) {
   const max = nice(Math.max(40, num(shown) ? shown : 0, ...a.filter(num)));
   const y = (v) => 100 - 3 - (Math.min(v, max) / max) * 90;
+  const segs = smoothCharts
+    ? smoothPath(a, y)
+        .map(
+          (s) =>
+            smoothArea(s, fill) + smoothLine(s, `stroke="${color}" stroke-width="1.6"`),
+        )
+        .join("")
+    : lines(a, y)
+        .map(
+          (p) => area(p, fill) + poly(p, `stroke="${color}" stroke-width="1.6"`),
+        )
+        .join("");
   return (
     `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" data-max="${max}">${baseLine}` +
-    lines(a, y)
-      .map(
-        (p) => area(p, fill) + poly(p, `stroke="${color}" stroke-width="1.6"`),
-      )
-      .join("") +
+    segs +
     `</svg><span class="tk">${tick(max)}</span>`
   );
 }
@@ -201,7 +297,7 @@ function hoverChart(el, a) {
     const v = a[i],
       max = +svg.dataset.max,
       x = (i / (a.length - 1)) * 100,
-      ago = a.length - 1 - i;
+      ago = Math.round(((a.length - 1 - i) / Math.max(1, a.length - 1)) * HIST_WINDOW_S);
     if (!g) {
       g = document.createElement("div");
       g.className = "hv";
@@ -1087,14 +1183,20 @@ function slotStrip(s, series, max) {
       : `<line x1="${((i / (A.length - 1)) * 100).toFixed(2)}" x2="${((i / (A.length - 1)) * 100).toFixed(2)}" y1="100" y2="${(100 - (v / amax) * 22).toFixed(1)}" stroke="var(--hosohoso-500)" stroke-width="1" vector-effect="non-scaling-stroke"/>`,
   ).join("");
   const run = s.is_processing,
-    line = lines(series, y)
-      .map((p) =>
-        poly(
-          p,
-          `stroke="${run ? "var(--accent)" : "var(--fg-3)"}" stroke-width="1.4"`,
-        ),
-      )
-      .join("");
+    line = (smoothCharts
+      ? smoothPath(series, y).map((seg) =>
+          smoothLine(
+            seg,
+            `stroke="${run ? "var(--accent)" : "var(--fg-3)"}" stroke-width="1.4"`,
+          ),
+        )
+      : lines(series, y).map((p) =>
+          poly(
+            p,
+            `stroke="${run ? "var(--accent)" : "var(--fg-3)"}" stroke-width="1.4"`,
+          ),
+        )
+    ).join("");
   const a = stats(A);
   return (
     `<div class="strip"><div class="sh"><span>Decode · last 60 s · ${tick(max)} max</span><span>${a ? `${a.avg.toFixed(2)} tok / window` : ""}</span></div>` +
@@ -2434,6 +2536,25 @@ async function resetTotals() {
   } catch (e) {
     priceMsg(e.message, "err");
   }
+}
+
+const syncSmoothButton = () => {
+  const b = $("#smooth-tog");
+  if (!b) return;
+  b.setAttribute("aria-pressed", String(smoothCharts));
+  b.title = smoothCharts
+    ? "Chart curve smoothing on (click for rigid lines)"
+    : "Chart curve smoothing off (click for smooth curves)";
+};
+const stBtn = $("#smooth-tog");
+if (stBtn) {
+  syncSmoothButton();
+  stBtn.addEventListener("click", () => {
+    smoothCharts = !smoothCharts;
+    storeSet("hosohoso.smooth", smoothCharts ? "1" : "0");
+    syncSmoothButton();
+    draw();
+  });
 }
 
 $("#host").textContent = location.host;

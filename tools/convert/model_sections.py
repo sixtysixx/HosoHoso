@@ -8,6 +8,7 @@ Sections are produced as byte-chunk iterators for ModelWriter.add_chunks. Needs 
 """
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import math
@@ -158,6 +159,15 @@ class SourceModel:
                     raise ConvertError(f"{p.name}: unsupported or truncated tensor {t.name}")
                 if t.name in self.where:
                     raise ConvertError(f"{p.name}: duplicate tensor {t.name}")
+                # llama-quantize writes every GGUF tensor with n_dims=4 (trailing 1s);
+                # trim trailing 1s so downstream checks (split_source, Experts, C++ NativeEmbed)
+                # see canonical 1D/2D/3D shapes (preserving >=2D on 2D+ matrices).
+                if len(t.shape) > 1:
+                    s = list(t.shape)
+                    while len(s) > 1 and s[-1] == 1:
+                        s.pop()
+                    if len(s) != len(t.shape):
+                        t = dataclasses.replace(t, shape=s)
                 self.where[t.name] = (g, t, p)
 
     def bytes(self, name: str) -> np.ndarray:
@@ -382,7 +392,12 @@ class Experts:
             if any(n not in T for n in names):
                 raise ConvertError("layer %d: missing %s" % (l, ", ".join(n for n in names if n not in T)))
             ts = [T[n] for n in names]
-            if any(t.expected_bytes() is None or len(t.shape) != 3 or int(t.shape[2]) != self.n_expert for t in ts):
+            def _trim3(s):
+                s = list(s)
+                while len(s) > 1 and s[-1] == 1:
+                    s.pop()
+                return s
+            if any(t.expected_bytes() is None or len(_trim3(t.shape)) != 3 or int(_trim3(t.shape)[2]) != self.n_expert for t in ts):
                 raise ConvertError("layer %d: an expert tensor is not [*, *, %d] of whole blocks" % (l, self.n_expert))
             per = [t.expected_bytes() // self.n_expert for t in ts]
             blob = sum(per)

@@ -28,7 +28,10 @@
       type="font/woff2"
       crossorigin
     />
+    <link rel="stylesheet" href="web/uplot.css" />
     <link rel="stylesheet" href="web/app.css" />
+    <script defer src="web/uplot.js"></script>
+    <script defer src="web/chart.js"></script>
     <script defer src="web/logs.js"></script>
     <script defer src="web/app.js"></script>
   </head>
@@ -99,6 +102,15 @@
         <nav class="tabs" aria-label="Details">
           <div id="tabs" role="tablist"></div>
           <span class="grow"></span>
+          <button
+            type="button"
+            class="tog-pill"
+            id="smooth-tog"
+            aria-pressed="true"
+            title="Toggle chart curve smoothing"
+          >
+            Smooth
+          </button>
           <div
             class="tog"
             id="lfilter"

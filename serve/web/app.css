@@ -197,6 +197,14 @@ th,
   flex: none;
   width: 6px;
   height: 6px;
+  border-right: 2px solid var(--fg-3);
+  border-bottom: 2px solid var(--fg-3);
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+}
+.ms.open > button::after {
+  transform: rotate(-135deg);
+}
   border: solid var(--fg-3);
   border-width: 0 1.5px 1.5px 0;
   transform: translateY(-2px) rotate(45deg);
@@ -755,6 +763,26 @@ main {
   color: var(--fg);
   text-decoration: underline;
   text-decoration-color: var(--accent);
+}
+.tog-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font: 500 12px/1 var(--font-sans);
+  color: var(--fg-3);
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+.tog-pill:hover {
+  color: var(--fg);
+  border-color: var(--raised);
+}
+.tog-pill[aria-pressed="true"] {
+  color: var(--fg);
+  border-color: var(--accent-line);
+  background: rgba(167, 139, 250, 0.1);
 }
 .jump {
   font: 500 13px/1.4 var(--font-sans);

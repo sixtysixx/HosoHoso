@@ -58,6 +58,23 @@ class SplitMergedTest(unittest.TestCase):
         self.assertEqual(got["blk.3.attn_q.weight"], ([64, 16], 11000, "Q8_0"))
         self.assertFalse([n for n in got if "gate.weight" in n and "attn_qkv_gate" in n or "inject" in n and "down_inject" in n])
 
+    def test_4d_padded_quantized_gguf_shapes_split(self):
+        # llama-quantize writes every tensor with n_dims=4 (trailing 1s), e.g. [64, conv+value, 1, 1]
+        conv, value = 2 * 2 * 8 + 4 * 8, 4 * 8
+        got = self.split([
+            TensorInfo("blk.0.attn_qkv_gate.weight", [64, conv + value, 1, 1], 12, "Q4_K", 1000),
+            TensorInfo("blk.0.ssm_beta_alpha.weight", [64, 8, 1, 1], 30, "BF16", 5000),
+        ])
+        row_q4k = 64 // 256 * 144 if 64 >= 256 else 0
+        # 256-wide for Q4_K valid block geometry:
+        got2 = self.split([
+            TensorInfo("blk.0.attn_qkv_gate.weight", [256, conv + value, 1, 1], 12, "Q4_K", 1000),
+        ])
+        self.assertEqual(got2["blk.0.attn_qkv.weight"], ([256, conv], 1000, "Q4_K"))
+        self.assertEqual(got2["blk.0.attn_gate.weight"], ([256, value], 1000 + conv * 144, "Q4_K"))
+        self.assertEqual(got["blk.0.ssm_beta.weight"], ([64, 4], 5000, "BF16"))
+        self.assertEqual(got["blk.0.ssm_alpha.weight"], ([64, 4], 5000 + 4 * 64 * 2, "BF16"))
+
     def test_a_merged_weight_of_the_wrong_height_is_refused(self):
         with self.assertRaises(S.ConvertError):
             self.split([TensorInfo("blk.0.ssm_beta_alpha.weight", [64, 9], 30, "BF16", 0)])

@@ -41,7 +41,21 @@ class UIState:
         while not self.stop.is_set():
             try:
                 key = self._key()
-                if key != previous or time.monotonic() >= deadline:
+                now_mono = time.monotonic()
+                # Push at ~4 Hz while any request is active or loading so charts animate smoothly,
+                # and at 1 Hz when idle.
+                active = False
+                for item in key:
+                    if not isinstance(item, tuple):
+                        continue
+                    if len(item) >= 1 and item[0] is True:
+                        active = True
+                        break
+                    if len(item) >= 4 and isinstance(item[3], tuple) and any(len(s) > 1 and s[1] for s in item[3]):
+                        active = True
+                        break
+                period = 0.25 if active else 1.0
+                if key != previous or now_mono >= deadline:
                     data = self.router.metrics(self.router.shown(), include_slots=True) if self.router.services \
                         else self.router.starting_frame()
                     frame = b"event: state\ndata: " + json.dumps(data, ensure_ascii=False).encode() + b"\n\n"
@@ -49,7 +63,7 @@ class UIState:
                         self.frame = frame
                         self.version += 1
                         self.cv.notify_all()
-                    previous, deadline = key, time.monotonic() + 1
+                    previous, deadline = key, now_mono + period
                 last_error = None
             except Exception as e:
                 err = (type(e), str(e))

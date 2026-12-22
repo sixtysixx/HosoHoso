@@ -472,20 +472,21 @@ class PerGpu(unittest.TestCase):
                                             "disk_hist"})
 
     def test_history_keeps_the_speeds_slots_and_cards(self):
+        hist_len = telemetry.HISTORY
         tel = self.sampler(extra=lambda: {"tok_s": 12.3456, "prefill_tok_s_mean": None, "tok_s_mean": 9,
                                        "slot_tok_s": [1.234, 0.0]},
                         gpu_indices=[0, 1], gpu_factory=FakeGpu)
-        for _ in range(70):
+        for _ in range(hist_len + 10):
             tel.record(tel.sample())
         snap = tel.snapshot()
         self.assertEqual(set(snap["history"]), {"tok_s", "prefill_tok_s_mean", "slot_tok_s", "gpus"})
-        self.assertEqual(len(snap["history"]["tok_s"]), 60)
+        self.assertEqual(len(snap["history"]["tok_s"]), hist_len)
         self.assertEqual(snap["history"]["tok_s"][-1], 12.35)
-        self.assertEqual(snap["history"]["slot_tok_s"], [[1.23] * 60, [0.0] * 60])     # one series per slot
+        self.assertEqual(snap["history"]["slot_tok_s"], [[1.23] * hist_len, [0.0] * hist_len])     # one series per slot
         self.assertEqual([g["index"] for g in snap["history"]["gpus"]], [0, 1])
         g1 = snap["history"]["gpus"][1]
         self.assertEqual(set(g1), {"index", *telemetry.GPU_SERIES})
-        self.assertEqual((len(g1["util"]), g1["util"][-1], g1["power"][-1], g1["temp"][-1]), (60, 11, 51.5, 41))
+        self.assertEqual((len(g1["util"]), g1["util"][-1], g1["power"][-1], g1["temp"][-1]), (hist_len, 11, 51.5, 41))
         self.assertNotIn("slot_tok_s", snap["now"])
 
     def test_a_slot_series_starts_when_the_slot_appears(self):
