@@ -43,6 +43,15 @@ class FinetunePresetTests(unittest.TestCase):
         self.assertIn("<parameter=city>", text)
         self.assertIn("Paris", text)
 
+    def test_qwen4_direct_answer_uses_thinking_off(self):
+        rec = {"task_type": "multiple_choice", "prompt": "Q?", "answer": "B", "solution": ""}
+        text = mfd.render_text(rec, fmt="qwen4")
+        self.assertNotIn("Reasoning effort is set to high.", text)
+        self.assertIn("Answer: B", text)
+        rec_r = {"task_type": "math", "prompt": "2+2?", "answer": "4", "solution": "2+2=4"}
+        text_r = mfd.render_text(rec_r, fmt="qwen4")
+        self.assertIn("Reasoning effort is set to high.", text_r)
+
     def test_code_with_solution_is_trainable(self):
         rec = {"task_type": "code", "prompt": "def f():", "answer": None, "solution": "return 1"}
         self.assertFalse(mfd.is_eval_only(rec))

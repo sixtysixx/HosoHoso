@@ -94,7 +94,7 @@ class _FakeHandler(BaseHTTPRequestHandler):
 class Scoring(unittest.TestCase):
     def test_multiple_choice_letter_extraction(self):
         ex = {"task_type": "multiple_choice", "answer": "B", "answer_index": 1}
-        for resp in ("Answer: B", "B", "(B)", "The answer is B.", r"\boxed{B}", "Option B is correct"):
+        for resp in ("Answer: B", "B", "(B)", "The answer is B.", r"\boxed{B}", "Option B is correct", "**B**", "**Answer:** B"):
             score, detail = rb.score_example(ex, resp)
             self.assertEqual(score, 1, (resp, detail))
         score, detail = rb.score_example(ex, "Answer: C")
@@ -104,6 +104,15 @@ class Scoring(unittest.TestCase):
         ex2 = {"task_type": "multiple_choice", "answer": None, "answer_index": 0}
         self.assertEqual(rb.score_example(ex2, "A")[0], 1)
         self.assertIsNone(rb.score_example({"task_type": "multiple_choice", "answer": None}, "A")[0])
+
+    def test_short_answer_word_boundary(self):
+        ex = {"task_type": "short_answer", "answer": "4"}
+        self.assertEqual(rb.score_example(ex, "4")[0], 1)
+        self.assertEqual(rb.score_example(ex, "The result is 4.")[0], 1)
+        self.assertEqual(rb.score_example(ex, "42")[0], 0)
+        ex_no = {"task_type": "short_answer", "answer": "no"}
+        self.assertEqual(rb.score_example(ex_no, "nothing")[0], 0)
+        self.assertEqual(rb.score_example(ex_no, "Answer: no")[0], 1)
 
     def test_math_normalization_and_boxed(self):
         self.assertTrue(rb.math_equal(r"\boxed{\frac{1}{2}}", r"\frac{1}{2}"))

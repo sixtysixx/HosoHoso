@@ -180,10 +180,10 @@ def extract_choice_letter(response):
         m = re.search(r"\b([A-J])\b", boxed.upper())
         if m:
             return m.group(1)
-    m = re.search(r"(?:answer|choice|option)\s*(?:is|:|=)?\s*[\(\[]?([A-J])(?:[\)\].:]|\b)", s, re.I)
+    m = re.search(r"(?:answer|choice|option)[*`]*\s*(?:is|:|=)?[*`]*\s*[*`\(\[]*([A-J])(?:[*`\)\].:]|\b)", s, re.I)
     if m:
         return m.group(1).upper()
-    m = re.match(r"^\s*[\(\[]?([A-J])[\)\]]?(?:\s*[\.\):\-,]|\s|$)", s)
+    m = re.match(r"^\s*[*`\(\[]*([A-J])[*`\)\]]*(?:\s*[\.\):\-,]|\s|$)", s)
     if m:
         return m.group(1).upper()
     return None
@@ -346,6 +346,37 @@ def expected_tool_calls(example):
     return calls
 
 
+def _tool_args_match(predicted_args: dict, expected_args: dict) -> bool:
+    """Match predicted tool arguments against exact or BFCL-style list-of-accepted-values ground truth."""
+    if not isinstance(predicted_args, dict) or not isinstance(expected_args, dict):
+        return False
+    # Optional omitted args are allowed when BFCL lists "" as an accepted value.
+    for key, exp_val in expected_args.items():
+        if key not in predicted_args:
+            if isinstance(exp_val, list) and any(v == "" or v is None for v in exp_val):
+                continue
+            return False
+        pred_val = predicted_args[key]
+        if pred_val == exp_val:
+            continue
+        if isinstance(exp_val, list) and pred_val in exp_val:
+            continue
+        return False
+    for key in predicted_args:
+        if key not in expected_args:
+            return False
+    return True
+
+
+def _short_answer_match(pred: str, exp: str) -> bool:
+    """Match short answers using equality or word-boundary containment (avoids '4' in '42')."""
+    if not exp:
+        return False
+    if pred == exp:
+        return True
+    return re.search(rf"(?<!\w){re.escape(exp)}(?!\w)", pred) is not None
+
+
 def score_example(example, response, tool_calls=None):
     """Return (score, detail) where score is 1, 0, or None."""
     task_type = example.get("task_type")
@@ -359,7 +390,7 @@ def score_example(example, response, tool_calls=None):
         if predicted is None:
             return 0, {"reason": "unparseable_tool_calls", "expected": expected}
         matches = len(predicted) == len(expected) and all(
-            p["name"] == e["name"] and p["arguments"] == e["arguments"]
+            p["name"] == e["name"] and _tool_args_match(p["arguments"], e["arguments"])
             for p, e in zip(predicted, expected)
         )
         return (1 if matches else 0), {"predicted": predicted, "expected": expected}
@@ -389,14 +420,14 @@ def score_example(example, response, tool_calls=None):
         pred = normalize_short(extract_boxed(str(response)) if extract_boxed(str(response)) is not None else response)
         if not exp:
             return None, {"reason": "empty normalized answer"}
-        ok = pred == exp or exp in pred
+        ok = _short_answer_match(pred, exp)
         return (1 if ok else 0), {"predicted": pred}
     # unknown task type: score only when an exact answer is present, else unscored
     if answer is not None and str(answer).strip():
         exp = normalize_short(answer)
         pred = normalize_short(response)
         if exp:
-            return (1 if (pred == exp or exp in pred) else 0), {"predicted": pred}
+            return (1 if _short_answer_match(pred, exp) else 0), {"predicted": pred}
     return None, {"reason": f"unknown task_type {task_type!r}"}
 
 

@@ -203,8 +203,12 @@ def build_parts(rec):
     return user, assistant
 
 
-def render_qwen4(rec, reasoning_effort="high"):
-    """Render one record with Qwen4's own chat/tool protocol."""
+def render_qwen4(rec, reasoning_effort=None):
+    """Render one record with Qwen4's own chat/tool protocol.
+
+    Direct-answer rows (no reasoning/solution text) default to reasoning_effort="off"
+    so training never pairs "Reasoning effort is set to high." with an empty <think></think>.
+    """
     try:
         from serve.models.qwen4_encoding import Qwen4ChatEncoder
     except ImportError:
@@ -212,6 +216,9 @@ def render_qwen4(rec, reasoning_effort="high"):
         if root not in sys.path:
             sys.path.insert(0, root)
         from serve.models.qwen4_encoding import Qwen4ChatEncoder
+    if reasoning_effort is None:
+        has_reasoning = bool(str(rec.get("solution") or "").strip())
+        reasoning_effort = "high" if has_reasoning else "off"
     encoder = Qwen4ChatEncoder()
     if rec.get("task_type") == "tool_call":
         prompt = str(rec.get("prompt") or "").strip()
