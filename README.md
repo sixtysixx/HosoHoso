@@ -282,26 +282,13 @@ Details: [GUI](docs/compression/gui.md).
 | [Inkling 2 Mini](docs/models/inkling2.md)              | 1M                     | DSpark                 | yes             | [Hugging Face](https://huggingface.co/jesdga/Inkling-2-Mini-Basalt)                                                                  | [precision](docs/precision/inkling2.md)                                 |
 | [ERNIE-5.5-Flash](docs/models/ernie55.md)              | 1M                     | DSpark                 | no              | [Hugging Face](https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-Basalt)                                                 | [precision](docs/precision/ernie55.md)                                  |
 | [Gemma 4](docs/models/gemma4.md)                       | 262K                   | assistant drafter      | 26B A4B and 31B | [Hugging Face](https://huggingface.co/jesdga/Gemma-4-Basalt)                                                                         | [precision](docs/precision/gemma4.md)                                   |
-| [GLM-5.3-Flash](docs/models/glm-5-3-flash.md)          | the pack's own         | next-n, off by default | no              | [convert from Unsloth's GGUFs](docs/models/glm-5-3-flash.md#pack)                                                                    | [precision](docs/precision/glm-5-3-flash.md#against-the-bf16-reference) |
+| [GLM-5.3-Flash](docs/models/glm-5-3-flash.md)          | the pack's own         | next-n, off by default | no              | [convert from Unsloth's GGUFs](docs/models/glm-5-3-flash.md#pack)                                                                    | [precision](docs/models/glm-5-3-flash-parity.md#against-the-bf16-reference) |
 | [NemoChonk Nano](docs/models/nemochonk.md)             | 1M                     | 3-token MTP built in   | yes (Pixtral)   | [convert from GGUF / HF](docs/models/nemochonk.md#pack)                                                                              | [precision](docs/precision/nemochonk.md)                                |
 
 Every model reads documents, and its drafter is on by default unless the table says otherwise. Nemotron-Labs-Cascade-3 (`nemotron_h_moe`) and Muse-Glimmer 1.5 run through the GGUF/llama.cpp backend and in-process `.hosohoso` bridges; see [models](docs/models/index.md) for all models, context limits, flags, and cards. Video input (Qwen4-35B-A3B, Qwen3.8-Flash-Next, Qwen3.8-27B) needs `--vision` and FFmpeg: [video](docs/running.md#video).
 
 ## Tools and scripts map
-
-| Area                    | Path                           | What it does                                                                 |
-| ----------------------- | ------------------------------ | ---------------------------------------------------------------------------- |
-| Compression             | `tools/hosohoso/compression/`  | GGUF presets, allocation, imatrix, AWQ/GPTQ, PPL/bench                       |
-| Abliteration / Oathburn | `tools/hosohoso/abliteration/` | Direction ablation and optional Oathburn stage                               |
-| Finetune                | `tools/hosohoso/finetune/`     | Knowledge data, QLoRA training, pipeline                                     |
-| Tuning                  | `tools/hosohoso/tuning/`       | Runtime, MTP, and scale tuning helpers                                       |
-| GUI                     | `tools/hosohoso/gui/`          | Wails3 desktop app (Go backend + web frontend)                               |
-| Benchmarks              | `tools/benchmarks/`            | Adapters, fetcher, runner, matrix, SFT data, DistillKit launcher, Lean facts |
-| Convert                 | `tools/convert/`               | `.hosohoso` conversion, verification, checkpoint/pack builders               |
-| Quality suite           | `tools/quality_suite/`         | KLD/top-1 scoring, extraction, reference helpers                             |
-| Migrations              | `tools/migrations/`            | `.hosohoso` and config v1-to-v2 converters                                   |
-| Eval runners            | `scripts/`                     | `eval_suite.py`, `run_benchmarks.py`, `summarize.py`                         |
-| Shared helpers          | `tools/hosohoso/common/`       | GGUF I/O and Hugging Face resolution helpers                                 |
+See [tools and scripts](docs/tool-map.md).
 
 ## Documentation
 
@@ -310,8 +297,4 @@ Every model reads documents, and its drafter is on by default unless the table s
 - **Engine and models:** [running](docs/running.md), [configuration](docs/configuration/index.md), [models](docs/models/index.md), [the `.hosohoso` file](docs/model-file.md), [file format changes](docs/hosohoso-file-changelog.md), [precision](docs/precision/index.md), [quality suite](docs/precision/quality-suite.md), [platforms](docs/platforms.md), [Arm64](docs/arm64.md), [probe](docs/probe.md), [NemoChonk guide](docs/guides/nemochonk.md).
 - **Build and develop:** [building](docs/building.md), [adding a model](docs/architecture/adding-a-model.md), [serving architecture](docs/architecture/serving.md), [changelog](docs/changelog/index.md), [contributing](CONTRIBUTING.md).
 
-## Credits and license
-
-HosoHoso is derived from Basalt and Basalt Ada, and includes code from Strata and other projects. Full attribution, contributor lists, model credits, and third-party licences are in [credits.md](credits.md) and [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).
-
-MIT, see [LICENSE](LICENSE).
+- **Credits and licenses:** [credits](credits.md) (Basalt, Basalt Ada, Strata and third-party attribution) and [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES); MIT, see [LICENSE](LICENSE).

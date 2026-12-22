@@ -44,17 +44,17 @@ file and picks the chat format, tool syntax and thinking switch. Several models 
 
 | Idle sleep, wake | yes (Linux) | yes (Linux); a second-card sleep may be refused | no | yes (Linux) | no | yes (Linux) | yes (Linux) | yes (Linux); a second-card sleep may be refused | yes (Linux) | not measured | yes (Linux) |
 
-| `hosohoso-bench --quality` | yes | yes, one row per window | yes | yes | yes | yes | yes | yes | yes | no, and why ([parity](glm-5-3-flash.md#parity)) | yes |
+| `hosohoso-bench --quality` | yes | yes, one row per window | yes | yes | yes | yes | yes | yes | yes | no, and why ([parity](glm-5-3-flash-parity.md#parity)) | yes |
 
 | Guide | [guide](qwen38-flash-next.md) | [guide](deepseek41.md) | [guide](qwen38-27b.md) | [guide](qwen4-35b-a3b.md) | [guide](qwen36-35b-a3b.md) | [guide](hy4-flash.md) | [guide](inkling2.md) | [guide](ernie55.md) | [guide](gemma4.md) | [guide](glm-5-3-flash.md) | [guide](nemochonk.md) |
 
-| Precision | [precision](../precision/qwen38-flash-next.md) | [precision](../precision/deepseek41.md) | [precision](../precision/qwen38-27b.md) | [precision](../precision/qwen4-35b-a3b.md) | [precision](../precision/qwen36-35b-a3b.md) | [precision](../precision/hy4-flash.md) | [precision](../precision/inkling2.md) | [precision](../precision/ernie55.md) | [precision](../precision/gemma4.md) | [parity](../models/glm-5-3-flash.md#parity) | [precision](../precision/nemochonk.md) |
+| Precision | [precision](../precision/qwen38-flash-next.md) | [precision](../precision/deepseek41.md) | [precision](../precision/qwen38-27b.md) | [precision](../precision/qwen4-35b-a3b.md) | [precision](../precision/qwen36-35b-a3b.md) | [precision](../precision/hy4-flash.md) | [precision](../precision/inkling2.md) | [precision](../precision/ernie55.md) | [precision](../precision/gemma4.md) | [parity](../models/glm-5-3-flash-parity.md#parity) | [precision](../precision/nemochonk.md) |
 
 GLM-5.3-Flash (`glm5next`) is KDA blocks with sparse-MLA between them and an expert tier of its own; what it
 
 answers and what it does not is on its [page](glm-5-3-flash.md), in
 
-[Not measured](glm-5-3-flash.md#not-measured) - including its number in the [BF16 gate](../precision/quality.md) next to
+[Not measured](glm-5-3-flash-speed.md#not-measured) - including its number in the [BF16 gate](../precision/quality.md) next to
 
 the engine measured against llama.cpp over the same IQ1_S bytes, and what its expert tier does to the
 

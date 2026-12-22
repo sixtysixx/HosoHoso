@@ -23,7 +23,7 @@ A model lives in `src/models/<arch>/` and `include/hosohoso/models/<arch>/`. Sha
   every position a window reaches cannot serve a stale row, and neither can a handoff keyed by absolute position that every window
   rewrites (`glm5next`'s MLA latents and indexer pool, and the drafter's kept tail in `mtp_prev_*`, which `mtp_keep_row` selects by
   position and `mtp_rows` overwrites on every drafting window).
-- A dialect in `serve/models/`: prompt rendering, output parsing, stop texts.
+- A dialect in `serve/models/`: prompt rendering, output parsing, stop texts. The server core names no model; the per-model Python helpers under `serve/models/` are the one exception.
 
 Registering it is one word: the id in `HOSOHOSO_BUILTIN_MODELS` (`cmake/models.cmake`), which adds it to `-DHOSOHOSO_MODELS`
 ([building](../building.md#building-only-some-models)) and to the registration in `src/models/builtin.cpp`. Everything of the model in

@@ -19,29 +19,17 @@ Sources:
 ## Model specifications
 
 | Specification | NemoChonk Nano 95B-A7B Preview | NemoChonk Flash 422B-A24B Preview |
-
 | ------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-
 | Total / active parameters | 95.2B / 6.7B (marketing: 95B-A7B) | 422.1B / 24.1B (marketing: 422B-A24B) |
-
 | Architecture | Mixture-of-experts, 512 routed experts (top-10) + shared expert, GDP linear-attention hybrid, sparse MQA | Same family, wider dimensions and more layers |
-
 | Precision | MXFP4 routed experts, MXFP8 trunk | MXFP4 routed experts, BF16 trunk |
-
 | Checkpoint size | ~58 GiB MXFP4 | ~241 GiB MXFP4 |
-
 | Context window | 1,048,576 tokens | 1,048,576 tokens |
-
 | Modalities | Text and image in, text out (Pixtral vision encoder) | Text and image in, text out |
-
 | Reasoning effort | `low`, `high`, `max` (default `high`; Mistral vLLM docs note `low` when omitted) | `low`, `high`, `max` |
-
 | Tokenizer | `n4-v6` (~262k vocabulary, Tekken) | `n4-v6` (~262k vocabulary) |
-
 | Inference hardware | 1x H100 / H200 (or 1x Blackwell) | 8x H100, 4x H200, 2-4x Blackwell |
-
 | MTP speculative decoding | 3-token MTP built in | 3-token MTP built in |
-
 | License | Mistral 5 Ecosystem Open-Weight License | Mistral 5 Ecosystem Open-Weight License |
 
 Both checkpoints include `params.json`, `tekken.json`, `consolidated.safetensors.index.json`, and sharded `consolidated-*.safetensors`. They do not ship a `config.json`; Mistral's vLLM fork reads `params.json` (harmless "Error parsing config ... model_type" lines appear during startup before the fallback).
@@ -57,36 +45,24 @@ HosoHoso supports NemoChonk in two ways:
 To serve the NemoChonk Nano `.hosohoso` pack, use a v2 config with these values (the local `hosohoso_config.json` is gitignored; `hosohoso_config.example.json` is the tracked Qwen4 NVFP4 template):
 
 | Setting | Value |
-
 | ---------------- | --------------------------------------------------------------------------------------- |
-
 | Model | `models/NemoChonk-Nano-HosoHoso-fixed.hosohoso` |
-
 | Alias | `NemoChonk-Nano-95B-A7B-Preview` |
-
 | Host / port | `127.0.0.1:8099` |
-
 | Context | `262144` (`--max-context`; the model is trained for 1,048,576) |
-
 | KV cache | `int8` |
-
 | Reasoning effort | `high` (`low`, `high`, `max`) |
-
 | Sampling | `temperature=0.2`, `top_p=0.95`, `min_p=0.05`, `top_k=40`, `repetition_penalty=1.05` |
-
 | Vision | off (the current pack stores `vision: null`; enable with `--vision dynamic` where supported) |
 
 Run it directly, or pass the config through the launcher:
-
 ```cmd
 bin\hosohoso.exe serve --config hosohoso_config.json
 serve_hoso.cmd --config hosohoso_config.json
 ```
-
 `serve_hoso.cmd` defaults to `hosohoso_config.json` (create it from `hosohoso_config.example.json`; the example serves Qwen4-35B-A3B-NVFP4, 262,144-token context, dynamic vision); `--hosohoso` is an alias for the same local config. `tools/serve_hoso.py --print-command` prints the resolved command without starting.
 
 To use the GGUF backend instead, point a model entry in `hosohoso_config.json` at a `.gguf` file (for example
-
 `models/NemoChonk-Nano-95B-A7B-Preview-IQ2_XXS.gguf`) and make `llama-server` available (`bin/llama/llama-server.exe`
 
 or `bin/llama-server.exe`).
@@ -94,13 +70,10 @@ or `bin/llama-server.exe`).
 ### Full-context llama.cpp patch
 
 llama.cpp PR #35028 (commit `56489a5`) rejects NemoChonk contexts above `indexer_top_k` (2,048) with "sparse attention
-
 is not implemented, use -c 2048 or less". HosoHoso ships a one-hunk patch at
-
 `tools/patches/llama_nemochonk_full_context.patch` that removes that guard so the full 1,048,576-token context can load.
 
 `bin/llama/` holds the `sm_89` build of `llama-server.exe` and `llama.dll` with the patch applied. Build it with:
-
 ```cmd
 
 git clone https://github.com/ggml-org/llama.cpp.git
@@ -118,37 +91,27 @@ cmake -S . -B build-hoso -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DCM
 cmake --build build-hoso --target llama-server -j 8
 
 ```
-
 Copy `llama-server.exe` and its DLLs to `bin/llama/`. The native NemoChonk CMake target also links a llama.cpp build
-
 (`HOSOHOSO_LLAMA_BUILD`, default `artifacts/llama.cpp/build-hoso`), so point it at a patched build for contexts above
-
 2,048.
 
 This is a **dense-attention fallback**: llama.cpp's NemoChonk graph does not yet use the sparse DSA indexer. The full
-
 1,048,576-token context is allocated and reported by `/v1/models`, and short prompts work at normal speed, but a very
-
 long prompt uses quadratic attention and will be slow. Native sparse attention in HosoHoso (or upstream llama.cpp) is the
-
 next step for long-context throughput.
 
 ### Verified
 
 On this machine (RTX 4080 SUPER 16 GB, 64 GB RAM) the GGUF backend loaded the IQ2_XXS model in about 45 s with
-
 `ctx=1048576` and answered `/v1/chat/completions`. HosoHoso's NemoChonk dialect parses the model's `[THINK]...[/THINK]`
 
 reasoning into `reasoning_content`; the answer itself is in `message.content`. Decode speed is about 5 tokens/s on this
-
 hardware. The GGUF is the AtomicChat text-only IQ2_XXS build (28.95 GB, SHA-256 verified against
-
 `NemoChonk-Nano-95B-A7B-Preview-IQ2_XXS.sha256`); it does not include vision, MTP, or sparse-attention kernels.
 
 ## Serve with Mistral's vLLM fork
 
 Clone and install the [Mistral5-NemoChonk-Preview](https://github.com/mistral/Mistral5-NemoChonk-Preview) fork. Blackwell users can build from source for SM100 FlashMLA sparse-MQA kernels; Hopper users can use the precompiled wheel path from the model card:
-
 ```bash
 
 git clone https://github.com/mistral/Mistral5-NemoChonk-Preview.git
@@ -164,9 +127,7 @@ VLLM_PRECOMPILED_WHEEL_COMMIT=5443de9e975463966b139b7d0432f074b3f0cfc2 \
   pip install -e '.[runai]' --no-build-isolation
 
 ```
-
 Serve Nano on one GPU:
-
 ```bash
 
 vllm serve mistralai/NemoChonk-Nano-95B-A7B-Preview \
@@ -188,9 +149,7 @@ vllm serve mistralai/NemoChonk-Nano-95B-A7B-Preview \
   --max-model-len 1048576
 
 ```
-
 Serve Flash with tensor parallelism (`TP=4` on 4x H200 or 4x Blackwell; `TP=8` on 8x H100; `TP=2` on 2x Blackwell):
-
 ```bash
 
 vllm serve mistralai/NemoChonk-Flash-422B-A24B-Preview \
@@ -216,7 +175,6 @@ vllm serve mistralai/NemoChonk-Flash-422B-A24B-Preview \
   --max-model-len 1048576
 
 ```
-
 If the `[runai]` extra is not installed, replace `--load-format runai_streamer --model-loader-extra-config '{"distributed": true}'` with `--load-format mistral`.
 
 Sampling recommended by Mistral: `temperature=1.0`, `top_p=1.0`, `min_p=0.005`. Lower `top_p` values such as `0.95` increase the chance of endless generations. Set `reasoning_effort` to `low`, `high`, or `max`.
@@ -224,7 +182,6 @@ Sampling recommended by Mistral: `temperature=1.0`, `top_p=1.0`, `min_p=0.005`. 
 ## GGUF conversion and llama.cpp
 
 llama.cpp PR #35028 adds NemoChonk Nano and Flash support, including conversion (`conversion/nemochonk.py`), the Pixtral vision path, DSA, and MTP. Until the PR commit is in your checkout, pin the tested commit:
-
 ```bash
 
 git clone https://github.com/ggml-org/llama.cpp.git
@@ -240,9 +197,7 @@ cmake -S . -B build -DGGML_CUDA=ON -DLLAMA_BUILD_UI=OFF
 cmake --build build --target llama-server llama-quantize llama-imatrix llama-perplexity llama-bench -j 8
 
 ```
-
 Convert the HF checkpoint:
-
 ```bash
 
 python convert_hf_to_gguf.py /path/to/NemoChonk-Nano-95B-A7B-Preview \
@@ -250,7 +205,6 @@ python convert_hf_to_gguf.py /path/to/NemoChonk-Nano-95B-A7B-Preview \
   --outfile NemoChonk-Nano-BF16.gguf --outtype bf16
 
 ```
-
 Notes from the [AtomicChat GGUF build](https://huggingface.co/AtomicChat/NemoChonk-Nano-95B-A7B-Preview-GGUF):
 
 - The Nano checkpoint stores BF16 weights alongside `qscale_weight` scales for optional MXFP8 quantization. Their `nemochonk-bf16.patch` drops those scales for BF16 inputs; apply it only if reproducing conversion at the pinned commit.
@@ -260,7 +214,6 @@ Notes from the [AtomicChat GGUF build](https://huggingface.co/AtomicChat/NemoCho
 - A 24 GB GPU (for example A10) ran IQ1_S with `-ngl 99 -c 2048 -np 1 -b 128 -ub 128`, peaking at about 22.4 GB. On this machine `bin/llama/llama-server.exe` loaded the IQ2_XXS build with `-c 1048576` using the patch.
 
 Example llama.cpp server launch:
-
 ```bash
 
 ./build/bin/llama-server -m NemoChonk-Nano-BF16.gguf -c 2048 -np 1 --jinja
@@ -282,7 +235,6 @@ HosoHoso (`tools/hosohoso/compression/auto_compress.py`) now recognizes NemoChon
 - embeddings default to Q6_K; `--nemochonk` implies `--safeguards` (BF16 `token_embd`, Q6_K `output`, Q8_0 edge-layer projections)
 
 - routed experts keep the IQ2/Q3/MXFP4/Q4_K ladder; shared experts and attention are Q4_K→Q8_0
-
 ```bash
 
 # After converting to a BF16 GGUF with llama.cpp PR #35028
@@ -290,8 +242,6 @@ HosoHoso (`tools/hosohoso/compression/auto_compress.py`) now recognizes NemoChon
 ./llama.cpp/build/bin/llama-imatrix -m NemoChonk-Nano-BF16.gguf \
 
   -f calibration.txt -o NemoChonk-Nano-imatrix.gguf
-
-
 
 python tools/hosohoso/compression/auto_compress.py \
 
@@ -312,7 +262,6 @@ python tools/hosohoso/compression/auto_compress.py \
   --dry-run
 
 ```
-
 The preset is also auto-selected when the GGUF contains `ssm_a.weight` and `ffn_up_exps.weight`. Check the `--dry-run` tensor allocation first: `small` must be F32, `ffn_latent_*`/`shexp` must not fall back to F32, and routed experts must use IQ2/Q3/MXFP4/Q4_K. For quality validation, compare the compressed GGUF against the BF16 reference with `llama-perplexity` and the benchmark/KLD tooling; do not claim quality from allocation alone. The AtomicChat repo publishes reference IQ1_S, IQ2_XXS/S/M, Q3_K_M, MXFP4_MOE, and Q4_K_M builds for cross-checking. Build a `.hosohoso` pack for the native adapter with `tools/convert/nemochonk_pack.py --gguf <GGUF> --out <PACK.hosohoso>`; `convert.py` does not implement the `nemochonk` architecture.
 
 ## Fine-tuning NemoChonk
