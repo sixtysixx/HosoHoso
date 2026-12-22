@@ -44,7 +44,9 @@ from __future__ import annotations
 
 import argparse
 import gc
+import inspect
 import json
+import logging
 import math
 import os
 import shutil
@@ -1197,6 +1199,8 @@ def main() -> None:
             ap.error(f"argument --offload-experts: expected an int or 'auto', got {args.offload_experts!r}")
 
     import torch
+    # Training does not use torch flop counting; silence the missing-triton notice.
+    logging.getLogger("torch.utils.flop_counter").setLevel(logging.ERROR)
     import bitsandbytes  # noqa: F401  (registers bnb quantizers)
     from transformers import (
         AutoConfig,
@@ -1745,18 +1749,23 @@ def main() -> None:
         learning_rate=args.lr,
         weight_decay=args.weight_decay,
         lr_scheduler_type=args.lr_scheduler_type,
-        warmup_ratio=args.warmup_ratio,
         max_steps=args.max_steps,
         max_grad_norm=args.max_grad_norm,
         bf16=True,
         logging_steps=1,
         report_to="none",
-        gradient_checkpointing=True,
-        gradient_checkpointing_kwargs={"use_reentrant": False},
         optim=optim,
         dataloader_num_workers=0,
         remove_unused_columns=False,
     )
+    ta_params = inspect.signature(TrainingArguments.__init__).parameters
+    # transformers 5 replaced warmup_ratio with a float ratio in warmup_steps.
+    ta_kwargs["warmup_ratio" if "warmup_ratio" in ta_params else "warmup_steps"] = args.warmup_ratio
+    # transformers 5 renamed gradient_checkpointing* to activation_checkpointing*.
+    ckpt = "activation_checkpointing" if "activation_checkpointing" in ta_params else "gradient_checkpointing"
+    ckpt_kwargs = f"{ckpt}_kwargs"
+    ta_kwargs[ckpt] = True
+    ta_kwargs[ckpt_kwargs] = {"use_reentrant": False}
     callbacks = []
     if eval_ds is not None:
         ta_kwargs.update(
