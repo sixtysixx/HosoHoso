@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
-from model_file import ModelWriter  # noqa: E402
+import model_sections as S  # noqa: E402
 from gguf_reader import GGUFFile  # noqa: E402
 import tokenizer  # noqa: E402
 
@@ -74,13 +74,15 @@ def main(argv=None) -> int:
     lic_name = "Apache License 2.0" if "Apache License" in lic_text else "Mistral AI License"
 
     tmp = Path(tempfile.mkdtemp(prefix="nemochonk-pack-"))
+    partial = None
+    w = None
     try:
         tokenizer.extract(gguf, tmp)
         tok_files = sorted(p for p in (tmp / "tokenizer").iterdir() if p.is_file()) if (tmp / "tokenizer").is_dir() else []
         if not tok_files:
             raise SystemExit(f"tokenizer.extract wrote no tokenizer files for {gguf}")
 
-        w = ModelWriter(str(out))
+        partial, w = S.stage_pack(out)
         for p in tok_files:
             w.add_bytes("tokenizer/" + p.name, p.read_bytes())
         w.add_bytes("gguf", b"")
@@ -103,6 +105,16 @@ def main(argv=None) -> int:
         }
         w.add_bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         w.close()
+        S.publish_pack(partial, out, a.force)
+    except BaseException:
+        if w is not None:
+            try:
+                w.f.close()
+            except OSError:
+                pass
+        if partial is not None:
+            partial.unlink(missing_ok=True)
+        raise
     finally:
         for p in sorted(tmp.rglob("*"), reverse=True):
             try:
