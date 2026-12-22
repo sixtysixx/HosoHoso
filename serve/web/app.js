@@ -469,17 +469,15 @@ function bestRead(best, reqs) {
 function drawHero(live, hist, reqs, best, slots, total) {
   const generating = live.state === "generating",
     reading = live.state === "reading";
-  // the live rate while generating, else the newest finished request's that has one
-  const r = reqs[0],
-    rd = reqs.find((x) => num(x.decode_tok_s)),
-    last = rd ? rd.decode_tok_s : null;
-  const liveDec = generating && num(live.tok_s),
-    dec = liveDec ? live.tok_s : last;
+  // current live decode rate while generating, else 0
+  const r = reqs[0];
+  const liveDec = generating && num(live.tok_s);
+  const dec = liveDec ? live.tok_s : 0;
   html(
     $("#dec-k"),
-    `Decode${!liveDec && last != null ? `<span>last request</span>` : total > 1 && liveDec ? `<span>all slots</span>` : ""}`,
+    `Decode<span>current tps</span>${total > 1 && liveDec ? `<span>all slots</span>` : ""}`,
   );
-  html($("#dec-v"), num(dec) ? `${dec.toFixed(1)}<small>tok/s</small>` : "-");
+  html($("#dec-v"), `${dec.toFixed(1)}<small>tok/s</small>`);
   $("#dec-v").classList.toggle("idle", !liveDec);
   $("#dec-v").style.color = liveDec
     ? heatAt(
@@ -495,7 +493,7 @@ function drawHero(live, hist, reqs, best, slots, total) {
       tail(hist.tok_s),
       liveDec ? "var(--accent)" : "var(--fg-2)",
       liveDec ? "rgba(167,139,250,.14)" : "rgba(154,164,173,.08)",
-      dec,
+      liveDec ? dec : 0,
     ),
   );
   hoverChart($("#dec-chart"), tail(hist.tok_s));
@@ -512,6 +510,7 @@ function drawHero(live, hist, reqs, best, slots, total) {
         : "1 slot · idle",
   );
   $("#dec-v").title = [
+    liveDec ? `Current ${fmt(dec, 1)} tok/s` : "Current 0.0 tok/s (idle)",
     bd
       ? `Best ${fmt(bd.tok_s, 1)} tok/s (${bd.id}, ${fmt(bd.output_tokens)} tokens, ${clock(bd.time * 1000)})`
       : "",
@@ -522,18 +521,14 @@ function drawHero(live, hist, reqs, best, slots, total) {
     .filter(Boolean)
     .join("\n");
 
-  // the live read rate while reading, else the newest finished request's that really read its prompt (a follow-up that read a
-  // few tokens past its cache has no meaningful rate)
+  // current live prefill rate while reading, else 0
   const rp = reqs.find(realRead),
     lastPre = rp ? readRate(rp) : null;
   const livePre =
     reading && num(live.prefill_tok_s_mean) && live.prefill_tok_s_mean > 0;
-  const pre = livePre ? live.prefill_tok_s_mean : lastPre;
-  html(
-    $("#pre-k"),
-    `Prefill${!livePre && lastPre != null ? `<span>${rp === reqs[0] ? "last request" : "last read"}</span>` : ""}`,
-  );
-  html($("#pre-v"), num(pre) ? `${fmt(pre)}<small>tok/s</small>` : "-");
+  const pre = livePre ? live.prefill_tok_s_mean : 0;
+  html($("#pre-k"), `Prefill<span>current tps</span>`);
+  html($("#pre-v"), `${fmt(pre)}<small>tok/s</small>`);
   $("#pre-v").classList.toggle("idle", !livePre);
   $("#pre-v").style.color = livePre
     ? heatAt(Math.max(0.56, clamp(pre / heatTop(bp && bp.tok_s, pre), 0, 1)))
@@ -547,7 +542,7 @@ function drawHero(live, hist, reqs, best, slots, total) {
       pa,
       livePre ? "var(--accent)" : "var(--fg-2)",
       "rgba(154,164,173,.08)",
-      pre,
+      livePre ? pre : 0,
     ),
   );
   hoverChart($("#pre-chart"), pa);
@@ -564,6 +559,7 @@ function drawHero(live, hist, reqs, best, slots, total) {
     lp ? `last prompt ${lp}${hit != null ? ` · ${hit}% cached` : ""}` : "",
   );
   $("#pre-v").title = [
+    livePre ? `Current ${fmt(pre)} tok/s` : "Current 0 tok/s (idle)",
     lp ? `Last prompt ${lp}` : "",
     hit != null ? `Prefix cache hit ${hit}%` : "",
     bp
