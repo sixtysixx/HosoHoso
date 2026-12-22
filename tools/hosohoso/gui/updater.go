@@ -3,12 +3,15 @@ package main
 import (
 	"archive/zip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -22,6 +25,8 @@ var (
 	RepoName       = "hosohoso"
 	apiBaseURL     = "https://api.github.com"
 	httpClient     = &http.Client{Timeout: 15 * time.Second}
+	// updateDownloadPrefix restricts updates to the repository's own GitHub releases.
+	updateDownloadPrefix = fmt.Sprintf("https://github.com/%s/%s/releases/", RepoOwner, RepoName)
 )
 
 type UpdateInfo struct {
@@ -209,17 +214,86 @@ func extractZipEntry(zipPath, targetFileName, dstPath string) error {
 	return fmt.Errorf("file %s not found in zip archive", targetFileName)
 }
 
-// DownloadAndInstallUpdate downloads the release asset, extracts it if zip,
-// stages the binary, prepares the replacement command / script, and returns a status string.
+// validateUpdateURL rejects download URLs outside the repository's GitHub releases.
+func validateUpdateURL(downloadURL string) error {
+	if !strings.HasPrefix(downloadURL, updateDownloadPrefix) {
+		return fmt.Errorf("refusing update from untrusted URL %q: it must start with %s", downloadURL, updateDownloadPrefix)
+	}
+	return nil
+}
+
+// fetchExpectedSHA256 reads SHA256SUMS.txt and returns the digest for assetName.
+func fetchExpectedSHA256(sumsURL, assetName string) (string, error) {
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, sumsURL, nil)
+	if err != nil {
+		return "", fmt.Errorf("failed to create checksum request: %w", err)
+	}
+	req.Header.Set("User-Agent", "hosohoso-updater/"+CurrentVersion)
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("failed to download checksums: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("checksum server returned status %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return "", fmt.Errorf("failed to read checksum file: %w", err)
+	}
+	for _, line := range strings.Split(string(body), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+		name := strings.TrimPrefix(fields[1], "*")
+		if name != assetName {
+			continue
+		}
+		sum := strings.ToLower(fields[0])
+		if len(sum) != sha256.Size*2 {
+			return "", fmt.Errorf("malformed checksum for %s in %s", assetName, sumsURL)
+		}
+		return sum, nil
+	}
+	return "", fmt.Errorf("no checksum entry for %s in %s", assetName, sumsURL)
+}
+
+// fileSHA256 returns the lowercase hex SHA-256 digest of the file at filePath.
+func fileSHA256(filePath string) (string, error) {
+	f, err := os.Open(filePath)
+	if err != nil {
+		return "", fmt.Errorf("failed to open file for checksum: %w", err)
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", fmt.Errorf("failed to hash file: %w", err)
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// DownloadAndInstallUpdate downloads the release asset, verifies its SHA-256
+// against the release's SHA256SUMS.txt, extracts it if zip, stages the binary,
+// prepares the replacement command / script, and returns a status string.
 func DownloadAndInstallUpdate(downloadURL string) (string, error) {
 	if downloadURL == "" {
 		return "", fmt.Errorf("download URL cannot be empty")
+	}
+	if err := validateUpdateURL(downloadURL); err != nil {
+		return "", err
 	}
 
 	tempDir, err := os.MkdirTemp("", "hosohoso-update-*")
 	if err != nil {
 		return "", fmt.Errorf("failed to create temp dir: %w", err)
 	}
+	succeeded := false
+	defer func() {
+		if !succeeded {
+			os.RemoveAll(tempDir)
+		}
+	}()
 
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, downloadURL, nil)
 	if err != nil {
@@ -237,38 +311,57 @@ func DownloadAndInstallUpdate(downloadURL string) (string, error) {
 		return "", fmt.Errorf("download server returned status %d", resp.StatusCode)
 	}
 
+	cleanURL := downloadURL
+	if i := strings.IndexAny(cleanURL, "?#"); i >= 0 {
+		cleanURL = cleanURL[:i]
+	}
+	assetName := path.Base(cleanURL)
+	sumsURL := cleanURL[:strings.LastIndex(cleanURL, "/")+1] + "SHA256SUMS.txt"
+
 	isZip := strings.HasSuffix(strings.ToLower(downloadURL), ".zip")
-	var targetBinaryPath string
+	var downloadedPath string
 
 	if isZip {
-		zipFile := filepath.Join(tempDir, "update.zip")
-		f, err := os.OpenFile(zipFile, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
-		if err != nil {
-			return "", fmt.Errorf("failed to create temp zip file: %w", err)
-		}
-		if _, err := io.Copy(f, resp.Body); err != nil {
-			f.Close()
-			return "", fmt.Errorf("failed to save update zip: %w", err)
-		}
+		downloadedPath = filepath.Join(tempDir, "update.zip")
+	} else {
+		downloadedPath = filepath.Join(tempDir, "hosohoso.exe")
+	}
+	f, err := os.OpenFile(downloadedPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
+	if err != nil {
+		return "", fmt.Errorf("failed to create temp download file: %w", err)
+	}
+	if _, err := io.Copy(f, resp.Body); err != nil {
 		f.Close()
+		return "", fmt.Errorf("failed to save update file: %w", err)
+	}
+	if err := f.Close(); err != nil {
+		return "", fmt.Errorf("failed to close temp download file: %w", err)
+	}
 
+	expectedSum, err := fetchExpectedSHA256(sumsURL, assetName)
+	if err != nil {
+		return "", fmt.Errorf("failed to verify update checksum: %w", err)
+	}
+	actualSum, err := fileSHA256(downloadedPath)
+	if err != nil {
+		return "", fmt.Errorf("failed to verify update checksum: %w", err)
+	}
+	if !strings.EqualFold(expectedSum, actualSum) {
+		return "", fmt.Errorf("update checksum mismatch for %s: expected %s, got %s", assetName, expectedSum, actualSum)
+	}
+
+	var targetBinaryPath string
+	if isZip {
 		extractedExe := filepath.Join(tempDir, "hosohoso.exe")
-		if err := extractZipEntry(zipFile, "hosohoso.exe", extractedExe); err != nil {
+		if err := extractZipEntry(downloadedPath, "hosohoso.exe", extractedExe); err != nil {
 			return "", fmt.Errorf("failed to extract hosohoso.exe: %w", err)
 		}
 		targetBinaryPath = extractedExe
 	} else {
-		directExe := filepath.Join(tempDir, "hosohoso.exe")
-		f, err := os.OpenFile(directExe, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755)
-		if err != nil {
-			return "", fmt.Errorf("failed to create temp binary: %w", err)
+		if err := os.Chmod(downloadedPath, 0o755); err != nil {
+			return "", fmt.Errorf("failed to mark update binary executable: %w", err)
 		}
-		if _, err := io.Copy(f, resp.Body); err != nil {
-			f.Close()
-			return "", fmt.Errorf("failed to write update binary: %w", err)
-		}
-		f.Close()
-		targetBinaryPath = directExe
+		targetBinaryPath = downloadedPath
 	}
 
 	currentExe, err := os.Executable()
@@ -354,5 +447,6 @@ rm -f "$0"
 		}
 	}
 
+	succeeded = true
 	return fmt.Sprintf("Update downloaded and staged at %s. Replacement script: %s", targetBinaryPath, scriptPath), nil
 }

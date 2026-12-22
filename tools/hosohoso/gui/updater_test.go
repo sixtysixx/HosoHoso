@@ -3,12 +3,16 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -177,27 +181,74 @@ func TestExtractZipEntry(t *testing.T) {
 	}
 }
 
-func TestDownloadAndInstallUpdate(t *testing.T) {
-	// Create a zip with hosohoso.exe
+func sha256Hex(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+func testZipBytes(t *testing.T, payload string) []byte {
+	t.Helper()
 	buf := new(bytes.Buffer)
 	zw := zip.NewWriter(buf)
 	w, err := zw.Create("hosohoso.exe")
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.Write([]byte("new binary payload"))
-	zw.Close()
-	zipBytes := buf.Bytes()
+	if _, err := w.Write([]byte(payload)); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
 
+func newUpdateTestServer(t *testing.T, zipBytes []byte, sumsBody string) *httptest.Server {
+	t.Helper()
 	ts := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		rw.Header().Set("Content-Type", "application/zip")
-		rw.Write(zipBytes)
+		switch path.Base(r.URL.Path) {
+		case "SHA256SUMS.txt":
+			rw.Header().Set("Content-Type", "text/plain")
+			rw.Write([]byte(sumsBody))
+		case "hosohoso-windows-amd64.zip":
+			rw.Header().Set("Content-Type", "application/zip")
+			rw.Write(zipBytes)
+		default:
+			http.NotFound(rw, r)
+		}
 	}))
-	defer ts.Close()
+	t.Cleanup(ts.Close)
+	return ts
+}
 
-	// Download URL ending with .zip
-	downloadURL := ts.URL + "/hosohoso-windows-amd64.zip"
+func useTestUpdatePrefix(t *testing.T, prefix string) {
+	t.Helper()
+	orig := updateDownloadPrefix
+	updateDownloadPrefix = prefix
+	t.Cleanup(func() { updateDownloadPrefix = orig })
+}
 
+func TestUpdateDownloadRejectsUntrustedURL(t *testing.T) {
+	for _, url := range []string{
+		"https://example.com/hosohoso-windows-amd64.zip",
+		"http://github.com/sixtysixx/hosohoso/releases/download/v0.3.1/hosohoso-windows-amd64.zip",
+		"https://github.com/evil/hosohoso/releases/download/v0.3.1/hosohoso-windows-amd64.zip",
+	} {
+		if _, err := DownloadAndInstallUpdate(url); err == nil {
+			t.Errorf("expected %q to be rejected", url)
+		} else if !strings.Contains(err.Error(), "untrusted URL") {
+			t.Errorf("unexpected error for %q: %v", url, err)
+		}
+	}
+}
+
+func TestDownloadAndInstallUpdate(t *testing.T) {
+	zipBytes := testZipBytes(t, "new binary payload")
+	sums := fmt.Sprintf("%s  hosohoso-windows-amd64.zip\n", sha256Hex(zipBytes))
+	ts := newUpdateTestServer(t, zipBytes, sums)
+	useTestUpdatePrefix(t, ts.URL+"/releases/")
+
+	downloadURL := ts.URL + "/releases/hosohoso-windows-amd64.zip"
 	status, err := DownloadAndInstallUpdate(downloadURL)
 	if err != nil {
 		t.Fatalf("DownloadAndInstallUpdate failed: %v", err)
@@ -205,5 +256,58 @@ func TestDownloadAndInstallUpdate(t *testing.T) {
 
 	if status == "" {
 		t.Errorf("expected non-empty status string")
+	}
+}
+
+func TestUpdateChecksumMismatch(t *testing.T) {
+	zipBytes := testZipBytes(t, "new binary payload")
+	wrong := strings.Repeat("0", 64)
+	sums := fmt.Sprintf("%s  hosohoso-windows-amd64.zip\n", wrong)
+	ts := newUpdateTestServer(t, zipBytes, sums)
+	useTestUpdatePrefix(t, ts.URL+"/releases/")
+
+	_, err := DownloadAndInstallUpdate(ts.URL + "/releases/hosohoso-windows-amd64.zip")
+	if err == nil {
+		t.Fatal("expected checksum mismatch error")
+	}
+	if !strings.Contains(err.Error(), "checksum mismatch") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestUpdateChecksumMissingEntry(t *testing.T) {
+	zipBytes := testZipBytes(t, "new binary payload")
+	sums := fmt.Sprintf("%s  hosohoso-linux-amd64.zip\n", sha256Hex(zipBytes))
+	ts := newUpdateTestServer(t, zipBytes, sums)
+	useTestUpdatePrefix(t, ts.URL+"/releases/")
+
+	_, err := DownloadAndInstallUpdate(ts.URL + "/releases/hosohoso-windows-amd64.zip")
+	if err == nil {
+		t.Fatal("expected missing checksum entry error")
+	}
+	if !strings.Contains(err.Error(), "no checksum entry") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestUpdateChecksumFileUnavailable(t *testing.T) {
+	// The zip downloads, but SHA256SUMS.txt returns 404.
+	zipBytes := testZipBytes(t, "new binary payload")
+	ts := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if path.Base(r.URL.Path) == "hosohoso-windows-amd64.zip" {
+			rw.Write(zipBytes)
+			return
+		}
+		http.NotFound(rw, r)
+	}))
+	t.Cleanup(ts.Close)
+	useTestUpdatePrefix(t, ts.URL+"/releases/")
+
+	_, err := DownloadAndInstallUpdate(ts.URL + "/releases/hosohoso-windows-amd64.zip")
+	if err == nil {
+		t.Fatal("expected checksum download error")
+	}
+	if !strings.Contains(err.Error(), "checksum") {
+		t.Fatalf("unexpected error: %v", err)
 	}
 }
