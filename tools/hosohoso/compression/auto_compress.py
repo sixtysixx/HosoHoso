@@ -34,7 +34,7 @@ Presets / weight modifications:
                       (--spec-type draft-mtp --spec-draft-n-max N; default 3)
 """
 from __future__ import annotations
-import argparse, json, math, os, re, subprocess, sys, time
+import argparse, json, math, os, re, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOSOHOSO_ROOT = os.path.dirname(HERE)
@@ -262,13 +262,68 @@ def allocate(tensors, scores, budget_bytes, ladders=None):
 
 
 def run(cmd, log):
+    """Run a subprocess, mirroring its output live and appending it to log."""
     print("+", " ".join(cmd), flush=True)
     t0 = time.time()
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    log.write(f"$ {' '.join(cmd)}\nrc={r.returncode} {time.time()-t0:.1f}s\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}\n")
-    if r.returncode != 0:
-        raise RuntimeError(f"command failed: {cmd[0]} (see log)")
-    return r.stdout
+    log.write(f"$ {' '.join(cmd)}\n")
+    log.flush()
+    proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        bufsize=1,
+    )
+    out_lines: list[str] = []
+    err_lines: list[str] = []
+
+    def pump(stream, mirror, lines):
+        for line in iter(stream.readline, ""):
+            lines.append(line)
+            mirror.write(line)
+            mirror.flush()
+            log.write(line)
+            log.flush()
+        stream.close()
+
+    threads = [
+        threading.Thread(target=pump, args=(proc.stdout, sys.stdout, out_lines), daemon=True),
+        threading.Thread(target=pump, args=(proc.stderr, sys.stderr, err_lines), daemon=True),
+    ]
+    for t in threads:
+        t.start()
+    rc = proc.wait()
+    for t in threads:
+        t.join()
+    log.write(f"rc={rc} {time.time()-t0:.1f}s\n")
+    log.flush()
+    if rc != 0:
+        tail = "".join(err_lines[-20:]).strip() or "".join(out_lines[-20:]).strip()
+        detail = f"\n{tail}" if tail else ""
+        raise RuntimeError(f"command failed with exit code {rc}: {' '.join(cmd)}{detail}")
+    return "".join(out_lines)
+
+
+def _file_stamp(path):
+    """Identity of a file for cache sidecars: absolute path, size, and mtime."""
+    info = {"path": os.path.abspath(path)}
+    try:
+        st = os.stat(path)
+    except OSError:
+        return info
+    info["size"] = st.st_size
+    info["mtime_ns"] = st.st_mtime_ns
+    return info
+
+
+def _load_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return None
 
 
 def main():
@@ -333,15 +388,22 @@ def main():
         if not abl_out:
             stem = args.out[:-5] if args.out.lower().endswith(".gguf") else args.out
             abl_out = stem + ".abliterated.gguf"
+        abl_params_path = abl_out + ".params.json"
+        abl_params = {
+            "direction": _file_stamp(args.abliterate_direction),
+            "layer": args.abliterate_layer,
+            "strength": args.abliterate_strength,
+            "source": _file_stamp(model_path),
+        }
         if args.dry_run:
             print(f"dry-run: skipping abliteration (would write {abl_out})")
-        elif os.path.exists(abl_out):
+        elif os.path.exists(abl_out) and _load_json(abl_params_path) == abl_params:
             print(f"reusing existing abliterated model: {abl_out}", flush=True)
             model_path = abl_out
         else:
             abl_cmd = [
                 sys.executable, os.path.join(HOSOHOSO_ROOT, "abliteration", "abliterate.py"),
-                "--model", args.model, "--out", abl_out,
+                "--model", model_path, "--out", abl_out,
                 "--direction", args.abliterate_direction,
                 "--layer", str(args.abliterate_layer),
                 "--strength", str(args.abliterate_strength),
@@ -355,6 +417,8 @@ def main():
                 print(r.stderr, end="", file=sys.stderr, flush=True)
             if r.returncode != 0:
                 raise RuntimeError(f"abliteration failed (rc={r.returncode}): {' '.join(abl_cmd)}")
+            with open(abl_params_path, "w", encoding="utf-8") as f:
+                json.dump(abl_params, f, indent=2, sort_keys=True)
             model_path = abl_out
 
     tensors, data_start = parse_gguf(model_path)
@@ -433,8 +497,10 @@ def main():
         if total > budget:
             print(f"WARNING: safeguards raise allocation to {total/1e9:.2f}GB > budget {budget/1e9:.2f}GB (guardrails override budget)")
     needs_imatrix = {"IQ1_S", "IQ1_M", "IQ2_XS", "IQ2_XXS", "IQ2_S", "IQ3_XXS"}
+    fallback_kind = None
     if not args.imatrix and any(choice[t["name"]] in needs_imatrix for t in tensors):
         imatrix_exe = os.path.join(args.llama_dir, "llama-imatrix.exe") if args.llama_dir else ""
+        imatrix_error = None
         if args.calibration and imatrix_exe and os.path.exists(imatrix_exe):
             imatrix_path = args.out + ".imatrix.gguf"
             imatrix_cmd = [
@@ -447,9 +513,17 @@ def main():
                 args.imatrix = imatrix_path
                 print(f"no imatrix: using generated imatrix {imatrix_path}", flush=True)
             else:
-                print(f"no imatrix: automatic imatrix generation failed (rc={r.returncode}); using non-IQ fallback", flush=True)
+                tail = (r.stderr or r.stdout or "").strip().splitlines()
+                imatrix_error = f"llama-imatrix exited with rc={r.returncode}" + (f": {tail[-1]}" if tail else "")
         else:
-            print("no imatrix: pass --imatrix or --calibration with --llama-dir for automatic imatrix fallback", flush=True)
+            imatrix_error = "pass --imatrix or --calibration with --llama-dir for automatic imatrix fallback"
+        if imatrix_error is not None:
+            if args.speed:
+                raise RuntimeError(
+                    f"--speed requires an imatrix; automatic imatrix generation failed: {imatrix_error}"
+                )
+            print(f"no imatrix: {imatrix_error}; using non-IQ fallback", flush=True)
+            fallback_kind = "non_iq"
     if args.imatrix:
         itensors, _ = parse_gguf(args.imatrix)
         have = {t["name"][:-len(".in_sum2")] for t in itensors if t["name"].endswith(".in_sum2")}
@@ -469,6 +543,7 @@ def main():
                 n_fb += 1
         if n_fb:
             total = sum(tensor_bytes(t["dims"], choice[t["name"]]) for t in tensors)
+            fallback_kind = "non_iq"
             print(f"imatrix fallback: {n_fb} tensors missing from imatrix -> Q4_K")
     else:
         # IQ2/IQ3 need an importance matrix; without one, step up to the
@@ -487,6 +562,7 @@ def main():
             n_fb += 1
         if n_fb:
             total = sum(tensor_bytes(t["dims"], choice[t["name"]]) for t in tensors)
+            fallback_kind = "non_iq"
             print(f"no imatrix: {n_fb} IQ tensors stepped up to non-IQ types (pass --imatrix for IQ2/IQ3)")
     print(f"allocated size={total/1e9:.2f}GB ({total*8/n_params:.3f} bpw)")
     type_file = args.out + ".types.txt"
@@ -528,6 +604,8 @@ def main():
         run(cmd, log)
         size = os.path.getsize(args.out)
         result = {"iter": it, "size_bytes": size, "bpw": size * 8 / max(budget_params, 1)}
+        if fallback_kind:
+            result["fallback"] = fallback_kind
 
         model_path = args.out
         ple_shard = None
