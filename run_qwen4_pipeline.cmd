@@ -569,6 +569,10 @@ if "%SKIP_TRAIN%"=="1" (
   echo   [SKIP] --skip-train set.
   goto :stage4
 )
+if not defined RESUME_CKPT if exist "%ADAPTER_DIR%\checkpoint-*" (
+  set "RESUME_CKPT=auto"
+  echo   [INFO] Found saved checkpoints under %ADAPTER_DIR%; using --resume-from-checkpoint auto.
+)
 set "TRAIN_EXTRA="
 if defined OFFLOAD_EXPERTS set "TRAIN_EXTRA=%TRAIN_EXTRA% --offload-experts %OFFLOAD_EXPERTS%"
 if defined RESUME_CKPT set "TRAIN_EXTRA=%TRAIN_EXTRA% --resume-from-checkpoint "%RESUME_CKPT%""

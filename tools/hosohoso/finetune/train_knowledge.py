@@ -408,6 +408,28 @@ def inkling2_lora_targets(model) -> list[str]:
     return targets or default_targets
 
 
+def _verify_merged_checkpoint(out_dir: str) -> None:
+    """Check that a merged export has config.json and every indexed shard."""
+    cfg = os.path.join(out_dir, "config.json")
+    if not os.path.isfile(cfg):
+        raise RuntimeError(f"merged export is incomplete: missing {cfg}")
+    index_path = os.path.join(out_dir, "model.safetensors.index.json")
+    if os.path.isfile(index_path):
+        with open(index_path, encoding="utf-8") as f:
+            index = json.load(f)
+        shards = sorted(set((index.get("weight_map") or {}).values()))
+        if not shards:
+            raise RuntimeError(f"merged export is incomplete: {index_path} lists no shards")
+        missing = [s for s in shards if not os.path.isfile(os.path.join(out_dir, s))]
+        if missing:
+            raise RuntimeError(
+                f"merged export is incomplete: missing {len(missing)} shard(s): {', '.join(missing[:5])}"
+            )
+        return
+    if not any(n.endswith(".safetensors") for n in os.listdir(out_dir)):
+        raise RuntimeError(f"merged export is incomplete: no safetensors shard in {out_dir}")
+
+
 def export_merged(
     model,
     out_dir: str,
@@ -416,12 +438,28 @@ def export_merged(
     model_type: str | None = None,
     tokenizer=None,
 ) -> None:
-    if model_type == "inkling2_loop":
-        _export_merged_inkling2(model, out_dir, base_model_dir, shard_bytes, tokenizer=tokenizer)
-    elif model_type == "qwen4_moe":
-        _export_merged_qwen4(model, out_dir, base_model_dir, shard_bytes, tokenizer=tokenizer)
-    else:
-        _export_merged_generic(model, out_dir, base_model_dir, tokenizer)
+    """Export to <out_dir>.partial, verify config.json and shards, then rename into out_dir."""
+    final_dir = os.path.normpath(out_dir)
+    staging_dir = final_dir + ".partial"
+    if os.path.isdir(staging_dir):
+        shutil.rmtree(staging_dir)
+    try:
+        if model_type == "inkling2_loop":
+            _export_merged_inkling2(model, staging_dir, base_model_dir, shard_bytes, tokenizer=tokenizer)
+        elif model_type == "qwen4_moe":
+            _export_merged_qwen4(model, staging_dir, base_model_dir, shard_bytes, tokenizer=tokenizer)
+        else:
+            _export_merged_generic(model, staging_dir, base_model_dir, tokenizer)
+        _verify_merged_checkpoint(staging_dir)
+        if os.path.isdir(final_dir):
+            shutil.rmtree(final_dir)
+        elif os.path.exists(final_dir):
+            os.remove(final_dir)
+        os.rename(staging_dir, final_dir)
+    except BaseException:
+        shutil.rmtree(staging_dir, ignore_errors=True)
+        raise
+    print(f"EXPORT_DONE {final_dir}", flush=True)
 
 
 def _qwen4_dequant_stack(et):
@@ -602,7 +640,6 @@ def _export_merged_qwen4(
         f"wrote {total} shards ({total_bytes / 1e9:.1f} GB), {len(index_map)} tensors to {out_dir}",
         flush=True,
     )
-    print(f"EXPORT_DONE {out_dir}", flush=True)
 
 
 def load_records(path: str) -> list[str]:
@@ -974,7 +1011,6 @@ def _export_merged_generic(model, out_dir: str, base_model_dir: str | None = Non
                 shutil.copy2(src, os.path.join(out_dir, name))
 
     print(f"dequantized {n_deq} bnb linear layers; wrote merged checkpoint to {out_dir}", flush=True)
-    print(f"EXPORT_DONE {out_dir}", flush=True)
 
 
 def _export_merged_inkling2(
@@ -1142,7 +1178,6 @@ def _export_merged_inkling2(
         f"dequantized {n_deq} bnb linear layers; wrote {total} shards ({total_bytes / 1e9:.1f} GB)",
         flush=True,
     )
-    print(f"EXPORT_DONE {out_dir}", flush=True)
 
 
 def main() -> None:
@@ -1812,7 +1847,9 @@ def main() -> None:
 
     base_loss = None
     tuned_loss = None
-    if val_texts and not resume_ckpt:
+    if val_texts:
+        # The pre-training model (fresh adapter before any checkpoint load) gives the base loss,
+        # including on resumed runs; ok stays null when it cannot be computed.
         base_loss = eval_loss(val_texts, args.eval_samples)
 
     trainer.train(resume_from_checkpoint=resume_ckpt)
@@ -1865,7 +1902,12 @@ def main() -> None:
     if args.export_dir:
         export_merged(model, args.export_dir, args.model, model_type=model_type, tokenizer=tokenizer)
 
-    ok = (tuned_loss is not None and base_loss is not None and tuned_loss < base_loss) if val_texts else True
+    if not val_texts:
+        ok = True
+    elif tuned_loss is not None and base_loss is not None:
+        ok = tuned_loss < base_loss
+    else:
+        ok = None
     print(
         "TRAIN_DONE "
         + json.dumps(
