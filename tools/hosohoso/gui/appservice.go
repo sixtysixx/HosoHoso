@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -9,7 +11,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 type CompressRequest struct {
@@ -35,12 +40,12 @@ type CompressRequest struct {
 }
 
 type HosoHosoRequest struct {
-	Backend      string `json:"backend"`
+	Backend        string `json:"backend"`
 	HosoHosoDir    string `json:"hosohosoDir"`
-	Checkpoint   string `json:"checkpoint"`
+	Checkpoint     string `json:"checkpoint"`
 	HosoHosoModels string `json:"hosohosoModels"`
-	PackOut      string `json:"packOut"`
-	Mq8          bool   `json:"dq8"`
+	PackOut        string `json:"packOut"`
+	Mq8            bool   `json:"dq8"`
 }
 
 type HFDownloadRequest struct {
@@ -49,49 +54,96 @@ type HFDownloadRequest struct {
 	DestDir  string `json:"destDir"`
 }
 
+// doneEvent is the payload of the Wails "done" event.
+type doneEvent struct {
+	Success bool   `json:"success"`
+	Error   string `json:"error,omitempty"`
+}
+
 type AppService struct {
+	mu  sync.Mutex
 	cmd *exec.Cmd
 }
 
+// lineWriter splits child output into lines and emits each as a Wails "log" event.
 type lineWriter struct {
+	mu  sync.Mutex
 	buf []byte
 }
 
 func emitLog(line string) {
-	// Handled via standard stdout capture in run()
+	app := application.Get()
+	if app == nil || app.Event == nil {
+		return
+	}
+	app.Event.EmitEvent(&application.CustomEvent{Name: "log", Data: line})
 }
 
-func emitDone(success bool, errStr string) {}
+func emitDone(success bool, errStr string) {
+	app := application.Get()
+	if app == nil || app.Event == nil {
+		return
+	}
+	app.Event.EmitEvent(&application.CustomEvent{Name: "done", Data: doneEvent{Success: success, Error: errStr}})
+}
 
 func (w *lineWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	w.buf = append(w.buf, p...)
 	for {
-		idx := strings.IndexByte(string(w.buf), '\n')
+		idx := bytes.IndexByte(w.buf, '\n')
 		if idx < 0 {
 			break
 		}
-		line := string(w.buf[:idx])
+		line := strings.TrimRight(string(w.buf[:idx]), "\r")
 		w.buf = w.buf[idx+1:]
-		// no-op event emitter
-		_ = line
+		emitLog(line)
 	}
 	return len(p), nil
 }
 
 func (w *lineWriter) flush() {
-	w.buf = nil
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if len(w.buf) > 0 {
+		emitLog(strings.TrimRight(string(w.buf), "\r\n"))
+		w.buf = nil
+	}
 }
 
 func (s *AppService) run(cmd *exec.Cmd) error {
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	return cmd.Run()
+	w := &lineWriter{}
+	cmd.Stdout = w
+	cmd.Stderr = w
+	s.mu.Lock()
+	s.cmd = cmd
+	s.mu.Unlock()
+	err := cmd.Run()
+	w.flush()
+	s.mu.Lock()
+	if s.cmd == cmd {
+		s.cmd = nil
+	}
+	s.mu.Unlock()
+	if err != nil {
+		emitDone(false, err.Error())
+		return err
+	}
+	emitDone(true, "")
+	return nil
 }
 
 func (s *AppService) Stop() error {
-	if s.cmd != nil && s.cmd.Process != nil {
-		err := s.cmd.Process.Kill()
-		s.cmd = nil
+	s.mu.Lock()
+	cmd := s.cmd
+	s.cmd = nil
+	s.mu.Unlock()
+	if cmd == nil || cmd.Process == nil {
+		return nil
+	}
+	err := cmd.Process.Kill()
+	if err != nil && !errors.Is(err, os.ErrProcessDone) {
 		return err
 	}
 	return nil
@@ -239,7 +291,63 @@ func (s *AppService) hosohosoPack(req HosoHosoRequest) string {
 	if req.Mq8 {
 		suffix += "-DQ8"
 	}
-	return filepath.Join("models", base+suffix+".hosohoso")
+	name := base + suffix + ".hosohoso"
+	if req.HosoHosoDir != "" {
+		return filepath.Join(req.HosoHosoDir, "models", name)
+	}
+	return filepath.Join("models", name)
+}
+
+// qwen4TextTypes matches Q4.TEXT_TYPES in tools/convert/qwen4moe_spec.py:
+// the checkpoints that accept --dense-i8 and --head-i8.
+var qwen4TextTypes = map[string]bool{
+	"qwen4_moe":      true,
+	"qwen4_moe_text": true,
+	"qwen4_exp":      true,
+	"qwen4_exp_text": true,
+	"qwen4":          true,
+	"qwen4_text":     true,
+}
+
+// checkpointModelType returns config.json's model_type for a checkpoint dir, or "".
+func checkpointModelType(dir string) string {
+	data, err := os.ReadFile(filepath.Join(dir, "config.json"))
+	if err != nil {
+		return ""
+	}
+	var cfg struct {
+		ModelType string `json:"model_type"`
+	}
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return ""
+	}
+	return cfg.ModelType
+}
+
+// convertArgs builds the convert.py arguments for a checkpoint directory or GGUF file.
+func convertArgs(req HosoHosoRequest, checkpoint, pack string) []string {
+	args := []string{}
+	if checkpoint == "" {
+		return args
+	}
+	isGGUF := strings.HasSuffix(strings.ToLower(checkpoint), ".gguf")
+	if isGGUF {
+		args = append(args, "--gguf", checkpoint)
+	} else {
+		args = append(args, "--checkpoint", checkpoint)
+	}
+	args = append(args, "--out", pack)
+	name := filepath.Base(checkpoint)
+	if isGGUF {
+		name = strings.TrimSuffix(name, filepath.Ext(name))
+	}
+	if name != "" && name != "." {
+		args = append(args, "--name", name)
+	}
+	if req.Mq8 && !isGGUF && qwen4TextTypes[checkpointModelType(checkpoint)] {
+		args = append(args, "--dense-i8", "both", "--head-i8")
+	}
+	return args
 }
 
 func (s *AppService) HosoHosoBuild(req HosoHosoRequest) error {
@@ -266,12 +374,13 @@ func (s *AppService) HosoHosoConvert(req HosoHosoRequest) error {
 	if err != nil {
 		return err
 	}
+	checkpoint := strings.TrimSpace(req.Checkpoint)
+	if checkpoint == "" {
+		return errors.New("choose a checkpoint directory or GGUF file")
+	}
 	pack := s.hosohosoPack(req)
 	pyScript := filepath.Join("tools", "convert", "convert.py")
-	args := []string{pyScript, "--model", req.Checkpoint, "--out", pack}
-	if req.Mq8 {
-		args = append(args, "--dq8")
-	}
+	args := append([]string{pyScript}, convertArgs(req, checkpoint, pack)...)
 	cmd := exec.Command("uv", append([]string{"run", "python"}, args...)...)
 	cmd.Dir = root
 	return s.run(cmd)

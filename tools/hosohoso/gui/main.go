@@ -12,7 +12,7 @@ var assets embed.FS
 
 func init() {
 	application.RegisterEvent[string]("log")
-	application.RegisterEvent[string]("done")
+	application.RegisterEvent[doneEvent]("done")
 }
 
 func main() {

@@ -2,8 +2,7 @@
 rem Setup and launch entrypoint for HosoHoso and HosoHoso GUI.
 rem
 rem   setup_hoso.cmd              Sets up environment and launches server with NemoChonk Nano (default)
-rem   setup_hoso.cmd --hosohoso Launches the HosoHoso compression and quantization Wails desktop GUI
-rem   setup_hoso.cmd --hosohoso     Launches with Qwen4 pack instead of NemoChonk
+rem   setup_hoso.cmd --hosohoso   Launches the HosoHoso compression and quantization Wails desktop GUI
 rem
 setlocal
 rem Command-line only: Explorer a double-click starts cmd with /c and this path.
@@ -32,22 +31,22 @@ cd /d "%~dp0"
 if /I "%~1"=="--hosohoso" (
   shift
   echo Launching HosoHoso compression GUI...
-  if exist "tools\compress\gui\bin\hosohoso.exe" (
-    start "" "tools\compress\gui\bin\hosohoso.exe"
+  if exist "tools\hosohoso\gui\bin\hosohoso.exe" (
+    start "" "tools\hosohoso\gui\bin\hosohoso.exe"
     exit /b 0
   )
-  if exist "tools\compress\gui\frontend\package.json" (
+  if exist "tools\hosohoso\gui\frontend\package.json" (
     echo Building/starting HosoHoso GUI...
-    cd tools\compress\gui
+    cd tools\hosohoso\gui
     where wails3 >nul 2>nul
     if not errorlevel 1 (
       wails3 dev
       exit /b %errorlevel%
     )
-    echo wails3 CLI not found. Please install wails3 or build manually in tools\compress\gui
+    echo wails3 CLI not found. Please install wails3 or build manually in tools\hosohoso\gui
     exit /b 1
   )
-  echo HosoHoso GUI source not found in tools\compress\gui
+  echo HosoHoso GUI source not found in tools\hosohoso\gui
   exit /b 1
 )
 
