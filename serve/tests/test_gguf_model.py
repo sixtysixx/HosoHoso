@@ -1,6 +1,7 @@
 import http.client
 import io
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -14,6 +15,46 @@ sys.path.insert(0, str(ROOT))
 
 from serve.engine import gguf_model  # noqa: E402
 from serve.engine.llama_server import LlamaServerEngine  # noqa: E402
+
+
+class LlamaServerBinaryTests(unittest.TestCase):
+    def test_explicit_flag_path_wins(self):
+        with tempfile.TemporaryDirectory() as td:
+            exe = Path(td) / "custom-llama-server"
+            exe.write_bytes(b"exe")
+            got = gguf_model.llama_server_binary(["--llama-server", str(exe)])
+            self.assertEqual(got, exe.resolve())
+
+    def test_missing_explicit_path_errors(self):
+        with tempfile.TemporaryDirectory() as td:
+            missing = Path(td) / "missing-llama-server"
+            with self.assertRaises(ValueError) as cm:
+                gguf_model.llama_server_binary(["--llama-server", str(missing)])
+            self.assertIn("--llama-server", str(cm.exception))
+
+    def test_env_var_is_ignored_and_repo_candidates_work(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bin_llama = root / "bin" / "llama"
+            bin_llama.mkdir(parents=True)
+            name = "llama-server.exe" if os.name == "nt" else "llama-server"
+            expected = bin_llama / name
+            expected.write_bytes(b"exe")
+            env_exe = root / "env-llama-server"
+            env_exe.write_bytes(b"env")
+            with mock.patch.object(gguf_model, "ROOT", root), \
+                 mock.patch.dict(os.environ, {"LLAMA_SERVER": str(env_exe)}):
+                got = gguf_model.llama_server_binary([])
+            self.assertEqual(got, expected.resolve())
+
+    def test_missing_binary_error_names_flag(self):
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch.object(gguf_model, "ROOT", Path(td)):
+                with self.assertRaises(ValueError) as cm:
+                    gguf_model.llama_server_binary([])
+            msg = str(cm.exception)
+            self.assertIn("--llama-server", msg)
+            self.assertNotIn("LLAMA_SERVER", msg)
 
 
 class GgufModelConfigTests(unittest.TestCase):

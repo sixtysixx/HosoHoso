@@ -20,22 +20,33 @@ TOKENIZER_SECTIONS = ("vocab.json", "merges.txt", "token_type.json", "tokenizer.
 GGUF_ARCHITECTURES = {"nemochonk", "nemotron_h", "nemotron_h_moe", "nemotron_h_omni", "muse-glimmer", "gemma4"}
 
 
-def llama_server_binary() -> Path:
-    """The llama-server executable used by the GGUF backend."""
-    candidates = []
-    env = os.environ.get("LLAMA_SERVER")
-    if env:
-        candidates.append(Path(env).expanduser())
-    candidates += [
-        ROOT / "bin" / "llama" / "llama-server.exe",
-        ROOT / "bin" / "llama-server.exe",
-        ROOT / "artifacts" / "llama.cpp" / "build-hoso" / "bin" / "llama-server.exe",
-        ROOT / "artifacts" / "llama.cpp" / "build-hoso" / "bin" / "Release" / "llama-server.exe",
-    ]
-    for path in candidates:
+def llama_server_binary(engine_words: list[str] | None = None) -> Path:
+    """The llama-server executable used by the GGUF backend.
+
+    An explicit `--llama-server PATH` in the engine flags wins; otherwise the repo-relative
+    locations are tried with the platform's executable name first.
+    """
+    explicit = flag_value(engine_words or [], "--llama-server")
+    if explicit:
+        path = Path(explicit).expanduser()
         if path.is_file():
             return path.resolve()
-    raise ValueError("llama-server.exe not found: build llama.cpp with GGUF model support or set LLAMA_SERVER")
+        raise ValueError(f"llama-server not found at --llama-server path: {path}")
+    names = ("llama-server.exe", "llama-server") if os.name == "nt" else ("llama-server", "llama-server.exe")
+    dirs = (
+        ROOT / "bin" / "llama",
+        ROOT / "bin",
+        ROOT / "artifacts" / "llama.cpp" / "build-hoso" / "bin",
+        ROOT / "artifacts" / "llama.cpp" / "build-hoso" / "bin" / "Release",
+    )
+    for directory in dirs:
+        for name in names:
+            path = directory / name
+            if path.is_file():
+                return path.resolve()
+    raise ValueError(
+        "llama-server not found: build llama.cpp with GGUF model support or pass --llama-server PATH"
+    )
 
 
 def _metadata(path: Path) -> dict:
@@ -143,7 +154,7 @@ def model_config(a, engine_words: list[str]) -> dict:
     alias = a.alias or str(meta.get("general.name") or path.stem)
     eos = _u(meta, "tokenizer.ggml.eos_token_id", 2)
     sampling = sampling_defaults({"gguf_kv": meta})
-    binary = llama_server_binary()
+    binary = llama_server_binary(engine_words)
     prompt_cache_dir = cache / "prompt-cache"
     prompt_cache_dir.mkdir(parents=True, exist_ok=True)
     llama_args = [
