@@ -19,10 +19,15 @@ rem   --force-download [FORCE_DOWNLOAD=1]        Re-download even if snapshot fi
 rem   --preset NAME [PRESET]                     Benchmark preset under data\benchmarks\finetune\ (default: general)
 rem   --train-file PATH [TRAIN_FILE]             Override preset train.jsonl
 rem   --val-file PATH [VAL_FILE]                 Override preset val.jsonl
-rem   --max-steps N [MAX_STEPS]                  QLoRA steps (default: 100)
+rem   --max-steps N [MAX_STEPS]                  QLoRA max-step ceiling; stops early on overfit (default: 100)
 rem   --seq-len N [SEQ_LEN]                      QLoRA sequence length (default: 1024)
-rem   --lr RATE [LR]                             Learning rate (default: 1e-4)
+rem   --lr RATE [LR]                             Learning rate (default: 2e-4)
 rem   --warmup-ratio F [WARMUP_RATIO]            LR warmup ratio (default: 0.05)
+rem   --early-stopping-patience N [EARLY_STOPPING] Stop after N evals without improvement, save best (default: 5)
+rem   --no-stall [NO_STALL=1]                    Stop on stalled or divergent loss and save best
+rem   --packing / --no-packing [PACKING]         Pack short records into seq-len chunks (default: 1)
+rem   --optim NAME [OPTIM]                       auto^|paged_adamw_8bit^|adamw_8bit^|adamw_torch_fused (default: auto)
+rem   --max-grad-norm F [MAX_GRAD_NORM]          Gradient clipping norm (default: 0.5)
 rem   --lr-scheduler-type T [LR_SCHEDULER]       LR scheduler type (default: cosine)
 rem   --grad-accum N [GRAD_ACCUM]                Gradient accumulation steps (default: 8)
 rem   --lora-r N [LORA_R]                        LoRA rank (default: 16)
@@ -57,6 +62,7 @@ rem   --skip-convert-gguf [SKIP_CONVERT_GGUF=1]  Skip Stage 4
 rem   --skip-compress [SKIP_COMPRESS=1]          Skip Stage 6
 rem   --skip-pack [SKIP_PACK=1]                  Skip Stage 7
 rem   --dry-run [DRY_RUN=1]                      Print resolved paths, checks, and commands only
+rem   --verbose [VERBOSE=1]                      Log resolved commands, interpreters, and training details
 rem   -h, --help                                 Show this help and exit
 rem
 rem Additional environment variable:
@@ -107,8 +113,13 @@ if not defined PACK_INTERMEDIATES set "PACK_INTERMEDIATES=0"
 if not defined PRESET set "PRESET=general"
 if not defined MAX_STEPS set "MAX_STEPS=100"
 if not defined SEQ_LEN set "SEQ_LEN=1024"
-if not defined LR set "LR=1e-4"
+if not defined LR set "LR=2e-4"
 if not defined WARMUP_RATIO set "WARMUP_RATIO=0.05"
+if not defined EARLY_STOPPING set "EARLY_STOPPING=5"
+if not defined NO_STALL set "NO_STALL=0"
+if not defined PACKING set "PACKING=1"
+if not defined OPTIM set "OPTIM=auto"
+if not defined MAX_GRAD_NORM set "MAX_GRAD_NORM=0.5"
 if not defined LR_SCHEDULER set "LR_SCHEDULER=cosine"
 if not defined GRAD_ACCUM set "GRAD_ACCUM=8"
 if not defined LORA_R set "LORA_R=16"
@@ -133,6 +144,7 @@ if not defined SKIP_CONVERT_GGUF set "SKIP_CONVERT_GGUF=0"
 if not defined SKIP_COMPRESS set "SKIP_COMPRESS=0"
 if not defined SKIP_PACK set "SKIP_PACK=0"
 if not defined DRY_RUN set "DRY_RUN=0"
+if not defined VERBOSE set "VERBOSE=0"
 
 rem ---------------------------------------------------------------------------
 rem CLI argument parsing
@@ -154,6 +166,12 @@ if "%~1"=="--max-steps" (call :set_opt MAX_STEPS "%~1" "%~2" || exit /b 1) & shi
 if "%~1"=="--seq-len" (call :set_opt SEQ_LEN "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
 if "%~1"=="--lr" (call :set_opt LR "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
 if "%~1"=="--warmup-ratio" (call :set_opt WARMUP_RATIO "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
+if "%~1"=="--early-stopping-patience" (call :set_opt EARLY_STOPPING "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
+if "%~1"=="--no-stall" set "NO_STALL=1" & shift & goto :parse_args
+if "%~1"=="--packing" set "PACKING=1" & shift & goto :parse_args
+if "%~1"=="--no-packing" set "PACKING=0" & shift & goto :parse_args
+if "%~1"=="--optim" (call :set_opt OPTIM "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
+if "%~1"=="--max-grad-norm" (call :set_opt MAX_GRAD_NORM "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
 if "%~1"=="--lr-scheduler-type" (call :set_opt LR_SCHEDULER "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
 if "%~1"=="--grad-accum" (call :set_opt GRAD_ACCUM "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
 if "%~1"=="--lora-r" (call :set_opt LORA_R "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
@@ -188,6 +206,7 @@ if "%~1"=="--skip-convert-gguf" set "SKIP_CONVERT_GGUF=1" & shift & goto :parse_
 if "%~1"=="--skip-compress" set "SKIP_COMPRESS=1" & shift & goto :parse_args
 if "%~1"=="--skip-pack" set "SKIP_PACK=1" & shift & goto :parse_args
 if "%~1"=="--dry-run" set "DRY_RUN=1" & shift & goto :parse_args
+if "%~1"=="--verbose" set "VERBOSE=1" & shift & goto :parse_args
 echo [ERROR] Unknown flag: %~1
 echo Run "%~nx0 --help" for usage.
 exit /b 1
@@ -354,6 +373,8 @@ echo   Repo ID          : %REPO_ID%
 echo   Output dir       : %OUT_DIR%
 echo   HF base dir      : %HF_DIR%
 echo   Preset           : %PRESET%
+echo   QLoRA stops      : max-steps=%MAX_STEPS%, patience=%EARLY_STOPPING% evals, no-stall=%NO_STALL%
+echo   QLoRA train      : lr=%LR%, packing=%PACKING%, optim=%OPTIM%, max-grad-norm=%MAX_GRAD_NORM%
 echo   Train JSONL      : %TRAIN_FILE%
 echo   Val JSONL        : %VAL_FILE%
 echo   Uncensor         : %UNCENSOR% ^(blank = off^)
@@ -371,6 +392,11 @@ echo   Pack output      : %PACK_OUT% ^(name=%PACK_NAME%^)
 echo   Base Python      : %BASE_PY_CMD%
 echo   uv               : %UV_EXE%
 echo   Dry run          : %DRY_RUN%
+echo   Verbose          : %VERBOSE%
+if "%VERBOSE%"=="1" echo   TRAIN_PY_CMD     : %TRAIN_PY_CMD%
+if "%VERBOSE%"=="1" echo   CONVERT_PY_CMD   : %CONVERT_PY_CMD%
+if "%VERBOSE%"=="1" echo   ABLITERATE_PY_CMD: %ABLITERATE_PY_CMD%
+if "%VERBOSE%"=="1" echo   COMPRESS_PY_CMD  : %COMPRESS_PY_CMD%
 echo ============================================================================
 
 rem ---------------------------------------------------------------------------
@@ -475,6 +501,7 @@ if not defined HF_PY_CMD (
   exit /b 1
 )
 if not exist "%HF_DIR%" mkdir "%HF_DIR%"
+if "%VERBOSE%"=="1" echo   [CMD] %HF_PY_CMD% -c "snapshot_download(repo_id=%REPO_ID%, local_dir=%HF_DIR%)"
 %HF_PY_CMD% -c "import sys; from huggingface_hub import snapshot_download; snapshot_download(repo_id=sys.argv[1], local_dir=sys.argv[2])" "%REPO_ID%" "%HF_DIR%"
 set "_RC=%errorlevel%"
 if not "%_RC%"=="0" (
@@ -505,6 +532,7 @@ if "%DRY_RUN%"=="1" (
   call :pack_stage_ckpt "2" "%STAGE2_PACK%" "%OATHBURN_DIR%" "%PACK_NAME%-stage2-oathburn"
   goto :stage3
 )
+if "%VERBOSE%"=="1" echo   [CMD] %BASE_PY_CMD% tools\hosohoso\abliteration\oathburn_stage.py %OATHBURN_ARGS%
 %BASE_PY_CMD% tools\hosohoso\abliteration\oathburn_stage.py %OATHBURN_ARGS%
 set "_RC=%errorlevel%"
 if not "%_RC%"=="0" (
@@ -526,13 +554,19 @@ if "%SKIP_TRAIN%"=="1" (
 set "TRAIN_EXTRA="
 if defined OFFLOAD_EXPERTS set "TRAIN_EXTRA=%TRAIN_EXTRA% --offload-experts %OFFLOAD_EXPERTS%"
 if defined RESUME_CKPT set "TRAIN_EXTRA=%TRAIN_EXTRA% --resume-from-checkpoint "%RESUME_CKPT%""
+if "%NO_STALL%"=="1" set "TRAIN_EXTRA=%TRAIN_EXTRA% --no-stall"
+if "%PACKING%"=="1" set "TRAIN_EXTRA=%TRAIN_EXTRA% --packing"
+if defined OPTIM set "TRAIN_EXTRA=%TRAIN_EXTRA% --optim %OPTIM%"
+if defined MAX_GRAD_NORM set "TRAIN_EXTRA=%TRAIN_EXTRA% --max-grad-norm %MAX_GRAD_NORM%"
+if "%VERBOSE%"=="1" set "TRAIN_EXTRA=%TRAIN_EXTRA% --verbose"
 if "%DRY_RUN%"=="1" (
-  echo   [DRY-RUN] %TRAIN_PY_CMD% tools\hosohoso\finetune\train_knowledge.py --model "%TRAIN_MODEL%" --train "%TRAIN_FILE%" --val "%VAL_FILE%" --out "%ADAPTER_DIR%" --export-dir "%MERGED_DIR%" --max-steps %MAX_STEPS% --seq-len %SEQ_LEN% --lr %LR% --warmup-ratio %WARMUP_RATIO% --lr-scheduler-type %LR_SCHEDULER% --grad-accum %GRAD_ACCUM% --lora-r %LORA_R% --lora-alpha %LORA_ALPHA% --lora-dropout %LORA_DROPOUT%%TRAIN_EXTRA%
+  echo   [DRY-RUN] %TRAIN_PY_CMD% tools\hosohoso\finetune\train_knowledge.py --model "%TRAIN_MODEL%" --train "%TRAIN_FILE%" --val "%VAL_FILE%" --out "%ADAPTER_DIR%" --export-dir "%MERGED_DIR%" --max-steps %MAX_STEPS% --seq-len %SEQ_LEN% --lr %LR% --warmup-ratio %WARMUP_RATIO% --lr-scheduler-type %LR_SCHEDULER% --grad-accum %GRAD_ACCUM% --lora-r %LORA_R% --lora-alpha %LORA_ALPHA% --lora-dropout %LORA_DROPOUT% --early-stopping-patience %EARLY_STOPPING%%TRAIN_EXTRA%
   call :pack_stage_ckpt "3" "%STAGE3_PACK%" "%MERGED_DIR%" "%PACK_NAME%-stage3-merged"
   goto :stage4
 )
 if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
-%TRAIN_PY_CMD% tools\hosohoso\finetune\train_knowledge.py --model "%TRAIN_MODEL%" --train "%TRAIN_FILE%" --val "%VAL_FILE%" --out "%ADAPTER_DIR%" --export-dir "%MERGED_DIR%" --max-steps %MAX_STEPS% --seq-len %SEQ_LEN% --lr %LR% --warmup-ratio %WARMUP_RATIO% --lr-scheduler-type %LR_SCHEDULER% --grad-accum %GRAD_ACCUM% --lora-r %LORA_R% --lora-alpha %LORA_ALPHA% --lora-dropout %LORA_DROPOUT%%TRAIN_EXTRA%
+if "%VERBOSE%"=="1" echo   [CMD] %TRAIN_PY_CMD% tools\hosohoso\finetune\train_knowledge.py --model "%TRAIN_MODEL%" --train "%TRAIN_FILE%" --val "%VAL_FILE%" --out "%ADAPTER_DIR%" --export-dir "%MERGED_DIR%" --max-steps %MAX_STEPS% --seq-len %SEQ_LEN% --lr %LR% --warmup-ratio %WARMUP_RATIO% --lr-scheduler-type %LR_SCHEDULER% --grad-accum %GRAD_ACCUM% --lora-r %LORA_R% --lora-alpha %LORA_ALPHA% --lora-dropout %LORA_DROPOUT% --early-stopping-patience %EARLY_STOPPING%%TRAIN_EXTRA%
+%TRAIN_PY_CMD% tools\hosohoso\finetune\train_knowledge.py --model "%TRAIN_MODEL%" --train "%TRAIN_FILE%" --val "%VAL_FILE%" --out "%ADAPTER_DIR%" --export-dir "%MERGED_DIR%" --max-steps %MAX_STEPS% --seq-len %SEQ_LEN% --lr %LR% --warmup-ratio %WARMUP_RATIO% --lr-scheduler-type %LR_SCHEDULER% --grad-accum %GRAD_ACCUM% --lora-r %LORA_R% --lora-alpha %LORA_ALPHA% --lora-dropout %LORA_DROPOUT% --early-stopping-patience %EARLY_STOPPING%%TRAIN_EXTRA%
 set "_RC=%errorlevel%"
 call :check_rc "Stage 3 failed: train_knowledge.py" || exit /b 1
 call :pack_stage_ckpt "3" "%STAGE3_PACK%" "%MERGED_DIR%" "%PACK_NAME%-stage3-merged"
@@ -553,6 +587,7 @@ if "%SKIP_CONVERT_GGUF%"=="1" (
     call :pack_stage_gguf "4" "%STAGE4_PACK%" "%BF16_GGUF%" "%PACK_NAME%-stage4-bf16"
   ) else (
     if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
+    if "%VERBOSE%"=="1" echo   [CMD] %CONVERT_PY_CMD% "%CONVERT_SCRIPT%" "%MERGED_DIR%" --outfile "%BF16_GGUF%" --outtype bf16
     %CONVERT_PY_CMD% "%CONVERT_SCRIPT%" "%MERGED_DIR%" --outfile "%BF16_GGUF%" --outtype bf16
     set "_RC=%errorlevel%"
     call :check_rc "Stage 4 failed: convert_hf_to_gguf.py" || exit /b 1
@@ -574,6 +609,7 @@ if "%NO_ABLITERATE%"=="0" (
     call :pack_stage_gguf "5" "%STAGE5_PACK%" "%ABL_GGUF%" "%PACK_NAME%-stage5-abliterated"
   ) else (
     if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
+    if "%VERBOSE%"=="1" echo   [CMD] %ABLITERATE_PY_CMD% tools\hosohoso\abliteration\abliterate.py --model "%BF16_GGUF%" --out "%ABL_GGUF%" --direction "%ABL_DIR%" --layer %ABL_LAYER% --strength %ABL_STRENGTH% --force
     %ABLITERATE_PY_CMD% tools\hosohoso\abliteration\abliterate.py --model "%BF16_GGUF%" --out "%ABL_GGUF%" --direction "%ABL_DIR%" --layer %ABL_LAYER% --strength %ABL_STRENGTH% --force
     set "_RC=%errorlevel%"
     call :check_rc "Stage 5 failed: abliterate.py" || exit /b 1
@@ -590,6 +626,7 @@ if not exist "%CALIBRATION%" (
     echo   [DRY-RUN] generate calibration text "%CALIBRATION%" from "%TRAIN_FILE%" and "%VAL_FILE%"
   ) else (
     if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
+    if "%VERBOSE%"=="1" echo   [CMD] generate calibration text "%CALIBRATION%" from "%TRAIN_FILE%" and "%VAL_FILE%"
     %BASE_PY_CMD% -c "import json, pathlib, sys; out=pathlib.Path(sys.argv[1]); out.parent.mkdir(parents=True, exist_ok=True); texts=[t.strip() for p in sys.argv[2:] for l in pathlib.Path(p).read_text(encoding='utf-8').splitlines() if l.strip() for t in [json.loads(l).get('text')] if isinstance(t, str) and t.strip()]; out.write_text('\n\n'.join(texts)+'\n', encoding='utf-8'); print(f'wrote {len(texts)} calibration entries to {out}')" "%CALIBRATION%" "%TRAIN_FILE%" "%VAL_FILE%"
     set "_RC=%errorlevel%"
     call :check_rc "Stage 5 failed: calibration text generation" || exit /b 1
@@ -606,6 +643,7 @@ if "%SKIP_IMATRIX%"=="1" (
   if "%DRY_RUN%"=="1" (
     echo   [DRY-RUN] "%LLAMA_DIR%\llama-imatrix.exe" -m "%COMPRESS_SRC%" -f "%CALIBRATION%" -o "%IMATRIX%" -dev none
   ) else (
+    if "%VERBOSE%"=="1" echo   [CMD] "%LLAMA_DIR%\llama-imatrix.exe" -m "%COMPRESS_SRC%" -f "%CALIBRATION%" -o "%IMATRIX%" -dev none
     "%LLAMA_DIR%\llama-imatrix.exe" -m "%COMPRESS_SRC%" -f "%CALIBRATION%" -o "%IMATRIX%" -dev none
     set "_RC=%errorlevel%"
     call :check_rc "Stage 5 failed: llama-imatrix.exe" || exit /b 1
@@ -628,6 +666,7 @@ if "%DRY_RUN%"=="1" (
   call :pack_stage_gguf "6" "%STAGE6_PACK%" "%QUANT_GGUF%" "%PACK_NAME%-stage6-quantized"
   goto :stage7
 )
+if "%VERBOSE%"=="1" echo   [CMD] %COMPRESS_PY_CMD% %COMPRESS_ARGS%
 %COMPRESS_PY_CMD% %COMPRESS_ARGS%
 set "_RC=%errorlevel%"
 if not "%_RC%"=="0" (
@@ -661,6 +700,7 @@ if "%DRY_RUN%"=="1" (
 )
 if not exist "%PACK_PARENT%" mkdir "%PACK_PARENT%"
 if defined FINAL_SECTIONS if exist "%FINAL_SECTIONS%" (
+  if "%VERBOSE%"=="1" echo   [CMD] %BASE_PY_CMD% tools\convert\convert.py --gguf "%QUANT_GGUF%" --sections-from "%FINAL_SECTIONS%" --compat-bf16 --out "%PACK_OUT%" --name "%PACK_NAME%" --force
   %BASE_PY_CMD% tools\convert\convert.py --gguf "%QUANT_GGUF%" --sections-from "%FINAL_SECTIONS%" --compat-bf16 --out "%PACK_OUT%" --name "%PACK_NAME%" --force
   set "_RC=%errorlevel%"
   call :check_rc "Stage 7 failed: convert.py" || exit /b 1
@@ -671,6 +711,7 @@ if exist "%MERGED_DIR%\config.json" (
   set "_S7_EXDEV=--expert-device cpu"
   %BASE_PY_CMD% -c "import torch; assert torch.cuda.is_available()" >nul 2>nul
   if not errorlevel 1 set "_S7_EXDEV=--expert-device cuda --expert-batch 16"
+  if "%VERBOSE%"=="1" echo   [CMD] %BASE_PY_CMD% tools\convert\convert.py --checkpoint "%MERGED_DIR%" --out "%PACK_OUT%" --name "%PACK_NAME%" %_S7_EXDEV% --force
   %BASE_PY_CMD% tools\convert\convert.py --checkpoint "%MERGED_DIR%" --out "%PACK_OUT%" --name "%PACK_NAME%" %_S7_EXDEV% --force
   set "_RC=%errorlevel%"
   call :check_rc "Stage 7 failed: convert.py" || exit /b 1
@@ -753,6 +794,7 @@ if "%DRY_RUN%"=="1" (
 )
 if not exist "%STAGE_PACK_DIR%" mkdir "%STAGE_PACK_DIR%"
 echo   [STAGE %_PS_NUM% HOSO] Packing "%_PS_DIR%" -^> "%_PS_OUT%" ^(%_PS_EXDEV%^)
+if "%VERBOSE%"=="1" echo   [CMD] %BASE_PY_CMD% tools\convert\convert.py --checkpoint "%_PS_DIR%" --out "%_PS_OUT%" --name "%_PS_NAME%" %_PS_EXDEV% --force
 %BASE_PY_CMD% tools\convert\convert.py --checkpoint "%_PS_DIR%" --out "%_PS_OUT%" --name "%_PS_NAME%" %_PS_EXDEV% --force
 set "_RC=%errorlevel%"
 if not "%_RC%"=="0" (
@@ -791,6 +833,7 @@ if not exist "%_PG_SEC%" (
 )
 if not exist "%STAGE_PACK_DIR%" mkdir "%STAGE_PACK_DIR%"
 echo   [STAGE %_PG_NUM% HOSO] Packing "%_PG_GGUF%" -^> "%_PG_OUT%" ^(sections-from "%_PG_SEC%"^)
+if "%VERBOSE%"=="1" echo   [CMD] %BASE_PY_CMD% tools\convert\convert.py --gguf "%_PG_GGUF%" --sections-from "%_PG_SEC%" --compat-bf16 --out "%_PG_OUT%" --name "%_PG_NAME%" --force
 %BASE_PY_CMD% tools\convert\convert.py --gguf "%_PG_GGUF%" --sections-from "%_PG_SEC%" --compat-bf16 --out "%_PG_OUT%" --name "%_PG_NAME%" --force
 set "_RC=%errorlevel%"
 if not "%_RC%"=="0" (
@@ -851,17 +894,17 @@ if defined PY_TRAIN (
   exit /b 0
 )
 if defined BASE_PY_CMD (
-  %BASE_PY_CMD% -c "import torch, transformers, peft, bitsandbytes, accelerate, safetensors, numpy; assert torch.cuda.is_available()" >nul 2>nul
+  %BASE_PY_CMD% -c "import torch, transformers, peft, bitsandbytes, accelerate, safetensors, numpy, tiktoken; assert torch.cuda.is_available()" >nul 2>nul
   if not errorlevel 1 (
     set "TRAIN_PY_CMD=%BASE_PY_CMD%"
     exit /b 0
   )
 )
 if defined UV_EXE (
-  set "TRAIN_PY_CMD="%UV_EXE%" run --with torch==2.11.0+cu128 --with transformers --with peft --with bitsandbytes --with accelerate --with safetensors --with numpy --extra-index-url https://download.pytorch.org/whl/cu128 python"
+  set "TRAIN_PY_CMD="%UV_EXE%" run --with torch==2.11.0+cu128 --with transformers --with peft --with bitsandbytes --with accelerate --with safetensors --with numpy --with tiktoken --extra-index-url https://download.pytorch.org/whl/cu128 python"
   echo [WARN] Base Python lacks CUDA torch or training deps ^(peft/bitsandbytes/accelerate^); Stage 3 will use uv run with torch==2.11.0+cu128.
 ) else (
-  set "TRAIN_PY_CMD=uv run --with torch==2.11.0+cu128 --with transformers --with peft --with bitsandbytes --with accelerate --with safetensors --with numpy --extra-index-url https://download.pytorch.org/whl/cu128 python"
+  set "TRAIN_PY_CMD=uv run --with torch==2.11.0+cu128 --with transformers --with peft --with bitsandbytes --with accelerate --with safetensors --with numpy --with tiktoken --extra-index-url https://download.pytorch.org/whl/cu128 python"
   echo [WARN] Base Python lacks CUDA torch or training deps and uv is not on PATH. Install uv or set PY_TRAIN.
 )
 exit /b 0
@@ -872,17 +915,17 @@ if defined PY_TRAIN (
   exit /b 0
 )
 if defined BASE_PY_CMD (
-  %BASE_PY_CMD% -c "import torch, transformers, numpy" >nul 2>nul
+  %BASE_PY_CMD% -c "import torch, transformers, numpy, tiktoken" >nul 2>nul
   if not errorlevel 1 (
     set "CONVERT_PY_CMD=%BASE_PY_CMD%"
     exit /b 0
   )
 )
 if defined UV_EXE (
-  set "CONVERT_PY_CMD="%UV_EXE%" run --with torch --with transformers --with numpy python"
+  set "CONVERT_PY_CMD="%UV_EXE%" run --with torch --with transformers --with numpy --with tiktoken python"
   echo [INFO] Base Python lacks torch/transformers/numpy; Stage 4 will use uv fallback.
 ) else (
-  set "CONVERT_PY_CMD=uv run --with torch --with transformers --with numpy python"
+  set "CONVERT_PY_CMD=uv run --with torch --with transformers --with numpy --with tiktoken python"
   echo [WARN] Base Python lacks torch/transformers/numpy and uv is not on PATH.
 )
 exit /b 0
@@ -941,10 +984,16 @@ echo   --force-download          Re-download even if snapshot exists
 echo   --preset NAME             Benchmark preset under data\benchmarks\finetune\ (default: general)
 echo   --train-file PATH         Override preset train.jsonl
 echo   --val-file PATH           Override preset val.jsonl
-echo   --max-steps N             QLoRA max steps (default: 100)
+echo   --max-steps N             QLoRA max-step ceiling; stops early on overfit (default: 100)
 echo   --seq-len N               QLoRA sequence length (default: 1024)
-echo   --lr RATE                 Learning rate (default: 1e-4)
+echo   --lr RATE                 Learning rate (default: 2e-4)
 echo   --warmup-ratio F          LR warmup ratio (default: 0.05)
+echo   --early-stopping-patience N Stop after N evals without validation improvement and save the best checkpoint (default: 5)
+echo   --no-stall                Stop on stalled or divergent loss and save the best checkpoint
+echo   --packing                 Pack short training records into seq-len chunks (default: on)
+echo   --no-packing              Disable sample packing
+echo   --optim NAME              auto^|paged_adamw_8bit^|adamw_8bit^|adamw_torch_fused (default: auto)
+echo   --max-grad-norm F         Gradient clipping norm (default: 0.5)
 echo   --lr-scheduler-type T     LR scheduler type (default: cosine)
 echo   --grad-accum N            Gradient accumulation steps (default: 8)
 echo   --lora-r N                LoRA rank (default: 16)
@@ -981,6 +1030,7 @@ echo   --skip-convert-gguf       Skip Stage 4
 echo   --skip-compress           Skip Stage 6
 echo   --skip-pack               Skip Stage 7
 echo   --dry-run                 Print resolved paths, prerequisite checks, and commands without running
+echo   --verbose                 Log resolved commands, interpreters, and training details
 echo   -h, --help                Show this help and exit
 echo.
 echo Environment overrides:

@@ -45,9 +45,11 @@ from __future__ import annotations
 import argparse
 import gc
 import json
+import math
 import os
 import shutil
 import sys
+import time
 
 TOKENIZER_FILES = (
     "tokenizer.json",
@@ -1162,11 +1164,22 @@ def main() -> None:
     ap.add_argument("--lora-alpha", type=int, default=32)
     ap.add_argument("--lora-dropout", type=float, default=0.1)
     ap.add_argument("--grad-accum", type=int, default=4)
+    ap.add_argument("--packing", action=argparse.BooleanOptionalAction, default=False,
+                    help="pack short training records into seq-len chunks to cut padding (default: off)")
+    ap.add_argument("--optim", default="auto",
+                    choices=["auto", "adamw_torch_fused", "adamw_torch", "paged_adamw_8bit", "adamw_8bit"],
+                    help="optimizer (default: auto: paged_adamw_8bit on CUDA, adamw_torch on CPU)")
+    ap.add_argument("--max-grad-norm", type=float, default=1.0,
+                    help="gradient clipping norm (default: 1.0; 0.3-0.5 can tame QLoRA spikes)")
+    ap.add_argument("--verbose", action="store_true",
+                    help="log training configuration, dataset stats, and evaluation decisions")
     ap.add_argument("--eval-samples", type=int, default=16)
     ap.add_argument("--eval-steps", type=int, default=None,
-                    help="evaluate and checkpoint every N steps when --val is provided (defaults to max(1, max_steps // 4))")
+                    help="evaluate and checkpoint every N steps when --val is provided (defaults to max_steps // (patience + 1))")
     ap.add_argument("--early-stopping-patience", type=int, default=2,
                     help="stop after N evals without val_loss improvement when --val is provided (0 disables)")
+    ap.add_argument("--no-stall", action="store_true",
+                    help="stop on non-finite or stalled loss, or diverging eval loss, and save the best checkpoint")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--offload-experts", type=str, default=None,
                     help="layers whose expert stacks stay in CPU RAM (inkling2_loop default 15; qwen4_moe default: auto by free VRAM, or pass an int)")
@@ -1190,8 +1203,8 @@ def main() -> None:
         AutoModelForCausalLM,
         AutoTokenizer,
         BitsAndBytesConfig,
-        EarlyStoppingCallback,
         Trainer,
+        TrainerCallback,
         TrainingArguments,
     )
     from peft import LoraConfig, PeftModel, get_peft_model
@@ -1492,15 +1505,17 @@ def main() -> None:
         return [list(ids) for ids in batch["input_ids"]]
 
     class IdsDataset(torch.utils.data.Dataset):
-        def __init__(self, records: list[list[int]]):
+        def __init__(self, records: list[list[int]], labels: list[list[int]] | None = None):
             self.records = records
+            self.labels = labels
 
         def __len__(self) -> int:
             return len(self.records)
 
         def __getitem__(self, i: int) -> dict:
             ids = self.records[i]
-            return {"input_ids": ids, "labels": _make_labels(ids)}
+            lbls = self.labels[i] if self.labels is not None else _make_labels(ids)
+            return {"input_ids": ids, "labels": lbls}
 
     def collate(batch: list[dict]) -> dict:
         max_len = max(len(b["input_ids"]) for b in batch)
@@ -1550,7 +1565,45 @@ def main() -> None:
     if not train_texts:
         print("error: no non-empty training records", file=sys.stderr)
         sys.exit(1)
-    train_ds = IdsDataset(tokenize_corpus(train_texts))
+    train_token_lists = tokenize_corpus(train_texts)
+    if args.packing:
+        sep_id = tokenizer.eos_token_id
+        packed_ids: list[list[int]] = []
+        packed_labels: list[list[int]] = []
+        cur_ids: list[int] = []
+        cur_labels: list[int] = []
+        for ids in train_token_lists:
+            if not ids:
+                continue
+            labels = _make_labels(ids)
+            if len(ids) >= args.seq_len:
+                packed_ids.append(ids[: args.seq_len])
+                packed_labels.append(labels[: args.seq_len])
+                continue
+            extra = 1 if sep_id is not None else 0
+            if cur_ids and len(cur_ids) + len(ids) + extra > args.seq_len:
+                packed_ids.append(cur_ids)
+                packed_labels.append(cur_labels)
+                cur_ids, cur_labels = [], []
+            cur_ids.extend(ids)
+            cur_labels.extend(labels)
+            if sep_id is not None:
+                cur_ids.append(sep_id)
+                cur_labels.append(-100)
+            while len(cur_ids) >= args.seq_len:
+                packed_ids.append(cur_ids[: args.seq_len])
+                packed_labels.append(cur_labels[: args.seq_len])
+                cur_ids, cur_labels = cur_ids[args.seq_len:], cur_labels[args.seq_len:]
+        if len(cur_ids) >= 2 and any(lbl != -100 for lbl in cur_labels):
+            packed_ids.append(cur_ids)
+            packed_labels.append(cur_labels)
+        train_ds = IdsDataset(packed_ids, packed_labels)
+        print(
+            f"packed {len(train_token_lists)} training records into {len(packed_ids)} sequences (seq-len {args.seq_len})",
+            flush=True,
+        )
+    else:
+        train_ds = IdsDataset(train_token_lists)
 
     val_texts = load_records(args.val) if args.val else []
     eval_ds = IdsDataset(tokenize_corpus(val_texts[: args.eval_samples])) if val_texts else None
@@ -1559,13 +1612,132 @@ def main() -> None:
         if args.eval_steps is not None:
             eval_steps = max(1, args.eval_steps)
         elif args.max_steps > 0:
-            eval_steps = max(1, args.max_steps // 4)
+            # Evaluate often enough for the patience window to fit inside max_steps.
+            evals_per_run = args.early_stopping_patience + 1 if args.early_stopping_patience > 0 else 4
+            eval_steps = max(1, args.max_steps // evals_per_run)
         else:
             eval_steps = 1
+
+    if args.verbose:
+        lengths = [len(ids) for ids in train_token_lists if ids]
+        avg_len = sum(lengths) / len(lengths) if lengths else 0.0
+        print(
+            "TRAIN_VERBOSE "
+            + json.dumps(
+                {
+                    "model_type": model_type,
+                    "train_records": len(train_texts),
+                    "avg_tokens": round(avg_len, 1),
+                    "max_tokens": max(lengths, default=0),
+                    "train_sequences": len(train_ds),
+                    "val_records": len(val_texts),
+                    "eval_samples": min(len(val_texts), args.eval_samples),
+                    "eval_steps": eval_steps,
+                    "packing": args.packing,
+                    "seq_len": args.seq_len,
+                    "max_steps": args.max_steps,
+                    "lr": args.lr,
+                    "warmup_ratio": args.warmup_ratio,
+                    "lr_scheduler_type": args.lr_scheduler_type,
+                    "grad_accum": args.grad_accum,
+                    "lora_r": args.lora_r,
+                    "lora_alpha": args.lora_alpha,
+                    "lora_dropout": args.lora_dropout,
+                    "weight_decay": args.weight_decay,
+                    "max_grad_norm": args.max_grad_norm,
+                    "early_stopping_patience": args.early_stopping_patience,
+                    "no_stall": args.no_stall,
+                    "attn_implementation": args.attn_implementation,
+                    "torch": torch.__version__,
+                    "cuda": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
+                }
+            ),
+            flush=True,
+        )
+
+    class TrainingGuardCallback(TrainerCallback):
+        """Stop on overfitting, stalled progress, or divergent loss; keep the best checkpoint."""
+
+        def __init__(self, patience: int, no_stall: bool, verbose: bool = False) -> None:
+            self.patience = patience
+            self.no_stall = no_stall
+            self.verbose = verbose
+            self.best_loss: float | None = None
+            self.best_step: int | None = None
+            self.bad_evals = 0
+            self.reason = "max_steps"
+            self.last_train_loss: float | None = None
+            self.train_loss_at_best: float | None = None
+            self.recent_losses: list[float] = []
+
+        def _halt(self, control, reason: str) -> None:
+            self.reason = reason
+            control.should_training_stop = True
+            if self.verbose:
+                print(f"TRAIN_STOP reason={reason}", flush=True)
+
+        def on_log(self, args, state, control, logs=None, **kwargs):
+            if not logs:
+                return
+            for key in ("loss", "grad_norm"):
+                value = logs.get(key)
+                if value is not None and not math.isfinite(float(value)):
+                    self._halt(control, f"non_finite_{key}")
+                    return
+            loss = logs.get("loss")
+            if loss is None or not math.isfinite(float(loss)):
+                return
+            self.last_train_loss = float(loss)
+            if not self.no_stall:
+                return
+            self.recent_losses.append(float(loss))
+            if len(self.recent_losses) > 25:
+                self.recent_losses.pop(0)
+            if len(self.recent_losses) == 25 and max(self.recent_losses) - min(self.recent_losses) < 1e-6:
+                self._halt(control, "stalled_loss")
+
+        def on_evaluate(self, args, state, control, metrics=None, **kwargs):
+            if not metrics:
+                return
+            eval_loss = metrics.get("eval_loss")
+            if eval_loss is None:
+                return
+            eval_loss = float(eval_loss)
+            if not math.isfinite(eval_loss):
+                self._halt(control, "non_finite_eval_loss")
+                return
+            if self.best_loss is None or eval_loss < self.best_loss:
+                self.best_loss = eval_loss
+                self.best_step = state.global_step
+                self.train_loss_at_best = self.last_train_loss
+                self.bad_evals = 0
+                if self.verbose:
+                    print(f"TRAIN_EVAL step={state.global_step} eval_loss={eval_loss:.6f} best={self.best_loss:.6f}", flush=True)
+                return
+            self.bad_evals += 1
+            if self.verbose:
+                print(
+                    f"TRAIN_EVAL step={state.global_step} eval_loss={eval_loss:.6f} "
+                    f"best={self.best_loss:.6f} bad_evals={self.bad_evals}/{self.patience}",
+                    flush=True,
+                )
+            if self.no_stall and eval_loss > self.best_loss * 1.5 and eval_loss > self.best_loss + 0.5:
+                self._halt(control, "diverged_eval_loss")
+                return
+            if self.patience > 0 and self.bad_evals >= self.patience:
+                overfitting = (
+                    self.last_train_loss is not None
+                    and self.train_loss_at_best is not None
+                    and self.last_train_loss < self.train_loss_at_best - 1e-4
+                )
+                self._halt(control, "overfitting" if overfitting else "no_improvement")
 
     if torch.cuda.is_available():
         torch.cuda.reset_peak_memory_stats()
 
+    optim = args.optim
+    if optim == "auto":
+        optim = "paged_adamw_8bit" if torch.cuda.is_available() else "adamw_torch"
     ta_kwargs = dict(
         output_dir=args.out,
         per_device_train_batch_size=1,
@@ -1573,18 +1745,18 @@ def main() -> None:
         learning_rate=args.lr,
         weight_decay=args.weight_decay,
         lr_scheduler_type=args.lr_scheduler_type,
-        warmup_steps=args.warmup_ratio,
+        warmup_ratio=args.warmup_ratio,
         max_steps=args.max_steps,
+        max_grad_norm=args.max_grad_norm,
         bf16=True,
         logging_steps=1,
         report_to="none",
         gradient_checkpointing=True,
-        optim="adamw_torch_fused" if torch.cuda.is_available() else "adamw_torch",
+        gradient_checkpointing_kwargs={"use_reentrant": False},
+        optim=optim,
         dataloader_num_workers=0,
         remove_unused_columns=False,
     )
-    if model_type == "qwen4_moe":
-        ta_kwargs["gradient_checkpointing_kwargs"] = {"use_reentrant": False}
     callbacks = []
     if eval_ds is not None:
         ta_kwargs.update(
@@ -1598,8 +1770,7 @@ def main() -> None:
             metric_for_best_model="eval_loss",
             greater_is_better=False,
         )
-        if args.early_stopping_patience > 0:
-            callbacks.append(EarlyStoppingCallback(early_stopping_patience=args.early_stopping_patience))
+        callbacks.append(TrainingGuardCallback(args.early_stopping_patience, args.no_stall, args.verbose))
     else:
         ta_kwargs["save_strategy"] = "no"
 
@@ -1637,8 +1808,42 @@ def main() -> None:
 
     trainer.train(resume_from_checkpoint=resume_ckpt)
 
+    guard = callbacks[0] if callbacks else None
+    stop_reason = guard.reason if guard is not None else "max_steps"
+    best_eval_loss = guard.best_loss if guard is not None else None
+    best_step = guard.best_step if guard is not None else None
+    best_checkpoint = getattr(trainer.state, "best_model_checkpoint", None)
+    if guard is not None:
+        print(
+            "TRAIN_GUARD "
+            + json.dumps(
+                {
+                    "stop_reason": stop_reason,
+                    "best_eval_loss": best_eval_loss,
+                    "best_step": best_step,
+                    "best_checkpoint": best_checkpoint,
+                    "eval_steps": eval_steps,
+                }
+            ),
+            flush=True,
+        )
+    if guard is not None and best_checkpoint is None and stop_reason.startswith(("non_finite", "diverged", "stalled")):
+        print(
+            "TRAIN_ABORT " + json.dumps({"stop_reason": stop_reason, "detail": "no valid best checkpoint to save"}),
+            file=sys.stderr,
+            flush=True,
+        )
+        sys.exit(1)
+
     if val_texts:
         tuned_loss = eval_loss(val_texts, args.eval_samples)
+    if args.no_stall and tuned_loss is not None and not math.isfinite(tuned_loss):
+        print(
+            "TRAIN_ABORT " + json.dumps({"stop_reason": "non_finite_tuned_eval_loss", "detail": "refusing to export divergent adapter"}),
+            file=sys.stderr,
+            flush=True,
+        )
+        sys.exit(1)
 
     peak_cuda_mb = None
     if torch.cuda.is_available():
@@ -1660,6 +1865,11 @@ def main() -> None:
                 "tuned_eval_loss": tuned_loss,
                 "trainable_params": trainable,
                 "peak_cuda_mb": peak_cuda_mb,
+                "stop_reason": stop_reason,
+                "best_eval_loss": best_eval_loss,
+                "best_step": best_step,
+                "best_checkpoint": best_checkpoint,
+                "eval_steps": eval_steps,
                 "ok": ok,
             }
         ),

@@ -14,30 +14,30 @@
   "config": "configs/finetune_presets/qwen4_general.yaml",
   "model": "Qwen/Qwen4-35B-A3B",
   "config_only": false,
-  "train": 225,
-  "val": 25,
-  "total": 250,
+  "train": 207,
+  "val": 23,
+  "total": 230,
   "train_path": "data/benchmarks/finetune/general/train.jsonl",
   "val_path": "data/benchmarks/finetune/general/val.jsonl",
   "preset_stats": [
     {
       "name": "general",
       "weight": 1.0,
-      "items": 250,
+      "items": 230,
       "sources": [
         {
           "source": "mmlu_pro",
           "path": "data/benchmarks/datasets/mmlu_pro.jsonl",
           "weight": 1.0,
-          "matched": 50,
-          "selected": 50
+          "matched": 48,
+          "selected": 48
         },
         {
           "source": "global_mmlu_lite",
           "path": "data/benchmarks/datasets/global_mmlu_lite.jsonl",
           "weight": 1.0,
-          "matched": 50,
-          "selected": 50
+          "matched": 46,
+          "selected": 46
         },
         {
           "source": "aa_omniscience",
@@ -50,8 +50,8 @@
           "source": "truthfulqa",
           "path": "data/benchmarks/datasets/truthfulqa.jsonl",
           "weight": 0.5,
-          "matched": 50,
-          "selected": 50
+          "matched": 36,
+          "selected": 36
         },
         {
           "source": "gsm8k",
@@ -70,21 +70,23 @@
         }
       ],
       "skipped": {
+        "excluded_id": 20,
         "missing_optional_source": 1
       }
     }
   ],
   "by_preset": {
-    "general": 250
+    "general": 230
   },
   "by_source": {
     "general:aa_omniscience": 50,
-    "general:global_mmlu_lite": 50,
+    "general:global_mmlu_lite": 46,
     "general:gsm8k": 50,
-    "general:mmlu_pro": 50,
-    "general:truthfulqa": 50
+    "general:mmlu_pro": 48,
+    "general:truthfulqa": 36
   },
   "skipped": {
+    "excluded_id": 20,
     "missing_optional_source": 1
   }
 }

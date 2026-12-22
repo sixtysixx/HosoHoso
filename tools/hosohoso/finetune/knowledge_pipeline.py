@@ -154,7 +154,7 @@ def main() -> None:
             train_cmd += ["--attn-implementation", args.attn_implementation]
         train_summary = run(
             python_for(
-                ["torch", "transformers", "peft", "bitsandbytes", "accelerate", "safetensors", "numpy"],
+                ["torch", "transformers", "peft", "bitsandbytes", "accelerate", "safetensors", "numpy", "tiktoken"],
                 torch_cu128=True,
             )
             + train_cmd,
@@ -162,7 +162,7 @@ def main() -> None:
         )
     # 3. convert merged bf16 HF -> BF16 GGUF
     run(
-        python_for(["torch", "transformers", "numpy"], torch_cu128=True)
+        python_for(["torch", "transformers", "numpy", "tiktoken"], torch_cu128=True)
         + [
             args.convert_script,
             merged_dir,

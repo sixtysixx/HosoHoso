@@ -2,7 +2,9 @@ import json
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "benchmarks"))
@@ -115,6 +117,48 @@ class FinetunePresetTests(unittest.TestCase):
             self.assertIn("coding", recipe["by_preset"])
             self.assertIn("tool_usage", recipe["by_preset"])
             self.assertEqual(len(recipe["presets"]), 2)
+
+    def test_exclude_ids_and_balance_answers_are_enforced(self):
+        rec = {
+            "id": "sample:1",
+            "prompt": "Question?\n\nA. wrong\nB. right\nC. other\n\nAnswer with the letter of the correct choice.",
+            "choices": ["wrong", "right", "other"],
+            "answer": "B",
+            "answer_index": 1,
+        }
+        moved = fp.balance_mc_record(rec, 2, "sample")
+        self.assertEqual(moved["answer"], "C")
+        self.assertEqual(moved["answer_index"], 2)
+        self.assertEqual(moved["choices"][2], "right")
+        self.assertIn("C. right", moved["prompt"])
+
+        manifest = fp.load_manifest()
+        preset = manifest["presets"]["general"]
+        items, _stats = fp.select_preset_items("general", preset, fp.DEFAULT_IN_DIR, seed=0)
+        self.assertEqual(len(items), 230)
+        excluded = {
+            str(x)
+            for spec in preset["sources"]
+            for x in (spec.get("exclude_ids") or [])
+        }
+        self.assertFalse(any(str(rec.get("id") or "") in excluded for rec, _ in items))
+        by_source = Counter(rec.get("_source") for rec, _ in items)
+        self.assertEqual(
+            dict(by_source),
+            {"mmlu_pro": 48, "global_mmlu_lite": 46, "aa_omniscience": 50, "truthfulqa": 36, "gsm8k": 50},
+        )
+        letters = []
+        for rec, text in items:
+            if rec.get("_source") != "truthfulqa":
+                continue
+            match = re.search(r"Answer: ([A-Z])", text.split("<|im_start|>assistant", 1)[1])
+            self.assertIsNotNone(match)
+            letters.append(match.group(1))
+            letter = match.group(1)
+            idx = fp.LETTERS.index(letter)
+            self.assertEqual(rec["choices"][idx], rec["choices"][rec["answer_index"]])
+        self.assertEqual(len(letters), 36)
+        self.assertGreater(len(set(letters)), 1)
 
     def test_config_only_legal(self):
         with tempfile.TemporaryDirectory() as td:

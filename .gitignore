@@ -51,4 +51,4 @@ node_modules/
 # compression evidence under docs/ is tracked despite *.log
 !/docs/compression/results/**
 !/docs/compression/results/**/*.log
-.omp
+.agents

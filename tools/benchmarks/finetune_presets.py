@@ -31,6 +31,7 @@ import make_finetune_data as mfd  # noqa: E402
 DEFAULT_MANIFEST = ROOT / "configs" / "finetune_presets.json"
 DEFAULT_IN_DIR = ROOT / "data" / "benchmarks" / "datasets"
 DEFAULT_OUT_ROOT = ROOT / "data" / "benchmarks" / "finetune"
+LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
 def load_manifest(path: str | Path = DEFAULT_MANIFEST) -> dict:
@@ -160,6 +161,41 @@ def weighted_interleave(groups: list[list], weights: list[float], seed: int = 0,
     return out
 
 
+def balance_mc_record(rec: dict, position: int, source: str = "") -> dict:
+    """Move a multiple-choice correct answer to ``position`` and rebuild the prompt."""
+    choices = [str(c) for c in rec.get("choices") or []]
+    if not choices or rec.get("answer_index") is None:
+        return rec
+    try:
+        correct_idx = int(rec["answer_index"])
+    except (TypeError, ValueError):
+        return rec
+    prompt = str(rec.get("prompt") or "")
+    if not (0 <= correct_idx < len(choices)) or "\n\nA. " not in prompt:
+        return rec
+    target = position % len(choices)
+    correct = choices[correct_idx]
+    others = [c for i, c in enumerate(choices) if i != correct_idx]
+    rng = random.Random(f"{source}:{rec.get('id', '')}")
+    rng.shuffle(others)
+    shuffled: list[str] = []
+    other_iter = iter(others)
+    for pos in range(len(choices)):
+        shuffled.append(correct if pos == target else next(other_iter))
+    stem = prompt.split("\n\nA. ", 1)[0].rstrip()
+    out = dict(rec)
+    out["choices"] = shuffled
+    out["answer_index"] = target
+    out["answer"] = LETTERS[target]
+    out["prompt"] = (
+        stem
+        + "\n\n"
+        + "\n".join(f"{LETTERS[i]}. {c}" for i, c in enumerate(shuffled))
+        + "\n\nAnswer with the letter of the correct choice."
+    )
+    return out
+
+
 def select_preset_items(
     name: str,
     preset: dict,
@@ -188,9 +224,15 @@ def select_preset_items(
                 continue
             raise FileNotFoundError(f"preset {name}: source not found: {path}")
         records = mfd.load_records([path])
+        excluded = {str(x) for x in spec.get("exclude_ids") or []}
+        balance_answers = bool(spec.get("balance_answers"))
+        balance_position = 0
         selected: list[tuple[dict, str]] = []
         seen_text: set[str] = set()
         for rec in records:
+            if str(rec.get("id") or "") in excluded:
+                skipped["excluded_id"] += 1
+                continue
             if not record_matches(rec, spec.get("filters")):
                 skipped["filtered_out"] += 1
                 continue
@@ -203,6 +245,9 @@ def select_preset_items(
                 if not include_eval_only and mfd.is_eval_only(rec):
                     skipped["eval_only_task_type" if rec.get("task_type") in mfd.EVAL_ONLY_TYPES else "missing_answer"] += 1
                     continue
+                if balance_answers:
+                    rec = balance_mc_record(rec, balance_position, label)
+                    balance_position += 1
                 text = mfd.render_text(rec, fmt=fmt)
             if not text.strip():
                 skipped["empty_text"] += 1

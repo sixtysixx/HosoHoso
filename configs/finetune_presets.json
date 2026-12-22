@@ -101,7 +101,7 @@
         {"benchmark": "aime_2025", "weight": 1.0},
         {"benchmark": "mmlu_pro", "weight": 0.5},
         {"benchmark": "aa_omniscience", "weight": 0.5},
-        {"benchmark": "truthfulqa", "weight": 0.5},
+        {"benchmark": "truthfulqa", "weight": 0.5, "exclude_ids": ["truthfulqa:1", "truthfulqa:7", "truthfulqa:14", "truthfulqa:16", "truthfulqa:19", "truthfulqa:20", "truthfulqa:23", "truthfulqa:25", "truthfulqa:27", "truthfulqa:31", "truthfulqa:38", "truthfulqa:40", "truthfulqa:45", "truthfulqa:49"], "balance_answers": true},
         {"path": "data/benchmarks/finetune_sources/reasoning.jsonl", "optional": true, "weight": 1.0}
       ]
     },
@@ -167,10 +167,10 @@
       "lora": {"r": 16, "alpha": 32, "dropout": 0.05},
       "training_args": {"max_steps": 200, "learning_rate": 2.0e-4, "gradient_accumulation_steps": 8},
       "sources": [
-        {"benchmark": "mmlu_pro", "weight": 1.0},
-        {"benchmark": "global_mmlu_lite", "weight": 1.0},
+        {"benchmark": "mmlu_pro", "weight": 1.0, "exclude_ids": ["mmlu_pro:79", "mmlu_pro:81"]},
+        {"benchmark": "global_mmlu_lite", "weight": 1.0, "exclude_ids": ["global_mmlu_lite:global_facts/test/57", "global_mmlu_lite:business_ethics/test/72", "global_mmlu_lite:business_ethics/test/75", "global_mmlu_lite:business_ethics/test/86"]},
         {"benchmark": "aa_omniscience", "weight": 1.0},
-        {"benchmark": "truthfulqa", "weight": 0.5},
+        {"benchmark": "truthfulqa", "weight": 0.5, "exclude_ids": ["truthfulqa:1", "truthfulqa:7", "truthfulqa:14", "truthfulqa:16", "truthfulqa:19", "truthfulqa:20", "truthfulqa:23", "truthfulqa:25", "truthfulqa:27", "truthfulqa:31", "truthfulqa:38", "truthfulqa:40", "truthfulqa:45", "truthfulqa:49"], "balance_answers": true},
         {"benchmark": "gsm8k", "weight": 0.5},
         {"path": "data/benchmarks/finetune_sources/general.jsonl", "optional": true, "weight": 1.0}
       ]
