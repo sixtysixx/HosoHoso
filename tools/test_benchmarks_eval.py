@@ -222,16 +222,16 @@ class Scoring(unittest.TestCase):
         self.assertIsNone(rb.parse_tool_calls_from_response("plain text"))
 
     def test_code_extraction(self):
-        import eval_suite as es
+        import eval_helpers as eh
 
         self.assertEqual(
-            es.extract_python_code("Here is the code:\n```python\ndef f():\n    return 1\n```\nDone."),
+            eh.extract_python_code("Here is the code:\n```python\ndef f():\n    return 1\n```\nDone."),
             "def f():\n    return 1",
         )
-        self.assertEqual(es.extract_python_code("```\nx = 1\n```"), "x = 1")
-        self.assertEqual(es.extract_python_code("def f():\n    return 2"), "def f():\n    return 2")
-        self.assertIsNone(es.extract_python_code(""))
-        self.assertIsNone(es.extract_python_code("```\n\n```"))
+        self.assertEqual(eh.extract_python_code("```\nx = 1\n```"), "x = 1")
+        self.assertEqual(eh.extract_python_code("def f():\n    return 2"), "def f():\n    return 2")
+        self.assertIsNone(eh.extract_python_code(""))
+        self.assertIsNone(eh.extract_python_code("```\n\n```"))
 
 
 class EvalAPI(unittest.TestCase):

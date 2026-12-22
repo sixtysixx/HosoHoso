@@ -7,6 +7,7 @@ server applies the model's chat template, this module only fixes the request.
 from __future__ import annotations
 
 import json
+import os
 import time
 import urllib.error
 import urllib.request
@@ -32,6 +33,7 @@ def chat(
     seed: int | None = None,
     timeout: float = 1800.0,
     retries: int = 4,
+    api_key: str | None = None,
 ) -> dict:
     body: dict = {
         "model": model,
@@ -43,12 +45,16 @@ def chat(
     if seed is not None:
         body["seed"] = seed
     data = json.dumps(body).encode("utf-8")
+    key = api_key or os.environ.get("HOSOHOSO_API_KEY")
+    headers = {"Content-Type": "application/json"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
     last: Exception | None = None
     for attempt in range(retries):
         req = urllib.request.Request(
             base_url.rstrip("/") + "/v1/chat/completions",
             data=data,
-            headers={"Content-Type": "application/json"},
+            headers=headers,
         )
         started = time.time()
         try:
@@ -63,8 +69,13 @@ def chat(
                 "usage": payload.get("usage") or {},
                 "seconds": time.time() - started,
             }
-        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError) as exc:
+        except urllib.error.HTTPError as exc:
+            if exc.code != 429 and not 500 <= exc.code < 600:
+                raise SamplerError(f"request failed with HTTP {exc.code}: {exc.reason}") from exc
             last = exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last = exc
+        if attempt + 1 < retries:
             time.sleep(min(2 ** attempt, 20))
     raise SamplerError(f"request failed after {retries} attempts: {last}")
 

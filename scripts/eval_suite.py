@@ -17,7 +17,6 @@ import random
 import re
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,6 +25,8 @@ RESULTS = ROOT / "results"
 DATASETS_DIR = ROOT / "data" / "benchmarks" / "datasets"
 
 sys.path.insert(0, str(ROOT / "scripts"))
+import eval_extended  # noqa: E402
+import eval_helpers as eh  # noqa: E402
 import sampler_http  # noqa: E402
 
 
@@ -45,6 +46,24 @@ def sample_indices(n: int, limit: int | None, seed: int) -> list[int]:
         rng = random.Random(seed)
         idx = sorted(rng.sample(idx, limit))
     return idx
+
+
+def _git_revision() -> str | None:
+    """Return the current git commit hash, or None when git is unavailable."""
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode != 0:
+        return None
+    rev = proc.stdout.strip()
+    return rev or None
 
 
 def load_ifeval() -> tuple[list[dict], object]:
@@ -283,22 +302,6 @@ def run_ifeval_jsonl(args) -> dict:
     }
 
 
-_FENCE_RE = re.compile(r"```(?:python|py)?\s*\n?(.*?)```", re.DOTALL)
-
-
-def extract_python_code(response: str) -> str | None:
-    """Return the first fenced code block, or the raw response when unfenced."""
-    if not response:
-        return None
-    match = _FENCE_RE.search(response)
-    if match:
-        code = match.group(1)
-    else:
-        code = response
-    code = code.strip("\n")
-    return code if code.strip() else None
-
-
 def build_humaneval_program(example: dict, code: str) -> str:
     """Assemble the original prompt, generated code and the HumanEval test harness."""
     metadata = example.get("metadata") if isinstance(example.get("metadata"), dict) else {}
@@ -312,59 +315,6 @@ def build_humaneval_program(example: dict, code: str) -> str:
             raw_prompt += "\n"
     test = metadata.get("test") or ""
     return raw_prompt + code + "\n\n" + test
-
-
-def _isolated_python() -> Path:
-    candidate = ROOT / ".venv" / "Scripts" / "python.exe"
-    if candidate.is_file():
-        return candidate
-    posix = ROOT / ".venv" / "bin" / "python"
-    if posix.is_file():
-        return posix
-    return Path(sys.executable)
-
-
-def execute_humaneval(program: str, timeout: float = 15.0) -> dict:
-    """Run a HumanEval candidate in a fresh temp directory with -I and a cleared PYTHONPATH."""
-    env = {
-        key: value
-        for key, value in os.environ.items()
-        if key.upper() not in ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP")
-    }
-    with tempfile.TemporaryDirectory(prefix="hosohoso-humaneval-") as tmp:
-        script = Path(tmp) / "solution.py"
-        script.write_text(program, encoding="utf-8")
-        try:
-            proc = subprocess.run(
-                [str(_isolated_python()), "-I", str(script)],
-                cwd=tmp,
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-            )
-        except subprocess.TimeoutExpired:
-            return {"status": "timeout", "passed": False, "returncode": None,
-                    "stdout": "", "stderr": ""}
-        except OSError as exc:
-            return {"status": "error", "passed": False, "returncode": None,
-                    "stdout": "", "stderr": str(exc)}
-        stdout = proc.stdout or ""
-        stderr = proc.stderr or ""
-        combined = stdout + stderr
-        passed = (
-            proc.returncode == 0
-            and "Traceback" not in combined
-            and "AssertionError" not in combined
-        )
-        if passed:
-            status = "passed"
-        elif "AssertionError" in combined:
-            status = "failed"
-        else:
-            status = "error"
-        return {"status": status, "passed": passed, "returncode": proc.returncode,
-                "stdout": stdout, "stderr": stderr}
 
 
 def run_humaneval(args) -> dict:
@@ -381,13 +331,17 @@ def run_humaneval(args) -> dict:
             row["prompt"], base_url=args.base_url, model=args.model,
             max_tokens=args.max_tokens, seed=args.seed,
         )
-        code = extract_python_code(reply["content"])
+        code = eh.extract_python_code(reply["content"])
         if not code:
             outcome = {"status": "error", "passed": False, "returncode": None,
                        "stdout": "", "stderr": "no code extracted"}
         else:
             program = build_humaneval_program(row, code)
-            outcome = execute_humaneval(program)
+            outcome = eh.run_python_subprocess(
+                program,
+                timeout=float(getattr(args, "code_timeout", 15.0)),
+                prefix="hosohoso-humaneval-",
+            )
         if outcome["status"] == "timeout":
             timeouts += 1
         elif outcome["status"] == "error":
@@ -433,6 +387,7 @@ RUNNERS = {
     "arc_agi_2": (run_arc, "correct"),
     "ifeval_jsonl": (run_ifeval_jsonl, "strict_correct"),
     "humaneval": (run_humaneval, "correct"),
+    **eval_extended.EXTENDED_RUNNERS,
 }
 
 
@@ -444,9 +399,24 @@ def main() -> None:
     parser.add_argument("--tag", default="run")
     parser.add_argument("--model", default="inkling-abliterated-baseline")
     parser.add_argument("--base-url", default="http://127.0.0.1:8099")
+    parser.add_argument("--api-key", default=None,
+                        help="bearer token for the model server (falls back to HOSOHOSO_API_KEY)")
     parser.add_argument("--max-tokens", type=int, default=1024)
     parser.add_argument("--out", default=None)
+    parser.add_argument("--judge-base-url", default=None,
+                        help="optional OpenAI-compatible judge endpoint for judge-capable benches")
+    parser.add_argument("--judge-model", default=None,
+                        help="optional judge model id (falls back to deterministic grading if unset)")
+    parser.add_argument("--judge-api-key", default=None,
+                        help="optional bearer token for the judge endpoint")
+    parser.add_argument("--code-timeout", type=float, default=15.0,
+                        help="per-execution subprocess timeout in seconds for code benchmarks")
+    parser.add_argument("--lcb-max-tests", type=int, default=20,
+                        help="maximum test cases executed per LiveCodeBench problem")
     args = parser.parse_args()
+
+    if args.api_key:
+        os.environ["HOSOHOSO_API_KEY"] = args.api_key
 
     if args.bench == "arc_agi_2" and args.max_tokens == 1024:
         args.max_tokens = 4096
@@ -457,13 +427,27 @@ def main() -> None:
     result["model"] = args.model
     result["seed"] = args.seed
     result["max_tokens"] = args.max_tokens
-    result["accuracy"] = result[key] / result["total"] if result["total"] else 0.0
-    result["wilson_95"] = wilson(result[key], result["total"])
+    result["temperature"] = sampler_http.TEMPERATURE
+    result["reasoning_effort"] = sampler_http.REASONING_EFFORT
+    j_url, j_model, _ = eh.judge_config(args)
+    result["judge_configured"] = bool(j_url and j_model)
+    result["judge_model"] = j_model if (j_url and j_model) else None
+    result["git_revision"] = _git_revision()
+    if result.get("scored") is False:
+        print(
+            f"[{args.bench}] unscored payload: accuracy and Wilson interval are not reported",
+            flush=True,
+        )
+    else:
+        result["accuracy"] = result[key] / result["total"] if result["total"] else 0.0
+        result["wilson_95"] = wilson(result[key], result["total"])
 
     out = Path(args.out) if args.out else RESULTS / f"{args.tag}_{args.bench}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps({k: v for k, v in result.items() if k != "items"}, indent=2))
+    if result.get("skipped"):
+        print(f"[{args.bench}] skipped: {result.get('skip_reason', 'unavailable')}", flush=True)
 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -171,7 +172,12 @@ def call_judge(
         choice = (payload.get("choices") or [{}])[0]
         message = choice.get("message") or {}
         return (message.get("content") or "").strip()
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError, json.JSONDecodeError):
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        print(
+            f"[eval] warning: judge call to {judge_base_url} failed: {exc}",
+            file=sys.stderr,
+            flush=True,
+        )
         return None
 
 
@@ -179,16 +185,32 @@ def call_judge(
 # Timed subprocess execution for code benchmarks
 # ---------------------------------------------------------------------------
 
+_CLEAN_ENV_STRIP = (
+    "PYTHONPATH",
+    "PYTHONHOME",
+    "PYTHONSTARTUP",
+    "HF_TOKEN",
+    "HUGGING_FACE_HUB_TOKEN",
+    "HUGGINGFACE_TOKEN",
+    "JUDGE_API_KEY",
+    "JUDGE_BASE_URL",
+    "JUDGE_MODEL",
+    "LLM_API_KEY",
+    "HOSOHOSO_API_KEY",
+)
+
+
 def _clean_env() -> dict[str, str]:
+    """Environment for sandboxed code runs, without tokens or Python path overrides."""
     return {
         key: value
         for key, value in os.environ.items()
-        if key.upper() not in ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP")
+        if key.upper() not in _CLEAN_ENV_STRIP
     }
 
 
 def _kill_process_tree(proc: subprocess.Popen[str]) -> None:
-    """Best-effort termination for a timed-out subprocess."""
+    """Terminate a timed-out subprocess and its children (taskkill /T on Windows, else the process group)."""
     try:
         if os.name == "nt":
             subprocess.run(
@@ -197,7 +219,7 @@ def _kill_process_tree(proc: subprocess.Popen[str]) -> None:
                 timeout=5,
             )
         else:
-            proc.kill()
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
     except (OSError, subprocess.TimeoutExpired):
         try:
             proc.kill()
@@ -225,6 +247,7 @@ def run_python_subprocess(
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
+                start_new_session=(os.name != "nt"),
             )
         except OSError as exc:
             return {
