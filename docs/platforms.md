@@ -4,7 +4,7 @@ Linux x64 and Windows x64 with NVIDIA Blackwell (sm_120), and Arm64 with an inte
 
 Spark and Windows on Arm on the RTX Spark laptops, described in [arm64](arm64.md). Linux x64 is where the engine is tested and
 
-benchmarked. CI builds all four and runs the CPU tests on each. The GPU tests and the quality suite need a card.
+benchmarked. CI builds the Linux x64 and Windows x64 targets and runs the CPU tests on each; Arm64 is built from source on its machine ([arm64](arm64.md)). The GPU tests and the quality suite need a card.
 
 The main card is this build's Blackwell (sm_120 on x86-64, sm_121 on Arm64), with one exception in the multi-GPU tier: when built with `-DPEER_HOSO=ON`, a second card of sm_89 (Ada) can be a Flash-Next, GLM-5.3-Flash, DeepSeek or Hy4-flash peer that holds and
 
@@ -24,9 +24,9 @@ architecture is Blackwell-only.
 
 ## Release archives
 
-Each release carries `hosohoso-vX.Y.Z-linux-x64.tar.gz`, `hosohoso-vX.Y.Z-linux-arm64.tar.gz` (the DGX Spark's, built for 12.1),
+Each release carries `hosohoso-vX.Y.Z-linux-x64.tar.gz` and `hosohoso-vX.Y.Z-windows-x64.zip`; Arm64 is built from source
 
-`hosohoso-vX.Y.Z-windows-x64.zip` and `hosohoso-vX.Y.Z-windows-arm64.zip` (the RTX Spark's, likewise built for 12.1):
+([arm64](arm64.md)):
 
 `bin/` (`hosohoso`, `hosohoso-bench`, `hosohoso-probe`, `hosohoso-vision`), `serve/`, `tools/` (what the server imports), `data/`,
 
@@ -34,23 +34,17 @@ Each release carries `hosohoso-vX.Y.Z-linux-x64.tar.gz`, `hosohoso-vX.Y.Z-linux-
 
 They hold no CUDA libraries and no Python environment. Needs:
 
-- An NVIDIA driver of the R580 branch or newer. The x64 and Linux Arm64 archives are built with CUDA 13.0.2, whose Linux minimum is
+- An NVIDIA driver of the R580 branch or newer. The archives are built with CUDA 13.0.2, whose Linux minimum is
 
-  580.95.05; NVIDIA publishes no Windows minimum since 13.0, so use a current driver there. The `windows-arm64` archive is built
-
-  with CUDA 13.5.0 and needs a Windows-on-Arm driver of the R616 branch or newer (616.41 is what CUDA 13.4 names), the first with
-
-  CUDA support for RTX Spark devices.
+  580.95.05; NVIDIA publishes no Windows minimum since 13.0, so use a current driver there.
 
   On Linux, 615 builds before 615.71.09 make every reply loop endlessly: if output loops or looks garbled,
 
   update the driver before anything else.
 
-- The CUDA 13 runtime libraries (cudart, cuBLAS) on the library path (`PATH` on Windows, where a Windows-on-Arm toolkit keeps
+- The CUDA 13 runtime libraries (cudart, cuBLAS) on the library path (`PATH` on Windows).
 
-  them in its `bin\arm64`).
-
-- glibc 2.38 and a libstdc++ that provides `GLIBCXX_3.4.32` (GCC 13's), on the Linux archives. Both are built on
+- glibc 2.38 and a libstdc++ that provides `GLIBCXX_3.4.32` (GCC 13's), on the Linux archive. Both are built on
 
   Ubuntu 24.04, so they will not start on Ubuntu 22.04 (glibc 2.35) and fail with
 

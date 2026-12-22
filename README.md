@@ -52,7 +52,7 @@ cmake --build build
 
 ### From release archives
 
-Releases ship `hosohoso-vX.Y.Z-{linux-x64,linux-arm64}.tar.gz` and `{windows-x64,windows-arm64}.zip` containing `bin/`, `serve/`, `tools/`, `data/`, `docs/`, `requirements.txt`, and licences, but no CUDA libraries or Python environment. Needs driver R580+ (Windows Arm64: R616+), CUDA 13 runtime libs on the library path, glibc 2.38 + `GLIBCXX_3.4.32` on Linux, and Python 3.12+.
+Releases ship `hosohoso-vX.Y.Z-linux-x64.tar.gz` and `hosohoso-vX.Y.Z-windows-x64.zip` containing `bin/`, `serve/`, `tools/`, `data/`, `docs/`, `requirements.txt`, and licences, but no CUDA libraries or Python environment. Needs driver R580+, CUDA 13 runtime libs on the library path, glibc 2.38 + `GLIBCXX_3.4.32` on Linux, and Python 3.12+.
 
 ```sh
 cd hosohoso-vX.Y.Z-linux-x64

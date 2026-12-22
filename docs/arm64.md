@@ -6,10 +6,7 @@ capability. x86-64 with 12.0 is the default and is described in [platforms](plat
 
 ## Building
 
-Each release carries a `linux-arm64` and a `windows-arm64` archive, both built for 12.1
-([release archives](platforms.md#release-archives)); to build from source:
-
-Linux needs CUDA 13, GCC 13+, CMake 3.24+ and Ninja, as on x86.
+Release archives are x64 only, so build Arm64 from source for 12.1. Linux needs CUDA 13, GCC 13+, CMake 3.24+ and Ninja, as on x86.
 
 ```sh
 export CUDACXX=/usr/local/cuda/bin/nvcc

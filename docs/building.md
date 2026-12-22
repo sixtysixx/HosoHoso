@@ -44,7 +44,7 @@ cmake -S . -B build-hoso -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHIT
 
 `CMAKE_CUDA_ARCHITECTURES` accepts 89, 120, or 121; a single build cannot mix capabilities. To add an older peer card to a Blackwell build, use `-DPEER_HOSO=ON` (sm_89 peer kernels) or `-DPEER_AMPERE=ON` (sm_86 peer kernels); those roles compute no model layers. `-DHOSOHOSO_MODELS` is required and takes `all` or a semicolon list of architecture ids. See [platforms](platforms.md) and [Arm64](arm64.md).
 
-`-DWERROR=ON` makes project warnings errors (CI sets it on Linux).
+`-DWERROR=ON` makes project warnings errors.
 
 ## The generator
 
@@ -125,6 +125,10 @@ Configure with `-DBUILD_TESTING=ON`, build, and run `ctest --test-dir build`.
 - Kernel parity tests need the GPU. `expert_parity` and `pool_test` use a synthetic fixture; `--file experts.bin` checks real blobs.
 
 - Server tests: `python -m unittest discover -s serve/tests -t .` after `pip install -r requirements-test.txt`.
+
+- Tool and converter tests: `python -m unittest discover -s tools -p "test_*.py"` and `python -m unittest discover -s tools/convert -p "test_*.py"`.
+
+- GUI tests: `go test ./...` in `tools/hosohoso/gui`.
 
 - Tokenizer parity: register `tokenizer_parity` with `-DHOSOHOSO_TOKENIZER_DIR=<a pack's tokenizer/ directory>`.
 

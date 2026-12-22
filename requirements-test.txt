@@ -1,3 +1,4 @@
 # What the serve tests need beyond the server.
 -r requirements.txt
 safetensors==0.8.0
+gguf==0.19.0
