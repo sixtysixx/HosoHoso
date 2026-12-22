@@ -13,7 +13,7 @@ Usage:
       [--context 2048] [--reps 3] [--ub 512,2048] [--extra "--lazy-mode off"]
 """
 from __future__ import annotations
-import argparse, json, os, subprocess, sys
+import argparse, json, os, shutil, subprocess, sys
 
 
 def run(cmd):
@@ -25,8 +25,21 @@ def run(cmd):
     return r.stdout
 
 
+def llama_tool(llama_dir, name):
+    """Path to a llama.cpp tool by bare name: --llama-dir first, then PATH, with .exe on Windows."""
+    exe = name + (".exe" if os.name == "nt" else "")
+    if llama_dir:
+        candidate = os.path.join(llama_dir, exe)
+        if os.path.isfile(candidate):
+            return candidate
+    found = shutil.which(name)
+    if found:
+        return found
+    return os.path.join(llama_dir or ".", exe)
+
+
 def bench(llama_dir, model, cfg, context, reps, extra):
-    exe = os.path.join(llama_dir, "llama-bench.exe")
+    exe = llama_tool(llama_dir, "llama-bench")
     cmd = [exe, "-m", model, "-d", str(context), "-p", "512", "-n", "128",
            "-r", str(reps), "-o", "json"] + extra + cfg
     out = run(cmd)

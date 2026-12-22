@@ -74,6 +74,94 @@ func TestFindAutoCompress(t *testing.T) {
 	})
 }
 
+func TestFindVenvPython(t *testing.T) {
+	tmp := t.TempDir()
+	venvBin := filepath.Join(tmp, ".venv", "bin")
+	pyName := "python"
+	if runtime.GOOS == "windows" {
+		venvBin = filepath.Join(tmp, ".venv", "Scripts")
+		pyName = "python.exe"
+	}
+	if err := os.MkdirAll(venvBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	py := filepath.Join(venvBin, pyName)
+	if err := os.WriteFile(py, []byte("stub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	nested := filepath.Join(tmp, "a", "b")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := findVenvPython(nested); filepath.Clean(got) != filepath.Clean(py) {
+		t.Fatalf("findVenvPython() = %q, want %q", got, py)
+	}
+	rootDir := filepath.VolumeName(tmp) + string(filepath.Separator)
+	if got := findVenvPython(rootDir); got != "" {
+		t.Fatalf("findVenvPython() at filesystem root = %q, want empty", got)
+	}
+}
+
+func TestPythonCommandUsesUVWhenAvailable(t *testing.T) {
+	tmp := t.TempDir()
+	uvName := "uv"
+	if runtime.GOOS == "windows" {
+		uvName = "uv.exe"
+	}
+	if err := os.WriteFile(filepath.Join(tmp, uvName), []byte("stub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", tmp)
+	cmd, err := pythonCommand(tmp, []string{"--with", "huggingface_hub"}, "-c", "print(1)")
+	if err != nil {
+		t.Fatalf("pythonCommand() error = %v", err)
+	}
+	want := []string{"run", "--with", "huggingface_hub", "python", "-c", "print(1)"}
+	if strings.Join(cmd.Args[1:], " ") != strings.Join(want, " ") {
+		t.Fatalf("args = %q, want %q", cmd.Args[1:], want)
+	}
+}
+
+func TestPythonCommandFallsBackToVenv(t *testing.T) {
+	tmp := t.TempDir()
+	pathDir := filepath.Join(tmp, "empty-path")
+	if err := os.MkdirAll(pathDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", pathDir)
+	venvBin := filepath.Join(tmp, ".venv", "bin")
+	pyName := "python"
+	if runtime.GOOS == "windows" {
+		venvBin = filepath.Join(tmp, ".venv", "Scripts")
+		pyName = "python.exe"
+	}
+	if err := os.MkdirAll(venvBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	py := filepath.Join(venvBin, pyName)
+	if err := os.WriteFile(py, []byte("stub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	nested := filepath.Join(tmp, "tools", "convert")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd, err := pythonCommand(nested, nil, "convert.py", "--help")
+	if err != nil {
+		t.Fatalf("pythonCommand() error = %v", err)
+	}
+	if filepath.Clean(cmd.Path) != filepath.Clean(py) {
+		t.Fatalf("path = %q, want %q", cmd.Path, py)
+	}
+	if strings.Join(cmd.Args[1:], " ") != "convert.py --help" {
+		t.Fatalf("args = %q", cmd.Args[1:])
+	}
+	rootDir := filepath.VolumeName(tmp) + string(filepath.Separator)
+	if _, err := pythonCommand(rootDir, nil, "-c", "pass"); err == nil {
+		t.Fatal("expected error when uv and .venv are both missing")
+	}
+}
+
 func TestHosoHosoPack(t *testing.T) {
 	svc := &AppService{}
 	baseDir := filepath.Join("C:", "hosohoso")

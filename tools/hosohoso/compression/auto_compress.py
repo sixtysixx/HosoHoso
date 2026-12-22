@@ -34,7 +34,7 @@ Presets / weight modifications:
                       (--spec-type draft-mtp --spec-draft-n-max N; default 3)
 """
 from __future__ import annotations
-import argparse, json, math, os, re, subprocess, sys, threading, time
+import argparse, json, math, os, re, shutil, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOSOHOSO_ROOT = os.path.dirname(HERE)
@@ -259,6 +259,20 @@ def allocate(tensors, scores, budget_bytes, ladders=None):
         choice[t["name"]] = (ladders or LADDERS)[kind_of(t["name"])][level[t["name"]]]
         total += delta
     return choice, total
+
+
+def llama_tool(llama_dir, name):
+    """Path to a llama.cpp tool by bare name: --llama-dir first, then PATH, with .exe on Windows."""
+    base = name[:-4] if name.lower().endswith(".exe") else name
+    exe = base + (".exe" if os.name == "nt" else "")
+    if llama_dir:
+        candidate = os.path.join(llama_dir, exe)
+        if os.path.isfile(candidate):
+            return candidate
+    found = shutil.which(base)
+    if found:
+        return found
+    return os.path.join(llama_dir or ".", exe)
 
 
 def run(cmd, log):
@@ -499,7 +513,7 @@ def main():
     needs_imatrix = {"IQ1_S", "IQ1_M", "IQ2_XS", "IQ2_XXS", "IQ2_S", "IQ3_XXS"}
     fallback_kind = None
     if not args.imatrix and any(choice[t["name"]] in needs_imatrix for t in tensors):
-        imatrix_exe = os.path.join(args.llama_dir, "llama-imatrix.exe") if args.llama_dir else ""
+        imatrix_exe = llama_tool(args.llama_dir, "llama-imatrix") if args.llama_dir else ""
         imatrix_error = None
         if args.calibration and imatrix_exe and os.path.exists(imatrix_exe):
             imatrix_path = args.out + ".imatrix.gguf"
@@ -573,7 +587,7 @@ def main():
     if args.dry_run:
         return
 
-    exe = lambda n: os.path.join(args.llama_dir, n)
+    exe = lambda n: llama_tool(args.llama_dir, n)
     log = open(args.out + ".log", "w")
     best = None
     source_quantized = any(t["type_id"] not in (0, 1, 30) for t in tensors)
@@ -592,7 +606,7 @@ def main():
         model_path = gptq_out
     ple_shard = None
     for it in range(args.max_iters):
-        cmd = [exe("llama-quantize.exe"), "--tensor-type-file", type_file]
+        cmd = [exe("llama-quantize"), "--tensor-type-file", type_file]
         if source_quantized:
             cmd += ["--allow-requantize"]
         if args.imatrix:
@@ -630,14 +644,14 @@ def main():
             sample = args.out + ".ppl.txt"
             with open(args.calibration, "rb") as f, open(sample, "wb") as g:
                 g.write(f.read(200_000))
-            run([exe("llama-perplexity.exe"), "-m", model_path, "-f", sample, "-c", "2048", "-ngl", "99"] + extra_model_args, log)
+            run([exe("llama-perplexity"), "-m", model_path, "-f", sample, "-c", "2048", "-ngl", "99"] + extra_model_args, log)
             # perplexity prints to stderr; rerun capture via log file parse
             log.flush()
             txt = open(args.out + ".log").read()
             m = re.search(r"Final estimate: PPL = ([\d.]+)", txt)
             result["ppl"] = float(m.group(1)) if m else None
         if not args.skip_bench:
-            bench_cmd = [exe("llama-bench.exe"), "-m", model_path, "-d", "2048", "-p", "512", "-n", "128", "-r", "3", "-o", "json"] + extra_model_args
+            bench_cmd = [exe("llama-bench"), "-m", model_path, "-d", "2048", "-p", "512", "-n", "128", "-r", "3", "-o", "json"] + extra_model_args
             if args.bench_flash_attn:
                 bench_cmd += ["-fa", args.bench_flash_attn]
             if args.bench_kv_quant:

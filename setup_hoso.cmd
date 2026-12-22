@@ -70,5 +70,11 @@ if not errorlevel 1 (
   exit /b %errorlevel%
 )
 
+where uv >nul 2>nul
+if not errorlevel 1 (
+  uv run --python 3.12 python setup.py %*
+  exit /b %errorlevel%
+)
+
 echo setup_hoso: Python not found - install Python 3.12+ or uv
 exit /b 1

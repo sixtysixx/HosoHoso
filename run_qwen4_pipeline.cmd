@@ -370,7 +370,7 @@ for /f "delims=" %%i in ('where uv 2^>nul') do if not defined UV_EXE set "UV_EXE
 call :find_base_python
 if errorlevel 1 (
   if "%DRY_RUN%"=="1" (
-    echo [WARN] No Python interpreter found ^(.venv, py -3, or python^).
+    echo [WARN] No Python 3.12+ interpreter found ^(.venv, py -3, python, or uv^).
   ) else (
     exit /b 1
   )
@@ -968,12 +968,20 @@ exit /b 0
 
 :find_base_python
 if exist ".venv\Scripts\python.exe" (
-  set "BASE_PY_CMD=".venv\Scripts\python.exe""
-  exit /b 0
+  ".venv\Scripts\python.exe" -c "import sys; assert sys.version_info >= (3, 12)" >nul 2>nul
+  if not errorlevel 1 (
+    set "BASE_PY_CMD=".venv\Scripts\python.exe""
+    exit /b 0
+  )
 )
 where py >nul 2>nul
 if not errorlevel 1 (
-  py -3 -c "import sys" >nul 2>nul
+  py -3.12 -c "import sys" >nul 2>nul
+  if not errorlevel 1 (
+    set "BASE_PY_CMD=py -3.12"
+    exit /b 0
+  )
+  py -3 -c "import sys; assert sys.version_info >= (3, 12)" >nul 2>nul
   if not errorlevel 1 (
     set "BASE_PY_CMD=py -3"
     exit /b 0
@@ -981,14 +989,17 @@ if not errorlevel 1 (
 )
 where python >nul 2>nul
 if not errorlevel 1 (
-  set "BASE_PY_CMD=python"
-  exit /b 0
+  python -c "import sys; assert sys.version_info >= (3, 12)" >nul 2>nul
+  if not errorlevel 1 (
+    set "BASE_PY_CMD=python"
+    exit /b 0
+  )
 )
 if defined UV_EXE (
   set "BASE_PY_CMD="%UV_EXE%" run python"
   exit /b 0
 )
-echo [ERROR] Python not found - install Python 3.12+, uv, or run setup_hoso.cmd.
+echo [ERROR] Python 3.12+ not found - install Python 3.12+, uv, or run setup_hoso.cmd.
 exit /b 1
 
 :select_hf_py

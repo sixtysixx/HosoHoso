@@ -181,6 +181,46 @@ func findAutoCompress() (string, error) {
 	return "", errors.New("auto_compress.py not found in ancestor search (expected tools/hosohoso/compression/auto_compress.py)")
 }
 
+// findVenvPython walks up from start looking for a project .venv Python interpreter.
+func findVenvPython(start string) string {
+	dir, err := filepath.Abs(start)
+	if err != nil {
+		return ""
+	}
+	for i := 0; i < 7; i++ {
+		candidates := []string{
+			filepath.Join(dir, ".venv", "Scripts", "python.exe"),
+			filepath.Join(dir, ".venv", "bin", "python"),
+		}
+		for _, candidate := range candidates {
+			if st, err := os.Stat(candidate); err == nil && !st.IsDir() {
+				return candidate
+			}
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	return ""
+}
+
+// pythonCommand runs Python in the project environment: `uv run [extra...] python ...` when uv is on PATH,
+// otherwise the .venv Python found walking up from startDir.
+func pythonCommand(startDir string, extra []string, pythonArgs ...string) (*exec.Cmd, error) {
+	if uv, err := exec.LookPath("uv"); err == nil {
+		args := append([]string{"run"}, extra...)
+		args = append(args, "python")
+		args = append(args, pythonArgs...)
+		return exec.Command(uv, args...), nil
+	}
+	if py := findVenvPython(startDir); py != "" {
+		return exec.Command(py, pythonArgs...), nil
+	}
+	return nil, errors.New("uv not found on PATH and no .venv Python found: install uv or create .venv in the HosoHoso directory")
+}
+
 func (s *AppService) Compress(req CompressRequest) error {
 	script, err := findAutoCompress()
 	if err != nil {
@@ -198,7 +238,10 @@ func (s *AppService) Compress(req CompressRequest) error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command("uv", args...)
+	cmd, err := pythonCommand(filepath.Dir(script), nil, args...)
+	if err != nil {
+		return err
+	}
 	cmd.Dir = filepath.Dir(script)
 	return s.run(cmd)
 }
@@ -209,7 +252,7 @@ func abliterateOutPath(out string) string {
 
 func compressArgs(req CompressRequest, script, out string) ([]string, error) {
 	var args []string
-	args = append(args, "run", "python", script, "--model", req.Model, "--out", out, "--target-bpw", fmt.Sprintf("%f", req.TargetBpw))
+	args = append(args, script, "--model", req.Model, "--out", out, "--target-bpw", fmt.Sprintf("%f", req.TargetBpw))
 	if req.LlamaDir != "" {
 		args = append(args, "--llama-dir", req.LlamaDir)
 	}
@@ -381,7 +424,10 @@ func (s *AppService) HosoHosoConvert(req HosoHosoRequest) error {
 	pack := s.hosohosoPack(req)
 	pyScript := filepath.Join("tools", "convert", "convert.py")
 	args := append([]string{pyScript}, convertArgs(req, checkpoint, pack)...)
-	cmd := exec.Command("uv", append([]string{"run", "python"}, args...)...)
+	cmd, err := pythonCommand(root, nil, args...)
+	if err != nil {
+		return err
+	}
 	cmd.Dir = root
 	return s.run(cmd)
 }
@@ -432,7 +478,11 @@ func (s *AppService) HosoHosoBench(req HosoHosoRequest) error {
 
 func (s *AppService) DownloadHF(req HFDownloadRequest) error {
 	if req.RepoID == "requirements" || req.RepoID == "deps" {
-		cmd := exec.Command("uv", "pip", "install", "-r", "requirements.txt", "huggingface_hub")
+		uv, err := exec.LookPath("uv")
+		if err != nil {
+			return errors.New("uv not found on PATH: install uv to install Python requirements")
+		}
+		cmd := exec.Command(uv, "pip", "install", "-r", "requirements.txt", "huggingface_hub")
 		return s.run(cmd)
 	}
 
@@ -476,7 +526,10 @@ path = hf_hub_download(repo_id="%s", filename="%s", local_dir="%s")
 print("Saved to:", path)
 `, req.RepoID, req.Filename, dest)
 
-	cmd := exec.Command("uv", "run", "python", "-c", pyCode)
+	cmd, err := pythonCommand(dest, nil, "-c", pyCode)
+	if err != nil {
+		return err
+	}
 	return s.run(cmd)
 }
 

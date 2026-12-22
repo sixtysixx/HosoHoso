@@ -52,12 +52,13 @@ def get_hf_token() -> str | None:
 
 def isolated_python() -> Path:
     """Prefer project virtualenv Python when available for isolated code runs."""
-    win = ROOT / ".venv" / "Scripts" / "python.exe"
-    if win.is_file():
-        return win
-    posix = ROOT / ".venv" / "bin" / "python"
-    if posix.is_file():
-        return posix
+    for candidate in (
+        ROOT / ".venv" / "Scripts" / "python.exe",
+        ROOT / ".venv" / "bin" / "python",
+        ROOT / ".venv" / "bin" / "python3",
+    ):
+        if candidate.is_file():
+            return candidate
     return Path(sys.executable)
 
 

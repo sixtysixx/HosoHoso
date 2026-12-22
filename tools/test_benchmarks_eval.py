@@ -516,5 +516,32 @@ class FinetuneData(unittest.TestCase):
         self.assertEqual(summary["sources"], {"math500": 2, "mmlu_pro": 3})
 
 
+class IsolatedPythonTests(unittest.TestCase):
+    def test_prefers_posix_venv_python3_and_falls_back_to_sys_executable(self):
+        import eval_helpers as eh
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bin_dir = root / ".venv" / "bin"
+            bin_dir.mkdir(parents=True)
+            py3 = bin_dir / "python3"
+            py3.write_text("stub", encoding="utf-8")
+            old_root = eh.ROOT
+            try:
+                eh.ROOT = root
+                self.assertEqual(eh.isolated_python(), py3)
+                (root / ".venv" / "bin" / "python").write_text("stub", encoding="utf-8")
+                self.assertEqual(eh.isolated_python(), bin_dir / "python")
+            finally:
+                eh.ROOT = old_root
+        with tempfile.TemporaryDirectory() as td:
+            old_root = eh.ROOT
+            try:
+                eh.ROOT = Path(td)
+                self.assertEqual(eh.isolated_python(), Path(sys.executable))
+            finally:
+                eh.ROOT = old_root
+
+
 if __name__ == "__main__":
     unittest.main()
