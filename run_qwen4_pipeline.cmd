@@ -6,7 +6,7 @@ rem   1/7  Download HF base checkpoint (huggingface_hub.snapshot_download)
 rem   2/7  Optional Oathburn uncensoring (oathburn_stage.py, when --uncensor oathburn)
 rem   3/7  QLoRA fine-tune + merged BF16 HF export (train_knowledge.py)
 rem   4/7  Convert merged BF16 HF checkpoint to BF16 GGUF (convert_hf_to_gguf.py)
-rem   5/7  Direction abliteration (abliterate.py) + calibration.txt + CPU-only imatrix
+rem   5/7  Direction abliteration (abliterate.py) + calibration.txt + imatrix (CPU or GPU offload)
 rem   6/7  Compress & quantize GGUF (auto_compress.py)
 rem   7/7  Convert quantized GGUF to .hosohoso pack (tools\convert\convert.py)
 rem
@@ -19,12 +19,12 @@ rem   --force-download [FORCE_DOWNLOAD=1]        Re-download even if snapshot fi
 rem   --preset NAME [PRESET]                     Benchmark preset under data\benchmarks\finetune\ (default: general)
 rem   --train-file PATH [TRAIN_FILE]             Override preset train.jsonl
 rem   --val-file PATH [VAL_FILE]                 Override preset val.jsonl
-rem   --max-steps N [MAX_STEPS]                  QLoRA max-step ceiling; stops early on overfit (default: 100)
+rem   --max-steps N [MAX_STEPS]                  QLoRA max-step ceiling; stops early on overfit (default: 40)
 rem   --seq-len N [SEQ_LEN]                      QLoRA sequence length (default: 1024)
 rem   --lr RATE [LR]                             Learning rate (default: 2e-4)
 rem   --warmup-ratio F [WARMUP_RATIO]            LR warmup ratio (default: 0.05)
-rem   --early-stopping-patience N [EARLY_STOPPING] Stop after N evals without improvement, save best (default: 5)
-rem   --no-stall [NO_STALL=1]                    Stop on stalled or divergent loss and save best
+rem   --early-stopping-patience N [EARLY_STOPPING] Stop after N evals without improvement, save best (default: 2)
+rem   --no-stall [NO_STALL=1]                    Stop on stalled or divergent loss and save best (default: 1)
 rem   --packing / --no-packing [PACKING]         Pack short records into seq-len chunks (default: 1)
 rem   --optim NAME [OPTIM]                       auto^|paged_adamw_8bit^|adamw_8bit^|adamw_torch_fused (default: auto)
 rem   --max-grad-norm F [MAX_GRAD_NORM]          Gradient clipping norm (default: 0.5)
@@ -49,7 +49,13 @@ rem   --llama-dir DIR [LLAMA_DIR]                llama.cpp bin dir (default: lla
 rem   --convert-script PATH [CONVERT_SCRIPT]     convert_hf_to_gguf.py path (default: llama.cpp\convert_hf_to_gguf.py)
 rem   --calibration PATH [CALIBRATION]           Calibration text file (default: %OUT_DIR%\calibration.txt)
 rem   --imatrix PATH [IMATRIX]                   Importance matrix output path (default: %OUT_DIR%\qwen4-imatrix.gguf)
+rem   --imatrix-ngl N [IMATRIX_NGL]              GPU layers for llama-imatrix: int^|auto (default: auto; falls back to 0 if no GPU backend)
+rem   --imatrix-chunks N [IMATRIX_CHUNKS]        Max calibration chunks for llama-imatrix (default: 40; 0 or -1 = all)
+rem   --imatrix-no-ppl [IMATRIX_NO_PPL=1]        Pass --no-ppl to llama-imatrix (default: 1, skips perplexity tracking overhead)
+rem   --imatrix-ppl [IMATRIX_NO_PPL=0]           Enable perplexity tracking during llama-imatrix
 rem   --skip-imatrix [SKIP_IMATRIX=1]            Skip generating an importance matrix
+rem   --reuse-imatrix [REUSE_IMATRIX=1]          Reuse an existing importance matrix when its params sidecar is missing or differs
+rem   (Calibration and imatrix outputs keep a .params.json sidecar; a missing or changed sidecar regenerates the file once.)
 rem   --quant-preset P [QUANT_PRESET]            quality_4bit^|speed^|asymmetric^|auto (default: quality_4bit)
 rem   --target-bpw F [TARGET_BPW]                Target bpw for auto/speed/asymmetric (default: 2.6)
 rem   --skip-bench [SKIP_BENCH=1]                Pass --skip-bench to auto_compress.py
@@ -72,9 +78,9 @@ setlocal EnableExtensions
 if not "%~1"=="" goto :qwen4_pipeline_cli
 
 rem Command-line only: Explorer double-click starts cmd with /c and this path.
-echo %cmdcmdline% | "%SystemRoot%\System32\findstr.exe" /i /c:"/c" >nul
+echo "%cmdcmdline%" | "%SystemRoot%\System32\findstr.exe" /i /c:"/c" >nul
 if errorlevel 1 goto :qwen4_pipeline_cli
-echo %cmdcmdline% | "%SystemRoot%\System32\findstr.exe" /i /c:"%~nx0" >nul
+echo "%cmdcmdline%" | "%SystemRoot%\System32\findstr.exe" /i /c:"%~nx0" >nul
 if errorlevel 1 goto :qwen4_pipeline_cli
 echo.
 echo   ##############################################################
@@ -132,7 +138,11 @@ if not defined ABL_DIR set "ABL_DIR=data\abliteration\qwen4_refusal_dirs.npy"
 if not defined ABL_LAYER set "ABL_LAYER=16"
 if not defined ABL_STRENGTH set "ABL_STRENGTH=1.5"
 if not defined NO_ABLITERATE set "NO_ABLITERATE=0"
+if not defined IMATRIX_NGL set "IMATRIX_NGL=auto"
+if not defined IMATRIX_CHUNKS set "IMATRIX_CHUNKS=40"
+if not defined IMATRIX_NO_PPL set "IMATRIX_NO_PPL=1"
 if not defined SKIP_IMATRIX set "SKIP_IMATRIX=0"
+if not defined REUSE_IMATRIX set "REUSE_IMATRIX=0"
 if not defined QUANT_PRESET set "QUANT_PRESET=quality_4bit"
 if not defined TARGET_BPW set "TARGET_BPW=2.6"
 if not defined SKIP_BENCH set "SKIP_BENCH=0"
@@ -193,7 +203,12 @@ if "%~1"=="--llama-dir" (call :set_opt LLAMA_DIR "%~1" "%~2" || exit /b 1) & shi
 if "%~1"=="--convert-script" (call :set_opt CONVERT_SCRIPT "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
 if "%~1"=="--calibration" (call :set_opt CALIBRATION "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
 if "%~1"=="--imatrix" (call :set_opt IMATRIX "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
+if "%~1"=="--imatrix-ngl" (call :set_opt IMATRIX_NGL "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
+if "%~1"=="--imatrix-chunks" (call :set_opt IMATRIX_CHUNKS "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
+if "%~1"=="--imatrix-no-ppl" set "IMATRIX_NO_PPL=1" & shift & goto :parse_args
+if "%~1"=="--imatrix-ppl" set "IMATRIX_NO_PPL=0" & shift & goto :parse_args
 if "%~1"=="--skip-imatrix" set "SKIP_IMATRIX=1" & shift & goto :parse_args
+if "%~1"=="--reuse-imatrix" set "REUSE_IMATRIX=1" & shift & goto :parse_args
 if "%~1"=="--quant-preset" (call :set_opt QUANT_PRESET "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
 if "%~1"=="--target-bpw" (call :set_opt TARGET_BPW "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
 if "%~1"=="--skip-bench" set "SKIP_BENCH=1" & shift & goto :parse_args
@@ -296,6 +311,8 @@ if "%SKIP_IMATRIX%"=="1" if /i "%QUANT_PRESET%"=="speed" (
   exit /b 1
 )
 
+call :resolve_imatrix_args
+
 set "ADAPTER_DIR=%OUT_DIR%\adapter"
 set "MERGED_DIR=%OUT_DIR%\merged"
 set "BF16_GGUF=%OUT_DIR%\Qwen4-35B-A3B-FT-BF16.gguf"
@@ -360,10 +377,10 @@ if errorlevel 1 (
 )
 
 call :select_hf_py
-call :select_train_py
-call :select_convert_py
-call :select_abliterate_py
-call :select_compress_py
+call :select_train_py || exit /b 1
+call :select_convert_py || exit /b 1
+call :select_abliterate_py || exit /b 1
+call :select_compress_py || exit /b 1
 
 echo ============================================================================
 echo HosoHoso Qwen4-35B-A3B Full Pipeline
@@ -382,7 +399,8 @@ echo   Abliterate       : layer=%ABL_LAYER% strength=%ABL_STRENGTH% dir=%ABL_DIR
 echo   llama.cpp dir    : %LLAMA_DIR%
 echo   Convert script   : %CONVERT_SCRIPT%
 echo   Calibration      : %CALIBRATION%
-echo   Imatrix          : %IMATRIX% ^(skip=%SKIP_IMATRIX%^)
+echo   Imatrix          : %IMATRIX% ^(skip=%SKIP_IMATRIX%, ngl=%IMATRIX_NGL_EFF% [%IMATRIX_NGL%], chunks=%IMATRIX_CHUNKS%, no-ppl=%IMATRIX_NO_PPL%^)
+if defined IMATRIX_BACKEND echo   Imatrix backend  : %IMATRIX_BACKEND%
 echo   Quant preset     : %QUANT_PRESET% ^(target-bpw=%TARGET_BPW%, skip-bench=%SKIP_BENCH%^)
 echo   BF16 GGUF        : %BF16_GGUF%
 echo   Compress source  : %COMPRESS_SRC%
@@ -473,11 +491,11 @@ if "%SKIP_DOWNLOAD%"=="1" (
   echo   [SKIP] --skip-download set.
   goto :stage2
 )
-if "%FORCE_DOWNLOAD%"=="0" if exist "%HF_DIR%\config.json" if exist "%HF_DIR%\model.safetensors.index.json" (
-  echo   [SKIP] Snapshot already exists at %HF_DIR% ^(use --force-download to re-download^).
-  goto :stage1_pack_only
-)
-goto :stage1_check_dry
+if not "%FORCE_DOWNLOAD%"=="0" goto :stage1_check_dry
+call :hf_snapshot_complete
+if errorlevel 1 goto :stage1_check_dry
+echo   [SKIP] Snapshot already exists at %HF_DIR% ^(use --force-download to re-download^).
+goto :stage1_pack_only
 :stage1_pack_only
 if "%PACK_STAGE1%"=="1" (
   if not exist "%STAGE1_PACK%" call :pack_stage_ckpt "1" "%STAGE1_PACK%" "%HF_DIR%" "%PACK_NAME%-stage1-base"
@@ -488,7 +506,7 @@ if "%PACK_STAGE1%"=="1" (
 goto :stage2
 :stage1_check_dry
 if "%DRY_RUN%"=="1" (
-  echo   [DRY-RUN] %HF_PY_CMD% -c "import sys; from huggingface_hub import snapshot_download; snapshot_download(repo_id=sys.argv[1], local_dir=sys.argv[2])" "%REPO_ID%" "%HF_DIR%"
+  echo   [DRY-RUN] %HF_PY_CMD% -c "import sys; from huggingface_hub import snapshot_download; snapshot_download(repo_id=sys.argv[1], local_dir=sys.argv[2], force_download=sys.argv[3]=='1')" "%REPO_ID%" "%HF_DIR%" "%FORCE_DOWNLOAD%"
   if "%PACK_STAGE1%"=="1" (
     call :pack_stage_ckpt "1" "%STAGE1_PACK%" "%HF_DIR%" "%PACK_NAME%-stage1-base"
   ) else (
@@ -501,8 +519,8 @@ if not defined HF_PY_CMD (
   exit /b 1
 )
 if not exist "%HF_DIR%" mkdir "%HF_DIR%"
-if "%VERBOSE%"=="1" echo   [CMD] %HF_PY_CMD% -c "snapshot_download(repo_id=%REPO_ID%, local_dir=%HF_DIR%)"
-%HF_PY_CMD% -c "import sys; from huggingface_hub import snapshot_download; snapshot_download(repo_id=sys.argv[1], local_dir=sys.argv[2])" "%REPO_ID%" "%HF_DIR%"
+if "%VERBOSE%"=="1" echo   [CMD] %HF_PY_CMD% -c "snapshot_download(repo_id=%REPO_ID%, local_dir=%HF_DIR%, force_download=%FORCE_DOWNLOAD%)"
+%HF_PY_CMD% -c "import sys; from huggingface_hub import snapshot_download; snapshot_download(repo_id=sys.argv[1], local_dir=sys.argv[2], force_download=sys.argv[3]=='1')" "%REPO_ID%" "%HF_DIR%" "%FORCE_DOWNLOAD%"
 set "_RC=%errorlevel%"
 if not "%_RC%"=="0" (
   echo [ERROR] Stage 1 failed: HF snapshot download exited with errorlevel %_RC%.
@@ -561,7 +579,7 @@ if defined MAX_GRAD_NORM set "TRAIN_EXTRA=%TRAIN_EXTRA% --max-grad-norm %MAX_GRA
 if "%VERBOSE%"=="1" set "TRAIN_EXTRA=%TRAIN_EXTRA% --verbose"
 if "%DRY_RUN%"=="1" (
   echo   [DRY-RUN] %TRAIN_PY_CMD% tools\hosohoso\finetune\train_knowledge.py --model "%TRAIN_MODEL%" --train "%TRAIN_FILE%" --val "%VAL_FILE%" --out "%ADAPTER_DIR%" --export-dir "%MERGED_DIR%" --max-steps %MAX_STEPS% --seq-len %SEQ_LEN% --lr %LR% --warmup-ratio %WARMUP_RATIO% --lr-scheduler-type %LR_SCHEDULER% --grad-accum %GRAD_ACCUM% --lora-r %LORA_R% --lora-alpha %LORA_ALPHA% --lora-dropout %LORA_DROPOUT% --early-stopping-patience %EARLY_STOPPING%%TRAIN_EXTRA%
-  call :pack_stage_ckpt "3" "%STAGE3_PACK%" "%MERGED_DIR%" "%PACK_NAME%-stage3-merged"
+  if "%PACK_INTERMEDIATES%"=="1" call :pack_stage_ckpt "3" "%STAGE3_PACK%" "%MERGED_DIR%" "%PACK_NAME%-stage3-merged"
   goto :stage4
 )
 if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
@@ -569,9 +587,10 @@ if "%VERBOSE%"=="1" echo   [CMD] %TRAIN_PY_CMD% tools\hosohoso\finetune\train_kn
 %TRAIN_PY_CMD% tools\hosohoso\finetune\train_knowledge.py --model "%TRAIN_MODEL%" --train "%TRAIN_FILE%" --val "%VAL_FILE%" --out "%ADAPTER_DIR%" --export-dir "%MERGED_DIR%" --max-steps %MAX_STEPS% --seq-len %SEQ_LEN% --lr %LR% --warmup-ratio %WARMUP_RATIO% --lr-scheduler-type %LR_SCHEDULER% --grad-accum %GRAD_ACCUM% --lora-r %LORA_R% --lora-alpha %LORA_ALPHA% --lora-dropout %LORA_DROPOUT% --early-stopping-patience %EARLY_STOPPING%%TRAIN_EXTRA%
 set "_RC=%errorlevel%"
 call :check_rc "Stage 3 failed: train_knowledge.py" || exit /b 1
-call :pack_stage_ckpt "3" "%STAGE3_PACK%" "%MERGED_DIR%" "%PACK_NAME%-stage3-merged"
-set "_RC=%errorlevel%"
-call :check_rc "Stage 3 .hosohoso pack failed: convert.py" || exit /b 1
+if "%PACK_INTERMEDIATES%"=="1" (
+  call :pack_stage_ckpt "3" "%STAGE3_PACK%" "%MERGED_DIR%" "%PACK_NAME%-stage3-merged"
+  if errorlevel 1 exit /b 1
+)
 :stage4
 
 rem ---------------------------------------------------------------------------
@@ -598,10 +617,10 @@ if "%SKIP_CONVERT_GGUF%"=="1" (
 )
 
 rem ---------------------------------------------------------------------------
-rem Stage 5/7: Abliteration + calibration text + CPU-only imatrix
+rem Stage 5/7: Abliteration + calibration text + imatrix
 rem ---------------------------------------------------------------------------
 echo.
-echo [STAGE 5/7] Calibration text, direction abliteration, and CPU-only imatrix
+echo [STAGE 5/7] Calibration text, direction abliteration, and imatrix
 
 if "%NO_ABLITERATE%"=="0" (
   if "%DRY_RUN%"=="1" (
@@ -621,34 +640,58 @@ if "%NO_ABLITERATE%"=="0" (
   echo   [SKIP] Direction abliteration disabled ^(--no-abliterate^).
 )
 
-if not exist "%CALIBRATION%" (
-  if "%DRY_RUN%"=="1" (
-    echo   [DRY-RUN] generate calibration text "%CALIBRATION%" from "%TRAIN_FILE%" and "%VAL_FILE%"
-  ) else (
-    if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
-    if "%VERBOSE%"=="1" echo   [CMD] generate calibration text "%CALIBRATION%" from "%TRAIN_FILE%" and "%VAL_FILE%"
-    %BASE_PY_CMD% -c "import json, pathlib, sys; out=pathlib.Path(sys.argv[1]); out.parent.mkdir(parents=True, exist_ok=True); texts=[t.strip() for p in sys.argv[2:] for l in pathlib.Path(p).read_text(encoding='utf-8').splitlines() if l.strip() for t in [json.loads(l).get('text')] if isinstance(t, str) and t.strip()]; out.write_text('\n\n'.join(texts)+'\n', encoding='utf-8'); print(f'wrote {len(texts)} calibration entries to {out}')" "%CALIBRATION%" "%TRAIN_FILE%" "%VAL_FILE%"
-    set "_RC=%errorlevel%"
-    call :check_rc "Stage 5 failed: calibration text generation" || exit /b 1
-  )
-) else (
-  echo   [OK] Calibration file already exists: %CALIBRATION%
-)
+set "CALIB_PARAMS=%CALIBRATION%.params.json"
+call :calib_params_current
+if not errorlevel 1 goto :calib_reuse
+if exist "%CALIBRATION%" echo   [REGEN] Calibration params changed or sidecar missing; regenerating %CALIBRATION%.
+goto :calib_generate
+:calib_reuse
+echo   [OK] Calibration file matches its saved params: %CALIBRATION%
+goto :calib_done
+:calib_generate
+if "%DRY_RUN%"=="1" goto :calib_dry_run
+if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
+if "%VERBOSE%"=="1" echo   [CMD] generate calibration text "%CALIBRATION%" from "%TRAIN_FILE%" and "%VAL_FILE%"
+%BASE_PY_CMD% -c "import json, pathlib, sys; out=pathlib.Path(sys.argv[1]); out.parent.mkdir(parents=True, exist_ok=True); texts=[t.strip() for p in sys.argv[2:] for l in pathlib.Path(p).read_text(encoding='utf-8').splitlines() if l.strip() for t in [json.loads(l).get('text')] if isinstance(t, str) and t.strip()]; out.write_text('\n\n'.join(texts)+'\n', encoding='utf-8'); print(f'wrote {len(texts)} calibration entries to {out}')" "%CALIBRATION%" "%TRAIN_FILE%" "%VAL_FILE%"
+set "_RC=%errorlevel%"
+call :check_rc "Stage 5 failed: calibration text generation" || exit /b 1
+call :write_calib_params
+goto :calib_done
+:calib_dry_run
+echo   [DRY-RUN] generate calibration text "%CALIBRATION%" from "%TRAIN_FILE%" and "%VAL_FILE%"
+:calib_done
 
-if "%SKIP_IMATRIX%"=="1" (
-  echo   [SKIP] Importance matrix generation disabled ^(--skip-imatrix^).
-) else if exist "%IMATRIX%" (
-  echo   [OK] Importance matrix already exists: %IMATRIX%
-) else (
-  if "%DRY_RUN%"=="1" (
-    echo   [DRY-RUN] "%LLAMA_DIR%\llama-imatrix.exe" -m "%COMPRESS_SRC%" -f "%CALIBRATION%" -o "%IMATRIX%" -dev none
-  ) else (
-    if "%VERBOSE%"=="1" echo   [CMD] "%LLAMA_DIR%\llama-imatrix.exe" -m "%COMPRESS_SRC%" -f "%CALIBRATION%" -o "%IMATRIX%" -dev none
-    "%LLAMA_DIR%\llama-imatrix.exe" -m "%COMPRESS_SRC%" -f "%CALIBRATION%" -o "%IMATRIX%" -dev none
-    set "_RC=%errorlevel%"
-    call :check_rc "Stage 5 failed: llama-imatrix.exe" || exit /b 1
-  )
+set "IMATRIX_PARAMS=%IMATRIX%.params.json"
+if "%SKIP_IMATRIX%"=="1" goto :imatrix_skip
+call :imatrix_params_current
+if not errorlevel 1 goto :imatrix_reuse
+if exist "%IMATRIX%" if "%REUSE_IMATRIX%"=="1" goto :imatrix_keep
+if exist "%IMATRIX%" echo   [INFO] Importance matrix params changed or sidecar missing; regenerating %IMATRIX%.
+goto :imatrix_generate
+:imatrix_skip
+echo   [SKIP] Importance matrix generation disabled ^(--skip-imatrix^).
+goto :imatrix_done
+:imatrix_reuse
+echo   [OK] Importance matrix matches its saved params: %IMATRIX%
+goto :imatrix_done
+:imatrix_keep
+echo   [OK] Keeping existing importance matrix ^(--reuse-imatrix^): %IMATRIX%
+goto :imatrix_done
+:imatrix_generate
+if /i "%QUANT_PRESET%"=="quality_4bit" (
+  echo   [NOTE] quality_4bit BF16 model exceeds 64 GB RAM; llama-imatrix streams via mmap and --lazy-mode auto.
+  echo          With ngl=%IMATRIX_NGL_EFF%, chunks=%IMATRIX_CHUNKS%, no-ppl=%IMATRIX_NO_PPL% expect several minutes per pass; pass --skip-imatrix if you prefer faster non-imatrix Q4_K quantization.
 )
+if "%DRY_RUN%"=="1" goto :imatrix_dry_run
+if "%VERBOSE%"=="1" echo   [CMD] "%LLAMA_DIR%\llama-imatrix.exe" -m "%COMPRESS_SRC%" -f "%CALIBRATION%" -o "%IMATRIX%" %IMATRIX_ARGS%
+"%LLAMA_DIR%\llama-imatrix.exe" -m "%COMPRESS_SRC%" -f "%CALIBRATION%" -o "%IMATRIX%" %IMATRIX_ARGS%
+set "_RC=%errorlevel%"
+call :check_rc "Stage 5 failed: llama-imatrix.exe" || exit /b 1
+call :write_imatrix_params
+goto :imatrix_done
+:imatrix_dry_run
+echo   [DRY-RUN] "%LLAMA_DIR%\llama-imatrix.exe" -m "%COMPRESS_SRC%" -f "%CALIBRATION%" -o "%IMATRIX%" %IMATRIX_ARGS%
+:imatrix_done
 
 rem ---------------------------------------------------------------------------
 rem Stage 6/7: Compress & quantize via auto_compress.py
@@ -730,7 +773,7 @@ if /i "%UNCENSOR%"=="oathburn" echo   Oathburn checkpoint: %OATHBURN_DIR%
 if /i "%UNCENSOR%"=="oathburn" echo   Stage 2 hoso pack  : %STAGE2_PACK%
 echo   LoRA adapter       : %ADAPTER_DIR%
 echo   Merged BF16 HF     : %MERGED_DIR%
-echo   Stage 3 hoso pack  : %STAGE3_PACK%
+if "%PACK_INTERMEDIATES%"=="1" echo   Stage 3 hoso pack  : %STAGE3_PACK%
 if "%PACK_INTERMEDIATES%"=="1" (
   echo   Stage 4 hoso pack  : %STAGE4_PACK%
 )
@@ -762,9 +805,6 @@ exit /b 0
 if "%_RC%"=="0" exit /b 0
 echo [ERROR] %~1 exited with errorlevel %_RC%.
 exit /b 1
-:fail_with_rc
-echo [ERROR] %~1 exited with errorlevel %errorlevel%.
-exit /b %errorlevel%
 :report_warn
 echo [WARN] %~1
 exit /b 0
@@ -777,6 +817,57 @@ exit /b 0
 :append_compress_args
 if "%SKIP_IMATRIX%"=="0" set "COMPRESS_ARGS=%COMPRESS_ARGS% --imatrix "%IMATRIX%""
 if "%SKIP_BENCH%"=="1" set "COMPRESS_ARGS=%COMPRESS_ARGS% --skip-bench"
+exit /b 0
+
+:resolve_imatrix_args
+rem Detect CUDA/Vulkan backend DLLs in LLAMA_DIR and assemble llama-imatrix flags.
+set "IMATRIX_BACKEND=CPU (no GPU backend DLL in %LLAMA_DIR%)"
+set "IMATRIX_HAS_GPU=0"
+if exist "%LLAMA_DIR%\ggml-cuda.dll" (
+  set "IMATRIX_BACKEND=CUDA (ggml-cuda.dll)"
+  set "IMATRIX_HAS_GPU=1"
+) else if exist "%LLAMA_DIR%\ggml-vulkan.dll" (
+  set "IMATRIX_BACKEND=Vulkan (ggml-vulkan.dll)"
+  set "IMATRIX_HAS_GPU=1"
+)
+
+set "IMATRIX_NGL_EFF=%IMATRIX_NGL%"
+set "IMATRIX_AUTO_FIT=0"
+if /i "%IMATRIX_NGL%"=="auto" (
+  if "%IMATRIX_HAS_GPU%"=="1" (
+    set "IMATRIX_NGL_EFF=auto"
+    set "IMATRIX_AUTO_FIT=1"
+  ) else (
+    set "IMATRIX_NGL_EFF=0"
+  )
+) else (
+  if "%IMATRIX_HAS_GPU%"=="0" if not "%IMATRIX_NGL%"=="0" (
+    echo [WARN] No ggml-cuda.dll or ggml-vulkan.dll in %LLAMA_DIR%; falling back --imatrix-ngl from %IMATRIX_NGL% to 0 ^(CPU^).
+    set "IMATRIX_NGL_EFF=0"
+  )
+)
+
+rem Device and offload arguments.
+rem In auto mode, pass -ngl auto -fit on -fitt 1024 -cmoe so llama.cpp keeps
+rem routed 1.5 GiB/layer BF16 experts in host/mmap and puts attention/SSM/shared
+rem (~0.085 GiB/layer = ~3.5 GiB total across 40 layers) on the GPU safely.
+if "%IMATRIX_NGL_EFF%"=="0" (
+  set "IMATRIX_ARGS=-dev none -ngl 0"
+) else if "%IMATRIX_AUTO_FIT%"=="1" (
+  set "IMATRIX_ARGS=-ngl auto -cmoe -fit on -fitt 1024"
+) else (
+  set "IMATRIX_ARGS=-ngl %IMATRIX_NGL_EFF%"
+)
+
+rem Context/batch/thread tuning for llama-imatrix.
+rem Keep n_ctx=512 (matches llama-imatrix default); pass -b 2048 so n_seq=4.
+set "IMATRIX_ARGS=%IMATRIX_ARGS% -c 512 -b 2048 -lzm auto"
+if defined IMATRIX_CHUNKS if not "%IMATRIX_CHUNKS%"=="0" if not "%IMATRIX_CHUNKS%"=="-1" (
+  set "IMATRIX_ARGS=%IMATRIX_ARGS% --chunks %IMATRIX_CHUNKS%"
+)
+if "%IMATRIX_NO_PPL%"=="1" (
+  set "IMATRIX_ARGS=%IMATRIX_ARGS% --no-ppl"
+)
 exit /b 0
 
 :pack_stage_ckpt
@@ -841,6 +932,36 @@ if not "%_RC%"=="0" (
   exit /b %_RC%
 )
 exit /b 0
+:hf_snapshot_complete
+if not defined BASE_PY_CMD exit /b 1
+if not exist "%HF_DIR%\config.json" exit /b 1
+if not exist "%HF_DIR%\model.safetensors.index.json" exit /b 1
+%BASE_PY_CMD% -c "import json, os, sys; d=sys.argv[1]; idx=json.load(open(os.path.join(d, 'model.safetensors.index.json'), encoding='utf-8')); shards=sorted(set(idx.get('weight_map', {}).values())); missing=[s for s in shards if not os.path.isfile(os.path.join(d, s))]; tok=any(os.path.exists(os.path.join(d, f)) for f in ('tokenizer.json', 'tokenizer.model', 'vocab.json', 'tiktoken.model', 'tokenizer-compat')) and os.path.isfile(os.path.join(d, 'tokenizer_config.json')); sys.exit(0 if shards and not missing and tok else 1)" "%HF_DIR%" >nul 2>nul
+if errorlevel 1 exit /b 1
+exit /b 0
+
+:calib_params_current
+if not defined BASE_PY_CMD exit /b 1
+%BASE_PY_CMD% -c "import json, os, sys; p=sys.argv[1]; want={'train': sys.argv[2], 'val': sys.argv[3]}; cur=json.load(open(p, encoding='utf-8')) if os.path.isfile(p) else None; sys.exit(0 if cur==want else 1)" "%CALIB_PARAMS%" "%TRAIN_FILE%" "%VAL_FILE%" >nul 2>nul
+if errorlevel 1 exit /b 1
+exit /b 0
+
+:write_calib_params
+if not defined BASE_PY_CMD exit /b 0
+%BASE_PY_CMD% -c "import json, sys; open(sys.argv[1], 'w', encoding='utf-8').write(json.dumps({'train': sys.argv[2], 'val': sys.argv[3]}, sort_keys=True))" "%CALIB_PARAMS%" "%TRAIN_FILE%" "%VAL_FILE%"
+exit /b 0
+
+:imatrix_params_current
+if not defined BASE_PY_CMD exit /b 1
+%BASE_PY_CMD% -c "import json, os, sys; p=sys.argv[1]; want={'model': sys.argv[2], 'calibration': sys.argv[3], 'args': sys.argv[4]}; cur=json.load(open(p, encoding='utf-8')) if os.path.isfile(p) else None; sys.exit(0 if cur==want else 1)" "%IMATRIX_PARAMS%" "%COMPRESS_SRC%" "%CALIBRATION%" "%IMATRIX_ARGS%" >nul 2>nul
+if errorlevel 1 exit /b 1
+exit /b 0
+
+:write_imatrix_params
+if not defined BASE_PY_CMD exit /b 0
+%BASE_PY_CMD% -c "import json, sys; open(sys.argv[1], 'w', encoding='utf-8').write(json.dumps({'model': sys.argv[2], 'calibration': sys.argv[3], 'args': sys.argv[4]}, sort_keys=True))" "%IMATRIX_PARAMS%" "%COMPRESS_SRC%" "%CALIBRATION%" "%IMATRIX_ARGS%"
+exit /b 0
+
 :find_base_python
 if exist ".venv\Scripts\python.exe" (
   set "BASE_PY_CMD=".venv\Scripts\python.exe""
@@ -904,8 +1025,9 @@ if defined UV_EXE (
   set "TRAIN_PY_CMD="%UV_EXE%" run --with torch==2.11.0+cu128 --with transformers --with peft --with bitsandbytes --with accelerate --with safetensors --with numpy --with tiktoken --extra-index-url https://download.pytorch.org/whl/cu128 python"
   echo [WARN] Base Python lacks CUDA torch or training deps ^(peft/bitsandbytes/accelerate^); Stage 3 will use uv run with torch==2.11.0+cu128.
 ) else (
-  set "TRAIN_PY_CMD=uv run --with torch==2.11.0+cu128 --with transformers --with peft --with bitsandbytes --with accelerate --with safetensors --with numpy --with tiktoken --extra-index-url https://download.pytorch.org/whl/cu128 python"
-  echo [WARN] Base Python lacks CUDA torch or training deps and uv is not on PATH. Install uv or set PY_TRAIN.
+  set "TRAIN_PY_CMD="
+  echo [ERROR] No Python with CUDA torch/training deps and no uv on PATH for Stage 3. Install Python 3.12+ deps, install uv, or set PY_TRAIN.
+  exit /b 1
 )
 exit /b 0
 
@@ -925,8 +1047,9 @@ if defined UV_EXE (
   set "CONVERT_PY_CMD="%UV_EXE%" run --with torch --with transformers --with numpy --with tiktoken python"
   echo [INFO] Base Python lacks torch/transformers/numpy; Stage 4 will use uv fallback.
 ) else (
-  set "CONVERT_PY_CMD=uv run --with torch --with transformers --with numpy --with tiktoken python"
-  echo [WARN] Base Python lacks torch/transformers/numpy and uv is not on PATH.
+  set "CONVERT_PY_CMD="
+  echo [ERROR] No Python with torch/transformers/numpy/tiktoken and no uv on PATH for Stage 4. Install Python 3.12+ deps or uv.
+  exit /b 1
 )
 exit /b 0
 
@@ -942,8 +1065,9 @@ if defined UV_EXE (
   set "ABLITERATE_PY_CMD="%UV_EXE%" run --with numpy --with gguf python"
   echo [INFO] Base Python lacks numpy or gguf; Stage 5 abliterate.py will use uv fallback.
 ) else (
-  set "ABLITERATE_PY_CMD=uv run --with numpy --with gguf python"
-  echo [WARN] Base Python lacks numpy or gguf and uv is not on PATH.
+  set "ABLITERATE_PY_CMD="
+  echo [ERROR] No Python with numpy/gguf and no uv on PATH for Stage 5 abliterate.py. Install Python 3.12+ deps or uv.
+  exit /b 1
 )
 exit /b 0
 
@@ -959,8 +1083,9 @@ if defined UV_EXE (
   set "COMPRESS_PY_CMD="%UV_EXE%" run --with numpy python"
   echo [INFO] Base Python lacks numpy; Stage 6 auto_compress.py will use uv fallback.
 ) else (
-  set "COMPRESS_PY_CMD=uv run --with numpy python"
-  echo [WARN] Base Python lacks numpy and uv is not on PATH.
+  set "COMPRESS_PY_CMD="
+  echo [ERROR] No Python with numpy and no uv on PATH for Stage 6 auto_compress.py. Install Python 3.12+ deps or uv.
+  exit /b 1
 )
 exit /b 0
 
@@ -972,7 +1097,7 @@ echo   1/7 Download HF checkpoint via huggingface_hub.snapshot_download
 echo   2/7 Optional Oathburn uncensoring (--uncensor oathburn)
 echo   3/7 QLoRA fine-tune + merged BF16 HF export (train_knowledge.py)
 echo   4/7 Convert merged BF16 HF checkpoint to BF16 GGUF
-echo   5/7 Direction abliteration + calibration.txt + CPU-only imatrix
+echo   5/7 Direction abliteration + calibration.txt + imatrix (CPU or GPU offload)
 echo   6/7 Compress and quantize GGUF (auto_compress.py)
 echo   7/7 Convert quantized GGUF to .hosohoso pack (tools\convert\convert.py)
 echo.
@@ -984,12 +1109,12 @@ echo   --force-download          Re-download even if snapshot exists
 echo   --preset NAME             Benchmark preset under data\benchmarks\finetune\ (default: general)
 echo   --train-file PATH         Override preset train.jsonl
 echo   --val-file PATH           Override preset val.jsonl
-echo   --max-steps N             QLoRA max-step ceiling; stops early on overfit (default: 100)
+echo   --max-steps N             QLoRA max-step ceiling; stops early on overfit (default: 40)
 echo   --seq-len N               QLoRA sequence length (default: 1024)
 echo   --lr RATE                 Learning rate (default: 2e-4)
 echo   --warmup-ratio F          LR warmup ratio (default: 0.05)
-echo   --early-stopping-patience N Stop after N evals without validation improvement and save the best checkpoint (default: 5)
-echo   --no-stall                Stop on stalled or divergent loss and save the best checkpoint
+echo   --early-stopping-patience N Stop after N evals without validation improvement and save the best checkpoint (default: 2)
+echo   --no-stall                Stop on stalled or divergent loss and save the best checkpoint (default: on)
 echo   --packing                 Pack short training records into seq-len chunks (default: on)
 echo   --no-packing              Disable sample packing
 echo   --optim NAME              auto^|paged_adamw_8bit^|adamw_8bit^|adamw_torch_fused (default: auto)
@@ -1017,7 +1142,12 @@ echo   --llama-dir DIR           llama.cpp bin dir (auto-detects llama.cpp\build
 echo   --convert-script PATH     convert_hf_to_gguf.py path (auto-detects llama.cpp and temp\localai-rerun\llama.cpp-*)
 echo   --calibration PATH        Calibration text file (default: ^<out-dir^>\calibration.txt)
 echo   --imatrix PATH            Importance matrix path (default: ^<out-dir^>\qwen4-imatrix.gguf)
+echo   --imatrix-ngl N           GPU layers for llama-imatrix: int^|auto (default: auto; falls back to 0 on CPU-only builds)
+echo   --imatrix-chunks N        Max calibration chunks for llama-imatrix (default: 40; 0 or -1 = all)
+echo   --imatrix-no-ppl          Skip perplexity tracking in llama-imatrix (default: on)
+echo   --imatrix-ppl             Enable perplexity tracking in llama-imatrix
 echo   --skip-imatrix            Skip importance matrix generation
+echo   --reuse-imatrix           Reuse an existing importance matrix when its params sidecar is missing or differs
 echo   --quant-preset P          quality_4bit^|speed^|asymmetric^|auto (default: quality_4bit)
 echo   --target-bpw F            Target bpw for speed/asymmetric/auto (default: 2.6)
 echo   --skip-bench              Pass --skip-bench to auto_compress.py
@@ -1032,6 +1162,9 @@ echo   --skip-pack               Skip Stage 7
 echo   --dry-run                 Print resolved paths, prerequisite checks, and commands without running
 echo   --verbose                 Log resolved commands, interpreters, and training details
 echo   -h, --help                Show this help and exit
+echo.
+echo Calibration and imatrix outputs keep a .params.json sidecar; a missing or
+echo changed sidecar regenerates the file once ^(--reuse-imatrix keeps the imatrix^).
 echo.
 echo Environment overrides:
 echo   Every option above has a matching env var (e.g. REPO, OUT_DIR, PRESET,
