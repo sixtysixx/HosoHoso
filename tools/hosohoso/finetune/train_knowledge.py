@@ -582,7 +582,17 @@ def _export_merged_qwen4(
         elif os.path.isfile(src) and not os.path.exists(dst):
             shutil.copy2(src, dst)
     if tokenizer is not None:
-        tokenizer.save_pretrained(out_dir)
+        base_has_tok_json = os.path.isfile(os.path.join(base_model_dir, "tokenizer.json"))
+        base_has_tiktoken = os.path.isfile(os.path.join(base_model_dir, "tiktoken.model"))
+        if base_has_tiktoken and not base_has_tok_json:
+            # Keep the base checkpoint's tiktoken.model + tokenizer_config.json so
+            # downstream converters (convert.py) see the exact qwen4 tokenizer layout.
+            for fn in ("tokenizer_config.json",):
+                src = os.path.join(base_model_dir, fn)
+                if os.path.isfile(src):
+                    shutil.copy2(src, os.path.join(out_dir, fn))
+        else:
+            tokenizer.save_pretrained(out_dir)
 
     print(
         f"wrote {total} shards ({total_bytes / 1e9:.1f} GB), {len(index_map)} tensors to {out_dir}",
@@ -892,8 +902,16 @@ def offload_to_cpu(module, compute_device, return_to_device: bool = True) -> Non
     orig_forward = module.forward
 
     def forward(*args, **kwargs):
-        args = [a.to("cpu") if isinstance(a, torch.Tensor) else a for a in args]
-        kwargs = {k: (v.to("cpu") if isinstance(v, torch.Tensor) else v) for k, v in kwargs.items()}
+        weight = getattr(module, "weight", None)
+        target_dtype = weight.dtype if isinstance(weight, torch.Tensor) and weight.is_floating_point() else None
+        def _to_cpu(x):
+            if not isinstance(x, torch.Tensor):
+                return x
+            if target_dtype is not None and x.is_floating_point() and x.dtype != target_dtype:
+                return x.to(device="cpu", dtype=target_dtype)
+            return x.to("cpu")
+        args = [_to_cpu(a) for a in args]
+        kwargs = {k: _to_cpu(v) for k, v in kwargs.items()}
         out = orig_forward(*args, **kwargs)
         if not return_to_device:
             return out
@@ -1131,23 +1149,33 @@ def main() -> None:
     ap.add_argument("--out", required=True, help="adapter output dir")
     ap.add_argument("--export-dir", default=None, help="merged bf16 HF output dir")
     ap.add_argument("--seq-len", type=int, default=1024)
-    ap.add_argument("--max-steps", type=int, default=50)
+    ap.add_argument("--max-steps", type=int, default=100)
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--warmup-ratio", type=float, default=0.05)
+    ap.add_argument("--weight-decay", type=float, default=0.01,
+                    help="AdamW weight decay to reduce overfitting")
     ap.add_argument("--lr-scheduler-type", default="cosine")
     ap.add_argument("--attn-implementation", default=None,
                     choices=["eager", "sdpa", "flash_attention_2"],
                     help="attention kernel passed to from_pretrained (sdpa or flash_attention_2 on Ampere+); default: transformers auto-selection")
     ap.add_argument("--lora-r", type=int, default=16)
     ap.add_argument("--lora-alpha", type=int, default=32)
-    ap.add_argument("--lora-dropout", type=float, default=0.05)
+    ap.add_argument("--lora-dropout", type=float, default=0.1)
     ap.add_argument("--grad-accum", type=int, default=4)
     ap.add_argument("--eval-samples", type=int, default=16)
     ap.add_argument("--eval-steps", type=int, default=None,
                     help="evaluate and checkpoint every N steps when --val is provided (defaults to max(1, max_steps // 4))")
+    ap.add_argument("--early-stopping-patience", type=int, default=2,
+                    help="stop after N evals without val_loss improvement when --val is provided (0 disables)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--offload-experts", type=str, default=None,
                     help="layers whose expert stacks stay in CPU RAM (inkling2_loop default 15; qwen4_moe default: auto by free VRAM, or pass an int)")
+    ap.add_argument("--resume-from-checkpoint", default=None,
+                    help="path to a Trainer checkpoint dir (or 'auto' to pick the latest checkpoint-* in --out)")
+    ap.add_argument("--export-only-adapter", default=None,
+                    help="skip training, load this saved PEFT adapter dir onto --model, and export merged bf16 to --export-dir")
+    ap.add_argument("--assistant-only-loss", action=argparse.BooleanOptionalAction, default=True,
+                    help="mask prompt tokens (labels=-100) before the assistant marker when present (default: enabled)")
     args = ap.parse_args()
     if args.offload_experts is not None and args.offload_experts != "auto":
         try:
@@ -1162,10 +1190,15 @@ def main() -> None:
         AutoModelForCausalLM,
         AutoTokenizer,
         BitsAndBytesConfig,
+        EarlyStoppingCallback,
         Trainer,
         TrainingArguments,
     )
-    from peft import LoraConfig, get_peft_model
+    from peft import LoraConfig, PeftModel, get_peft_model
+
+    # Only use HF_HUB_OFFLINE when loading a local checkpoint directory and the caller didn't opt in/out.
+    if os.path.isdir(args.model) and "HF_HUB_OFFLINE" not in os.environ:
+        os.environ["HF_HUB_OFFLINE"] = "1"
 
     torch.manual_seed(args.seed)
     if torch.cuda.is_available():
@@ -1314,6 +1347,18 @@ def main() -> None:
                     return _orig(input_ids, cache, **ple_kwargs)
 
                 ple_emb.forward = _ple_forward_on_device
+                # Under CUDA bf16 autocast, Qwen4MoeTextPLELayer promotes its output
+                # to fp32 (via sum/div in the gate). Cast back so layers 1..39 and the
+                # CPU-offloaded bf16 lm_head stay in hidden_states.dtype.
+                orig_ple_layer_forward = ple.forward
+
+                def _ple_layer_forward_dtype(hidden_states, *ple_args, _orig=orig_ple_layer_forward, **ple_kwargs):
+                    out = _orig(hidden_states, *ple_args, **ple_kwargs)
+                    if isinstance(out, torch.Tensor) and hidden_states.is_floating_point() and out.dtype != hidden_states.dtype:
+                        return out.to(hidden_states.dtype)
+                    return out
+
+                ple.forward = _ple_layer_forward_dtype
         offload_to_cpu(model.model.embed_tokens, compute_device)
         # The 200k-vocab logits stay on CPU: bf16 logits at seq 1024 are ~0.5 GB.
         offload_to_cpu(model.lm_head, compute_device, return_to_device=False)
@@ -1339,7 +1384,7 @@ def main() -> None:
         for p in model.parameters():
             p.requires_grad = False
         model.enable_input_require_grads()
-        model.gradient_checkpointing_enable()
+        model.activation_checkpointing_enable()
         model.config.use_cache = False
 
         lora = LoraConfig(
@@ -1371,9 +1416,75 @@ def main() -> None:
             task_type="CAUSAL_LM",
         )
 
+    if args.export_only_adapter:
+        if not args.export_dir:
+            ap.error("--export-only-adapter requires --export-dir")
+        # Hide hf_device_map while loading the adapter so PeftModel does not
+        # re-dispatch CPU-offloaded modules onto CUDA.
+        saved_map = model.__dict__.pop("hf_device_map", None)
+        try:
+            model = PeftModel.from_pretrained(model, args.export_only_adapter, is_trainable=False)
+        finally:
+            if saved_map is not None:
+                model.__dict__["hf_device_map"] = saved_map
+        print(f"loaded adapter for merge/export: {args.export_only_adapter}", flush=True)
+        export_merged(model, args.export_dir, args.model, model_type=model_type, tokenizer=tokenizer)
+        return
+
     model = get_peft_model(model, lora)
+    if model_type in ("qwen4_moe", "inkling2_loop"):
+        # PeftModel.load_adapter() checks hf_device_map for "cpu" and calls
+        # accelerate.dispatch_model(), which re-dispatches embed_tokens/lm_head
+        # back onto cuda:0 and attaches AlignDevicesHook on top of our manual
+        # offload_to_cpu() wrappers. Hide hf_device_map while loading adapter
+        # weights (resume_from_checkpoint / load_best_model_at_end).
+        orig_load_adapter = model.load_adapter
+
+        def _load_adapter_keep_offload(*la_args, _orig=orig_load_adapter, **la_kwargs):
+            base = model.get_base_model()
+            saved_model_map = model.__dict__.pop("hf_device_map", None)
+            saved_base_map = base.__dict__.pop("hf_device_map", None)
+            try:
+                return _orig(*la_args, **la_kwargs)
+            finally:
+                if saved_model_map is not None:
+                    model.__dict__["hf_device_map"] = saved_model_map
+                if saved_base_map is not None:
+                    base.__dict__["hf_device_map"] = saved_base_map
+
+        model.load_adapter = _load_adapter_keep_offload
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
     print(f"trainable LoRA params: {trainable / 1e6:.2f}M", flush=True)
+
+    def _find_subsequence(seq: list[int], sub: list[int]) -> int:
+        n, m = len(seq), len(sub)
+        if m == 0 or m > n:
+            return -1
+        for idx in range(n - m, -1, -1):
+            if seq[idx : idx + m] == sub:
+                return idx
+        return -1
+
+    def _assistant_marker_ids() -> list[list[int]]:
+        markers = []
+        for s in ("<|im_start|>assistant\n", "<|start|>assistant to=user<|message|>", "<|start|>assistant<|message|>"):
+            ids = tokenizer(s, add_special_tokens=False)["input_ids"]
+            if ids:
+                markers.append(ids)
+        return markers
+
+    _markers = _assistant_marker_ids() if args.assistant_only_loss else []
+
+    def _make_labels(ids: list[int]) -> list[int]:
+        if not _markers:
+            return list(ids)
+        for mk in _markers:
+            pos = _find_subsequence(ids, mk)
+            if pos >= 0:
+                start = pos + len(mk)
+                if start < len(ids):
+                    return [-100] * start + ids[start:]
+        return list(ids)
 
     def tokenize_corpus(texts: list[str]) -> list[list[int]]:
         """Tokenize the whole corpus once up front instead of per __getitem__ call."""
@@ -1389,7 +1500,7 @@ def main() -> None:
 
         def __getitem__(self, i: int) -> dict:
             ids = self.records[i]
-            return {"input_ids": ids, "labels": list(ids)}
+            return {"input_ids": ids, "labels": _make_labels(ids)}
 
     def collate(batch: list[dict]) -> dict:
         max_len = max(len(b["input_ids"]) for b in batch)
@@ -1424,10 +1535,12 @@ def main() -> None:
                 if ids.shape[1] == 0:
                     continue
                 device = torch.device("cuda:0") if (model_type == "qwen4_moe" and torch.cuda.is_available()) else model.device
+                id_list = ids[0].tolist()
+                lbls = torch.tensor([_make_labels(id_list)], dtype=torch.long, device=device)
                 batch = {
                     "input_ids": ids.to(device),
                     "attention_mask": enc["attention_mask"].to(device),
-                    "labels": ids.to(device),
+                    "labels": lbls,
                 }
                 losses.append(float(model(**batch).loss.item()))
         model.train()
@@ -1458,6 +1571,7 @@ def main() -> None:
         per_device_train_batch_size=1,
         gradient_accumulation_steps=args.grad_accum,
         learning_rate=args.lr,
+        weight_decay=args.weight_decay,
         lr_scheduler_type=args.lr_scheduler_type,
         warmup_steps=args.warmup_ratio,
         max_steps=args.max_steps,
@@ -1471,6 +1585,7 @@ def main() -> None:
     )
     if model_type == "qwen4_moe":
         ta_kwargs["gradient_checkpointing_kwargs"] = {"use_reentrant": False}
+    callbacks = []
     if eval_ds is not None:
         ta_kwargs.update(
             per_device_eval_batch_size=1,
@@ -1483,6 +1598,8 @@ def main() -> None:
             metric_for_best_model="eval_loss",
             greater_is_better=False,
         )
+        if args.early_stopping_patience > 0:
+            callbacks.append(EarlyStoppingCallback(early_stopping_patience=args.early_stopping_patience))
     else:
         ta_kwargs["save_strategy"] = "no"
 
@@ -1493,14 +1610,32 @@ def main() -> None:
         train_dataset=train_ds,
         eval_dataset=eval_ds,
         data_collator=collate,
+        callbacks=callbacks,
     )
+
+    resume_ckpt = args.resume_from_checkpoint
+    if resume_ckpt == "auto":
+        resume_ckpt = None
+        if os.path.isdir(args.out):
+            ckpts = []
+            for name in os.listdir(args.out):
+                if name.startswith("checkpoint-"):
+                    step_str = name.split("-", 1)[1]
+                    if step_str.isdigit() and os.path.isdir(os.path.join(args.out, name)):
+                        ckpts.append((int(step_str), os.path.join(args.out, name)))
+            if ckpts:
+                ckpts.sort()
+                resume_ckpt = ckpts[-1][1]
+                print(f"resuming from latest checkpoint: {resume_ckpt}", flush=True)
+    elif resume_ckpt:
+        print(f"resuming from checkpoint: {resume_ckpt}", flush=True)
 
     base_loss = None
     tuned_loss = None
-    if val_texts:
+    if val_texts and not resume_ckpt:
         base_loss = eval_loss(val_texts, args.eval_samples)
 
-    trainer.train()
+    trainer.train(resume_from_checkpoint=resume_ckpt)
 
     if val_texts:
         tuned_loss = eval_loss(val_texts, args.eval_samples)
