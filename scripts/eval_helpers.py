@@ -12,6 +12,7 @@ from __future__ import annotations
 import ast
 import base64
 import json
+import math
 import os
 import re
 import shutil
@@ -428,6 +429,17 @@ def run_lcb_tests(
 # ---------------------------------------------------------------------------
 # Deterministic grading helpers
 # ---------------------------------------------------------------------------
+
+def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """Wilson score interval for k successes in n trials."""
+    if n == 0:
+        return (0.0, 0.0)
+    p = k / n
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
+    return (max(0.0, centre - half), min(1.0, centre + half))
+
 
 def extract_boxed(text: str) -> str | None:
     """Return the contents of the last \\boxed{...} with balanced braces."""

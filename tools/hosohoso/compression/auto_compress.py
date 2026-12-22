@@ -34,13 +34,14 @@ Presets / weight modifications:
                       (--spec-type draft-mtp --spec-draft-n-max N; default 3)
 """
 from __future__ import annotations
-import argparse, json, math, os, re, shutil, subprocess, sys, threading, time
+import argparse, json, math, os, re, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOSOHOSO_ROOT = os.path.dirname(HERE)
 if HOSOHOSO_ROOT not in sys.path:
     sys.path.insert(0, HOSOHOSO_ROOT)
 from common.gguf_io import bf16_to_f32, load_imatrix_activations, parse_gguf, tensor_bytes
+from common.llama import llama_tool
 # quantization ladders per tensor kind, low -> high bpw (NVFP4 excluded: llama-quantize cannot produce it from BF16)
 LADDERS = {
     "expert_gate_up": ["IQ1_M", "IQ2_XXS", "IQ2_S", "IQ3_XXS", "Q2_0", "MXFP4", "Q4_K"],
@@ -259,20 +260,6 @@ def allocate(tensors, scores, budget_bytes, ladders=None):
         choice[t["name"]] = (ladders or LADDERS)[kind_of(t["name"])][level[t["name"]]]
         total += delta
     return choice, total
-
-
-def llama_tool(llama_dir, name):
-    """Path to a llama.cpp tool by bare name: --llama-dir first, then PATH, with .exe on Windows."""
-    base = name[:-4] if name.lower().endswith(".exe") else name
-    exe = base + (".exe" if os.name == "nt" else "")
-    if llama_dir:
-        candidate = os.path.join(llama_dir, exe)
-        if os.path.isfile(candidate):
-            return candidate
-    found = shutil.which(base)
-    if found:
-        return found
-    return os.path.join(llama_dir or ".", exe)
 
 
 def run(cmd, log):

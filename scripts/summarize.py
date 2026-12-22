@@ -8,10 +8,14 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
+
+sys.path.insert(0, str(ROOT / "scripts"))
+from eval_helpers import wilson  # noqa: E402
 
 BENCHES = {
     "ifeval": "IFEval",
@@ -19,18 +23,6 @@ BENCHES = {
     "mmlu_pro": "MMLU-Pro",
     "arc_agi_2": "ARC-AGI-2",
 }
-
-
-def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
-    import math
-
-    if n == 0:
-        return (0.0, 0.0)
-    p = k / n
-    denom = 1 + z * z / n
-    centre = (p + z * z / (2 * n)) / denom
-    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
-    return (max(0.0, centre - half), min(1.0, centre + half))
 
 
 def load(tag: str, bench: str) -> dict | None:

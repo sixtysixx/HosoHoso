@@ -11,7 +11,6 @@ registry read.  It does not copy individual tensors into `gguf`/`dense`/`experts
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 import tempfile
@@ -24,24 +23,7 @@ sys.path.insert(0, str(HERE.parent))
 from model_file import ModelWriter  # noqa: E402
 from gguf_reader import GGUFFile  # noqa: E402
 import tokenizer  # noqa: E402
-
-
-def file_sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        while b := f.read(64 << 20):
-            h.update(b)
-    return h.hexdigest()
-
-
-def json_safe(v):
-    if isinstance(v, dict):
-        return {str(k): json_safe(x) for k, x in v.items()}
-    if isinstance(v, (list, tuple)):
-        return [json_safe(x) for x in v]
-    if isinstance(v, bytes):
-        return v.decode("utf-8", "replace")
-    return v
+from source_pack import file_sha256, json_safe  # noqa: E402
 
 
 def main(argv=None) -> int:

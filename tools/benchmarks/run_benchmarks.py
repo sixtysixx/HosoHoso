@@ -21,10 +21,18 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+from eval_helpers import (  # noqa: E402
+    extract_boxed,
+    extract_final_math,
+    math_equal,
+    normalize_math,
+)
+
 DEFAULT_DATASET_DIR = "data/benchmarks/datasets"
 DEFAULT_OUT = "data/benchmarks/results/eval.json"
 UNSCORED_TYPES = {"long_context", "instruction_following", "code", "rubric"}
-
 
 # --------------------------------------------------------------------------
 # dataset loading
@@ -54,7 +62,6 @@ def resolve_dataset_paths(datasets, dataset_dir):
         raise FileNotFoundError(f"dataset not found: {item} (also tried {candidate} and {named})")
     return paths
 
-
 def load_examples(paths):
     examples = []
     for path in paths:
@@ -81,96 +88,9 @@ def load_examples(paths):
                 examples.append(rec)
     return examples
 
-
 # --------------------------------------------------------------------------
 # scoring helpers
 # --------------------------------------------------------------------------
-def extract_boxed(text):
-    """Return the contents of the last \\boxed{...} with balanced braces."""
-    if not text:
-        return None
-    idx = text.rfind("\\boxed")
-    if idx == -1:
-        return None
-    i = text.find("{", idx)
-    if i == -1:
-        return None
-    depth = 0
-    for j in range(i, len(text)):
-        ch = text[j]
-        if ch == "{":
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth == 0:
-                return text[i + 1:j]
-    # Malformed/truncated model output: take the rest of the line after \boxed{.
-    tail = text[i + 1:].splitlines()[0].strip().rstrip("$").strip()
-    return tail or None
-
-
-def normalize_math(text):
-    if text is None:
-        return ""
-    s = str(text).strip()
-    boxed = extract_boxed(s)
-    if boxed is not None:
-        s = boxed
-    s = s.replace("$", "")
-    s = s.replace("\u2212", "-")
-    # convert \frac{a}{b} / \dfrac / \tfrac to (a)/(b)
-    for _ in range(3):
-        new = re.sub(r"\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}", r"(\1)/(\2)", s)
-        if new == s:
-            break
-        s = new
-    s = re.sub(r"\\boxed\s*", "", s)
-    s = re.sub(r"\\(?:text|mathrm|mathbf|mathit|operatorname|mbox)\s*\{([^{}]*)\}", r"\1", s)
-    s = re.sub(r"\\(?:left|right|displaystyle|textstyle)\b", "", s)
-    s = re.sub(r"\\(?:,|;|!|:|quad|qquad|\s)", "", s)
-    s = s.replace("\\cdot", "*").replace("\\times", "*")
-    s = s.replace("~", " ")
-    s = s.replace("{", "").replace("}", "")
-    s = s.replace("\\", "")
-    # Drop grouping parens around simple fractions: (\pi)/(2) -> \pi/2.
-    s = re.sub(r"\(([^()]+)\)/\(([^()]+)\)", r"\1/\2", s)
-    s = re.sub(r"\*\*|__", "", s)
-    s = s.strip()
-    s = re.sub(r"[\s]+", "", s)
-    s = s.rstrip(".")
-    return s.lower()
-
-
-def _as_number(s):
-    try:
-        return float(s)
-    except (TypeError, ValueError):
-        return None
-
-
-def math_equal(pred, answer):
-    a = normalize_math(answer)
-    p = normalize_math(pred)
-    if not a or not p:
-        return False
-    if a == p:
-        return True
-    na, np_ = _as_number(a), _as_number(p)
-    if na is not None and np_ is not None:
-        return abs(na - np_) <= 1e-6 * max(1.0, abs(na))
-    # rational forms like (1)/(2) vs 0.5
-    def frac_num(x):
-        m = re.fullmatch(r"\(?(-?\d+)\)?/\(?(-?\d+)\)?", x)
-        if m:
-            den = float(m.group(2))
-            return float(m.group(1)) / den if den else None
-        return _as_number(x)
-    fa, fp = frac_num(a), frac_num(p)
-    if fa is not None and fp is not None:
-        return abs(fa - fp) <= 1e-6 * max(1.0, abs(fa))
-    return False
-
-
 def extract_choice_letter(response):
     if not response:
         return None
@@ -188,42 +108,12 @@ def extract_choice_letter(response):
         return m.group(1).upper()
     return None
 
-
-def extract_final_math(response):
-    if not response:
-        return ""
-    s = str(response)
-    boxed = extract_boxed(s)
-    if boxed is not None:
-        return boxed
-    # Markdown heading / bold label followed by the answer on the next line:
-    # "## Answer\n\n$(3, \pi/2)$" or "**Final answer:** 42".
-    m = re.search(
-        r"(?:^|\n)\s*(?:#{1,6}\s*)?(?:\*\*)?(?:final\s+)?answer(?:\*\*)?\s*:?[ \t]*\n+\s*([^\n]+)",
-        s,
-        re.I,
-    )
-    if m:
-        line = m.group(1).strip().strip("*` ")
-        if line:
-            return line
-    m = re.search(r"(?:final\s+answer|answer)\s*(?:is|:|=)\s*(.+)", s, re.I)
-    if m:
-        parts = m.group(1).strip().strip("*` ").splitlines()
-        line = parts[0].strip() if parts else ""
-        if line:
-            return line
-    lines = [ln.strip() for ln in s.strip().splitlines() if ln.strip()]
-    return lines[-1] if lines else s.strip()
-
-
 def normalize_short(text):
     s = str(text or "").strip().lower()
     s = extract_boxed(s) or s
     s = re.sub(r"[\s]+", " ", s)
     s = re.sub(r"[.,;:!?'\"()\[\]{}]+", "", s)
     return s.strip()
-
 
 def _parse_tool_arguments(raw):
     """Parse tool-call arguments into a JSON object, or None when malformed."""
@@ -241,7 +131,6 @@ def _parse_tool_arguments(raw):
             return None
         return value if isinstance(value, dict) else None
     return None
-
 
 def normalize_tool_calls(raw):
     """Normalize OpenAI tool_calls into [{name, arguments}] or None when unparseable."""
@@ -263,7 +152,6 @@ def normalize_tool_calls(raw):
         calls.append({"name": name, "arguments": arguments})
     return calls
 
-
 def _message_tool_calls(data: dict):
     raw = data.get("tool_calls")
     if raw is not None:
@@ -279,7 +167,6 @@ def _message_tool_calls(data: dict):
             if isinstance(message, dict):
                 return message.get("tool_calls")
     return None
-
 
 def parse_tool_calls_from_response(response):
     """Extract raw tool_calls from a message dict or JSON-encoded response."""
@@ -298,7 +185,6 @@ def parse_tool_calls_from_response(response):
         if isinstance(data, list):
             return data
     return None
-
 
 def expected_tool_calls(example):
     """Parse ground-truth tool calls from answer or metadata, or None when absent/unparseable."""
@@ -345,7 +231,6 @@ def expected_tool_calls(example):
                 calls.append({"name": name, "arguments": arguments})
     return calls
 
-
 def _tool_args_match(predicted_args: dict, expected_args: dict) -> bool:
     """Match predicted tool arguments against exact or BFCL-style list-of-accepted-values ground truth."""
     if not isinstance(predicted_args, dict) or not isinstance(expected_args, dict):
@@ -367,7 +252,6 @@ def _tool_args_match(predicted_args: dict, expected_args: dict) -> bool:
             return False
     return True
 
-
 def _short_answer_match(pred: str, exp: str) -> bool:
     """Match short answers using equality or word-boundary containment (avoids '4' in '42')."""
     if not exp:
@@ -375,7 +259,6 @@ def _short_answer_match(pred: str, exp: str) -> bool:
     if pred == exp:
         return True
     return re.search(rf"(?<!\w){re.escape(exp)}(?!\w)", pred) is not None
-
 
 def score_example(example, response, tool_calls=None):
     """Return (score, detail) where score is 1, 0, or None."""
@@ -430,7 +313,6 @@ def score_example(example, response, tool_calls=None):
             return (1 if _short_answer_match(pred, exp) else 0), {"predicted": pred}
     return None, {"reason": f"unknown task_type {task_type!r}"}
 
-
 # --------------------------------------------------------------------------
 # API
 # --------------------------------------------------------------------------
@@ -476,7 +358,6 @@ def call_chat(base_url, model, prompt, api_key=None, max_tokens=1024, temperatur
             finally:
                 exc.close()
         return {"content": "", "reasoning_content": "", "tool_calls": None, "latency_s": latency, "error": detail}
-
 
 # --------------------------------------------------------------------------
 # evaluation
@@ -562,7 +443,6 @@ def run_eval(args):
         "results": results,
     }
 
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Evaluate a model on unified benchmark JSONL files.")
     parser.add_argument("--base-url", default="http://127.0.0.1:8099/v1")
@@ -597,7 +477,6 @@ def main(argv=None):
     out_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print("EVAL_DONE " + json.dumps(report["summary"], ensure_ascii=False))
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

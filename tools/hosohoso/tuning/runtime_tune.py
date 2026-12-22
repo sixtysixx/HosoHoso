@@ -13,7 +13,13 @@ Usage:
       [--context 2048] [--reps 3] [--ub 512,2048] [--extra "--lazy-mode off"]
 """
 from __future__ import annotations
-import argparse, json, os, shutil, subprocess, sys
+import argparse, json, os, subprocess, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+HOSOHOSO_ROOT = os.path.dirname(HERE)
+if HOSOHOSO_ROOT not in sys.path:
+    sys.path.insert(0, HOSOHOSO_ROOT)
+from common.llama import llama_tool
 
 
 def run(cmd):
@@ -23,19 +29,6 @@ def run(cmd):
         print(f"  failed (rc={r.returncode}): {r.stderr.strip()[-200:]}")
         return None
     return r.stdout
-
-
-def llama_tool(llama_dir, name):
-    """Path to a llama.cpp tool by bare name: --llama-dir first, then PATH, with .exe on Windows."""
-    exe = name + (".exe" if os.name == "nt" else "")
-    if llama_dir:
-        candidate = os.path.join(llama_dir, exe)
-        if os.path.isfile(candidate):
-            return candidate
-    found = shutil.which(name)
-    if found:
-        return found
-    return os.path.join(llama_dir or ".", exe)
 
 
 def bench(llama_dir, model, cfg, context, reps, extra):
