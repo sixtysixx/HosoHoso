@@ -52,3 +52,4 @@ node_modules/
 !/docs/compression/results/**
 !/docs/compression/results/**/*.log
 .agents
+.agent

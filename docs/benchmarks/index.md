@@ -138,9 +138,8 @@ manifest records each model's source URL, license, size, SHA-256, preset,
 context/KV/vision settings, and benchmark list; free downloads live under
 `models/downloaded/` (ignored by git) and are never committed.
 
-Measured matrix results, reduced limits, NOT MEASURED entries, and evidence
-paths are in [results.md](results.md) ([results.pdf](results.pdf)); this page
-is also available as [index.pdf](index.pdf).
+Measured results: [results.md](results.md) ([results.pdf](results.pdf)) and
+[qwen4-ft-abliterated.md](qwen4-ft-abliterated.md); PDF: [index.pdf](index.pdf).
 
 ### Related files and tool map
 
@@ -159,6 +158,7 @@ is also available as [index.pdf](index.pdf).
 | [`data/benchmarks/catalog.json`](../../data/benchmarks/catalog.json)                     | Benchmark catalog                                           |
 | [`scripts/eval_suite.py`](../../scripts/eval_suite.py)                                   | IFEval and HumanEval runners                                |
 | [`docs/benchmarks/results.md`](results.md)                                               | Measured matrix results, reduced limits, NOT MEASURED rows  |
+| [`docs/benchmarks/qwen4-ft-abliterated.md`](qwen4-ft-abliterated.md)                     | Qwen4 FT abliterated results and paired baseline re-grades  |
 | [`docs/benchmarks/results.pdf`](results.pdf)                                             | PDF of the matrix results                                   |
 | [`docs/benchmarks/index.pdf`](index.pdf)                                                 | PDF of this page                                            |
 

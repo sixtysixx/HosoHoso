@@ -5,7 +5,7 @@ rem Stages:
 rem   1/7  Download HF base checkpoint (huggingface_hub.snapshot_download)
 rem   2/7  Optional Oathburn uncensoring (oathburn_stage.py, when --uncensor oathburn)
 rem   3/7  QLoRA fine-tune + merged BF16 HF export (train_knowledge.py)
-rem   4/7  Convert merged BF16 HF checkpoint to BF16 GGUF (convert_hf_to_gguf.py)
+rem   4/7  Optional MergeKit base+FT merge (mergekit_stage.py, when --merge is set; default: dare_ties) + convert to BF16 GGUF (convert_hf_to_gguf.py)
 rem   5/7  Direction abliteration (abliterate.py) + calibration.txt + imatrix (CPU or GPU offload)
 rem   6/7  Compress & quantize GGUF (auto_compress.py)
 rem   7/7  Convert quantized GGUF to .hosohoso pack (tools\convert\convert.py)
@@ -45,6 +45,11 @@ rem   --abliterate-direction PATH [ABL_DIR]      Refusal direction .npy/.npz (de
 rem   --abliterate-layer N [ABL_LAYER]           Refusal direction layer (default: 16)
 rem   --abliterate-strength F [ABL_STRENGTH]     Abliteration strength (default: 1.5)
 rem   --no-abliterate [NO_ABLITERATE=1]          Disable direction-based abliteration
+rem   --merge METHOD [MERGE_METHOD]              Merge base + FT via MergeKit before GGUF export (dare_ties^|dare_linear^|ties^|della^|della_linear^|slerp^|linear^|task_arithmetic)
+rem   --merge-weight F [MERGE_WEIGHT]            FT blend weight in [0, 1] (default: 0.5)
+rem   --merge-density F [MERGE_DENSITY]          Task-vector density for DARE/TIES/DELLA (default: 0.5)
+rem   --merge-dir DIR [MERGE_DIR]                Merged HF checkpoint dir (default: %OUT_DIR%\hf-merged)
+rem   --merge-force [MERGE_FORCE=1]              Rerun MergeKit even if matching output exists
 rem   --llama-dir DIR [LLAMA_DIR]                llama.cpp bin dir (default: llama.cpp\build\bin)
 rem   --convert-script PATH [CONVERT_SCRIPT]     convert_hf_to_gguf.py path (default: llama.cpp\convert_hf_to_gguf.py)
 rem   --calibration PATH [CALIBRATION]           Calibration text file (default: %OUT_DIR%\calibration.txt)
@@ -138,6 +143,10 @@ if not defined ABL_DIR set "ABL_DIR=data\abliteration\qwen4_refusal_dirs.npy"
 if not defined ABL_LAYER set "ABL_LAYER=16"
 if not defined ABL_STRENGTH set "ABL_STRENGTH=1.5"
 if not defined NO_ABLITERATE set "NO_ABLITERATE=0"
+if not defined MERGE_METHOD set "MERGE_METHOD="
+if not defined MERGE_WEIGHT set "MERGE_WEIGHT=0.5"
+if not defined MERGE_DENSITY set "MERGE_DENSITY=0.5"
+if not defined MERGE_FORCE set "MERGE_FORCE=0"
 if not defined IMATRIX_NGL set "IMATRIX_NGL=0"
 if not defined IMATRIX_CHUNKS set "IMATRIX_CHUNKS=40"
 if not defined IMATRIX_NO_PPL set "IMATRIX_NO_PPL=1"
@@ -199,6 +208,11 @@ if "%~1"=="--abliterate-direction" (call :set_opt ABL_DIR "%~1" "%~2" || exit /b
 if "%~1"=="--abliterate-layer" (call :set_opt ABL_LAYER "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
 if "%~1"=="--abliterate-strength" (call :set_opt ABL_STRENGTH "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
 if "%~1"=="--no-abliterate" set "NO_ABLITERATE=1" & shift & goto :parse_args
+if "%~1"=="--merge" (call :set_opt MERGE_METHOD "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
+if "%~1"=="--merge-weight" (call :set_opt MERGE_WEIGHT "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
+if "%~1"=="--merge-density" (call :set_opt MERGE_DENSITY "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
+if "%~1"=="--merge-dir" (call :set_opt MERGE_DIR "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
+if "%~1"=="--merge-force" set "MERGE_FORCE=1" & shift & goto :parse_args
 if "%~1"=="--llama-dir" (call :set_opt LLAMA_DIR "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
 if "%~1"=="--convert-script" (call :set_opt CONVERT_SCRIPT "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
 if "%~1"=="--calibration" (call :set_opt CALIBRATION "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
@@ -259,6 +273,7 @@ if not defined HF_DIR (
   )
 )
 if not defined OATHBURN_DIR set "OATHBURN_DIR=%OUT_DIR%\hf-oathburn"
+if not defined MERGE_DIR set "MERGE_DIR=%OUT_DIR%\hf-merged"
 if not defined TRAIN_FILE set "TRAIN_FILE=data\benchmarks\finetune\%PRESET%\train.jsonl"
 if not defined VAL_FILE set "VAL_FILE=data\benchmarks\finetune\%PRESET%\val.jsonl"
 if not defined CALIBRATION set "CALIBRATION=%OUT_DIR%\calibration.txt"
@@ -313,8 +328,27 @@ if "%SKIP_IMATRIX%"=="1" if /i "%QUANT_PRESET%"=="speed" (
 
 call :resolve_imatrix_args
 
+if not defined MERGE_METHOD goto :merge_method_ok
+set "MERGE_OK=0"
+if /i "%MERGE_METHOD%"=="dare_ties" set "MERGE_OK=1"
+if /i "%MERGE_METHOD%"=="dare_linear" set "MERGE_OK=1"
+if /i "%MERGE_METHOD%"=="ties" set "MERGE_OK=1"
+if /i "%MERGE_METHOD%"=="della" set "MERGE_OK=1"
+if /i "%MERGE_METHOD%"=="della_linear" set "MERGE_OK=1"
+if /i "%MERGE_METHOD%"=="slerp" set "MERGE_OK=1"
+if /i "%MERGE_METHOD%"=="linear" set "MERGE_OK=1"
+if /i "%MERGE_METHOD%"=="task_arithmetic" set "MERGE_OK=1"
+if "%MERGE_OK%"=="0" goto :bad_merge_method
+goto :merge_method_ok
+:bad_merge_method
+echo [ERROR] Unsupported --merge value: %MERGE_METHOD% ^(expected: dare_ties, dare_linear, ties, della, della_linear, slerp, linear, or task_arithmetic^)
+exit /b 1
+:merge_method_ok
+
 set "ADAPTER_DIR=%OUT_DIR%\adapter"
 set "MERGED_DIR=%OUT_DIR%\merged"
+set "EXPORT_HF_DIR=%MERGED_DIR%"
+if defined MERGE_METHOD set "EXPORT_HF_DIR=%MERGE_DIR%"
 set "BF16_GGUF=%OUT_DIR%\Qwen4-35B-A3B-FT-BF16.gguf"
 set "ABL_GGUF=%OUT_DIR%\Qwen4-35B-A3B-FT-Abliterated-BF16.gguf"
 set "STAGE_PACK_DIR=%OUT_DIR%\packs"
@@ -381,6 +415,7 @@ call :select_train_py || exit /b 1
 call :select_convert_py || exit /b 1
 call :select_abliterate_py || exit /b 1
 call :select_compress_py || exit /b 1
+if defined MERGE_METHOD call :select_mergekit_py || exit /b 1
 
 echo ============================================================================
 echo HosoHoso Qwen4-35B-A3B Full Pipeline
@@ -395,6 +430,7 @@ echo   QLoRA train      : lr=%LR%, packing=%PACKING%, optim=%OPTIM%, max-grad-no
 echo   Train JSONL      : %TRAIN_FILE%
 echo   Val JSONL        : %VAL_FILE%
 echo   Uncensor         : %UNCENSOR% ^(blank = off^)
+echo   MergeKit         : %MERGE_METHOD% ^(blank = off, weight=%MERGE_WEIGHT%, density=%MERGE_DENSITY%, dir=%MERGE_DIR%^)
 echo   Abliterate       : layer=%ABL_LAYER% strength=%ABL_STRENGTH% dir=%ABL_DIR% ^(disabled=%NO_ABLITERATE%^)
 echo   llama.cpp dir    : %LLAMA_DIR%
 echo   Convert script   : %CONVERT_SCRIPT%
@@ -598,20 +634,35 @@ if "%PACK_INTERMEDIATES%"=="1" (
 :stage4
 
 rem ---------------------------------------------------------------------------
-rem Stage 4/7: Convert merged BF16 HF checkpoint to BF16 GGUF
+rem Stage 4/7: Optional MergeKit merge + convert BF16 HF checkpoint to GGUF
 rem ---------------------------------------------------------------------------
 echo.
-echo [STAGE 4/7] Convert merged BF16 HF checkpoint to BF16 GGUF
+echo [STAGE 4/7] Optional MergeKit merge + convert BF16 HF checkpoint to BF16 GGUF
+if not defined MERGE_METHOD (
+  echo   [SKIP] MergeKit disabled ^(pass --merge dare_ties to merge base + FT before GGUF export^).
+  goto :stage4_convert
+)
+set "MERGEKIT_ARGS=--base "%TRAIN_MODEL%" --ft "%MERGED_DIR%" --out-dir "%MERGE_DIR%" --method %MERGE_METHOD% --weight %MERGE_WEIGHT% --density %MERGE_DENSITY% --dtype bfloat16"
+if "%MERGE_FORCE%"=="1" set "MERGEKIT_ARGS=%MERGEKIT_ARGS% --force"
+if "%DRY_RUN%"=="1" (
+  echo   [DRY-RUN] %MERGEKIT_PY_CMD% tools\hosohoso\finetune\mergekit_stage.py %MERGEKIT_ARGS%
+  goto :stage4_convert
+)
+if "%VERBOSE%"=="1" echo   [CMD] %MERGEKIT_PY_CMD% tools\hosohoso\finetune\mergekit_stage.py %MERGEKIT_ARGS%
+%MERGEKIT_PY_CMD% tools\hosohoso\finetune\mergekit_stage.py %MERGEKIT_ARGS%
+set "_RC=%errorlevel%"
+call :check_rc "Stage 4 failed: mergekit_stage.py" || exit /b 1
+:stage4_convert
 if "%SKIP_CONVERT_GGUF%"=="1" (
   echo   [SKIP] --skip-convert-gguf set.
 ) else (
   if "%DRY_RUN%"=="1" (
-    echo   [DRY-RUN] %CONVERT_PY_CMD% "%CONVERT_SCRIPT%" "%MERGED_DIR%" --outfile "%BF16_GGUF%" --outtype bf16
+    echo   [DRY-RUN] %CONVERT_PY_CMD% "%CONVERT_SCRIPT%" "%EXPORT_HF_DIR%" --outfile "%BF16_GGUF%" --outtype bf16
     call :pack_stage_gguf "4" "%STAGE4_PACK%" "%BF16_GGUF%" "%PACK_NAME%-stage4-bf16"
   ) else (
     if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
-    if "%VERBOSE%"=="1" echo   [CMD] %CONVERT_PY_CMD% "%CONVERT_SCRIPT%" "%MERGED_DIR%" --outfile "%BF16_GGUF%" --outtype bf16
-    %CONVERT_PY_CMD% "%CONVERT_SCRIPT%" "%MERGED_DIR%" --outfile "%BF16_GGUF%" --outtype bf16
+    if "%VERBOSE%"=="1" echo   [CMD] %CONVERT_PY_CMD% "%CONVERT_SCRIPT%" "%EXPORT_HF_DIR%" --outfile "%BF16_GGUF%" --outtype bf16
+    %CONVERT_PY_CMD% "%CONVERT_SCRIPT%" "%EXPORT_HF_DIR%" --outfile "%BF16_GGUF%" --outtype bf16
     set "_RC=%errorlevel%"
     call :check_rc "Stage 4 failed: convert_hf_to_gguf.py" || exit /b 1
     call :pack_stage_gguf "4" "%STAGE4_PACK%" "%BF16_GGUF%" "%PACK_NAME%-stage4-bf16"
@@ -787,6 +838,7 @@ if /i "%UNCENSOR%"=="oathburn" echo   Oathburn checkpoint: %OATHBURN_DIR%
 if /i "%UNCENSOR%"=="oathburn" echo   Stage 2 hoso pack  : %STAGE2_PACK%
 echo   LoRA adapter       : %ADAPTER_DIR%
 echo   Merged BF16 HF     : %MERGED_DIR%
+if defined MERGE_METHOD echo   MergeKit HF output : %MERGE_DIR% ^(%MERGE_METHOD%, weight=%MERGE_WEIGHT%, density=%MERGE_DENSITY%^)
 if "%PACK_INTERMEDIATES%"=="1" echo   Stage 3 hoso pack  : %STAGE3_PACK%
 if "%PACK_INTERMEDIATES%"=="1" (
   echo   Stage 4 hoso pack  : %STAGE4_PACK%
@@ -1114,6 +1166,23 @@ if defined UV_EXE (
 )
 exit /b 0
 
+:select_mergekit_py
+if defined BASE_PY_CMD (
+  %BASE_PY_CMD% -c "import numpy" >nul 2>nul
+  if not errorlevel 1 (
+    set "MERGEKIT_PY_CMD=%BASE_PY_CMD%"
+    exit /b 0
+  )
+)
+if defined UV_EXE (
+  set "MERGEKIT_PY_CMD="%UV_EXE%" run --with numpy python"
+  echo [INFO] numpy not in base Python; Stage 4 mergekit_stage.py will use uv fallback.
+  exit /b 0
+)
+set "MERGEKIT_PY_CMD="
+echo [ERROR] No Python with numpy and no uv on PATH for Stage 4 mergekit_stage.py.
+exit /b 1
+
 :show_help
 echo Usage: %~nx0 [options]
 echo.
@@ -1163,6 +1232,11 @@ echo   --abliterate-direction P  Refusal direction .npy/.npz (default: data\abli
 echo   --abliterate-layer N      Abliteration layer (default: 16)
 echo   --abliterate-strength F   Abliteration strength (default: 1.5)
 echo   --no-abliterate           Disable direction-based abliteration
+echo   --merge METHOD            Merge base + FT via MergeKit before GGUF export (dare_ties^|dare_linear^|ties^|della^|della_linear^|slerp^|linear^|task_arithmetic)
+echo   --merge-weight F          FT blend weight in [0, 1] (default: 0.5)
+echo   --merge-density F         Task-vector density for DARE/TIES/DELLA (default: 0.5)
+echo   --merge-dir DIR           Merged HF checkpoint dir (default: ^<out-dir^>\hf-merged)
+echo   --merge-force             Rerun MergeKit even if matching output exists
 echo   --llama-dir DIR           llama.cpp bin dir (auto-detects llama.cpp\build\bin, temp\localai-rerun\llama.cpp-build-src\build\bin, bin\llama)
 echo   --convert-script PATH     convert_hf_to_gguf.py path (auto-detects llama.cpp and temp\localai-rerun\llama.cpp-*)
 echo   --calibration PATH        Calibration text file (default: ^<out-dir^>\calibration.txt)
