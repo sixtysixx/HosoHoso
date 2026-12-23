@@ -49,7 +49,7 @@ rem   --llama-dir DIR [LLAMA_DIR]                llama.cpp bin dir (default: lla
 rem   --convert-script PATH [CONVERT_SCRIPT]     convert_hf_to_gguf.py path (default: llama.cpp\convert_hf_to_gguf.py)
 rem   --calibration PATH [CALIBRATION]           Calibration text file (default: %OUT_DIR%\calibration.txt)
 rem   --imatrix PATH [IMATRIX]                   Importance matrix output path (default: %OUT_DIR%\qwen4-imatrix.gguf)
-rem   --imatrix-ngl N [IMATRIX_NGL]              GPU layers for llama-imatrix: int^|auto (default: auto; falls back to 0 if no GPU backend)
+rem   --imatrix-ngl N [IMATRIX_NGL]              GPU layers for llama-imatrix: int^|auto (default: 0; CPU avoids the Qwen4 CUDA/CPU split crash; auto tries GPU offload)
 rem   --imatrix-chunks N [IMATRIX_CHUNKS]        Max calibration chunks for llama-imatrix (default: 40; 0 or -1 = all)
 rem   --imatrix-no-ppl [IMATRIX_NO_PPL=1]        Pass --no-ppl to llama-imatrix (default: 1, skips perplexity tracking overhead)
 rem   --imatrix-ppl [IMATRIX_NO_PPL=0]           Enable perplexity tracking during llama-imatrix
@@ -138,7 +138,7 @@ if not defined ABL_DIR set "ABL_DIR=data\abliteration\qwen4_refusal_dirs.npy"
 if not defined ABL_LAYER set "ABL_LAYER=16"
 if not defined ABL_STRENGTH set "ABL_STRENGTH=1.5"
 if not defined NO_ABLITERATE set "NO_ABLITERATE=0"
-if not defined IMATRIX_NGL set "IMATRIX_NGL=auto"
+if not defined IMATRIX_NGL set "IMATRIX_NGL=0"
 if not defined IMATRIX_CHUNKS set "IMATRIX_CHUNKS=40"
 if not defined IMATRIX_NO_PPL set "IMATRIX_NO_PPL=1"
 if not defined SKIP_IMATRIX set "SKIP_IMATRIX=0"
@@ -687,9 +687,19 @@ if /i "%QUANT_PRESET%"=="quality_4bit" (
   echo          With ngl=%IMATRIX_NGL_EFF%, chunks=%IMATRIX_CHUNKS%, no-ppl=%IMATRIX_NO_PPL% expect several minutes per pass; pass --skip-imatrix if you prefer faster non-imatrix Q4_K quantization.
 )
 if "%DRY_RUN%"=="1" goto :imatrix_dry_run
+if not "%IMATRIX_NGL_EFF%"=="0" goto :imatrix_exec_gpu
+setlocal
+set "CUDA_VISIBLE_DEVICES=-1"
+if "%VERBOSE%"=="1" echo   [CMD] "%LLAMA_DIR%\llama-imatrix.exe" -m "%COMPRESS_SRC%" -f "%CALIBRATION%" -o "%IMATRIX%" %IMATRIX_ARGS%
+"%LLAMA_DIR%\llama-imatrix.exe" -m "%COMPRESS_SRC%" -f "%CALIBRATION%" -o "%IMATRIX%" %IMATRIX_ARGS%
+set "_IM_RC=%errorlevel%"
+endlocal & set "_RC=%_IM_RC%"
+goto :imatrix_rc
+:imatrix_exec_gpu
 if "%VERBOSE%"=="1" echo   [CMD] "%LLAMA_DIR%\llama-imatrix.exe" -m "%COMPRESS_SRC%" -f "%CALIBRATION%" -o "%IMATRIX%" %IMATRIX_ARGS%
 "%LLAMA_DIR%\llama-imatrix.exe" -m "%COMPRESS_SRC%" -f "%CALIBRATION%" -o "%IMATRIX%" %IMATRIX_ARGS%
 set "_RC=%errorlevel%"
+:imatrix_rc
 call :check_rc "Stage 5 failed: llama-imatrix.exe" || exit /b 1
 call :write_imatrix_params
 goto :imatrix_done
@@ -864,8 +874,8 @@ if "%IMATRIX_NGL_EFF%"=="0" (
 )
 
 rem Context/batch/thread tuning for llama-imatrix.
-rem Keep n_ctx=512 (matches llama-imatrix default); pass -b 2048 so n_seq=4.
-set "IMATRIX_ARGS=%IMATRIX_ARGS% -c 512 -b 2048 -lzm auto"
+rem Keep n_ctx=512 and -b 512 (n_seq=1) to avoid the 4x collect_imatrix size mismatch.
+set "IMATRIX_ARGS=%IMATRIX_ARGS% -c 512 -b 512 -lzm auto"
 if defined IMATRIX_CHUNKS if not "%IMATRIX_CHUNKS%"=="0" if not "%IMATRIX_CHUNKS%"=="-1" (
   set "IMATRIX_ARGS=%IMATRIX_ARGS% --chunks %IMATRIX_CHUNKS%"
 )

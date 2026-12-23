@@ -265,6 +265,11 @@ def allocate(tensors, scores, budget_bytes, ladders=None):
 def run(cmd, log):
     """Run a subprocess, mirroring its output live and appending it to log."""
     print("+", " ".join(cmd), flush=True)
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
     t0 = time.time()
     log.write(f"$ {' '.join(cmd)}\n")
     log.flush()
@@ -370,7 +375,13 @@ def main():
         if os.path.exists(resolve_script):
             import subprocess
             print(f"Resolving model from Hugging Face: {model_path}...", flush=True)
-            res = subprocess.run([sys.executable, resolve_script, model_path, "models"], capture_output=True, text=True)
+            res = subprocess.run(
+                [sys.executable, resolve_script, model_path, "models"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
             if res.stdout:
                 print(res.stdout, end="", flush=True)
             if res.stderr:
@@ -411,7 +422,9 @@ def main():
                 "--force",
             ]
             print("+", " ".join(abl_cmd), flush=True)
-            r = subprocess.run(abl_cmd, capture_output=True, text=True)
+            r = subprocess.run(
+                abl_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace"
+            )
             if r.stdout:
                 print(r.stdout, end="", flush=True)
             if r.stderr:
@@ -509,7 +522,9 @@ def main():
                 "--chunks", str(args.imatrix_chunks), "-c", "512",
             ]
             print("no imatrix: generating fallback imatrix: " + " ".join(imatrix_cmd), flush=True)
-            r = subprocess.run(imatrix_cmd, capture_output=True, text=True)
+            r = subprocess.run(
+                imatrix_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace"
+            )
             if r.returncode == 0 and os.path.exists(imatrix_path):
                 args.imatrix = imatrix_path
                 print(f"no imatrix: using generated imatrix {imatrix_path}", flush=True)
@@ -539,9 +554,16 @@ def main():
         }
         n_fb = 0
         for t in tensors:
-            if choice[t["name"]] in needs_imatrix and t["name"] not in have:
-                choice[t["name"]] = fallback[kind_of(t["name"])]
-                n_fb += 1
+            name = t["name"]
+            if name in have:
+                continue
+            if choice[name] in needs_imatrix or (
+                name.endswith("_exps.weight") and choice[name].startswith("IQ")
+            ):
+                repl = fallback[kind_of(name)]
+                if choice[name] != repl:
+                    choice[name] = repl
+                    n_fb += 1
         if n_fb:
             total = sum(tensor_bytes(t["dims"], choice[t["name"]]) for t in tensors)
             fallback_kind = "non_iq"
@@ -567,7 +589,7 @@ def main():
             print(f"no imatrix: {n_fb} IQ tensors stepped up to non-IQ types (pass --imatrix for IQ2/IQ3)")
     print(f"allocated size={total/1e9:.2f}GB ({total*8/n_params:.3f} bpw)")
     type_file = args.out + ".types.txt"
-    with open(type_file, "w") as f:
+    with open(type_file, "w", encoding="utf-8") as f:
         for t in tensors:
             f.write(f"{t['name']}={choice[t['name']]}\n")
     print(f"wrote {type_file}")
@@ -575,7 +597,7 @@ def main():
         return
 
     exe = lambda n: llama_tool(args.llama_dir, n)
-    log = open(args.out + ".log", "w")
+    log = open(args.out + ".log", "w", encoding="utf-8", errors="replace")
     best = None
     source_quantized = any(t["type_id"] not in (0, 1, 30) for t in tensors)
     if source_quantized:
@@ -634,7 +656,8 @@ def main():
             run([exe("llama-perplexity"), "-m", model_path, "-f", sample, "-c", "2048", "-ngl", "99"] + extra_model_args, log)
             # perplexity prints to stderr; rerun capture via log file parse
             log.flush()
-            txt = open(args.out + ".log").read()
+            with open(args.out + ".log", encoding="utf-8", errors="replace") as f:
+                txt = f.read()
             m = re.search(r"Final estimate: PPL = ([\d.]+)", txt)
             result["ppl"] = float(m.group(1)) if m else None
         if not args.skip_bench:
@@ -664,7 +687,7 @@ def main():
                 upgraded += 1
             if upgraded >= max(1, len(tensors) // 10):
                 break
-        with open(type_file, "w") as f:
+        with open(type_file, "w", encoding="utf-8") as f:
             for t in tensors:
                 f.write(f"{t['name']}={choice[t['name']]}\n")
         print(f"PPL {result.get('ppl')} > target {args.target_ppl}: upgraded {upgraded} tensors, iterating")

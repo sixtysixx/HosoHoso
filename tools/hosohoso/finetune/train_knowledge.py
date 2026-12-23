@@ -513,9 +513,9 @@ def _export_merged_qwen4(
     """Write the Qwen4 LoRA result as a BF16 HF checkpoint in the base layout.
 
     State tensors are streamed to ~4 GB shards: dense BF16 weights (LoRA
-    merged), expert stacks dequantized layer by layer, the n-gram table and
-    MTP tensors copied from the base checkpoint shards. Writes
-    model.safetensors.index.json and prints EXPORT_DONE.
+    merged), expert stacks dequantized layer by layer, the n-gram table,
+    MTP and vision tower tensors copied from the base checkpoint shards.
+    Writes model.safetensors.index.json and prints EXPORT_DONE.
     """
     import torch
     from safetensors import safe_open
@@ -589,12 +589,14 @@ def _export_merged_qwen4(
         experts._q_experts = None
         qe.clear()
 
-    # n-gram table and MTP tensors come from the base checkpoint unchanged
+    # n-gram table, MTP and vision tensors come from the base checkpoint unchanged
     ngram_keys = sorted(
         (k for k in weight_map if "ngram_embedding.shard_" in k),
         key=lambda k: int(k.rpartition("shard_")[2].partition(".")[0]),
     )
-    copy_keys = ngram_keys + sorted(k for k in weight_map if k.startswith("mtp."))
+    copy_keys = ngram_keys + sorted(
+        k for k in weight_map if k.startswith(("mtp.", "model.visual."))
+    )
     for key in copy_keys:
         with safe_open(os.path.join(base_model_dir, weight_map[key]), framework="pt", device="cpu") as f:
             t = f.get_tensor(key)
