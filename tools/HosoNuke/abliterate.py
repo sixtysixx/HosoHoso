@@ -14,7 +14,6 @@ import json
 import math
 import os
 import re
-import shutil
 import sys
 
 import numpy as np
@@ -273,8 +272,25 @@ def project_embedding(chunk: np.ndarray, r: np.ndarray, strength: float) -> np.n
     return e64.astype(np.float32)
 
 
-def edit_tensor(fout, t: dict, kind: str, r: np.ndarray, strength: float) -> int:
-    """Rewrite one target tensor in place; returns bytes written."""
+COPY_CHUNK = 16 * 1024 * 1024
+
+
+def copy_range(fin, fout, start: int, length: int) -> None:
+    """Copy [start, start + length) from the source to the current output position."""
+    if length <= 0:
+        return
+    fin.seek(start)
+    left = length
+    while left > 0:
+        chunk = fin.read(min(left, COPY_CHUNK))
+        if not chunk:
+            raise ValueError(f"short read at offset {start + length - left} (wanted {length} bytes)")
+        fout.write(chunk)
+        left -= len(chunk)
+
+
+def edit_tensor(fin, fout, t: dict, kind: str, r: np.ndarray, strength: float) -> int:
+    """Read one target tensor from the source, write its patched bytes to the output; returns bytes written."""
     name = t["name"]
     shape = t["shape"]
     tid = t["type_id"]
@@ -289,13 +305,12 @@ def edit_tensor(fout, t: dict, kind: str, r: np.ndarray, strength: float) -> int
             n = min(EMBED_CHUNK_ROWS, rows - start)
             pos = off + start * row_bytes
             size = n * row_bytes
-            fout.seek(pos)
-            raw = fout.read(size)
+            fin.seek(pos)
+            raw = fin.read(size)
             if len(raw) != size:
                 raise ValueError(f"short read for {name} at offset {pos} (wanted {size} bytes, got {len(raw)})")
             chunk = decode_tensor(raw, tid).reshape(n, cols)
             enc = encode_tensor(project_embedding(chunk, r, strength), tid)
-            fout.seek(pos)
             fout.write(enc)
             written += len(enc)
         return written
@@ -307,25 +322,23 @@ def edit_tensor(fout, t: dict, kind: str, r: np.ndarray, strength: float) -> int
         expert_bytes = t["n_bytes"] // n_exp
         for e in range(n_exp):
             pos = off + e * expert_bytes
-            fout.seek(pos)
-            raw = fout.read(expert_bytes)
+            fin.seek(pos)
+            raw = fin.read(expert_bytes)
             if len(raw) != expert_bytes:
                 raise ValueError(f"short read for {name} expert {e} at offset {pos}")
             w = decode_tensor(raw, tid).reshape(out_dim, in_dim)
             enc = encode_tensor(project_writer(w, r, strength), tid)
-            fout.seek(pos)
             fout.write(enc)
             written += len(enc)
         return written
 
     out_dim, in_dim = shape
-    fout.seek(off)
-    raw = fout.read(t["n_bytes"])
+    fin.seek(off)
+    raw = fin.read(t["n_bytes"])
     if len(raw) != t["n_bytes"]:
         raise ValueError(f"short read for {name} at offset {off} (wanted {t['n_bytes']} bytes, got {len(raw)})")
     w = decode_tensor(raw, tid).reshape(out_dim, in_dim)
     enc = encode_tensor(project_writer(w, r, strength), tid)
-    fout.seek(off)
     fout.write(enc)
     return len(enc)
 
@@ -401,16 +414,27 @@ def run(args) -> int:
     if os.path.exists(args.out) and not args.force:
         raise ValueError(f"output already exists: {args.out} (use --force to overwrite)")
 
-    print(f"copying {args.model} -> {args.out}", flush=True)
-    shutil.copyfile(args.model, args.out)
+    targets.sort(key=lambda item: item[0]["data_offset"])
+    total_size = os.path.getsize(args.model)
+    for i in range(1, len(targets)):
+        prev = targets[i - 1][0]
+        if prev["data_offset"] + prev["n_bytes"] > targets[i][0]["data_offset"]:
+            raise ValueError(f"target tensors {prev['name']} and {targets[i][0]['name']} overlap")
+
+    print(f"writing {args.model} -> {args.out} in one pass", flush=True)
     bytes_written = 0
     edited = 0
     try:
-        with open(args.out, "r+b") as fout:
+        with open(args.model, "rb") as fin, open(args.out, "wb") as fout:
+            pos = 0
             for idx, (t, kind) in enumerate(targets, 1):
+                off = t["data_offset"]
+                copy_range(fin, fout, pos, off - pos)
                 print(f"editing [{idx}/{len(targets)}] {t['name']} shape={list(t['shape'])} type={type_name(t['type_id'])}", flush=True)
-                bytes_written += edit_tensor(fout, t, kind, r, args.strength)
+                bytes_written += edit_tensor(fin, fout, t, kind, r, args.strength)
                 edited += 1
+                pos = off + t["n_bytes"]
+            copy_range(fin, fout, pos, total_size - pos)
             fout.flush()
     except BaseException:
         try:
