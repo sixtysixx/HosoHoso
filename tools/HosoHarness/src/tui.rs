@@ -336,14 +336,16 @@ const TABS: &[&str] = &["Chat", "Sessions", "Models", "Settings", "Help"];
 fn draw(f: &mut Frame, app: &App) {
     let area = f.area();
     let show_banner = app.settings.show_banner && app.items.len() <= 1;
-    let header_h = if show_banner { 4 } else { 2 };
+    let header_h = if show_banner && area.height >= 14 { 4 } else { 2 };
     let comps = app.tutorial_completions();
     let status_h = if comps.is_empty() { 1 } else { comps.len().min(6) as u16 + 1 };
+    // Drop spacing rows on short terminals so the composer and footer stay visible.
+    let gaps = if area.height >= header_h + 1 + 4 + 1 + status_h + 4 + 1 { 1 } else { 0 };
     let chunks = Layout::vertical([
         Constraint::Length(header_h),
-        Constraint::Length(1),
-        Constraint::Min(4),
-        Constraint::Length(1),
+        Constraint::Length(gaps),
+        Constraint::Min(1),
+        Constraint::Length(gaps),
         Constraint::Length(status_h),
         Constraint::Length(4),
         Constraint::Length(1),
@@ -352,13 +354,13 @@ fn draw(f: &mut Frame, app: &App) {
 
     f.render_widget(Block::default().style(app.theme.base()), area);
 
-    draw_header(f, app, chunks[0], show_banner);
+    draw_header(f, app, chunks[0], show_banner && header_h >= 4);
     draw_transcript(f, app, chunks[2]);
     draw_status(f, app, chunks[4], &comps);
     draw_composer(f, app, chunks[5]);
     draw_footer(f, app, chunks[6]);
     if app.overlay.is_some() {
-        draw_overlay(f, app, area, header_h + 1);
+        draw_overlay(f, app, area, header_h + gaps);
     }
 }
 
