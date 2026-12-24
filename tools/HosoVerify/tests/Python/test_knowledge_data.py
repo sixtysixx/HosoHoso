@@ -11,14 +11,14 @@ import unittest
 import pathlib as _verify_pathlib
 import sys as _verify_sys
 _verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
-HOSOHOSO_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "tools", "hosohoso"))
-if HOSOHOSO_DIR not in sys.path:
-    sys.path.insert(0, HOSOHOSO_DIR)
+TOOLS_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+if TOOLS_DIR not in sys.path:
+    sys.path.insert(0, TOOLS_DIR)
 
 from HosoFinetune import knowledge_data
 
-KNOWLEDGE_DATA = os.path.join(os.path.dirname(HOSOHOSO_DIR), "HosoFinetune", "knowledge_data.py")
-TRAIN_KNOWLEDGE = os.path.join(os.path.dirname(HOSOHOSO_DIR), "HosoFinetune", "train_knowledge.py")
+KNOWLEDGE_DATA = os.path.join(TOOLS_DIR, "HosoFinetune", "knowledge_data.py")
+TRAIN_KNOWLEDGE = os.path.join(TOOLS_DIR, "HosoFinetune", "train_knowledge.py")
 
 
 class TestKnowledgeData(unittest.TestCase):

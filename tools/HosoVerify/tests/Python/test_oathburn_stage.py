@@ -165,7 +165,7 @@ class OathburnStageTests(unittest.TestCase):
 
     def test_convert_cli_uncensor_requires_checkpoint(self):
         proc = subprocess.run(
-            [sys.executable, "-m", "tools.convert.convert", "--uncensor", "oathburn", "--out", str(self.root / "x.hosohoso")],
+            [sys.executable, "-m", "tools.HosoBuild.convert", "--uncensor", "oathburn", "--out", str(self.root / "x.hosohoso")],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -180,7 +180,7 @@ class OathburnStageTests(unittest.TestCase):
         out = self.root / "model.hosohoso"
         proc = subprocess.run(
             [
-                sys.executable, "-m", "tools.convert.convert",
+                sys.executable, "-m", "tools.HosoBuild.convert",
                 "--checkpoint", str(ckpt),
                 "--out", str(out),
                 "--uncensor", "oathburn",

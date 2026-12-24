@@ -21,7 +21,8 @@ HosoHoso is a rebranded and extended derivative of **Basalt Ada**, which is itse
 
 ## Inspiration
 
-- **[fmoe](https://github.com/rinderdragon0823/fmoe)** — inspiration for dense-to-MoE partitioning, analytical/uniform/random router initialization concepts, sensitivity × activation-frequency bit allocation, exact reconstruction checks, and exhaustive oracle evaluation in `hosoforge`. No fmoe code is vendored, and `hosoforge` does not couple its API to fmoe. See `hosoforge/credits.md`.
+- **[fmoe](https://github.com/rinderdragon0823/fmoe)** — inspiration for dense-to-MoE partitioning, analytical/uniform/random router initialization concepts, sensitivity × activation-frequency bit allocation, exact reconstruction checks, and exhaustive oracle evaluation in `hosoforge`. No fmoe code is vendored, and `hosoforge` does not couple its API to fmoe. See [tools/HosoForge/credits.md](tools/HosoForge/credits.md).
+- **HosoHarness** (`tools/HosoHarness/`) follows conventions from [croft](https://github.com/vitali87/croft) (MIT), [Pi](https://docs.earendil.com/pi/latest), [opencode](https://opencode.ai/docs/), [omp](https://omp.sh/docs), and [pikachu.sh](https://www.pikachu.sh/#overview). Bitmap-frame compaction uses [`oxi-snapcompact`](https://docs.rs/oxi-snapcompact/latest/oxi_snapcompact/) (MIT). No croft code is vendored.
 
 Licences for bundled third-party code are in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).
 

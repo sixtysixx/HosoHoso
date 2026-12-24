@@ -1,8 +1,8 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/hosohoso-lockup-dark.png"><img src="assets/hosohoso-lockup-light.png" alt="HosoHoso" width="460"></picture></p>
 
-**HosoHoso** (short name **Hoso**; 細 / ほそ) is a local compression and inference toolkit for large language models on NVIDIA GPUs (Linux and Windows, x64 and Arm64). It combines a C++/CUDA engine with VRAM, system RAM, and SSD tiers, native `.hosohoso` packs, a GGUF compression pipeline, abliteration and optional Oathburn uncensoring, fine-tuning, a benchmark suite, a GGUF/llama.cpp backend, an OpenAI/Anthropic-compatible Python server, and a Wails3 desktop GUI.
+**HosoHoso** (short name **Hoso**; 細 / ほそ) is a local compression and inference toolkit for large language models on NVIDIA GPUs (Linux and Windows, x64 and Arm64). It combines a C++/CUDA engine with VRAM, system RAM, and SSD tiers, native `.hosohoso` packs, a GGUF compression pipeline, abliteration and optional Oathburn uncensoring, fine-tuning, a benchmark suite, a GGUF/llama.cpp backend, an OpenAI/Anthropic-compatible Python server, a Wails3 desktop GUI, HosoForge for dense-to-MoE conversion, and HosoHarness, a Rust terminal coding-agent harness.
 
-Lineage, attribution, and licences: [credits.md](credits.md). `hosoforge` credits [fmoe](https://github.com/rinderdragon0823/fmoe) for inspiration (see `hosoforge/README.md`). Issues and PRs: [sixtysixx/HosoHoso](https://github.com/sixtysixx/HosoHoso).
+Lineage, attribution, and licences: [credits.md](credits.md). `hosoforge` credits [fmoe](https://github.com/rinderdragon0823/fmoe) for inspiration (see [tools/HosoForge/README.md](tools/HosoForge/README.md)). Issues and PRs: [sixtysixx/HosoHoso](https://github.com/sixtysixx/HosoHoso).
 
 <p align="center"><img src="docs/img/frontend.gif" alt="The HosoHoso web UI while a reply streams" width="720"></p>
 
@@ -12,7 +12,7 @@ Lineage, attribution, and licences: [credits.md](credits.md). `hosoforge` credit
 - **GPU:** NVIDIA Blackwell by default (`sm_120` x86-64, `sm_121` Arm64). Ada (`sm_89`) needs an explicit build (`-DCMAKE_CUDA_ARCHITECTURES=89` or `build_hoso.cmd`). One compute capability per build; no ROCm/AMD/Intel/Apple/CPU-only main path.
 - **Build:** CUDA 13+, CMake 3.24+, Ninja, GCC 13+ (Linux) or Visual Studio 2022+/MSVC 19.44+ (Windows).
 - **Python:** 3.12+; `uv` is preferred for running tools.
-- **Optional:** llama.cpp build dir with `llama-quantize`, `llama-perplexity`, `llama-bench`, `llama-imatrix` for GGUF compression; FFmpeg 6-9 for video; Go 1.27+, Wails3, Bun/Node for the GUI.
+- **Optional:** llama.cpp build dir for GGUF compression; FFmpeg 6-9 for video; Go 1.27+, Wails3, Bun/Node for the GUI; Rust 1.96+ for HosoHarness.
 - **Disk/RAM:** enough for the model, intermediates, and output packs; 96 GB+ VRAM or multi-GPU helps most.
 
 ## Installation
@@ -37,12 +37,7 @@ build_hoso.cmd clean        rem remove build-hoso
 set HOSOHOSO_MODELS=all     rem build every model before configuring
 ```
 
-From a Developer command prompt, direct CMake works too:
-
-```bat
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DHOSOHOSO_MODELS=all
-cmake --build build
-```
+From a Developer command prompt: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DHOSOHOSO_MODELS=all && cmake --build build`.
 
 ### Model selection, GPU targets, and peers
 
@@ -52,15 +47,14 @@ cmake --build build
 
 ### From release archives
 
-Releases ship `hosohoso-vX.Y.Z-linux-x64.tar.gz` and `hosohoso-vX.Y.Z-windows-x64.zip` containing `bin/`, `server/`, `tools/`, `data/`, `docs/`, `requirements.txt`, and licences, but no CUDA libraries or Python environment. Needs driver R580+, CUDA 13 runtime libs on the library path, glibc 2.38 + `GLIBCXX_3.4.32` on Linux, and Python 3.12+.
+Releases ship `hosohoso-vX.Y.Z-linux-x64.tar.gz` and `hosohoso-vX.Y.Z-windows-x64.zip` with `bin/`, `server/`, `tools/`, `data/`, `docs/`, `requirements.txt`, and licences, but no CUDA libraries or Python environment. Needs driver R580+, CUDA 13 runtime libs on the library path, glibc 2.38 + `GLIBCXX_3.4.32` on Linux, and Python 3.12+.
 
 ```sh
-cd hosohoso-vX.Y.Z-linux-x64
-python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
+cd hosohoso-vX.Y.Z-linux-x64 && python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
 bin/hosohoso serve --config hosohoso_config.json
 ```
 
-On Windows: `py -3.12 -m venv .venv` then `.venv\Scripts\pip install -r requirements.txt`.
+On Windows: `py -3.12 -m venv .venv`, then `.venv\Scripts\pip install -r requirements.txt`.
 
 ### Docker
 
@@ -72,8 +66,7 @@ docker run --rm --runtime=nvidia -e NVIDIA_VISIBLE_DEVICES=all \
 
 Entrypoint: `bin/hosohoso serve --config /data/hosohoso_config.json --host 0.0.0.0`; extra args follow the image name. Packs live under `/models` and are referenced as `/models/<pack>.hosohoso`.
 
-### Verify the build
-
+### Verify the build ([details](docs/building.md))
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DHOSOHOSO_MODELS=all && cmake --build build
 ctest --test-dir build -L cpu -j 8 --output-on-failure   # CPU tests; GPU tests need a card
@@ -287,8 +280,15 @@ Details: [GUI](docs/compression/gui.md).
 
 Every model reads documents, and its drafter is on by default unless the table says otherwise. Nemotron-Labs-Cascade-3 (`nemotron_h_moe`) and Muse-Glimmer 1.5 run through the GGUF/llama.cpp backend and in-process `.hosohoso` bridges; see [models](docs/models/index.md) for all models, context limits, flags, and cards. Video input (Qwen4-35B-A3B, Qwen3.8-Flash-Next, Qwen3.8-27B) needs `--vision` and FFmpeg: [video](docs/running.md#video).
 
-## Tools and scripts map
-See [tools and scripts](docs/tool-map.md).
+## Tools and scripts
+
+- **Build and pack:** [HosoBuild](tools/HosoBuild/README.md) (`.hosohoso` conversion and verification), [HosoForge](tools/HosoForge/README.md) (dense-to-MoE GGUF), [HosoMigrate](tools/HosoMigrate/README.md) (v1-to-v2 conversion).
+- **Compression and editing:** [HosoCompress](tools/HosoCompress/README.md) (GGUF pipeline), [HosoNuke](tools/HosoNuke/README.md) (abliteration, Oathburn).
+- **Training and tuning:** [HosoFinetune](tools/HosoFinetune/README.md) (knowledge QLoRA), [HosoTune](tools/HosoTune/README.md) (runtime, MTP, scale).
+- **Runtime and UI:** [HosoVision](tools/HosoVision/README.md) (vision encoder), [HosoUI](tools/HosoUI/README.md) (desktop GUI), [HosoHarness](tools/HosoHarness/README.md) (Rust terminal agent), [HosoHelper](tools/HosoHelper/README.md) (shared helpers).
+- **Evaluation and checks:** [HosoBench](tools/HosoBench/README.md) (benchmarks, eval runners, quality suite), [HosoVerify](tools/HosoVerify/README.md) (tests and repository checks).
+
+Full map and entry points: [tools and scripts](docs/tool-map.md).
 
 ## Documentation
 

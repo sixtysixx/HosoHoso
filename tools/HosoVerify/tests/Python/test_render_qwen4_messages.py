@@ -11,10 +11,10 @@ import unittest
 import pathlib as _verify_pathlib
 import sys as _verify_sys
 _verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
-_HERE = os.path.dirname(os.path.abspath(__file__))
-for _p in (os.path.abspath(os.path.join(_HERE, "..")), os.path.join(_HERE, "benchmarks")):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
+_BENCH = os.path.join(_ROOT, "tools", "HosoBench", "benchmarks")
+if _BENCH not in sys.path:
+    sys.path.insert(0, _BENCH)
 
 import make_finetune_data as mfd  # noqa: E402
 import render_qwen4_messages as rtm  # noqa: E402

@@ -80,7 +80,10 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | Convert | `tools/HosoBuild/` | `convert.py`, `checkpoint_*.py`, `nemochonk_pack.py`, `stq_pack.py`, `verify_pack.py`, `model_sections.py`, `legacy_pack.py` |
 
-| Eval runners | `scripts/` | `eval_suite.py`, `run_benchmarks.py`, `summarize.py`, `sampler_http.py` |
+| Eval runners | `tools/HosoBench/scripts/` | `eval_suite.py`, `run_benchmarks.py`, `summarize.py`, `sampler_http.py` |
+| HosoForge | `tools/HosoForge/` | `python -m hosoforge` (dense-to-MoE GGUF conversion) |
+| HosoHarness | `tools/HosoHarness/` | `hh` (Rust terminal coding-agent harness) |
+| HosoVerify | `tools/HosoVerify/` | `tests/` and `checks/` for the repository |
 
 | Benchmark docs | `docs/benchmarks/` | `index.md`, `results.md`, `index.pdf`, `results.pdf` |
 
@@ -90,9 +93,7 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | --- | --- |
 
-| `tools/hosohoso/` | Component tree: `common/`, `compression/`, `finetune/`, `abliteration/`, `tuning/`, `gui/`, `tests/` |
-
-| `tools/HosoUI/` | Wails3 GUI app (Go backend + vanilla-JS frontend); exe at `tools/HosoUI/bin/hosotoolkit.exe` |
+| `tools/` | Tool suite: `HosoBuild/`, `HosoCompress/`, `HosoNuke/`, `HosoFinetune/`, `HosoTune/`, `HosoUI/`, `HosoVision/`, `HosoForge/`, `HosoHarness/`, `HosoHelper/`, `HosoBench/`, `HosoMigrate/`, `HosoVerify/` (see the [tool map](../tool-map.md)) |
 
 | `tools/HosoVerify/tests/Python/` | Unit tests for compression, knowledge, abliteration, and Oathburn stage scripts |
 
@@ -104,7 +105,7 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | `tools/HosoBuild/` | Checkpoint/GGUF-to-`.hosohoso` conversion and pack verification |
 
-| `scripts/` | IFEval/HumanEval eval runners and benchmark helpers |
+| `tools/HosoBench/scripts/` | IFEval/HumanEval eval runners and benchmark helpers |
 
 | `tests/lean/` | Lean benchmark invariants |
 

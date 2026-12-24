@@ -332,8 +332,8 @@ class TestPplGate(unittest.TestCase):
 class TestCheckIsaIsolation(unittest.TestCase):
     def test_dedicated_avx512_matches_msvc_and_ninja_paths(self):
         for ok in (
-            Path("build/CMakeFiles/kernels_cpu.dir/src/kernels/cpu/expert.cpp.o"),
-            Path("build/CMakeFiles/kernels_cpu.dir/src/kernels/cpu/expert.cpp.obj"),
+            Path("build/CMakeFiles/kernels_cpu.dir/engine/src/kernels/cpu/expert.cpp.o"),
+            Path("build/CMakeFiles/kernels_cpu.dir/engine/src/kernels/cpu/expert.cpp.obj"),
             Path("build/kernels_cpu.dir/Release/expert.obj"),
             Path("build/kernels_cpu.dir/Debug/expert.obj"),
             Path("build/kernels_cpu.dir/Release/iq_avx512.obj"),
@@ -345,7 +345,7 @@ class TestCheckIsaIsolation(unittest.TestCase):
             Path("build/kernels_cpu.dir/Release/native_expert.obj"),
             Path("build/model_qwen4exp_prefill.dir/Release/shared_expert.obj"),
             Path("build/other.dir/Release/expert.obj"),
-            Path("build/CMakeFiles/kernels_cpu.dir/src/kernels/cpu/pool.cpp.o"),
+            Path("build/CMakeFiles/kernels_cpu.dir/engine/src/kernels/cpu/pool.cpp.o"),
         ):
             self.assertFalse(isa.is_dedicated_avx512(bad), str(bad))
 
@@ -398,7 +398,7 @@ class TestCMakeInvariants(unittest.TestCase):
         self.assertEqual(len(raw_add_tests), 2)  # _hosohoso_labelled_test(${ARGN}) and model_layering (labelled cpu)
         self.assertIn("NAME model_layering", raw_add_tests[1])
 
-        vision = (ROOT / "tools" / "vision" / "CMakeLists.txt").read_text(encoding="utf-8")
+        vision = (ROOT / "tools" / "HosoVision" / "CMakeLists.txt").read_text(encoding="utf-8")
         self.assertIn("/Zc:__cplusplus", vision)
         self.assertIn("/Zc:preprocessor", vision)
 

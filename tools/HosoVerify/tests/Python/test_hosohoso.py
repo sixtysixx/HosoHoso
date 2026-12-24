@@ -13,18 +13,16 @@ import numpy as np
 import pathlib as _verify_pathlib
 import sys as _verify_sys
 _verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
-HOSOHOSO_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "tools", "hosohoso"))
-if HOSOHOSO_DIR not in sys.path:
-    sys.path.insert(0, HOSOHOSO_DIR)
-if os.path.dirname(HOSOHOSO_DIR) not in sys.path:
-    sys.path.insert(0, os.path.dirname(HOSOHOSO_DIR))
+TOOLS_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+if TOOLS_DIR not in sys.path:
+    sys.path.insert(0, TOOLS_DIR)
 
 from HosoHelper import gguf_io
 from HosoCompress import auto_compress
 
-AUTO_COMPRESS = os.path.join(os.path.dirname(HOSOHOSO_DIR), "HosoCompress", "auto_compress.py")
-SCALE_TUNING = os.path.join(os.path.dirname(HOSOHOSO_DIR), "HosoTune", "scale_tuning.py")
-GPTQ_FEEDBACK = os.path.join(os.path.dirname(HOSOHOSO_DIR), "HosoCompress", "gptq_feedback.py")
+AUTO_COMPRESS = os.path.join(TOOLS_DIR, "HosoCompress", "auto_compress.py")
+SCALE_TUNING = os.path.join(TOOLS_DIR, "HosoTune", "scale_tuning.py")
+GPTQ_FEEDBACK = os.path.join(TOOLS_DIR, "HosoCompress", "gptq_feedback.py")
 
 
 def _pack_gguf_str(s: str) -> bytes:

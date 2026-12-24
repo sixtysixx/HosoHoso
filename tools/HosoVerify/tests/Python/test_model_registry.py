@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools"))
 import check_benchmarks as cb  # noqa: E402
 
-SOURCE = (ROOT / "src" / "models" / "registry_table.cpp").read_text()
+SOURCE = (ROOT / "engine" / "src" / "models" / "registry_table.cpp").read_text()
 
 
 def registry_entries():
@@ -26,7 +26,7 @@ class Registry(unittest.TestCase):
         self.assertEqual(sorted(names), sorted(cb.MODELS))
 
     def test_the_registry_labels_are_capitalised_as_written(self):
-        self.assertIn('kUnknownLabel = "Unknown"', (ROOT / "include" / "hosohoso" / "program" / "model_registry.hpp").read_text())
+        self.assertIn('kUnknownLabel = "Unknown"', (ROOT / "engine" / "include" / "hosohoso" / "program" / "model_registry.hpp").read_text())
 
     def test_the_kv_formats_are_ones_the_checker_knows(self):
         for name, _, _, _, _, _, kv in registry_entries():

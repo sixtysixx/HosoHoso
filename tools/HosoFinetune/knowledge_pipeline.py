@@ -27,9 +27,8 @@ import subprocess
 import sys
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-HOSOHOSO_DIR = "tools/hosohoso"
-FINETUNE_DIR = f"{HOSOHOSO_DIR}/finetune"
-COMPRESSION_DIR = f"{HOSOHOSO_DIR}/compression"
+FINETUNE_DIR = "tools/HosoFinetune"
+COMPRESSION_DIR = "tools/HosoCompress"
 TORCH_INDEX = "https://download.pytorch.org/whl/cu128"
 # Pin the CUDA wheel: a bare `--index-url` on uv run replaces PyPI and breaks
 # resolving the other --with packages, and plain PyPI torch is CPU-only.

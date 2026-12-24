@@ -42,7 +42,11 @@ class ServeHosoTests(unittest.TestCase):
 
     def test_example_config_is_qwen4_nvfp4_256k_vision(self):
         cfg_path = ROOT / "hosohoso_config.example.json"
-        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        text = "\n".join(
+            line for line in cfg_path.read_text(encoding="utf-8").splitlines()
+            if not line.lstrip().startswith("//")
+        )
+        cfg = json.loads(text)
         self.assertEqual(cfg["engine"]["max-context"], 262144)
         self.assertEqual(cfg["engine"]["kv"], "nvfp4")
         self.assertEqual(cfg["models"][0]["alias"], "Qwen4-35B-A3B-NVFP4")
