@@ -5,30 +5,6 @@ rem   setup_hoso.cmd              Sets up environment and launches server with N
 rem   setup_hoso.cmd --hosohoso   Launches the HosoHoso compression and quantization Wails desktop GUI
 rem
 setlocal
-rem Command-line only: Explorer a double-click starts cmd with /c and this path.
-echo %cmdcmdline% | "%SystemRoot%\System32\findstr.exe" /i /c:"/c" >nul
-if errorlevel 1 goto :setup_hoso_cli
-echo %cmdcmdline% | "%SystemRoot%\System32\findstr.exe" /i /c:"%~nx0" >nul
-if errorlevel 1 goto :setup_hoso_cli
-echo.
-echo   ##############################################################
-echo   #                                                            #
-echo   #   WARNING: RUN THIS LAUNCHER FROM A COMMAND LINE ONLY      #
-echo   #                                                            #
-echo   #   Double-clicking does not run it.                         #
-echo   #   Open Command Prompt (cmd) or PowerShell in this folder   #
-echo   #   and run:                                                 #
-echo   #                                                            #
-echo   ##############################################################
-echo.
-echo       %~nx0
-echo.
-pause
-echo bypassing lol
-pause
-rem exit /b 1
-rem why doesnt this work on pwsh.exe
-:setup_hoso_cli
 cd /d "%~dp0"
 
 if /I "%~1"=="--hosohoso" (
@@ -54,8 +30,11 @@ if /I "%~1"=="--hosohoso" (
 )
 
 if exist ".venv\Scripts\python.exe" (
-  ".venv\Scripts\python.exe" setup.py %*
-  exit /b %errorlevel%
+  ".venv\Scripts\python.exe" -c "import sys" >nul 2>nul
+  if not errorlevel 1 (
+    ".venv\Scripts\python.exe" setup.py %*
+    exit /b %errorlevel%
+  )
 )
 
 where py >nul 2>nul

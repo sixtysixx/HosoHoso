@@ -78,7 +78,26 @@ def cuda_home() -> Path | None:
     return max(versions, key=lambda p: tuple(int(n) for n in re.findall(r"\d+", p.name)))
 
 
+def venv_python() -> Path | None:
+    """The repository .venv interpreter when it exists and is not the current interpreter."""
+    vpy = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    if not vpy.is_file():
+        return None
+    try:
+        if vpy.resolve() == Path(sys.executable).resolve():
+            return None
+    except OSError:
+        pass
+    return vpy
+
+
 def main(argv: list[str] | None = None) -> int:
+    if os.environ.get("HOSOHOSO_VENV_REEXEC") != "1":
+        vpy = venv_python()
+        if vpy is not None:
+            env = os.environ.copy()
+            env["HOSOHOSO_VENV_REEXEC"] = "1"
+            return subprocess.call([str(vpy), str(Path(__file__).resolve()), *(sys.argv[1:] if argv is None else argv)], env=env)
     args, extra = parse_args(argv)
     config_path = resolve_config(args.config, args.hosohoso)
     binary = engine_binary(args.engine_bin) if args.engine_bin else None

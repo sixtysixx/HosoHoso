@@ -662,6 +662,35 @@ def download_pack(
     raise RuntimeError(f"download of {spec.hf_repo}/{spec.default_file} did not produce {target}")
 
 
+def _venv_has_pip(venv_python: Path) -> bool:
+    return subprocess.run(
+        [str(venv_python), "-m", "pip", "--version"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    ).returncode == 0
+
+
+def _pip_install(venv_python: Path) -> None:
+    """Install requirements.txt into the venv, bootstrapping pip when uv or ensurepip is available."""
+    if not _venv_has_pip(venv_python):
+        bootstrapped = subprocess.run(
+            [str(venv_python), "-m", "ensurepip", "--upgrade"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        ).returncode == 0 and _venv_has_pip(venv_python)
+        if not bootstrapped:
+            uv = shutil.which("uv")
+            if uv:
+                subprocess.run(
+                    [uv, "pip", "install", "--python", str(venv_python), "-r", str(REQUIREMENTS_PATH)],
+                    check=True,
+                )
+                return
+            subprocess.run([str(venv_python), "-m", "ensurepip", "--upgrade"], check=True)
+    subprocess.run(
+        [str(venv_python), "-m", "pip", "install", "--disable-pip-version-check", "-r", str(REQUIREMENTS_PATH)],
+        check=True,
+    )
+
+
 def _install_requirements(venv_python: Path) -> None:
     if not REQUIREMENTS_PATH.is_file():
         return
@@ -674,10 +703,7 @@ def _install_requirements(venv_python: Path) -> None:
                 return
         except OSError:
             pass
-    subprocess.run(
-        [str(venv_python), "-m", "pip", "install", "--disable-pip-version-check", "-r", str(REQUIREMENTS_PATH)],
-        check=True,
-    )
+    _pip_install(venv_python)
     if venv_root.is_dir():
         try:
             stamp.write_text(digest + "\n", encoding="utf-8")
@@ -697,6 +723,8 @@ def ensure_venv(
     if not vpy.is_file():
         base = str(python_exe or sys.executable)
         subprocess.run([base, "-m", "venv", str(venv)], check=True)
+        subprocess.run([str(vpy), "-m", "pip", "--version"], check=False,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if install_requirements:
         _install_requirements(vpy)
     return vpy
