@@ -246,9 +246,9 @@ python3 tools/HosoFinetune/train_knowledge.py \
 # Benchmarking and evaluation
 bin/hosohoso-bench --quality --model models/Muse-Glimmer-1.5-30B-MoE8.hosohoso
 bin/hosohoso-probe --help
-python3 tools/benchmarks/run_benchmarks.py --help
+python3 tools/HosoBench/benchmarks/run_benchmarks.py --help
 for bench in ifeval ifbench mmlu_pro arc_agi_2 humaneval; do
-  python3 scripts/eval_suite.py --bench "$bench" --limit 50 --tag muse-moe
+  python3 tools/HosoBench/scripts/eval_suite.py --bench "$bench" --limit 50 --tag muse-moe
 done
 
 # Serving (config schema v2; kv: fp16, int8, nvfp4, q4_0, fp8, k8v4, k8v5)

@@ -1,7 +1,7 @@
 # Arcee DistillKit SFT / QLoRA config for Qwen4-35B-A3B on Kaggle or Colab.
 # Run from the repository root:
-#   python tools/benchmarks/distillkit_sft.py --config configs/finetune_qwen4_distillkit.yaml --dry-run
-#   python tools/benchmarks/distillkit_sft.py --config configs/finetune_qwen4_distillkit.yaml
+#   python tools/HosoBench/benchmarks/distillkit_sft.py --config configs/finetune_qwen4_distillkit.yaml --dry-run
+#   python tools/HosoBench/benchmarks/distillkit_sft.py --config configs/finetune_qwen4_distillkit.yaml
 model: Qwen/Qwen4-35B-A3B
 output_dir: qwen4-distillkit-lora
 train_file: data/benchmarks/finetune/train.jsonl

@@ -7,9 +7,9 @@ files), renders records with Qwen4's chat/tool protocol, writes train/val
 JSONL plus ``recipe.json``, and emits a runnable DistillKit YAML config.
 
 Examples:
-  python tools/benchmarks/finetune_presets.py --list
-  python tools/benchmarks/finetune_presets.py --presets coding --out-dir data/benchmarks/finetune/coding
-  python tools/benchmarks/finetune_presets.py --mix coding:0.5,tool_usage:0.3,reasoning:0.2 \
+  python tools/HosoBench/benchmarks/finetune_presets.py --list
+  python tools/HosoBench/benchmarks/finetune_presets.py --presets coding --out-dir data/benchmarks/finetune/coding
+  python tools/HosoBench/benchmarks/finetune_presets.py --mix coding:0.5,tool_usage:0.3,reasoning:0.2 \
       --out-dir data/benchmarks/finetune/coding_tools_reasoning
 """
 from __future__ import annotations
@@ -27,7 +27,7 @@ import yaml
 import pathlib as _hv_path, sys as _hv_sys
 _hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import make_finetune_data as mfd  # noqa: E402
 

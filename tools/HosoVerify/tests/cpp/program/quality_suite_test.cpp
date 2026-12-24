@@ -105,7 +105,7 @@ double exact_kld(double p0, double p1, double lp, double q0, double q1, double l
 }
 
 void test_fixture_and_scoring(const std::string& tmpdir) {
-    // Matches tools/quality_suite/test_score.py
+    // Matches tools/HosoBench/quality_suite/test_score.py
     const std::vector<int32_t> tokens = {2, 10, 11, 12, 2, 10, 13};
     const std::vector<uint8_t> roles = {0, 1, 1, 1, 0, 1, 1};
     const std::vector<int64_t> conv_off = {0, 4, 7};

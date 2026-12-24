@@ -1,11 +1,11 @@
 """Render Markdown and PDF benchmark reports from results/<tag>_*.json files.
 
 Can be invoked standalone after any run, or called directly from
-`scripts/run_benchmarks.py`:
+`tools/HosoBench/scripts/run_benchmarks.py`:
 
-    python scripts/render_bench_report.py --tag qwen4_screen
-    python scripts/render_bench_report.py --tag qwen4_ft --compare qwen4_base
-    python scripts/render_bench_report.py --tag qwen4_screen --no-pdf
+    python tools/HosoBench/scripts/render_bench_report.py --tag qwen4_screen
+    python tools/HosoBench/scripts/render_bench_report.py --tag qwen4_ft --compare qwen4_base
+    python tools/HosoBench/scripts/render_bench_report.py --tag qwen4_screen --no-pdf
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 RESULTS = ROOT / "results"
 
 # Canonical benchmark metadata: (display_label, category, metric_key, metric_label).

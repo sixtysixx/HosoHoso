@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for tools/benchmarks/run_benchmarks.py and make_finetune_data.py."""
+"""Tests for tools/HosoBench/benchmarks/run_benchmarks.py and make_finetune_data.py."""
 from __future__ import annotations
 
 import contextlib
@@ -17,8 +17,8 @@ import pathlib as _verify_pathlib
 import sys as _verify_sys
 _verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 ROOT = Path(__file__).resolve().parents[4]
-BENCH_DIR = ROOT / "tools" / "benchmarks"
-sys.path.insert(0, str(ROOT / "scripts"))
+BENCH_DIR = ROOT / "tools" / "HosoBench" / "benchmarks"
+sys.path.insert(0, str(ROOT / "tools" / "HosoBench" / "scripts"))
 sys.path.insert(0, str(BENCH_DIR))
 
 import make_finetune_data as mfd  # noqa: E402

@@ -247,12 +247,12 @@ Abliteration removes refusal behavior; you are responsible for the output and li
 ```sh
 python tools/HosoFinetune/train_knowledge.py --model path/to/hf-snapshot \
   --train data/train.jsonl --val data/val.jsonl --out out/adapter --export-dir out/merged --max-steps 50
-python tools/benchmarks/fetch_benchmarks.py --datasets --limit 5
-python tools/benchmarks/make_finetune_data.py --in-dir data/benchmarks/datasets \
+python tools/HosoBench/benchmarks/fetch_benchmarks.py --datasets --limit 5
+python tools/HosoBench/benchmarks/make_finetune_data.py --in-dir data/benchmarks/datasets \
   --out-dir data/benchmarks/finetune --benchmarks math500,mmlu_pro,aa_omniscience,global_mmlu_lite
-python tools/benchmarks/run_benchmarks.py --base-url http://127.0.0.1:8080/v1 \
+python tools/HosoBench/benchmarks/run_benchmarks.py --base-url http://127.0.0.1:8080/v1 \
   --model local-model --datasets math500,mmlu_pro --limit 5
-python scripts/eval_suite.py --bench ifeval --limit 20 --tag smoke --model local-model --base-url http://127.0.0.1:8080
+python tools/HosoBench/scripts/eval_suite.py --bench ifeval --limit 20 --tag smoke --model local-model --base-url http://127.0.0.1:8080
 ```
 
 `eval_suite.py` also runs `ifbench`, `mmlu_pro`, `arc_agi_2`, `ifeval_jsonl`, and `humaneval`. DistillKit QLoRA and notebook flow: [fine-tuning](docs/compression/finetune.md), `notebooks/`. Benchmark catalog and scoring: [benchmarks](docs/benchmarks/index.md). Community rows: `hosohoso-bench --community --model PACK --submitter YourName`, then `python3 tools/HosoVerify/checks/python/check_benchmarks.py --fix docs/community` and open a PR ([community runs](docs/community.md)).

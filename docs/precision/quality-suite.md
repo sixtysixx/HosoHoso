@@ -2,7 +2,7 @@
 
 The quality suite is how HosoHoso measures the quality of a model's weights, kernels and options: mean KLD, top-1 agreement and
 the PPL ratio against a stored BF16 reference, on chat conversations, through the same decode path that serves requests. Its scripts
-are in `tools/quality_suite/`. The KLD numbers on some model pages come from [wikitext KLD](quality.md#wikitext-kld).
+are in `tools/HosoBench/quality_suite/`. The KLD numbers on some model pages come from [wikitext KLD](quality.md#wikitext-kld).
 
 ## What it is
 
@@ -86,9 +86,9 @@ hf download abisee/cnn_dailymail --repo-type dataset --include "3.0.0/validation
 
 ```sh
 pip install vllm transformers pandas safetensors numpy      # vLLM 0.34.0 built the published references
-python3 tools/quality_suite/gen.py --model CHECKPOINT_DIR --data $D --out WORK [--offload-gb N] [--max-model-len 34000] [--max-seqs 320]
-python3 tools/quality_suite/extract.py WORK/corpus.jsonl WORK/ref.safetensors --model CHECKPOINT_DIR [--offload-gb N]
-python3 tools/quality_suite/slim_ref.py WORK/ref.safetensors WORK/ref_assistant.safetensors --roles 1
+python3 tools/HosoBench/quality_suite/gen.py --model CHECKPOINT_DIR --data $D --out WORK [--offload-gb N] [--max-model-len 34000] [--max-seqs 320]
+python3 tools/HosoBench/quality_suite/extract.py WORK/corpus.jsonl WORK/ref.safetensors --model CHECKPOINT_DIR [--offload-gb N]
+python3 tools/HosoBench/quality_suite/slim_ref.py WORK/ref.safetensors WORK/ref_assistant.safetensors --roles 1
 ```
 
 `--offload-gb` is vLLM's `cpu_offload_gb`, `--max-seqs` its `max_num_seqs`. A mixture-of-experts model needs a vLLM MoE backend that
@@ -121,8 +121,8 @@ on `--serve` teacher-forces the whole stream (ids 0 to N are the prompt and ever
 same protocol and save per-conversation row files:
 
 ```sh
-python3 tools/quality_suite/hosohoso_score.py --pack PACK.hosohoso --ref ref.safetensors --out DIR [--smoke]
-python3 tools/quality_suite/score.py ref.safetensors --hosohoso DIR/conv_*.txt [--smoke]
+python3 tools/HosoBench/quality_suite/hosohoso_score.py --pack PACK.hosohoso --ref ref.safetensors --out DIR [--smoke]
+python3 tools/HosoBench/quality_suite/score.py ref.safetensors --hosohoso DIR/conv_*.txt [--smoke]
 ```
 
 `hosohoso_score.py` skips conversations longer than its `--max-context` (default 5,120 tokens). `score.py` reads the conversation
@@ -139,21 +139,21 @@ outside the stream, a `score_top` above 256 or an image in the request is refuse
 
 ## Score a GGUF
 
-`tools/quality_suite/llama_project.cpp` links against a llama.cpp build and projects a GGUF onto the reference's token streams. It is
+`tools/HosoBench/quality_suite/llama_project.cpp` links against a llama.cpp build and projects a GGUF onto the reference's token streams. It is
 not part of HosoHoso's build. Build llama.cpp as shared libraries with CUDA, then, from a checkout `$LLAMA` and its build directory
 `$LLAMA/build`:
 
 ```sh
-g++ -O2 -std=c++17 tools/quality_suite/llama_project.cpp -o llama_project -I$LLAMA/include -I$LLAMA/ggml/include \
+g++ -O2 -std=c++17 tools/HosoBench/quality_suite/llama_project.cpp -o llama_project -I$LLAMA/include -I$LLAMA/ggml/include \
     -L$LLAMA/build/bin -lllama -lggml -lggml-base -Wl,-rpath,$LLAMA/build/bin
 ```
 
 Use the llama.cpp commit that supports the model's architecture; the projection is only as good as that port.
 
 ```sh
-python3 tools/quality_suite/make_req.py ref.safetensors req.bin [--smoke]
+python3 tools/HosoBench/quality_suite/make_req.py ref.safetensors req.bin [--smoke]
 llama_project project MODEL.gguf req.bin test.bin 99 2048
-python3 tools/quality_suite/score.py ref.safetensors test.bin [--role assistant|other|all] [--boot 2000] [--json out.json]
+python3 tools/HosoBench/quality_suite/score.py ref.safetensors test.bin [--role assistant|other|all] [--boot 2000] [--json out.json]
 ```
 
 `project` writes, per requested row, the log-probability of every stored id, the leftover and the argmax over the full vocabulary.
@@ -161,8 +161,8 @@ python3 tools/quality_suite/score.py ref.safetensors test.bin [--role assistant|
 ## Paired A/B
 
 ```sh
-python3 tools/quality_suite/score.py ref.safetensors a.bin --test2 b.bin
-python3 tools/quality_suite/score.py ref.safetensors --hosohoso A/conv_*.txt --hosohoso2 B/conv_*.txt [--smoke]
+python3 tools/HosoBench/quality_suite/score.py ref.safetensors a.bin --test2 b.bin
+python3 tools/HosoBench/quality_suite/score.py ref.safetensors --hosohoso A/conv_*.txt --hosohoso2 B/conv_*.txt [--smoke]
 ```
 
 `--hosohoso2` takes the second build's `hosohoso_score.py` row files as `--hosohoso` takes the first's; either form of A pairs with

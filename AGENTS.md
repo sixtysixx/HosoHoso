@@ -181,7 +181,7 @@ python3 tools/HosoVerify/checks/python/check_benchmarks.py --fix docs/community
   2. Profile: microbench (µs/call and GB/s or TFLOP/s) plus `hosohoso-bench` ms per decode window and passes/s.
   3. Quality: bitwise greedy-identity check against the previous build with expert tiers pinned, or the quality suite against the BF16 reference in paired mode with mean KLD, top-1 agreement, and PPL ratio plus error bars. Default paths must stay lossless within the paired error bar; quality-costing changes are opt-in and documented in `docs/precision/`.
   4. Benchmark hygiene: state GPU power limit; alternate builds ABBA in one session with pinned expert tiers; include candidate/baseline revisions, command, configuration, four run-order measurements, power limit, placement, and raw output or durable artifact link. Cold first runs at real-user placement only.
-- **QA scripts:** `tools/HosoVerify/checks/python/ppl_gate.py`, `tools/HosoVerify/checks/python/greedy_identity.py`, `tools/HosoVerify/checks/python/distribution_agreement.py`, `tools/HosoVerify/checks/python/forced_score_agreement.py`, `tools/quality_suite/`, `tools/HosoVerify/checks/python/check_benchmarks.py`, plus the `tools/check_*.sh` invariant checks.
+- **QA scripts:** `tools/HosoVerify/checks/python/ppl_gate.py`, `tools/HosoVerify/checks/python/greedy_identity.py`, `tools/HosoVerify/checks/python/distribution_agreement.py`, `tools/HosoVerify/checks/python/forced_score_agreement.py`, `tools/HosoBench/quality_suite/`, `tools/HosoVerify/checks/python/check_benchmarks.py`, plus the `tools/check_*.sh` invariant checks.
 - **No new tests** are required for changes that do not alter kernels, numerics, or user-visible behavior; run the narrowest test files covering changed behavior.
 
 ## Agent Rules

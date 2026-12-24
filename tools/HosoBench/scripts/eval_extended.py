@@ -1,4 +1,4 @@
-"""Extended benchmark runners for scripts/eval_suite.py.
+"""Extended benchmark runners for tools/HosoBench/scripts/eval_suite.py.
 
 Covers:
 - Fast / single-turn: humaneval_plus, livecodebench, math_500, simpleqa, xstest,
@@ -31,10 +31,10 @@ from typing import Any
 import pathlib as _hv_path, sys as _hv_sys
 _hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 DATASETS_DIR = ROOT / "data" / "benchmarks" / "datasets"
 
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tools" / "HosoBench" / "scripts"))
 import eval_helpers as eh  # noqa: E402
 import sampler_http  # noqa: E402
 

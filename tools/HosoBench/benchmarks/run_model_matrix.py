@@ -6,12 +6,12 @@ runs quality/tool-calling/vision checks, stops the server, and writes
 ``<out>/summary.json`` with evidence paths for every number.
 
 Usage:
-    python tools/benchmarks/run_model_matrix.py \
+    python tools/HosoBench/benchmarks/run_model_matrix.py \
         --matrix data/benchmarks/model_matrix.json \
         --out results/benchmarks/full-2026-12-20 \
         --benchmarks mmlu_pro,math500,gsm8k,aime_2025,truthfulqa,ifeval_jsonl,humaneval,bfcl_v3,tool_calling \
         --limit 50 --speed --tool-calling --vision-smoke
-    python tools/benchmarks/run_model_matrix.py --matrix data/benchmarks/model_matrix.json --dry-run
+    python tools/HosoBench/benchmarks/run_model_matrix.py --matrix data/benchmarks/model_matrix.json --dry-run
 """
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ import zlib
 from datetime import datetime, timezone
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 BIN = ROOT / "bin" / "hosohoso.exe"
 BENCH_BIN = ROOT / "bin" / "hosohoso-bench.exe"
 LLAMA_BIN_DIR = ROOT / "artifacts" / "llama.cpp" / "build-hoso" / "bin"

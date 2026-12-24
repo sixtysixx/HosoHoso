@@ -6,9 +6,9 @@ Stdlib only. Each input line is a benchmark record:
   answer_index, solution, metadata
 
 Usage:
-  python tools/benchmarks/run_benchmarks.py --model my-model \
+  python tools/HosoBench/benchmarks/run_benchmarks.py --model my-model \
       --datasets math500,mmlu_pro --limit 20
-  python tools/benchmarks/run_benchmarks.py --model my-model --dry-run
+  python tools/HosoBench/benchmarks/run_benchmarks.py --model my-model --dry-run
 """
 from __future__ import annotations
 
@@ -24,8 +24,8 @@ from pathlib import Path
 import pathlib as _hv_path, sys as _hv_sys
 _hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts"))
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools" / "HosoBench" / "scripts"))
 from eval_helpers import (  # noqa: E402
     extract_boxed,
     extract_final_math,

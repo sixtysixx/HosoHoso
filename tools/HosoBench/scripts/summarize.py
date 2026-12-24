@@ -1,6 +1,6 @@
 """Summarize benchmark results into the report's table and verdict.
 
-    python scripts/summarize.py --baseline baseline --candidate iq4xs
+    python tools/HosoBench/scripts/summarize.py --baseline baseline --candidate iq4xs
 """
 
 from __future__ import annotations
@@ -14,10 +14,10 @@ from pathlib import Path
 import pathlib as _hv_path, sys as _hv_sys
 _hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 RESULTS = ROOT / "results"
 
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tools" / "HosoBench" / "scripts"))
 from eval_helpers import wilson  # noqa: E402
 
 BENCHES = {

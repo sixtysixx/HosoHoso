@@ -4,12 +4,12 @@ Two notebooks cover benchmark-derived fine-tuning:
 
 | Notebook                                       | Trainer                                                                                                                  | Use                                                                                                                                                                                                   |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `finetune_qwen4_distillkit_kaggle_colab.ipynb` | **Arcee AI DistillKit** (`DistillationTrainer`, cross-entropy SFT) + PEFT QLoRA via `tools/benchmarks/distillkit_sft.py` | Primary end-to-end guide: data, DistillKit SFT, export, llama.cpp GGUF, HosoHoso quantization, `.hosohoso` conversion. Includes a `MODEL_FAMILY` switch for Qwen4 / NemoChonk Nano / NemoChonk Flash. |
+| `finetune_qwen4_distillkit_kaggle_colab.ipynb` | **Arcee AI DistillKit** (`DistillationTrainer`, cross-entropy SFT) + PEFT QLoRA via `tools/HosoBench/benchmarks/distillkit_sft.py` | Primary end-to-end guide: data, DistillKit SFT, export, llama.cpp GGUF, HosoHoso quantization, `.hosohoso` conversion. Includes a `MODEL_FAMILY` switch for Qwen4 / NemoChonk Nano / NemoChonk Flash. |
 | `finetune_qwen4_benchmarks.ipynb`              | Plain TRL/PEFT QLoRA (`Trainer`)                                                                                         | Minimal fallback if DistillKit is unavailable.                                                                                                                                                        |
 
 Full guide: `docs/compression/finetune.md`. NemoChonk notes: `docs/guides/nemochonk.md`.
 
-`finetune_qwen4_benchmarks.ipynb` QLoRA fine-tunes `Qwen/Qwen4-35B-A3B` on benchmark-derived SFT data built from [Kaggle Benchmarks](https://www.kaggle.com/benchmarks) and [Artificial Analysis Evaluations](https://artificialanalysis.ai/evaluations). It uses the repo's `tools/benchmarks/fetch_benchmarks.py`, `tools/benchmarks/make_finetune_data.py`, and the unified benchmark JSONL schema.
+`finetune_qwen4_benchmarks.ipynb` QLoRA fine-tunes `Qwen/Qwen4-35B-A3B` on benchmark-derived SFT data built from [Kaggle Benchmarks](https://www.kaggle.com/benchmarks) and [Artificial Analysis Evaluations](https://artificialanalysis.ai/evaluations). It uses the repo's `tools/HosoBench/benchmarks/fetch_benchmarks.py`, `tools/HosoBench/benchmarks/make_finetune_data.py`, and the unified benchmark JSONL schema.
 
 ## Hardware
 
@@ -33,15 +33,15 @@ Full guide: `docs/compression/finetune.md`. NemoChonk notes: `docs/guides/nemoch
 
 ## Data modes
 
-- `USE_SAMPLE_DATA=True` (default): uses committed `data/benchmarks/finetune/train.jsonl` and `val.jsonl`; if they are missing, builds them from `data/benchmarks/datasets` with `tools/benchmarks/make_finetune_data.py`.
-- `USE_SAMPLE_DATA=False`: runs `tools/benchmarks/fetch_benchmarks.py --datasets --full --benchmarks ...` (needs network and the `datasets` package), then `make_finetune_data.py`. Gated benchmarks (GPQA, HLE, MMMU-Pro) are skipped by the fetcher with a message.
+- `USE_SAMPLE_DATA=True` (default): uses committed `data/benchmarks/finetune/train.jsonl` and `val.jsonl`; if they are missing, builds them from `data/benchmarks/datasets` with `tools/HosoBench/benchmarks/make_finetune_data.py`.
+- `USE_SAMPLE_DATA=False`: runs `tools/HosoBench/benchmarks/fetch_benchmarks.py --datasets --full --benchmarks ...` (needs network and the `datasets` package), then `make_finetune_data.py`. Gated benchmarks (GPQA, HLE, MMMU-Pro) are skipped by the fetcher with a message.
 - `BENCHMARKS` defaults to `math500,mmlu_pro,aa_omniscience,global_mmlu_lite`; change it to any open adapter id from `data/benchmarks/catalog.json`.
 
 ## Outputs and next steps
 
 - `OUTPUT_DIR` contains the PEFT LoRA adapter (`adapter_config.json`, `adapter_model.safetensors`), tokenizer files, and training state.
 - Merge/export with `python tools/HosoFinetune/train_knowledge.py --model Qwen/Qwen4-35B-A3B --train data/benchmarks/finetune/train.jsonl --val data/benchmarks/finetune/val.jsonl --out out/lora --export-dir out/merged`, or merge the saved adapter with PEFT `merge_and_unload()`.
-- Evaluate with `python tools/benchmarks/run_benchmarks.py --base-url http://127.0.0.1:8099/v1 --model <served-model> --datasets math500,mmlu_pro --limit 20`.
+- Evaluate with `python tools/HosoBench/benchmarks/run_benchmarks.py --base-url http://127.0.0.1:8099/v1 --model <served-model> --datasets math500,mmlu_pro --limit 20`.
 
 ## Requirements and caveats
 

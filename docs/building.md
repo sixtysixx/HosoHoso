@@ -10,13 +10,13 @@ The build commands are in the [README](../README.md). Windows: [platforms](platf
 
 - `tools/hosohoso/`: compression, abliteration/Oathburn, fine-tuning, tuning, GUI, shared helpers, and tests.
 
-- `tools/benchmarks/`: benchmark catalog/adapters, runner, model matrix, SFT data, DistillKit launcher, Lean facts.
+- `tools/HosoBench/benchmarks/`: benchmark catalog/adapters, runner, model matrix, SFT data, DistillKit launcher, Lean facts.
 
 - `tools/HosoBuild/`: `.hosohoso` converters (`convert.py`, `nemochonk_pack.py`, checkpoint/pack builders) and `verify_pack.py`.
 
 - `tools/HosoMigrate/`: `.hosohoso` and server-config v1-to-v2 converters.
 
-- `tools/quality_suite/`: quality-suite scoring and extraction; `tools/HosoVerify/checks/python/model_file.py` is the `.hosohoso` reader; `tools/HosoVerify/checks/python/ppl_gate.py` is the wikitext KLD gate; `tools/HosoVerify/checks/python/tokenizer.py` and `tools/HosoVerify/checks/python/greedy_identity.py` are the tokenizer and greedy-identity helpers.
+- `tools/HosoBench/quality_suite/`: quality-suite scoring and extraction; `tools/HosoVerify/checks/python/model_file.py` is the `.hosohoso` reader; `tools/HosoVerify/checks/python/ppl_gate.py` is the wikitext KLD gate; `tools/HosoVerify/checks/python/tokenizer.py` and `tools/HosoVerify/checks/python/greedy_identity.py` are the tokenizer and greedy-identity helpers.
 
 - `tests/`: parity and unit tests, including `tests/lean/`; `data/`: expert profiles (`data/profiles`) and benchmark fixtures (`data/bench`).
 

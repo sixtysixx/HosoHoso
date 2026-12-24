@@ -3,7 +3,7 @@
 One process per benchmark: IFEval and IFBench both ship a module named
 `evaluation_lib`, so their paths are put on sys.path one at a time.
 
-    python scripts/eval_suite.py --bench ifeval --limit 20 --tag smoke
+    python tools/HosoBench/scripts/eval_suite.py --bench ifeval --limit 20 --tag smoke
 """
 
 from __future__ import annotations
@@ -21,12 +21,12 @@ from pathlib import Path
 import pathlib as _hv_path, sys as _hv_sys
 _hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 THIRD = ROOT / "third_party"
 RESULTS = ROOT / "results"
 DATASETS_DIR = ROOT / "data" / "benchmarks" / "datasets"
 
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tools" / "HosoBench" / "scripts"))
 import eval_extended  # noqa: E402
 import eval_helpers as eh  # noqa: E402
 import sampler_http  # noqa: E402

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic tests for tools/benchmarks/tool_calling.py."""
+"""Deterministic tests for tools/HosoBench/benchmarks/tool_calling.py."""
 from __future__ import annotations
 
 import json
@@ -14,7 +14,7 @@ import pathlib as _verify_pathlib
 import sys as _verify_sys
 _verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 ROOT = Path(__file__).resolve().parents[4]
-BENCH_DIR = ROOT / "tools" / "benchmarks"
+BENCH_DIR = ROOT / "tools" / "HosoBench" / "benchmarks"
 sys.path.insert(0, str(BENCH_DIR))
 
 import run_benchmarks as rb  # noqa: E402

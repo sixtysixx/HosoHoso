@@ -78,14 +78,14 @@ message.
 List the catalog:
 
 ```bash
-python tools/benchmarks/fetch_benchmarks.py --list
+python tools/HosoBench/benchmarks/fetch_benchmarks.py --list
 ```
 
 Fetch a small sample of every open dataset adapter into
 `data/benchmarks/datasets/<benchmark_id>.jsonl`:
 
 ```bash
-python tools/benchmarks/fetch_benchmarks.py --datasets --limit 5
+python tools/HosoBench/benchmarks/fetch_benchmarks.py --datasets --limit 5
 ```
 
 Omit `--limit` to fetch the full split when the `datasets` library is
@@ -93,13 +93,13 @@ available; otherwise the datasets-server API is sampled with the requested
 limit. Fetch public Kaggle leaderboards for catalog entries that have one:
 
 ```bash
-python tools/benchmarks/fetch_benchmarks.py --kaggle-leaderboards
+python tools/HosoBench/benchmarks/fetch_benchmarks.py --kaggle-leaderboards
 ```
 
 Run benchmarks against a local HosoHoso server (OpenAI-compatible endpoint):
 
 ```bash
-python tools/benchmarks/run_benchmarks.py \
+python tools/HosoBench/benchmarks/run_benchmarks.py \
   --base-url http://127.0.0.1:8099/v1 \
   --model Qwen4-35B-A3B-Abliterated \
   --datasets math500,mmlu_pro --limit 5
@@ -111,14 +111,14 @@ vendored Google Research evaluator; HumanEval executes generated code in an
 isolated temp directory with `-I`, cleared `PYTHONPATH`, and a 15 s timeout):
 
 ```bash
-python scripts/eval_suite.py --bench ifeval_jsonl --tag <tag> --model <alias> --limit 50
-python scripts/eval_suite.py --bench humaneval --tag <tag> --model <alias> --limit 50
+python tools/HosoBench/scripts/eval_suite.py --bench ifeval_jsonl --tag <tag> --model <alias> --limit 50
+python tools/HosoBench/scripts/eval_suite.py --bench humaneval --tag <tag> --model <alias> --limit 50
 ```
 
 Generate and run the deterministic tool-calling smoke suite:
 
 ```bash
-python tools/benchmarks/tool_calling.py \
+python tools/HosoBench/benchmarks/tool_calling.py \
   --base-url http://127.0.0.1:8099/v1 --model <alias>
 ```
 
@@ -126,7 +126,7 @@ Run the manifest-driven model/preset matrix (one server on 127.0.0.1:8099 at a
 time, speed + accuracy + tool calling + vision smoke, evidence under `--out`):
 
 ```bash
-python tools/benchmarks/run_model_matrix.py \
+python tools/HosoBench/benchmarks/run_model_matrix.py \
   --matrix data/benchmarks/model_matrix.json \
   --out results/benchmarks/<run-tag> \
   --benchmarks mmlu_pro,math500,gsm8k,aime_2025,truthfulqa,ifeval_jsonl,humaneval,bfcl_v3,tool_calling \
@@ -145,18 +145,18 @@ Measured results: [results.md](results.md) ([results.pdf](results.pdf)) and
 
 | Path                                                                                     | Contents                                                    |
 | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| [`tools/benchmarks/fetch_benchmarks.py`](../../tools/benchmarks/fetch_benchmarks.py)     | Catalog listing, dataset adapters, Kaggle leaderboard fetch |
-| [`tools/benchmarks/run_benchmarks.py`](../../tools/benchmarks/run_benchmarks.py)         | OpenAI-compatible local server runner and scorer            |
-| [`tools/benchmarks/run_model_matrix.py`](../../tools/benchmarks/run_model_matrix.py)     | Manifest-driven model/preset matrix runner                  |
-| [`tools/benchmarks/make_finetune_data.py`](../../tools/benchmarks/make_finetune_data.py) | Benchmark records to `{"text": ...}` SFT JSONL              |
-| [`tools/benchmarks/distillkit_sft.py`](../../tools/benchmarks/distillkit_sft.py)         | DistillKit `DistillationTrainer` + QLoRA launcher           |
-| [`tools/benchmarks/tool_calling.py`](../../tools/benchmarks/tool_calling.py)             | Deterministic tool-calling smoke suite                      |
-| [`tools/benchmarks/lean_facts.py`](../../tools/benchmarks/lean_facts.py)                 | Facts exported to the Lean invariant model                  |
+| [`tools/HosoBench/benchmarks/fetch_benchmarks.py`](../../tools/HosoBench/benchmarks/fetch_benchmarks.py)     | Catalog listing, dataset adapters, Kaggle leaderboard fetch |
+| [`tools/HosoBench/benchmarks/run_benchmarks.py`](../../tools/HosoBench/benchmarks/run_benchmarks.py)         | OpenAI-compatible local server runner and scorer            |
+| [`tools/HosoBench/benchmarks/run_model_matrix.py`](../../tools/HosoBench/benchmarks/run_model_matrix.py)     | Manifest-driven model/preset matrix runner                  |
+| [`tools/HosoBench/benchmarks/make_finetune_data.py`](../../tools/HosoBench/benchmarks/make_finetune_data.py) | Benchmark records to `{"text": ...}` SFT JSONL              |
+| [`tools/HosoBench/benchmarks/distillkit_sft.py`](../../tools/HosoBench/benchmarks/distillkit_sft.py)         | DistillKit `DistillationTrainer` + QLoRA launcher           |
+| [`tools/HosoBench/benchmarks/tool_calling.py`](../../tools/HosoBench/benchmarks/tool_calling.py)             | Deterministic tool-calling smoke suite                      |
+| [`tools/HosoBench/benchmarks/lean_facts.py`](../../tools/HosoBench/benchmarks/lean_facts.py)                 | Facts exported to the Lean invariant model                  |
 | [`tests/lean/BenchmarkInvariants.lean`](../../tests/lean/BenchmarkInvariants.lean)       | Lean model of benchmark invariants                          |
 | [`tools/HosoVerify/tests/Python/test_benchmarks_lean.py`](../../tools/HosoVerify/tests/Python/test_benchmarks_lean.py)                   | Lean invariant tests                                        |
 | [`data/benchmarks/model_matrix.json`](../../data/benchmarks/model_matrix.json)           | Model/preset matrix manifest                                |
 | [`data/benchmarks/catalog.json`](../../data/benchmarks/catalog.json)                     | Benchmark catalog                                           |
-| [`scripts/eval_suite.py`](../../scripts/eval_suite.py)                                   | IFEval and HumanEval runners                                |
+| [`tools/HosoBench/scripts/eval_suite.py`](../../tools/HosoBench/scripts/eval_suite.py)                                   | IFEval and HumanEval runners                                |
 | [`docs/benchmarks/results.md`](results.md)                                               | Measured matrix results, reduced limits, NOT MEASURED rows  |
 | [`docs/benchmarks/qwen4-ft-abliterated.md`](qwen4-ft-abliterated.md)                     | Qwen4 FT abliterated results and paired baseline re-grades  |
 | [`docs/benchmarks/results.pdf`](results.pdf)                                             | PDF of the matrix results                                   |
@@ -165,7 +165,7 @@ Measured results: [results.md](results.md) ([results.pdf](results.pdf)) and
 Generate benchmark-derived SFT text for fine-tuning:
 
 ```bash
-python tools/benchmarks/make_finetune_data.py --out-dir data/benchmarks/finetune
+python tools/HosoBench/benchmarks/make_finetune_data.py --out-dir data/benchmarks/finetune
 ```
 
 ## Fine-tuning notebook
@@ -235,8 +235,8 @@ with model responses but are **not scored** locally by `run_benchmarks.py`:
 `aa_lcr` does not bundle its source documents, `ifbench` requires the external
 `instruction_verifier` scoring harness, `scicode` is a multi-step code benchmark
 with its own test harness, and rubric checks need a rubric grader. `ifeval` is
-graded by `scripts/eval_suite.py --bench ifeval_jsonl` with the vendored strict
-and loose evaluators; `humaneval` is graded by `scripts/eval_suite.py --bench
+graded by `tools/HosoBench/scripts/eval_suite.py --bench ifeval_jsonl` with the vendored strict
+and loose evaluators; `humaneval` is graded by `tools/HosoBench/scripts/eval_suite.py --bench
 humaneval` by executing `prompt + response + test` in an isolated subprocess.
 
 ## Benchmark-derived SFT format

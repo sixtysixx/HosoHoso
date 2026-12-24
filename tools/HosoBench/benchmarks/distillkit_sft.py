@@ -15,8 +15,8 @@ Install DistillKit in the notebook/Colab environment:
 
 Then run:
 
-    python tools/benchmarks/distillkit_sft.py --config configs/finetune_qwen4_distillkit.yaml --dry-run
-    python tools/benchmarks/distillkit_sft.py --config configs/finetune_qwen4_distillkit.yaml
+    python tools/HosoBench/benchmarks/distillkit_sft.py --config configs/finetune_qwen4_distillkit.yaml --dry-run
+    python tools/HosoBench/benchmarks/distillkit_sft.py --config configs/finetune_qwen4_distillkit.yaml
 
 For full fine-tuning or teacher distillation, use DistillKit's native CLI
 (``distillkit config.yaml``) with a teacher model or pre-captured logits; see

@@ -70,13 +70,13 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | Shared helpers | `tools/HosoHelper/` | `gguf_io.py`, `resolve_hf.py` |
 
-| Benchmarks | `tools/benchmarks/` | `fetch_benchmarks.py`, `run_benchmarks.py`, `run_model_matrix.py`, `make_finetune_data.py`, `distillkit_sft.py`, `tool_calling.py`, `lean_facts.py` |
+| Benchmarks | `tools/HosoBench/benchmarks/` | `fetch_benchmarks.py`, `run_benchmarks.py`, `run_model_matrix.py`, `make_finetune_data.py`, `distillkit_sft.py`, `tool_calling.py`, `lean_facts.py` |
 
 | Benchmark invariants | `tests/lean/` | `BenchmarkInvariants.lean`, exercised by `tools/HosoVerify/tests/Python/test_benchmarks_lean.py` |
 
 | Migrations | `tools/HosoMigrate/` | `hosohoso_v1_to_v2.py`, `config_v1_to_v2.py` |
 
-| Quality suite | `tools/quality_suite/` | `score.py`, `hosohoso_score.py`, `extract.py`, `analysis.py`, `gen.py`, `make_req.py`, `slim_ref.py` |
+| Quality suite | `tools/HosoBench/quality_suite/` | `score.py`, `hosohoso_score.py`, `extract.py`, `analysis.py`, `gen.py`, `make_req.py`, `slim_ref.py` |
 
 | Convert | `tools/HosoBuild/` | `convert.py`, `checkpoint_*.py`, `nemochonk_pack.py`, `stq_pack.py`, `verify_pack.py`, `model_sections.py`, `legacy_pack.py` |
 
@@ -96,11 +96,11 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | `tools/HosoVerify/tests/Python/` | Unit tests for compression, knowledge, abliteration, and Oathburn stage scripts |
 
-| `tools/benchmarks/` | Benchmark catalog/adapters, runner, model matrix, SFT generation, DistillKit launcher, Lean facts |
+| `tools/HosoBench/benchmarks/` | Benchmark catalog/adapters, runner, model matrix, SFT generation, DistillKit launcher, Lean facts |
 
 | `tools/HosoMigrate/` | `.hosohoso` v1-to-v2 and server config v1-to-v2 converters |
 
-| `tools/quality_suite/` | Quality-suite scoring and reference extraction |
+| `tools/HosoBench/quality_suite/` | Quality-suite scoring and reference extraction |
 
 | `tools/HosoBuild/` | Checkpoint/GGUF-to-`.hosohoso` conversion and pack verification |
 

@@ -9,7 +9,7 @@ import pathlib as _verify_pathlib
 import sys as _verify_sys
 _verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 ROOT = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(ROOT / "tools" / "benchmarks"))
+sys.path.insert(0, str(ROOT / "tools" / "HosoBench" / "benchmarks"))
 
 import distillkit_sft as dk  # noqa: E402
 
@@ -62,7 +62,7 @@ class DistillKitSftTests(unittest.TestCase):
                 encoding="utf-8",
             )
             r = subprocess.run(
-                [sys.executable, str(ROOT / "tools" / "benchmarks" / "distillkit_sft.py"),
+                [sys.executable, str(ROOT / "tools" / "HosoBench" / "benchmarks" / "distillkit_sft.py"),
                  "--config", str(p), "--dry-run"],
                 capture_output=True, text=True, check=False,
             )
@@ -72,7 +72,7 @@ class DistillKitSftTests(unittest.TestCase):
 
     def test_repo_config_dry_run(self):
         r = subprocess.run(
-            [sys.executable, str(ROOT / "tools" / "benchmarks" / "distillkit_sft.py"),
+            [sys.executable, str(ROOT / "tools" / "HosoBench" / "benchmarks" / "distillkit_sft.py"),
              "--config", str(ROOT / "configs" / "finetune_qwen4_distillkit.yaml"), "--dry-run"],
             capture_output=True, text=True, check=False,
         )

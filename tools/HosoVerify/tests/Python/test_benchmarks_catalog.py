@@ -17,7 +17,7 @@ TOOLS_DIR = Path(__file__).resolve().parent
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
-from benchmarks import fetch_benchmarks as fb  # noqa: E402
+from HosoBench.benchmarks import fetch_benchmarks as fb  # noqa: E402
 
 CATALOG_PATH = REPO_ROOT / "data" / "benchmarks" / "catalog.json"
 DATASETS_DIR = REPO_ROOT / "data" / "benchmarks" / "datasets"

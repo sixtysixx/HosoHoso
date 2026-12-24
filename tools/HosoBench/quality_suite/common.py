@@ -62,7 +62,7 @@ def chat_family(model_dir):
     mt = json.load(open(os.path.join(model_dir, "config.json"))).get("model_type", "")
     for fam in ("gemma4", "qwen4"):
         if mt.startswith(fam): return fam
-    raise SystemExit(f"{model_dir}: model_type {mt!r} has no chat markup in tools/quality_suite (Gemma 4 and Qwen4 do)")
+    raise SystemExit(f"{model_dir}: model_type {mt!r} has no chat markup in tools/HosoBench/quality_suite (Gemma 4 and Qwen4 do)")
 
 
 def qwen4_special_ids(tok):

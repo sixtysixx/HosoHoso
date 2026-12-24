@@ -1,7 +1,7 @@
 """Run the benchmark suite in order for one model tag.
 
-    python scripts/run_benchmarks.py --tag qwen4 --model Qwen4-35B-A3B
-    python scripts/run_benchmarks.py --tag qwen4_screen --model Qwen4-35B-A3B --screen
+    python tools/HosoBench/scripts/run_benchmarks.py --tag qwen4 --model Qwen4-35B-A3B
+    python tools/HosoBench/scripts/run_benchmarks.py --tag qwen4_screen --model Qwen4-35B-A3B --screen
 
 Each benchmark runs in its own process (IFEval and IFBench both ship an
 `evaluation_lib`), and a failure is recorded without stopping the rest.
@@ -19,10 +19,10 @@ from pathlib import Path
 import pathlib as _hv_path, sys as _hv_sys
 _hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 PYTHON = Path(sys.executable)
 
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tools" / "HosoBench" / "scripts"))
 import render_bench_report  # noqa: E402
 
 BENCHES = (
@@ -126,7 +126,7 @@ def main() -> int:
     status = {}
     for bench in benches:
         limit = SCREEN_LIMITS[bench] if args.screen else args.limit
-        cmd = [str(PYTHON), str(ROOT / "scripts" / "eval_suite.py"),
+        cmd = [str(PYTHON), str(ROOT / "tools" / "HosoBench" / "scripts" / "eval_suite.py"),
                "--bench", bench, "--tag", args.tag, "--model", args.model,
                "--base-url", args.base_url]
         if limit:

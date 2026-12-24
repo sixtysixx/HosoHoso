@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for tools/benchmarks/lean_facts.py and tests/lean/BenchmarkInvariants.lean."""
+"""Tests for tools/HosoBench/benchmarks/lean_facts.py and tests/lean/BenchmarkInvariants.lean."""
 from __future__ import annotations
 
 import json
@@ -15,7 +15,7 @@ import sys as _verify_sys
 _verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 ROOT = Path(__file__).resolve().parents[4]
 LEAN_FILE = ROOT / "tests" / "lean" / "BenchmarkInvariants.lean"
-GENERATOR = ROOT / "tools" / "benchmarks" / "lean_facts.py"
+GENERATOR = ROOT / "tools" / "HosoBench" / "benchmarks" / "lean_facts.py"
 TIMEOUT = 60
 
 VALID_TSV = "\n".join(

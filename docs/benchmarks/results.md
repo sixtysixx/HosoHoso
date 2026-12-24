@@ -24,7 +24,7 @@ No value is interpolated; missing or timed-out cells are shown as `—` or
 set HOSOHOSO_MODELS=all && build_hoso.cmd && build_hoso.cmd build
 
 # Matrix execution (resumed in batches with per-command timeouts)
-.venv/Scripts/python.exe tools/benchmarks/run_model_matrix.py \
+.venv/Scripts/python.exe tools/HosoBench/benchmarks/run_model_matrix.py \
   --matrix data/benchmarks/model_matrix.json \
   --out results/benchmarks/full-all-variants-2026-12-20 \
   --speed --tool-calling --vision-smoke --ppl --resume

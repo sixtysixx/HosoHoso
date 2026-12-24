@@ -266,7 +266,7 @@ The preset is also auto-selected when the GGUF contains `ssm_a.weight` and `ffn_
 
 ## Fine-tuning NemoChonk
 
-Mistral's model cards document inference through their vLLM fork, not fine-tuning. Standard Transformers does not yet ship a NemoChonk implementation, so Arcee DistillKit / PEFT QLoRA cannot load it through the usual `AutoModelForCausalLM` path today. For the Qwen4 fine-tuning workflow with DistillKit and HosoHoso, see [HosoHoso Finetune](../compression/finetune.md). If you fine-tune NemoChonk on Mistral's fork or a future Transformers implementation, keep the same benchmark-derived data pipeline (`tools/benchmarks/`) and export a merged checkpoint before converting to GGUF.
+Mistral's model cards document inference through their vLLM fork, not fine-tuning. Standard Transformers does not yet ship a NemoChonk implementation, so Arcee DistillKit / PEFT QLoRA cannot load it through the usual `AutoModelForCausalLM` path today. For the Qwen4 fine-tuning workflow with DistillKit and HosoHoso, see [HosoHoso Finetune](../compression/finetune.md). If you fine-tune NemoChonk on Mistral's fork or a future Transformers implementation, keep the same benchmark-derived data pipeline (`tools/HosoBench/benchmarks/`) and export a merged checkpoint before converting to GGUF.
 
 Hardware expectations for NemoChonk fine-tuning are much larger than inference: Nano is a 95B-parameter MXFP4 MoE and Flash is 422B. Kaggle Notebooks and free Colab GPUs are not sufficient; use a multi-GPU Hopper/Blackwell cluster.
 

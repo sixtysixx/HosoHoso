@@ -11,10 +11,10 @@ values ("Name(arg=...)") are skipped and counted: that dialect needs a corpus-sp
 adapter, not a format rewrite.
 
 Output rows are {"text": ..., "source": ...} and drop straight into
-data/benchmarks/finetune_sources/<preset>.jsonl for tools/benchmarks/finetune_presets.py.
+data/benchmarks/finetune_sources/<preset>.jsonl for tools/HosoBench/benchmarks/finetune_presets.py.
 
 Usage:
-  python tools/benchmarks/render_qwen4_messages.py \
+  python tools/HosoBench/benchmarks/render_qwen4_messages.py \
       --in data/corp/xlam.jsonl data/corp/mirror.jsonl \
       --out data/benchmarks/finetune_sources/tool_usage.jsonl \
       --max-records 20000
@@ -31,7 +31,7 @@ from pathlib import Path
 import pathlib as _hv_path, sys as _hv_sys
 _hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 for _p in (str(REPO_ROOT), str(Path(__file__).resolve().parent)):
     if _p not in sys.path:
         sys.path.insert(0, _p)

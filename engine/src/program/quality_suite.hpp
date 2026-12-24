@@ -15,7 +15,7 @@ bool parse_role_filter(const std::string& s, RoleFilter& out);
 const char* role_filter_name(RoleFilter r);
 bool role_matches(uint8_t role, RoleFilter filter);
 
-/// Stored BF16 reference file (.safetensors) produced by tools/quality_suite/extract.py (or slim_ref.py).
+/// Stored BF16 reference file (.safetensors) produced by tools/HosoBench/quality_suite/extract.py (or slim_ref.py).
 struct Reference {
     std::vector<int64_t> conv_off;
     std::vector<int64_t> row_off;
@@ -32,7 +32,7 @@ struct Reference {
 /// Loads a quality-suite .safetensors reference from `path` (supports I64/I32/U8/F32/F16 dtypes).
 bool load_reference(const std::string& path, Reference& ref, std::string& err);
 
-/// Selects conversation indices to run, matching tools/quality_suite/common.py:smoke_convs and hosohoso_score.py.
+/// Selects conversation indices to run, matching tools/HosoBench/quality_suite/common.py:smoke_convs and hosohoso_score.py.
 /// `skipped` receives the count of conversations excluded because their length exceeds `max_context`.
 std::vector<int64_t> select_conversations(const Reference& ref, bool smoke, int64_t max_context, int64_t& skipped);
 

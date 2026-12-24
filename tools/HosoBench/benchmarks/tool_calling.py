@@ -5,8 +5,8 @@ Writes ``data/benchmarks/datasets/tool_calling.jsonl`` in the unified benchmark
 schema and can run the same cases against a live OpenAI-compatible server.
 
 Usage:
-    python tools/benchmarks/tool_calling.py
-    python tools/benchmarks/tool_calling.py --base-url http://127.0.0.1:8099/v1 --model my-model
+    python tools/HosoBench/benchmarks/tool_calling.py
+    python tools/HosoBench/benchmarks/tool_calling.py --base-url http://127.0.0.1:8099/v1 --model my-model
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ import json
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_OUT = ROOT / "data" / "benchmarks" / "datasets" / "tool_calling.jsonl"
 
 try:

@@ -1,4 +1,4 @@
-"""Tests for tools/quality_suite: the scorer's KLD, top-1 and PPL on a toy reference with known values, the HosoHoso rows
+"""Tests for tools/HosoBench/quality_suite: the scorer's KLD, top-1 and PPL on a toy reference with known values, the HosoHoso rows
 reader, the role masks (Gemma 4, Qwen4) and the smoke slice. CPU only; vLLM is not needed."""
 import json
 import subprocess

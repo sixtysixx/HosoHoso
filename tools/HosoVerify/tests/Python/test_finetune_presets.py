@@ -10,7 +10,7 @@ import pathlib as _verify_pathlib
 import sys as _verify_sys
 _verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 ROOT = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(ROOT / "tools" / "benchmarks"))
+sys.path.insert(0, str(ROOT / "tools" / "HosoBench" / "benchmarks"))
 
 import distillkit_sft as dk  # noqa: E402
 import finetune_presets as fp  # noqa: E402

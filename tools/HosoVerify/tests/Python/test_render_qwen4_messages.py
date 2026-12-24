@@ -1,4 +1,4 @@
-"""Unit tests for tools/benchmarks/render_qwen4_messages.py (stdlib-only env)."""
+"""Unit tests for tools/HosoBench/benchmarks/render_qwen4_messages.py (stdlib-only env)."""
 from __future__ import annotations
 
 import argparse

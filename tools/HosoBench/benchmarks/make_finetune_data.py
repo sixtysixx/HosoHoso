@@ -4,7 +4,7 @@
 Stdlib only. Consumed by tools/HosoFinetune/train_knowledge.py.
 
 Usage:
-  python tools/benchmarks/make_finetune_data.py \
+  python tools/HosoBench/benchmarks/make_finetune_data.py \
       --in-dir data/benchmarks/datasets --out-dir data/benchmarks/finetune \
       --benchmarks math500,mmlu_pro --format plain
 """
@@ -215,7 +215,7 @@ def render_qwen4(rec, reasoning_effort=None):
     try:
         from server.models.qwen4_encoding import Qwen4ChatEncoder
     except ImportError:
-        root = str(Path(__file__).resolve().parents[2])
+        root = str(Path(__file__).resolve().parents[3])
         if root not in sys.path:
             sys.path.insert(0, root)
         from server.models.qwen4_encoding import Qwen4ChatEncoder

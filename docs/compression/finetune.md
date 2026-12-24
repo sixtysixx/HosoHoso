@@ -20,7 +20,7 @@ The companion notebook is [`notebooks/finetune_qwen4_distillkit_kaggle_colab.ipy
 | `mistralai/NemoChonk-Nano-95B-A7B-Preview`    | 95.2B total, 6.7B active MoE   | 1M      | 1x H100 / H200 (MXFP4)           | Standard Transformers/DistillKit training is not available yet; see [NemoChonk](../guides/nemochonk.md).                         |
 | `mistralai/NemoChonk-Flash-422B-A24B-Preview` | 422.1B total, 24.1B active MoE | 1M      | 8x H100, 4x H200, 2-4x Blackwell | Large-cluster training only; see [NemoChonk](../guides/nemochonk.md).                                                            |
 
-Arcee AI's open-source training toolkit is [DistillKit](https://github.com/arcee-ai/DistillKit). It is built on Transformers, TRL and Accelerate and exposes `DistillationTrainer`, loss functions, and YAML-driven training. DistillKit's CLI always requires a teacher (online model or pre-captured logits), and its current config does not expose PEFT/LoRA directly. For benchmark SFT on a single Kaggle/Colab GPU, this repo adds `tools/benchmarks/distillkit_sft.py`, which instantiates DistillKit's `DistillationTrainer` with `CrossEntropyLoss` only and adds 4-bit NF4 QLoRA. For full fine-tuning or teacher distillation on a larger GPU, use DistillKit's native `distillkit config.yaml` CLI as shown below.
+Arcee AI's open-source training toolkit is [DistillKit](https://github.com/arcee-ai/DistillKit). It is built on Transformers, TRL and Accelerate and exposes `DistillationTrainer`, loss functions, and YAML-driven training. DistillKit's CLI always requires a teacher (online model or pre-captured logits), and its current config does not expose PEFT/LoRA directly. For benchmark SFT on a single Kaggle/Colab GPU, this repo adds `tools/HosoBench/benchmarks/distillkit_sft.py`, which instantiates DistillKit's `DistillationTrainer` with `CrossEntropyLoss` only and adds 4-bit NF4 QLoRA. For full fine-tuning or teacher distillation on a larger GPU, use DistillKit's native `distillkit config.yaml` CLI as shown below.
 
 Arcee also publishes [Spectrum](https://github.com/arcee-ai/Spectrum), which ranks layers by signal-to-noise ratio for selective fine-tuning. It is optional: run it to produce an unfrozen-parameter list, then use that list with DistillKit's `frozen_res` / `frozen_modules` or with Axolotl.
 
@@ -30,13 +30,13 @@ From the repository root:
 
 ```bash
 # Small sample first (5 rows per open adapter, committed samples also work)
-python tools/benchmarks/fetch_benchmarks.py --datasets --limit 5 --force
+python tools/HosoBench/benchmarks/fetch_benchmarks.py --datasets --limit 5 --force
 
 # Or fetch full open datasets (needs the `datasets` package)
-python tools/benchmarks/fetch_benchmarks.py --datasets --full --benchmarks math500,mmlu_pro,aa_omniscience,global_mmlu_lite
+python tools/HosoBench/benchmarks/fetch_benchmarks.py --datasets --full --benchmarks math500,mmlu_pro,aa_omniscience,global_mmlu_lite
 
 # Build train/val JSONL with a "text" column
-python tools/benchmarks/make_finetune_data.py \
+python tools/HosoBench/benchmarks/make_finetune_data.py \
   --in-dir data/benchmarks/datasets \
   --out-dir data/benchmarks/finetune \
   --benchmarks math500,mmlu_pro,aa_omniscience,global_mmlu_lite
@@ -64,27 +64,27 @@ Outputs are `data/benchmarks/finetune/train.jsonl` and `val.jsonl`. Each line is
 List, build, and mix presets:
 
 ```bash
-python tools/benchmarks/finetune_presets.py --list
+python tools/HosoBench/benchmarks/finetune_presets.py --list
 
 # Single domain
-python tools/benchmarks/finetune_presets.py --presets coding \
+python tools/HosoBench/benchmarks/finetune_presets.py --presets coding \
   --out-dir data/benchmarks/finetune/coding
 
 # Mix several domains with weights (smooth weighted round-robin)
-python tools/benchmarks/finetune_presets.py --mix coding:0.6,tool_usage:0.4 \
+python tools/HosoBench/benchmarks/finetune_presets.py --mix coding:0.6,tool_usage:0.4 \
   --max-records 2000 --out-dir data/benchmarks/finetune/coding_tools
 
 # Config-only (no dataset build) for a custom recipe
-python tools/benchmarks/finetune_presets.py --mix legal:0.5,financial:0.5 \
+python tools/HosoBench/benchmarks/finetune_presets.py --mix legal:0.5,financial:0.5 \
   --config-only --config-out configs/finetune_presets/qwen4_mixed_legal_financial.yaml
 ```
 
 Each build writes `train.jsonl`, `val.jsonl`, `recipe.json` (source counts, skipped rows, weights), and `distillkit.yaml`. Run the generated config with:
 
 ```bash
-python tools/benchmarks/distillkit_sft.py \
+python tools/HosoBench/benchmarks/distillkit_sft.py \
   --config data/benchmarks/finetune/coding/distillkit.yaml --dry-run
-python tools/benchmarks/distillkit_sft.py \
+python tools/HosoBench/benchmarks/distillkit_sft.py \
   --config data/benchmarks/finetune/coding/distillkit.yaml
 ```
 
@@ -140,8 +140,8 @@ training_args:
 Validate the plan, then train:
 
 ```bash
-python tools/benchmarks/distillkit_sft.py --config configs/finetune_qwen4_distillkit.yaml --dry-run
-python tools/benchmarks/distillkit_sft.py --config configs/finetune_qwen4_distillkit.yaml
+python tools/HosoBench/benchmarks/distillkit_sft.py --config configs/finetune_qwen4_distillkit.yaml --dry-run
+python tools/HosoBench/benchmarks/distillkit_sft.py --config configs/finetune_qwen4_distillkit.yaml
 ```
 
 Useful overrides: `--model`, `--output-dir`, `--train-file`, `--val-file`. Set `merge_dir` in the YAML (or `MERGE_ADAPTER = True` in the notebook) to merge the LoRA adapter into a merged HF checkpoint after training; this needs extra RAM/VRAM.
@@ -286,7 +286,7 @@ Add the pack to `hosohoso_config.json` with `"vision": "dynamic"` (and your desi
 
 ```bash
 bin/hosohoso serve --config hosohoso_config.json
-python tools/benchmarks/run_benchmarks.py --base-url http://127.0.0.1:8099/v1 \
+python tools/HosoBench/benchmarks/run_benchmarks.py --base-url http://127.0.0.1:8099/v1 \
   --model Qwen4-35B-A3B-FT --datasets math500,mmlu_pro --limit 5
 ```
 

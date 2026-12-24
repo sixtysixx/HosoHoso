@@ -6,10 +6,10 @@ public leaderboard API.  ``--full`` uses the optional ``datasets`` library when
 available and refuses to silently truncate when it is not.
 
 Usage:
-    python tools/benchmarks/fetch_benchmarks.py --list
-    python tools/benchmarks/fetch_benchmarks.py --datasets --limit 5 --force
-    python tools/benchmarks/fetch_benchmarks.py --kaggle-leaderboards
-    python tools/benchmarks/fetch_benchmarks.py --refresh-catalog
+    python tools/HosoBench/benchmarks/fetch_benchmarks.py --list
+    python tools/HosoBench/benchmarks/fetch_benchmarks.py --datasets --limit 5 --force
+    python tools/HosoBench/benchmarks/fetch_benchmarks.py --kaggle-leaderboards
+    python tools/HosoBench/benchmarks/fetch_benchmarks.py --refresh-catalog
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from datetime import datetime, timezone
 from html import unescape
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_OUT = REPO_ROOT / "data" / "benchmarks"
 AA_URL = "https://artificialanalysis.ai/evaluations"
 AA_HTML_SNAPSHOT = REPO_ROOT / "artifacts" / "bench_probe" / "aa.html"

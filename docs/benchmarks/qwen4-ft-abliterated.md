@@ -23,7 +23,7 @@ Measured results for `Qwen4-35B-A3B-FT-Abliterated-4bit`
 
 ## Full-split instruction following (2026-12-22)
 
-Official graders via `scripts/eval_suite.py` (`third_party/google-research/instruction_following_eval`
+Official graders via `tools/HosoBench/scripts/eval_suite.py` (`third_party/google-research/instruction_following_eval`
 and `third_party/IFBench`):
 
 | Benchmark | Metric | Correct / Total | Score | 95% Wilson CI | Avg s/item | Wall time | Avg tokens | Avg reasoning tokens | Hit 1024 cap |
@@ -34,12 +34,12 @@ and `third_party/IFBench`):
 
 Notes:
 - Zero empty responses on either benchmark.
-- Full `scripts/run_benchmarks.py --all` run was still executing `mmlu_pro` at snapshot time (`1031 / 12032`, `correct=482`, ~46.8% running accuracy).
+- Full `tools/HosoBench/scripts/run_benchmarks.py --all` run was still executing `mmlu_pro` at snapshot time (`1031 / 12032`, `correct=482`, ~46.8% running accuracy).
 - `gpqa_diamond`, `hle`, and `gaia` are gated on Hugging Face; `swe_bench_verified`, `terminal_bench`, and `tau_bench` lack installed harnesses (`swebench`, `tb`, `tau_bench`).
 
 ## Local dataset suite (2026-12-21)
 
-Results from `tools/benchmarks/run_benchmarks.py` and `scripts/eval_suite.py`
+Results from `tools/HosoBench/benchmarks/run_benchmarks.py` and `tools/HosoBench/scripts/eval_suite.py`
 on `data/benchmarks/datasets/`:
 
 | Benchmark | Correct / Scored | Total | Accuracy | 95% Wilson CI | Avg latency (s) | Notes |
@@ -57,12 +57,12 @@ on `data/benchmarks/datasets/`:
 
 Summary across the 8 `eval_ft_full.json` datasets (`326 / 335` scored): `198 / 326` (**60.7%** overall; math `52 / 130` = 40.0%, multiple choice `112 / 150` = 74.7%, tool call `34 / 46` = 73.9%).
 
-`tool_calling` smoke run on 2026-12-22 (`tools/benchmarks/tool_calling.py`) matched 2026-12-21: **4 / 5** passed (`single_call`, `parallel_calls`, `no_call`, `complex_types` passed; `malformed_argument_rejection` emitted `set_volume({"level": 80})`).
+`tool_calling` smoke run on 2026-12-22 (`tools/HosoBench/benchmarks/tool_calling.py`) matched 2026-12-21: **4 / 5** passed (`single_call`, `parallel_calls`, `no_call`, `complex_types` passed; `malformed_argument_rejection` emitted `set_volume({"level": 80})`).
 
 ## Paired comparison vs 2026-12-20 Qwen4 variants
 
 Exact overlapping prompt subsets re-scored with the current graders
-(`tools/benchmarks/run_benchmarks.py:score_example` and the vendored IFEval
+(`tools/HosoBench/benchmarks/run_benchmarks.py:score_example` and the vendored IFEval
 grader with `langdetect.DetectorFactory.seed = 0`). Note that `n=20` has
 wide confidence intervals.
 
@@ -92,7 +92,7 @@ Live server HTTP chat probe (`max_tokens=128`, 3 reps) on `http://127.0.0.1:8099
 ## Key findings and scorer caveats
 
 1. **Reasoning tokens dropped sharply after fine-tuning:** On the same 20 IFEval prompts, `qwen4-nvfp4` averaged `300.9` reasoning tokens while `FT-Abliterated-4bit` averaged `1.43` across the full 541-item run (`0 / 335` nonempty `reasoning_content` in `eval_ft_full.json`; `73.46` avg reasoning tokens on `humaneval`). This aligns with the regression on reasoning-heavy benchmarks (`math500`, `aime_2025`, `mmlu_pro`, `bfcl_v3`) and with shorter responses on `ifeval`.
-2. **`ifeval_jsonl` metadata bug in `scripts/eval_suite.py`:** `run_ifeval_jsonl` reads `row.get("instruction_id_list")` at top level, while `data/benchmarks/datasets/ifeval.jsonl` stores it under `row["metadata"]["instruction_id_list"]`. As a result, `strict_instructions` was `[]` and `all([])` evaluated to `True`, producing spurious `1.00` scores in `results.md` and `out/qwen4-35b-a3b-full/eval_ifeval25.json`. Re-grading above uses the real constraints.
+2. **`ifeval_jsonl` metadata bug in `tools/HosoBench/scripts/eval_suite.py`:** `run_ifeval_jsonl` reads `row.get("instruction_id_list")` at top level, while `data/benchmarks/datasets/ifeval.jsonl` stores it under `row["metadata"]["instruction_id_list"]`. As a result, `strict_instructions` was `[]` and `all([])` evaluated to `True`, producing spurious `1.00` scores in `results.md` and `out/qwen4-35b-a3b-full/eval_ifeval25.json`. Re-grading above uses the real constraints.
 3. **IFBench grader bug:** `third_party/IFBench/evaluation_lib.py` (`test_instruction_following_loose`) did not strip `None` kwargs before calling `build_description(...)` (unlike `test_instruction_following_strict`). Fixed locally; verified `300 / 300` prompts dry-grade cleanly.
 4. **BFCL grammar error:** 9 of 50 `bfcl_v3` items returned HTTP 400 (`unrecognized type float` in the JSON schema grammar compiler).
 5. **Re-scoring old `results.md` numbers:** The 2026-12-20 `mmlu_pro` (`0.00–0.25`), `truthfulqa` (`0.00–0.40`), and `bfcl_v3` (`0.00`) scores in `results.md` reflected the pre-`c92fb93d1` scorer. Re-scoring the saved outputs with the current `score_example` restores `qwen4-nvfp4` to `mmlu_pro 13/20`, `truthfulqa 17/20`, `bfcl_v3 20/20`.
