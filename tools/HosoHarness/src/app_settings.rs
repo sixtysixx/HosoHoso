@@ -291,6 +291,7 @@ impl App {
     pub fn close_overlay(&mut self) {
         self.overlay = None;
         self.picker_action = None;
+        self.active_tab = 0;
     }
 
     pub fn overlay_key(&mut self, code: KeyCode) -> bool {

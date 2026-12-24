@@ -77,13 +77,23 @@ fn handle_key(app: &mut App, k: KeyEvent) {
         app.overlay_key(k.code);
         return;
     }
+    if k.code == KeyCode::BackTab {
+        if !app.running {
+            let next = (app.active_tab + TABS.len() - 1) % TABS.len();
+            app.activate_tab(next);
+        }
+        return;
+    }
     if k.code == KeyCode::Tab {
         let comps = app.inline_completions();
-        if comps.is_empty() {
-            app.insert_str("  ");
-        } else {
+        if !comps.is_empty() {
             let i = app.completion_index(comps.len());
             app.apply_completion(&comps[i].0);
+        } else if !app.running {
+            let next = (app.active_tab + 1) % TABS.len();
+            app.activate_tab(next);
+        } else {
+            app.insert_str("  ");
         }
         return;
     }
@@ -278,10 +288,12 @@ fn cycle_model(app: &mut App) {
     app.cmd_model(&next);
 }
 
+const TABS: &[&str] = &["Chat", "Sessions", "Models", "Settings", "Help"];
+
 fn draw(f: &mut Frame, app: &App) {
     let area = f.area();
     let show_banner = app.settings.show_banner && app.items.len() <= 1;
-    let header_h = if show_banner { 4 } else { 1 };
+    let header_h = if show_banner { 4 } else { 2 };
     let comps = app.tutorial_completions();
     let status_h = if comps.is_empty() { 1 } else { comps.len().min(6) as u16 + 1 };
     let chunks = Layout::vertical([
@@ -298,7 +310,7 @@ fn draw(f: &mut Frame, app: &App) {
     draw_header(f, app, chunks[0], show_banner);
     draw_transcript(f, app, chunks[1]);
     draw_status(f, app, chunks[2], &comps);
-    draw_composer(f, app, centered_column(chunks[3]));
+    draw_composer(f, app, chunks[3]);
     draw_footer(f, app, chunks[4]);
     if app.overlay.is_some() {
         draw_overlay(f, app, area);
@@ -347,6 +359,9 @@ fn draw_header(f: &mut Frame, app: &App, area: Rect, banner: bool) {
             .style(app.theme.base()),
         Rect { height: 1, ..area },
     );
+    if area.height > 1 {
+        draw_tabs(f, app, Rect { y: area.y + 1, height: 1, ..area });
+    }
     if banner && area.height > 1 {
         let help = format!(
             "{} for commands · @ to attach files · {}+u undo · {}+r redo · F1 hotkeys",
@@ -359,12 +374,35 @@ fn draw_header(f: &mut Frame, app: &App, area: Rect, banner: bool) {
                 .alignment(Alignment::Center)
                 .style(app.theme.dim_style().bg(Theme::color(&app.theme.bg))),
             Rect {
-                y: area.y + 2,
+                y: area.y + 3,
                 height: 1,
                 ..area
             },
         );
     }
+}
+
+fn draw_tabs(f: &mut Frame, app: &App, area: Rect) {
+    let mut spans: Vec<Span<'static>> = Vec::new();
+    for (i, name) in TABS.iter().enumerate() {
+        if i > 0 {
+            spans.push(Span::styled("  │  ", app.theme.dim_style()));
+        }
+        if i == app.active_tab {
+            spans.push(Span::styled(
+                format!(" {name} "),
+                app.theme.accent_style().add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
+            ));
+        } else {
+            spans.push(Span::styled(format!(" {name} "), app.theme.dim_style()));
+        }
+    }
+    f.render_widget(
+        Paragraph::new(Line::from(spans))
+            .alignment(Alignment::Center)
+            .style(app.theme.base()),
+        area,
+    );
 }
 
 fn markdown_lines(theme: &Theme, text: &str, width: usize, base: Style) -> Vec<Line<'static>> {
@@ -505,24 +543,7 @@ fn transcript_lines(app: &App, width: usize) -> Vec<Line<'static>> {
     lines
 }
 
-/// Widest content column (transcript, composer) on wide terminals.
-const MAX_COLUMN: u16 = 100;
-
-fn centered_column(area: Rect) -> Rect {
-    if area.width > MAX_COLUMN + 8 {
-        let pad = (area.width - MAX_COLUMN) / 2;
-        Rect {
-            x: area.x + pad,
-            width: area.width - pad * 2,
-            ..area
-        }
-    } else {
-        area
-    }
-}
-
 fn draw_transcript(f: &mut Frame, app: &App, area: Rect) {
-    let area = centered_column(area);
     let width = area.width.saturating_sub(1) as usize;
     let lines = transcript_lines(app, width);
     let height = area.height as usize;
@@ -642,10 +663,7 @@ fn draw_status(f: &mut Frame, app: &App, area: Rect, comps: &[(String, String)])
     } else {
         (String::new(), app.theme.dim_style())
     };
-    f.render_widget(
-        Paragraph::new(Span::styled(util::shorten(&text, area.width as usize), style)).alignment(Alignment::Center),
-        area,
-    );
+    f.render_widget(Paragraph::new(Span::styled(util::shorten(&text, area.width as usize), style)), area);
 }
 
 fn draw_composer(f: &mut Frame, app: &App, area: Rect) {
@@ -689,8 +707,7 @@ fn draw_footer(f: &mut Frame, app: &App, area: Rect) {
         app.keymap.leader.label()
     );
     f.render_widget(
-        Paragraph::new(Span::styled(util::shorten(&hint, area.width as usize), app.theme.dim_style()))
-            .alignment(Alignment::Center),
+        Paragraph::new(Span::styled(util::shorten(&hint, area.width as usize), app.theme.dim_style())),
         area,
     );
 }

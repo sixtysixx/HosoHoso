@@ -104,6 +104,8 @@ pub struct App {
     pub cursor: usize,
     pub items: Vec<Item>,
     pub scroll: usize,
+    /// Active top-level tab (0 = Chat, 1 = Sessions, 2 = Models, 3 = Settings, 4 = Help).
+    pub active_tab: usize,
     /// Selected item in the inline completion popup.
     pub comp_index: usize,
     /// Submitted prompts, newest last, for Ctrl+P / Ctrl+N recall.
@@ -214,6 +216,7 @@ impl App {
             cursor: 0,
             items: Vec::new(),
             scroll: 0,
+            active_tab: 0,
             comp_index: 0,
             input_history: Vec::new(),
             history_pos: None,
@@ -264,6 +267,29 @@ impl App {
 
     pub fn status_line(&mut self, text: impl Into<String>) {
         self.status = text.into();
+    }
+
+    /// Switch the top tab bar: 0 Chat, 1 Sessions, 2 Models, 3 Settings, 4 Help.
+    pub fn activate_tab(&mut self, idx: usize) {
+        self.active_tab = idx;
+        let prefix = self.settings.prefix();
+        match idx {
+            0 => {
+                self.overlay = None;
+                self.picker_action = None;
+            }
+            1 => {
+                let _ = self.execute_line(&format!("{prefix}resume"));
+            }
+            2 => {
+                let _ = self.execute_line(&format!("{prefix}model"));
+            }
+            3 => self.open_settings(),
+            4 => {
+                let _ = self.execute_line(&format!("{prefix}help"));
+            }
+            _ => {}
+        }
     }
 
     pub fn reload(&mut self) {
