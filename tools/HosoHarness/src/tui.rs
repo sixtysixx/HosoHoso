@@ -518,11 +518,11 @@ fn draw_transcript(f: &mut Frame, app: &App, area: Rect) {
 }
 
 const MASCOT: &[&str] = &[
-    "          へ        ╱|",
-    "    ૮  -   ՛ ) つ(",
-    "   < 7",
-    "     /   ⁻  ៸      、˜〵",
-    " 乀 (ˍ,  ل      じしˍ,)ノ",
+    "          へ      ╱|",
+    "     ૮  - ՛ )つ (> < 7",
+    "     /   ⁻  ៸    、˜〵",
+    " 乀 (ˍ,  ل        じしˍ,)ノ",
+    "        get booped hehe :3",
 ];
 
 fn draw_mascot(f: &mut Frame, app: &App, area: Rect) {
