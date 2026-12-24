@@ -13,7 +13,7 @@ import pathlib as _verify_pathlib
 import sys as _verify_sys
 _verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 REPO_ROOT = Path(__file__).resolve().parents[4]
-TOOLS_DIR = Path(__file__).resolve().parent
+TOOLS_DIR = REPO_ROOT / "tools"
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
@@ -22,7 +22,7 @@ from HosoBench.benchmarks import fetch_benchmarks as fb  # noqa: E402
 CATALOG_PATH = REPO_ROOT / "data" / "benchmarks" / "catalog.json"
 DATASETS_DIR = REPO_ROOT / "data" / "benchmarks" / "datasets"
 LEADERBOARDS_DIR = REPO_ROOT / "data" / "benchmarks" / "kaggle" / "leaderboards"
-SCRIPT_PATH = TOOLS_DIR / "benchmarks" / "fetch_benchmarks.py"
+SCRIPT_PATH = TOOLS_DIR / "HosoBench" / "benchmarks" / "fetch_benchmarks.py"
 
 REQUIRED_RECORD_KEYS = {
     "id",
