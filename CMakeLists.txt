@@ -5300,7 +5300,7 @@ target_sources(kernels_cpu PRIVATE engine/src/kernels/cpu/native_expert.cpp engi
 
                                          engine/src/kernels/cpu/iq1_avx2.cpp engine/src/kernels/cpu/iq1_avx2_vnni.cpp
 
-                                         engine/src/kernels/cpu/kq_avx2.cpp
+                                         engine/src/kernels/cpu/kq_avx2.cpp engine/src/kernels/cpu/kq_avx512.cpp
 
                                          engine/src/kernels/cpu/kq_avx1.cpp engine/src/kernels/cpu/ggml/ggml_cpu_dispatch.cpp
 
@@ -5361,6 +5361,7 @@ set_source_files_properties(engine/src/kernels/cpu/mxfp4_avx2.cpp PROPERTIES COM
 set_source_files_properties(engine/src/kernels/cpu/mxfp4_avx2_vnni.cpp PROPERTIES COMPILE_OPTIONS "${_isa_avxvnni_flags}")
 
 set_source_files_properties(engine/src/kernels/cpu/kq_avx2.cpp PROPERTIES COMPILE_OPTIONS "${_isa_avx2_flags}")
+set_source_files_properties(engine/src/kernels/cpu/kq_avx512.cpp PROPERTIES COMPILE_OPTIONS "${_isa_avx512_flags}")
 
 # the router lookahead's AVX1 dot (called behind cpu_avx1_ok)
 

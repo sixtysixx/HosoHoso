@@ -10,6 +10,7 @@
 #include "hosohoso/kernels/cpu/iq1_avx2.hpp"
 #include "hosohoso/kernels/cpu/iq_avx512.hpp"
 #include "hosohoso/kernels/cpu/kq_avx2.hpp"
+#include "hosohoso/kernels/cpu/kq_avx512.hpp"
 #include "hosohoso/kernels/cpu/mxfp4_avx512.hpp"
 #include "hosohoso/kernels/cpu/nvfp4_avx2.hpp"
 #include "hosohoso/kernels/cpu/nvfp4_avx512.hpp"
@@ -105,6 +106,7 @@ void kq256_gu_rows(int, const uint8_t*, size_t, size_t, int, const void* const*,
     absent("kq256_gu_rows");
 }
 void kq256_rows(int, const uint8_t*, size_t, int, const void* const*, int, float* const*, int, int) { absent("kq256_rows"); }
+void kq512_q4k_rows(const uint8_t*, size_t, int, const void* const*, int, float* const*, int, int) { absent("kq512_q4k_rows"); }
 
 namespace exl3_detail {
 void rows_avx2(int, const uint8_t*, int, const Exl3Act* const*, int, float* const*, int, int) { absent("exl3 rows_avx2"); }

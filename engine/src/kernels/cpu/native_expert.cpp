@@ -8,6 +8,7 @@
 #include "hosohoso/kernels/cpu/iq_avx2.hpp"
 #include "hosohoso/kernels/cpu/iq1_avx2.hpp"
 #include "hosohoso/kernels/cpu/kq_avx2.hpp"
+#include "hosohoso/kernels/cpu/kq_avx512.hpp"
 #include "hosohoso/kernels/cpu/nvfp4_avx512.hpp"
 #include "hosohoso/kernels/cpu/nvfp4_avx2.hpp"
 #include "hosohoso/kernels/cpu/mxfp4_avx512.hpp"
@@ -91,9 +92,19 @@ bool kq256_use_type(int type, int nt, bool avx2, bool avx512) noexcept {
     return false;
 }
 
+void kq_rows_any(int type, bool avx512, const uint8_t* w, size_t row_bytes, int n, const void* const* act, int nt,
+                 float* const* out, int r0, int r1) {
+    if (avx512 && nt >= 2 && type == GGML_TYPE_Q4_K && n % 256 == 0) {
+        kq512_q4k_rows(w, row_bytes, n, act, nt, out, r0, r1);
+        return;
+    }
+    kq256_rows(type, w, row_bytes, n, act, nt, out, r0, r1);
+}
+
 void gu_rows_kq(const NativeFmt& f, const uint8_t* blob, const void* const* act, int nt, float* const* ff, int r0,
                 int r1) {
     if (nt <= 0 || r0 >= r1) return;
+    static const bool avx512 = cpu_avx512_ok();
     const SwiGlu glu = glu_of(f);
     constexpr int kTile = 64, kTok = 8;
     float ub[kTok][kTile];
@@ -103,9 +114,9 @@ void gu_rows_kq(const NativeFmt& f, const uint8_t* blob, const void* const* act,
             const int b = a + kTile < r1 ? a + kTile : r1;
             float* up[kTok];
             for (int t = 0; t < m; ++t) up[t] = ub[t];
-            kq256_rows(f.gu_type, blob, f.gu_row, (int) f.n_embd, act + t0, m, ff + t0, a, b);
-            kq256_rows(f.up_type, blob + f.up_off + (size_t) a * f.up_row, f.up_row, (int) f.n_embd, act + t0, m, up, 0,
-                       b - a);
+            kq_rows_any(f.gu_type, avx512, blob, f.gu_row, (int) f.n_embd, act + t0, m, ff + t0, a, b);
+            kq_rows_any(f.up_type, avx512, blob + f.up_off + (size_t) a * f.up_row, f.up_row, (int) f.n_embd, act + t0,
+                        m, up, 0, b - a);
             for (int t = 0; t < m; ++t)
                 for (int r = a; r < b; ++r) ff[t0 + t][r] = swiglu(glu, ff[t0 + t][r], ub[t][r - a]);
         }
@@ -509,7 +520,7 @@ void native_down_rows(const NativeFmt& f, const uint8_t* blob, const void* const
     const int n = (int) f.n_ff;
     // Multi-token K-quant, Q5_0, Q5_1, and Q8_0 rows amortize weight loads and bit-unpacking across tokens.
     if (f.tail == 0 && kq256_use_type(f.d_type, nt, avx2, avx512)) {
-        kq256_rows(f.d_type, blob + f.down_off, f.d_row, n, hq, nt, out, r0, r1);
+        kq_rows_any(f.d_type, avx512, blob + f.down_off, f.d_row, n, hq, nt, out, r0, r1);
         return;
     }
     const ggml_vec_dot_t dot = traits(f.d_type)->vec_dot;

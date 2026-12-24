@@ -3,6 +3,7 @@
 #include "hosohoso/kernels/cpu/expert.hpp"
 #include "hosohoso/kernels/cpu/expert_layout.hpp"
 #include "hosohoso/kernels/cpu/kq_avx2.hpp"
+#include "hosohoso/kernels/cpu/kq_avx512.hpp"
 #include "hosohoso/kernels/cpu/native_expert.hpp"
 #include "hosohoso/kernels/cpu/swiglu.hpp"
 
@@ -195,6 +196,99 @@ int test_rows_type(ggml_type type, int rows, int cols, uint32_t seed) {
     return failures;
 }
 
+int test_q4k_512(int rows, int cols, uint32_t seed) {
+    const auto* tc = ggml_get_type_traits_cpu(GGML_TYPE_Q4_K);
+    const auto* qt = ggml_get_type_traits(GGML_TYPE_Q4_K);
+    const size_t rb = ggml_row_size(GGML_TYPE_Q4_K, cols);
+    const auto w = quantize_rows(GGML_TYPE_Q4_K, rows, cols, seed);
+    constexpr int kMaxNt = 13;
+    const auto acts = quantize_acts(tc->vec_dot_type, kMaxNt, cols, seed + 100);
+    const void* ap[kMaxNt];
+    for (int t = 0; t < kMaxNt; ++t) ap[t] = acts[(size_t) t].data();
+
+    std::vector<float> ref((size_t) kMaxNt * rows);
+    for (int t = 0; t < kMaxNt; ++t) {
+        for (int r = 0; r < rows; ++r) {
+            tc->vec_dot(cols, &ref[(size_t) t * rows + r], 0, w.data() + (size_t) r * rb, 0, ap[t], 0, 1);
+        }
+    }
+
+    int failures = 0;
+    constexpr float kSentinel = -9876.5f;
+    const int nts[] = {-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 13};
+    const int ranges[3][2] = {{0, rows}, {rows > 10 ? 1 : 0, rows}, {rows > 10 ? 3 : 0, rows > 10 ? rows - 3 : rows}};
+    for (int nt : nts) {
+        for (const auto& rng : ranges) {
+            const int r0 = rng[0], r1 = rng[1];
+            std::vector<float> got((size_t) kMaxNt * rows, kSentinel);
+            float* op[kMaxNt];
+            for (int t = 0; t < kMaxNt; ++t) op[t] = got.data() + (size_t) t * rows;
+            kq512_q4k_rows(w.data(), rb, cols, ap, nt, op, r0, r1);
+            size_t diff = 0;
+            for (int t = 0; t < kMaxNt; ++t) {
+                for (int r = 0; r < rows; ++r) {
+                    const size_t idx = (size_t) t * rows + r;
+                    const float want = (t < nt && r >= r0 && r < r1) ? ref[idx] : kSentinel;
+                    if (std::memcmp(&got[idx], &want, sizeof(float)) != 0) ++diff;
+                }
+            }
+            if (diff != 0) {
+                std::printf("FAIL q4_K avx512 rows=%d cols=%d nt=%d range=[%d,%d): %zu diffs\n", rows, cols, nt, r0,
+                            r1, diff);
+                ++failures;
+            }
+        }
+    }
+
+    double max_abs = 0.0, max_rel = 0.0;
+    {
+        std::vector<float> got((size_t) 4 * rows);
+        float* op[4];
+        for (int t = 0; t < 4; ++t) op[t] = got.data() + (size_t) t * rows;
+        kq512_q4k_rows(w.data(), rb, cols, ap, 4, op, 0, rows);
+        std::vector<float> wf((size_t) cols);
+        const auto a0 = dequant_act(tc->vec_dot_type, acts[0].data(), cols);
+        for (int r = 0; r < rows; ++r) {
+            qt->to_float(w.data() + (size_t) r * rb, wf.data(), cols);
+            double acc = 0.0;
+            for (int c = 0; c < cols; ++c) acc += (double) wf[(size_t) c] * (double) a0[(size_t) c];
+            const double err = std::fabs((double) got[(size_t) r] - acc);
+            const double rel = err / std::max(1.0, std::fabs(acc));
+            if (err > max_abs) max_abs = err;
+            if (rel > max_rel) max_rel = rel;
+        }
+        if (max_rel > 1e-4) {
+            std::printf("FAIL q4_K avx512 double ref cols=%d: max_abs=%.3e max_rel=%.3e\n", cols, max_abs, max_rel);
+            ++failures;
+        }
+    }
+
+    {
+        constexpr int kPermNt = 6;
+        const void* rev_ap[kPermNt];
+        for (int t = 0; t < kPermNt; ++t) rev_ap[t] = ap[kPermNt - 1 - t];
+        std::vector<float> got((size_t) kPermNt * rows);
+        float* op[kPermNt];
+        for (int t = 0; t < kPermNt; ++t) op[t] = got.data() + (size_t) t * rows;
+        kq512_q4k_rows(w.data(), rb, cols, rev_ap, kPermNt, op, 0, rows);
+        size_t pos_diff = 0;
+        for (int t = 0; t < kPermNt; ++t) {
+            const int src_t = kPermNt - 1 - t;
+            pos_diff += std::memcmp(op[t], ref.data() + (size_t) src_t * rows, (size_t) rows * sizeof(float)) != 0;
+        }
+        if (pos_diff != 0) {
+            std::printf("FAIL q4_K avx512 position invariance cols=%d: %zu token diffs\n", cols, pos_diff);
+            ++failures;
+        }
+    }
+
+    if (cols == 2304) {
+        std::printf("  q4_K avx512 cols=%d: bit-exact vs ggml (0 diffs, width+position invariant); vs double ref max_abs=%.3e max_rel=%.3e\n",
+                    cols, max_abs, max_rel);
+    }
+    return failures;
+}
+
 int test_kq256_gu(ggml_type type, int rows, int cols, uint32_t seed) {
     const auto* tc = ggml_get_type_traits_cpu(type);
     const size_t rb = ggml_row_size(type, cols);
@@ -367,6 +461,41 @@ void run_bench() {
                         us_g / us_k);
         }
     }
+    if (cpu_avx512_ok()) {
+        std::printf("\n=== AVX-512 Two-Row Q4_K Microbench (rows=%d, cols=%d, 1 thread, median of 5) ===\n", rows, cols);
+        std::printf("%-8s %4s %10s %10s %10s %8s\n", "Format", "nt", "kq256_us", "kq512_us", "kq_GB/s", "speedup");
+        const auto* tc = ggml_get_type_traits_cpu(GGML_TYPE_Q4_K);
+        const size_t rb = ggml_row_size(GGML_TYPE_Q4_K, cols);
+        const double weight_bytes = (double) rows * (double) rb;
+        const auto w = quantize_rows(GGML_TYPE_Q4_K, rows, cols, 1200);
+        const auto acts = quantize_acts(tc->vec_dot_type, 8, cols, 2200);
+        const void* ap[8];
+        for (int t = 0; t < 8; ++t) ap[t] = acts[(size_t) t].data();
+        std::vector<float> out((size_t) 8 * rows);
+        float* op[8];
+        for (int t = 0; t < 8; ++t) op[t] = out.data() + (size_t) t * rows;
+        for (int nt : {1, 2, 3, 4, 6, 8}) {
+            const int reps = nt <= 2 ? 8 : 4;
+            kq256_rows((int) GGML_TYPE_Q4_K, w.data(), rb, cols, ap, nt, op, 0, rows);
+            std::vector<double> k256_ms, k512_ms;
+            for (int trial = 0; trial < 5; ++trial) {
+                auto t0 = std::chrono::steady_clock::now();
+                for (int it = 0; it < reps; ++it)
+                    kq256_rows((int) GGML_TYPE_Q4_K, w.data(), rb, cols, ap, nt, op, 0, rows);
+                auto t1 = std::chrono::steady_clock::now();
+                for (int it = 0; it < reps; ++it) kq512_q4k_rows(w.data(), rb, cols, ap, nt, op, 0, rows);
+                auto t2 = std::chrono::steady_clock::now();
+                k256_ms.push_back(std::chrono::duration<double, std::micro>(t1 - t0).count() / reps);
+                k512_ms.push_back(std::chrono::duration<double, std::micro>(t2 - t1).count() / reps);
+            }
+            std::sort(k256_ms.begin(), k256_ms.end());
+            std::sort(k512_ms.begin(), k512_ms.end());
+            const double us_256 = k256_ms[2], us_512 = k512_ms[2];
+            const double gbs = weight_bytes / (us_512 * 1e3);
+            std::printf("%-8s %4d %10.1f %10.1f %10.2f %7.2fx\n", ggml_type_name(GGML_TYPE_Q4_K), nt, us_256, us_512,
+                        gbs, us_256 / us_512);
+        }
+    }
 }
 
 }  // namespace
@@ -410,6 +539,15 @@ int main(int argc, char** argv) {
     failures += test_native_dispatch(GGML_TYPE_Q5_0, GGML_TYPE_Q5_0, GGML_TYPE_Q5_0, 512, 256, glus[1], 441);
 
     std::printf("kq_cpu_rows_test: %d failures\n", failures);
+    if (failures != 0) return 1;
+
+    if (cpu_avx512_ok()) {
+        failures += test_q4k_512(37, 256, 910);
+        failures += test_q4k_512(29, 2304, 950);
+        std::printf("kq_cpu_rows_test (AVX-512 Q4_K rows): %d failures\n", failures);
+    } else {
+        std::printf("kq_cpu_rows_test: AVX-512 not present, two-row Q4_K rows skipped\n");
+    }
     if (failures != 0) return 1;
 
     for (int i = 1; i < argc; ++i) {
