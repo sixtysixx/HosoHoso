@@ -109,7 +109,7 @@ Evaluation and preprocessing options:
 - `tools/HosoNuke/abliterate.py`: refusal-direction ablation on a BF16/F16/F32
   GGUF, copying the source byte-for-byte and patching only target tensor
   payloads. See [HosoNuke](abliteration.md).
-- `tools/hosohoso/common/gguf_io.py`: standalone GGUF reader/writer helpers.
+- `tools/HosoHelper/gguf_io.py`: standalone GGUF reader/writer helpers.
 - `tools/hosohoso/compression/split_ngram.py`: split the PLE n-gram table into a separate
   GGUF shard.
 - `tools/hosohoso/tuning/mtp_tune.py`, `runtime_tune.py`, `scale_tuning.py`: tuning

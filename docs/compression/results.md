@@ -107,7 +107,7 @@ Findings:
 
 ## Infeasible methods (evidence)
 
-- SpQR/AQLM/QuIP#: no corresponding ggml type/kernel in b13335 (type list `tools/hosohoso/common/gguf_io.py:6-16`).
+- SpQR/AQLM/QuIP#: no corresponding ggml type/kernel in b13335 (type list `tools/HosoHelper/gguf_io.py:6-16`).
 - SmoothQuant: targets W8A8 activation quantization; inapplicable to weight-only GGUF inference.
 - Full GPTQ: needs full Hessian E[xxᵀ]; imatrix provides diagonal only. Diagonal-Hessian GPTQ-lite prototype (`tools/hosohoso/compression/gptq_lite.py`, `blk.0.attn_q.weight` Q8_0, imatrix240): in-sample diag-H MSE 0.06765 vs plain RTN 0.07543 = −10.3% (`results/logs/gptq_lite_result.log`), but gate failed (AWQ gain 0.74% < 1%) → **not integrated**. Note ggml's imatrix quantizer already weights IQ2_XXS/IQ2_XS/IQ1_S internally (`ggml_quantize_requires_imatrix`, `ggml/src/ggml.c`).
 

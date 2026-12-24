@@ -40,11 +40,11 @@ import pathlib as _hv_path, sys as _hv_sys
 _hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = os.path.dirname(os.path.abspath(__file__))
-HOSOHOSO_ROOT = os.path.dirname(HERE)
+HOSOHOSO_ROOT = os.path.dirname(os.path.dirname(HERE))
 if HOSOHOSO_ROOT not in sys.path:
     sys.path.insert(0, HOSOHOSO_ROOT)
-from common.gguf_io import bf16_to_f32, load_imatrix_activations, parse_gguf, tensor_bytes
-from common.llama import llama_tool
+from HosoHelper.gguf_io import bf16_to_f32, load_imatrix_activations, parse_gguf, tensor_bytes
+from HosoHelper.llama import llama_tool
 # quantization ladders per tensor kind, low -> high bpw (NVFP4 excluded: llama-quantize cannot produce it from BF16)
 LADDERS = {
     "expert_gate_up": ["IQ1_M", "IQ2_XXS", "IQ2_S", "IQ3_XXS", "Q2_0", "MXFP4", "Q4_K"],
@@ -383,7 +383,7 @@ def main():
 
     model_path = args.model
     if not os.path.exists(model_path) and ("/" in model_path or model_path.startswith("http")):
-        resolve_script = os.path.join(HOSOHOSO_ROOT, "common", "resolve_hf.py")
+        resolve_script = os.path.join(HOSOHOSO_ROOT, "HosoHelper", "resolve_hf.py")
         if os.path.exists(resolve_script):
             import subprocess
             print(f"Resolving model from Hugging Face: {model_path}...", flush=True)

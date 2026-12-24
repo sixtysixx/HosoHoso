@@ -68,7 +68,7 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | Component tests | `tools/HosoVerify/tests/Python/` | `test_hosohoso.py`, `test_knowledge_data.py`, `test_abliterate.py`, `test_oathburn_stage.py` |
 
-| Shared helpers | `tools/hosohoso/common/` | `gguf_io.py`, `resolve_hf.py` |
+| Shared helpers | `tools/HosoHelper/` | `gguf_io.py`, `resolve_hf.py` |
 
 | Benchmarks | `tools/benchmarks/` | `fetch_benchmarks.py`, `run_benchmarks.py`, `run_model_matrix.py`, `make_finetune_data.py`, `distillkit_sft.py`, `tool_calling.py`, `lean_facts.py` |
 

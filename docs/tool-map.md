@@ -12,6 +12,6 @@
 | Quality suite           | `tools/quality_suite/`         | KLD/top-1 scoring, extraction, reference helpers                             |
 | Migrations              | `tools/migrations/`            | `.hosohoso` and config v1-to-v2 converters                                   |
 | Eval runners            | `scripts/`                     | `eval_suite.py`, `run_benchmarks.py`, `summarize.py`                         |
-| Shared helpers          | `tools/hosohoso/common/`       | GGUF I/O and Hugging Face resolution helpers                                 |
+| Shared helpers          | `tools/HosoHelper/`       | GGUF I/O and Hugging Face resolution helpers                                 |
 
 Back to the [README](../README.md).

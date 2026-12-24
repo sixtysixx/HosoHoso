@@ -16,8 +16,10 @@ _verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[
 HOSOHOSO_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "tools", "hosohoso"))
 if HOSOHOSO_DIR not in sys.path:
     sys.path.insert(0, HOSOHOSO_DIR)
+if os.path.dirname(HOSOHOSO_DIR) not in sys.path:
+    sys.path.insert(0, os.path.dirname(HOSOHOSO_DIR))
 
-from common import gguf_io
+from HosoHelper import gguf_io
 from compression import auto_compress
 
 AUTO_COMPRESS = os.path.join(HOSOHOSO_DIR, "compression", "auto_compress.py")

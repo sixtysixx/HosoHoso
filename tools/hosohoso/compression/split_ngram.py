@@ -26,10 +26,10 @@ import sys
 import pathlib as _hv_path, sys as _hv_sys
 _hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
-_HOSOHOSO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_HOSOHOSO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if _HOSOHOSO_ROOT not in sys.path:
     sys.path.insert(0, _HOSOHOSO_ROOT)
-from common.gguf_io import TYPES, parse_gguf
+from HosoHelper.gguf_io import TYPES, parse_gguf
 
 GGUF_MAGIC = 0x46554747
 PLE_TENSOR_NAME = "per_layer_token_embd.weight"
