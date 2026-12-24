@@ -678,7 +678,20 @@ def main():
                 txt = f.read()
             m = re.search(r"Final estimate: PPL = ([\d.]+)", txt)
             result["ppl"] = float(m.group(1)) if m else None
-        if not args.skip_bench:
+        # feedback: the top-10% most sensitive tensors that have a level left to upgrade
+        upgrade_names = []
+        for name in sorted(scores, key=lambda n: -scores[n]):
+            lad = ladders[kind_of(name)]
+            cur = choice[name]
+            if cur in lad and lad.index(cur) + 1 < len(lad):
+                upgrade_names.append(name)
+            if len(upgrade_names) >= max(1, len(tensors) // 10):
+                break
+        will_iterate = (it + 1 < args.max_iters and args.target_ppl is not None and
+                        result.get("ppl") is not None and result["ppl"] > args.target_ppl and
+                        bool(upgrade_names))
+        # the bench of an iteration that is not the final one is replaced by the next iteration's: skip it
+        if not will_iterate and not args.skip_bench:
             bench_cmd = [exe("llama-bench"), "-m", model_path, "-d", "2048", "-p", "512", "-n", "128", "-r", "3", "-o", "json"] + extra_model_args
             if args.bench_flash_attn:
                 bench_cmd += ["-fa", args.bench_flash_attn]
@@ -693,18 +706,14 @@ def main():
                 result["bench_error"] = str(e)
         print(json.dumps(result, indent=2))
         best = result
-        if args.target_ppl is None or result.get("ppl") is None or result["ppl"] <= args.target_ppl:
+        if not will_iterate:
+            if args.target_ppl is not None and result.get("ppl") is not None and result["ppl"] > args.target_ppl and not upgrade_names:
+                print(f"PPL {result.get('ppl')} > target {args.target_ppl}: no tensor left to upgrade")
             break
-        # feedback: upgrade top-10% most sensitive tensors one level, requantize
-        upgraded = 0
-        for name in sorted(scores, key=lambda n: -scores[n]):
+        for name in upgrade_names:
             lad = ladders[kind_of(name)]
-            cur = choice[name]
-            if cur in lad and lad.index(cur) + 1 < len(lad):
-                choice[name] = lad[lad.index(cur) + 1]
-                upgraded += 1
-            if upgraded >= max(1, len(tensors) // 10):
-                break
+            choice[name] = lad[lad.index(choice[name]) + 1]
+        upgraded = len(upgrade_names)
         with open(type_file, "w", encoding="utf-8") as f:
             for t in tensors:
                 f.write(f"{t['name']}={choice[t['name']]}\n")
