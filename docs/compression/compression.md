@@ -112,7 +112,7 @@ Evaluation and preprocessing options:
 - `tools/HosoHelper/gguf_io.py`: standalone GGUF reader/writer helpers.
 - `tools/HosoCompress/split_ngram.py`: split the PLE n-gram table into a separate
   GGUF shard.
-- `tools/hosohoso/tuning/mtp_tune.py`, `runtime_tune.py`, `scale_tuning.py`: tuning
+- `tools/HosoTune/mtp_tune.py`, `runtime_tune.py`, `scale_tuning.py`: tuning
   helpers for MTP drafting, runtime flags, and scale search.
 
 ## Requirements / notes

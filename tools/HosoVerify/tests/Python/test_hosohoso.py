@@ -23,7 +23,7 @@ from HosoHelper import gguf_io
 from HosoCompress import auto_compress
 
 AUTO_COMPRESS = os.path.join(os.path.dirname(HOSOHOSO_DIR), "HosoCompress", "auto_compress.py")
-SCALE_TUNING = os.path.join(HOSOHOSO_DIR, "tuning", "scale_tuning.py")
+SCALE_TUNING = os.path.join(os.path.dirname(HOSOHOSO_DIR), "HosoTune", "scale_tuning.py")
 GPTQ_FEEDBACK = os.path.join(os.path.dirname(HOSOHOSO_DIR), "HosoCompress", "gptq_feedback.py")
 
 
@@ -307,7 +307,7 @@ class TestAutoCompress(unittest.TestCase):
 
 class TestScaleTuning(unittest.TestCase):
     def test_scale_tuning_reduces_mse(self):
-        from tuning import scale_tuning
+        from HosoTune import scale_tuning
         rng = np.random.default_rng(1)
         W = (rng.standard_normal((32, 64)) * 0.05).astype(np.float32)
         W[:, :4] *= 10.0

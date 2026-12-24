@@ -62,7 +62,7 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | HosoFinetune | `tools/HosoFinetune/` | `knowledge_data.py`, `train_knowledge.py`, `knowledge_pipeline.py` |
 
-| Tuning | `tools/hosohoso/tuning/` | `runtime_tune.py`, `mtp_tune.py`, `scale_tuning.py` |
+| Tuning | `tools/HosoTune/` | `runtime_tune.py`, `mtp_tune.py`, `scale_tuning.py` |
 
 | GUI | `tools/hosohoso/gui/` | Wails3 app (`appservice.go`, `main.go`, `frontend/`) |
 

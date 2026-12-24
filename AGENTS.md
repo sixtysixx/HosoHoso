@@ -106,7 +106,7 @@ python3 tools/convert/convert.py --verify PACK.hosohoso --gguf MODEL.gguf
 uv run --with numpy python tools/HosoCompress/auto_compress.py --help
 python3 tools/HosoNuke/abliterate.py --help
 python3 tools/HosoFinetune/train_knowledge.py --help
-python3 tools/hosohoso/tuning/runtime_tune.py --help
+python3 tools/HosoTune/runtime_tune.py --help
 hosohoso-bench --community --model PACK --submitter YourName
 python3 tools/HosoVerify/checks/python/check_benchmarks.py --fix docs/community
 ```

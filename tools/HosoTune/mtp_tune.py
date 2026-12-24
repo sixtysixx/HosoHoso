@@ -5,7 +5,7 @@ Runs llama-cli with --spec-type draft-mtp for each N on the quantized model,
 parses generation throughput from the timing summary, and reports the best N.
 
 Usage:
-  python tools/hosohoso/tuning/mtp_tune.py --model model.gguf --llama-dir ./llama \
+  python tools/HosoTune/mtp_tune.py --model model.gguf --llama-dir ./llama \
       [--prompt 512] [--tokens 128] [--draft-min 2] [--draft-max 5]
 """
 from __future__ import annotations

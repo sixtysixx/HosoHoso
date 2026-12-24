@@ -9,7 +9,7 @@ token-generation (tg) throughput per config:
   -lzm on|off         lazy mode (PLE n-gram shard loading)
 
 Usage:
-  python tools/hosohoso/tuning/runtime_tune.py --model model.gguf --llama-dir ./llama \
+  python tools/HosoTune/runtime_tune.py --model model.gguf --llama-dir ./llama \
       [--context 2048] [--reps 3] [--ub 512,2048] [--extra "--lazy-mode off"]
 """
 from __future__ import annotations
@@ -19,7 +19,7 @@ import pathlib as _hv_path, sys as _hv_sys
 _hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = os.path.dirname(os.path.abspath(__file__))
-HOSOHOSO_ROOT = os.path.dirname(os.path.dirname(HERE))
+HOSOHOSO_ROOT = os.path.dirname(HERE)
 if HOSOHOSO_ROOT not in sys.path:
     sys.path.insert(0, HOSOHOSO_ROOT)
 from HosoHelper.llama import llama_tool
