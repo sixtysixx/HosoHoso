@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hosoforge"
+version = "0.1.0"
+description = "Dense-to-MoE GGUF converter with exact initialization reconstruction, targeting HosoHoso and Meta Muse Glimmer 1.5"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.24",
+    "gguf>=0.10",
+]
+
+[project.optional-dependencies]
+torch = ["torch>=2.1"]
+test = ["pytest>=8"]
+
+[project.scripts]
+hosoforge = "hosoforge.__main__:main"
+
+[tool.setuptools]
+packages = ["hosoforge"]
+package-dir = { hosoforge = "." }
+
+[tool.pytest.ini_options]
+pythonpath = [".."]
+testpaths = ["tests"]
