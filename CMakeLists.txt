@@ -212,7 +212,7 @@ endif()
 
 
 
-# The `warnings` and `platform` targets, one file shared with the standalone `tools/vision` configuration.
+# The `warnings` and `platform` targets, one file shared with the standalone `tools/HosoVision` configuration.
 
 include(${CMAKE_CURRENT_LIST_DIR}/engine/cmake/platform.cmake)
 
@@ -2850,7 +2850,7 @@ hosohoso_ship_to_bin(hosohoso-bench)
 
 # the image encoder sidecar, bin/hosohoso-vision (its own project, built with this one)
 
-add_subdirectory(tools/vision)
+add_subdirectory(tools/HosoVision)
 
 if(HOSOHOSO_MODEL_QWEN4EXP)
 

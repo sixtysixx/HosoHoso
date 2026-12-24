@@ -338,7 +338,7 @@ class TestCheckIsaIsolation(unittest.TestCase):
             Path("build/kernels_cpu.dir/Debug/expert.obj"),
             Path("build/kernels_cpu.dir/Release/iq_avx512.obj"),
             Path("build/ggml_dots_avx512.dir/Release/ggml_cpu_dots.obj"),
-            Path("build/tools/vision/vision_core.dir/Release/gemm_cpu_avx512.obj"),
+            Path("build/tools/HosoVision/vision_core.dir/Release/gemm_cpu_avx512.obj"),
         ):
             self.assertTrue(isa.is_dedicated_avx512(ok), str(ok))
         for bad in (
@@ -387,7 +387,7 @@ class TestCheckIsaIsolation(unittest.TestCase):
 class TestCMakeInvariants(unittest.TestCase):
     def test_cmake_ordering_and_windows_settings(self):
         cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
-        self.assertLess(cmake.index("add_subdirectory(tools/vision)"),
+        self.assertLess(cmake.index("add_subdirectory(tools/HosoVision)"),
                         cmake.index("hosohoso_gpu_test(NAME hy4_encoder_parity COMMAND hy4_encoder_parity)"))
         self.assertLess(cmake.index("find_package(Python3 3.12 COMPONENTS Interpreter QUIET)"),
                         cmake.index("if(HOSOHOSO_STDIN_STOP_MODEL AND Python3_Interpreter_FOUND)"))

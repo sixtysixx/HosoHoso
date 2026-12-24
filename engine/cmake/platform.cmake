@@ -1,5 +1,5 @@
 # The `warnings` and `platform` targets in one file, read by the root project and by the standalone
-# `tools/vision` configuration alike, so the platform source list and the warning flags are written once.
+# `tools/HosoVision` configuration alike, so the platform source list and the warning flags are written once.
 # Paths hang off this file's own directory, so either project can engine/include it wherever it is configured.
 
 get_filename_component(HOSOHOSO_CMAKE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)

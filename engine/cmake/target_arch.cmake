@@ -1,5 +1,5 @@
 # engine/cmake/target_arch.cmake - the two things a build is for: a CPU architecture and one GPU compute capability.
-# Included right after project() by the root project and by the standalone tools/vision configuration.
+# Included right after project() by the root project and by the standalone tools/HosoVision configuration.
 #
 #   HOSOHOSO_ARM64    ON when the target is Arm64: the CPU kernels are NEON. OFF on x86-64 (AVX2 / AVX-512).
 #   HOSOHOSO_CUDA_CC  89 (Ada Lovelace), 120 (discrete Blackwell), or 121 (integrated Blackwell).

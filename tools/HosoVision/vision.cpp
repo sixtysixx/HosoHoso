@@ -1,4 +1,4 @@
-// tools/vision/vision.cpp - the image half of the engine's multimodal path.
+// tools/HosoVision/vision.cpp - the image half of the engine's multimodal path.
 //
 // Turns an image into the embeddings the text model reads in place of its <|image_pad|> tokens, with HosoHoso's own
 // encoder (engine/src/vision) and the model's mmproj file (vision encoder + projector).  The engine does the rest: it

@@ -1,7 +1,7 @@
-# tools/vision - hosohoso-vision, the image encoder for the multimodal path, on HosoHoso's own kernels (no ggml or
+# tools/HosoVision - hosohoso-vision, the image encoder for the multimodal path, on HosoHoso's own kernels (no ggml or
 # llama.cpp).  Built with the root project, or on its own:
 #
-#   cmake -S tools/vision -B build-vision -DCMAKE_BUILD_TYPE=Release
+#   cmake -S tools/HosoVision -B build-vision -DCMAKE_BUILD_TYPE=Release
 #   cmake --build build-vision --target hosohoso-vision
 cmake_minimum_required(VERSION 3.24)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
