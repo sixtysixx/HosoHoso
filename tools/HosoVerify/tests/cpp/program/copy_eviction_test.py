@@ -25,7 +25,7 @@ import tempfile
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[5]
 # each session's line at the engine's end: its decode windows' lookups (a batch window's on its leader) and the CPU's share
 LOOKUPS = re.compile(r"experts: (\d+) decode lookups, [0-9.]+% on the card, (\d+) on the CPU")
 

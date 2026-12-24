@@ -21,7 +21,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[5]
 NO_THINK = {"enable_thinking": False}
 MODEL = "model"   # the id the server reports, set once it is up
 S = {"type": "string"}

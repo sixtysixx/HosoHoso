@@ -6,7 +6,7 @@ import sys
 import tempfile
 import time
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[7]
 sys.path.insert(0, str(ROOT / "tools"))
 from greedy_identity import Engine
 

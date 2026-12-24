@@ -36,7 +36,7 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[6]
 CKPT = Path("D:/AI Models/HosoHoso/dmtp/Qwen4-35B-A3B-dmtp")
 PACK = Path("D:/AI Models/HosoHoso/Qwen4-35B-A3B-NVFP4.hosohoso")
 H, HC, LOW, HEADS, KVH, HD, FF, LAYERS, VOCAB = 2048, 4, 256, 16, 2, 256, 512, 5, 248320

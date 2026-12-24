@@ -490,7 +490,7 @@ endif()
 
 if(BUILD_TESTING)
 
-  add_executable(qwen4exp_tier_rank_test tests/models/qwen4exp/serve/tier_rank_test.cpp)
+  add_executable(qwen4exp_tier_rank_test tools/HosoVerify/tests/cpp/models/qwen4exp/serve/tier_rank_test.cpp)
 
   target_include_directories(qwen4exp_tier_rank_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src)
 
@@ -498,7 +498,7 @@ if(BUILD_TESTING)
 
   hosohoso_cpu_test(NAME qwen4exp_tier_rank_test COMMAND qwen4exp_tier_rank_test)
 
-  add_executable(qwen4exp_verify_table_puts_test tests/models/qwen4exp/verify_table_puts_test.cpp)
+  add_executable(qwen4exp_verify_table_puts_test tools/HosoVerify/tests/cpp/models/qwen4exp/verify_table_puts_test.cpp)
 
   target_include_directories(qwen4exp_verify_table_puts_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -506,7 +506,7 @@ if(BUILD_TESTING)
 
   hosohoso_cpu_test(NAME qwen4exp_verify_table_puts_test COMMAND qwen4exp_verify_table_puts_test)
 
-  add_executable(qwen4exp_slot_read_test tests/models/qwen4exp/serve/slot_read_test.cpp)
+  add_executable(qwen4exp_slot_read_test tools/HosoVerify/tests/cpp/models/qwen4exp/serve/slot_read_test.cpp)
 
   target_include_directories(qwen4exp_slot_read_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src)
 
@@ -516,7 +516,7 @@ if(BUILD_TESTING)
 
   # the reading_ claim protocol: a read's claim gates the serving round's reclaim of the kept buffers (host only)
 
-  add_executable(qwen4exp_reading_claims_test tests/models/qwen4exp/serve/reading_claims_test.cpp)
+  add_executable(qwen4exp_reading_claims_test tools/HosoVerify/tests/cpp/models/qwen4exp/serve/reading_claims_test.cpp)
 
   target_include_directories(qwen4exp_reading_claims_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src)
 
@@ -526,7 +526,7 @@ if(BUILD_TESTING)
 
   # the elastic KV line's text: the one-card line, then a part per later card (host only)
 
-  add_executable(qwen4exp_kv_line_test tests/models/qwen4exp/serve/kv_line_test.cpp)
+  add_executable(qwen4exp_kv_line_test tools/HosoVerify/tests/cpp/models/qwen4exp/serve/kv_line_test.cpp)
 
   target_include_directories(qwen4exp_kv_line_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -536,7 +536,7 @@ if(BUILD_TESTING)
 
   # which --kv formats run with batch slots, and the refusal for the rest (host only)
 
-  add_executable(qwen4exp_kv_batch_test tests/models/qwen4exp/cli/kv_batch_test.cpp)
+  add_executable(qwen4exp_kv_batch_test tools/HosoVerify/tests/cpp/models/qwen4exp/cli/kv_batch_test.cpp)
 
   target_include_directories(qwen4exp_kv_batch_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src)
 
@@ -546,7 +546,7 @@ if(BUILD_TESTING)
 
   # auto-sized batch window row bounds (full-resident vs partial-resident cards, host only)
 
-  add_executable(qwen4exp_window_rows_test tests/models/qwen4exp/load/window_rows_test.cpp)
+  add_executable(qwen4exp_window_rows_test tools/HosoVerify/tests/cpp/models/qwen4exp/load/window_rows_test.cpp)
 
   target_include_directories(qwen4exp_window_rows_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -556,7 +556,7 @@ if(BUILD_TESTING)
 
   # the geometry a pack's metadata states: the two shapes, the refusals and the knobs (host only)
 
-  add_executable(qwen4exp_meta_test tests/models/qwen4exp/meta_test.cpp)
+  add_executable(qwen4exp_meta_test tools/HosoVerify/tests/cpp/models/qwen4exp/meta_test.cpp)
 
   target_include_directories(qwen4exp_meta_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -568,7 +568,7 @@ if(BUILD_TESTING)
 
   # which card holds each int8 projection (meta.dense_i8) and where in its block (host only)
 
-  add_executable(qwen4exp_dense_i8_test tests/models/qwen4exp/dense_i8_test.cpp)
+  add_executable(qwen4exp_dense_i8_test tools/HosoVerify/tests/cpp/models/qwen4exp/dense_i8_test.cpp)
 
   target_include_directories(qwen4exp_dense_i8_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -578,7 +578,7 @@ if(BUILD_TESTING)
 
   # what the DFlash 2 loader accepts from a pack: tensor spans and the shapes it rounds (host only)
 
-  add_executable(qwen4exp_dflash2_checks_test tests/models/qwen4exp/dflash2_checks_test.cpp)
+  add_executable(qwen4exp_dflash2_checks_test tools/HosoVerify/tests/cpp/models/qwen4exp/dflash2_checks_test.cpp)
 
   target_include_directories(qwen4exp_dflash2_checks_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -588,7 +588,7 @@ if(BUILD_TESTING)
 
   # the host bytes a server locks after the expert cache is sized: the experts' RAM copy and the checkpoint pool (host only)
 
-  add_executable(qwen4exp_pin_plan_test tests/models/qwen4exp/pin_plan_test.cpp)
+  add_executable(qwen4exp_pin_plan_test tools/HosoVerify/tests/cpp/models/qwen4exp/pin_plan_test.cpp)
 
   target_include_directories(qwen4exp_pin_plan_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -598,7 +598,7 @@ if(BUILD_TESTING)
 
   # what the draft layer's load() allocates from VRAM: the dense section plus the routed experts' blobs (host only)
 
-  add_executable(mtp_plan_bytes_test tests/models/qwen4exp/mtp_plan_bytes_test.cpp)
+  add_executable(mtp_plan_bytes_test tools/HosoVerify/tests/cpp/models/qwen4exp/mtp_plan_bytes_test.cpp)
 
   target_include_directories(mtp_plan_bytes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -608,7 +608,7 @@ if(BUILD_TESTING)
 
   # the draft pages a slot copy takes from a sequence that ran on past its end (host only)
 
-  add_executable(mtp_store_span_test tests/models/qwen4exp/mtp_store_span_test.cpp)
+  add_executable(mtp_store_span_test tools/HosoVerify/tests/cpp/models/qwen4exp/mtp_store_span_test.cpp)
 
   target_include_directories(mtp_store_span_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -618,7 +618,7 @@ if(BUILD_TESTING)
 
   # the dmtp section's kernels: the tap layouts, the positions and the selector's mix (a GPU check)
 
-  add_executable(qwen4exp_dmtp_ops_test tests/models/qwen4exp/dmtp_ops_test.cpp engine/src/models/qwen4exp/kernels/dmtp_ops.cu)
+  add_executable(qwen4exp_dmtp_ops_test tools/HosoVerify/tests/cpp/models/qwen4exp/dmtp_ops_test.cpp engine/src/models/qwen4exp/kernels/dmtp_ops.cu)
 
   target_include_directories(qwen4exp_dmtp_ops_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include ${CMAKE_CURRENT_SOURCE_DIR}/engine/src)
 
@@ -626,7 +626,7 @@ if(BUILD_TESTING)
 
   hosohoso_gpu_test(NAME qwen4exp_dmtp_ops_test COMMAND qwen4exp_dmtp_ops_test)
 
-  add_executable(qwen4exp_dmtp_forward_test tests/models/qwen4exp/dmtp_forward_test.cpp engine/src/models/qwen4exp/decode/dmtp.cpp
+  add_executable(qwen4exp_dmtp_forward_test tools/HosoVerify/tests/cpp/models/qwen4exp/dmtp_forward_test.cpp engine/src/models/qwen4exp/decode/dmtp.cpp
 
     engine/src/models/qwen4exp/decode/native_head.cpp)
 
@@ -636,7 +636,7 @@ if(BUILD_TESTING)
 
 # per-phase sampling (thinking temperature until the closing token), host only
 
-  add_executable(qwen4exp_phase_sampler_test tests/models/qwen4exp/phase_sampler_test.cpp)
+  add_executable(qwen4exp_phase_sampler_test tools/HosoVerify/tests/cpp/models/qwen4exp/phase_sampler_test.cpp)
 
   target_include_directories(qwen4exp_phase_sampler_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -1022,7 +1022,7 @@ if(BUILD_TESTING)
 
   # (Inkling 2 pack: argument or HOSOHOSO_INKLING2_PACK; skipped without one)
 
-  add_executable(inkling2_checkpoint_round_trip tests/models/inkling2/checkpoint_round_trip.cpp)
+  add_executable(inkling2_checkpoint_round_trip tools/HosoVerify/tests/cpp/models/inkling2/checkpoint_round_trip.cpp)
 
   target_link_libraries(inkling2_checkpoint_round_trip PRIVATE model_inkling2 ${_gpu_runtime_target})
 
@@ -1080,7 +1080,7 @@ if(BUILD_TESTING)
 
   # HOSOHOSO_QWEN35_PACK; skipped without one)
 
-  add_executable(qwen35_checkpoint_round_trip tests/models/qwen35/checkpoint_round_trip.cpp)
+  add_executable(qwen35_checkpoint_round_trip tools/HosoVerify/tests/cpp/models/qwen35/checkpoint_round_trip.cpp)
 
   target_link_libraries(qwen35_checkpoint_round_trip PRIVATE model_qwen35 ${_gpu_runtime_target})
 
@@ -1090,7 +1090,7 @@ if(BUILD_TESTING)
 
   # a second card's prompt split leaves the session as a read on one card does (27B pack and two GPUs; skipped without)
 
-  add_executable(qwen35_prompt_split_test tests/models/qwen35/prompt_split_test.cpp)
+  add_executable(qwen35_prompt_split_test tools/HosoVerify/tests/cpp/models/qwen35/prompt_split_test.cpp)
 
   target_link_libraries(qwen35_prompt_split_test PRIVATE model_qwen35 ${_gpu_runtime_target})
 
@@ -1100,7 +1100,7 @@ if(BUILD_TESTING)
 
   # the layer split across two cards gives the main card's output to the bit (27B pack and two GPUs; skipped without)
 
-  add_executable(qwen35_split_test tests/models/qwen35/split_test.cpp)
+  add_executable(qwen35_split_test tools/HosoVerify/tests/cpp/models/qwen35/split_test.cpp)
 
   target_link_libraries(qwen35_split_test PRIVATE model_qwen35 ${_gpu_runtime_target})
 
@@ -1110,7 +1110,7 @@ if(BUILD_TESTING)
 
   # the matrix types and shapes the 27B reads, and the re-convert refusal for a pack older than NVFP4_PLANES (host only)
 
-  add_executable(qwen35_linear_types_test tests/models/qwen35/linear_types_test.cpp)
+  add_executable(qwen35_linear_types_test tools/HosoVerify/tests/cpp/models/qwen35/linear_types_test.cpp)
 
   target_include_directories(qwen35_linear_types_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -1122,7 +1122,7 @@ if(BUILD_TESTING)
 
   # argument; skipped without)
 
-  add_executable(qwen35_moe_parity_test tests/models/qwen35/moe_parity_test.cpp)
+  add_executable(qwen35_moe_parity_test tools/HosoVerify/tests/cpp/models/qwen35/moe_parity_test.cpp)
 
   target_link_libraries(qwen35_moe_parity_test PRIVATE dense ${_gpu_runtime_target})
 
@@ -1132,7 +1132,7 @@ if(BUILD_TESTING)
 
   # where the 27B's layers go on two cards: the cut by the shares over its bytes, and the refusals (host only)
 
-  add_executable(qwen35_split_plan_test tests/models/qwen35/split_plan_test.cpp engine/src/model/multi_gpu.cpp)
+  add_executable(qwen35_split_plan_test tools/HosoVerify/tests/cpp/models/qwen35/split_plan_test.cpp engine/src/model/multi_gpu.cpp)
 
   target_include_directories(qwen35_split_plan_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -1186,7 +1186,7 @@ if(BUILD_TESTING)
 
   # the recurrent KDA step against a CPU oracle at the model's head geometry (GPU)
 
-  add_executable(kda_parity tests/models/glm5next/kernels/kda_parity.cpp)
+  add_executable(kda_parity tools/HosoVerify/tests/cpp/models/glm5next/kernels/kda_parity.cpp)
 
   target_include_directories(kda_parity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1196,7 +1196,7 @@ if(BUILD_TESTING)
 
   # the KDA front (conv+SiLU, L2 norm, decay, beta) against an operation-identical CPU oracle (GPU)
 
-  add_executable(kda_front_parity tests/models/glm5next/kernels/kda_front_parity.cpp)
+  add_executable(kda_front_parity tools/HosoVerify/tests/cpp/models/glm5next/kernels/kda_front_parity.cpp)
 
   target_include_directories(kda_front_parity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1206,7 +1206,7 @@ if(BUILD_TESTING)
 
   # the KDA gated output norm (sigmoid-gated RMS norm) against the same oracle discipline (GPU)
 
-  add_executable(kda_norm_parity tests/models/glm5next/kernels/kda_norm_parity.cpp)
+  add_executable(kda_norm_parity tools/HosoVerify/tests/cpp/models/glm5next/kernels/kda_norm_parity.cpp)
 
   target_include_directories(kda_norm_parity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1216,7 +1216,7 @@ if(BUILD_TESTING)
 
   # the DSA key pooling (softmax-pooled indexer keys) against the same oracle discipline (GPU)
 
-  add_executable(kpool_parity tests/models/glm5next/kernels/kpool_parity.cpp)
+  add_executable(kpool_parity tools/HosoVerify/tests/cpp/models/glm5next/kernels/kpool_parity.cpp)
 
   target_include_directories(kpool_parity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1226,7 +1226,7 @@ if(BUILD_TESTING)
 
   # the DSA indexer pool scores (relu over heads, weighted) against the same oracle discipline (GPU)
 
-  add_executable(idx_score_parity tests/models/glm5next/kernels/idx_score_parity.cpp)
+  add_executable(idx_score_parity tools/HosoVerify/tests/cpp/models/glm5next/kernels/idx_score_parity.cpp)
 
   target_include_directories(idx_score_parity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1236,7 +1236,7 @@ if(BUILD_TESTING)
 
   # top-K pool selection (ties to lower index, ids ascending) against the same oracle discipline (GPU)
 
-  add_executable(idx_select_parity tests/models/glm5next/kernels/idx_select_parity.cpp)
+  add_executable(idx_select_parity tools/HosoVerify/tests/cpp/models/glm5next/kernels/idx_select_parity.cpp)
 
   target_include_directories(idx_select_parity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1246,7 +1246,7 @@ if(BUILD_TESTING)
 
   # nope sparse MQA (64 heads over a shared 512 latent, gathered by ids) vs a double full-softmax reference (GPU)
 
-  add_executable(mla_sparse_parity tests/models/glm5next/kernels/mla_sparse_parity.cpp)
+  add_executable(mla_sparse_parity tools/HosoVerify/tests/cpp/models/glm5next/kernels/mla_sparse_parity.cpp)
 
   target_include_directories(mla_sparse_parity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1256,7 +1256,7 @@ if(BUILD_TESTING)
 
   # selected pools -> token-cell ids (pool member gather, tail append, sentinel -> -1) against an order-mirroring oracle (GPU)
 
-  add_executable(cell_expand_parity tests/models/glm5next/kernels/cell_expand_parity.cpp)
+  add_executable(cell_expand_parity tools/HosoVerify/tests/cpp/models/glm5next/kernels/cell_expand_parity.cpp)
 
   target_include_directories(cell_expand_parity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1266,7 +1266,7 @@ if(BUILD_TESTING)
 
   # [token][head][width] <-> [head][token][width], exact, and one token alone against its row in a window (GPU)
 
-  add_executable(head_transpose_parity tests/models/glm5next/kernels/head_transpose_parity.cpp)
+  add_executable(head_transpose_parity tools/HosoVerify/tests/cpp/models/glm5next/kernels/head_transpose_parity.cpp)
 
   target_include_directories(head_transpose_parity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1276,7 +1276,7 @@ if(BUILD_TESTING)
 
   # the tier's weighted expert-row sum against a double reference, and the plan-word upload against its copy (GPU)
 
-  add_executable(expert_sum_parity tests/models/glm5next/kernels/expert_sum_parity.cpp)
+  add_executable(expert_sum_parity tools/HosoVerify/tests/cpp/models/glm5next/kernels/expert_sum_parity.cpp)
 
   target_include_directories(expert_sum_parity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1288,7 +1288,7 @@ if(BUILD_TESTING)
 
   if(HOSOHOSO_BUILD_BENCH)
 
-    add_executable(glm5next_kernel_bench tests/models/glm5next/kernels/bench.cpp)
+    add_executable(glm5next_kernel_bench tools/HosoVerify/tests/cpp/models/glm5next/kernels/bench.cpp)
 
     target_include_directories(glm5next_kernel_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1300,7 +1300,7 @@ if(BUILD_TESTING)
 
   # the pack reader against a tiny generated pack - geometry, tensors and experts layout (no GPU)
 
-  add_executable(glm5next_pack_test tests/models/glm5next/pack_test.cpp)
+  add_executable(glm5next_pack_test tools/HosoVerify/tests/cpp/models/glm5next/pack_test.cpp)
 
   target_include_directories(glm5next_pack_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1312,7 +1312,7 @@ if(BUILD_TESTING)
 
   # GlmModel plan/attach against the tiny pack: geometry to ModelDesc, dense tensors to the device (needs a GPU)
 
-  add_executable(glm5next_model_load_test tests/models/glm5next/model_load_test.cpp)
+  add_executable(glm5next_model_load_test tools/HosoVerify/tests/cpp/models/glm5next/model_load_test.cpp)
 
   target_include_directories(glm5next_model_load_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1324,7 +1324,7 @@ if(BUILD_TESTING)
 
   # the whole forward pass over the runnable tiny pack (needs a device)
 
-  add_executable(glm5next_forward_test tests/models/glm5next/forward_test.cpp)
+  add_executable(glm5next_forward_test tools/HosoVerify/tests/cpp/models/glm5next/forward_test.cpp)
 
   target_include_directories(glm5next_forward_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1336,7 +1336,7 @@ if(BUILD_TESTING)
 
   # prompt MoE zero-copy, gather_q8, and fused clamped SwiGLU-MMQ parity at real geometry (needs a device)
 
-  add_executable(glm5next_prompt_moe_parity tests/models/glm5next/prompt_moe_parity.cpp)
+  add_executable(glm5next_prompt_moe_parity tools/HosoVerify/tests/cpp/models/glm5next/prompt_moe_parity.cpp)
 
   target_include_directories(glm5next_prompt_moe_parity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1354,7 +1354,7 @@ if(BUILD_TESTING)
 
   # cache sizing from geometry (pure arithmetic, no GPU)
 
-  add_executable(glm5next_cache_test tests/models/glm5next/cache_test.cpp)
+  add_executable(glm5next_cache_test tools/HosoVerify/tests/cpp/models/glm5next/cache_test.cpp)
 
   target_include_directories(glm5next_cache_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1366,7 +1366,7 @@ if(BUILD_TESTING)
 
   # the load pipeline: plan placed by the loader lands each weight's bytes exactly on the device (needs a GPU)
 
-  add_executable(glm5next_place_test tests/models/glm5next/place_test.cpp)
+  add_executable(glm5next_place_test tools/HosoVerify/tests/cpp/models/glm5next/place_test.cpp)
 
   target_include_directories(glm5next_place_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1378,7 +1378,7 @@ if(BUILD_TESTING)
 
   # the three cache buffers: alloc, (sequence,layer) layout, zero-init (needs a GPU)
 
-  add_executable(glm5next_cache_buf_test tests/models/glm5next/cache_buf_test.cpp)
+  add_executable(glm5next_cache_buf_test tools/HosoVerify/tests/cpp/models/glm5next/cache_buf_test.cpp)
 
   target_include_directories(glm5next_cache_buf_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1390,7 +1390,7 @@ if(BUILD_TESTING)
 
   # what the adapter answers, through the registry and the tool grammar built from it (no GPU)
 
-  add_executable(glm5next_adapter_test tests/models/glm5next/adapter_test.cpp)
+  add_executable(glm5next_adapter_test tools/HosoVerify/tests/cpp/models/glm5next/adapter_test.cpp)
 
   target_include_directories(glm5next_adapter_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1654,7 +1654,7 @@ if(BUILD_TESTING)
 
   # the reader refuses a duplicate tensor name at open, naming it (a synthetic GGUF: no model, no GPU)
 
-  add_executable(gguf_reader_test tests/artifact/gguf_reader_test.cpp)
+  add_executable(gguf_reader_test tools/HosoVerify/tests/cpp/artifact/gguf_reader_test.cpp)
 
   target_link_libraries(gguf_reader_test PRIVATE artifact)
 
@@ -1664,7 +1664,7 @@ if(BUILD_TESTING)
 
   # a split model's shards and their joint view: missing shard, split keys, duplicates, truncation (synthetic)
 
-  add_executable(gguf_split_test tests/core/gguf_split_test.cpp)
+  add_executable(gguf_split_test tools/HosoVerify/tests/cpp/core/gguf_split_test.cpp)
 
   target_include_directories(gguf_split_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1676,7 +1676,7 @@ if(BUILD_TESTING)
 
   # the adapter registry: lookup by architecture, geometry from metadata, the DeepSeek skeleton (synthetic)
 
-  add_executable(adapter_registry_test tests/model/adapter_registry_test.cpp)
+  add_executable(adapter_registry_test tools/HosoVerify/tests/cpp/model/adapter_registry_test.cpp)
 
   target_include_directories(adapter_registry_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1688,7 +1688,7 @@ if(BUILD_TESTING)
 
   # the batch check on a fake session: sound, a late commit, and a late commit only the control pass sees (CPU)
 
-  add_executable(batch_check_test tests/model/batch_check_test.cpp)
+  add_executable(batch_check_test tools/HosoVerify/tests/cpp/model/batch_check_test.cpp)
 
   target_include_directories(batch_check_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src ${_gpu_include_directories})
 
@@ -1700,7 +1700,7 @@ if(BUILD_TESTING)
 
   # several sessions' windows as one window of segments, and the composition graphs' eviction (header-only, CPU)
 
-  add_executable(batch_window_test tests/model/batch_window_test.cpp)
+  add_executable(batch_window_test tools/HosoVerify/tests/cpp/model/batch_window_test.cpp)
 
   target_include_directories(batch_window_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include ${_gpu_include_directories})
 
@@ -1710,7 +1710,7 @@ if(BUILD_TESTING)
 
   # a composition's graph that finds no device memory: the batch goes on without it (GPU)
 
-  add_executable(batch_graph_memory_test tests/model/batch_graph_memory_test.cu)
+  add_executable(batch_graph_memory_test tools/HosoVerify/tests/cpp/model/batch_graph_memory_test.cu)
 
   target_include_directories(batch_graph_memory_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -1722,7 +1722,7 @@ if(BUILD_TESTING)
 
   # the real adapters, through the program's registration (needs the CUDA runtime, not a GPU's work)
 
-  add_executable(adapter_builtin_test tests/model/adapter_builtin_test.cpp)
+  add_executable(adapter_builtin_test tools/HosoVerify/tests/cpp/model/adapter_builtin_test.cpp)
 
   target_link_libraries(adapter_builtin_test PRIVATE models grammar tiers platform)
 
@@ -1792,7 +1792,7 @@ if(BUILD_TESTING)
 
   # the split of a layer's RAM experts between the cards (no GPU)
 
-  add_executable(peer_take_test tests/prefill/peer_take_test.cpp)
+  add_executable(peer_take_test tools/HosoVerify/tests/cpp/prefill/peer_take_test.cpp)
 
   target_include_directories(peer_take_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -1802,7 +1802,7 @@ if(BUILD_TESTING)
 
   # the layer's share rates from two cards' rates and the geometry (no GPU)
 
-  add_executable(share_rates_test tests/prefill/share_rates_test.cpp)
+  add_executable(share_rates_test tools/HosoVerify/tests/cpp/prefill/share_rates_test.cpp)
 
   target_include_directories(share_rates_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -1812,7 +1812,7 @@ if(BUILD_TESTING)
 
   # the two-pass QSA scorer's bound and cut-off rule (no GPU)
 
-  add_executable(qsa_two_pass_test tests/models/qwen4exp/kernels/qsa_two_pass_test.cpp)
+  add_executable(qsa_two_pass_test tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/qsa_two_pass_test.cpp)
 
   target_include_directories(qsa_two_pass_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -1852,7 +1852,7 @@ if(BUILD_TESTING)
 
   # the logit_bias protocol key: what parses and what is refused (host only)
 
-  add_executable(logit_bias_test tests/core/logit_bias_test.cpp)
+  add_executable(logit_bias_test tools/HosoVerify/tests/cpp/core/logit_bias_test.cpp)
 
   target_include_directories(logit_bias_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -1860,7 +1860,7 @@ if(BUILD_TESTING)
 
   # every model that batches sizes its batch windows from --max-running through core::batch_window_rows (host only)
 
-  add_executable(batch_rows_test tests/model/batch_rows_test.cpp)
+  add_executable(batch_rows_test tools/HosoVerify/tests/cpp/model/batch_rows_test.cpp)
 
   target_include_directories(batch_rows_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include ${CMAKE_CURRENT_SOURCE_DIR}/engine/src
 
@@ -2200,7 +2200,7 @@ if(HOSOHOSO_MODEL_QWEN4EXP)
 
 if(BUILD_TESTING)
 
-  add_executable(qsa_prompt_attn_parity tests/models/qwen4exp/kernels/qsa_prompt_attn_parity.cpp)
+  add_executable(qsa_prompt_attn_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/qsa_prompt_attn_parity.cpp)
 
   target_include_directories(qsa_prompt_attn_parity PRIVATE ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})
 
@@ -2218,7 +2218,7 @@ endif()
 
 if(BUILD_TESTING)
 
-  add_executable(qsa_topk_active_parity tests/models/qwen4exp/kernels/qsa_topk_active_parity.cpp)
+  add_executable(qsa_topk_active_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/qsa_topk_active_parity.cpp)
 
   target_include_directories(qsa_topk_active_parity PRIVATE ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})
 
@@ -2336,7 +2336,7 @@ if(BUILD_TESTING)
 
   if(HOSOHOSO_MODEL_QWEN4EXP)
 
-  add_executable(file_expert_source_test tests/core/file_expert_source_test.cpp)
+  add_executable(file_expert_source_test tools/HosoVerify/tests/cpp/core/file_expert_source_test.cpp)
 
   target_link_libraries(file_expert_source_test PRIVATE model_qwen4exp_engine)
 
@@ -2350,7 +2350,7 @@ if(BUILD_TESTING)
 
 
 
-  add_executable(peer_reassign_test tests/core/peer_reassign_test.cpp)
+  add_executable(peer_reassign_test tools/HosoVerify/tests/cpp/core/peer_reassign_test.cpp)
 
   target_link_libraries(peer_reassign_test PRIVATE tiers)
 
@@ -2362,7 +2362,7 @@ if(BUILD_TESTING)
 
 
 
-  add_executable(host_registration_test tests/core/host_registration_test.cpp)
+  add_executable(host_registration_test tools/HosoVerify/tests/cpp/core/host_registration_test.cpp)
 
   target_link_libraries(host_registration_test PRIVATE tiers)
 
@@ -2380,7 +2380,7 @@ if(HOSOHOSO_MODEL_QWEN4EXP)
 
 if(BUILD_TESTING)
 
-  add_executable(expert_profile_save_test tests/core/expert_profile_save_test.cpp)
+  add_executable(expert_profile_save_test tools/HosoVerify/tests/cpp/core/expert_profile_save_test.cpp)
 
   target_link_libraries(expert_profile_save_test PRIVATE model_qwen4exp_engine)
 
@@ -2400,7 +2400,7 @@ if(BUILD_TESTING)
 
   # the shape check over a synthetic weight table: the canonical shapes pass, one wrong dimension or form fails
 
-  add_executable(layout_check_test tests/core/layout_check_test.cpp)
+  add_executable(layout_check_test tools/HosoVerify/tests/cpp/core/layout_check_test.cpp)
 
   target_link_libraries(layout_check_test PRIVATE model_qwen4exp_engine core)
 
@@ -2408,7 +2408,7 @@ if(BUILD_TESTING)
 
   # the expert layout text: real models' layouts and the refusals
 
-  add_executable(expert_layout_test tests/core/expert_layout_test.cpp)
+  add_executable(expert_layout_test tools/HosoVerify/tests/cpp/core/expert_layout_test.cpp)
 
   target_link_libraries(expert_layout_test PRIVATE model_qwen4exp_engine)
 
@@ -2422,11 +2422,11 @@ if(BUILD_TESTING)
 
   add_executable(core_header_tests
 
-    tests/core/core_header_suite_main.cpp
+    tools/HosoVerify/tests/cpp/core/core_header_suite_main.cpp
 
-    tests/core/conversation_cache_test.cpp
+    tools/HosoVerify/tests/cpp/core/conversation_cache_test.cpp
 
-    tests/core/resident_pack_room_test.cpp)
+    tools/HosoVerify/tests/cpp/core/resident_pack_room_test.cpp)
 
   target_link_libraries(core_header_tests PRIVATE platform)
 
@@ -2436,7 +2436,7 @@ if(BUILD_TESTING)
 
   # allocator and the OS memory query, and nothing from the GPU runtime.
 
-  add_executable(conversation_memory_test tests/core/conversation_memory_test.cpp engine/src/core/conversation_memory.cpp)
+  add_executable(conversation_memory_test tools/HosoVerify/tests/cpp/core/conversation_memory_test.cpp engine/src/core/conversation_memory.cpp)
 
   target_include_directories(conversation_memory_test PRIVATE engine/include)
 
@@ -2444,7 +2444,7 @@ if(BUILD_TESTING)
 
   hosohoso_cpu_test(NAME conversation_memory_test COMMAND conversation_memory_test)
 
-  add_executable(checkpoint_transfer_test tests/core/checkpoint_transfer_test.cpp)
+  add_executable(checkpoint_transfer_test tools/HosoVerify/tests/cpp/core/checkpoint_transfer_test.cpp)
 
   target_link_libraries(checkpoint_transfer_test PRIVATE core)
 
@@ -2452,7 +2452,7 @@ if(BUILD_TESTING)
 
   set_tests_properties(checkpoint_transfer_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
-  add_executable(region_copy_test tests/core/region_copy_test.cpp)
+  add_executable(region_copy_test tools/HosoVerify/tests/cpp/core/region_copy_test.cpp)
 
   target_link_libraries(region_copy_test PRIVATE core)
 
@@ -2462,7 +2462,7 @@ if(BUILD_TESTING)
 
   if(HOSOHOSO_MODEL_QWEN4EXP)
 
-  add_executable(conversation_validation_test tests/core/conversation_validation_test.cpp)
+  add_executable(conversation_validation_test tools/HosoVerify/tests/cpp/core/conversation_validation_test.cpp)
 
   target_link_libraries(conversation_validation_test PRIVATE model_qwen4exp_engine)
 
@@ -2472,7 +2472,7 @@ if(BUILD_TESTING)
 
   # the disk tier: write, match, cut reads (queued and from the file, in a fresh store), corruption, identity, budget
 
-  add_executable(conversation_store_test tests/core/conversation_store_test.cpp)
+  add_executable(conversation_store_test tools/HosoVerify/tests/cpp/core/conversation_store_test.cpp)
 
   target_link_libraries(conversation_store_test PRIVATE model_qwen4exp_engine)
 
@@ -2488,7 +2488,7 @@ if(BUILD_TESTING)
 
   if(NOT WIN32)
 
-    add_executable(conversation_transfer_test tests/core/conversation_validation_test.cpp)
+    add_executable(conversation_transfer_test tools/HosoVerify/tests/cpp/core/conversation_validation_test.cpp)
 
     target_compile_definitions(conversation_transfer_test PRIVATE CONVERSATION_TEST_TRANSFERS)
 
@@ -2506,7 +2506,7 @@ if(BUILD_TESTING)
 
   endif()
 
-  add_executable(conversation_snapshot_test tests/core/conversation_snapshot_test.cpp)
+  add_executable(conversation_snapshot_test tools/HosoVerify/tests/cpp/core/conversation_snapshot_test.cpp)
 
   target_link_libraries(conversation_snapshot_test PRIVATE model_qwen4exp_engine)
 
@@ -2516,7 +2516,7 @@ if(BUILD_TESTING)
 
   # the prompt-time layer split's state moves (a layer range into a prompt session, back, into a checkpoint)
 
-  add_executable(prompt_split_state_test tests/core/prompt_split_state_test.cpp)
+  add_executable(prompt_split_state_test tools/HosoVerify/tests/cpp/core/prompt_split_state_test.cpp)
 
   target_link_libraries(prompt_split_state_test PRIVATE model_qwen4exp_engine)
 
@@ -2526,7 +2526,7 @@ if(BUILD_TESTING)
 
   # the .hosohoso reader: table, meta JSON, the GGUF view of the source tensors, the layout text, the hc8 table
 
-  add_executable(model_file_test tests/core/model_file_test.cpp)
+  add_executable(model_file_test tools/HosoVerify/tests/cpp/core/model_file_test.cpp)
 
   target_link_libraries(model_file_test PRIVATE model_qwen4exp_engine)
 
@@ -2538,7 +2538,7 @@ if(BUILD_TESTING)
 
   # a PLE key held unquantized in the dense index stays in the arena; a quantized key row loads as before
 
-  add_executable(native_dense_ple_key_test tests/core/native_dense_ple_key_test.cpp)
+  add_executable(native_dense_ple_key_test tools/HosoVerify/tests/cpp/core/native_dense_ple_key_test.cpp)
 
   target_link_libraries(native_dense_ple_key_test PRIVATE model_qwen4exp_engine models)
 
@@ -2550,7 +2550,7 @@ if(BUILD_TESTING)
 
   # per-layer admission on a sized cache starts each layer in its own range
 
-  add_executable(expert_cache_per_layer_test tests/core/expert_cache_per_layer_test.cpp)
+  add_executable(expert_cache_per_layer_test tools/HosoVerify/tests/cpp/core/expert_cache_per_layer_test.cpp)
 
   target_link_libraries(expert_cache_per_layer_test PRIVATE model_qwen4exp_engine)
 
@@ -2558,7 +2558,7 @@ if(BUILD_TESTING)
 
   set_tests_properties(expert_cache_per_layer_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 
-  add_executable(expert_cache_segmented_test tests/core/expert_cache_segmented_test.cpp)
+  add_executable(expert_cache_segmented_test tools/HosoVerify/tests/cpp/core/expert_cache_segmented_test.cpp)
 
   target_link_libraries(expert_cache_segmented_test PRIVATE model_qwen4exp_engine)
 
@@ -2568,7 +2568,7 @@ if(BUILD_TESTING)
 
   # the window dispatch's exit hygiene: job_of reset on every return, and a plan branch without a residency table
 
-  add_executable(expert_dispatch_test tests/core/expert_dispatch_test.cpp)
+  add_executable(expert_dispatch_test tools/HosoVerify/tests/cpp/core/expert_dispatch_test.cpp)
 
   target_link_libraries(expert_dispatch_test PRIVATE model_qwen4exp_engine)
 
@@ -2578,7 +2578,7 @@ if(BUILD_TESTING)
 
   # seg_start_below: the boundary kv_fit's retry shrinks to, pinned against shrink and slots_after_shrink
 
-  add_executable(expert_cache_seg_start_test tests/core/expert_cache_seg_start_test.cpp)
+  add_executable(expert_cache_seg_start_test tools/HosoVerify/tests/cpp/core/expert_cache_seg_start_test.cpp)
 
   target_link_libraries(expert_cache_seg_start_test PRIVATE model_qwen4exp_engine)
 
@@ -2586,7 +2586,7 @@ if(BUILD_TESTING)
 
   set_tests_properties(expert_cache_seg_start_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 
-  add_executable(file_expert_homes_test tests/core/file_expert_homes_test.cpp)
+  add_executable(file_expert_homes_test tools/HosoVerify/tests/cpp/core/file_expert_homes_test.cpp)
 
   target_link_libraries(file_expert_homes_test PRIVATE model_qwen4exp_engine)
 
@@ -2596,7 +2596,7 @@ if(BUILD_TESTING)
 
   set_tests_properties(file_expert_homes_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
-  add_executable(file_expert_repin_test tests/core/file_expert_repin_test.cpp)
+  add_executable(file_expert_repin_test tools/HosoVerify/tests/cpp/core/file_expert_repin_test.cpp)
 
   target_link_libraries(file_expert_repin_test PRIVATE model_qwen4exp_engine)
 
@@ -2606,7 +2606,7 @@ if(BUILD_TESTING)
 
   set_tests_properties(file_expert_repin_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
-  add_executable(kv_arena_test tests/core/kv_arena_test.cpp)
+  add_executable(kv_arena_test tools/HosoVerify/tests/cpp/core/kv_arena_test.cpp)
 
   target_link_libraries(kv_arena_test PRIVATE model_qwen4exp_engine)
 
@@ -2796,7 +2796,7 @@ if(BUILD_TESTING)
 
   # built from the tokenizer sources with the standard library range checks on, so an out-of-range index aborts the test
 
-  add_executable(tokenizer_test tests/program/tokenizer_test.cpp engine/src/program/tokenizer/bpe.cpp
+  add_executable(tokenizer_test tools/HosoVerify/tests/cpp/program/tokenizer_test.cpp engine/src/program/tokenizer/bpe.cpp
 
                  engine/src/program/tokenizer/pretok_qwen35.cpp engine/src/program/tokenizer/pretok_glm4.cpp
 
@@ -2822,7 +2822,7 @@ if(BUILD_TESTING)
 
   if(HOSOHOSO_BUILD_BENCH)
 
-    add_executable(tokenizer_bench tests/program/tokenizer_bench.cpp)
+    add_executable(tokenizer_bench tools/HosoVerify/tests/cpp/program/tokenizer_bench.cpp)
 
     target_link_libraries(tokenizer_bench PRIVATE tokenizer warnings)
 
@@ -2870,7 +2870,7 @@ if(BUILD_TESTING)
 
   # the host half of the vision library needs no GPU: the decode guard is checked here
 
-  add_executable(vision_preprocess_test tests/vision/preprocess_limit_test.cpp)
+  add_executable(vision_preprocess_test tools/HosoVerify/tests/cpp/vision/preprocess_limit_test.cpp)
 
   target_link_libraries(vision_preprocess_test PRIVATE vision_core)
 
@@ -2878,7 +2878,7 @@ if(BUILD_TESTING)
 
   # the image grid and canvas against the reference processor's sizes and Pillow's pixels (host only)
 
-  add_executable(vision_resize_test tests/vision/preprocess_test.cpp)
+  add_executable(vision_resize_test tools/HosoVerify/tests/cpp/vision/preprocess_test.cpp)
 
   target_link_libraries(vision_resize_test PRIVATE vision_core warnings)
 
@@ -2886,7 +2886,7 @@ if(BUILD_TESTING)
 
   # the CPU vision encoder GEMM (bf16 and fp32 weights): bit-exact 8-lane reference, edge shapes, and invariants
 
-  add_executable(vision_gemm_cpu_test tests/vision/gemm_cpu_test.cpp)
+  add_executable(vision_gemm_cpu_test tools/HosoVerify/tests/cpp/vision/gemm_cpu_test.cpp)
 
   target_include_directories(vision_gemm_cpu_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/src/vision)
 
@@ -2906,7 +2906,7 @@ if(BUILD_TESTING)
 
   # FFmpeg found at run time, or the reason it is not (any machine: CI has no FFmpeg)
 
-  add_executable(ffmpeg_load_test tests/vision/ffmpeg_load_test.cpp)
+  add_executable(ffmpeg_load_test tools/HosoVerify/tests/cpp/vision/ffmpeg_load_test.cpp)
 
   target_link_libraries(ffmpeg_load_test PRIVATE vision_core warnings)
 
@@ -2918,7 +2918,7 @@ if(BUILD_TESTING)
 
   # where this machine has FFmpeg
 
-  add_executable(video_test tests/vision/video_test.cpp)
+  add_executable(video_test tools/HosoVerify/tests/cpp/vision/video_test.cpp)
 
   target_link_libraries(video_test PRIVATE vision_core warnings)
 
@@ -2928,7 +2928,7 @@ if(BUILD_TESTING)
 
   # a prompt's rotary positions with pictures and video groups against the reference's get_rope_index
 
-  add_executable(mrope_positions_test tests/vision/mrope_positions_test.cpp)
+  add_executable(mrope_positions_test tools/HosoVerify/tests/cpp/vision/mrope_positions_test.cpp)
 
   target_link_libraries(mrope_positions_test PRIVATE vision_core warnings)
 
@@ -2940,7 +2940,7 @@ if(BUILD_TESTING)
 
   if(HOSOHOSO_FFMPEG_HEADERS)
 
-    add_executable(ffmpeg_abi_test tests/vision/ffmpeg_abi_test.cpp)
+    add_executable(ffmpeg_abi_test tools/HosoVerify/tests/cpp/vision/ffmpeg_abi_test.cpp)
 
     target_include_directories(ffmpeg_abi_test PRIVATE engine/include ${HOSOHOSO_FFMPEG_HEADERS})
 
@@ -3216,7 +3216,7 @@ endif()
 
 # model's geometry (GPU, synthetic, no model; --bench times the window kernel)
 
-add_executable(route_tail_skip_parity tests/kernels/route_tail_skip_parity.cpp)
+add_executable(route_tail_skip_parity tools/HosoVerify/tests/cpp/kernels/route_tail_skip_parity.cpp)
 
 target_include_directories(route_tail_skip_parity PRIVATE ${_gpu_include_directories})
 
@@ -3228,13 +3228,13 @@ set_tests_properties(route_tail_skip_parity PROPERTIES SKIP_RETURN_CODE 77)
 
 if(HOSOHOSO_BUILD_BENCH)
 
-  add_executable(dense_window_bench tests/kernels/dense_window_bench.cpp)
+  add_executable(dense_window_bench tools/HosoVerify/tests/cpp/kernels/dense_window_bench.cpp)
 
   target_link_libraries(dense_window_bench PRIVATE kernels mmq ${_gpu_runtime_target})
 
 endif()
 
-add_executable(dense_ops_parity tests/kernels/dense_ops_parity.cpp)
+add_executable(dense_ops_parity tools/HosoVerify/tests/cpp/kernels/dense_ops_parity.cpp)
 
 target_link_libraries(dense_ops_parity PRIVATE kernels ${_gpu_runtime_target})
 
@@ -3242,7 +3242,7 @@ hosohoso_gpu_test(NAME dense_ops_parity COMMAND dense_ops_parity)
 
 set_tests_properties(dense_ops_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
-add_executable(nvfp4_planes_test tests/kernels/nvfp4_planes_test.cpp)
+add_executable(nvfp4_planes_test tools/HosoVerify/tests/cpp/kernels/nvfp4_planes_test.cpp)
 
 target_link_libraries(nvfp4_planes_test PRIVATE kernels ${_gpu_runtime_target})
 
@@ -3250,7 +3250,7 @@ hosohoso_gpu_test(NAME nvfp4_planes_test COMMAND nvfp4_planes_test)
 
 set_tests_properties(nvfp4_planes_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
-add_executable(gdn_seg_split_parity tests/kernels/gdn_seg_split_parity.cpp)
+add_executable(gdn_seg_split_parity tools/HosoVerify/tests/cpp/kernels/gdn_seg_split_parity.cpp)
 
 target_link_libraries(gdn_seg_split_parity PRIVATE kernels ${_gpu_runtime_target})
 
@@ -3258,13 +3258,13 @@ hosohoso_gpu_test(NAME gdn_seg_split_parity COMMAND gdn_seg_split_parity)
 
 set_tests_properties(gdn_seg_split_parity PROPERTIES SKIP_RETURN_CODE 77)
 
-add_executable(moe_ffn_parity tests/kernels/moe_ffn_parity.cpp)
+add_executable(moe_ffn_parity tools/HosoVerify/tests/cpp/kernels/moe_ffn_parity.cpp)
 
 target_link_libraries(moe_ffn_parity PRIVATE kernels ${_gpu_runtime_target})
 
 hosohoso_gpu_test(NAME moe_ffn_parity COMMAND moe_ffn_parity)
 
-add_executable(moe_mxfp8_tile_parity tests/kernels/moe_mxfp8_tile_parity.cpp)
+add_executable(moe_mxfp8_tile_parity tools/HosoVerify/tests/cpp/kernels/moe_mxfp8_tile_parity.cpp)
 
 target_link_libraries(moe_mxfp8_tile_parity PRIVATE kernels ${_gpu_runtime_target})
 
@@ -3272,13 +3272,13 @@ hosohoso_gpu_test(NAME moe_mxfp8_tile_parity COMMAND moe_mxfp8_tile_parity)
 
 set_tests_properties(moe_mxfp8_tile_parity PROPERTIES SKIP_RETURN_CODE 77)
 
-add_executable(q8_wide_window_test tests/kernels/q8_wide_window_test.cpp)
+add_executable(q8_wide_window_test tools/HosoVerify/tests/cpp/kernels/q8_wide_window_test.cpp)
 
 target_link_libraries(q8_wide_window_test PRIVATE window_gemm kernels ${_gpu_runtime_target})
 
 hosohoso_gpu_test(NAME q8_wide_window_test COMMAND q8_wide_window_test)
 
-add_executable(window_gemm_parity tests/kernels/window_gemm_parity.cpp)
+add_executable(window_gemm_parity tools/HosoVerify/tests/cpp/kernels/window_gemm_parity.cpp)
 
 target_link_libraries(window_gemm_parity PRIVATE window_gemm kernels core ${_gpu_runtime_target})
 
@@ -3288,7 +3288,7 @@ set_tests_properties(window_gemm_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 9
 
 # a second card planned as the main card gives its window products bit for bit (two GPUs; skipped without)
 
-add_executable(window_gemm_two_gpu tests/kernels/window_gemm_two_gpu.cpp)
+add_executable(window_gemm_two_gpu tools/HosoVerify/tests/cpp/kernels/window_gemm_two_gpu.cpp)
 
 target_link_libraries(window_gemm_two_gpu PRIVATE window_gemm kernels ${_gpu_runtime_target})
 
@@ -3298,7 +3298,7 @@ set_tests_properties(window_gemm_two_gpu PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 
 
 # the FP8 and FP4 codes as bf16x2 (narrow_bf16.cuh): the direct cvt (CUDA 13.2+) and the f16 route, every input
 
-add_executable(narrow_bf16_parity tests/kernels/narrow_bf16_parity.cu)
+add_executable(narrow_bf16_parity tools/HosoVerify/tests/cpp/kernels/narrow_bf16_parity.cu)
 
 set_target_properties(narrow_bf16_parity PROPERTIES CUDA_ARCHITECTURES ${HOSOHOSO_CUDA_ARCH_A})
 
@@ -3310,7 +3310,7 @@ hosohoso_gpu_test(NAME narrow_bf16_parity COMMAND narrow_bf16_parity)
 
 set_tests_properties(narrow_bf16_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
-add_executable(gqa_attn_parity tests/kernels/gqa_attn_parity.cpp)
+add_executable(gqa_attn_parity tools/HosoVerify/tests/cpp/kernels/gqa_attn_parity.cpp)
 
 target_link_libraries(gqa_attn_parity PRIVATE kernels ${_gpu_runtime_target})
 
@@ -3320,7 +3320,7 @@ set_tests_properties(gqa_attn_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
 # a cache split in two places (K/V streaming): every attention kernel and the cache writes bitwise their one-buffer launches
 
-add_executable(gqa_far_parity tests/kernels/gqa_far_parity.cpp)
+add_executable(gqa_far_parity tools/HosoVerify/tests/cpp/kernels/gqa_far_parity.cpp)
 
 target_link_libraries(gqa_far_parity PRIVATE kernels ${_gpu_runtime_target})
 
@@ -3330,7 +3330,7 @@ set_tests_properties(gqa_far_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
 # the block drafters' window attention at the DSpark geometry (--bench times the full layer's call at 4K..160K cells)
 
-add_executable(gqa_window_parity tests/kernels/gqa_window_parity.cpp)
+add_executable(gqa_window_parity tools/HosoVerify/tests/cpp/kernels/gqa_window_parity.cpp)
 
 target_link_libraries(gqa_window_parity PRIVATE kernels ${_gpu_runtime_target})
 
@@ -3338,7 +3338,7 @@ hosohoso_gpu_test(NAME gqa_window_parity COMMAND gqa_window_parity)
 
 set_tests_properties(gqa_window_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
-add_executable(iq_parity tests/kernels/iq_parity.cpp)
+add_executable(iq_parity tools/HosoVerify/tests/cpp/kernels/iq_parity.cpp)
 
 target_include_directories(iq_parity PRIVATE ${_gpu_include_directories})
 
@@ -3358,7 +3358,7 @@ hosohoso_embed_manifest(iq_parity)
 
 # the model registry: models by shape, quants by tensor format (CPU)
 
-add_executable(model_registry_test tests/program/model_registry_test.cpp)
+add_executable(model_registry_test tools/HosoVerify/tests/cpp/program/model_registry_test.cpp)
 
 target_link_libraries(model_registry_test PRIVATE models engine_session platform warnings)
 
@@ -3374,7 +3374,7 @@ set_tests_properties(model_registry_test PROPERTIES TIMEOUT 60)
 
 # tools/check_benchmarks.py (python3)
 
-add_executable(community_row_test tests/program/community_row_test.cpp)
+add_executable(community_row_test tools/HosoVerify/tests/cpp/program/community_row_test.cpp)
 
 target_link_libraries(community_row_test PRIVATE engine_session platform warnings)
 
@@ -3436,7 +3436,7 @@ if(Python3_Interpreter_FOUND)
 
   # protocol lines written from several threads each arrive whole on stdout
 
-  add_executable(protocol_test tests/core/protocol_test.cpp)
+  add_executable(protocol_test tools/HosoVerify/tests/cpp/core/protocol_test.cpp)
 
   target_include_directories(protocol_test PRIVATE engine/include)
 
@@ -3602,7 +3602,7 @@ endif()
 
 # bytes, with the flag off as the negative control (synthetic, GPU, no model; the control assumes 32-lane warps)
 
-add_executable(mmvq_multi_parity tests/kernels/mmvq_multi_parity.cpp)
+add_executable(mmvq_multi_parity tools/HosoVerify/tests/cpp/kernels/mmvq_multi_parity.cpp)
 
 target_include_directories(mmvq_multi_parity PRIVATE ${_gpu_include_directories})
 
@@ -3614,7 +3614,7 @@ hosohoso_gpu_test(NAME mmvq_multi_parity COMMAND mmvq_multi_parity)
 
 # position/width invariance, CUDA Graph capture, and L2-cold microbench (--bench)
 
-add_executable(mmvq_wide_parity tests/kernels/mmvq_wide_parity.cpp)
+add_executable(mmvq_wide_parity tools/HosoVerify/tests/cpp/kernels/mmvq_wide_parity.cpp)
 
 target_include_directories(mmvq_wide_parity PRIVATE ${_gpu_include_directories})
 
@@ -3626,7 +3626,7 @@ hosohoso_gpu_test(NAME mmvq_wide_parity COMMAND mmvq_wide_parity)
 
 # (synthetic at the real width, GPU, no model; --bench adds the microbench)
 
-add_executable(q80_screen_parity tests/kernels/q80_screen_parity.cpp)
+add_executable(q80_screen_parity tools/HosoVerify/tests/cpp/kernels/q80_screen_parity.cpp)
 
 target_include_directories(q80_screen_parity PRIVATE ${_gpu_include_directories})
 
@@ -3634,7 +3634,7 @@ target_link_libraries(q80_screen_parity PRIVATE kernels ${_gpu_runtime_target})
 
 hosohoso_gpu_test(NAME q80_screen_parity COMMAND q80_screen_parity)
 
-add_executable(q6k_vhead_parity tests/kernels/q6k_vhead_parity.cpp)
+add_executable(q6k_vhead_parity tools/HosoVerify/tests/cpp/kernels/q6k_vhead_parity.cpp)
 
 target_include_directories(q6k_vhead_parity PRIVATE ${_gpu_include_directories})
 
@@ -3648,7 +3648,7 @@ if(HOSOHOSO_MODEL_QWEN4EXP)
 
 # the decode GDN block against the per-stage verify kernels, bitwise (synthetic, GPU, no model; --bench)
 
-add_executable(dec_gdn_parity tests/models/qwen4exp/kernels/dec_gdn_parity.cpp)
+add_executable(dec_gdn_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/dec_gdn_parity.cpp)
 
 target_include_directories(dec_gdn_parity PRIVATE ${_gpu_include_directories})
 
@@ -3662,7 +3662,7 @@ set_tests_properties(dec_gdn_parity PROPERTIES SKIP_RETURN_CODE 77)
 
 # no model; --bench)
 
-add_executable(gdn_head_split_parity tests/models/qwen4exp/kernels/gdn_head_split_parity.cpp)
+add_executable(gdn_head_split_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/gdn_head_split_parity.cpp)
 
 target_include_directories(gdn_head_split_parity PRIVATE ${_gpu_include_directories})
 
@@ -3676,7 +3676,7 @@ set_tests_properties(gdn_head_split_parity PROPERTIES SKIP_RETURN_CODE 77)
 
 # (GPU, synthetic, no model; --bench times each behind a burst of expert copies on another stream)
 
-add_executable(dm_table_put_parity tests/models/qwen4exp/kernels/dm_table_put_parity.cpp)
+add_executable(dm_table_put_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/dm_table_put_parity.cpp)
 
 target_include_directories(dm_table_put_parity PRIVATE ${_gpu_include_directories})
 
@@ -3690,7 +3690,7 @@ set_tests_properties(dm_table_put_parity PROPERTIES SKIP_RETURN_CODE 77)
 
 # no model; --bench times it beside the native router)
 
-add_executable(route_prior_parity tests/models/qwen4exp/kernels/route_prior_parity.cpp)
+add_executable(route_prior_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/route_prior_parity.cpp)
 
 target_include_directories(route_prior_parity PRIVATE ${_gpu_include_directories})
 
@@ -3702,7 +3702,7 @@ set_tests_properties(route_prior_parity PROPERTIES SKIP_RETURN_CODE 77)
 
 # the router that plans its rows itself against the router and resident_plan, bitwise (GPU, synthetic, no model)
 
-add_executable(route_plan_parity tests/models/qwen4exp/kernels/route_plan_parity.cpp)
+add_executable(route_plan_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/route_plan_parity.cpp)
 
 target_include_directories(route_plan_parity PRIVATE ${_gpu_include_directories})
 
@@ -3716,7 +3716,7 @@ set_tests_properties(route_plan_parity PROPERTIES SKIP_RETURN_CODE 77)
 
 # stream writes (GPU, synthetic, no model; --bench)
 
-add_executable(pair_snapshot_parity tests/models/qwen4exp/kernels/pair_snapshot_parity.cpp)
+add_executable(pair_snapshot_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/pair_snapshot_parity.cpp)
 
 target_include_directories(pair_snapshot_parity PRIVATE ${_gpu_include_directories})
 
@@ -3728,7 +3728,7 @@ set_tests_properties(pair_snapshot_parity PROPERTIES SKIP_RETURN_CODE 77)
 
 # dense_tc (DEC_DTC) against native_mmvq: its columns' T contract bitwise, its error vs the dp4a kernels
 
-add_executable(dense_tc_parity tests/models/qwen4exp/kernels/dense_tc_parity.cpp)
+add_executable(dense_tc_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/dense_tc_parity.cpp)
 
 target_include_directories(dense_tc_parity PRIVATE ${_gpu_include_directories})
 
@@ -3740,7 +3740,7 @@ set_tests_properties(dense_tc_parity PROPERTIES SKIP_RETURN_CODE 77)
 
 # the DEC_COMMIT launches against the commit graph's per-layer calls, bitwise (synthetic, GPU; --bench)
 
-add_executable(dec_commit_parity tests/models/qwen4exp/kernels/dec_commit_parity.cpp)
+add_executable(dec_commit_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/dec_commit_parity.cpp)
 
 target_include_directories(dec_commit_parity PRIVATE ${_gpu_include_directories})
 
@@ -3758,7 +3758,7 @@ endif()
 
 # (GPU, synthetic, no model; --bench adds timings)
 
-add_executable(iq_multi_parity tests/kernels/iq_multi_parity.cpp)
+add_executable(iq_multi_parity tools/HosoVerify/tests/cpp/kernels/iq_multi_parity.cpp)
 
 target_include_directories(iq_multi_parity PRIVATE ${_gpu_include_directories})
 
@@ -3772,7 +3772,7 @@ if(HOSOHOSO_MODEL_QWEN4EXP)
 
 # CPU reference, output and state (GPU, synthetic, no model; --bench adds timings)
 
-add_executable(gdn_chunk_parity tests/models/qwen4exp/prefill/gdn_chunk_parity.cu)
+add_executable(gdn_chunk_parity tools/HosoVerify/tests/cpp/models/qwen4exp/prefill/gdn_chunk_parity.cu)
 
 target_link_libraries(gdn_chunk_parity PRIVATE model_qwen4exp_prefill ${_gpu_runtime_target})
 
@@ -3784,7 +3784,7 @@ hosohoso_gpu_test(NAME gdn_chunk_parity COMMAND gdn_chunk_parity)
 
 # against the bf16 ones (GPU, synthetic, no model; --bench adds timings)
 
-add_executable(hc8_parity tests/models/qwen4exp/kernels/hc8_parity.cpp)
+add_executable(hc8_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/hc8_parity.cpp)
 
 target_include_directories(hc8_parity PRIVATE ${_gpu_include_directories})
 
@@ -3796,7 +3796,7 @@ hosohoso_gpu_test(NAME hc8_parity COMMAND hc8_parity)
 
 # no model; --bench adds timings of a window's calls in a graph)
 
-add_executable(native_grouped_parity tests/models/qwen4exp/kernels/native_grouped_parity.cpp)
+add_executable(native_grouped_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/native_grouped_parity.cpp)
 
 target_include_directories(native_grouped_parity PRIVATE ${_gpu_include_directories})
 
@@ -3814,7 +3814,7 @@ set_tests_properties(native_grouped_parity_glue PROPERTIES TIMEOUT 300)
 
 # kernel vs grouped, the CPU tier vs its row kernels, all against a double reference
 
-add_executable(mixed_gu_parity tests/models/qwen4exp/kernels/mixed_gu_parity.cpp)
+add_executable(mixed_gu_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/mixed_gu_parity.cpp)
 
 target_include_directories(mixed_gu_parity PRIVATE ${_gpu_include_directories})
 
@@ -3824,7 +3824,7 @@ hosohoso_gpu_test(NAME mixed_gu_parity COMMAND mixed_gu_parity)
 
 set_tests_properties(mixed_gu_parity PROPERTIES TIMEOUT 300)
 
-add_executable(shared_expert_parity tests/models/qwen4exp/kernels/shared_expert_parity.cpp)
+add_executable(shared_expert_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/shared_expert_parity.cpp)
 
 target_include_directories(shared_expert_parity PRIVATE ${_gpu_include_directories})
 
@@ -3838,7 +3838,7 @@ hosohoso_gpu_test(NAME shared_expert_parity COMMAND shared_expert_parity --selft
 
 if(HOSOHOSO_BUILD_BENCH)
 
-  add_executable(pk_moe_bench tests/models/qwen4exp/kernels/pk_moe_bench.cpp)
+  add_executable(pk_moe_bench tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/pk_moe_bench.cpp)
 
   target_include_directories(pk_moe_bench PRIVATE ${_gpu_include_directories})
 
@@ -3848,7 +3848,7 @@ endif()
 
 
 
-add_executable(hc_fused_parity tests/models/qwen4exp/kernels/hc_fused_parity.cpp)
+add_executable(hc_fused_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/hc_fused_parity.cpp)
 
 target_include_directories(hc_fused_parity PRIVATE ${_gpu_include_directories})
 
@@ -3856,7 +3856,7 @@ target_link_libraries(hc_fused_parity PRIVATE model_qwen4exp_kernels ${_gpu_runt
 
 hosohoso_gpu_test(NAME hc_fused_parity COMMAND hc_fused_parity 20 1 8 --check-only --stress 200)
 
-add_executable(hc_fp8_mix_parity tests/models/qwen4exp/kernels/hc_fp8_mix_parity.cpp)
+add_executable(hc_fp8_mix_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/hc_fp8_mix_parity.cpp)
 
 target_include_directories(hc_fp8_mix_parity PRIVATE ${_gpu_include_directories})
 
@@ -3868,7 +3868,7 @@ hosohoso_gpu_test(NAME hc_fp8_mix_parity COMMAND hc_fp8_mix_parity)
 
 # synthetic, no model; --bench adds timings)
 
-add_executable(hc_fp8_mix_ref_parity tests/models/qwen4exp/kernels/hc_fp8_mix_ref_parity.cu)
+add_executable(hc_fp8_mix_ref_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/hc_fp8_mix_ref_parity.cu)
 
 set_target_properties(hc_fp8_mix_ref_parity PROPERTIES CUDA_ARCHITECTURES ${HOSOHOSO_CUDA_ARCH_A})
 
@@ -3880,7 +3880,7 @@ hosohoso_gpu_test(NAME hc_fp8_mix_ref_parity COMMAND hc_fp8_mix_ref_parity)
 
 set_tests_properties(hc_fp8_mix_ref_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
-add_executable(mid_chain_parity tests/models/qwen4exp/kernels/mid_chain_parity.cpp)
+add_executable(mid_chain_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/mid_chain_parity.cpp)
 
 target_include_directories(mid_chain_parity PRIVATE ${_gpu_include_directories})
 
@@ -3898,7 +3898,7 @@ set_tests_properties(mid_chain_parity_a3b PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT
 
 # release and is bitwise, past it the waits give up through the abort word instead of trapping
 
-add_executable(mid_chain_hold tests/models/qwen4exp/kernels/mid_chain_parity.cpp engine/src/models/qwen4exp/kernels/mid_chain.cu)
+add_executable(mid_chain_hold tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/mid_chain_parity.cpp engine/src/models/qwen4exp/kernels/mid_chain.cu)
 
 target_include_directories(mid_chain_hold PRIVATE ${_gpu_include_directories})
 
@@ -3912,7 +3912,7 @@ hosohoso_gpu_test(NAME mid_chain_hold_abort COMMAND mid_chain_hold 1 --hold 600)
 
 set_tests_properties(mid_chain_hold mid_chain_hold_abort PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
-add_executable(qsa_mid_parity tests/models/qwen4exp/kernels/qsa_mid_parity.cpp)
+add_executable(qsa_mid_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/qsa_mid_parity.cpp)
 
 target_include_directories(qsa_mid_parity PRIVATE ${_gpu_include_directories})
 
@@ -3922,7 +3922,7 @@ hosohoso_gpu_test(NAME qsa_mid_parity COMMAND qsa_mid_parity)
 
 set_tests_properties(qsa_mid_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
 
-add_executable(gr_parity tests/models/qwen4exp/kernels/gr_parity.cpp)
+add_executable(gr_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/gr_parity.cpp)
 
 target_include_directories(gr_parity PRIVATE ${_gpu_include_directories})
 
@@ -3932,7 +3932,7 @@ hosohoso_gpu_test(NAME gr_parity COMMAND gr_parity --selftest)
 
 
 
-add_executable(gdn_parity tests/models/qwen4exp/kernels/gdn_parity.cpp)
+add_executable(gdn_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/gdn_parity.cpp)
 
 target_include_directories(gdn_parity PRIVATE ${_gpu_include_directories})
 
@@ -3942,7 +3942,7 @@ hosohoso_gpu_test(NAME gdn_parity COMMAND gdn_parity --selftest)
 
 
 
-add_executable(s2_gemv_q8_parity tests/models/qwen4exp/kernels/s2_gemv_q8_parity.cpp)
+add_executable(s2_gemv_q8_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/s2_gemv_q8_parity.cpp)
 
 target_include_directories(s2_gemv_q8_parity PRIVATE ${_gpu_include_directories})
 
@@ -3954,7 +3954,7 @@ endif()
 
 
 
-add_executable(sampler_parity tests/kernels/sampler_parity.cpp)
+add_executable(sampler_parity tools/HosoVerify/tests/cpp/kernels/sampler_parity.cpp)
 
 target_include_directories(sampler_parity PRIVATE ${_gpu_include_directories})
 
@@ -3968,7 +3968,7 @@ hosohoso_gpu_test(NAME sampler_drawn_parity COMMAND sampler_parity --drawn)
 
 # a pick's log probability and the row's likeliest tokens (row_logprobs) against a double CPU reference
 
-add_executable(logprobs_parity tests/kernels/logprobs_parity.cpp)
+add_executable(logprobs_parity tools/HosoVerify/tests/cpp/kernels/logprobs_parity.cpp)
 
 target_include_directories(logprobs_parity PRIVATE ${_gpu_include_directories})
 
@@ -3982,7 +3982,7 @@ if(HOSOHOSO_MODEL_QWEN4EXP)
 
 # captured in a graph too (GPU, synthetic, no model; skips without cluster support); --bench: per-call times
 
-add_executable(decode_cluster_parity tests/models/qwen4exp/kernels/decode_cluster_parity.cpp)
+add_executable(decode_cluster_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/decode_cluster_parity.cpp)
 
 target_include_directories(decode_cluster_parity PRIVATE ${_gpu_include_directories})
 
@@ -3994,7 +3994,7 @@ hosohoso_gpu_test(NAME decode_cluster_parity COMMAND decode_cluster_parity --sel
 
 # CPU reference (GPU, synthetic, no model); --bench: per-call times
 
-add_executable(qsa_two_pass_parity tests/models/qwen4exp/kernels/qsa_two_pass_parity.cpp)
+add_executable(qsa_two_pass_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/qsa_two_pass_parity.cpp)
 
 target_include_directories(qsa_two_pass_parity PRIVATE ${_gpu_include_directories})
 
@@ -4004,7 +4004,7 @@ hosohoso_gpu_test(NAME qsa_two_pass_parity COMMAND qsa_two_pass_parity --selftes
 
 
 
-add_executable(rope_parity tests/models/qwen4exp/kernels/rope_parity.cpp)
+add_executable(rope_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/rope_parity.cpp)
 
 target_include_directories(rope_parity PRIVATE ${_gpu_include_directories})
 
@@ -4016,7 +4016,7 @@ endif()
 
 
 
-add_executable(quantize_act_parity tests/kernels/quantize_act_parity.cpp)
+add_executable(quantize_act_parity tools/HosoVerify/tests/cpp/kernels/quantize_act_parity.cpp)
 
 target_include_directories(quantize_act_parity PRIVATE ${_gpu_include_directories})
 
@@ -4030,7 +4030,7 @@ if(HOSOHOSO_MODEL_QWEN4EXP)
 
 # the verify window's routing in one multi-column BF16 projection + one top-k, bitwise the per-token calls
 
-add_executable(route_window_parity tests/models/qwen4exp/kernels/route_window_parity.cpp)
+add_executable(route_window_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/route_window_parity.cpp)
 
 target_include_directories(route_window_parity PRIVATE ${_gpu_include_directories})
 
@@ -4040,7 +4040,7 @@ hosohoso_gpu_test(NAME route_window_parity COMMAND route_window_parity)
 
 
 
-add_executable(router_top10_parity tests/models/qwen4exp/kernels/router_top10_parity.cpp)
+add_executable(router_top10_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/router_top10_parity.cpp)
 
 target_include_directories(router_top10_parity PRIVATE ${_gpu_include_directories})
 
@@ -4050,7 +4050,7 @@ hosohoso_gpu_test(NAME router_top10_parity COMMAND router_top10_parity --selftes
 
 
 
-add_executable(s_gemv_parity tests/models/qwen4exp/kernels/s_gemv_parity.cpp)
+add_executable(s_gemv_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/s_gemv_parity.cpp)
 
 target_include_directories(s_gemv_parity PRIVATE ${_gpu_include_directories})
 
@@ -4062,7 +4062,7 @@ endif()
 
 
 
-add_executable(elementwise_parity tests/kernels/elementwise_parity.cpp)
+add_executable(elementwise_parity tools/HosoVerify/tests/cpp/kernels/elementwise_parity.cpp)
 
 target_include_directories(elementwise_parity PRIVATE ${_gpu_include_directories})
 
@@ -4076,7 +4076,7 @@ hosohoso_gpu_test(NAME elementwise_parity COMMAND elementwise_parity --selftest)
 
 # replace (bitwise; a one-ULP layernorm difference is reported with its distance)
 
-add_executable(row_norm_parity tests/kernels/row_norm_parity.cpp)
+add_executable(row_norm_parity tools/HosoVerify/tests/cpp/kernels/row_norm_parity.cpp)
 
 target_include_directories(row_norm_parity PRIVATE ${_gpu_include_directories})
 
@@ -4088,7 +4088,7 @@ hosohoso_gpu_test(NAME row_norm_parity COMMAND row_norm_parity)
 
 if(BUILD_TESTING)
 
-  add_executable(doorbell_abort_test tests/kernels/doorbell_abort_test.cu)
+  add_executable(doorbell_abort_test tools/HosoVerify/tests/cpp/kernels/doorbell_abort_test.cu)
 
   target_link_libraries(doorbell_abort_test PRIVATE kernels ${_gpu_runtime_target})
 
@@ -4106,7 +4106,7 @@ endif()
 
 # inside the allocation and must stay clean.  tools/run_sanitizer.sh runs both under `--padding 65536`.
 
-add_executable(red_control tests/kernels/red_control.cu)
+add_executable(red_control tools/HosoVerify/tests/cpp/kernels/red_control.cu)
 
 target_include_directories(red_control PRIVATE ${_gpu_include_directories} ${CMAKE_CURRENT_SOURCE_DIR}/tests/kernels)
 
@@ -4120,7 +4120,7 @@ set_tests_properties(red_control PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
 
 
-add_executable(bf16_gemv_parity tests/kernels/bf16_gemv_parity.cpp)
+add_executable(bf16_gemv_parity tools/HosoVerify/tests/cpp/kernels/bf16_gemv_parity.cpp)
 
 target_include_directories(bf16_gemv_parity PRIVATE ${_gpu_include_directories})
 
@@ -4132,7 +4132,7 @@ hosohoso_gpu_test(NAME bf16_gemv_parity COMMAND bf16_gemv_parity --selftest)
 
 if(HOSOHOSO_MODEL_QWEN4EXP)
 
-add_executable(s_gemv_q8k_parity tests/models/qwen4exp/kernels/s_gemv_q8k_parity.cpp)
+add_executable(s_gemv_q8k_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/s_gemv_q8k_parity.cpp)
 
 target_include_directories(s_gemv_q8k_parity PRIVATE ${_gpu_include_directories})
 
@@ -4142,7 +4142,7 @@ hosohoso_gpu_test(NAME s_gemv_q8k_parity COMMAND s_gemv_q8k_parity --selftest)
 
 
 
-add_executable(qsa_parity tests/models/qwen4exp/kernels/qsa_parity.cpp)
+add_executable(qsa_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/qsa_parity.cpp)
 
 target_include_directories(qsa_parity PRIVATE ${_gpu_include_directories})
 
@@ -4156,7 +4156,7 @@ hosohoso_gpu_test(NAME qsa_parity COMMAND qsa_parity --selftest)
 
 # kernel's reach, with tied and with equal scores (synthetic, no model)
 
-add_executable(qsa_scores_parity tests/models/qwen4exp/kernels/qsa_scores_parity.cpp)
+add_executable(qsa_scores_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/qsa_scores_parity.cpp)
 
 target_include_directories(qsa_scores_parity PRIVATE ${_gpu_include_directories})
 
@@ -4166,7 +4166,7 @@ hosohoso_gpu_test(NAME qsa_scores_parity COMMAND qsa_scores_parity 20)
 
 endif()
 
-add_executable(dequant_f16_parity tests/kernels/dequant_f16_parity.cpp)
+add_executable(dequant_f16_parity tools/HosoVerify/tests/cpp/kernels/dequant_f16_parity.cpp)
 
 target_include_directories(dequant_f16_parity PRIVATE ${_gpu_include_directories})
 
@@ -4174,7 +4174,7 @@ target_link_libraries(dequant_f16_parity PRIVATE kernels artifact ${_gpu_runtime
 
 if(HOSOHOSO_MODEL_QWEN4EXP)
 
-add_executable(qsa_topk_parity tests/models/qwen4exp/kernels/qsa_topk_parity.cpp)
+add_executable(qsa_topk_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/qsa_topk_parity.cpp)
 
 target_include_directories(qsa_topk_parity PRIVATE ${_gpu_include_directories})
 
@@ -4200,7 +4200,7 @@ hosohoso_gpu_test(NAME qsa_topk_parity COMMAND qsa_topk_parity --selftest)
 
 # re-learning.
 
-add_executable(ple_parity tests/models/qwen4exp/kernels/ple_parity.cpp)
+add_executable(ple_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/ple_parity.cpp)
 
 target_include_directories(ple_parity PRIVATE ${_gpu_include_directories})
 
@@ -4222,7 +4222,7 @@ endif()
 
 # INT8 KV storage vs a host reference and vs the FP16 path (GPU, synthetic, no model).
 
-add_executable(kv_q8_parity tests/models/qwen4exp/kernels/kv_q8_parity.cpp)
+add_executable(kv_q8_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/kv_q8_parity.cpp)
 
 target_include_directories(kv_q8_parity PRIVATE ${_gpu_include_directories})
 
@@ -4234,7 +4234,7 @@ hosohoso_gpu_test(NAME kv_q8_parity COMMAND kv_q8_parity)
 
 # Decode attention for a few queries vs qsa_decode_attn_batch + the gate, bitwise (GPU, synthetic, no model).
 
-add_executable(qsa_dec_attn_parity tests/models/qwen4exp/kernels/qsa_dec_attn_parity.cpp)
+add_executable(qsa_dec_attn_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/qsa_dec_attn_parity.cpp)
 
 target_include_directories(qsa_dec_attn_parity PRIVATE ${_gpu_include_directories})
 
@@ -4242,7 +4242,7 @@ target_link_libraries(qsa_dec_attn_parity PRIVATE model_qwen4exp_kernels ${_gpu_
 
 hosohoso_gpu_test(NAME qsa_dec_attn_parity COMMAND qsa_dec_attn_parity 20)
 
-add_executable(qsa_dec_fused_parity tests/models/qwen4exp/kernels/qsa_dec_fused_parity.cpp)
+add_executable(qsa_dec_fused_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/qsa_dec_fused_parity.cpp)
 
 target_include_directories(qsa_dec_fused_parity PRIVATE ${_gpu_include_directories})
 
@@ -4258,7 +4258,7 @@ hosohoso_gpu_test(NAME qsa_dec_fused_fp4_parity COMMAND qsa_dec_fused_parity 20 
 
 hosohoso_gpu_test(NAME qsa_dec_fused_fp4_split_parity COMMAND qsa_dec_fused_parity 20 1 1 1)
 
-add_executable(qsa_seg_parity tests/models/qwen4exp/kernels/qsa_seg_parity.cpp)
+add_executable(qsa_seg_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/qsa_seg_parity.cpp)
 
 target_include_directories(qsa_seg_parity PRIVATE ${_gpu_include_directories})
 
@@ -4266,7 +4266,7 @@ target_link_libraries(qsa_seg_parity PRIVATE model_qwen4exp_kernels ${_gpu_runti
 
 hosohoso_gpu_test(NAME qsa_seg_parity COMMAND qsa_seg_parity 20)
 
-add_executable(qsa_verify_attn_parity tests/models/qwen4exp/kernels/qsa_verify_attn_parity.cpp)
+add_executable(qsa_verify_attn_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/qsa_verify_attn_parity.cpp)
 
 target_include_directories(qsa_verify_attn_parity PRIVATE ${_gpu_include_directories})
 
@@ -4276,13 +4276,13 @@ hosohoso_gpu_test(NAME qsa_verify_attn_parity COMMAND qsa_verify_attn_parity 0)
 
 # the device PLE gather against the host's (needs a pack: not in ctest)
 
-add_executable(ple_dev_parity tests/models/qwen4exp/kernels/ple_dev_parity.cpp)
+add_executable(ple_dev_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/ple_dev_parity.cpp)
 
 target_include_directories(ple_dev_parity PRIVATE ${_gpu_include_directories})
 
 target_link_libraries(ple_dev_parity PRIVATE model_qwen4exp_kernels model_file ${_gpu_runtime_target})
 
-add_executable(ple_dev_q4_parity tests/models/qwen4exp/kernels/ple_dev_q4_parity.cpp)
+add_executable(ple_dev_q4_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/ple_dev_q4_parity.cpp)
 
 target_include_directories(ple_dev_q4_parity PRIVATE ${_gpu_include_directories})
 
@@ -4292,7 +4292,7 @@ hosohoso_gpu_test(NAME ple_dev_q4_1_parity COMMAND ple_dev_q4_parity q4_1)
 
 hosohoso_gpu_test(NAME ple_dev_q4_0_parity COMMAND ple_dev_q4_parity q4_0)
 
-add_executable(ple_win_parity tests/models/qwen4exp/kernels/ple_win_parity.cpp)
+add_executable(ple_win_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/ple_win_parity.cpp)
 
 target_include_directories(ple_win_parity PRIVATE ${_gpu_include_directories})
 
@@ -4300,7 +4300,7 @@ target_link_libraries(ple_win_parity PRIVATE model_qwen4exp_kernels ${_gpu_runti
 
 hosohoso_gpu_test(NAME ple_win_parity COMMAND ple_win_parity 20)
 
-add_executable(ple_key_rows_parity tests/models/qwen4exp/kernels/ple_key_rows_parity.cpp)
+add_executable(ple_key_rows_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/ple_key_rows_parity.cpp)
 
 target_include_directories(ple_key_rows_parity PRIVATE ${_gpu_include_directories})
 
@@ -4308,7 +4308,7 @@ target_link_libraries(ple_key_rows_parity PRIVATE model_qwen4exp_kernels ${_gpu_
 
 hosohoso_gpu_test(NAME ple_key_rows_parity COMMAND ple_key_rows_parity 20)
 
-add_executable(mmvf_multi_parity tests/models/qwen4exp/kernels/mmvf_multi_parity.cpp)
+add_executable(mmvf_multi_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/mmvf_multi_parity.cpp)
 
 target_include_directories(mmvf_multi_parity PRIVATE ${_gpu_include_directories})
 
@@ -4316,7 +4316,7 @@ target_link_libraries(mmvf_multi_parity PRIVATE model_qwen4exp_kernels ${_gpu_ru
 
 hosohoso_gpu_test(NAME mmvf_multi_parity COMMAND mmvf_multi_parity 20)
 
-add_executable(q5k_head_parity tests/models/qwen4exp/kernels/q5k_head_parity.cpp)
+add_executable(q5k_head_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/q5k_head_parity.cpp)
 
 target_include_directories(q5k_head_parity PRIVATE ${_gpu_include_directories})
 
@@ -4324,7 +4324,7 @@ target_link_libraries(q5k_head_parity PRIVATE model_qwen4exp_kernels ${_gpu_runt
 
 hosohoso_gpu_test(NAME q5k_head_parity COMMAND q5k_head_parity 20000 5)
 
-add_executable(q80_proxy_parity tests/models/qwen4exp/kernels/q80_proxy_parity.cpp)
+add_executable(q80_proxy_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/q80_proxy_parity.cpp)
 
 target_include_directories(q80_proxy_parity PRIVATE ${_gpu_include_directories})
 
@@ -4332,7 +4332,7 @@ target_link_libraries(q80_proxy_parity PRIVATE model_qwen4exp_kernels ${_gpu_run
 
 hosohoso_gpu_test(NAME q80_proxy_parity COMMAND q80_proxy_parity 100000 200)
 
-add_executable(q80_vhead_parity tests/models/qwen4exp/kernels/q80_vhead_parity.cpp)
+add_executable(q80_vhead_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/q80_vhead_parity.cpp)
 
 target_include_directories(q80_vhead_parity PRIVATE ${_gpu_include_directories})
 
@@ -4340,7 +4340,7 @@ target_link_libraries(q80_vhead_parity PRIVATE model_qwen4exp_kernels ${_gpu_run
 
 hosohoso_gpu_test(NAME q80_vhead_parity COMMAND q80_vhead_parity 20000 3)
 
-add_executable(q6k_head_parity tests/models/qwen4exp/kernels/q6k_head_parity.cpp)
+add_executable(q6k_head_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/q6k_head_parity.cpp)
 
 target_include_directories(q6k_head_parity PRIVATE ${_gpu_include_directories})
 
@@ -4352,7 +4352,7 @@ hosohoso_gpu_test(NAME q6k_head_parity COMMAND q6k_head_parity 20000 5)
 
 # KV streaming: streamed vs resident attention, bitwise (GPU, synthetic, no model).
 
-add_executable(kv_stream_parity tests/models/qwen4exp/kernels/kv_stream_parity.cpp)
+add_executable(kv_stream_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/kv_stream_parity.cpp)
 
 target_include_directories(kv_stream_parity PRIVATE ${_gpu_include_directories})
 
@@ -4364,7 +4364,7 @@ hosohoso_gpu_test(NAME kv_stream_parity COMMAND kv_stream_parity)
 
 # the hybrid K8V4 KV (INT8 K + rotated Q4_0 V) vs host references (GPU, synthetic, no model).
 
-add_executable(kv_hybrid_parity tests/models/qwen4exp/kernels/kv_hybrid_parity.cpp)
+add_executable(kv_hybrid_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/kv_hybrid_parity.cpp)
 
 target_include_directories(kv_hybrid_parity PRIVATE ${_gpu_include_directories})
 
@@ -4374,7 +4374,7 @@ hosohoso_gpu_test(NAME kv_hybrid_parity COMMAND kv_hybrid_parity)
 
 # the dense stack's K8V5 cache: prepare writes, decode/prompt readers and the output un-rotation (GPU, synthetic).
 
-add_executable(dense_kv_k8v5_parity tests/kernels/dense_kv_k8v5_parity.cpp)
+add_executable(dense_kv_k8v5_parity tools/HosoVerify/tests/cpp/kernels/dense_kv_k8v5_parity.cpp)
 
 target_include_directories(dense_kv_k8v5_parity PRIVATE ${_gpu_include_directories})
 
@@ -4384,7 +4384,7 @@ hosohoso_gpu_test(NAME dense_kv_k8v5_parity COMMAND dense_kv_k8v5_parity)
 
 # the K8V5 KV (rotated Q8_0 K + rotated Q5_1 V) vs host references (GPU, synthetic, no model).
 
-add_executable(kv_k8v5_parity tests/models/qwen4exp/kernels/kv_k8v5_parity.cpp)
+add_executable(kv_k8v5_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/kv_k8v5_parity.cpp)
 
 target_include_directories(kv_k8v5_parity PRIVATE ${_gpu_include_directories})
 
@@ -4394,7 +4394,7 @@ hosohoso_gpu_test(NAME kv_k8v5_parity COMMAND kv_k8v5_parity)
 
 # Q4_0 KV with Walsh-Hadamard rotation vs a host reference (GPU, synthetic, no model).
 
-add_executable(kv_q4_parity tests/models/qwen4exp/kernels/kv_q4_parity.cpp)
+add_executable(kv_q4_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/kv_q4_parity.cpp)
 
 target_include_directories(kv_q4_parity PRIVATE ${_gpu_include_directories})
 
@@ -4406,7 +4406,7 @@ hosohoso_gpu_test(NAME kv_q4_parity COMMAND kv_q4_parity)
 
 # block reference (GPU, synthetic, no model).
 
-add_executable(kv_nvfp4_parity tests/models/qwen4exp/kernels/kv_nvfp4_parity.cpp)
+add_executable(kv_nvfp4_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/kv_nvfp4_parity.cpp)
 
 target_include_directories(kv_nvfp4_parity PRIVATE ${_gpu_include_directories})
 
@@ -4418,7 +4418,7 @@ hosohoso_gpu_test(NAME kv_nvfp4_parity COMMAND kv_nvfp4_parity)
 
 if(HOSOHOSO_BUILD_BENCH)
 
-  add_executable(q4_attn_bench tests/models/qwen4exp/kernels/q4_attn_bench.cpp)
+  add_executable(q4_attn_bench tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/q4_attn_bench.cpp)
 
   target_include_directories(q4_attn_bench PRIVATE ${_gpu_include_directories})
 
@@ -4428,7 +4428,7 @@ if(HOSOHOSO_BUILD_BENCH)
 
 endif()
 
-add_executable(cvec_parity tests/models/qwen4exp/kernels/cvec_parity.cpp)
+add_executable(cvec_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/cvec_parity.cpp)
 
 target_include_directories(cvec_parity PRIVATE ${_gpu_include_directories})
 
@@ -4442,7 +4442,7 @@ hosohoso_gpu_test(NAME cvec_parity COMMAND cvec_parity)
 
 # `--bench` adds timings on engine-like shapes.
 
-add_executable(s2_expert_grouped_parity tests/models/qwen4exp/kernels/s2_expert_grouped_parity.cpp)
+add_executable(s2_expert_grouped_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/s2_expert_grouped_parity.cpp)
 
 target_include_directories(s2_expert_grouped_parity PRIVATE ${_gpu_include_directories})
 
@@ -4456,7 +4456,7 @@ endif()
 
 # working-set lock of a host region (CPU only).
 
-add_executable(platform_memory_test tests/platform/memory_test.cpp)
+add_executable(platform_memory_test tools/HosoVerify/tests/cpp/platform/memory_test.cpp)
 
 target_link_libraries(platform_memory_test PRIVATE core ${_gpu_runtime_target})
 
@@ -4466,7 +4466,7 @@ hosohoso_cpu_test(NAME platform_memory_test COMMAND platform_memory_test)
 
 # an integrated GPU's free memory from the host's available memory (CPU only).
 
-add_executable(gpu_mem_info_test tests/core/gpu_mem_info_test.cpp)
+add_executable(gpu_mem_info_test tools/HosoVerify/tests/cpp/core/gpu_mem_info_test.cpp)
 
 target_link_libraries(gpu_mem_info_test PRIVATE core ${_gpu_runtime_target})
 
@@ -4482,7 +4482,7 @@ hosohoso_cpu_test(NAME gpu_mem_info_test COMMAND gpu_mem_info_test)
 
 # passes because this executable carries the application manifest.
 
-add_executable(path_utf8_test tests/platform/path_utf8_test.cpp)
+add_executable(path_utf8_test tools/HosoVerify/tests/cpp/platform/path_utf8_test.cpp)
 
 target_link_libraries(path_utf8_test PRIVATE platform)
 
@@ -4496,7 +4496,7 @@ set_tests_properties(path_utf8_test PROPERTIES TIMEOUT 60)
 
 # platform::MappedFile, file_size and pread_all on a scratch file (CPU only).
 
-add_executable(mapped_file_test tests/platform/mapped_file_test.cpp)
+add_executable(mapped_file_test tools/HosoVerify/tests/cpp/platform/mapped_file_test.cpp)
 
 target_link_libraries(mapped_file_test PRIVATE platform)
 
@@ -4508,7 +4508,7 @@ set_tests_properties(mapped_file_test PROPERTIES TIMEOUT 60)
 
 if(NOT WIN32)
 
-  add_executable(mapped_file_large_test tests/platform/mapped_file_large_test.cpp)
+  add_executable(mapped_file_large_test tools/HosoVerify/tests/cpp/platform/mapped_file_large_test.cpp)
 
   target_link_libraries(mapped_file_large_test PRIVATE platform)
 
@@ -4526,7 +4526,7 @@ endif()
 
 foreach(_t cpu_test compiler_test region_test process_pipe_test system_test file_write_test)
 
-  add_executable(platform_${_t} tests/platform/${_t}.cpp)
+  add_executable(platform_${_t} tools/HosoVerify/tests/cpp/platform/${_t}.cpp)
 
   target_link_libraries(platform_${_t} PRIVATE platform Threads::Threads)
 
@@ -4558,7 +4558,7 @@ endif()
 
 # the engine's load lines condensed for hosohoso-bench: lines, throttling, terminal mode (CPU only)
 
-add_executable(load_summary_test tests/program/load_summary_test.cpp)
+add_executable(load_summary_test tools/HosoVerify/tests/cpp/program/load_summary_test.cpp)
 
 target_link_libraries(load_summary_test PRIVATE engine_session warnings)
 
@@ -4572,7 +4572,7 @@ set_tests_properties(load_summary_test PROPERTIES TIMEOUT 60)
 
 # the engine as a child process: an error line in a healthy start does not fail it, an exit before READY does (CPU only)
 
-add_executable(engine_session_test tests/program/engine_session_test.cpp)
+add_executable(engine_session_test tools/HosoVerify/tests/cpp/program/engine_session_test.cpp)
 
 target_link_libraries(engine_session_test PRIVATE engine_session warnings)
 
@@ -4586,7 +4586,7 @@ set_tests_properties(engine_session_test PROPERTIES TIMEOUT 60)
 
 # the engine log helper: the line each level renders (CPU only)
 
-add_executable(log_test tests/core/log_test.cpp)
+add_executable(log_test tools/HosoVerify/tests/cpp/core/log_test.cpp)
 
 target_include_directories(log_test PRIVATE engine/include)
 
@@ -4600,7 +4600,7 @@ set_tests_properties(log_test PROPERTIES TIMEOUT 60)
 
 # the expert tiers' admission and placement rules on synthetic id streams (no GPU)
 
-add_executable(tier_policy_test tests/core/tier_policy_test.cpp)
+add_executable(tier_policy_test tools/HosoVerify/tests/cpp/core/tier_policy_test.cpp)
 
 target_include_directories(tier_policy_test PRIVATE engine/include)
 
@@ -4608,7 +4608,7 @@ hosohoso_embed_manifest(tier_policy_test)
 
 hosohoso_cpu_test(NAME tier_policy_test COMMAND tier_policy_test)
 
-add_executable(file_reads_test tests/core/file_reads_test.cpp engine/src/core/file_reads.cpp)
+add_executable(file_reads_test tools/HosoVerify/tests/cpp/core/file_reads_test.cpp engine/src/core/file_reads.cpp)
 
 target_include_directories(file_reads_test PRIVATE engine/include)
 
@@ -4622,7 +4622,7 @@ hosohoso_cpu_test(NAME file_reads_test COMMAND file_reads_test)
 
 # the shared expert tier on a synthetic pack: slots follow a routing stream with an admission threshold (needs a GPU)
 
-add_executable(expert_tier_test tests/core/expert_tier_test.cpp)
+add_executable(expert_tier_test tools/HosoVerify/tests/cpp/core/expert_tier_test.cpp)
 
 target_include_directories(expert_tier_test PRIVATE engine/include ${_gpu_include_directories})
 
@@ -4636,7 +4636,7 @@ hosohoso_gpu_test(NAME expert_tier_test COMMAND expert_tier_test)
 
 set_tests_properties(expert_tier_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
-add_executable(exact_slots_test tests/core/exact_slots_test.cpp)
+add_executable(exact_slots_test tools/HosoVerify/tests/cpp/core/exact_slots_test.cpp)
 
 target_include_directories(exact_slots_test PRIVATE engine/include)
 
@@ -4650,7 +4650,7 @@ set_tests_properties(exact_slots_test PROPERTIES TIMEOUT 60)
 
 # the per-lane SPSC trace rings: order, drop-newest, wrap, a producer thread against the draining main thread (CPU only)
 
-add_executable(trace_ring_test tests/core/trace_ring_test.cpp)
+add_executable(trace_ring_test tools/HosoVerify/tests/cpp/core/trace_ring_test.cpp)
 
 target_include_directories(trace_ring_test PRIVATE engine/include)
 
@@ -4662,7 +4662,7 @@ set_tests_properties(trace_ring_test PROPERTIES TIMEOUT 120)
 
 # the last-look hook of core/progress.hpp: once per process, a null hook does nothing, racing exits (CPU only)
 
-add_executable(last_look_test tests/core/last_look_test.cpp)
+add_executable(last_look_test tools/HosoVerify/tests/cpp/core/last_look_test.cpp)
 
 target_include_directories(last_look_test PRIVATE engine/include)
 
@@ -4674,7 +4674,7 @@ set_tests_properties(last_look_test PROPERTIES TIMEOUT 60)
 
 # the shared window timers: owner vs side totals, Owner nesting, a Timer's span, the ms conversion (CPU only)
 
-add_executable(window_clock_test tests/core/window_clock_test.cpp)
+add_executable(window_clock_test tools/HosoVerify/tests/cpp/core/window_clock_test.cpp)
 
 target_include_directories(window_clock_test PRIVATE engine/include)
 
@@ -4686,7 +4686,7 @@ set_tests_properties(window_clock_test PROPERTIES TIMEOUT 60)
 
 # the flight recorder: chrome_json's exact text and a Recorder end to end - dump, window, pruning (CPU only)
 
-add_executable(trace_recorder_test tests/core/trace_recorder_test.cpp)
+add_executable(trace_recorder_test tools/HosoVerify/tests/cpp/core/trace_recorder_test.cpp)
 
 target_include_directories(trace_recorder_test PRIVATE engine/include)
 
@@ -4700,7 +4700,7 @@ set_tests_properties(trace_recorder_test PROPERTIES TIMEOUT 120)
 
 # the TRACE command's reply line: trace_reply.hpp's pure state machine (CPU only)
 
-add_executable(trace_reply_test tests/program/trace_reply_test.cpp)
+add_executable(trace_reply_test tools/HosoVerify/tests/cpp/program/trace_reply_test.cpp)
 
 target_include_directories(trace_reply_test PRIVATE engine/src/program/serve engine/include)
 
@@ -4712,7 +4712,7 @@ set_tests_properties(trace_reply_test PROPERTIES TIMEOUT 60)
 
 # the order of a SLEEP's and a WAKE's steps: sleep_order.hpp over recording steps (CPU only)
 
-add_executable(sleep_order_test tests/program/sleep_order_test.cpp)
+add_executable(sleep_order_test tools/HosoVerify/tests/cpp/program/sleep_order_test.cpp)
 
 target_include_directories(sleep_order_test PRIVATE engine/src/program/serve engine/include)
 
@@ -4726,7 +4726,7 @@ set_tests_properties(sleep_order_test PROPERTIES TIMEOUT 60)
 
 # hosohoso-probe's report: rates block and layout (CPU only)
 
-add_executable(probe_report_test tests/program/probe_report_test.cpp)
+add_executable(probe_report_test tools/HosoVerify/tests/cpp/program/probe_report_test.cpp)
 
 target_link_libraries(probe_report_test PRIVATE engine_session warnings)
 
@@ -4740,7 +4740,7 @@ set_tests_properties(probe_report_test PROPERTIES TIMEOUT 60)
 
 # the gpu setting: parsing, the card choice and the roles, over fake card tables (CPU only)
 
-add_executable(gpu_select_test tests/program/gpu_select_test.cpp)
+add_executable(gpu_select_test tools/HosoVerify/tests/cpp/program/gpu_select_test.cpp)
 
 target_link_libraries(gpu_select_test PRIVATE engine_session warnings)
 
@@ -4750,7 +4750,7 @@ hosohoso_cpu_test(NAME gpu_select_test COMMAND gpu_select_test)
 
 set_tests_properties(gpu_select_test PROPERTIES TIMEOUT 60)
 
-add_executable(ppl_gate_test tests/program/ppl_gate_test.cpp)
+add_executable(ppl_gate_test tools/HosoVerify/tests/cpp/program/ppl_gate_test.cpp)
 
 target_link_libraries(ppl_gate_test PRIVATE engine_session warnings)
 
@@ -4764,7 +4764,7 @@ set_tests_properties(ppl_gate_test PROPERTIES TIMEOUT 60)
 
 # quality suite safetensors reader, HosoHoso row parser, KLD / top-1 / PPL / bootstrap math (CPU only)
 
-add_executable(quality_suite_test tests/program/quality_suite_test.cpp engine/src/program/quality_suite.cpp)
+add_executable(quality_suite_test tools/HosoVerify/tests/cpp/program/quality_suite_test.cpp engine/src/program/quality_suite.cpp)
 
 target_include_directories(quality_suite_test PRIVATE engine/src/program engine/include)
 
@@ -4776,7 +4776,7 @@ hosohoso_cpu_test(NAME quality_suite_test COMMAND quality_suite_test)
 
 set_tests_properties(quality_suite_test PROPERTIES TIMEOUT 60)
 
-add_executable(multi_gpu_test tests/model/multi_gpu_test.cpp engine/src/model/multi_gpu.cpp engine/src/model/peer_hooks.cpp engine/src/model/split_hooks.cpp)
+add_executable(multi_gpu_test tools/HosoVerify/tests/cpp/model/multi_gpu_test.cpp engine/src/model/multi_gpu.cpp engine/src/model/peer_hooks.cpp engine/src/model/split_hooks.cpp)
 
 target_include_directories(multi_gpu_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -4788,7 +4788,7 @@ set_tests_properties(multi_gpu_test PROPERTIES TIMEOUT 60)
 
 
 
-add_executable(stage_tuner_test tests/model/stage_tuner_test.cpp engine/src/model/stage_tuner.cpp)
+add_executable(stage_tuner_test tools/HosoVerify/tests/cpp/model/stage_tuner_test.cpp engine/src/model/stage_tuner.cpp)
 
 target_include_directories(stage_tuner_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -4798,7 +4798,7 @@ hosohoso_cpu_test(NAME stage_tuner_test COMMAND stage_tuner_test)
 
 set_tests_properties(stage_tuner_test PROPERTIES TIMEOUT 60)
 
-add_executable(gpu_check_test tests/model/gpu_check_test.cpp engine/src/model/gpu_check.cpp)
+add_executable(gpu_check_test tools/HosoVerify/tests/cpp/model/gpu_check_test.cpp engine/src/model/gpu_check.cpp)
 
 target_include_directories(gpu_check_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -4808,7 +4808,7 @@ hosohoso_cpu_test(NAME gpu_check_test COMMAND gpu_check_test)
 
 set_tests_properties(gpu_check_test PROPERTIES TIMEOUT 60)
 
-add_executable(chunk_plan_test tests/prefill/chunk_plan_test.cpp)
+add_executable(chunk_plan_test tools/HosoVerify/tests/cpp/prefill/chunk_plan_test.cpp)
 
 target_include_directories(chunk_plan_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
@@ -4822,7 +4822,7 @@ set_tests_properties(chunk_plan_test PROPERTIES TIMEOUT 60)
 
 # hosohoso-probe's suggested values: the worker pick, the balance share and the suggestion lines (CPU only)
 
-add_executable(probe_derive_test tests/program/probe_derive_test.cpp)
+add_executable(probe_derive_test tools/HosoVerify/tests/cpp/program/probe_derive_test.cpp)
 
 target_link_libraries(probe_derive_test PRIVATE engine_session warnings)
 
@@ -4836,7 +4836,7 @@ set_tests_properties(probe_derive_test PROPERTIES TIMEOUT 60)
 
 # the start-up picks for settings left out: the rules and the printed line (CPU only)
 
-add_executable(image_loan_test tests/program/image_loan_test.cpp)
+add_executable(image_loan_test tools/HosoVerify/tests/cpp/program/image_loan_test.cpp)
 
 target_link_libraries(image_loan_test PRIVATE engine_session warnings)
 
@@ -4850,7 +4850,7 @@ if(HOSOHOSO_MODEL_QWEN4EXP)
 
 # a prompt loan's table work: the re-lend split and the routed experts' trades, on a model of the cache (CPU only)
 
-add_executable(loan_moves_test tests/program/loan_moves_test.cpp engine/src/models/qwen4exp/serve/loan_moves.cpp)
+add_executable(loan_moves_test tools/HosoVerify/tests/cpp/program/loan_moves_test.cpp engine/src/models/qwen4exp/serve/loan_moves.cpp)
 
 target_include_directories(loan_moves_test PRIVATE engine/include engine/src/models/qwen4exp/serve)
 
@@ -4866,7 +4866,7 @@ endif()
 
 # the rows a verify window keeps when it ends the reply or not (CPU only)
 
-add_executable(reply_rows_test tests/program/reply_rows_test.cpp)
+add_executable(reply_rows_test tools/HosoVerify/tests/cpp/program/reply_rows_test.cpp)
 
 target_include_directories(reply_rows_test PRIVATE engine/src/program/serve)
 
@@ -4880,7 +4880,7 @@ set_tests_properties(reply_rows_test PROPERTIES TIMEOUT 60)
 
 # the console's per-slot counts and the expert map's sample (CPU only)
 
-add_executable(console_stats_test tests/program/console_stats_test.cpp)
+add_executable(console_stats_test tools/HosoVerify/tests/cpp/program/console_stats_test.cpp)
 
 target_include_directories(console_stats_test PRIVATE engine/src/program/serve engine/include)
 
@@ -4894,7 +4894,7 @@ set_tests_properties(console_stats_test PROPERTIES TIMEOUT 60)
 
 # the decode-gap warning: cause picker, counters, limiter and XGAP line (CPU only)
 
-add_executable(decode_gaps_test tests/program/decode_gaps_test.cpp)
+add_executable(decode_gaps_test tools/HosoVerify/tests/cpp/program/decode_gaps_test.cpp)
 
 target_include_directories(decode_gaps_test PRIVATE engine/src/program/serve engine/include)
 
@@ -4908,7 +4908,7 @@ set_tests_properties(decode_gaps_test PROPERTIES TIMEOUT 60)
 
 # a sent pick's log probability and the row's likeliest tokens (CPU only)
 
-add_executable(logprobs_test tests/program/logprobs_test.cpp)
+add_executable(logprobs_test tools/HosoVerify/tests/cpp/program/logprobs_test.cpp)
 
 target_include_directories(logprobs_test PRIVATE engine/src/program/serve engine/include)
 
@@ -4922,7 +4922,7 @@ set_tests_properties(logprobs_test PROPERTIES TIMEOUT 60)
 
 # the lines the server reads from the engine: the conversation cache's figures and the context-overflow ERR
 
-add_executable(protocol_lines_test tests/program/protocol_lines_test.cpp)
+add_executable(protocol_lines_test tools/HosoVerify/tests/cpp/program/protocol_lines_test.cpp)
 
 target_include_directories(protocol_lines_test PRIVATE engine/include)
 
@@ -4934,7 +4934,7 @@ hosohoso_cpu_test(NAME protocol_lines_test COMMAND protocol_lines_test)
 
 set_tests_properties(protocol_lines_test PROPERTIES TIMEOUT 60)
 
-add_executable(auto_plan_test tests/program/auto_plan_test.cpp)
+add_executable(auto_plan_test tools/HosoVerify/tests/cpp/program/auto_plan_test.cpp)
 
 target_link_libraries(auto_plan_test PRIVATE engine_session warnings)
 
@@ -4950,21 +4950,21 @@ set_tests_properties(auto_plan_test PROPERTIES TIMEOUT 60)
 
 add_executable(grammar_tests
 
-  tests/program/grammar_suite_main.cpp
+  tools/HosoVerify/tests/cpp/program/grammar_suite_main.cpp
 
-  tests/program/grammar_test.cpp
+  tools/HosoVerify/tests/cpp/program/grammar_test.cpp
 
-  tests/program/grammar_guard_test.cpp
+  tools/HosoVerify/tests/cpp/program/grammar_guard_test.cpp
 
-  tests/program/grammar_schema_test.cpp
+  tools/HosoVerify/tests/cpp/program/grammar_schema_test.cpp
 
-  tests/program/grammar_llama_parser_test.cpp
+  tools/HosoVerify/tests/cpp/program/grammar_llama_parser_test.cpp
 
-  tests/program/grammar_llama_state_test.cpp
+  tools/HosoVerify/tests/cpp/program/grammar_llama_state_test.cpp
 
-  tests/program/grammar_llama_accept_test.cpp
+  tools/HosoVerify/tests/cpp/program/grammar_llama_accept_test.cpp
 
-  tests/program/grammar_llama_schema_test.cpp)
+  tools/HosoVerify/tests/cpp/program/grammar_llama_schema_test.cpp)
 
 target_include_directories(grammar_tests PRIVATE engine/src/program/grammar)
 
@@ -4978,7 +4978,7 @@ set_tests_properties(grammar_tests PROPERTIES TIMEOUT 300)
 
 
 
-add_executable(script_guard_test tests/program/script_guard_test.cpp)
+add_executable(script_guard_test tools/HosoVerify/tests/cpp/program/script_guard_test.cpp)
 
 target_link_libraries(script_guard_test PRIVATE grammar warnings)
 
@@ -4992,7 +4992,7 @@ set_tests_properties(script_guard_test PROPERTIES TIMEOUT 60)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 
-  add_executable(pinned_shared_test tests/core/pinned_shared_test.cpp)
+  add_executable(pinned_shared_test tools/HosoVerify/tests/cpp/core/pinned_shared_test.cpp)
 
   target_link_libraries(pinned_shared_test PRIVATE core ${_gpu_runtime_target})
 
@@ -5002,7 +5002,7 @@ endif()
 
 
 
-add_executable(loader_test tests/core/loader_test.cpp)
+add_executable(loader_test tools/HosoVerify/tests/cpp/core/loader_test.cpp)
 
 target_link_libraries(loader_test PRIVATE core ${_gpu_runtime_target})
 
@@ -5012,11 +5012,11 @@ hosohoso_cpu_test(NAME loader_test COMMAND loader_test)
 
 add_executable(load_progress_tests
 
-  tests/core/load_progress_suite_main.cpp
+  tools/HosoVerify/tests/cpp/core/load_progress_suite_main.cpp
 
-  tests/core/load_progress_test.cpp
+  tools/HosoVerify/tests/cpp/core/load_progress_test.cpp
 
-  tests/core/load_progress_two_starts_test.cpp)
+  tools/HosoVerify/tests/cpp/core/load_progress_two_starts_test.cpp)
 
 target_link_libraries(load_progress_tests PRIVATE platform warnings)
 
@@ -5024,7 +5024,7 @@ target_include_directories(load_progress_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DI
 
 hosohoso_cpu_test(NAME load_progress_tests COMMAND load_progress_tests)
 
-add_executable(device_memory_test tests/core/device_memory_test.cpp)
+add_executable(device_memory_test tools/HosoVerify/tests/cpp/core/device_memory_test.cpp)
 
 target_link_libraries(device_memory_test PRIVATE core ${_gpu_runtime_target})
 
@@ -5032,7 +5032,7 @@ hosohoso_gpu_test(NAME device_memory_test COMMAND device_memory_test)
 
 set_tests_properties(device_memory_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 
-add_executable(elastic_array_test tests/core/elastic_array_test.cpp)
+add_executable(elastic_array_test tools/HosoVerify/tests/cpp/core/elastic_array_test.cpp)
 
 target_link_libraries(elastic_array_test PRIVATE core ${_gpu_runtime_target})
 
@@ -5040,13 +5040,13 @@ hosohoso_gpu_test(NAME elastic_array_test COMMAND elastic_array_test)
 
 set_tests_properties(elastic_array_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
 
-add_executable(kv_pool_test tests/core/kv_pool_test.cpp)
+add_executable(kv_pool_test tools/HosoVerify/tests/cpp/core/kv_pool_test.cpp)
 
 target_include_directories(kv_pool_test PRIVATE engine/include)
 
 hosohoso_cpu_test(NAME kv_pool_test COMMAND kv_pool_test)
 
-add_executable(shipped_profiles_test tests/core/shipped_profiles_test.cpp)
+add_executable(shipped_profiles_test tools/HosoVerify/tests/cpp/core/shipped_profiles_test.cpp)
 
 target_link_libraries(shipped_profiles_test PRIVATE tiers platform)
 
@@ -5058,7 +5058,7 @@ hosohoso_cpu_test(NAME shipped_profiles_test COMMAND shipped_profiles_test ${CMA
 
 
 
-add_executable(ple_reader_ram_test tests/ngram/ple_reader_ram_test.cpp engine/src/ngram/ple_reader.cpp)
+add_executable(ple_reader_ram_test tools/HosoVerify/tests/cpp/ngram/ple_reader_ram_test.cpp engine/src/ngram/ple_reader.cpp)
 
 target_link_libraries(ple_reader_ram_test PRIVATE platform warnings Threads::Threads)
 
@@ -5072,7 +5072,7 @@ set_tests_properties(ple_reader_ram_test PROPERTIES TIMEOUT 60)
 
 
 
-add_executable(ple_reader_concurrency_test tests/ngram/ple_reader_concurrency_test.cpp engine/src/ngram/ple_reader.cpp)
+add_executable(ple_reader_concurrency_test tools/HosoVerify/tests/cpp/ngram/ple_reader_concurrency_test.cpp engine/src/ngram/ple_reader.cpp)
 
 target_link_libraries(ple_reader_concurrency_test PRIVATE platform warnings Threads::Threads)
 
@@ -5092,7 +5092,7 @@ if(HOSOHOSO_MODEL_QWEN4EXP)
 
 # the n-gram table read straight from the SSD. The selftest needs only the CPU and a temp file.
 
-add_executable(ple_reader_test tests/ngram/ple_reader_test.cpp)
+add_executable(ple_reader_test tools/HosoVerify/tests/cpp/ngram/ple_reader_test.cpp)
 
 target_include_directories(ple_reader_test PRIVATE ${_gpu_include_directories})
 
@@ -5150,13 +5150,13 @@ if(BUILD_TESTING)
 
   add_executable(spec_tests
 
-    tests/spec/spec_suite_main.cpp
+    tools/HosoVerify/tests/cpp/spec/spec_suite_main.cpp
 
-    tests/spec/suffix_drafter_test.cpp
+    tools/HosoVerify/tests/cpp/spec/suffix_drafter_test.cpp
 
-    tests/spec/controller_test.cpp
+    tools/HosoVerify/tests/cpp/spec/controller_test.cpp
 
-    tests/spec/draft_policy_test.cpp)
+    tools/HosoVerify/tests/cpp/spec/draft_policy_test.cpp)
 
   target_link_libraries(spec_tests PRIVATE spec)
 
@@ -5170,17 +5170,17 @@ if(BUILD_TESTING)
 
   add_executable(program_header_tests
 
-    tests/program/program_header_suite_main.cpp
+    tools/HosoVerify/tests/cpp/program/program_header_suite_main.cpp
 
-    tests/program/conv_cache_test.cpp
+    tools/HosoVerify/tests/cpp/program/conv_cache_test.cpp
 
-    tests/program/prefix_anchor_test.cpp
+    tools/HosoVerify/tests/cpp/program/prefix_anchor_test.cpp
 
-    tests/program/prompt_parts_test.cpp
+    tools/HosoVerify/tests/cpp/program/prompt_parts_test.cpp
 
-    tests/program/batch_plan_test.cpp
+    tools/HosoVerify/tests/cpp/program/batch_plan_test.cpp
 
-    tests/program/media_cache_test.cpp)
+    tools/HosoVerify/tests/cpp/program/media_cache_test.cpp)
 
   target_include_directories(program_header_tests PRIVATE engine/src engine/include)
 
@@ -5192,11 +5192,11 @@ if(BUILD_TESTING)
 
   add_executable(kernels_header_tests
 
-    tests/kernels/kernels_header_suite_main.cpp
+    tools/HosoVerify/tests/cpp/kernels/kernels_header_suite_main.cpp
 
-    tests/kernels/bf16_bits_test.cpp
+    tools/HosoVerify/tests/cpp/kernels/bf16_bits_test.cpp
 
-    tests/kernels/route_lossy_test.cpp)
+    tools/HosoVerify/tests/cpp/kernels/route_lossy_test.cpp)
 
   target_include_directories(kernels_header_tests PRIVATE engine/include)
 
@@ -5394,7 +5394,7 @@ if(BUILD_TESTING)
 
   # the router lookahead's dot on each rung this CPU has (AVX2, the older CPUs' AVX1) against a double reference
 
-  add_executable(router_dot_parity tests/kernels/cpu/router_dot_parity.cpp)
+  add_executable(router_dot_parity tools/HosoVerify/tests/cpp/kernels/cpu/router_dot_parity.cpp)
 
   target_link_libraries(router_dot_parity PRIVATE kernels_cpu)
 
@@ -5484,7 +5484,7 @@ if(BUILD_TESTING)
 
   # the quantizer and product against CPU references, rows bitwise at any chunk length; --bench for TFLOP/s
 
-  add_executable(fp8_gemm_test tests/kernels/fp8_gemm_test.cpp)
+  add_executable(fp8_gemm_test tools/HosoVerify/tests/cpp/kernels/fp8_gemm_test.cpp)
 
   target_link_libraries(fp8_gemm_test PRIVATE prefill_fp8 ${_gpu_runtime_target})
 
@@ -5494,7 +5494,7 @@ if(BUILD_TESTING)
 
   # the producers that round their rows to E4M3 for an F8 output projection: bitwise quantize's
 
-  add_executable(e4m3_producers_test tests/kernels/e4m3_producers_test.cpp)
+  add_executable(e4m3_producers_test tools/HosoVerify/tests/cpp/kernels/e4m3_producers_test.cpp)
 
   target_link_libraries(e4m3_producers_test PRIVATE prefill_fp8 prefill_i8 kernels ${_gpu_runtime_target})
 
@@ -5504,7 +5504,7 @@ if(BUILD_TESTING)
 
   # the prompt chunk's BF16 entry points against the FP32 kernels on the widened values
 
-  add_executable(bf16_chunk_test tests/kernels/bf16_chunk_test.cpp)
+  add_executable(bf16_chunk_test tools/HosoVerify/tests/cpp/kernels/bf16_chunk_test.cpp)
 
   target_link_libraries(bf16_chunk_test PRIVATE prefill_fp8 prefill_fp4 kernels ${_gpu_runtime_target})
 
@@ -5532,7 +5532,7 @@ if(BUILD_TESTING)
 
   # --bench for us a call, --tiers for tile schedules through the same launcher
 
-  add_executable(fp8_a8_gemm_test tests/kernels/fp8_a8_gemm_test.cu)
+  add_executable(fp8_a8_gemm_test tools/HosoVerify/tests/cpp/kernels/fp8_a8_gemm_test.cu)
 
   set_target_properties(fp8_a8_gemm_test PROPERTIES CUDA_ARCHITECTURES ${HOSOHOSO_CUDA_ARCH_A})
 
@@ -5574,7 +5574,7 @@ target_link_libraries(prefill_mxfp8 PUBLIC core ${_gpu_runtime_target})
 
 if(BUILD_TESTING)
 
-  add_executable(moe_mxfp8_test tests/kernels/moe_mxfp8_test.cpp)
+  add_executable(moe_mxfp8_test tools/HosoVerify/tests/cpp/kernels/moe_mxfp8_test.cpp)
 
   target_link_libraries(moe_mxfp8_test PRIVATE prefill_mxfp8 ${_gpu_runtime_target})
 
@@ -5582,7 +5582,7 @@ if(BUILD_TESTING)
 
   set_tests_properties(moe_mxfp8_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
-  add_executable(qwen4_mx8_prefill_parity tests/kernels/qwen4_mx8_prefill_parity.cpp)
+  add_executable(qwen4_mx8_prefill_parity tools/HosoVerify/tests/cpp/kernels/qwen4_mx8_prefill_parity.cpp)
 
   target_link_libraries(qwen4_mx8_prefill_parity PRIVATE prefill_mxfp8 ${_gpu_runtime_target})
 
@@ -5606,7 +5606,7 @@ if(BUILD_TESTING)
 
   # the epilogues bit for bit: BF16 is Store's value rounded, Add adds it, on every path
 
-  add_executable(i8_gemm_epilogue_test tests/kernels/i8_gemm_epilogue_test.cpp)
+  add_executable(i8_gemm_epilogue_test tools/HosoVerify/tests/cpp/kernels/i8_gemm_epilogue_test.cpp)
 
   target_link_libraries(i8_gemm_epilogue_test PRIVATE prefill_i8 ${_gpu_runtime_target})
 
@@ -5626,7 +5626,7 @@ target_link_libraries(prefill_q8 PUBLIC core ${_gpu_runtime_target})
 
 if(BUILD_TESTING)
 
-  add_executable(q8_gemm_test tests/kernels/q8_gemm_test.cpp)
+  add_executable(q8_gemm_test tools/HosoVerify/tests/cpp/kernels/q8_gemm_test.cpp)
 
   target_link_libraries(q8_gemm_test PRIVATE prefill_q8 window_gemm kernels mmq ${_gpu_runtime_target})
 
@@ -5648,7 +5648,7 @@ if(BUILD_TESTING)
 
   # the fused int8 experts against a double-precision reference and the MMQ path (exit 77 without int8 tensor cores)
 
-  add_executable(prefill_fused_moe_test tests/models/qwen4exp/prefill/prefill_fused_moe_test.cpp)
+  add_executable(prefill_fused_moe_test tools/HosoVerify/tests/cpp/models/qwen4exp/prefill/prefill_fused_moe_test.cpp)
 
   target_link_libraries(prefill_fused_moe_test PRIVATE model_qwen4exp_moe_fused ${_gpu_runtime_target})
 
@@ -5658,7 +5658,7 @@ if(BUILD_TESTING)
 
   # the same for the native packs' formats (IQ2_XXS IQ2_XS IQ2_S IQ3_XXS IQ3_S IQ4_XS, down Q2_0 IQ4_NL)
 
-  add_executable(prefill_fused_iq_test tests/models/qwen4exp/prefill/prefill_fused_iq_test.cpp)
+  add_executable(prefill_fused_iq_test tools/HosoVerify/tests/cpp/models/qwen4exp/prefill/prefill_fused_iq_test.cpp)
 
   target_link_libraries(prefill_fused_iq_test PRIVATE model_qwen4exp_moe_fused ${_gpu_runtime_target})
 
@@ -5670,7 +5670,7 @@ if(BUILD_TESTING)
 
   # a small chunk's experts on the CPU pool against MMQ and a double-precision reference
 
-  add_executable(prefill_cpu_share_test tests/cuda/prefill_cpu_share_test.cpp)
+  add_executable(prefill_cpu_share_test tools/HosoVerify/tests/cpp/cuda/prefill_cpu_share_test.cpp)
 
   target_link_libraries(prefill_cpu_share_test PRIVATE mmq kernels_cpu ${_gpu_runtime_target})
 
@@ -5680,7 +5680,7 @@ if(BUILD_TESTING)
 
   # a second card's share of a chunk's experts against the main card's MMQ and a double-precision reference (two GPUs)
 
-  add_executable(peer_share_parity tests/prefill/peer_share_parity.cu)
+  add_executable(peer_share_parity tools/HosoVerify/tests/cpp/prefill/peer_share_parity.cu)
 
   target_link_libraries(peer_share_parity PRIVATE peer_share core ggml_quants ${_gpu_runtime_target})
 
@@ -5692,7 +5692,7 @@ if(BUILD_TESTING)
 
     # its SwiGLU runs on the second card, which may be the sm_89 peer
 
-    set_property(SOURCE tests/prefill/peer_share_parity.cu APPEND PROPERTY COMPILE_OPTIONS
+    set_property(SOURCE tools/HosoVerify/tests/cpp/prefill/peer_share_parity.cu APPEND PROPERTY COMPILE_OPTIONS
 
                  "--generate-code=arch=compute_89,code=sm_89")
 
@@ -5700,7 +5700,7 @@ if(BUILD_TESTING)
 
   if(PEER_AMPERE)
 
-    set_property(SOURCE tests/prefill/peer_share_parity.cu APPEND PROPERTY COMPILE_OPTIONS
+    set_property(SOURCE tools/HosoVerify/tests/cpp/prefill/peer_share_parity.cu APPEND PROPERTY COMPILE_OPTIONS
 
                  "--generate-code=arch=compute_86,code=sm_86")
 
@@ -5708,13 +5708,13 @@ if(BUILD_TESTING)
 
   if(HOSOHOSO_MODEL_QWEN4EXP)
 
-  add_executable(prefill_pinned_copy_test tests/models/qwen4exp/prefill/prefill_pinned_copy_test.cpp)
+  add_executable(prefill_pinned_copy_test tools/HosoVerify/tests/cpp/models/qwen4exp/prefill/prefill_pinned_copy_test.cpp)
 
   target_include_directories(prefill_pinned_copy_test PRIVATE engine/src)
 
   hosohoso_cpu_test(NAME prefill_pinned_copy_test COMMAND prefill_pinned_copy_test)
 
-  add_executable(prefill_ple_warm_test tests/models/qwen4exp/prefill/prefill_ple_warm_test.cpp)
+  add_executable(prefill_ple_warm_test tools/HosoVerify/tests/cpp/models/qwen4exp/prefill/prefill_ple_warm_test.cpp)
 
   target_include_directories(prefill_ple_warm_test PRIVATE engine/src)
 
@@ -5724,7 +5724,7 @@ if(BUILD_TESTING)
 
   # the prompt path's routed-entry histogram against a host count
 
-  add_executable(prefill_route_count_test tests/models/qwen4exp/prefill/prefill_route_count_test.cpp)
+  add_executable(prefill_route_count_test tools/HosoVerify/tests/cpp/models/qwen4exp/prefill/prefill_route_count_test.cpp)
 
   target_link_libraries(prefill_route_count_test PRIVATE model_qwen4exp_prefill ${_gpu_runtime_target})
 
@@ -5734,7 +5734,7 @@ if(BUILD_TESTING)
 
   # the prompt path's buffer layout against its sizing (no device memory), once per expert layout
 
-  add_executable(prefill_layout_test tests/models/qwen4exp/prefill/prefill_layout_test.cpp)
+  add_executable(prefill_layout_test tools/HosoVerify/tests/cpp/models/qwen4exp/prefill/prefill_layout_test.cpp)
 
   target_link_libraries(prefill_layout_test PRIVATE model_qwen4exp_prefill ${_gpu_runtime_target})
 
@@ -5748,7 +5748,7 @@ if(BUILD_TESTING)
 
   # MMQ for the K-quant experts against the FP16 dequant + cuBLAS path and a double-precision reference (--bench: timings)
 
-  add_executable(prefill_mmq_iq1s_test tests/cuda/prefill_mmq_iq1s_test.cpp)
+  add_executable(prefill_mmq_iq1s_test tools/HosoVerify/tests/cpp/cuda/prefill_mmq_iq1s_test.cpp)
 
   target_link_libraries(prefill_mmq_iq1s_test PRIVATE model_qwen4exp_prefill mmq kernels ${_gpu_runtime_target})
 
@@ -5756,7 +5756,7 @@ if(BUILD_TESTING)
 
   set_tests_properties(prefill_mmq_iq1s_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
 
-  add_executable(prefill_mmq_kq_test tests/models/qwen4exp/prefill/prefill_mmq_kq_test.cpp)
+  add_executable(prefill_mmq_kq_test tools/HosoVerify/tests/cpp/models/qwen4exp/prefill/prefill_mmq_kq_test.cpp)
 
   target_link_libraries(prefill_mmq_kq_test PRIVATE model_qwen4exp_prefill mmq model_qwen4exp_kernels ${_gpu_runtime_target})
 
@@ -5766,7 +5766,7 @@ if(BUILD_TESTING)
 
   # a token's dense prompt product at its full window width against the same rows in narrower and wider batches (#132)
 
-  add_executable(prefill_width_test tests/cuda/prefill_width_test.cpp)
+  add_executable(prefill_width_test tools/HosoVerify/tests/cpp/cuda/prefill_width_test.cpp)
 
   target_link_libraries(prefill_width_test PRIVATE model_qwen4exp_prefill ${_gpu_runtime_target})
 
@@ -5784,7 +5784,7 @@ if(BUILD_TESTING)
 
   # microbench line
 
-  add_executable(prefill_mmq_nvfp4_test tests/cuda/prefill_mmq_nvfp4_test.cpp)
+  add_executable(prefill_mmq_nvfp4_test tools/HosoVerify/tests/cpp/cuda/prefill_mmq_nvfp4_test.cpp)
 
   target_link_libraries(prefill_mmq_nvfp4_test PRIVATE mmq ${_gpu_runtime_target})
 
@@ -5792,7 +5792,7 @@ if(BUILD_TESTING)
 
   set_tests_properties(prefill_mmq_nvfp4_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
-  add_executable(prefill_mmq_mxfp4_test tests/cuda/prefill_mmq_mxfp4_test.cpp)
+  add_executable(prefill_mmq_mxfp4_test tools/HosoVerify/tests/cpp/cuda/prefill_mmq_mxfp4_test.cpp)
 
   target_link_libraries(prefill_mmq_mxfp4_test PRIVATE mmq ${_gpu_runtime_target})
 
@@ -5804,7 +5804,7 @@ if(BUILD_TESTING)
 
   # ways to address the weights) against a double-precision reference
 
-  add_executable(prefill_mmq_tiles_test tests/cuda/prefill_mmq_tiles_test.cpp)
+  add_executable(prefill_mmq_tiles_test tools/HosoVerify/tests/cpp/cuda/prefill_mmq_tiles_test.cpp)
 
   target_link_libraries(prefill_mmq_tiles_test PRIVATE mmq ${_gpu_runtime_target})
 
@@ -5820,7 +5820,7 @@ if(BUILD_TESTING)
 
   # a real NVFP4 expert's blocks and scale tail
 
-  add_executable(nvfp4_format_test tests/core/nvfp4_format_test.cpp)
+  add_executable(nvfp4_format_test tools/HosoVerify/tests/cpp/core/nvfp4_format_test.cpp)
 
   target_link_libraries(nvfp4_format_test PRIVATE artifact ggml_quants)
 
@@ -5836,7 +5836,7 @@ if(BUILD_TESTING)
 
   # the hc up product fused with the mix against cuBLAS + gr_mix_r (bitwise) and a double-precision reference
 
-  add_executable(prefill_hc_up_mix_test tests/models/qwen4exp/prefill/prefill_hc_up_mix_test.cpp)
+  add_executable(prefill_hc_up_mix_test tools/HosoVerify/tests/cpp/models/qwen4exp/prefill/prefill_hc_up_mix_test.cpp)
 
   target_link_libraries(prefill_hc_up_mix_test PRIVATE model_qwen4exp_prefill model_qwen4exp_kernels ${_gpu_runtime_target})
 
@@ -5846,7 +5846,7 @@ if(BUILD_TESTING)
 
   # the TMA dense W4A4 product against a double reference, rows bitwise at any chunk length; --bench for TFLOP/s
 
-  add_executable(fp4_dense_tma_test tests/kernels/fp4_dense_tma_test.cpp)
+  add_executable(fp4_dense_tma_test tools/HosoVerify/tests/cpp/kernels/fp4_dense_tma_test.cpp)
 
   target_link_libraries(fp4_dense_tma_test PRIVATE prefill_fp4 kernels ${_gpu_runtime_target})
 
@@ -5856,7 +5856,7 @@ if(BUILD_TESTING)
 
   # the NVFP4 expert batch on the TMA kernels at 2048 / 512 against CPU references, rows bitwise under another routing
 
-  add_executable(moe_fp4_tma_test tests/kernels/moe_fp4_tma_test.cpp)
+  add_executable(moe_fp4_tma_test tools/HosoVerify/tests/cpp/kernels/moe_fp4_tma_test.cpp)
 
   target_link_libraries(moe_fp4_tma_test PRIVATE prefill_fp4 ggml_quants ${_gpu_runtime_target})
 
@@ -5866,7 +5866,7 @@ if(BUILD_TESTING)
 
   # the SwiGLU epilogue's branch-free SiLU quotient against the plain expression on every float (built as the product is)
 
-  add_executable(silu_parity tests/kernels/silu_parity.cu)
+  add_executable(silu_parity tools/HosoVerify/tests/cpp/kernels/silu_parity.cu)
 
   set_target_properties(silu_parity PROPERTIES CUDA_ARCHITECTURES ${HOSOHOSO_CUDA_ARCH_A})
 
@@ -5878,7 +5878,7 @@ if(BUILD_TESTING)
 
   set_tests_properties(silu_parity PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
-  add_executable(prefill_fp4_test tests/models/qwen4exp/prefill/prefill_fp4_test.cpp)
+  add_executable(prefill_fp4_test tools/HosoVerify/tests/cpp/models/qwen4exp/prefill/prefill_fp4_test.cpp)
 
   target_link_libraries(prefill_fp4_test PRIVATE prefill_fp4 mmq ${_gpu_runtime_target})
 
@@ -5892,7 +5892,7 @@ endif()
 
 if(BUILD_TESTING)
 
-  add_executable(native_expert_parity tests/kernels/native_expert_parity.cpp)
+  add_executable(native_expert_parity tools/HosoVerify/tests/cpp/kernels/native_expert_parity.cpp)
 
   target_include_directories(native_expert_parity PRIVATE ${_gpu_include_directories})
 
@@ -5900,7 +5900,7 @@ if(BUILD_TESTING)
 
   if(HOSOHOSO_BUILD_BENCH)
 
-    add_executable(native_expert_bench tests/kernels/native_expert_bench.cpp)
+    add_executable(native_expert_bench tools/HosoVerify/tests/cpp/kernels/native_expert_bench.cpp)
 
     target_include_directories(native_expert_bench PRIVATE ${_gpu_include_directories})
 
@@ -5910,7 +5910,7 @@ if(BUILD_TESTING)
 
   # IQ1_S and the limited-SwiGLU expert pairs at the DeepSeek geometry, GPU and CPU tiers against a double reference
 
-  add_executable(iq1s_parity tests/kernels/iq1s_parity.cpp)
+  add_executable(iq1s_parity tools/HosoVerify/tests/cpp/kernels/iq1s_parity.cpp)
 
   target_include_directories(iq1s_parity PRIVATE ${_gpu_include_directories} ${CMAKE_CURRENT_SOURCE_DIR}/engine/src)
 
@@ -5920,7 +5920,7 @@ if(BUILD_TESTING)
 
   if(HOSOHOSO_MODEL_QWEN4EXP)
 
-  add_executable(ds41_peer_parity tests/kernels/ds41_peer_parity.cpp)
+  add_executable(ds41_peer_parity tools/HosoVerify/tests/cpp/kernels/ds41_peer_parity.cpp)
 
   target_include_directories(ds41_peer_parity PRIVATE ${_gpu_include_directories} ${CMAKE_CURRENT_SOURCE_DIR}/engine/src)
 
@@ -5938,7 +5938,7 @@ if(BUILD_TESTING)
 
   # the EXL3 experts' CPU rows (scalar, AVX2) against the format's decoder in double
 
-  add_executable(exl3_cpu_parity tests/kernels/exl3_cpu_parity.cpp)
+  add_executable(exl3_cpu_parity tools/HosoVerify/tests/cpp/kernels/exl3_cpu_parity.cpp)
 
   target_link_libraries(exl3_cpu_parity PRIVATE kernels_cpu)
 
@@ -5946,7 +5946,7 @@ if(BUILD_TESTING)
 
   # the STQ-Trellis (PAIR1) codec and experts: the shipped fixture tiles, every ISA bit for bit, a double reference
 
-  add_executable(stq_pair1_parity tests/kernels/stq_pair1_parity.cpp)
+  add_executable(stq_pair1_parity tools/HosoVerify/tests/cpp/kernels/stq_pair1_parity.cpp)
 
   target_link_libraries(stq_pair1_parity PRIVATE kernels_cpu)
 
@@ -5956,7 +5956,7 @@ if(BUILD_TESTING)
 
   # the EXL3 experts' GPU decode and the prompt path's dequantizer against the same reference (--bench: timings)
 
-  add_executable(exl3_gpu_parity tests/kernels/exl3_gpu_parity.cpp)
+  add_executable(exl3_gpu_parity tools/HosoVerify/tests/cpp/kernels/exl3_gpu_parity.cpp)
 
   target_include_directories(exl3_gpu_parity PRIVATE ${_gpu_include_directories})
 
@@ -5970,7 +5970,7 @@ if(BUILD_TESTING)
 
   # DEC_MOE's kernels on real GGUF experts, bitwise vs the path they replace (--bench: timings)
 
-  add_executable(dec_moe_parity tests/models/qwen4exp/kernels/dec_moe_parity.cpp)
+  add_executable(dec_moe_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/dec_moe_parity.cpp)
 
   target_include_directories(dec_moe_parity PRIVATE ${_gpu_include_directories})
 
@@ -5986,7 +5986,7 @@ if(BUILD_TESTING)
 
   hosohoso_gpu_test(NAME dec_moe_parity_a3b_gsq COMMAND dec_moe_parity --a3b-gsq)   # representative GSQ-RCO i-quant down pairs at Qwen4-35B-A3B's widths
 
-  add_executable(loop_ops_parity tests/models/qwen4exp/kernels/loop_ops_parity.cpp)
+  add_executable(loop_ops_parity tools/HosoVerify/tests/cpp/models/qwen4exp/kernels/loop_ops_parity.cpp)
 
   target_include_directories(loop_ops_parity PRIVATE ${_gpu_include_directories})
 
@@ -6068,7 +6068,7 @@ if(BUILD_TESTING)
 
   if(HOSOHOSO_MODEL_QWEN4EXP)
 
-  add_executable(ple_q5_parity tests/kernels/ple_q5_parity.cpp)
+  add_executable(ple_q5_parity tools/HosoVerify/tests/cpp/kernels/ple_q5_parity.cpp)
 
   target_link_libraries(ple_q5_parity PRIVATE model_qwen4exp_kernels kernels artifact ggml_quants ${_gpu_runtime_target})
 
@@ -6076,7 +6076,7 @@ if(BUILD_TESTING)
 
   # reader, every element against an independent field-by-field decode (host, synthetic, no model)
 
-  add_executable(ple_bf16_parity tests/kernels/ple_bf16_parity.cpp)
+  add_executable(ple_bf16_parity tools/HosoVerify/tests/cpp/kernels/ple_bf16_parity.cpp)
 
   target_include_directories(ple_bf16_parity PRIVATE ${_gpu_include_directories})
 
@@ -6096,7 +6096,7 @@ if(BUILD_TESTING)
 
   # build carries no seam state and no per-wake branch.
 
-  add_executable(ple_gather_pool_test tests/kernels/ple_gather_pool_test.cpp
+  add_executable(ple_gather_pool_test tools/HosoVerify/tests/cpp/kernels/ple_gather_pool_test.cpp
 
     engine/src/models/qwen4exp/kernels/ngram.cpp)
 
@@ -6116,7 +6116,7 @@ if(BUILD_TESTING)
 
   # reader, every element against an independent decode of the logical codes on the d/m grid (host, synthetic)
 
-  add_executable(ple_q5_1_parity tests/kernels/ple_q5_1_parity.cpp)
+  add_executable(ple_q5_1_parity tools/HosoVerify/tests/cpp/kernels/ple_q5_1_parity.cpp)
 
   target_include_directories(ple_q5_1_parity PRIVATE ${_gpu_include_directories})
 
@@ -6126,7 +6126,7 @@ if(BUILD_TESTING)
 
   # a synthetic Q4_1 and Q4_0 PLE table through PleTable: single reads, batched issue/collect and Direct reader
 
-  add_executable(ple_q4_parity tests/kernels/ple_q4_parity.cpp)
+  add_executable(ple_q4_parity tools/HosoVerify/tests/cpp/kernels/ple_q4_parity.cpp)
 
   target_include_directories(ple_q4_parity PRIVATE ${_gpu_include_directories})
 
@@ -6136,7 +6136,7 @@ if(BUILD_TESTING)
 
   # the n-gram table's EXL3 rows (types 180 + K) against the format's decoder, through PleTable (host, synthetic)
 
-  add_executable(exl3_ngram_parity tests/kernels/exl3_ngram_parity.cpp)
+  add_executable(exl3_ngram_parity tools/HosoVerify/tests/cpp/kernels/exl3_ngram_parity.cpp)
 
   target_include_directories(exl3_ngram_parity PRIVATE ${_gpu_include_directories})
 
@@ -6146,7 +6146,7 @@ if(BUILD_TESTING)
 
   endif()
 
-  add_executable(q5_projection_parity tests/kernels/q5_projection_parity.cpp)
+  add_executable(q5_projection_parity tools/HosoVerify/tests/cpp/kernels/q5_projection_parity.cpp)
 
   target_include_directories(q5_projection_parity PRIVATE ${_gpu_include_directories})
 
@@ -6164,13 +6164,13 @@ if(BUILD_TESTING)
 
   if(NOT WIN32)
 
-    add_executable(cpu_quota_test tests/kernels/cpu/cpu_quota_test.cpp)
+    add_executable(cpu_quota_test tools/HosoVerify/tests/cpp/kernels/cpu/cpu_quota_test.cpp)
 
     target_link_libraries(cpu_quota_test PRIVATE kernels_cpu)
 
     hosohoso_cpu_test(NAME cpu_quota_test COMMAND cpu_quota_test)
 
-    add_executable(pool_affinity_test tests/platform/affinity_linux_test.cpp)
+    add_executable(pool_affinity_test tools/HosoVerify/tests/cpp/platform/affinity_linux_test.cpp)
 
     target_include_directories(pool_affinity_test PRIVATE engine/src/platform)
 
@@ -6186,7 +6186,7 @@ if(BUILD_TESTING)
 
   # the full model; run it by hand)
 
-  add_executable(dequant_bf16_test tests/kernels/dequant_bf16_test.cpp)
+  add_executable(dequant_bf16_test tools/HosoVerify/tests/cpp/kernels/dequant_bf16_test.cpp)
 
   target_link_libraries(dequant_bf16_test PRIVATE kernels artifact ${_gpu_runtime_target})
 
@@ -6196,7 +6196,7 @@ if(BUILD_TESTING)
 
   if(HOSOHOSO_BUILD_BENCH)
 
-    add_executable(avx_bench tests/kernels/cpu/avx_bench.cpp)
+    add_executable(avx_bench tools/HosoVerify/tests/cpp/kernels/cpu/avx_bench.cpp)
 
     target_link_libraries(avx_bench PRIVATE kernels_cpu)
 
@@ -6208,7 +6208,7 @@ if(BUILD_TESTING)
 
 
 
-  add_executable(nvfp4_cpu_rows_test tests/kernels/cpu/nvfp4_cpu_rows_test.cpp)
+  add_executable(nvfp4_cpu_rows_test tools/HosoVerify/tests/cpp/kernels/cpu/nvfp4_cpu_rows_test.cpp)
 
   target_link_libraries(nvfp4_cpu_rows_test PRIVATE kernels_cpu)
 
@@ -6218,7 +6218,7 @@ if(BUILD_TESTING)
 
 
 
-  add_executable(mxfp4_cpu_rows_test tests/kernels/cpu/mxfp4_cpu_rows_test.cpp)
+  add_executable(mxfp4_cpu_rows_test tools/HosoVerify/tests/cpp/kernels/cpu/mxfp4_cpu_rows_test.cpp)
 
   target_link_libraries(mxfp4_cpu_rows_test PRIVATE kernels_cpu)
 
@@ -6230,7 +6230,7 @@ if(BUILD_TESTING)
 
   # the MXFP8 CPU dot on each instruction set, bit for bit against the scalar row (the AVX-512 rows run where the host has them)
 
-  add_executable(mxfp8_cpu_rows_test tests/kernels/cpu/mxfp8_cpu_rows_test.cpp)
+  add_executable(mxfp8_cpu_rows_test tools/HosoVerify/tests/cpp/kernels/cpu/mxfp8_cpu_rows_test.cpp)
 
   target_link_libraries(mxfp8_cpu_rows_test PRIVATE kernels_cpu)
 
@@ -6248,7 +6248,7 @@ if(BUILD_TESTING)
 
 
 
-  add_executable(kq_cpu_rows_test tests/kernels/cpu/kq_cpu_rows_test.cpp)
+  add_executable(kq_cpu_rows_test tools/HosoVerify/tests/cpp/kernels/cpu/kq_cpu_rows_test.cpp)
 
   target_link_libraries(kq_cpu_rows_test PRIVATE kernels_cpu)
 
@@ -6264,7 +6264,7 @@ if(BUILD_TESTING)
 
   # tiny batches with sleeping workers, as on a big-VRAM card; a hang fails it
 
-  add_executable(pool_stress tests/kernels/cpu/pool_stress.cpp)
+  add_executable(pool_stress tools/HosoVerify/tests/cpp/kernels/cpu/pool_stress.cpp)
 
   target_link_libraries(pool_stress PRIVATE kernels_cpu)
 
@@ -6272,7 +6272,7 @@ if(BUILD_TESTING)
 
   # one pool driven by several threads at once (the layer split's shared CPU budget); a hang fails it
 
-  add_executable(pool_shared_test tests/kernels/cpu/pool_shared_test.cpp)
+  add_executable(pool_shared_test tools/HosoVerify/tests/cpp/kernels/cpu/pool_shared_test.cpp)
 
   target_link_libraries(pool_shared_test PRIVATE kernels_cpu platform)
 
@@ -6280,7 +6280,7 @@ if(BUILD_TESTING)
 
   # the multi-token native path against a serial reference, bitwise, at several worker counts
 
-  add_executable(pool_native_test tests/kernels/cpu/pool_native_test.cpp)
+  add_executable(pool_native_test tools/HosoVerify/tests/cpp/kernels/cpu/pool_native_test.cpp)
 
   target_link_libraries(pool_native_test PRIVATE kernels_cpu platform)
 
@@ -6290,7 +6290,7 @@ if(BUILD_TESTING)
 
   # reference of the dequantized blob, and batch independence
 
-  add_executable(inkling2_native_expert_cpu_parity tests/models/inkling2/native_expert_cpu_parity.cpp)
+  add_executable(inkling2_native_expert_cpu_parity tools/HosoVerify/tests/cpp/models/inkling2/native_expert_cpu_parity.cpp)
 
   target_link_libraries(inkling2_native_expert_cpu_parity PRIVATE kernels_cpu platform)
 
@@ -6300,13 +6300,13 @@ if(BUILD_TESTING)
 
   # the AVX2 i-quant rows: the madd build against the AVX-VNNI build (bitwise) and a double reference
 
-  add_executable(iq_avx2_test tests/kernels/cpu/iq_avx2_test.cpp)
+  add_executable(iq_avx2_test tools/HosoVerify/tests/cpp/kernels/cpu/iq_avx2_test.cpp)
 
   target_link_libraries(iq_avx2_test PRIVATE kernels_cpu platform)
 
   hosohoso_cpu_test(NAME iq_avx2_test COMMAND iq_avx2_test)
 
-  add_executable(iq1_avx2_test tests/kernels/cpu/iq1_avx2_test.cpp)
+  add_executable(iq1_avx2_test tools/HosoVerify/tests/cpp/kernels/cpu/iq1_avx2_test.cpp)
 
   target_link_libraries(iq1_avx2_test PRIVATE kernels_cpu)
 
@@ -6316,7 +6316,7 @@ if(BUILD_TESTING)
 
   # the AVX-512 i-quant rows: frozen output hashes, token-count independence and a double reference
 
-  add_executable(iq_avx512_test tests/kernels/cpu/iq_avx512_test.cpp)
+  add_executable(iq_avx512_test tools/HosoVerify/tests/cpp/kernels/cpu/iq_avx512_test.cpp)
 
   target_link_libraries(iq_avx512_test PRIVATE kernels_cpu platform)
 
@@ -6332,7 +6332,7 @@ if(BUILD_TESTING)
 
   if((UNIX AND NOT APPLE) OR WIN32)
 
-    add_executable(direct_file_async_test tests/platform/direct_file_async.cpp)
+    add_executable(direct_file_async_test tools/HosoVerify/tests/cpp/platform/direct_file_async.cpp)
 
     target_include_directories(direct_file_async_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include)
 
