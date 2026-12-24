@@ -1,4 +1,4 @@
-"""Tests for tools/hosohoso/abliteration/abliterate.py on tiny BF16 qwen4exp GGUF fixtures."""
+"""Tests for tools/HosoNuke/abliterate.py on tiny BF16 qwen4exp GGUF fixtures."""
 import gc
 import json
 import subprocess
@@ -13,8 +13,8 @@ from gguf import GGMLQuantizationType, GGUFReader, GGUFWriter
 import pathlib as _verify_pathlib
 import sys as _verify_sys
 _verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
-HOSOHOSO = Path(__file__).resolve().parents[4]
-SCRIPT = HOSOHOSO / "abliteration" / "abliterate.py"
+ROOT = Path(__file__).resolve().parents[4]
+SCRIPT = ROOT / "tools" / "HosoNuke" / "abliterate.py"
 N_EMBD = 8
 
 BASE_SPECS = [

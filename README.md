@@ -227,7 +227,7 @@ uv run --with numpy python tools/hosohoso/compression/auto_compress.py \
 ### HosoNuke and Oathburn uncensoring
 
 ```sh
-uv run --with numpy python tools/hosohoso/abliteration/abliterate.py \
+uv run --with numpy python tools/HosoNuke/abliterate.py \
   --model path/to/model-BF16.gguf --out path/to/model-abliterated.gguf \
   --direction data/abliteration/qwen4_refusal_dirs.npy --layer 16 --strength 1.5
 ```
@@ -235,7 +235,7 @@ uv run --with numpy python tools/hosohoso/abliteration/abliterate.py \
 Pass `--abliterate-direction`, `--abliterate-layer`, and `--abliterate-strength` to `auto_compress.py` to ablate before quantization. Optional automatic uncensoring with [Oathburn](https://github.com/Oathbreaker-AI/oathburn) (AGPL-3.0, not vendored, invoked only with `--uncensor oathburn`):
 
 ```sh
-python tools/hosohoso/abliteration/oathburn_stage.py --model path/to/hf-checkpoint \
+python tools/HosoNuke/oathburn_stage.py --model path/to/hf-checkpoint \
   --out-dir path/to/uncensored-hf-checkpoint --trials 20 --quantization bnb_4bit
 python3 tools/convert/convert.py --checkpoint path/to/hf-checkpoint --uncensor oathburn --out model-uncensored.hosohoso
 ```

@@ -231,7 +231,7 @@ uv run --with numpy --with gguf python tools/hosohoso/compression/auto_compress.
   --target-bpw 2.6 --calibration data/calibration/muse.txt --dry-run
 
 # Abliteration (run before lossy allocation, on BF16/F16/F32 targets)
-python3 tools/hosohoso/abliteration/abliterate.py \
+python3 tools/HosoNuke/abliterate.py \
   --model models/Muse-Glimmer-1.5-30B-BF16.gguf \
   --out models/Muse-Glimmer-1.5-30B-abliterated.gguf \
   --direction data/abliteration/qwen4_refusal_dirs.npy --arch muse-glimmer

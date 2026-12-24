@@ -54,7 +54,7 @@ python tools/hosohoso/finetune/train_knowledge.py --help
 python tools/hosohoso/finetune/knowledge_pipeline.py --help
 
 # HosoNuke
-python tools/hosohoso/abliteration/abliterate.py --help
+python tools/HosoNuke/abliterate.py --help
 
 # GUI discovery expects tools/hosohoso/compression/auto_compress.py
 tools/hosohoso/gui/bin/hosotoolkit.exe

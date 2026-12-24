@@ -1,4 +1,4 @@
-"""Tests for tools/hosohoso/abliteration/oathburn_stage.py and the convert.py --uncensor hook."""
+"""Tests for tools/HosoNuke/oathburn_stage.py and the convert.py --uncensor hook."""
 from __future__ import annotations
 
 import json
@@ -14,7 +14,7 @@ import pathlib as _verify_pathlib
 import sys as _verify_sys
 _verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 ROOT = Path(__file__).resolve().parents[4]
-STAGE_DIR = ROOT / "tools" / "hosohoso" / "abliteration"
+STAGE_DIR = ROOT / "tools" / "HosoNuke"
 sys.path.insert(0, str(STAGE_DIR))
 
 import oathburn_stage as osg  # noqa: E402

@@ -52,7 +52,7 @@ python tools/convert/nemochonk_pack.py --gguf <GGUF> --out <PACK.hosohoso>
 
 - For conversion/serving: `uv`, Python 3.12+, and the HosoHoso engine binary.
 
-- **Optional uncensoring (Oathburn):** `tools/hosohoso/abliteration/oathburn_stage.py` runs
+- **Optional uncensoring (Oathburn):** `tools/HosoNuke/oathburn_stage.py` runs
 
   [Oathburn](https://github.com/Oathbreaker-AI/oathburn) (AGPL-3.0, not vendored) on a Hugging Face
 

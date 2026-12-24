@@ -78,7 +78,7 @@ norm it measured before normalization. `--layer` defaults to `16`.
 Standalone:
 
 ```bash
-uv run --with numpy python tools/hosohoso/abliteration/abliterate.py \
+uv run --with numpy python tools/HosoNuke/abliterate.py \
   --model path/to/model-BF16.gguf \
   --out path/to/model-abliterated.gguf \
   --direction data/abliteration/qwen4_refusal_dirs.npy \
@@ -129,7 +129,7 @@ Integrated flags:
 - `--abliterate-out PATH`: abliterated GGUF path (default
   `<out stem>.abliterated.gguf`).
 
-When the direction is set, `auto_compress.py` invokes `tools/hosohoso/abliteration/abliterate.py`
+When the direction is set, `auto_compress.py` invokes `tools/HosoNuke/abliterate.py`
 via `sys.executable` before allocation/quantize, then quantizes the abliterated
 GGUF. An existing abliterated output is reused and logged. `--dry-run` skips
 abliteration with a note. In the GUI these map to the Abliteration direction,
@@ -153,7 +153,7 @@ Standalone stage (writes a headless config, progress JSONL, report JSON and log
 beside the saved checkpoint):
 
 ```bash
-python tools/hosohoso/abliteration/oathburn_stage.py \
+python tools/HosoNuke/oathburn_stage.py \
   --model path/to/hf-checkpoint-or-repo-id \
   --out-dir path/to/uncensored-hf-checkpoint \
   --trials 20 \

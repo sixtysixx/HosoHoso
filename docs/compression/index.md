@@ -58,7 +58,7 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | HosoQuantize | `tools/hosohoso/compression/` | `auto_compress.py` (presets, allocation, imatrix, PPL/bench), `awq_scale.py`, `gptq_feedback.py`, `gptq_lite.py`, `qwen4_expert_stats_gguf.py`, `split_ngram.py` |
 
-| HosoNuke / Oathburn | `tools/hosohoso/abliteration/` | `abliterate.py`, `oathburn_stage.py` |
+| HosoNuke / Oathburn | `tools/HosoNuke/` | `abliterate.py`, `oathburn_stage.py` |
 
 | HosoFinetune | `tools/hosohoso/finetune/` | `knowledge_data.py`, `train_knowledge.py`, `knowledge_pipeline.py` |
 

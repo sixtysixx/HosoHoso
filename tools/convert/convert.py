@@ -2076,7 +2076,7 @@ def main():
         if not a.out:
             ap.error("--out is required with --uncensor oathburn")
         oath_dir = Path(a.oathburn_dir) if a.oathburn_dir else Path(str(Path(a.out).with_suffix("")) + ".oathburn")
-        sys.path.insert(0, str(HERE.parent / "hosohoso" / "abliteration"))
+        sys.path.insert(0, str(HERE.parent / "HosoNuke"))
         import oathburn_stage
         try:
             stage = oathburn_stage.run_oathburn(

@@ -65,12 +65,12 @@ Evaluation and preprocessing options:
   `cx_l`/`ch_l`/`hh_l` covariance stats (for Qwen4 checkpoints these are
   produced by `tools/hosohoso/compression/qwen4_expert_stats_gguf.py`). GUI: "GPTQ stats
   (.npz)" picker.
-- `--abliterate-direction <FILE>`: run `tools/hosohoso/abliteration/abliterate.py` to
+- `--abliterate-direction <FILE>`: run `tools/HosoNuke/abliterate.py` to
   remove a refusal direction from the BF16 source before allocation and
   quantization. Paired with `--abliterate-layer` (default 16),
   `--abliterate-strength` (default 1.5), and `--abliterate-out` (default
   `<out stem>.abliterated.gguf`). See [HosoNuke](abliteration.md).
-- **Optional automatic uncensoring:** `tools/hosohoso/abliteration/oathburn_stage.py`
+- **Optional automatic uncensoring:** `tools/HosoNuke/oathburn_stage.py`
   runs [Oathburn](https://github.com/Oathbreaker-AI/oathburn) on a Hugging Face
   checkpoint to save an abliterated checkpoint (used directly by
   `tools/convert/convert.py --uncensor oathburn`, or converted to BF16 GGUF
@@ -106,7 +106,7 @@ Evaluation and preprocessing options:
   (< 1% gate). See [measured results](results.md).
 - `tools/hosohoso/compression/qwen4_expert_stats_gguf.py`: computes expert covariance
   stats for `--gptq-stats` on Qwen4 GGUFs.
-- `tools/hosohoso/abliteration/abliterate.py`: refusal-direction ablation on a BF16/F16/F32
+- `tools/HosoNuke/abliterate.py`: refusal-direction ablation on a BF16/F16/F32
   GGUF, copying the source byte-for-byte and patching only target tensor
   payloads. See [HosoNuke](abliteration.md).
 - `tools/hosohoso/common/gguf_io.py`: standalone GGUF reader/writer helpers.
