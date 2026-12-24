@@ -5,7 +5,8 @@ Loads the snapshot (bf16 or bnb-4bit), attaches LoRA adapters, trains on a
 JSONL corpus ({"text": ...} per line), evaluates mean loss on a validation
 JSONL before/after training, saves the adapter, and optionally merges +
 dequantizes to a bf16 HF checkpoint (the layout llama.cpp's
-convert_hf_to_gguf.py expects).
+convert_hf_to_gguf.py expects). With --vision, the vision tower is loaded
+normally and LoRA targets include it.
 
 Dispatch is based on the checkpoint config's `model_type`:
   * `inkling2_loop`: Inkling2LoopForConditionalGeneration with the custom
@@ -17,8 +18,9 @@ Dispatch is based on the checkpoint config's `model_type`:
         deserializes bnb tensors that belong to bnb.nn.Linear4bit modules, so
         the expert stacks are loaded here and run through bitsandbytes'
         per-expert 4-bit matmul kernel.
-      - The vision tower is unused for text SFT and is kept on CPU to leave
-        room for the 4-bit text backbone on a 16 GB GPU.
+      - The vision tower is unused for text SFT by default and is kept on CPU
+        to leave room for the 4-bit text backbone on a 16 GB GPU; pass
+        --vision to load and train it.
       - The merged bf16 checkpoint is ~53 GB, so it is streamed to safetensors
         shards one/two decoder layers at a time.
   * `qwen4_moe`: Qwen4-35B-A3B text backbone trained as LoRA on BF16 dense
@@ -28,7 +30,9 @@ Dispatch is based on the checkpoint config's `model_type`:
     NF4-quantized from the raw shards by load_qwen4_experts (part on GPU,
     the rest in CPU RAM), the n-gram table is read memory-mapped from the
     checkpoint (Qwen4DiskNGramEmbedding), and the merged export streams
-    BF16 shards back out (_export_merged_qwen4).
+    BF16 shards back out (_export_merged_qwen4). With --vision, the vision
+    tower is loaded via AutoModelForImageTextToText and LoRA targets include
+    it.
   * Everything else: generic AutoModelForCausalLM + AutoTokenizer QLoRA path
     with standard LoRA target modules and a save_pretrained merged export.
 
@@ -38,7 +42,7 @@ inside main() and helpers so --help works on a bare interpreter.
 Usage:
   python tools/hosohoso/finetune/train_knowledge.py --model <snapshot dir> \
       --train data/train.jsonl --val data/val.jsonl --out out/adapter \
-      --export-dir out/merged --max-steps 50
+      --export-dir out/merged --max-steps 50 [--vision]
 """
 from __future__ import annotations
 
@@ -517,6 +521,8 @@ def _export_merged_qwen4(
     MTP and vision tower tensors copied from the base checkpoint shards.
     Writes model.safetensors.index.json and prints EXPORT_DONE.
     """
+    if not base_model_dir:
+        raise ValueError("qwen4_moe export needs the base checkpoint directory")
     import torch
     from safetensors import safe_open
     from safetensors.torch import save_file
@@ -1228,6 +1234,8 @@ def main() -> None:
                     help="skip training, load this saved PEFT adapter dir onto --model, and export merged bf16 to --export-dir")
     ap.add_argument("--assistant-only-loss", action=argparse.BooleanOptionalAction, default=True,
                     help="mask prompt tokens (labels=-100) before the assistant marker when present (default: enabled)")
+    ap.add_argument("--vision", action="store_true",
+                    help="include the vision tower in training and export (Qwen4)")
     args = ap.parse_args()
     if args.offload_experts is not None and args.offload_experts != "auto":
         try:
@@ -1301,7 +1309,7 @@ def main() -> None:
             args.model,
             config=config,
             dtype=torch.bfloat16,
-            device_map={"": 0, "model.vision_tower": "cpu"},
+            device_map={"": 0} if args.vision else {"": 0, "model.vision_tower": "cpu"},
             ignore_mismatched_sizes=True,
             use_kernels=use_triton_kernels,
             **attn_kwargs,
@@ -1374,6 +1382,16 @@ def main() -> None:
             use_kernels=use_triton_kernels,
             **attn_kwargs,
         )
+        if args.vision:
+            from transformers import AutoModelForImageTextToText
+            model = AutoModelForImageTextToText.from_pretrained(
+                args.model,
+                config=config,
+                dtype=torch.bfloat16,
+                device_map={"": 0} if torch.cuda.is_available() else None,
+                use_kernels=use_triton_kernels,
+                **attn_kwargs,
+            )
         compute_device = torch.device("cuda:0") if torch.cuda.is_available() else torch.device("cpu")
         for layer in model.model.layers:
             ple = getattr(layer, "ple", None)
@@ -1445,7 +1463,7 @@ def main() -> None:
             r=args.lora_r,
             lora_alpha=args.lora_alpha,
             lora_dropout=args.lora_dropout,
-            target_modules="all-linear",
+            target_modules="all-linear" if not args.vision else ["linear"],
             task_type="CAUSAL_LM",
         )
     else:
@@ -1900,6 +1918,11 @@ def main() -> None:
     os.makedirs(args.out, exist_ok=True)
     model.save_pretrained(args.out)
     tokenizer.save_pretrained(args.out)
+    if args.vision and model_type == "qwen4_moe":
+        from transformers import AutoProcessor
+
+        processor = AutoProcessor.from_pretrained(args.model)
+        processor.save_pretrained(args.out)
 
     if args.export_dir:
         export_merged(model, args.export_dir, args.model, model_type=model_type, tokenizer=tokenizer)

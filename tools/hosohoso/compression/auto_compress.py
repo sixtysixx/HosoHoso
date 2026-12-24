@@ -20,7 +20,7 @@ attention/SSM/hyper-connection projections, PLE n-gram table, MTP layer).
 Usage:
   python auto_compress.py --model model-bf16.gguf --target-bpw 2.6 \
       --llama-dir ./llama --imatrix imatrix.gguf --calibration calibration.txt \
-      --out model-compressed.gguf [--dry-run] [--max-iters 2 --target-ppl 7.5]
+      --out model-compressed.gguf [--dry-run] [--max-iters 2 --target-ppl 7.5] [--vision]
 
 Presets / weight modifications:
   --quality-4bit      strict >=4-bit floor (Q4_K / IQ4_NL min)
@@ -51,6 +51,7 @@ LADDERS = {
     "attn":           ["Q4_K", "Q5_K", "Q6_K", "Q8_0"],
     "embed":          ["IQ4_XS", "Q8_0"],
     "ple":            ["IQ4_NL"],
+    "vision":         ["Q4_K", "Q6_K", "Q8_0"],
     "small":          ["F32"],   # norms, gates, biases, convs: never quantize
     "bf16_keep":      ["BF16"],  # sink/conv projections kept BF16 (matches Ora map)
 }
@@ -72,6 +73,7 @@ SPEED_LADDERS = {
     "attn":           ["IQ2_XS"],
     "embed":          ["IQ4_XS", "Q8_0"],
     "ple":            ["IQ4_NL"],
+    "vision":         ["IQ4_NL", "Q8_0"],
     "small":          ["F32"],
     "bf16_keep":      ["BF16"],
 }
@@ -84,6 +86,7 @@ FOURBIT_LADDERS = {
     "attn":           ["Q4_K", "Q5_K", "Q6_K", "Q8_0"],
     "embed":          ["Q4_K", "Q8_0"],
     "ple":            ["IQ4_NL"],
+    "vision":         ["Q4_K", "Q6_K", "Q8_0"],
     "small":          ["F32"],
     "bf16_keep":      ["BF16"],
 }
@@ -101,6 +104,7 @@ ASYMMETRIC_LADDERS = {
     "attn":           ["Q6_K", "Q8_0"],
     "embed":          ["Q4_K", "Q8_0"],
     "ple":            ["IQ4_NL"],
+    "vision":         ["Q6_K", "Q8_0"],
     "small":          ["F32"],
     "bf16_keep":      ["BF16"],
 }
@@ -119,6 +123,7 @@ NEMOCHONK_LADDERS = {
     "attn":           ["Q4_K", "Q5_K", "Q6_K", "Q8_0"],
     "embed":          ["Q6_K", "Q8_0"],
     "ple":            ["IQ4_NL"],
+    "vision":         ["Q4_K", "Q6_K", "Q8_0"],
     "small":          ["F32"],
     "bf16_keep":      ["BF16"],
 }
@@ -133,6 +138,8 @@ def kind_of(name: str) -> str:
         return "embed"
     if KEEP_BF16_RE.search(name):
         return "bf16_keep"
+    if name.startswith("mmproj.") or name.startswith("vis."):
+        return "vision"
     if KEEP_F32_RE.search(name) or "ffn_gate_inp" in name:
         return "small"
     # NemoChonk tiny SSM state/gate tensors and hyper-connections: never quantize.
@@ -367,6 +374,8 @@ def main():
     ap.add_argument("--abliterate-layer", type=int, default=16, help="residual layer for the refusal direction (default 16)")
     ap.add_argument("--abliterate-strength", type=float, default=1.5, help="abliteration strength multiplier (default 1.5)")
     ap.add_argument("--abliterate-out", default=None, help="abliterated GGUF path (default: <out stem>.abliterated.gguf)")
+    ap.add_argument("--vision", action="store_true",
+                    help="quantize the vision tower (mmproj.* / vis.*) and print the llama-server launch flag")
     args = ap.parse_args()
 
     model_path = args.model
@@ -461,13 +470,18 @@ def main():
     else:
         budget_params = n_params
         ple_min_bytes = 0
+    vision_params = sum(math.prod(t["dims"]) for t in tensors if kind_of(t["name"]) == "vision")
+    if args.vision:
+        budget_params += vision_params
+        budget += sum(tensor_bytes(t["dims"], ladders["vision"][0]) for t in tensors if kind_of(t["name"]) == "vision")
     if args.target_size:
         s = args.target_size.lower().rstrip("b")
         mult = {"k": 1e3, "m": 1e6, "g": 1e9, "t": 1e12, "kib": 1024, "mib": 1024**2, "gib": 1024**3}
         budget = int(float(s.rstrip("kmgtib")) * mult.get(s[-3:] if s.endswith("ib") else s[-1], 1))
     else:
         budget = int(budget_params * args.target_bpw / 8) + ple_min_bytes
-    print(f"tensors={len(tensors)} params={n_params/1e9:.2f}B budget={budget/1e9:.2f}GB ({budget*8/max(budget_params,1):.2f} bpw over {budget_params/1e9:.2f}B weights)")
+    print(f"tensors={len(tensors)} params={n_params/1e9:.2f}B budget={budget/1e9:.2f}GB ({budget*8/max(budget_params,1):.2f} bpw over {budget_params/1e9:.2f}B weights)"
+          + (f" (incl. {vision_params/1e9:.2f}B vision)" if args.vision else ""))
 
     act_rms = load_imatrix_activations(args.imatrix) if (args.imatrix_sensitivity and args.imatrix) else None
     import numpy as np
@@ -551,6 +565,7 @@ def main():
             "mtp": "Q4_K",
             "embed": "IQ4_XS",
             "ple": "IQ4_NL",
+            "vision": "Q4_K",
         }
         n_fb = 0
         for t in tensors:
@@ -692,7 +707,7 @@ def main():
                 f.write(f"{t['name']}={choice[t['name']]}\n")
         print(f"PPL {result.get('ppl')} > target {args.target_ppl}: upgraded {upgraded} tensors, iterating")
     log.close()
-    if args.mtp_draft or args.decouple_ngram:
+    if args.mtp_draft or args.decouple_ngram or args.vision:
         mtp = [t for t in tensors if kind_of(t["name"]) == "mtp"]
         if args.mtp_draft and not mtp:
             print("WARNING: --mtp-draft requested but no blk.40/.nextn tensors were found in this model")
@@ -705,6 +720,9 @@ def main():
         print("LAUNCH:", " ".join(launch))
         if args.mtp_draft and mtp:
             print(f"  MTP layer: {len(mtp)} tensors quantized to Q4_K (blk.40)")
+        if args.vision:
+            print(f"  Vision tower: {len([t for t in tensors if kind_of(t['name']) == 'vision'])} tensors quantized")
+            print("  Launch with --mmproj <path-to-mmproj.gguf> to enable image input.")
     print("DONE", json.dumps(best))
 
 

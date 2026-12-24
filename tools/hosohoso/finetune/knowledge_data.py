@@ -7,7 +7,7 @@ text into deduplicated, shuffled JSONL files:
 
 Usage:
   python tools/hosohoso/finetune/knowledge_data.py --out out/knowledge/data --max-per-source 5000 \
-      --sft-root <dir containing aya/sc2/smoltalk parquet> --wiki calibration.txt
+      --sft-root <dir containing aya/sc2/smoltalk parquet> --wiki calibration.txt [--vision]
 
 pyarrow is imported lazily inside read_sft_source so --help and wiki-only runs
 work on a bare interpreter; sources without pyarrow are skipped with a message.
@@ -27,7 +27,7 @@ SFT_SOURCES = {
 }
 
 
-def read_sft_source(path: str, kind: str, limit: int) -> list[str]:
+def read_sft_source(path: str, kind: str, limit: int, vision: bool) -> list[str]:
     try:
         import pyarrow.parquet as pq
     except ImportError:
@@ -43,9 +43,18 @@ def read_sft_source(path: str, kind: str, limit: int) -> list[str]:
             elif kind == "sc2":
                 text = f"{row.get('prompt') or ''}\n\n{row.get('response') or ''}"
             elif kind == "smoltalk":
-                text = "\n".join(
-                    f"{m.get('role')}: {m.get('content') or ''}" for m in (row.get("messages") or [])
-                )
+                if vision:
+                    content = "\n".join(
+                        (m.get("content") or "") if isinstance(m.get("content"), str) else ""
+                        for m in (row.get("messages") or [])
+                    )
+                    if not content:
+                        continue
+                    text = f"User: {content}\n\nAssistant:"
+                else:
+                    text = "\n".join(
+                        f"{m.get('role')}: {m.get('content') or ''}" for m in (row.get("messages") or [])
+                    )
             else:
                 raise ValueError(f"unknown SFT kind: {kind}")
             text = text.strip()
@@ -80,6 +89,7 @@ def build(
     max_per_source: int,
     val_frac: float,
     seed: int,
+    vision: bool,
 ) -> dict:
     seen: set[str] = set()
     train_records: list[dict] = []
@@ -109,7 +119,7 @@ def build(
             if not os.path.isfile(path):
                 print(f"skip {kind}: {path} not found")
                 continue
-            add_source(kind, read_sft_source(path, kind, max_per_source))
+            add_source(kind, read_sft_source(path, kind, max_per_source, vision))
 
     wiki_texts: list[str] = []
     for wf in wiki_files:
@@ -147,6 +157,8 @@ def main() -> None:
     ap.add_argument("--max-per-source", type=int, default=5000, help="max records per SFT source (0 = unlimited)")
     ap.add_argument("--val-frac", type=float, default=0.02, help="validation fraction per source")
     ap.add_argument("--seed", type=int, default=0, help="shuffle seed")
+    ap.add_argument("--vision", action="store_true",
+                    help="format SFT records for vision fine-tuning (User:/Assistant: only)")
     args = ap.parse_args()
     summary = build(
         args.out,
@@ -155,6 +167,7 @@ def main() -> None:
         args.max_per_source,
         args.val_frac,
         args.seed,
+        args.vision,
     )
     print("DATA_DONE " + json.dumps(summary))
 

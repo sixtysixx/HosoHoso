@@ -14,7 +14,7 @@ Usage:
   uv run --with numpy python tools/hosohoso/finetune/knowledge_pipeline.py \
       --out out/knowledge-run --model <snapshot dir> \
       --llama-dir <llama.cpp build dir> --convert-script <convert_hf_to_gguf.py> \
-      --max-steps 50
+      --max-steps 50 [--vision]
 """
 from __future__ import annotations
 
@@ -104,6 +104,7 @@ def main() -> None:
     ap.add_argument("--attn-implementation", default=None, choices=["eager", "sdpa", "flash_attention_2"],
                     help="forwarded to train_knowledge.py if provided")
     ap.add_argument("--skip-train", action="store_true", help="reuse <out>/adapter and <out>/merged")
+    ap.add_argument("--vision", action="store_true", help="include the vision tower in training and export (Qwen4)")
     ap.add_argument("--abliterate-direction", default=None, help="path to refusal direction .npy/.npz; forwarded to auto_compress.py")
     ap.add_argument("--abliterate-layer", type=int, default=16, help="residual layer for abliteration (default 16)")
     ap.add_argument("--abliterate-strength", type=float, default=1.5, help="abliteration strength multiplier (default 1.5)")
@@ -128,6 +129,8 @@ def main() -> None:
     ]
     if args.sft_root:
         data_cmd += ["--sft-root", args.sft_root]
+    if args.vision:
+        data_cmd += ["--vision"]
     data_summary = run(
         python_for(["pyarrow"]) + data_cmd,
         marker="DATA_DONE",
@@ -152,6 +155,8 @@ def main() -> None:
             train_cmd += ["--lr-scheduler-type", args.lr_scheduler_type]
         if args.attn_implementation is not None:
             train_cmd += ["--attn-implementation", args.attn_implementation]
+        if args.vision:
+            train_cmd += ["--vision"]
         train_summary = run(
             python_for(
                 ["torch", "transformers", "peft", "bitsandbytes", "accelerate", "safetensors", "numpy", "tiktoken"],
@@ -161,15 +166,15 @@ def main() -> None:
             marker="TRAIN_DONE",
         )
     # 3. convert merged bf16 HF -> BF16 GGUF
-    run(
-        python_for(["torch", "transformers", "numpy", "tiktoken"], torch_cu128=True)
-        + [
-            args.convert_script,
-            merged_dir,
-            "--outfile", bf16_gguf,
-            "--outtype", "bf16",
-        ]
-    )
+    convert_cmd = [
+        args.convert_script,
+        merged_dir,
+        "--outfile", bf16_gguf,
+        "--outtype", "bf16",
+    ]
+    if args.vision:
+        convert_cmd += ["--mmproj", os.path.join(merged_dir, "mmproj-F16.gguf")]
+    run(python_for(["torch", "transformers", "numpy", "tiktoken"], torch_cu128=True) + convert_cmd)
 
     # 4. compress + evaluate
     calibration_file = "calibration.txt"
