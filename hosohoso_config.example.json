@@ -4,10 +4,14 @@
 {
   "version": 2,
   "server": {
-    "host": "127.0.0.1", 
+    "host": "127.0.0.1",
     "port": 8099,
-    "allowed-host": ["localhost"],
-    "cors-origin": ["http://localhost:3000"],
+    "allowed-host": [
+      "localhost"
+    ],
+    "cors-origin": [
+      "http://localhost:3000"
+    ],
     "max-payload-mib": 256,
     "request-lines": false
   },
