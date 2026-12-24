@@ -118,12 +118,15 @@ function lines(a, y, W = 100) {
       cur = [];
       return;
     }
-    cur.push([((i / (a.length - 1)) * W), y(v)]);
+    cur.push([(i / (a.length - 1)) * W, y(v)]);
   });
   if (cur.length) out.push(cur);
   return out.map((c) =>
     c.length === 1
-      ? [`${c[0][0].toFixed(2)},${c[0][1].toFixed(2)}`, `${(c[0][0] + 0.01).toFixed(2)},${c[0][1].toFixed(2)}`]
+      ? [
+          `${c[0][0].toFixed(2)},${c[0][1].toFixed(2)}`,
+          `${(c[0][0] + 0.01).toFixed(2)},${c[0][1].toFixed(2)}`,
+        ]
       : c.map(([px, py]) => `${px.toFixed(2)},${py.toFixed(2)}`),
   );
 }
@@ -172,7 +175,8 @@ function smoothPath(a, y, W = 100) {
         tangents[i] = 0;
       } else {
         // harmonic mean of adjacent secants ensures gentle, perfectly smooth transitions
-        tangents[i] = (2 * slopes[i - 1] * slopes[i]) / (slopes[i - 1] + slopes[i]);
+        tangents[i] =
+          (2 * slopes[i - 1] * slopes[i]) / (slopes[i - 1] + slopes[i]);
       }
     }
 
@@ -268,12 +272,14 @@ function miniChart(a, color, fill, shown) {
     ? smoothPath(a, y)
         .map(
           (s) =>
-            smoothArea(s, fill) + smoothLine(s, `stroke="${color}" stroke-width="1.6"`),
+            smoothArea(s, fill) +
+            smoothLine(s, `stroke="${color}" stroke-width="1.6"`),
         )
         .join("")
     : lines(a, y)
         .map(
-          (p) => area(p, fill) + poly(p, `stroke="${color}" stroke-width="1.6"`),
+          (p) =>
+            area(p, fill) + poly(p, `stroke="${color}" stroke-width="1.6"`),
         )
         .join("");
   return (
@@ -297,7 +303,9 @@ function hoverChart(el, a) {
     const v = a[i],
       max = +svg.dataset.max,
       x = (i / (a.length - 1)) * 100,
-      ago = Math.round(((a.length - 1 - i) / Math.max(1, a.length - 1)) * HIST_WINDOW_S);
+      ago = Math.round(
+        ((a.length - 1 - i) / Math.max(1, a.length - 1)) * HIST_WINDOW_S,
+      );
     if (!g) {
       g = document.createElement("div");
       g.className = "hv";
@@ -1179,19 +1187,20 @@ function slotStrip(s, series, max) {
       : `<line x1="${((i / (A.length - 1)) * 100).toFixed(2)}" x2="${((i / (A.length - 1)) * 100).toFixed(2)}" y1="100" y2="${(100 - (v / amax) * 22).toFixed(1)}" stroke="var(--hosohoso-500)" stroke-width="1" vector-effect="non-scaling-stroke"/>`,
   ).join("");
   const run = s.is_processing,
-    line = (smoothCharts
-      ? smoothPath(series, y).map((seg) =>
-          smoothLine(
-            seg,
-            `stroke="${run ? "var(--accent)" : "var(--fg-3)"}" stroke-width="1.4"`,
-          ),
-        )
-      : lines(series, y).map((p) =>
-          poly(
-            p,
-            `stroke="${run ? "var(--accent)" : "var(--fg-3)"}" stroke-width="1.4"`,
-          ),
-        )
+    line = (
+      smoothCharts
+        ? smoothPath(series, y).map((seg) =>
+            smoothLine(
+              seg,
+              `stroke="${run ? "var(--accent)" : "var(--fg-3)"}" stroke-width="1.4"`,
+            ),
+          )
+        : lines(series, y).map((p) =>
+            poly(
+              p,
+              `stroke="${run ? "var(--accent)" : "var(--fg-3)"}" stroke-width="1.4"`,
+            ),
+          )
     ).join("");
   const a = stats(A);
   return (
