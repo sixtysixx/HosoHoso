@@ -178,7 +178,7 @@ func findAutoCompress() (string, error) {
 			cur = parent
 		}
 	}
-	return "", errors.New("auto_compress.py not found in ancestor search (expected tools/hosohoso/compression/auto_compress.py)")
+	return "", errors.New("auto_compress.py not found in ancestor search (expected tools/HosoCompress/auto_compress.py)")
 }
 
 // findVenvPython walks up from start looking for a project .venv Python interpreter.

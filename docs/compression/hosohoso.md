@@ -24,7 +24,7 @@ HosoHoso is the local compression, pack, and inference toolset. It is split into
 
 ## Quick start (GUI exe, Windows)
 
-`tools/hosohoso/gui/bin/hosotoolkit.exe` is the Wails3/Go + web frontend. The llama.cpp backend shells out to `uv run --with numpy python tools/hosohoso/compression/auto_compress.py`, so keep `tools/hosohoso/compression/auto_compress.py` discoverable from the exe/cwd or an ancestor directory (see [GUI](gui.md)) and `uv` on PATH:
+`tools/hosohoso/gui/bin/hosotoolkit.exe` is the Wails3/Go + web frontend. The llama.cpp backend shells out to `uv run --with numpy python tools/HosoCompress/auto_compress.py`, so keep `tools/HosoCompress/auto_compress.py` discoverable from the exe/cwd or an ancestor directory (see [GUI](gui.md)) and `uv` on PATH:
 
 1. Double-click `hosotoolkit.exe`.
 
@@ -38,7 +38,7 @@ HosoHoso is the local compression, pack, and inference toolset. It is split into
 
 The CLI remains available directly:
 
-`uv run --with numpy python tools/hosohoso/compression/auto_compress.py --help`.
+`uv run --with numpy python tools/HosoCompress/auto_compress.py --help`.
 
 ## Backends
 

@@ -109,7 +109,7 @@ Pass `--abliterate-direction` to run the ablation automatically before
 allocation and quantization:
 
 ```bash
-uv run --with numpy python tools/hosohoso/compression/auto_compress.py \
+uv run --with numpy python tools/HosoCompress/auto_compress.py \
   --model path/to/model-BF16.gguf \
   --out model-HosoHoso-2.6bpw.gguf \
   --target-bpw 2.6 \
@@ -191,7 +191,7 @@ Integrated flags: `--uncensor oathburn`, `--oathburn-dir DIR` (default
 For the GGUF compression pipeline, run `oathburn_stage.py` first, convert the
 saved Hugging Face checkpoint to a BF16 GGUF with llama.cpp's
 `convert_hf_to_gguf.py`, and pass that GGUF to
-`tools/hosohoso/compression/auto_compress.py` (optionally with the
+`tools/HosoCompress/auto_compress.py` (optionally with the
 direction-based `--abliterate-direction` stage above).
 
 > **License note:** Oathburn is AGPL-3.0. It runs as a separate program invoked

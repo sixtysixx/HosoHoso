@@ -46,7 +46,7 @@ tools/hosohoso/
 
 ```bash
 # Compression
-python tools/hosohoso/compression/auto_compress.py --help
+python tools/HosoCompress/auto_compress.py --help
 
 # Finetune data and training
 python tools/hosohoso/finetune/knowledge_data.py --help
@@ -56,7 +56,7 @@ python tools/hosohoso/finetune/knowledge_pipeline.py --help
 # HosoNuke
 python tools/HosoNuke/abliterate.py --help
 
-# GUI discovery expects tools/hosohoso/compression/auto_compress.py
+# GUI discovery expects tools/HosoCompress/auto_compress.py
 tools/hosohoso/gui/bin/hosotoolkit.exe
 ```
 

@@ -10,7 +10,7 @@ frontend), located at `tools/hosohoso/gui`.
 - [Bun](https://bun.sh/) or Node for the frontend (`bun install` in
   `tools/hosohoso/gui/frontend`)
 - [uv](https://docs.astral.sh/uv/) (used to invoke
-  `tools/hosohoso/compression/auto_compress.py` and the HosoHoso conversion script)
+  `tools/HosoCompress/auto_compress.py` and the HosoHoso conversion script)
 - For llama.cpp compression: a llama.cpp directory containing
   `llama-quantize`, `llama-perplexity`, and `llama-bench`
 - For HosoHoso builds: Visual Studio 2022+ C++ workload, CUDA toolkit, CMake,
@@ -38,7 +38,7 @@ The Windows executable is written to `tools/hosohoso/gui/bin/hosotoolkit.exe`.
 
 `AppService` searches from the executable directory and the current working
 directory, walking up to 7 ancestor levels, for
-`tools/hosohoso/compression/auto_compress.py`, `compression/auto_compress.py`,
+`tools/HosoCompress/auto_compress.py`, `compression/auto_compress.py`,
 or `auto_compress.py` (first match wins). Keep the script reachable this way,
 or run the GUI from inside the repo tree.
 

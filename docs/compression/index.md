@@ -26,7 +26,7 @@ HosoHoso is split into separate components so each workflow has its own document
 
 - GUI executable: `tools/hosohoso/gui/bin/hosotoolkit.exe` (Wails3/Go + web frontend).
 
-- CLI entry point: `uv run --with numpy python tools/hosohoso/compression/auto_compress.py --help`.
+- CLI entry point: `uv run --with numpy python tools/HosoCompress/auto_compress.py --help`.
 
 - Qwen4 fine-tune guide: [finetune_qwen4_hosohoso.md](../guides/finetune_qwen4_hosohoso.md).
 
@@ -56,7 +56,7 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | --- | --- | --- |
 
-| HosoQuantize | `tools/hosohoso/compression/` | `auto_compress.py` (presets, allocation, imatrix, PPL/bench), `awq_scale.py`, `gptq_feedback.py`, `gptq_lite.py`, `qwen4_expert_stats_gguf.py`, `split_ngram.py` |
+| HosoQuantize | `tools/HosoCompress/` | `auto_compress.py` (presets, allocation, imatrix, PPL/bench), `awq_scale.py`, `gptq_feedback.py`, `gptq_lite.py`, `qwen4_expert_stats_gguf.py`, `split_ngram.py` |
 
 | HosoNuke / Oathburn | `tools/HosoNuke/` | `abliterate.py`, `oathburn_stage.py` |
 

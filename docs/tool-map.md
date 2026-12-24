@@ -2,7 +2,7 @@
 
 | Area                    | Path                           | What it does                                                                 |
 | ----------------------- | ------------------------------ | ---------------------------------------------------------------------------- |
-| HosoQuantize            | `tools/hosohoso/compression/`  | GGUF presets, allocation, imatrix, AWQ/GPTQ, PPL/bench                       |
+| HosoQuantize            | `tools/HosoCompress/`  | GGUF presets, allocation, imatrix, AWQ/GPTQ, PPL/bench                       |
 | HosoNuke / Oathburn     | `tools/HosoNuke/` | Direction ablation and optional Oathburn stage                               |
 | HosoFinetune            | `tools/hosohoso/finetune/`     | Knowledge data, QLoRA training, pipeline                                     |
 | Tuning                  | `tools/hosohoso/tuning/`       | Runtime, MTP, and scale tuning helpers                                       |

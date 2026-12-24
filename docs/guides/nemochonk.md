@@ -222,7 +222,7 @@ Example llama.cpp server launch:
 
 ## HosoHoso quantization for NemoChonk
 
-HosoHoso (`tools/hosohoso/compression/auto_compress.py`) now recognizes NemoChonk tensor names and has a quality-focused preset, `--nemochonk`, modeled on the precision-preserving post-training approach used for the `abayb` model cards:
+HosoHoso (`tools/HosoCompress/auto_compress.py`) now recognizes NemoChonk tensor names and has a quality-focused preset, `--nemochonk`, modeled on the precision-preserving post-training approach used for the `abayb` model cards:
 
 - `ssm_a`, `ssm_alpha`, `ssm_beta`, `ssm_conv1d`, `ssm_dt`, `ssm_norm` stay F32
 
@@ -243,7 +243,7 @@ HosoHoso (`tools/hosohoso/compression/auto_compress.py`) now recognizes NemoChon
 
   -f calibration.txt -o NemoChonk-Nano-imatrix.gguf
 
-python tools/hosohoso/compression/auto_compress.py \
+python tools/HosoCompress/auto_compress.py \
 
   --model NemoChonk-Nano-BF16.gguf \
 

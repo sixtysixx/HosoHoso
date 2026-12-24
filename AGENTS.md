@@ -103,7 +103,7 @@ serve_hoso.cmd                                            # Windows wrapper (hos
 ```sh
 python3 tools/convert/convert.py --gguf MODEL.gguf --out MODEL.hosohoso
 python3 tools/convert/convert.py --verify PACK.hosohoso --gguf MODEL.gguf
-uv run --with numpy python tools/hosohoso/compression/auto_compress.py --help
+uv run --with numpy python tools/HosoCompress/auto_compress.py --help
 python3 tools/HosoNuke/abliterate.py --help
 python3 tools/hosohoso/finetune/train_knowledge.py --help
 python3 tools/hosohoso/tuning/runtime_tune.py --help
@@ -156,7 +156,7 @@ python3 tools/HosoVerify/checks/python/check_benchmarks.py --fix docs/community
 | `server/engine/process.py`, `server/engine/mock.py`                         | Engine line protocol and GPU-free test engine                     |
 | `hosohoso_config.example.json`                                            | Tracked config template (`hosohoso_config.json` is gitignored and used by `serve_hoso`) |
 | `tools/convert/convert.py`                                                | Builds/verifies `.hosohoso` packs                                 |
-| `tools/hosohoso/compression/auto_compress.py`                             | HosoQuantize GGUF compression pipeline                            |
+| `tools/HosoCompress/auto_compress.py`                             | HosoQuantize GGUF compression pipeline                            |
 | `tools/HosoNuke/abliterate.py`                               | HosoNuke direction-based abliteration                             |
 | `tools/hosohoso/finetune/train_knowledge.py`                              | QLoRA fine-tune and merged export                                 |
 | `docs/architecture/adding-a-model.md`, `docs/architecture/serving.md`     | Required architecture reading for new models/serving changes      |

@@ -5,7 +5,7 @@ Stages (each verified by parsing its marker line):
   1. tools/hosohoso/finetune/knowledge_data.py   -> train/val JSONL from SFT parquet + wiki text
   2. tools/hosohoso/finetune/train_knowledge.py  -> QLoRA adapter + merged bf16 HF checkpoint
   3. convert_hf_to_gguf.py              -> BF16 GGUF
-  4. tools/hosohoso/compression/auto_compress.py    -> compressed GGUF at --target-bpw + PPL
+  4. tools/HosoCompress/auto_compress.py    -> compressed GGUF at --target-bpw + PPL
 
 Output GGUF names are derived from the --model basename (or --name).
 Writes <out>/summary.json and prints PIPELINE_DONE <out>/summary.json.

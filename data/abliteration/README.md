@@ -9,7 +9,7 @@
   upstream scripts are MIT.
 - Recommended use: layer `16`, strength `1.5`.
 - Used by `tools/HosoNuke/abliterate.py` and
-  `tools/hosohoso/compression/auto_compress.py --abliterate-direction`. See
+  `tools/HosoCompress/auto_compress.py --abliterate-direction`. See
   `docs/compression/abliteration.md`.
 
 Abliteration removes refusals and is a research/red-team tool.

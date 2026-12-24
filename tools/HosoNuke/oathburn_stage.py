@@ -10,7 +10,7 @@ The saved directory can then be converted with:
 
     python tools/convert/convert.py --checkpoint <SAVE_DIR> --out model.hosohoso
 
-or converted to a BF16 GGUF and fed to tools/hosohoso/compression/auto_compress.py.
+or converted to a BF16 GGUF and fed to tools/HosoCompress/auto_compress.py.
 
 Safety: abliteration removes refusal behavior. It is a research and red-team
 tool; you are responsible for use and license compliance.

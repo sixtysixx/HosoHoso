@@ -82,7 +82,7 @@ Rule (baseline Inkling-2-Mini measurements): first depth where tg < 50% of @16K 
 - AWQ best α=0.25 (`Inkling-AWQ-2.6bpw.gguf`, formerly `Inkling-AWQa025-2.6bpw.gguf`) vs AutoImp: 8.7083 vs 8.7729 = **−0.065 (−0.74%)** — within noise. α=0.5: 8.7722 (−0.01%), α=0.75: 8.7798 (+0.08%) vs AutoImp.
 - Native (`Inkling-Native-2.6bpw.gguf`, llama-quantize `--target-bpw 2.6`, quantize time 1344 s) vs Auto: 8.7181 vs 8.7271 = **−0.009 (−0.1%)** — within noise; tg @2K 115.5 vs Auto r=3-log 102.0.
 - SpeedPreset (`Inkling-SpeedPreset-2.6bpw.gguf`, `--speed` ladders: IQ1_S gate_up, IQ4_NL down, IQ2_XS attn, IQ4_XS embed; requires `--imatrix`) vs Auto: PPL 8.4072 vs 8.7271 = **−0.320 (−3.7%)** — exceeds combined ±0.19 error bars; tg @2K 97.6 vs Auto r=3-log 102.0 (−4.3%, pp 2411 vs 2934). Same size class (2.643 vs 2.637 bpw). Experiment variant with token_embd Q8_0 (2.719 bpw, GGUF deleted as superseded): PPL 8.3989, tg 100.9 @2K (`results/ppl/ppl_speed.log`). Rejected variant attn=IQ1_S: PPL 13.1256, tg 111.7 @2K (`results/ppl/ppl_speed2.log`, GGUF deleted).
-- Runtime levers on Auto (no requantize): `-fa on -ctk q8_0 -ctv q8_0` vs default r=3 — @2K pp 3175.6/tg 101.4 (vs log 2933.8/102.0), @16K 2313.5/98.7 (vs 2449.4/100.2), @64K 1253.3/84.4 (vs 1313.4/79.0): tg +6.8% @64K only, noise elsewhere (`results/bench/bench_speed_fakv_*.json`, `results/bench/bench_speed_default_*.json`). `-b 4096 -ub 1024` @2K: 2677.9/91.9 — worse, rejected. Integrated as optional `--bench-flash-attn` / `--bench-kv-quant` flags (`tools/hosohoso/compression/auto_compress.py`, GUI checkbox).
+- Runtime levers on Auto (no requantize): `-fa on -ctk q8_0 -ctv q8_0` vs default r=3 — @2K pp 3175.6/tg 101.4 (vs log 2933.8/102.0), @16K 2313.5/98.7 (vs 2449.4/100.2), @64K 1253.3/84.4 (vs 1313.4/79.0): tg +6.8% @64K only, noise elsewhere (`results/bench/bench_speed_fakv_*.json`, `results/bench/bench_speed_default_*.json`). `-b 4096 -ub 1024` @2K: 2677.9/91.9 — worse, rejected. Integrated as optional `--bench-flash-attn` / `--bench-kv-quant` flags (`tools/HosoCompress/auto_compress.py`, GUI checkbox).
 - Headline: **SpeedPreset measurably beats Auto on PPL (−0.320) at equal size, with tg ~4% lower @2K; no measured lever increases TPS broadly** (Native tg 115.5 @2K remains fastest; FA+KV helps only @64K). All deltas use the identical PPL protocol above.
 
 ## Qwen4-35B-A3B (4-bit floor vs sub-4-bit)
@@ -109,7 +109,7 @@ Findings:
 
 - SpQR/AQLM/QuIP#: no corresponding ggml type/kernel in b13335 (type list `tools/HosoHelper/gguf_io.py:6-16`).
 - SmoothQuant: targets W8A8 activation quantization; inapplicable to weight-only GGUF inference.
-- Full GPTQ: needs full Hessian E[xxᵀ]; imatrix provides diagonal only. Diagonal-Hessian GPTQ-lite prototype (`tools/hosohoso/compression/gptq_lite.py`, `blk.0.attn_q.weight` Q8_0, imatrix240): in-sample diag-H MSE 0.06765 vs plain RTN 0.07543 = −10.3% (`results/logs/gptq_lite_result.log`), but gate failed (AWQ gain 0.74% < 1%) → **not integrated**. Note ggml's imatrix quantizer already weights IQ2_XXS/IQ2_XS/IQ1_S internally (`ggml_quantize_requires_imatrix`, `ggml/src/ggml.c`).
+- Full GPTQ: needs full Hessian E[xxᵀ]; imatrix provides diagonal only. Diagonal-Hessian GPTQ-lite prototype (`tools/HosoCompress/gptq_lite.py`, `blk.0.attn_q.weight` Q8_0, imatrix240): in-sample diag-H MSE 0.06765 vs plain RTN 0.07543 = −10.3% (`results/logs/gptq_lite_result.log`), but gate failed (AWQ gain 0.74% < 1%) → **not integrated**. Note ggml's imatrix quantizer already weights IQ2_XXS/IQ2_XS/IQ1_S internally (`ggml_quantize_requires_imatrix`, `ggml/src/ggml.c`).
 
 ## Honest gaps
 
@@ -118,7 +118,7 @@ Findings:
 - imatrix240 = 240×512 tok vs Ora ~7M; GGUF metadata `imatrix.chunk_count` = 720 verbatim (240×3 loop passes, as with the 60-chunk file's 180).
 - IQ4_XS pp anomaly (59.9 tok/s @2K, 35× slower than Ora pp — suspected bartowski layout slow path, uninvestigated).
 - NVFP4→MXFP4 substitution on 7 tensors (HosoHoso).
-- AWQ equivalence self-check (`tools/hosohoso/compression/awq_scale.py` EQUIV_OK): α=0.25 run covered SWA + non-SWA-q + FFN groups (3 lines, `awq_scale_a025.log`); α=0.5/0.75 covered all 5 groups incl. non-SWA-k/v (5 lines). k/v math additionally verified in a standalone pre-test. Scaled-BF16 intermediates (52 GB each) deleted after recording PPLs; quantized AWQ GGUFs retained.
+- AWQ equivalence self-check (`tools/HosoCompress/awq_scale.py` EQUIV_OK): α=0.25 run covered SWA + non-SWA-q + FFN groups (3 lines, `awq_scale_a025.log`); α=0.5/0.75 covered all 5 groups incl. non-SWA-k/v (5 lines). k/v math additionally verified in a standalone pre-test. Scaled-BF16 intermediates (52 GB each) deleted after recording PPLs; quantized AWQ GGUFs retained.
 - Native `--target-bpw` quantize took 1344 s (plan estimate ~3 min was wrong; first attempt timed out at 900 s, retry succeeded).
 
 ## Fable judge verdict

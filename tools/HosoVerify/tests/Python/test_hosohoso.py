@@ -20,11 +20,11 @@ if os.path.dirname(HOSOHOSO_DIR) not in sys.path:
     sys.path.insert(0, os.path.dirname(HOSOHOSO_DIR))
 
 from HosoHelper import gguf_io
-from compression import auto_compress
+from HosoCompress import auto_compress
 
-AUTO_COMPRESS = os.path.join(HOSOHOSO_DIR, "compression", "auto_compress.py")
+AUTO_COMPRESS = os.path.join(os.path.dirname(HOSOHOSO_DIR), "HosoCompress", "auto_compress.py")
 SCALE_TUNING = os.path.join(HOSOHOSO_DIR, "tuning", "scale_tuning.py")
-GPTQ_FEEDBACK = os.path.join(HOSOHOSO_DIR, "compression", "gptq_feedback.py")
+GPTQ_FEEDBACK = os.path.join(os.path.dirname(HOSOHOSO_DIR), "HosoCompress", "gptq_feedback.py")
 
 
 def _pack_gguf_str(s: str) -> bytes:
@@ -267,7 +267,7 @@ class TestAutoCompress(unittest.TestCase):
         self.assertEqual(choice["output.weight"], "Q6_K")
 
     def test_split_ngram_decouples_ple(self):
-        from compression import split_ngram
+        from HosoCompress import split_ngram
 
         # PLE tensor: 128 x 4 BF16 = 1024 bytes; other tensor: 4 x 2 F32 = 32 bytes
         ple_raw = np.arange(512, dtype=np.uint16).tobytes()
@@ -329,7 +329,7 @@ class TestScaleTuning(unittest.TestCase):
 class TestGptqFeedback(unittest.TestCase):
 
     def test_gptq_feedback_reduces_mse(self):
-        from compression import gptq_feedback
+        from HosoCompress import gptq_feedback
         rng = np.random.default_rng(2)
         out_d, in_d = 32, 64
         W = (rng.standard_normal((out_d, in_d)) * 0.05).astype(np.float32)

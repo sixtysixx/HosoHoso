@@ -226,7 +226,7 @@ python3 tools/convert/convert.py --verify models/Muse-Glimmer-1.5-30B-MoE8.hosoh
   --gguf models/Muse-Glimmer-1.5-30B-MoE8.gguf
 
 # GGUF compression (use a BF16/F32 source; --dry-run allocates only)
-uv run --with numpy --with gguf python tools/hosohoso/compression/auto_compress.py \
+uv run --with numpy --with gguf python tools/HosoCompress/auto_compress.py \
   --model models/Muse-Glimmer-1.5-30B-MoE8.gguf --out models/Muse-Glimmer-1.5-30B-MoE8-c.gguf \
   --target-bpw 2.6 --calibration data/calibration/muse.txt --dry-run
 

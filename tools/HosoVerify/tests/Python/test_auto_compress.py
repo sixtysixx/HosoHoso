@@ -14,7 +14,7 @@ HOSOHOSO_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__fi
 
 class TestAutoCompressVision(unittest.TestCase):
     def test_auto_compress_help_has_vision_flag(self):
-        script = os.path.join(HOSOHOSO_DIR, "compression", "auto_compress.py")
+        script = os.path.join(os.path.dirname(HOSOHOSO_DIR), "HosoCompress", "auto_compress.py")
         res = subprocess.run([sys.executable, script, "--help"], capture_output=True, text=True)
         self.assertEqual(res.returncode, 0, msg=res.stderr)
         self.assertIn("--vision", res.stdout)

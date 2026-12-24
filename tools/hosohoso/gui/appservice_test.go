@@ -13,7 +13,7 @@ import (
 )
 
 func TestFindAutoCompress(t *testing.T) {
-	t.Run("finds tools/hosohoso/compression/auto_compress.py from repo root", func(t *testing.T) {
+	t.Run("finds tools/HosoCompress/auto_compress.py from repo root", func(t *testing.T) {
 		tmp := t.TempDir()
 		scriptsDir := filepath.Join(tmp, "tools", "hosohoso", "compression")
 		if err := os.MkdirAll(scriptsDir, 0o755); err != nil {
@@ -33,7 +33,7 @@ func TestFindAutoCompress(t *testing.T) {
 		}
 	})
 
-	t.Run("finds tools/hosohoso/compression/auto_compress.py from gui subdir", func(t *testing.T) {
+	t.Run("finds tools/HosoCompress/auto_compress.py from gui subdir", func(t *testing.T) {
 		tmp := t.TempDir()
 		scriptsDir := filepath.Join(tmp, "tools", "hosohoso", "compression")
 		guiDir := filepath.Join(tmp, "tools", "hosohoso", "gui")
@@ -68,7 +68,7 @@ func TestFindAutoCompress(t *testing.T) {
 		if err == nil {
 			t.Fatal("expected error, got nil")
 		}
-		if !strings.Contains(err.Error(), "tools/hosohoso/compression/auto_compress.py") {
+		if !strings.Contains(err.Error(), "tools/HosoCompress/auto_compress.py") {
 			t.Fatalf("unexpected error message: %v", err)
 		}
 	})

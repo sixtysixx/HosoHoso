@@ -217,7 +217,7 @@ python3 tools/convert/nemotronh_pack.py --gguf MODEL.gguf --out MODEL.hosohoso -
 ### Compression pipeline (GGUF)
 
 ```sh
-uv run --with numpy python tools/hosohoso/compression/auto_compress.py \
+uv run --with numpy python tools/HosoCompress/auto_compress.py \
   --model path/to/model-BF16.gguf --out model-hosoquantize-2.6bpw.gguf --target-bpw 2.6 \
   --llama-dir /path/to/llama.cpp --imatrix imatrix.gguf --calibration calibration.txt
 ```

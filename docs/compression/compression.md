@@ -1,13 +1,13 @@
 # HosoQuantize
 
-HosoQuantize is the GGUF quantization and evaluation workflow in `tools/hosohoso/compression/auto_compress.py`. It compresses a BF16/F32 GGUF supported by llama.cpp to a target size or bits-per-weight (bpw) with sensitivity-scored per-tensor type allocation, quantizes with llama.cpp, and evaluates with perplexity and `llama-bench`.
+HosoQuantize is the GGUF quantization and evaluation workflow in `tools/HosoCompress/auto_compress.py`. It compresses a BF16/F32 GGUF supported by llama.cpp to a target size or bits-per-weight (bpw) with sensitivity-scored per-tensor type allocation, quantizes with llama.cpp, and evaluates with perplexity and `llama-bench`.
 
 The component map lives in [HosoHoso](hosohoso.md). See [measured results](results.md) for model-dependent presets and caveats, and [HosoFinetune](finetune.md) for producing a fine-tuned BF16 source before compression.
 
 ## CLI example
 
 ```bash
-uv run --with numpy python tools/hosohoso/compression/auto_compress.py \
+uv run --with numpy python tools/HosoCompress/auto_compress.py \
   --model path/to/model-BF16.gguf \
   --out model-hosoquantize-2.6bpw.gguf \
   --target-bpw 2.6 \
@@ -57,13 +57,13 @@ Evaluation and preprocessing options:
   under the budget. GUI: "Routing stats (.npz)" picker.
 - `--ple-quant {IQ4_NL,Q8_0}`: PLE n-gram table granularity. GUI: "PLE
   quantization" selector.
-- `--awq`: run `tools/hosohoso/compression/awq_scale.py` to patch model weights with AWQ
+- `--awq`: run `tools/HosoCompress/awq_scale.py` to patch model weights with AWQ
   per-channel scaling before quantization. GUI: "AWQ per-channel scaling"
   toggle + "AWQ alpha" field (default 0.25).
-- `--gptq-stats <NPZ>`: run `tools/hosohoso/compression/gptq_feedback.py` for GPTQ
+- `--gptq-stats <NPZ>`: run `tools/HosoCompress/gptq_feedback.py` for GPTQ
   column-by-column error-feedback pre-quantization patching using
   `cx_l`/`ch_l`/`hh_l` covariance stats (for Qwen4 checkpoints these are
-  produced by `tools/hosohoso/compression/qwen4_expert_stats_gguf.py`). GUI: "GPTQ stats
+  produced by `tools/HosoCompress/qwen4_expert_stats_gguf.py`). GUI: "GPTQ stats
   (.npz)" picker.
 - `--abliterate-direction <FILE>`: run `tools/HosoNuke/abliterate.py` to
   remove a refusal direction from the BF16 source before allocation and
@@ -96,21 +96,21 @@ Evaluation and preprocessing options:
 
 ## Other compression tools
 
-- `tools/hosohoso/compression/awq_scale.py`: AWQ-style per-channel scaling folded through
+- `tools/HosoCompress/awq_scale.py`: AWQ-style per-channel scaling folded through
   RMSNorm weights (exact in exact arithmetic), patched in place into a BF16
   copy before quantize. Consumer sets are model-specific; equivalence
   self-check (`EQUIV_OK`) runs before any write.
-- `tools/hosohoso/compression/gptq_lite.py`: diagonal-Hessian GPTQ-lite prototype
+- `tools/HosoCompress/gptq_lite.py`: diagonal-Hessian GPTQ-lite prototype
   measurement on `blk.0.attn_q.weight` (gguf-py quantize/dequantize vs
   H-weighted rounding). Gated out of integration: AWQ gain was 0.74%
   (< 1% gate). See [measured results](results.md).
-- `tools/hosohoso/compression/qwen4_expert_stats_gguf.py`: computes expert covariance
+- `tools/HosoCompress/qwen4_expert_stats_gguf.py`: computes expert covariance
   stats for `--gptq-stats` on Qwen4 GGUFs.
 - `tools/HosoNuke/abliterate.py`: refusal-direction ablation on a BF16/F16/F32
   GGUF, copying the source byte-for-byte and patching only target tensor
   payloads. See [HosoNuke](abliteration.md).
 - `tools/HosoHelper/gguf_io.py`: standalone GGUF reader/writer helpers.
-- `tools/hosohoso/compression/split_ngram.py`: split the PLE n-gram table into a separate
+- `tools/HosoCompress/split_ngram.py`: split the PLE n-gram table into a separate
   GGUF shard.
 - `tools/hosohoso/tuning/mtp_tune.py`, `runtime_tune.py`, `scale_tuning.py`: tuning
   helpers for MTP drafting, runtime flags, and scale search.
