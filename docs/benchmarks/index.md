@@ -143,24 +143,24 @@ Measured results: [results.md](results.md) ([results.pdf](results.pdf)) and
 
 ### Related files and tool map
 
-| Path                                                                                     | Contents                                                    |
-| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| [`tools/HosoBench/benchmarks/fetch_benchmarks.py`](../../tools/HosoBench/benchmarks/fetch_benchmarks.py)     | Catalog listing, dataset adapters, Kaggle leaderboard fetch |
-| [`tools/HosoBench/benchmarks/run_benchmarks.py`](../../tools/HosoBench/benchmarks/run_benchmarks.py)         | OpenAI-compatible local server runner and scorer            |
-| [`tools/HosoBench/benchmarks/run_model_matrix.py`](../../tools/HosoBench/benchmarks/run_model_matrix.py)     | Manifest-driven model/preset matrix runner                  |
-| [`tools/HosoBench/benchmarks/make_finetune_data.py`](../../tools/HosoBench/benchmarks/make_finetune_data.py) | Benchmark records to `{"text": ...}` SFT JSONL              |
-| [`tools/HosoBench/benchmarks/distillkit_sft.py`](../../tools/HosoBench/benchmarks/distillkit_sft.py)         | DistillKit `DistillationTrainer` + QLoRA launcher           |
-| [`tools/HosoBench/benchmarks/tool_calling.py`](../../tools/HosoBench/benchmarks/tool_calling.py)             | Deterministic tool-calling smoke suite                      |
-| [`tools/HosoBench/benchmarks/lean_facts.py`](../../tools/HosoBench/benchmarks/lean_facts.py)                 | Facts exported to the Lean invariant model                  |
-| [`tests/lean/BenchmarkInvariants.lean`](../../tests/lean/BenchmarkInvariants.lean)       | Lean model of benchmark invariants                          |
-| [`tools/HosoVerify/tests/Python/test_benchmarks_lean.py`](../../tools/HosoVerify/tests/Python/test_benchmarks_lean.py)                   | Lean invariant tests                                        |
-| [`data/benchmarks/model_matrix.json`](../../data/benchmarks/model_matrix.json)           | Model/preset matrix manifest                                |
-| [`data/benchmarks/catalog.json`](../../data/benchmarks/catalog.json)                     | Benchmark catalog                                           |
-| [`tools/HosoBench/scripts/eval_suite.py`](../../tools/HosoBench/scripts/eval_suite.py)                                   | IFEval and HumanEval runners                                |
-| [`docs/benchmarks/results.md`](results.md)                                               | Measured matrix results, reduced limits, NOT MEASURED rows  |
-| [`docs/benchmarks/qwen4-ft-abliterated.md`](qwen4-ft-abliterated.md)                     | Qwen4 FT abliterated results and paired baseline re-grades  |
-| [`docs/benchmarks/results.pdf`](results.pdf)                                             | PDF of the matrix results                                   |
-| [`docs/benchmarks/index.pdf`](index.pdf)                                                 | PDF of this page                                            |
+| Path                                                                                                                   | Contents                                                    |
+| ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| [`tools/HosoBench/benchmarks/fetch_benchmarks.py`](../../tools/HosoBench/benchmarks/fetch_benchmarks.py)               | Catalog listing, dataset adapters, Kaggle leaderboard fetch |
+| [`tools/HosoBench/benchmarks/run_benchmarks.py`](../../tools/HosoBench/benchmarks/run_benchmarks.py)                   | OpenAI-compatible local server runner and scorer            |
+| [`tools/HosoBench/benchmarks/run_model_matrix.py`](../../tools/HosoBench/benchmarks/run_model_matrix.py)               | Manifest-driven model/preset matrix runner                  |
+| [`tools/HosoBench/benchmarks/make_finetune_data.py`](../../tools/HosoBench/benchmarks/make_finetune_data.py)           | Benchmark records to `{"text": ...}` SFT JSONL              |
+| [`tools/HosoBench/benchmarks/distillkit_sft.py`](../../tools/HosoBench/benchmarks/distillkit_sft.py)                   | DistillKit `DistillationTrainer` + QLoRA launcher           |
+| [`tools/HosoBench/benchmarks/tool_calling.py`](../../tools/HosoBench/benchmarks/tool_calling.py)                       | Deterministic tool-calling smoke suite                      |
+| [`tools/HosoBench/benchmarks/lean_facts.py`](../../tools/HosoBench/benchmarks/lean_facts.py)                           | Facts exported to the Lean invariant model                  |
+| [`tests/lean/BenchmarkInvariants.lean`](../../tests/lean/BenchmarkInvariants.lean)                                     | Lean model of benchmark invariants                          |
+| [`tools/HosoVerify/tests/Python/test_benchmarks_lean.py`](../../tools/HosoVerify/tests/Python/test_benchmarks_lean.py) | Lean invariant tests                                        |
+| [`data/benchmarks/model_matrix.json`](../../data/benchmarks/model_matrix.json)                                         | Model/preset matrix manifest                                |
+| [`data/benchmarks/catalog.json`](../../data/benchmarks/catalog.json)                                                   | Benchmark catalog                                           |
+| [`tools/HosoBench/scripts/eval_suite.py`](../../tools/HosoBench/scripts/eval_suite.py)                                 | IFEval and HumanEval runners                                |
+| [`docs/benchmarks/results.md`](results.md)                                                                             | Measured matrix results, reduced limits, NOT MEASURED rows  |
+| [`docs/benchmarks/qwen4-ft-abliterated.md`](qwen4-ft-abliterated.md)                                                   | Qwen4 FT abliterated results and paired baseline re-grades  |
+| [`docs/benchmarks/results.pdf`](results.pdf)                                                                           | PDF of the matrix results                                   |
+| [`docs/benchmarks/index.pdf`](index.pdf)                                                                               | PDF of this page                                            |
 
 Generate benchmark-derived SFT text for fine-tuning:
 

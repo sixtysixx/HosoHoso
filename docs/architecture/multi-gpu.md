@@ -11,11 +11,11 @@ idle without the user having named it. Batching is built the same way (see [batc
 flags (`--gpu`, `--gpu-mode`, `--gpu-share`) of `hosohoso`, `hosohoso-bench` and `hosohoso-probe`, and by the entry options of the
 server config (`server/config.py` `MODEL_OPTIONS`), so each model in a config sets its own.
 
-| Setting | Values | Default | Meaning |
+| Setting     | Values                                        | Default                                                          | Meaning                                                                                                                                                    |
 | ----------- | --------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `gpu` | `0`, `0,1`, `1,0,2`, ..., `all` | GPU 0 alone, with one warning that names the other visible cards | The cards, numbered as `nvidia-smi` numbers them. The first card listed is the main card. `all` is every visible card in order, so GPU 0 is the main card. |
-| `gpu-mode` | `peer`, `split`, `tensor` | none | Required when `gpu` names two or more cards; an error with one card. |
-| `gpu-share` | positive numbers, one per card, such as `3,1` | see [shares](#shares) | Relative shares in the order of `gpu`; an error with one card. |
+| `gpu`       | `0`, `0,1`, `1,0,2`, ..., `all`               | GPU 0 alone, with one warning that names the other visible cards | The cards, numbered as `nvidia-smi` numbers them. The first card listed is the main card. `all` is every visible card in order, so GPU 0 is the main card. |
+| `gpu-mode`  | `peer`, `split`, `tensor`                     | none                                                             | Required when `gpu` names two or more cards; an error with one card.                                                                                       |
+| `gpu-share` | positive numbers, one per card, such as `3,1` | see [shares](#shares)                                            | Relative shares in the order of `gpu`; an error with one card.                                                                                             |
 
 - **peer:** the main card runs every layer and the others help: experts and prompt stages in a mixture-of-experts model, prompt
   stages in a dense one.
@@ -25,9 +25,9 @@ server config (`server/config.py` `MODEL_OPTIONS`), so each model in a config se
 
 - **tensor:** every layer sharded across the cards. Reserved: the name parses and `GpuModes::tensor` exists, but no model runs it
   and there is no hook contract for it yet.
-One mode per run: a split with a peer on a third card does not exist. Inside peer mode the models keep their per-operation splits
-(Flash-Next's head and GDN splits, which follow the cards' bandwidth) and overlapped split windows; those are mechanics of the
-mode, not part of the shared layer.
+  One mode per run: a split with a peer on a third card does not exist. Inside peer mode the models keep their per-operation splits
+  (Flash-Next's head and GDN splits, which follow the cards' bandwidth) and overlapped split windows; those are mechanics of the
+  mode, not part of the shared layer.
 
 ### Parsing and refusals
 
@@ -35,6 +35,7 @@ Parsing is `program/gpu_select.cpp`, before any CUDA call. The server asks the e
 JSON line with the cards, mode and shares; it takes the model, so the model's modes are checked too), so a config error stops the
 start before any load. `choose_gpus` checks the cards and `check_gpu_modes` the model's `gpu_modes()`; the shared deal and cut
 (`model/multi_gpu.cpp`) refuse what needs the shares. Texts, as printed (`gpu` is the setting as written, the model its registry name):
+
 ```
 
 gpu "auto": expected a card number like 0, a list like 0,1 (the first is the main card), or all
@@ -60,6 +61,7 @@ gpu-mode split: GPU 1 (RTX 5060 Ti) would hold nothing: its share ...
 gpu 1,0: GPU 1 (RTX 4060 Ti) is sm_89; the main card must be sm_120
 
 ```
+
 - The main card must be sm_120. Split and tensor need every card sm_120. Peer also takes an sm_89 card in a `-DPEER_HOSO=ON` build,
   and only for a model whose `GpuModes::peer_ada` is true (its peer kernels are among those that build compiles for sm_89).
 
@@ -80,6 +82,7 @@ gpu 1,0: GPU 1 (RTX 4060 Ti) is sm_89; the main card must be sm_120
 ### The start line
 
 One line before the load and one after, the same for every model:
+
 ```
 
 gpus: peer; <name> (nvidia-smi 0) main, share <s0>; <name> (nvidia-smi 1) peer, share <s1> (bandwidth)
@@ -87,6 +90,7 @@ gpus: peer; <name> (nvidia-smi 0) main, share <s0>; <name> (nvidia-smi 1) peer, 
 gpus: <name> dense, KV, <n> experts (<size>); <name> <n> experts (<size>), prompt layers <a>-<b>
 
 ```
+
 The tag says where the shares came from (`gpu-share`, `free VRAM`, `bandwidth`, or `equal` when nothing is known); peer shows the
 prompt stages' shares, split the layers'. Each card's part of the second line is the model's `gpu_report(card)`; the shared layer
 prints it. One card prints `gpus: <name> (nvidia-smi 0)`.
@@ -96,25 +100,25 @@ prints it. One card prints `gpus: <name> (nvidia-smi 0)`.
 Shares are normalized to sum to 1 and stay fixed for the run. `shares_for(cards, ShareUse)` returns them with their origin. A
 given `gpu-share` is used for every use; otherwise the default depends on what is divided:
 
-| Mode, part | What the share divides | Default without `gpu-share` |
+| Mode, part                      | What the share divides                                                                                                                                                                                                                                                                                                          | Default without `gpu-share`                                                                                                                                                         |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| split | each card's bytes: its layers' weights plus their KV and state at the context and slots, and what the card holds whatever its layers; the cut is the layer boundary nearest the shares. Without `gpu-share`, a part that does not fit moves layers onto a card with room. With `gpu-share`, a part that does not fit is refused | free VRAM at start |
-| peer, experts | the experts outside the main card, dealt hottest first to the peers by share; the main card always fills first | free VRAM of the peers |
-| peer, prompt stages | the layers of a long prompt's chunk: the main card reads the first part, each stage card the next part by share | memory bandwidth (a slow card must not take a large part of a chunk's layers); with two cards the cut then moves toward the main card by what long reads show (`model::StageTuner`) |
-| peer, the main card's hot share | only when `gpu-share` is given (Flash-Next): the hottest experts are interleaved between the main card and a peer by share | off: the main card keeps the hottest |
-| tensor | heads per card (reserved) | equal |
+| split                           | each card's bytes: its layers' weights plus their KV and state at the context and slots, and what the card holds whatever its layers; the cut is the layer boundary nearest the shares. Without `gpu-share`, a part that does not fit moves layers onto a card with room. With `gpu-share`, a part that does not fit is refused | free VRAM at start                                                                                                                                                                  |
+| peer, experts                   | the experts outside the main card, dealt hottest first to the peers by share; the main card always fills first                                                                                                                                                                                                                  | free VRAM of the peers                                                                                                                                                              |
+| peer, prompt stages             | the layers of a long prompt's chunk: the main card reads the first part, each stage card the next part by share                                                                                                                                                                                                                 | memory bandwidth (a slow card must not take a large part of a chunk's layers); with two cards the cut then moves toward the main card by what long reads show (`model::StageTuner`) |
+| peer, the main card's hot share | only when `gpu-share` is given (Flash-Next): the hottest experts are interleaved between the main card and a peer by share                                                                                                                                                                                                      | off: the main card keeps the hottest                                                                                                                                                |
+| tensor                          | heads per card (reserved)                                                                                                                                                                                                                                                                                                       | equal                                                                                                                                                                               |
 
 ## The shared layer
 
-| Piece | Where |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Parsing `gpu`, `gpu-mode`, `gpu-share`; `GpuMode`, `GpuModes` and their refusals; the card table; `CUDA_VISIBLE_DEVICES` narrowing; the `--gpu-plan` JSON | `engine/include/hosohoso/program/gpu_select.hpp`, `engine/src/program/gpu_select.cpp` |
-| `GpuCards` (the cards main first, the mode, the shares, the diagnostic cut), `shares_for`, `split_cut`, `deal_experts`, `stage_cuts`, the start lines | `engine/include/hosohoso/model/multi_gpu.hpp`, `engine/src/model/multi_gpu.cpp` |
-| Peer's driver | `engine/include/hosohoso/model/peer_hooks.hpp` |
-| Split's driver | `engine/include/hosohoso/model/split_hooks.hpp`, `engine/src/model/split_hooks.cpp` |
-| Transfers: peer access for every pair, device-to-device or host-staged copies, link probes | `engine/include/hosohoso/core/card_link.hpp` |
-| Prompt stages and peer expert storage | `core/prompt_stage.hpp`, `core/peer_experts.hpp`, `core/expert_tier.cpp` |
-| The conformance check | `engine/include/hosohoso/model/gpu_check.hpp`, `--diag-gpu-check`, `tools/HosoVerify/checks/python/gpu_identity.py` |
+| Piece                                                                                                                                                     | Where                                                                                                               |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Parsing `gpu`, `gpu-mode`, `gpu-share`; `GpuMode`, `GpuModes` and their refusals; the card table; `CUDA_VISIBLE_DEVICES` narrowing; the `--gpu-plan` JSON | `engine/include/hosohoso/program/gpu_select.hpp`, `engine/src/program/gpu_select.cpp`                               |
+| `GpuCards` (the cards main first, the mode, the shares, the diagnostic cut), `shares_for`, `split_cut`, `deal_experts`, `stage_cuts`, the start lines     | `engine/include/hosohoso/model/multi_gpu.hpp`, `engine/src/model/multi_gpu.cpp`                                     |
+| Peer's driver                                                                                                                                             | `engine/include/hosohoso/model/peer_hooks.hpp`                                                                      |
+| Split's driver                                                                                                                                            | `engine/include/hosohoso/model/split_hooks.hpp`, `engine/src/model/split_hooks.cpp`                                 |
+| Transfers: peer access for every pair, device-to-device or host-staged copies, link probes                                                                | `engine/include/hosohoso/core/card_link.hpp`                                                                        |
+| Prompt stages and peer expert storage                                                                                                                     | `core/prompt_stage.hpp`, `core/peer_experts.hpp`, `core/expert_tier.cpp`                                            |
+| The conformance check                                                                                                                                     | `engine/include/hosohoso/model/gpu_check.hpp`, `--diag-gpu-check`, `tools/HosoVerify/checks/python/gpu_identity.py` |
 
 The flow is the same for every model: parse and narrow the cards; check `gpu_modes()` (an unsupported mode, or more cards than the
 mode takes, is refused before the load and in `--gpu-plan`); the model states what it can divide, the shared layer deals or cuts
@@ -138,6 +142,7 @@ virtual PeerHooks* peer() const { return nullptr; }
 virtual std::string gpu_report(int card) const;
 
 ```
+
 A model that runs split derives `SplitHooks` and calls `split_open` itself during its load; `gpu_modes()` is what makes the
 shared layer refuse the modes the model lacks, so every model states it, including one that runs a single card only (all zeros).
 
@@ -147,13 +152,13 @@ shared layer refuse the modes the model lacks, so every model states it, includi
 each `peer_room`, takes `peer_spec`, deals it with `deal_peers` (which refuses a peer that would hold nothing), and calls
 `peer_place` with the result; `peer_report(card)` is the card's part for the start line.
 
-| Hook | Contract |
+| Hook                           | Contract                                                                                                                                                                                                                                                                                   |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `peer_card(card, device, err)` | Open the peer's own buffers, whatever it is dealt (a prompt share's staging, ring buffers). |
-| `peer_room(card)` | The bytes left for the deal once every peer is open. |
-| `peer_spec()` | What is divided (`PeerSpec`): `deal` is `None`, `Blocks` or `Experts`; `unit` the bytes per layer (`Blocks`) or per expert hottest first (`Experts`); `block_most`; `reserve` (left free past what is dealt); `main_holds_all`; and `stage_layers`/`stage_lo` for prompt stages (0: none). |
-| `peer_place(placement, err)` | Take the `PeerPlacement`: the layer range and expert count per card (blocks), each expert's owner and each card's held count and bytes (experts), the stage cuts. |
-| `peer_main()` | The main card's part of the start line. |
+| `peer_card(card, device, err)` | Open the peer's own buffers, whatever it is dealt (a prompt share's staging, ring buffers).                                                                                                                                                                                                |
+| `peer_room(card)`              | The bytes left for the deal once every peer is open.                                                                                                                                                                                                                                       |
+| `peer_spec()`                  | What is divided (`PeerSpec`): `deal` is `None`, `Blocks` or `Experts`; `unit` the bytes per layer (`Blocks`) or per expert hottest first (`Experts`); `block_most`; `reserve` (left free past what is dealt); `main_holds_all`; and `stage_layers`/`stage_lo` for prompt stages (0: none). |
+| `peer_place(placement, err)`   | Take the `PeerPlacement`: the layer range and expert count per card (blocks), each expert's owner and each card's held count and bytes (experts), the stage cuts.                                                                                                                          |
+| `peer_main()`                  | The main card's part of the start line.                                                                                                                                                                                                                                                    |
 
 `Blocks` gives each peer a contiguous block of layers and the same number of experts in every layer of it, sized to its room
 (`core::policy::split_by_bytes`), capped at its share when `gpu-share` is given. `Experts` deals one by one, hottest first, each to
@@ -167,11 +172,11 @@ when their buffers turn out not to fit.
 the share of every byte. Without `gpu-share`, a cut that does not fit moves layers onto a card with room; a card that would
 hold nothing, or whose part still does not fit, is refused. Then it calls `split_place`.
 
-| Hook | Contract |
+| Hook                             | Contract                                                                                                                                                                                             |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `split_spec(cards)` | `SplitSpec`: per layer its weights plus its KV and state at the context and slots; per card what it holds whatever its layers (head, drafter, scratch); per card the bytes it has past its reserves. |
-| `split_place(cut, devices, err)` | Card `i` runs layers `[cut.first[i], cut.first[i+1])` on `devices[i]`. |
-| `split_part(card)` | The card's own part beside its layers for the start line; empty: nothing more to say. |
+| `split_spec(cards)`              | `SplitSpec`: per layer its weights plus its KV and state at the context and slots; per card what it holds whatever its layers (head, drafter, scratch); per card the bytes it has past its reserves. |
+| `split_place(cut, devices, err)` | Card `i` runs layers `[cut.first[i], cut.first[i+1])` on `devices[i]`.                                                                                                                               |
+| `split_part(card)`               | The card's own part beside its layers for the start line; empty: nothing more to say.                                                                                                                |
 
 `split_report(card)` prefixes `layers a-b` to the model's part. The cut is the layer boundary where the cumulative bytes come
 nearest the shares of every card's bytes, fixed included. Without `gpu-share`, when that cut does not fit, layers move onto a
@@ -188,16 +193,16 @@ checks `GpuModes::tensor`, and a model-side hook states why it cannot run (or op
 
 The most cards each mode takes, from each adapter's `gpu_modes()`. A model also refuses a mode with its reason.
 
-| Model | peer | split | tensor |
+| Model                      | peer                                                                             | split   | tensor  |
 | -------------------------- | -------------------------------------------------------------------------------- | ------- | ------- |
-| Qwen3.8-Flash-Next | 4 cards: experts dealt one by one, and prompt stages | 8 cards | refused |
-| DeepSeek-V4.1-Flash | 5 cards: experts by layer block | 2 cards | refused |
-| Hy4-flash | 4 cards: experts by layer block | 2 cards | refused |
-| ERNIE-5.5-Flash | 4 cards: experts by layer block | 2 cards | refused |
-| Qwen3.8-27B | 2 cards: one prompt stage; decode stays on the main card | 8 cards | refused |
-| Inkling 2 Mini | 2 cards: the experts that spilled from the main card, held on the peer | 2 cards | refused |
-| Gemma 4 (single card only) | refused | refused | refused |
-| GLM-5.3-Flash | 2 cards: experts by layer block, computed in every expert block; no prompt share | refused | refused |
+| Qwen3.8-Flash-Next         | 4 cards: experts dealt one by one, and prompt stages                             | 8 cards | refused |
+| DeepSeek-V4.1-Flash        | 5 cards: experts by layer block                                                  | 2 cards | refused |
+| Hy4-flash                  | 4 cards: experts by layer block                                                  | 2 cards | refused |
+| ERNIE-5.5-Flash            | 4 cards: experts by layer block                                                  | 2 cards | refused |
+| Qwen3.8-27B                | 2 cards: one prompt stage; decode stays on the main card                         | 8 cards | refused |
+| Inkling 2 Mini             | 2 cards: the experts that spilled from the main card, held on the peer           | 2 cards | refused |
+| Gemma 4 (single card only) | refused                                                                          | refused | refused |
+| GLM-5.3-Flash              | 2 cards: experts by layer block, computed in every expert block; no prompt share | refused | refused |
 
 `peer_ada` is set for Flash-Next and GLM-5.3-Flash. The block-deal models (DeepSeek, Hy4, ERNIE, GLM) share `core::ExpertTier`,
 which is their `PeerHooks`. Flash-Next's peer is `TierPeers` and its split `LayerSplit` (`engine/src/models/qwen4exp/load`); the 27B's `Loaded`
@@ -239,15 +244,15 @@ compares: bitwise steps, greedy identity, KLD (mean, worst), top-1; exit 0 only 
 
 - `--diag-tier-frozen` (the block-deal models) freezes the peers' expert tier for comparisons.
 
-| Mode, part | Reference | Bar |
+| Mode, part                                                          | Reference                                                                                                                     | Bar                                                                                                                                   |
 | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| peer, prompt stages (27B; Flash-Next under `--diag-main-card-bits`) | the same chunks with every layer on the main card, same placement | bitwise: KLD 0, top-1 100%, greedy identical |
-| peer, prompt stages, Flash-Next normal run | one card | KLD and top-1 the same or better |
-| peer, experts | per expert: its rows on the main card | bitwise rows (a kernel parity test per expert format) |
-| peer, experts, whole model | the same mode with the tier frozen; a single card is not bitwise, its spill runs on the CPU | greedy identical; decode-path KLD against the BF16 base and top-1 the same or better |
-| peer, Inkling | one card (CPU experts) | KLD and top-1 the same or better; a peer's rows equal the main card's for the same experts; every spilled expert copied back: bitwise |
-| split | one card where the model fits at the check's context; otherwise the same split with every part on one GPU (`--diag-gpu-same`) | bitwise: KLD 0, greedy identical |
-| tensor (reserved) | one card | KLD and top-1 the same or better; not bitwise if partial sums meet with a different rounding |
+| peer, prompt stages (27B; Flash-Next under `--diag-main-card-bits`) | the same chunks with every layer on the main card, same placement                                                             | bitwise: KLD 0, top-1 100%, greedy identical                                                                                          |
+| peer, prompt stages, Flash-Next normal run                          | one card                                                                                                                      | KLD and top-1 the same or better                                                                                                      |
+| peer, experts                                                       | per expert: its rows on the main card                                                                                         | bitwise rows (a kernel parity test per expert format)                                                                                 |
+| peer, experts, whole model                                          | the same mode with the tier frozen; a single card is not bitwise, its spill runs on the CPU                                   | greedy identical; decode-path KLD against the BF16 base and top-1 the same or better                                                  |
+| peer, Inkling                                                       | one card (CPU experts)                                                                                                        | KLD and top-1 the same or better; a peer's rows equal the main card's for the same experts; every spilled expert copied back: bitwise |
+| split                                                               | one card where the model fits at the check's context; otherwise the same split with every part on one GPU (`--diag-gpu-same`) | bitwise: KLD 0, greedy identical                                                                                                      |
+| tensor (reserved)                                                   | one card                                                                                                                      | KLD and top-1 the same or better; not bitwise if partial sums meet with a different rounding                                          |
 
 KLD is [wikitext KLD](../precision/quality.md#wikitext-kld) through the decode path; the preferred quality check is the
 [quality suite](../precision/quality-suite.md). A peer's expert sum can reorder against one card's, which shows as rounding-level

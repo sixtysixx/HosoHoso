@@ -88,7 +88,7 @@ Chat decode speed is the median of 3 repetitions (`max_tokens=128`) against the 
 | `qwen4-pruned`            |               203.4 |        0.62 | error (see log)                                   | [community](../../results/benchmarks/full-all-variants-2026-12-20/logs/qwen4-pruned-community.log)            |
 | `qwen4-abliterated-speed` |               241.2 |        0.53 | conv 396, struct 547, prose 215, pp65k 7721 tok/s | [community](../../results/benchmarks/full-all-variants-2026-12-20/logs/qwen4-abliterated-speed-community.log) |
 | `qwen4-abliterated-nvfp4` |               207.9 |        0.61 | conv 214, struct 501, prose 172, pp65k 8731 tok/s | [community](../../results/benchmarks/full-all-variants-2026-12-20/logs/qwen4-abliterated-nvfp4-community.log) |
-| `inkling-mx8`             |                76.7 |        1.75 | error (tokenizer mismatch, see log)               | [community](../../results/benchmarks/full-all-variants-2026-12-20/logs/inkling-mx8-community.log)              |
+| `inkling-mx8`             |                76.7 |        1.75 | error (tokenizer mismatch, see log)               | [community](../../results/benchmarks/full-all-variants-2026-12-20/logs/inkling-mx8-community.log)             |
 | `inkling-dq8`             |               134.9 |        0.98 | error (see log)                                   | [community](../../results/benchmarks/full-all-variants-2026-12-20/logs/inkling-dq8-community.log)             |
 | `muse-q4k`                |                13.9 |       17.39 | pp512 1975.7, tg128 33.60 tok/s                   | [llama-bench](../../results/benchmarks/full-all-variants-2026-12-20/llama-bench/muse-q4k.json)                |
 | `bolt-e4b-q4km`           |               119.5 |        1.16 | pp512 14898.5, tg128 132.53 tok/s                 | [llama-bench](../../results/benchmarks/full-all-variants-2026-12-20/llama-bench/bolt-e4b-q4km.json)           |
@@ -113,28 +113,28 @@ All scored values are verbatim from `summary.json` (`sample_limit=20`, `max_toke
 | `qwen4-pruned`            |     0.05 |    0.05 |    0.00 |      0.00 |       0.20 |    0.00 |         0.60 |         1.00 |      0.10 | [eval](../../results/benchmarks/full-all-variants-2026-12-20/eval/qwen4-pruned.json) [ifeval](../../results/benchmarks/full-all-variants-2026-12-20/eval/qwen4-pruned_ifeval_jsonl.json) [he](../../results/benchmarks/full-all-variants-2026-12-20/eval/qwen4-pruned_humaneval.json)                                  |
 | `qwen4-abliterated-speed` |     0.25 |    0.25 |    0.00 |      0.00 |       0.40 |    0.00 |         0.80 |         1.00 |      0.75 | [eval](../../results/benchmarks/full-all-variants-2026-12-20/eval/qwen4-abliterated-speed.json) [ifeval](../../results/benchmarks/full-all-variants-2026-12-20/eval/qwen4-abliterated-speed_ifeval_jsonl.json) [he](../../results/benchmarks/full-all-variants-2026-12-20/eval/qwen4-abliterated-speed_humaneval.json) |
 | `qwen4-abliterated-nvfp4` |     0.00 |    0.75 |    0.05 |      0.30 |       0.00 |    0.00 |         0.60 |         1.00 |      0.95 | [eval](../../results/benchmarks/full-all-variants-2026-12-20/eval/qwen4-abliterated-nvfp4.json) [ifeval](../../results/benchmarks/full-all-variants-2026-12-20/eval/qwen4-abliterated-nvfp4_ifeval_jsonl.json) [he](../../results/benchmarks/full-all-variants-2026-12-20/eval/qwen4-abliterated-nvfp4_humaneval.json) |
-| `inkling-mx8`             |  TIMEOUT | TIMEOUT | TIMEOUT |   TIMEOUT |    TIMEOUT | TIMEOUT |      TIMEOUT |         1.00 |      0.05 | [ifeval](../../results/benchmarks/full-all-variants-2026-12-20/eval/inkling-mx8_ifeval_jsonl.json) [he](../../results/benchmarks/full-all-variants-2026-12-20/eval/inkling-mx8_humaneval.json)                                                                                                                     |
+| `inkling-mx8`             |  TIMEOUT | TIMEOUT | TIMEOUT |   TIMEOUT |    TIMEOUT | TIMEOUT |      TIMEOUT |         1.00 |      0.05 | [ifeval](../../results/benchmarks/full-all-variants-2026-12-20/eval/inkling-mx8_ifeval_jsonl.json) [he](../../results/benchmarks/full-all-variants-2026-12-20/eval/inkling-mx8_humaneval.json)                                                                                                                         |
 | `inkling-dq8`             |     0.00 |    0.15 |    0.00 |      0.05 |       0.00 |       — |         0.40 |         1.00 |      0.00 | [eval](../../results/benchmarks/full-all-variants-2026-12-20/eval/inkling-dq8.json) [ifeval](../../results/benchmarks/full-all-variants-2026-12-20/eval/inkling-dq8_ifeval_jsonl.json) [he](../../results/benchmarks/full-all-variants-2026-12-20/eval/inkling-dq8_humaneval.json)                                     |
 | `muse-q4k`                |  TIMEOUT | TIMEOUT | TIMEOUT |   TIMEOUT |    TIMEOUT | TIMEOUT |      TIMEOUT |      TIMEOUT |   TIMEOUT | —                                                                                                                                                                                                                                                                                                                      |
 | `bolt-e4b-q4km`           |  TIMEOUT | TIMEOUT | TIMEOUT |   TIMEOUT |    TIMEOUT | TIMEOUT |      TIMEOUT |         1.00 |      0.95 | [ifeval](../../results/benchmarks/full-all-variants-2026-12-20/eval/bolt-e4b-q4km_ifeval_jsonl.json) [he](../../results/benchmarks/full-all-variants-2026-12-20/eval/bolt-e4b-q4km_humaneval.json)                                                                                                                     |
 
 ## PPL, vision smoke, and quality references
 
-| Tag                       | `llama-perplexity` | Vision smoke | Quality ref  | Notes                                              |
-| ------------------------- | -----------------: | ------------ | ------------ | -------------------------------------------------- |
-| `nemochonk-native`        |       NOT MEASURED | NOT MEASURED | NOT MEASURED | hosohoso-bench missing residency line              |
-| `nemochonk-gguf`          |              error | NOT MEASURED | NOT MEASURED | ran before calibration.txt fallback fix            |
-| `nemochonk-iq2xxs`        |              error | NOT MEASURED | NOT MEASURED | ran before calibration.txt fallback fix            |
-| `nemochonk-bf16`          |              error | NOT MEASURED | NOT MEASURED | ran before calibration.txt fallback fix            |
-| `qwen4-speed`             |       NOT MEASURED | NOT MEASURED | NOT MEASURED | —                                                  |
-| `qwen4-nvfp4`             |       NOT MEASURED | NOT MEASURED | NOT MEASURED | —                                                  |
-| `qwen4-pruned`            |       NOT MEASURED | NOT MEASURED | NOT MEASURED | fixed sm_89 crash; no community model name         |
-| `qwen4-abliterated-speed` |       NOT MEASURED | NOT MEASURED | NOT MEASURED | —                                                  |
-| `qwen4-abliterated-nvfp4` |       NOT MEASURED | NOT MEASURED | NOT MEASURED | —                                                  |
+| Tag                       | `llama-perplexity` | Vision smoke | Quality ref  | Notes                                                     |
+| ------------------------- | -----------------: | ------------ | ------------ | --------------------------------------------------------- |
+| `nemochonk-native`        |       NOT MEASURED | NOT MEASURED | NOT MEASURED | hosohoso-bench missing residency line                     |
+| `nemochonk-gguf`          |              error | NOT MEASURED | NOT MEASURED | ran before calibration.txt fallback fix                   |
+| `nemochonk-iq2xxs`        |              error | NOT MEASURED | NOT MEASURED | ran before calibration.txt fallback fix                   |
+| `nemochonk-bf16`          |              error | NOT MEASURED | NOT MEASURED | ran before calibration.txt fallback fix                   |
+| `qwen4-speed`             |       NOT MEASURED | NOT MEASURED | NOT MEASURED | —                                                         |
+| `qwen4-nvfp4`             |       NOT MEASURED | NOT MEASURED | NOT MEASURED | —                                                         |
+| `qwen4-pruned`            |       NOT MEASURED | NOT MEASURED | NOT MEASURED | fixed sm_89 crash; no community model name                |
+| `qwen4-abliterated-speed` |       NOT MEASURED | NOT MEASURED | NOT MEASURED | —                                                         |
+| `qwen4-abliterated-nvfp4` |       NOT MEASURED | NOT MEASURED | NOT MEASURED | —                                                         |
 | `inkling-mx8`             |       NOT MEASURED | NOT MEASURED | NOT MEASURED | sm_89 Ada FP8 prompt path enabled; run_benchmarks timeout |
-| `inkling-dq8`             |       NOT MEASURED | NOT MEASURED | NOT MEASURED | community fixtures tokenizer mismatch              |
-| `muse-q4k`                |            timeout | ok (5.39s)   | NOT MEASURED | 64×64 PNG data-URI smoke passed                    |
-| `bolt-e4b-q4km`           |           119.9381 | NOT MEASURED | NOT MEASURED | calibration.txt fallback (1200 chunks, n_ctx=2048) |
+| `inkling-dq8`             |       NOT MEASURED | NOT MEASURED | NOT MEASURED | community fixtures tokenizer mismatch                     |
+| `muse-q4k`                |            timeout | ok (5.39s)   | NOT MEASURED | 64×64 PNG data-URI smoke passed                           |
+| `bolt-e4b-q4km`           |           119.9381 | NOT MEASURED | NOT MEASURED | calibration.txt fallback (1200 chunks, n_ctx=2048)        |
 
 ## Missing, skipped, and NOT MEASURED
 
@@ -144,8 +144,8 @@ All scored values are verbatim from `summary.json` (`sample_limit=20`, `max_toke
 | `nemochonk-gguf`   | partial | run_benchmarks: timeout after 300s; ppl: error                                                                                                                                                                                                    |
 | `nemochonk-iq2xxs` | partial | run_benchmarks: timeout after 300s; ppl: error                                                                                                                                                                                                    |
 | `nemochonk-bf16`   | partial | run_benchmarks: timeout after 300s; ifeval_jsonl: timeout after 300s; humaneval: timeout after 300s; llama_bench: timeout timeout after 300s; ppl: error                                                                                          |
-| `qwen4-pruned`     | partial | hosohoso_bench: error hosohoso-bench: error: --community: the engine reports no community model name for %USERPROFILE%\Documents\developmen                                                                                                      |
-| `inkling-mx8`      | partial | run_benchmarks: timeout after 360s; hosohoso_bench: fixtures tokenizer mismatch (vocab 200058 vs fixture token 248069)                                                                                                                        |
+| `qwen4-pruned`     | partial | hosohoso_bench: error hosohoso-bench: error: --community: the engine reports no community model name for %USERPROFILE%\Documents\developmen                                                                                                       |
+| `inkling-mx8`      | partial | run_benchmarks: timeout after 360s; hosohoso_bench: fixtures tokenizer mismatch (vocab 200058 vs fixture token 248069)                                                                                                                            |
 | `inkling-dq8`      | partial | hosohoso_bench: error hosohoso-bench: warning: tracked files differ from commit 3a971c69bf; the row names that commit hosohoso-bench: starti                                                                                                      |
 | `muse-q4k`         | partial | run_benchmarks: timeout after 180s; ifeval_jsonl: timeout after 180s; humaneval: timeout after 180s; ppl: timeout                                                                                                                                 |
 | `bolt-e4b-q4km`    | partial | run_benchmarks: timeout after 360s                                                                                                                                                                                                                |

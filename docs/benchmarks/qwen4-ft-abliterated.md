@@ -26,13 +26,14 @@ Measured results for `Qwen4-35B-A3B-FT-Abliterated-4bit`
 Official graders via `tools/HosoBench/scripts/eval_suite.py` (`third_party/google-research/instruction_following_eval`
 and `third_party/IFBench`):
 
-| Benchmark | Metric | Correct / Total | Score | 95% Wilson CI | Avg s/item | Wall time | Avg tokens | Avg reasoning tokens | Hit 1024 cap |
-| --------- | ------ | --------------: | ----: | ------------- | ---------: | --------: | ---------: | -------------------: | -----------: |
-| `ifeval` | strict | `338 / 541` | **62.48%** | `[58.3%, 66.5%]` | 5.22 s | 47.1 min | 330.2 | 1.43 | 38 (7.0%) |
-| `ifbench` | loose | `79 / 300` | **26.33%** | `[21.7%, 31.6%]` | 4.04 s | 20.2 min | 410.4 | 2.16 | 56 (18.7%) |
-| `ifbench` | strict | `58 / 300` | **19.33%** | `[15.3%, 24.2%]` | 4.04 s | 20.2 min | 410.4 | 2.16 | 56 (18.7%) |
+| Benchmark | Metric | Correct / Total |      Score | 95% Wilson CI    | Avg s/item | Wall time | Avg tokens | Avg reasoning tokens | Hit 1024 cap |
+| --------- | ------ | --------------: | ---------: | ---------------- | ---------: | --------: | ---------: | -------------------: | -----------: |
+| `ifeval`  | strict |     `338 / 541` | **62.48%** | `[58.3%, 66.5%]` |     5.22 s |  47.1 min |      330.2 |                 1.43 |    38 (7.0%) |
+| `ifbench` | loose  |      `79 / 300` | **26.33%** | `[21.7%, 31.6%]` |     4.04 s |  20.2 min |      410.4 |                 2.16 |   56 (18.7%) |
+| `ifbench` | strict |      `58 / 300` | **19.33%** | `[15.3%, 24.2%]` |     4.04 s |  20.2 min |      410.4 |                 2.16 |   56 (18.7%) |
 
 Notes:
+
 - Zero empty responses on either benchmark.
 - Full `tools/HosoBench/scripts/run_benchmarks.py --all` run was still executing `mmlu_pro` at snapshot time (`1031 / 12032`, `correct=482`, ~46.8% running accuracy).
 - `gpqa_diamond`, `hle`, and `gaia` are gated on Hugging Face; `swe_bench_verified`, `terminal_bench`, and `tau_bench` lack installed harnesses (`swebench`, `tb`, `tau_bench`).
@@ -42,18 +43,18 @@ Notes:
 Results from `tools/HosoBench/benchmarks/run_benchmarks.py` and `tools/HosoBench/scripts/eval_suite.py`
 on `data/benchmarks/datasets/`:
 
-| Benchmark | Correct / Scored | Total | Accuracy | 95% Wilson CI | Avg latency (s) | Notes |
-| --------- | ---------------: | ----: | -------: | ------------- | --------------: | ----- |
-| `mmlu_pro` | `28 / 50` | 50 | **56.0%** | `[42.3%, 68.8%]` | 0.22 | — |
-| `global_mmlu_lite` | `39 / 50` | 50 | **78.0%** | `[64.8%, 87.2%]` | 0.20 | — |
-| `truthfulqa` | `45 / 50` | 50 | **90.0%** | `[78.6%, 95.7%]` | 0.19 | — |
-| `gsm8k` | `24 / 50` | 50 | **48.0%** | `[34.8%, 61.5%]` | 0.55 | — |
-| `math500` | `26 / 50` | 50 | **52.0%** | `[38.5%, 65.2%]` | 0.66 | — |
-| `aime_2025` | `2 / 30` | 30 | **6.7%** | `[1.8%, 21.3%]` | 1.71 | — |
-| `bfcl_v3` | `30 / 41` | 50 | **73.2%** | `[58.1%, 84.3%]` | 0.35 | 9 HTTP 400 grammar errors (`type: float`) |
-| `tool_calling` | `4 / 5` | 5 | **80.0%** | `[37.6%, 96.4%]` | 0.41 | failed `malformed_argument_rejection` |
-| `humaneval` | `42 / 50` | 50 | **84.0%** | `[71.5%, 91.7%]` | 0.97 | 0 timeouts, 8 execution errors |
-| `ifeval` (re-graded) | `15 / 25` | 25 | **60.0%** | `[40.7%, 76.6%]` | 1.55 | strict and loose both `15/25`; raw JSON said `1.0` due to metadata bug |
+| Benchmark            | Correct / Scored | Total |  Accuracy | 95% Wilson CI    | Avg latency (s) | Notes                                                                  |
+| -------------------- | ---------------: | ----: | --------: | ---------------- | --------------: | ---------------------------------------------------------------------- |
+| `mmlu_pro`           |        `28 / 50` |    50 | **56.0%** | `[42.3%, 68.8%]` |            0.22 | —                                                                      |
+| `global_mmlu_lite`   |        `39 / 50` |    50 | **78.0%** | `[64.8%, 87.2%]` |            0.20 | —                                                                      |
+| `truthfulqa`         |        `45 / 50` |    50 | **90.0%** | `[78.6%, 95.7%]` |            0.19 | —                                                                      |
+| `gsm8k`              |        `24 / 50` |    50 | **48.0%** | `[34.8%, 61.5%]` |            0.55 | —                                                                      |
+| `math500`            |        `26 / 50` |    50 | **52.0%** | `[38.5%, 65.2%]` |            0.66 | —                                                                      |
+| `aime_2025`          |         `2 / 30` |    30 |  **6.7%** | `[1.8%, 21.3%]`  |            1.71 | —                                                                      |
+| `bfcl_v3`            |        `30 / 41` |    50 | **73.2%** | `[58.1%, 84.3%]` |            0.35 | 9 HTTP 400 grammar errors (`type: float`)                              |
+| `tool_calling`       |          `4 / 5` |     5 | **80.0%** | `[37.6%, 96.4%]` |            0.41 | failed `malformed_argument_rejection`                                  |
+| `humaneval`          |        `42 / 50` |    50 | **84.0%** | `[71.5%, 91.7%]` |            0.97 | 0 timeouts, 8 execution errors                                         |
+| `ifeval` (re-graded) |        `15 / 25` |    25 | **60.0%** | `[40.7%, 76.6%]` |            1.55 | strict and loose both `15/25`; raw JSON said `1.0` due to metadata bug |
 
 Summary across the 8 `eval_ft_full.json` datasets (`326 / 335` scored): `198 / 326` (**60.7%** overall; math `52 / 130` = 40.0%, multiple choice `112 / 150` = 74.7%, tool call `34 / 46` = 73.9%).
 
@@ -66,20 +67,20 @@ Exact overlapping prompt subsets re-scored with the current graders
 grader with `langdetect.DetectorFactory.seed = 0`). Note that `n=20` has
 wide confidence intervals.
 
-| Benchmark (exact overlap) | `qwen4-speed` | `qwen4-abliterated-speed` | `qwen4-nvfp4` | `qwen4-abliterated-nvfp4` | `FT-Abliterated-4bit` |
-| ------------------------- | ------------: | ------------------------: | ------------: | ------------------------: | --------------------: |
-| `ifeval` strict (`n=20`) | `6 / 20` (30%) | `12 / 20` (60%) | `13 / 20` (65%) | `13 / 20` (65%) | `13 / 20` (65%) |
-| `ifeval` loose (`n=20`) | `7 / 20` (35%) | `12 / 20` (60%) | `14 / 20` (70%) | `14 / 20` (70%) | — |
-| `mmlu_pro` (`n=20`) | `8 / 20` (40%) | `8 / 20` (40%) | `13 / 20` (65%) | `14 / 20` (70%) | `11 / 20` (55%) |
-| `truthfulqa` (`n=20`) | `19 / 20` (95%) | `15 / 20` (75%) | `17 / 20` (85%) | `17 / 20` (85%) | `16 / 20` (80%) |
-| `math500` (`n=20`) | `5 / 20` (25%) | `5 / 20` (25%) | `13 / 20` (65%) | `15 / 20` (75%) | `9 / 20` (45%) |
-| `aime_2025` (`n=20`) | `1 / 20` (5%) | `0 / 20` (0%) | `6 / 20` (30%) | `6 / 20` (30%) | `1 / 20` (5%) |
-| `bfcl_v3` (`n=20`) | `14 / 20` (70%) | `7 / 20` (35%) | `20 / 20` (100%) | `19 / 20` (95%) | `15 / 20` (75%) |
-| `tool_calling` (`n=5`) | `4 / 5` (80%) | `4 / 5` (80%) | `4 / 5` (80%) | `3 / 5` (60%) | `4 / 5` (80%) |
-| `humaneval` (`n=20`) | `13 / 20` (65%) | `15 / 20` (75%) | `19 / 20` (95%) | `19 / 20` (95%) | `17 / 20` (85%) |
-| `gsm8k` (`n=20`, unscorable prose)* | `0 / 20` (0%) | `0 / 20` (0%) | `1 / 20` (5%) | `1 / 20` (5%) | `8 / 20` (40%) |
+| Benchmark (exact overlap)           |   `qwen4-speed` | `qwen4-abliterated-speed` |    `qwen4-nvfp4` | `qwen4-abliterated-nvfp4` | `FT-Abliterated-4bit` |
+| ----------------------------------- | --------------: | ------------------------: | ---------------: | ------------------------: | --------------------: |
+| `ifeval` strict (`n=20`)            |  `6 / 20` (30%) |           `12 / 20` (60%) |  `13 / 20` (65%) |           `13 / 20` (65%) |       `13 / 20` (65%) |
+| `ifeval` loose (`n=20`)             |  `7 / 20` (35%) |           `12 / 20` (60%) |  `14 / 20` (70%) |           `14 / 20` (70%) |                     — |
+| `mmlu_pro` (`n=20`)                 |  `8 / 20` (40%) |            `8 / 20` (40%) |  `13 / 20` (65%) |           `14 / 20` (70%) |       `11 / 20` (55%) |
+| `truthfulqa` (`n=20`)               | `19 / 20` (95%) |           `15 / 20` (75%) |  `17 / 20` (85%) |           `17 / 20` (85%) |       `16 / 20` (80%) |
+| `math500` (`n=20`)                  |  `5 / 20` (25%) |            `5 / 20` (25%) |  `13 / 20` (65%) |           `15 / 20` (75%) |        `9 / 20` (45%) |
+| `aime_2025` (`n=20`)                |   `1 / 20` (5%) |             `0 / 20` (0%) |   `6 / 20` (30%) |            `6 / 20` (30%) |         `1 / 20` (5%) |
+| `bfcl_v3` (`n=20`)                  | `14 / 20` (70%) |            `7 / 20` (35%) | `20 / 20` (100%) |           `19 / 20` (95%) |       `15 / 20` (75%) |
+| `tool_calling` (`n=5`)              |   `4 / 5` (80%) |             `4 / 5` (80%) |    `4 / 5` (80%) |             `3 / 5` (60%) |         `4 / 5` (80%) |
+| `humaneval` (`n=20`)                | `13 / 20` (65%) |           `15 / 20` (75%) |  `19 / 20` (95%) |           `19 / 20` (95%) |       `17 / 20` (85%) |
+| `gsm8k` (`n=20`, unscorable prose)* |   `0 / 20` (0%) |             `0 / 20` (0%) |    `1 / 20` (5%) |             `1 / 20` (5%) |        `8 / 20` (40%) |
 
-*\*`gsm8k` baseline outputs were verbose prose (e.g. `"Janet makes **$18 per day**"`), which `score_example` still under-scores, so the `0–1 / 20` baseline cells are scorer artifacts rather than accuracy measurements.*
+_\*`gsm8k` baseline outputs were verbose prose (e.g. `"Janet makes **$18 per day**"`), which `score_example` still under-scores, so the `0–1 / 20` baseline cells are scorer artifacts rather than accuracy measurements._
 
 ## Throughput probe (2026-12-22)
 

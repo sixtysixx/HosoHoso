@@ -159,4 +159,3 @@ and the engine's own flags after it, `--gpu 0 --vram-reserve-mib 512 --diag-tier
 same rows give PPL 5.5217, the perplexity the pack scores against the llama.cpp IQ1_S base above: a pack's own nll does
 
 not depend on which base it is read against, so the two runs reproduce to the last digit.
-

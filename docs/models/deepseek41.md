@@ -11,6 +11,7 @@ Packs on [Hugging Face](https://huggingface.co/jesdga/DeepSeek-V4.1-Flash-1017-B
 
 Unsloth's `-UD-Q2_K_XL` (about 343 GB, MXFP4 and IQ3_S down experts, a Q5_K Engram table) has no published pack; it converts
 from the GGUF and is the closest to BF16 ([precision](../precision/deepseek41.md#against-the-bf16-reference)):
+
 ```sh
 
 python3 tools/HosoBuild/convert.py --gguf DeepSeek-V4.1-Flash-1017-UD-Q2_K_XL-00001-of-00007.gguf --dspark DRAFTER.gguf \
@@ -18,6 +19,7 @@ python3 tools/HosoBuild/convert.py --gguf DeepSeek-V4.1-Flash-1017-UD-Q2_K_XL-00
     --out DeepSeek-V4.1-Flash-1017-UD-Q2_K_XL.hosohoso
 
 ```
+
 An NVFP4 pack, `DeepSeek-V4.1-Flash-1017-NVFP4` (about 428 GB), is built from NVIDIA's NVFP4 checkpoint: NVFP4 routed
 experts, the FP8 projections as Q8_0, the MXFP4 Engram table (a UD set's Engram may be IQ4_NL, Q5_K, Q6_K, MXFP4 or
 MXFP8; [how](../model-file/deepseek.md#deepseek-nvfp4-pack)). It is meant for
@@ -28,12 +30,13 @@ is slow (2.8 tok/s with 172.8 GiB of experts on the SSD, 121 GiB of RAM, 400 W +
 
 STQ-Trellis (`PAIR1`, `experts.layout` v8) packs quantize each routed expert individually between 1.50 and 4.00 bpw while keeping a Q8_0 trunk, Q6_K output head, Q5_K Engram table (read from disk), Q8_0 DSpark drafter and vision projector. Published on [Hugging Face](https://huggingface.co/florian862-art/DeepSeek-V4.1-Flash-1017-STQ-Basalt) ([precision](../precision/deepseek41.md#where-each-stage-rounds)):
 
-| Pack | Routed experts avg bpw | Disk | Loaded (RAM + VRAM) | System RAM |
-| ----------------------------------------------------- | ---------------------: | --------: | ------------------: | ------------- |
-| `DeepSeek-V4.1-Flash-1017-STQ-1.75bpw-Q8Trunk.hosohoso` | 1.75 | 254.1 GiB | 121.0 GiB | 128 to 192 GB |
-| `DeepSeek-V4.1-Flash-1017-STQ-FullLoopCoda.hosohoso` | 2.14 | 278.7 GiB | 145.6 GiB | 192 GB |
+| Pack                                                    | Routed experts avg bpw |      Disk | Loaded (RAM + VRAM) | System RAM    |
+| ------------------------------------------------------- | ---------------------: | --------: | ------------------: | ------------- |
+| `DeepSeek-V4.1-Flash-1017-STQ-1.75bpw-Q8Trunk.hosohoso` |                   1.75 | 254.1 GiB |           121.0 GiB | 128 to 192 GB |
+| `DeepSeek-V4.1-Flash-1017-STQ-FullLoopCoda.hosohoso`    |                   2.14 | 278.7 GiB |           145.6 GiB | 192 GB        |
 
 Run on one GPU or two GPUs in `split` mode (`--gpu-mode peer` is currently refused before loading; peer support to follow):
+
 ```sh
 
 bin/hosohoso serve DeepSeek-V4.1-Flash-1017-STQ-1.75bpw-Q8Trunk.hosohoso
@@ -157,6 +160,7 @@ size (`engine/include/hosohoso/spec/draft_policy.hpp`). The block drafts at most
 `--spec N` caps the window (default 6: the last accepted token plus the whole block; at most 8). `--spec 0` turns it off. Each
 drafter stage keeps its 32 most routed experts (`--draft-experts`, default 32; 64, 96, 128 or 0 for all), ranked by
 `data/profiles/deepseek41-dspark-3x128.prof`, the same file for a pack with fewer routed experts of its own. The start line:
+
 ```
 
 hosohoso deepseek41: drafter on GPU 0: 2.41 GiB, 32 of 128 experts per stage, windows of at most 6 tokens (--spec 0: off)
@@ -172,11 +176,11 @@ Measured on the UD-IQ1_M pack, 400 W + 180 W, 121 GiB of RAM, `--pool-workers 8`
 
 - Greedy, 800 tokens, cold, tok/s (tokens per window):
 
-| | Code | Conversation | Prose |
+|                        | Code        | Conversation | Prose       |
 | ---------------------- | ----------- | ------------ | ----------- |
-| Plain | 62.2 | 64.7 | 65.2 |
-| `--spec 3`, 32 experts | 82.6 (2.64) | 78.1 (2.26) | 69.6 (1.96) |
-| `--spec 3`, all 128 | 56.4 (2.69) | | 51.8 (1.89) |
+| Plain                  | 62.2        | 64.7         | 65.2        |
+| `--spec 3`, 32 experts | 82.6 (2.64) | 78.1 (2.26)  | 69.6 (1.96) |
+| `--spec 3`, all 128    | 56.4 (2.69) |              | 51.8 (1.89) |
 
 - Long conversation (125 to 141K tokens, thinking and tools, temperature 1, turns after the first): plain 62.15 tok/s, `--spec 3` with
   32 experts 63.15.

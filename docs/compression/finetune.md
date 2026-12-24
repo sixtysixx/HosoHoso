@@ -48,18 +48,18 @@ Outputs are `data/benchmarks/finetune/train.jsonl` and `val.jsonl`. Each line is
 
 `configs/finetune_presets.json` defines Qwen4 fine-tuning recipes by work field. Each preset selects benchmark datasets with optional metadata filters, renders records with Qwen4's own chat/tool protocol, and recommends LoRA/training settings.
 
-| Preset | Focus |
-| --- | --- |
-| `coding` | Python/code generation and software engineering |
-| `tool_usage` | Function calling, argument extraction, parallel calls |
-| `legal` | Legal reasoning, statutes, regulatory knowledge |
-| `financial` | Finance, accounting, economics, business analysis |
-| `reasoning` | In-depth chain-of-thought reasoning |
-| `problem_solving` | Multi-step math, code, and applied STEM |
-| `math` | Mathematics and quantitative reasoning |
-| `science` | STEM knowledge and scientific reasoning |
-| `medical` | Medical knowledge and clinical reasoning |
-| `general` | Broad knowledge and general assistant behavior |
+| Preset            | Focus                                                 |
+| ----------------- | ----------------------------------------------------- |
+| `coding`          | Python/code generation and software engineering       |
+| `tool_usage`      | Function calling, argument extraction, parallel calls |
+| `legal`           | Legal reasoning, statutes, regulatory knowledge       |
+| `financial`       | Finance, accounting, economics, business analysis     |
+| `reasoning`       | In-depth chain-of-thought reasoning                   |
+| `problem_solving` | Multi-step math, code, and applied STEM               |
+| `math`            | Mathematics and quantitative reasoning                |
+| `science`         | STEM knowledge and scientific reasoning               |
+| `medical`         | Medical knowledge and clinical reasoning              |
+| `general`         | Broad knowledge and general assistant behavior        |
 
 List, build, and mix presets:
 

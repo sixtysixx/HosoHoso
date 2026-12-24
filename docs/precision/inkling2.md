@@ -114,25 +114,25 @@ The base: the official release with its routed experts dequantized to BF16 (llam
 PPL 7.0714. transformers' implementation on the CPU agrees with it (chunks 0 and 1: KLD 0.0017 and 0.0019, top-1 98.4% and
 97.7%).
 
-| Run                                                                                                   | Mean KLD |  Top-1 |                                PPL |
-| ----------------------------------------------------------------------------------------------------- | -------: | -----: | ---------------------------------: |
-| DQ8 pack, 100 chunks, `--kv fp16` (475 W)                                                             |  0.00304 | 97.81% | 7.0737 (base 7.0644 on these rows) |
-| DQ8 pack, 100 chunks, `--kv fp8` (475 W)                                                              |  0.00452 | 97.04% | 7.0766 (base 7.0644 on these rows) |
-| DQ8 pack, 100 chunks, `--kv int8` (475 W)                                                             |  0.00343 | 97.47% | 7.0788 (base 7.0644 on these rows) |
-| DQ8 pack, 20 chunks (the quick gate)                                                                  |  0.00264 | 97.80% |               7.6642 (base 7.6534) |
-| DQ8 pack, 90 chunks, RTX 5060 Ti alone, 1,047 experts in RAM on the CPU                               |  0.00298 | 97.70% |                                    |
-| DQ8 pack, the same 90 chunks, the whole model on the card                                             |  0.00304 | 97.76% |                                    |
-| DQ8 pack, 100 chunks, `gpu-mode split`: layers 0 to 11 on the RTX 5090, 12 to 23 on an RTX 5060 Ti    |  0.00304 | 97.70% |               7.0718 (base 7.0633) |
-| MX8 pack, 100 chunks, the whole model on the card                                                     |  0.00297 | 97.83% |                                    |
-| MX8 pack, 20 chunks                                                                                   |  0.00265 |        |                                    |
-| MX8 pack, 100 chunks, experts in RAM on the CPU                                                       |  0.00303 | 97.72% |                                    |
-| MX8 pack, 100 chunks, `--expert-cache 1500`, one card with the spilled experts on the CPU             |  0.00444 | 97.15% |                                    |
-| MX8 pack, 100 chunks, `--expert-cache 1500`, `gpu-mode peer` (the spilled experts on the second card) |  0.00440 | 97.25% |                                    |
-| MX8 pack, 100 chunks, the sm_120 prompt and decode kernels                                            |  0.00441 | 97.22% |                             7.0647 |
-| MX8 pack, 100 chunks, `--kv fp8`, pinned `--expert-cache 900` (RTX 5070, 250 W; 52.4% VRAM hits)      |  0.00452 | 97.20% |               7.0688 (base 7.0633) |
-| MX8 pack, 100 chunks, `--kv nvfp4`, pinned `--expert-cache 900` (RTX 5070, 250 W; 52.4% VRAM hits)    |  0.00673 | 96.30% |               7.0823 (base 7.0633) |
-| MX8 pack, 100 chunks, T 1, base rebuilt with llama.cpp b12777 (RTX 5090, 600 W)                       |  0.00285 | 97.65% |               7.0734 (base 7.0617) |
-| GSQ-RCO IQ3_S pack (ISTA-DASLab's GGUF, converted by `tools/HosoBuild/inkling2_gguf.py`), the same run  |  0.04001 | 91.84% |               7.2764 (base 7.0617) |
+| Run                                                                                                    | Mean KLD |  Top-1 |                                PPL |
+| ------------------------------------------------------------------------------------------------------ | -------: | -----: | ---------------------------------: |
+| DQ8 pack, 100 chunks, `--kv fp16` (475 W)                                                              |  0.00304 | 97.81% | 7.0737 (base 7.0644 on these rows) |
+| DQ8 pack, 100 chunks, `--kv fp8` (475 W)                                                               |  0.00452 | 97.04% | 7.0766 (base 7.0644 on these rows) |
+| DQ8 pack, 100 chunks, `--kv int8` (475 W)                                                              |  0.00343 | 97.47% | 7.0788 (base 7.0644 on these rows) |
+| DQ8 pack, 20 chunks (the quick gate)                                                                   |  0.00264 | 97.80% |               7.6642 (base 7.6534) |
+| DQ8 pack, 90 chunks, RTX 5060 Ti alone, 1,047 experts in RAM on the CPU                                |  0.00298 | 97.70% |                                    |
+| DQ8 pack, the same 90 chunks, the whole model on the card                                              |  0.00304 | 97.76% |                                    |
+| DQ8 pack, 100 chunks, `gpu-mode split`: layers 0 to 11 on the RTX 5090, 12 to 23 on an RTX 5060 Ti     |  0.00304 | 97.70% |               7.0718 (base 7.0633) |
+| MX8 pack, 100 chunks, the whole model on the card                                                      |  0.00297 | 97.83% |                                    |
+| MX8 pack, 20 chunks                                                                                    |  0.00265 |        |                                    |
+| MX8 pack, 100 chunks, experts in RAM on the CPU                                                        |  0.00303 | 97.72% |                                    |
+| MX8 pack, 100 chunks, `--expert-cache 1500`, one card with the spilled experts on the CPU              |  0.00444 | 97.15% |                                    |
+| MX8 pack, 100 chunks, `--expert-cache 1500`, `gpu-mode peer` (the spilled experts on the second card)  |  0.00440 | 97.25% |                                    |
+| MX8 pack, 100 chunks, the sm_120 prompt and decode kernels                                             |  0.00441 | 97.22% |                             7.0647 |
+| MX8 pack, 100 chunks, `--kv fp8`, pinned `--expert-cache 900` (RTX 5070, 250 W; 52.4% VRAM hits)       |  0.00452 | 97.20% |               7.0688 (base 7.0633) |
+| MX8 pack, 100 chunks, `--kv nvfp4`, pinned `--expert-cache 900` (RTX 5070, 250 W; 52.4% VRAM hits)     |  0.00673 | 96.30% |               7.0823 (base 7.0633) |
+| MX8 pack, 100 chunks, T 1, base rebuilt with llama.cpp b12777 (RTX 5090, 600 W)                        |  0.00285 | 97.65% |               7.0734 (base 7.0617) |
+| GSQ-RCO IQ3_S pack (ISTA-DASLab's GGUF, converted by `tools/HosoBuild/inkling2_gguf.py`), the same run |  0.04001 | 91.84% |               7.2764 (base 7.0617) |
 
 The GSQ-RCO pack keeps ISTA-DASLab's IQ1_S to IQ3_S gate/up and Q2_0/IQ4_NL down experts as stored, so its cost is the
 quantization's own: it is an opt-in pack for cards the release pack does not fit, not a default.
