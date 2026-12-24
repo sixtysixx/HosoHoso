@@ -6,14 +6,8 @@
     {
       "model": "Qwen4-35B-A3B-HosoHoso-2.6bpw",
       "wave": "wave1",
-      "baseline_milli": [
-        84530,
-        84540
-      ],
-      "candidate_milli": [
-        90650,
-        89590
-      ],
+      "baseline_milli": [84530, 84540],
+      "candidate_milli": [90650, 89590],
       "baseline_median_milli": 84535,
       "candidate_median_milli": 90120,
       "kept": true,
@@ -24,14 +18,8 @@
     {
       "model": "Qwen4-35B-A3B-NVFP4",
       "wave": "wave1",
-      "baseline_milli": [
-        71710,
-        72580
-      ],
-      "candidate_milli": [
-        72280,
-        70820
-      ],
+      "baseline_milli": [71710, 72580],
+      "candidate_milli": [72280, 70820],
       "baseline_median_milli": 72145,
       "candidate_median_milli": 71550,
       "kept": false,
@@ -42,14 +30,8 @@
     {
       "model": "Qwen4-35B-A3B-HosoHoso-2.6bpw",
       "wave": "wave2",
-      "baseline_milli": [
-        83980,
-        84970
-      ],
-      "candidate_milli": [
-        91150,
-        90800
-      ],
+      "baseline_milli": [83980, 84970],
+      "candidate_milli": [91150, 90800],
       "baseline_median_milli": 84475,
       "candidate_median_milli": 90975,
       "kept": true,
@@ -60,14 +42,8 @@
     {
       "model": "Qwen4-35B-A3B-NVFP4",
       "wave": "wave2",
-      "baseline_milli": [
-        68300,
-        68150
-      ],
-      "candidate_milli": [
-        68960,
-        66930
-      ],
+      "baseline_milli": [68300, 68150],
+      "candidate_milli": [68960, 66930],
       "baseline_median_milli": 68225,
       "candidate_median_milli": 67945,
       "kept": false,
@@ -78,14 +54,8 @@
     {
       "model": "Qwen4-35B-A3B-NVFP4-pruned128",
       "wave": "wave3",
-      "baseline_milli": [
-        59260,
-        58920
-      ],
-      "candidate_milli": [
-        67220,
-        66610
-      ],
+      "baseline_milli": [59260, 58920],
+      "candidate_milli": [67220, 66610],
       "baseline_median_milli": 59090,
       "candidate_median_milli": 66915,
       "kept": true,
