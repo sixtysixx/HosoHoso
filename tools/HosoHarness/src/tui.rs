@@ -523,7 +523,6 @@ const MASCOT: &[&str] = &[
     "    ૮  -   ՛ ) つ(>   < 7",
     "     /   ⁻  ៸     、˜〵",
     " 乀 (ˍ,  ل       じしˍ,)ノ",
-    "        get booped hehe :3",
 ];
 
 fn draw_mascot(f: &mut Frame, app: &App, area: Rect) {
