@@ -407,7 +407,7 @@ fn draw_header(f: &mut Frame, app: &App, area: Rect, banner: bool) {
     }
     if banner && area.height > 1 {
         let help = format!(
-            "{} for commands · @ to attach files · {}+u undo · {}+r redo · F1 hotkeys",
+            "{} for commands · @ to attach files · Tab switches tabs · wheel scrolls · {}+u undo · {}+r redo · F1 hotkeys",
             app.settings.prefix(),
             app.keymap.leader.label(),
             app.keymap.leader.label()
@@ -554,15 +554,15 @@ fn transcript_lines(app: &App, width: usize) -> Vec<Line<'static>> {
                     None => lines.push(Line::from(Span::styled("  … running", theme.dim_style()))),
                     Some(out) => {
                         let style = if *ok { theme.dim_style() } else { theme.error_style() };
-                        let shown: Vec<&str> = out.lines().take(6).collect();
+                        let shown: Vec<&str> = out.lines().take(12).collect();
                         for l in shown {
                             for w2 in util::wrap(l, w.saturating_sub(4)) {
                                 lines.push(Line::from(Span::styled(format!("  {w2}"), style)));
                             }
                         }
                         let total = out.lines().count();
-                        if total > 6 {
-                            lines.push(Line::from(Span::styled(format!("  … {} more lines", total - 6), theme.dim_style())));
+                        if total > 12 {
+                            lines.push(Line::from(Span::styled(format!("  … {} more lines", total - 12), theme.dim_style())));
                         }
                     }
                 }
@@ -669,7 +669,7 @@ fn draw_status(f: &mut Frame, app: &App, area: Rect, comps: &[(String, String)])
             let text = if desc.is_empty() {
                 ins.trim().to_string()
             } else {
-                format!("{} ({})", ins.trim(), util::shorten(desc, 40))
+                format!("{} ({})", ins.trim(), desc)
             };
             let style = if chosen {
                 app.theme.accent_style().add_modifier(Modifier::BOLD)
@@ -704,7 +704,22 @@ fn draw_status(f: &mut Frame, app: &App, area: Rect, comps: &[(String, String)])
     } else if !app.status.is_empty() {
         (format!(" {}", app.status), app.theme.dim_style())
     } else {
-        (String::new(), app.theme.dim_style())
+        let stats = app.session.stats();
+        let model = app
+            .model
+            .as_ref()
+            .map(|m| m.id.clone())
+            .unwrap_or_else(|| "(no model)".into());
+        (
+            format!(
+                " {} · thinking {} · ~{} tokens in context · {}",
+                model,
+                app.settings.thinking.as_str(),
+                stats.tokens_estimate,
+                app.cwd.display()
+            ),
+            app.theme.dim_style(),
+        )
     };
     f.render_widget(Paragraph::new(Span::styled(util::shorten(&text, area.width as usize), style)), area);
 }
@@ -745,7 +760,7 @@ fn draw_composer(f: &mut Frame, app: &App, area: Rect) {
 
 fn draw_footer(f: &mut Frame, app: &App, area: Rect) {
     let hint = format!(
-        "Enter send · Shift+Enter newline · Esc cancel · Ctrl+P history · Ctrl+W word · {} help · {} hotkeys · Ctrl+C twice to quit",
+        "Enter send · Shift+Enter newline · Esc cancel · Tab tabs · Ctrl+P history · Ctrl+W word · {} help · {} hotkeys · Ctrl+C twice to quit",
         app.settings.prefix(),
         app.keymap.leader.label()
     );
