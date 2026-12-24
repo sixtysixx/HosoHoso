@@ -14,7 +14,7 @@ No published pack. Packs are converted from Unsloth's GGUFs with
 
 ```sh
 
-python3 tools/convert/convert.py --gguf GLM-5.3-Flash-UD-IQ1_S-00001-of-0000N.gguf --out GLM5.3-Flash-UD-IQ1_S.hosohoso
+python3 tools/HosoBuild/convert.py --gguf GLM-5.3-Flash-UD-IQ1_S-00001-of-0000N.gguf --out GLM5.3-Flash-UD-IQ1_S.hosohoso
 
 ```
 
@@ -28,7 +28,7 @@ routed experts IQ2_XXS over IQ3_XXS down:
 
 ```sh
 
-python3 tools/convert/glm5next_tiny_pack.py
+python3 tools/HosoBuild/glm5next_tiny_pack.py
 
 ```
 

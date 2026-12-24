@@ -10,11 +10,11 @@ tensors are quantized once from BF16.
 hf download nvidia/Qwen3.8-Flash-Next-NVFP4 --revision fc694b54 --local-dir nvidia
 
 # 6-bit dense (the official file)
-python3 tools/convert/convert.py --sections-from Qwen3.8-FN-UD-Q4_K_XL.hosohoso --checkpoint nvidia \
+python3 tools/HosoBuild/convert.py --sections-from Qwen3.8-FN-UD-Q4_K_XL.hosohoso --checkpoint nvidia \
     --out Qwen3.8-FN-NVIDIA-NVFP4.hosohoso --name "Qwen3.8-Flash-Next NVIDIA-NVFP4"
 
 # 8-bit dense variant
-python3 tools/convert/convert.py --sections-from Qwen3.8-FN-UD-Q4_K_XL.hosohoso --checkpoint nvidia --dense-q8-0 \
+python3 tools/HosoBuild/convert.py --sections-from Qwen3.8-FN-UD-Q4_K_XL.hosohoso --checkpoint nvidia --dense-q8-0 \
     --out Qwen3.8-FN-NVIDIA-NVFP4-Q8.hosohoso --name "Qwen3.8-Flash-Next NVIDIA-NVFP4"
 ```
 
@@ -31,7 +31,7 @@ GDN a/b rows BF16, the FP8 n-gram shards Q8_0. The drafter and the vision tower 
 
 ```sh
 hf download nvidia/Qwen3.8-Flash-Next-NVFP4-QAD --local-dir qad
-python3 tools/convert/convert.py --sections-from Qwen3.8-FN-NVFP4.hosohoso --checkpoint qad \
+python3 tools/HosoBuild/convert.py --sections-from Qwen3.8-FN-NVFP4.hosohoso --checkpoint qad \
     --out Qwen3.8-FN-NVFP4-QAD.hosohoso --name "Qwen3.8-Flash-Next NVFP4-QAD"
 ```
 
@@ -50,7 +50,7 @@ projections are MXFP8, the norm weights F32 and the n-gram table NVFP4.
 
 ```sh
 hf download nvidia/Qwen3.8-Flash-Next-FP4-Local --revision b9ce18a6 --local-dir fp4-local
-python3 tools/convert/convert.py --sections-from Qwen3.8-FN-NVFP4.hosohoso --checkpoint fp4-local \
+python3 tools/HosoBuild/convert.py --sections-from Qwen3.8-FN-NVFP4.hosohoso --checkpoint fp4-local \
     --out Qwen3.8-FN-FP4-Local.hosohoso --name "Qwen3.8-Flash-Next FP4-Local"
 ```
 
@@ -62,7 +62,7 @@ stored once ([precision](../precision/exl3.md)). The tokenizer, drafter and visi
 of the same model; so does the n-gram table unless the checkpoint has `ngram_embedding.safetensors`.
 
 ```sh
-python3 tools/convert/convert.py --sections-from Qwen3.8-FN-NVFP4-DQ8.hosohoso --exl3 DIR --out Qwen3.8-FN-EXL3.hosohoso
+python3 tools/HosoBuild/convert.py --sections-from Qwen3.8-FN-NVFP4-DQ8.hosohoso --exl3 DIR --out Qwen3.8-FN-EXL3.hosohoso
 ```
 
 The tokenizer section, and with it the chat template, is the base pack's. A tuned template of the same model goes in with

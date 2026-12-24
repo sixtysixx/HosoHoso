@@ -2,7 +2,7 @@
 // CPU: the scalar reference decoder and the decode-and-dot kernels, on AVX2 or plain C++.
 //
 // A matrix of n_in inputs and n_out outputs is W = diag(suh) H inner H diag(svh): suh / svh fp16 vectors, H the
-// normalized Hadamard matrix per block of 128 inputs, inner a trellis (tools/convert/exl3.py has it in numpy). So
+// normalized Hadamard matrix per block of 128 inputs, inner a trellis (tools/HosoBuild/exl3.py has it in numpy). So
 // y = (H (inner^T (H (suh * x)))) * svh, and an activation is transformed per expert and per matrix.
 // inner is 16 x 16 tiles (16 inputs x 16 outputs), each a tail-biting bit stream of 256 steps of K bits (at K = KA + 0.5
 // alternately KA and KA + 1), read as little-endian uint32 words, most significant bit first; step t's state is the 16

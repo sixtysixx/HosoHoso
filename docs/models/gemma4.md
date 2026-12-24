@@ -7,7 +7,7 @@ runs every size; each runs with the same command as any model: `bin/hosohoso ser
 ## Pack
 
 Built from Google's BF16 checkpoint and, for drafting, its assistant drafter by
-`tools/convert/convert.py --checkpoint DIR [--drafter DIR] [--experts-mxfp8 LAYERS] [--mlp-nvfp4]`
+`tools/HosoBuild/convert.py --checkpoint DIR [--drafter DIR] [--experts-mxfp8 LAYERS] [--mlp-nvfp4]`
 ([model file](../model-file/gemma4.md)):
 
 | Model   | Checkpoint, drafter                       | Layers (window, full) | Width, MLP                               | Pack                                         |

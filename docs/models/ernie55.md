@@ -22,11 +22,11 @@ the main weights and the bundled `model.mtp.*` DSpark drafter tensors (detailed 
 
 ```sh
 hf download baidu/ERNIE-5.5-Flash-Preview --local-dir ./ERNIE-5.5-Flash-Preview
-python3 tools/convert/convert.py \
+python3 tools/HosoBuild/convert.py \
   --checkpoint ./ERNIE-5.5-Flash-Preview \
   --out models/ERNIE-5.5-Flash-Preview-MXFP4.hosohoso \
   --workers 16
-python3 tools/convert/dspark_ernie55_attach.py \
+python3 tools/HosoBuild/dspark_ernie55_attach.py \
   --checkpoint ./ERNIE-5.5-Flash-Preview \
   --into models/ERNIE-5.5-Flash-Preview-MXFP4.hosohoso \
   --workers 16

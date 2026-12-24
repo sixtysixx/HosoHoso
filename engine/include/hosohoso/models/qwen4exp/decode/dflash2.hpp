@@ -1,5 +1,5 @@
 // include/hosohoso/models/qwen4exp/decode/dflash2.hpp - the DFlash 2 block drafter on the GPU (the pack's `dflash2` section,
-// meta.dflash2; tools/convert/dflash2_attach.py).
+// meta.dflash2; tools/HosoBuild/dflash2_attach.py).
 //
 // Its context is the target: for a few target layers (the taps), the next layer's block input (the hyper-connection
 // read's mixed rows, before attention), per position, projected (fc over the taps side by side), normed (hidden_norm)

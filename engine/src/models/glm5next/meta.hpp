@@ -1,7 +1,7 @@
 // src/models/glm5next/meta.hpp - what the file's metadata says about the model: free of the runtime, so a CPU test can
 // check it without linking the model.
 //
-// The rules are the ones tools/convert/arch/glm5next.py applies to the source GGUF, kept worded the same way so a pack
+// The rules are the ones tools/HosoBuild/arch/glm5next.py applies to the source GGUF, kept worded the same way so a pack
 // built from a source that the converter refused says the same thing as the refusal. The converter refuses such a source
 // before it writes anything, so these are the guard for a pack that was edited, truncated or built by something else.
 //

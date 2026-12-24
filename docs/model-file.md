@@ -13,7 +13,7 @@ not in it.
 ## Build a pack from a GGUF
 
 ```sh
-python3 tools/convert/convert.py --gguf MODEL-00001-of-0000N.gguf --mmproj MMPROJ.gguf --out MODEL.hosohoso \
+python3 tools/HosoBuild/convert.py --gguf MODEL-00001-of-0000N.gguf --mmproj MMPROJ.gguf --out MODEL.hosohoso \
     [--mtp-source DIR [--mtp-dense FILE]] [--draft-vocab FILE] [--compat-bf16] [--name NAME]
 ```
 

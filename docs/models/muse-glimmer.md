@@ -35,7 +35,7 @@ The native `muse-glimmer` adapter loads the source GGUF through `llama.dll` in-p
 NemoChonk and NemotronH). Build a self-contained pack:
 
 ```sh
-python tools/convert/muse_glimmer_pack.py \
+python tools/HosoBuild/muse_glimmer_pack.py \
     --gguf models/Muse-Glimmer-1.5-30B.gguf \
     --out models/Muse-Glimmer-1.5-30B.hosohoso --force
 
@@ -49,7 +49,7 @@ use the GGUF/llama.cpp path with a `muse-glimmer` mmproj for vision.
 ## Converting from Hugging Face
 
 Convert the safetensors checkpoint to GGUF with llama.cpp's converter, then build the `.hosohoso` pack with
-`tools/convert/muse_glimmer_pack.py`:
+`tools/HosoBuild/muse_glimmer_pack.py`:
 
 ```sh
 python artifacts/llama.cpp/convert_hf_to_gguf.py \

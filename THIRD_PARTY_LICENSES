@@ -143,7 +143,7 @@ SOFTWARE.
 
 ================================================================================
 ExLlamaV3 (https://github.com/turboderp-org/exllamav3), commit bd1f519172406a9560bd5c90e61000691bb69a07: the EXL3 weight format (trellis layout, mul1
-codebook, tile order) read by tools/convert/exl3.py, engine/src/kernels/cpu/exl3_*.cpp and engine/src/kernels/cuda/exl3_kernels.cu
+codebook, tile order) read by tools/HosoBuild/exl3.py, engine/src/kernels/cpu/exl3_*.cpp and engine/src/kernels/cuda/exl3_kernels.cu
 ================================================================================
 
 MIT License
@@ -172,7 +172,7 @@ SOFTWARE.
 sushi (https://github.com/beamivalice/sushi), commit 1334bb2d5f65d4ee8344d8259c5d97b402fb4a01: the STQ PAIR1 weight
 format, PAIR1_ROWS / w15Pairs / w16Pairs hash-codebook constants, pair-major tile permutation (tensorCorePerm /
 tileMajorInverse) from engine/src/exl3/expert_exl3.zig, and parity fixture checksums (exl3_pair1_tiles.safetensors) used by
-engine/src/kernels/cuda/exl3_kernels.cu, engine/src/kernels/cpu/stq_pair_*.cpp, tools/convert/stq*.py, and
+engine/src/kernels/cuda/exl3_kernels.cu, engine/src/kernels/cpu/stq_pair_*.cpp, tools/HosoBuild/stq*.py, and
 tests/kernels/stq_pair1_parity.cpp
 ================================================================================
 
@@ -502,7 +502,7 @@ and engine/src/common/ (memory.cuh, mma.cuh, pipeline.cuh, reduce.cuh, math.cuh,
 2048-wide hyper-connection read (engine/src/models/qwen4exp/kernels/hc_fp8_mix.cu) is ported from ninfer's FP8 gated-residual mix
 (engine/src/ops/gated_residual/mix/fp8/rtx5090/: fused_prefill.cuh, small.cuh, small_mix.cuh, tma_up.cuh, folded_up.cuh,
 shapes/fused_h2048.cu; mix/fp8/kernel/output.cuh), and the converter's hc_fp8 rounding (fp8_row_quantize in
-tools/convert/checkpoint.py) from tools/convert/quantization/fp8_row.py (commit 85ccbb83). Licensed under the Apache
+tools/HosoBuild/checkpoint.py) from tools/HosoBuild/quantization/fp8_row.py (commit 85ccbb83). Licensed under the Apache
 License, Version 2.0, reproduced above.
 
 The Qwen4 MTP draft rule (DraftRule and DraftRuleAdapt in engine/include/hosohoso/core/draft_cum.hpp) ports ninfer's
@@ -529,7 +529,7 @@ The Qwen4 DFlash 2 drafter's head candidates (engine/src/kernels/cuda/head_topk.
 and keeping each column's best 16 as score/id keys, merged in rounds of 32, here over the int8 head rows. Its Q8
 projections (engine/src/kernels/cuda/q8_mma.cu) port ninfer's Q8G32 x BF16 GEMM (engine/src/ops/linear/kernels/q8/q8_a16_mma.cuh,
 q8_schedule.cuh) with its RTX 5090 tile tables, and the converter rounds the drafter as ninfer's Qwen4 recipe does
-(tools/convert/official_recipes.py). Licensed under the Apache License, Version 2.0, reproduced above.
+(tools/HosoBuild/official_recipes.py). Licensed under the Apache License, Version 2.0, reproduced above.
 
 The GDN prompt recurrence in engine/src/kernels/cuda/gdn_prompt.cu (gdn_chunk_kernel, pick_stripe) adapts ninfer's
 engine/src/ops/linear_attention/gated_delta_net/recurrence/rtx5090/chunk_recurrence.cuh (the producer warp and mbarrier
@@ -584,8 +584,8 @@ https://github.com/baidu/vLLM-ERNIE), Apache License 2.0
 Copyright (c) 2026 Baidu. All Rights Reserved.
 ================================================================================
 
-The ERNIE-5.5-Flash runtime (engine/src/models/ernie55/), converter (tools/convert/checkpoint_ernie55.py,
-tools/convert/dspark_ernie55_attach.py) and chat/tool dialect (serve/models/ernie55.py) follow Baidu's
+The ERNIE-5.5-Flash runtime (engine/src/models/ernie55/), converter (tools/HosoBuild/checkpoint_ernie55.py,
+tools/HosoBuild/dspark_ernie55_attach.py) and chat/tool dialect (serve/models/ernie55.py) follow Baidu's
 ERNIE-5.5-Flash-Preview reference architecture, prompt encoding/decoding protocol (encoding_ernie.py,
 decoding_ernie.py) and vLLM-ERNIE reference kernels as the reference design, not its code. Licensed under
 the Apache License, Version 2.0, reproduced above.

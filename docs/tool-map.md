@@ -8,7 +8,7 @@
 | Tuning                  | `tools/HosoTune/`       | Runtime, MTP, and scale tuning helpers                                       |
 | GUI                     | `tools/HosoUI/`          | Wails3 desktop app (Go backend + web frontend)                               |
 | Benchmarks              | `tools/benchmarks/`            | Adapters, fetcher, runner, matrix, SFT data, DistillKit launcher, Lean facts |
-| Convert                 | `tools/convert/`               | `.hosohoso` conversion, verification, checkpoint/pack builders               |
+| Convert                 | `tools/HosoBuild/`               | `.hosohoso` conversion, verification, checkpoint/pack builders               |
 | Quality suite           | `tools/quality_suite/`         | KLD/top-1 scoring, extraction, reference helpers                             |
 | Migrations              | `tools/HosoMigrate/`            | `.hosohoso` and config v1-to-v2 converters                                   |
 | Eval runners            | `scripts/`                     | `eval_suite.py`, `run_benchmarks.py`, `summarize.py`                         |

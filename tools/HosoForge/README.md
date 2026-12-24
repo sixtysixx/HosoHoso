@@ -220,9 +220,9 @@ checkpoints still stage the F32 proof temp because proof uses dequantized F32 in
 ```sh
 # Pack conversion and verification (.hosohoso); add --mmproj for a separate projector,
 # or --no-vision for a text-only pack.
-python3 tools/convert/convert.py --gguf models/Muse-Glimmer-1.5-30B-MoE8.gguf \
+python3 tools/HosoBuild/convert.py --gguf models/Muse-Glimmer-1.5-30B-MoE8.gguf \
   --out models/Muse-Glimmer-1.5-30B-MoE8.hosohoso
-python3 tools/convert/convert.py --verify models/Muse-Glimmer-1.5-30B-MoE8.hosohoso \
+python3 tools/HosoBuild/convert.py --verify models/Muse-Glimmer-1.5-30B-MoE8.hosohoso \
   --gguf models/Muse-Glimmer-1.5-30B-MoE8.gguf
 
 # GGUF compression (use a BF16/F32 source; --dry-run allocates only)
@@ -235,7 +235,7 @@ python3 tools/HosoNuke/abliterate.py \
   --model models/Muse-Glimmer-1.5-30B-BF16.gguf \
   --out models/Muse-Glimmer-1.5-30B-abliterated.gguf \
   --direction data/abliteration/qwen4_refusal_dirs.npy --arch muse-glimmer
-# Oathburn is an external stage invoked only with tools/convert/convert.py --uncensor oathburn.
+# Oathburn is an external stage invoked only with tools/HosoBuild/convert.py --uncensor oathburn.
 
 # Fine-tuning (HF snapshot, not GGUF); see the LoRA guide below.
 python3 tools/HosoFinetune/train_knowledge.py \

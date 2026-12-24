@@ -9,7 +9,7 @@
 - `dspark/gguf`: DeepSeek's DSpark drafter. Attach it to an existing pack without copying weights:
 
 ```sh
-python3 tools/convert/convert.py --dspark DRAFTER.gguf --into PACK.hosohoso --undo-dir DIR
+python3 tools/HosoBuild/convert.py --dspark DRAFTER.gguf --into PACK.hosohoso --undo-dir DIR
 ```
 
 `--roll-back --into PACK.hosohoso --undo-dir DIR` reverts it.
@@ -25,6 +25,6 @@ two. The routed experts' shards and those holding the other tensors and the Engr
 and vision shards are not.
 
 ```sh
-python3 tools/convert/convert.py --sections-from DeepSeek-V4.1-Flash-1017-UD-IQ1_M.hosohoso --checkpoint nvidia-ds \
+python3 tools/HosoBuild/convert.py --sections-from DeepSeek-V4.1-Flash-1017-UD-IQ1_M.hosohoso --checkpoint nvidia-ds \
     --stream-shards --out DeepSeek-V4.1-Flash-1017-NVFP4.hosohoso --name "DeepSeek-V4.1-Flash-1017 NVFP4"
 ```

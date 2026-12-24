@@ -10,7 +10,7 @@ Back to the [model guide](glm-5-3-flash.md).
 
   unmapped - the checkpoint's tensors read over HTTP, each against the pack's stored row.
 
-  `tools/convert/verify_pack.py` reports
+  `tools/HosoBuild/verify_pack.py` reports
 
   1412 of 1412 tensors equal to the source GGUF for IQ2_XXS. Outside the routed experts the pack is
 
@@ -120,7 +120,7 @@ An NVFP4 pack (170.1 GiB, 159.5 GiB routed experts) can be built from `nvidia/GL
 
 ```sh
 
-python3 tools/convert/convert.py --sections-from BASE.hosohoso --checkpoint NVFP4_DIR --out GLM-5.3-Flash-NVFP4.hosohoso
+python3 tools/HosoBuild/convert.py --sections-from BASE.hosohoso --checkpoint NVFP4_DIR --out GLM-5.3-Flash-NVFP4.hosohoso
 
 ```
 

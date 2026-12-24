@@ -31,5 +31,5 @@
   "draft_len_struct": 6.6,
   "draft_len_prose": 1.7,
   "engine_args": "--gpu 0 --max-context 66661 --kv int8",
-  "notes": "eGPU over OCuLink (PCIe 4.0 x4) on a mini PC; Unsloth UD-IQ3_XXS pack converted with tools/convert. Prefill is bound by the x4 link."
+  "notes": "eGPU over OCuLink (PCIe 4.0 x4) on a mini PC; Unsloth UD-IQ3_XXS pack converted with tools/HosoBuild. Prefill is bound by the x4 link."
 }

@@ -171,7 +171,7 @@ struct Gpu {
 struct Worst { double abs = 0, rel = 0, max_rel = 0; } g_worst;
 
 // The reference decoder against a transcription of the stream layout that shares only the tile permutation (checked by
-// its checksum against tools/convert/exl3.py) and the codebook constants: states from the tail-biting bit ring, mul1
+// its checksum against tools/HosoBuild/exl3.py) and the codebook constants: states from the tail-biting bit ring, mul1
 // from its definition, tiles output-major.
 int reference_checks() {
     int failures = 0;

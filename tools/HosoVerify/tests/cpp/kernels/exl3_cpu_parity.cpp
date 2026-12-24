@@ -3,7 +3,7 @@
 //     build/exl3_cpu_parity            random blobs at the model's geometry, every bitrate
 //     build/exl3_cpu_parity --bench    one expert per ISA: us per call and GB/s of weights
 //
-// (a) the trellis decoder, the mul1 codebook and the tile order against checksums computed by tools/convert/exl3.py.
+// (a) the trellis decoder, the mul1 codebook and the tile order against checksums computed by tools/HosoBuild/exl3.py.
 // (b) the reference: exl3_dequant_inner (the fp16 codebook values), the transforms and a SwiGLU expert in double.
 // (c) each ISA's expert (scalar, AVX2) within a tolerance of (b) (int16 activations, the codebook before its
 // fp16 rounding), every ISA bit for bit equal to the scalar one, row ranges against the whole, and a token's output
@@ -106,7 +106,7 @@ int decoder_checks() {
     uint32_t psum = 0;
     for (int t = 0; t < 256; ++t) psum += (uint32_t) (t + 1) * cpu::kExl3Perm[t];
     if (psum != 4338624u) { std::printf("  tile permutation: checksum %u\n", psum); ++failures; }
-    std::printf("decoder vs tools/convert/exl3.py (11 bitrates, the codebook, the tile order): %s\n",
+    std::printf("decoder vs tools/HosoBuild/exl3.py (11 bitrates, the codebook, the tile order): %s\n",
                 failures ? "DIFFER" : "equal");
     return failures;
 }

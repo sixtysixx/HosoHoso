@@ -9,7 +9,7 @@ tower come from the checkpoint's own files. `--drafter` adds the DFlash 2 block 
 ```sh
 hf download QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4 --revision 4a22293a --local-dir quasar
 hf download z-lab/Qwen3.8-27B-DFlash2 --revision 50307d4c --local-dir dflash2
-python3 tools/convert/convert.py --checkpoint quasar --drafter dflash2 --out Qwen3.8-27B-QUASAR-NVFP4.hosohoso --name "Qwen3.8-27B QUASAR NVFP4"
+python3 tools/HosoBuild/convert.py --checkpoint quasar --drafter dflash2 --out Qwen3.8-27B-QUASAR-NVFP4.hosohoso --name "Qwen3.8-27B QUASAR NVFP4"
 ```
 
 - `gguf`: every tensor in llama.cpp's `qwen35` names. GDN, attention and MLP projections move bit for bit as `NVFP4_PLANES`
@@ -31,7 +31,7 @@ with the same command:
 
 ```sh
 hf download nvidia/Qwen3.8-27B-NVFP4 --revision 482ca0f3 --local-dir nvidia
-python3 tools/convert/convert.py --checkpoint nvidia --drafter dflash2 --out Qwen3.8-27B-NVFP4.hosohoso --name "Qwen3.8-27B NVFP4"
+python3 tools/HosoBuild/convert.py --checkpoint nvidia --drafter dflash2 --out Qwen3.8-27B-NVFP4.hosohoso --name "Qwen3.8-27B NVFP4"
 ```
 
 - Its MLP and output head are NVFP4 and move bit for bit as `NVFP4_PLANES` with each matrix's FP32 `weight_scale_2` as
@@ -44,7 +44,7 @@ python3 tools/convert/convert.py --checkpoint nvidia --drafter dflash2 --out Qwe
 
 ```sh
 hf download inclusionAI/Qwen3.8-27B-UBTree --local-dir ubtree
-python3 tools/convert/convert.py --checkpoint quasar --drafter ubtree --out Qwen3.8-27B-QUASAR-NVFP4-UBTree.hosohoso --name "Qwen3.8-27B QUASAR NVFP4 UBTree"
+python3 tools/HosoBuild/convert.py --checkpoint quasar --drafter ubtree --out Qwen3.8-27B-QUASAR-NVFP4-UBTree.hosohoso --name "Qwen3.8-27B QUASAR NVFP4 UBTree"
 ```
 
 The converter evaluates the predecessor and successor token MLPs against the target's BF16 embedding in bounded chunks,

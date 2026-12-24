@@ -30,9 +30,9 @@ The **Backend** dropdown switches from llama.cpp GGUF compression to the HosoHos
 
 3. **Convert pack (optimize)**:
 
-   `uv run --with numpy python tools/convert/convert.py --checkpoint <DIR> --out <PACK> --force`.
+   `uv run --with numpy python tools/HosoBuild/convert.py --checkpoint <DIR> --out <PACK> --force`.
 
-   Default pack form is **NVFP4-DQ8** (GUI checkbox on): layers 20-23 stored as Q8_0 instead of MXFP8. DQ8 is **required on Ada (sm_89)** for packs whose experts would otherwise use MXFP8, because HosoHoso's Ada prompt path has no MXFP8 tile (`mxfp8_shape()` is false below sm_120), so an MX8 pack fails to start there ("no tile for type 46"). The converter carries the env-gated switch in `tools/convert/checkpoint_inkling2.py`: `HOSOHOSO_INKLING2_DQ8=1`, which the GUI sets when DQ8 is checked. The switch is model-specific (it applies to Inkling-2-Mini MXFP8 experts; other models ignore it). Uncheck DQ8 for the native MX8 pack on Blackwell (sm_120).
+   Default pack form is **NVFP4-DQ8** (GUI checkbox on): layers 20-23 stored as Q8_0 instead of MXFP8. DQ8 is **required on Ada (sm_89)** for packs whose experts would otherwise use MXFP8, because HosoHoso's Ada prompt path has no MXFP8 tile (`mxfp8_shape()` is false below sm_120), so an MX8 pack fails to start there ("no tile for type 46"). The converter carries the env-gated switch in `tools/HosoBuild/checkpoint_inkling2.py`: `HOSOHOSO_INKLING2_DQ8=1`, which the GUI sets when DQ8 is checked. The switch is model-specific (it applies to Inkling-2-Mini MXFP8 experts; other models ignore it). Uncheck DQ8 for the native MX8 pack on Blackwell (sm_120).
 
 4. **Serve/bench** the resulting `.hosohoso` pack with the HosoHoso engine (`bin/hosohoso serve`, `bin/hosohoso-bench`).
 
@@ -42,7 +42,7 @@ NemoChonk Nano/Flash can be built as a `.hosohoso` pack for the native NemoChonk
 
 ```sh
 
-python tools/convert/nemochonk_pack.py --gguf <GGUF> --out <PACK.hosohoso>
+python tools/HosoBuild/nemochonk_pack.py --gguf <GGUF> --out <PACK.hosohoso>
 
 ```
 
@@ -56,7 +56,7 @@ python tools/convert/nemochonk_pack.py --gguf <GGUF> --out <PACK.hosohoso>
 
   [Oathburn](https://github.com/Oathbreaker-AI/oathburn) (AGPL-3.0, not vendored) on a Hugging Face
 
-  checkpoint to save an abliterated checkpoint, which `tools/convert/convert.py --uncensor oathburn`
+  checkpoint to save an abliterated checkpoint, which `tools/HosoBuild/convert.py --uncensor oathburn`
 
   then converts to a `.hosohoso` pack. It is only invoked when you pass `--uncensor oathburn`; it is
 

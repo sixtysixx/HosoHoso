@@ -70,7 +70,7 @@ Nemotron-Labs-Cascade-3-30B-A3B (`nemotron_h_moe` architecture) is NVIDIA's 30B-
 
 `<tool_call><function=...>` tool calls. HosoHoso runs GGUF checkpoints through its llama.cpp backend and supports a
 
-`.hosohoso` pack built with `tools/convert/nemotronh_pack.py`; the native pack uses the in-process llama.cpp bridge.
+`.hosohoso` pack built with `tools/HosoBuild/nemotronh_pack.py`; the native pack uses the in-process llama.cpp bridge.
 
 See the [Nemotron-Labs-Cascade-3 guide](nemotron-cascade-3.md). Nemotron 3.5 Lightning 30B-A3B shares the same
 
@@ -94,7 +94,7 @@ NemoChonk-Nano-95B-A7B-Preview (`nemochonk` arch id) is Mistral AI's 95B-paramet
 
 Two serving modes are available in HosoHoso:
 
-1. **Native `.hosohoso` adapter:** the `nemochonk` architecture (`hosohoso::models::nemochonk` in `engine/src/models/nemochonk/` and `engine/src/models/registry_table.cpp`) loads a `.hosohoso` pack and runs its embedded GGUF (`gguf.source`) through llama.cpp in-process. The NemoChonk example config serves `models/NemoChonk-Nano-HosoHoso-fixed.hosohoso` at 262,144-token context with `int8` KV and vision off. Build packs with `tools/convert/nemochonk_pack.py --gguf ... --out ...`.
+1. **Native `.hosohoso` adapter:** the `nemochonk` architecture (`hosohoso::models::nemochonk` in `engine/src/models/nemochonk/` and `engine/src/models/registry_table.cpp`) loads a `.hosohoso` pack and runs its embedded GGUF (`gguf.source`) through llama.cpp in-process. The NemoChonk example config serves `models/NemoChonk-Nano-HosoHoso-fixed.hosohoso` at 262,144-token context with `int8` KV and vision off. Build packs with `tools/HosoBuild/nemochonk_pack.py --gguf ... --out ...`.
 
 2. **GGUF serving via llama.cpp backend:** HosoHoso's server can also run NemoChonk GGUF checkpoints (e.g. `AtomicChat/NemoChonk-Nano-95B-A7B-Preview-GGUF` at `models/NemoChonk-Nano-95B-A7B-Preview-IQ2_XXS.gguf`) using an internal `llama-server` process driven over its token-level `/completion` API.
 

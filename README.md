@@ -204,12 +204,12 @@ bin/hosohoso-probe --model MODEL.hosohoso                                    # m
 Build, verify, and edit `.hosohoso` packs:
 
 ```sh
-python3 tools/convert/convert.py --gguf MODEL.gguf --mmproj MMPROJ.gguf --out MODEL.hosohoso --name NAME
-python3 tools/convert/convert.py --checkpoint path/to/hf-checkpoint --out MODEL.hosohoso --force
-python3 tools/convert/convert.py --verify PACK.hosohoso --gguf MODEL.gguf
-python3 tools/convert/convert.py --drafter DIR --into PACK.hosohoso --undo-dir UNDO
-python3 tools/convert/nemochonk_pack.py --gguf MODEL.gguf --out MODEL.hosohoso
-python3 tools/convert/nemotronh_pack.py --gguf MODEL.gguf --out MODEL.hosohoso --force
+python3 tools/HosoBuild/convert.py --gguf MODEL.gguf --mmproj MMPROJ.gguf --out MODEL.hosohoso --name NAME
+python3 tools/HosoBuild/convert.py --checkpoint path/to/hf-checkpoint --out MODEL.hosohoso --force
+python3 tools/HosoBuild/convert.py --verify PACK.hosohoso --gguf MODEL.gguf
+python3 tools/HosoBuild/convert.py --drafter DIR --into PACK.hosohoso --undo-dir UNDO
+python3 tools/HosoBuild/nemochonk_pack.py --gguf MODEL.gguf --out MODEL.hosohoso
+python3 tools/HosoBuild/nemotronh_pack.py --gguf MODEL.gguf --out MODEL.hosohoso --force
 ```
 
 `convert.py` also supports `--uncensor oathburn`, `--splice`, `--compat-bf16`, `--draft-vocab`, `--mtp-source`, and `--requant-dense-q6k`; see `--help`. Format: [the `.hosohoso` file](docs/model-file.md), [native packs](docs/compression/hosohoso-packs.md).
@@ -237,7 +237,7 @@ Pass `--abliterate-direction`, `--abliterate-layer`, and `--abliterate-strength`
 ```sh
 python tools/HosoNuke/oathburn_stage.py --model path/to/hf-checkpoint \
   --out-dir path/to/uncensored-hf-checkpoint --trials 20 --quantization bnb_4bit
-python3 tools/convert/convert.py --checkpoint path/to/hf-checkpoint --uncensor oathburn --out model-uncensored.hosohoso
+python3 tools/HosoBuild/convert.py --checkpoint path/to/hf-checkpoint --uncensor oathburn --out model-uncensored.hosohoso
 ```
 
 Abliteration removes refusal behavior; you are responsible for the output and licence compliance. Details: [abliteration](docs/compression/abliteration.md).

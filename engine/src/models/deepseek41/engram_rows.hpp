@@ -20,7 +20,7 @@ struct EngramBlock {
     size_t bytes = 0;
 };
 
-/// Keep in sync with ENGRAM_BLOCKS in tools/convert/arch/deepseek41.py.
+/// Keep in sync with ENGRAM_BLOCKS in tools/HosoBuild/arch/deepseek41.py.
 inline EngramBlock engram_block(int type) {
     switch (type) {
         case kEngramQ5K: return {256, 176};

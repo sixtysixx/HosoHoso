@@ -31,5 +31,5 @@
   "draft_len_struct": 7.0,
   "draft_len_prose": 2.0,
   "engine_args": "--gpu 0 --max-context 66661 --kv int8",
-  "notes": "Self-converted pack (tools/convert, from the ISTA-DASLab GSQ-RCO IQ3_XXS GGUF) with the tuned MTP layer from convert/mtp/rt/dense.bin."
+  "notes": "Self-converted pack (tools/HosoBuild, from the ISTA-DASLab GSQ-RCO IQ3_XXS GGUF) with the tuned MTP layer from convert/mtp/rt/dense.bin."
 }

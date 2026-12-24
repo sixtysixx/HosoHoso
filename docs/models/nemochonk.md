@@ -73,7 +73,7 @@ Build a `.hosohoso` pack from a NemoChonk GGUF (for example, converted from the 
 
 ```sh
 
-python3 tools/convert/nemochonk_pack.py \
+python3 tools/HosoBuild/nemochonk_pack.py \
 
     --gguf models/NemoChonk-Nano-95B-A7B-Preview-IQ2_XXS.gguf \
 
@@ -83,7 +83,7 @@ python3 tools/convert/nemochonk_pack.py \
 
 ```
 
-`tools/convert/convert.py` does not implement the `nemochonk` architecture. See [NemoChonk model file](../model-file/nemochonk.md) for the pack layout.
+`tools/HosoBuild/convert.py` does not implement the `nemochonk` architecture. See [NemoChonk model file](../model-file/nemochonk.md) for the pack layout.
 
 ## Context handling and memory
 

@@ -174,7 +174,7 @@ Native `.hosohoso` pack conversion can run the stage automatically before
 conversion:
 
 ```bash
-python tools/convert/convert.py \
+python tools/HosoBuild/convert.py \
   --checkpoint path/to/hf-checkpoint \
   --uncensor oathburn \
   --oathburn-dir path/to/uncensored-hf-checkpoint \

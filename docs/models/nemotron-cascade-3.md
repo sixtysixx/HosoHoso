@@ -35,7 +35,7 @@ The native `nemotron_h_moe` adapter loads the source GGUF through `llama.dll` in
 NemoChonk). Build a self-contained pack from a GGUF:
 
 ```sh
-python tools/convert/nemotronh_pack.py \
+python tools/HosoBuild/nemotronh_pack.py \
     --gguf models/Nemotron-Labs-Cascade-3-30B-A3B.gguf \
     --out models/Nemotron-Labs-Cascade-3-30B-A3B.hosohoso --force
 
@@ -58,7 +58,7 @@ python artifacts/llama.cpp/convert_hf_to_gguf.py \
     --outfile models/Nemotron-Labs-Cascade-3-30B-A3B.gguf
 ```
 
-Then build the `.hosohoso` pack with `tools/convert/nemotronh_pack.py` as above. The model is not quantized by
+Then build the `.hosohoso` pack with `tools/HosoBuild/nemotronh_pack.py` as above. The model is not quantized by
 HosoHoso's converter; use llama.cpp's quantizer or HosoHoso on the GGUF.
 
 ## Related Nemotron releases

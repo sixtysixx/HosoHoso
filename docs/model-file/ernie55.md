@@ -3,14 +3,14 @@
 The pack (`ERNIE-5.5-Flash-Preview-MXFP4.hosohoso`) is built directly from Baidu's
 official Hugging Face release ([baidu/ERNIE-5.5-Flash-Preview](https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview), Apache-2.0
 preview weights): safetensors shards, `config.json`, `generation_config.json`, tokenizer files, and the bundled `model.mtp.*`
-DSpark drafter tensors. [checkpoint_ernie55.py](../../tools/convert/checkpoint_ernie55.py) is what `convert.py --checkpoint` runs on
-a checkpoint of model type `ernie5_5_moe`; [dspark_ernie55_attach.py](../../tools/convert/dspark_ernie55_attach.py) appends the
+DSpark drafter tensors. [checkpoint_ernie55.py](../../tools/HosoBuild/checkpoint_ernie55.py) is what `convert.py --checkpoint` runs on
+a checkpoint of model type `ernie5_5_moe`; [dspark_ernie55_attach.py](../../tools/HosoBuild/dspark_ernie55_attach.py) appends the
 `dspark` section afterwards without reconverting the main weights.
 
 ```sh
 hf download baidu/ERNIE-5.5-Flash-Preview --local-dir ERNIE-5.5-Flash-Preview
-python3 tools/convert/convert.py --checkpoint ERNIE-5.5-Flash-Preview --out ERNIE-5.5-Flash-Preview-MXFP4.hosohoso --workers 16
-python3 tools/convert/dspark_ernie55_attach.py --checkpoint ERNIE-5.5-Flash-Preview --into ERNIE-5.5-Flash-Preview-MXFP4.hosohoso --workers 16
+python3 tools/HosoBuild/convert.py --checkpoint ERNIE-5.5-Flash-Preview --out ERNIE-5.5-Flash-Preview-MXFP4.hosohoso --workers 16
+python3 tools/HosoBuild/dspark_ernie55_attach.py --checkpoint ERNIE-5.5-Flash-Preview --into ERNIE-5.5-Flash-Preview-MXFP4.hosohoso --workers 16
 ```
 
 - `experts` and `experts.layout`: the routed experts of the 42 MoE layers (layers 1 to 42), 512 per layer, one

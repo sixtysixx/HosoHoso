@@ -78,7 +78,7 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | Quality suite | `tools/quality_suite/` | `score.py`, `hosohoso_score.py`, `extract.py`, `analysis.py`, `gen.py`, `make_req.py`, `slim_ref.py` |
 
-| Convert | `tools/convert/` | `convert.py`, `checkpoint_*.py`, `nemochonk_pack.py`, `stq_pack.py`, `verify_pack.py`, `model_sections.py`, `legacy_pack.py` |
+| Convert | `tools/HosoBuild/` | `convert.py`, `checkpoint_*.py`, `nemochonk_pack.py`, `stq_pack.py`, `verify_pack.py`, `model_sections.py`, `legacy_pack.py` |
 
 | Eval runners | `scripts/` | `eval_suite.py`, `run_benchmarks.py`, `summarize.py`, `sampler_http.py` |
 
@@ -102,7 +102,7 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | `tools/quality_suite/` | Quality-suite scoring and reference extraction |
 
-| `tools/convert/` | Checkpoint/GGUF-to-`.hosohoso` conversion and pack verification |
+| `tools/HosoBuild/` | Checkpoint/GGUF-to-`.hosohoso` conversion and pack verification |
 
 | `scripts/` | IFEval/HumanEval eval runners and benchmark helpers |
 

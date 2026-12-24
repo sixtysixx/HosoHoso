@@ -35,7 +35,7 @@ when the GGUF's pre-tokenizer name is not one of HosoHoso's own.
 The text trunk of an Omni model uses the existing `nemotron_h_moe` bridge (the same pack builder as Cascade 3):
 
 ```sh
-python tools/convert/nemotronh_pack.py \
+python tools/HosoBuild/nemotronh_pack.py \
     --gguf models/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16.gguf \
     --out models/Nemotron-3.5-Bolt-74B-A9B.hosohoso --force
 

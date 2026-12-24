@@ -1,5 +1,5 @@
 // include/hosohoso/models/qwen4exp/decode/dmtp.hpp - the DMTP block drafter on the GPU (the pack's `dmtp` section, meta.dmtp;
-// tools/convert/dmtp_attach.py).
+// tools/HosoBuild/dmtp_attach.py).
 //
 // A DFlash 2 draft over hyper-connections that proposes T2..T7 behind the MTP's T1: one block `[A, T1, MASK+1 .. MASK+6]`
 // of `block` rows at the positions pos .. pos + block - 1, bidirectional over its own rows.  Its state is `hc` streams a

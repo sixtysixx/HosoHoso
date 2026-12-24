@@ -315,7 +315,7 @@ bool WeightTable::load(const PackFiles& pack, void* arena_base, uint64_t arena_b
         if (r.code_bits != 0 && r.dst_bytes == 0) {
             // a row that carries a shape only - the GGUF form must serve it
             err = r.name + ": the pack is incomplete: it indexes this tensor but holds no copy the engine reads (only its GGUF "
-                           "form's shape). Rebuild the pack with tools/convert/convert.py, or use one that loads";
+                           "form's shape). Rebuild the pack with tools/HosoBuild/convert.py, or use one that loads";
             return false;
         }
         if (r.file != cur_file) {

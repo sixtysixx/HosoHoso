@@ -26,7 +26,7 @@ download or any re-quantizing.
   per-expert `(gu_type, d_type, offset, blob_bytes)` records so mixed-rate packs pack each expert tightly in the file
   and RAM tier without padding to the widest expert. STQ PAIR1 trellis experts use type ids `192..212` (`192 + (n - 24) / 2`
   for even `n` in `24..64`, `1.50` to `4.00` bpw in `0.125`-bpw steps) over the same Hadamard-128 rotated 16 x 16 tile
-  layout as EXL3, with a LUT-free bit-arithmetic codebook (`tools/convert/stq_pack.py`). An engine from before v8 / PAIR1
+  layout as EXL3, with a LUT-free bit-arithmetic codebook (`tools/HosoBuild/stq_pack.py`). An engine from before v8 / PAIR1
   refuses such a pack.
 - **EXL3 n-gram row types, no version change:** `per_layer_token_embd.weight` of type `180 + K` (K = 1 to 8, `2 + 20K`
   bytes per 160-value row) with `per_layer_token_embd.head_bias` (F16, 160 x 16) beside it
@@ -45,7 +45,7 @@ download or any re-quantizing.
   does not name, so an engine from before it runs such a pack plain, and a pack without it runs plain on any engine.
 - **Added `dmtp`, optional, no version change:** a qwen4exp pack's DMTP drafter (a DFlash2 draft over hyper-connections
   with the MTP T1 residual), stored whole with its tensor table in `meta.dmtp`
-  ([tools/convert/dmtp_attach.py](../tools/convert/dmtp_attach.py)). It sits beside the `dflash2` section and needs the
+  ([tools/HosoBuild/dmtp_attach.py](../tools/HosoBuild/dmtp_attach.py)). It sits beside the `dflash2` section and needs the
   pack's `mtp/*` sections and a `gguf_kv.general.name` naming a model a published draft exists for (Qwen4-35B-A3B); the
   engine ignores sections it does not name, so an engine from before it runs such a pack
   plain, and a pack without it runs plain on any engine.

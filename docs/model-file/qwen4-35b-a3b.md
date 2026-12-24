@@ -9,21 +9,21 @@ hf download Qwen/Qwen4-35B-A3B --local-dir Qwen4-35B-A3B
 hf download RadixArk/Qwen4-35B-A3B-Dflash2 --local-dir Qwen4-35B-A3B-Dflash2
 
 # 1. statistics of the inputs each routed expert sees (vLLM over calibration conversations)
-python3 tools/convert/qwen4_expert_stats.py --model Qwen4-35B-A3B --data DATA_DIR --out stats.npz
+python3 tools/HosoBuild/qwen4_expert_stats.py --model Qwen4-35B-A3B --data DATA_DIR --out stats.npz
 
 # 2. the pack: calibrated NVFP4 experts, an IQ4_NL n-gram table, the vision tower, the MTP drafter and its draft vocabulary
-python3 tools/convert/convert.py --checkpoint Qwen4-35B-A3B --out BASE.hosohoso \
+python3 tools/HosoBuild/convert.py --checkpoint Qwen4-35B-A3B --out BASE.hosohoso \
     --expert-stats stats.npz --expert-device cuda --ple-q iq4_nl
 
 # 3. the dense projections as int8 rows, the only copy of them
-python3 tools/convert/convert.py --checkpoint Qwen4-35B-A3B --dense-i8 only --splice BASE.hosohoso --out I8.hosohoso
+python3 tools/HosoBuild/convert.py --checkpoint Qwen4-35B-A3B --dense-i8 only --splice BASE.hosohoso --out I8.hosohoso
 
 # 4. the output head's int8 rows, the hyper-connections' FP8 rows and the DFlash 2 drafter; every other section is copied
-python3 tools/convert/convert.py --checkpoint Qwen4-35B-A3B --splice I8.hosohoso --head-i8 --hc-fp8 \
+python3 tools/HosoBuild/convert.py --checkpoint Qwen4-35B-A3B --splice I8.hosohoso --head-i8 --hc-fp8 \
     --drafter Qwen4-35B-A3B-Dflash2 --out HEAD.hosohoso
 
 # 5. every tensor in one form: the copies the int8 and FP8 sections replace leave the other sections
-python3 tools/convert/convert.py --one-copy --splice HEAD.hosohoso --out Qwen4-35B-A3B-NVFP4.hosohoso
+python3 tools/HosoBuild/convert.py --one-copy --splice HEAD.hosohoso --out Qwen4-35B-A3B-NVFP4.hosohoso
 ```
 
 Without `--expert-stats` the experts are rounded without calibration data (per 16 values the UE4M3 scale of least squared error);
@@ -56,7 +56,7 @@ For cards with the VRAM for it (a 96 GB card holds every expert), one command bu
 checkpoint and the DFlash 2 drafter (CPU only; the routed experts take most of the time):
 
 ```sh
-python3 tools/convert/convert.py --checkpoint Qwen4-35B-A3B --experts-mxfp8 0-39 --dense-q8-0 --ple-q q8_0 --head-i8 \
+python3 tools/HosoBuild/convert.py --checkpoint Qwen4-35B-A3B --experts-mxfp8 0-39 --dense-q8-0 --ple-q q8_0 --head-i8 \
     --drafter Qwen4-35B-A3B-Dflash2 --out Qwen4-35B-A3B-MXFP8.hosohoso
 ```
 
@@ -108,14 +108,14 @@ from a GGUF ([Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-G
 hf download turboderp/Qwen4-35B-A3B-exl3 --revision 6.08bpw_h6_ng8 --local-dir exl3-608 --exclude "cal_trace.*"
 
 # BASE: the published pack
-python3 tools/convert/convert.py --sections-from Qwen4-35B-A3B-NVFP4.hosohoso --exl3 exl3-608 --ngram-from-base \
+python3 tools/HosoBuild/convert.py --sections-from Qwen4-35B-A3B-NVFP4.hosohoso --exl3 exl3-608 --ngram-from-base \
     --out Qwen4-35B-A3B-EXL3-6.08.hosohoso
 
 # or BASE: a Q8_0 pack from the GGUF, with the published pack's DFlash 2 drafter and vision
 hf download unsloth/Qwen4-35B-A3B-GGUF --include "Q8_0/*" --local-dir gguf
-python3 tools/convert/convert.py --gguf gguf/Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf --compat-bf16 \
+python3 tools/HosoBuild/convert.py --gguf gguf/Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf --compat-bf16 \
     --sections-from Qwen4-35B-A3B-NVFP4.hosohoso --name "Qwen4-35B-A3B Q8_0" --out Qwen4-35B-A3B-Q8_0.hosohoso
-python3 tools/convert/convert.py --sections-from Qwen4-35B-A3B-Q8_0.hosohoso --exl3 exl3-608 --ngram-from-base \
+python3 tools/HosoBuild/convert.py --sections-from Qwen4-35B-A3B-Q8_0.hosohoso --exl3 exl3-608 --ngram-from-base \
     --out Qwen4-35B-A3B-EXL3-6.08.hosohoso
 ```
 

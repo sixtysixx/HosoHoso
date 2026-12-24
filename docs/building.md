@@ -12,7 +12,7 @@ The build commands are in the [README](../README.md). Windows: [platforms](platf
 
 - `tools/benchmarks/`: benchmark catalog/adapters, runner, model matrix, SFT data, DistillKit launcher, Lean facts.
 
-- `tools/convert/`: `.hosohoso` converters (`convert.py`, `nemochonk_pack.py`, checkpoint/pack builders) and `verify_pack.py`.
+- `tools/HosoBuild/`: `.hosohoso` converters (`convert.py`, `nemochonk_pack.py`, checkpoint/pack builders) and `verify_pack.py`.
 
 - `tools/HosoMigrate/`: `.hosohoso` and server-config v1-to-v2 converters.
 
@@ -126,7 +126,7 @@ Configure with `-DBUILD_TESTING=ON`, build, and run `ctest --test-dir build`.
 
 - Server tests: `python -m unittest discover -s server/tests -t .` after `pip install -r requirements-test.txt`.
 
-- Tool and converter tests: `python -m unittest discover -s tools -p "test_*.py"` and `python -m unittest discover -s tools/convert -p "test_*.py"`.
+- Tool and converter tests: `python -m unittest discover -s tools -p "test_*.py"` and `python -m unittest discover -s tools/HosoBuild -p "test_*.py"`.
 
 - GUI tests: `go test ./...` in `tools/HosoUI`.
 

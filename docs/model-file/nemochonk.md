@@ -15,16 +15,16 @@ The `.hosohoso` pack (`NemoChonk-Nano-95B-A7B-Preview.hosohoso`) packages Mistra
 
 ## Conversion
 
-The pack builder is [`tools/convert/nemochonk_pack.py`](../../tools/convert/nemochonk_pack.py), which accepts a NemoChonk GGUF and stores it verbatim:
+The pack builder is [`tools/HosoBuild/nemochonk_pack.py`](../../tools/HosoBuild/nemochonk_pack.py), which accepts a NemoChonk GGUF and stores it verbatim:
 
 ```sh
-python3 tools/convert/nemochonk_pack.py \
+python3 tools/HosoBuild/nemochonk_pack.py \
     --gguf models/NemoChonk-Nano-95B-A7B-Preview-IQ2_XXS.gguf \
     --out models/NemoChonk-Nano-95B-A7B-Preview.hosohoso \
     --name "NemoChonk-Nano-95B-A7B-Preview"
 ```
 
-Convert the official Hugging Face release (`mistralai/NemoChonk-Nano-95B-A7B-Preview`) to a NemoChonk GGUF first with llama.cpp PR #35028 (`convert_hf_to_gguf.py`), then run `nemochonk_pack.py`. `tools/convert/convert.py` does not implement the `nemochonk` architecture.
+Convert the official Hugging Face release (`mistralai/NemoChonk-Nano-95B-A7B-Preview`) to a NemoChonk GGUF first with llama.cpp PR #35028 (`convert_hf_to_gguf.py`), then run `nemochonk_pack.py`. `tools/HosoBuild/convert.py` does not implement the `nemochonk` architecture.
 
 ## Pack sections
 
@@ -32,7 +32,7 @@ Convert the official Hugging Face release (`mistralai/NemoChonk-Nano-95B-A7B-Pre
 
 1. **`meta`**: JSON metadata with:
    - `format` (`"hosohoso"`), `version` (`2`), `name`, `arch` (`"nemochonk"`).
-   - `converter` (`{"tool": "tools/convert/nemochonk_pack.py"}`) and `sources` (source path, size, SHA-256).
+   - `converter` (`{"tool": "tools/HosoBuild/nemochonk_pack.py"}`) and `sources` (source path, size, SHA-256).
    - `gguf_kv`: the source GGUF metadata map (geometry, tokenizer, chat template, sampling keys).
    - `gguf_source`: `{"section": "gguf.source", "size": ...}`.
    - `tensors` and `conversions` (empty for this pass-through pack), `license` (name and text when available).

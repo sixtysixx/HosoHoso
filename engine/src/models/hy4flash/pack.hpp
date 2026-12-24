@@ -1,5 +1,5 @@
 // src/models/hy4flash/pack.hpp - the Hy4-flash .hosohoso pack as the loader sees it: geometry, the tensor table, the experts
-// layout and the Engram table, all from the pack's meta section (tools/convert/arch/hy4flash.py writes it).
+// layout and the Engram table, all from the pack's meta section (tools/HosoBuild/arch/hy4flash.py writes it).
 #pragma once
 
 #include "hosohoso/core/model_file.hpp"

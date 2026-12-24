@@ -73,7 +73,7 @@ Evaluation and preprocessing options:
 - **Optional automatic uncensoring:** `tools/HosoNuke/oathburn_stage.py`
   runs [Oathburn](https://github.com/Oathbreaker-AI/oathburn) on a Hugging Face
   checkpoint to save an abliterated checkpoint (used directly by
-  `tools/convert/convert.py --uncensor oathburn`, or converted to BF16 GGUF
+  `tools/HosoBuild/convert.py --uncensor oathburn`, or converted to BF16 GGUF
   before this compression pipeline). See [HosoNuke](abliteration.md#optional-automatic-uncensoring-with-oathburn).
 - `--skip-bench`: skip the post-quantization `llama-bench` run (useful for
   large models or VRAM-limited hosts).

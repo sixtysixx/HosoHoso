@@ -274,7 +274,7 @@ Note: in local measurements, the `--speed` preset produced repetitive long code/
 ## 7. Convert to `.hosohoso` and serve
 
 ```bash
-python tools/convert/convert.py \
+python tools/HosoBuild/convert.py \
   --gguf qwen4-ft-HosoHoso.gguf \
   --sections-from models/Qwen4-35B-A3B-NVFP4.hosohoso \
   --compat-bf16 \

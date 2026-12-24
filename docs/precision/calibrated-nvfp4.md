@@ -22,7 +22,7 @@ same rule in torch on the GPU.
 
 ## Building one
 
-1. Collect the statistics with `tools/convert/qwen4_expert_stats.py`.
+1. Collect the statistics with `tools/HosoBuild/qwen4_expert_stats.py`.
    - It runs the model in vLLM over calibration conversations and hooks every routed MoE block. Routing is the router's
      top-k.
    - The conversations come from three sets: [smoltalk](https://huggingface.co/datasets/HuggingFaceTB/smoltalk) (chat),
@@ -33,13 +33,13 @@ same rule in torch on the GPU.
      `ch`) and each expert's own down second moment (`hh`).
 
    ```
-   python3 tools/convert/qwen4_expert_stats.py --model CHECKPOINT_DIR --data DATA_DIR --out stats.npz
+   python3 tools/HosoBuild/qwen4_expert_stats.py --model CHECKPOINT_DIR --data DATA_DIR --out stats.npz
    ```
 
 2. Convert with the statistics:
 
    ```
-   python3 tools/convert/convert.py --checkpoint CHECKPOINT_DIR --out MODEL.hosohoso --expert-stats stats.npz --expert-device cuda
+   python3 tools/HosoBuild/convert.py --checkpoint CHECKPOINT_DIR --out MODEL.hosohoso --expert-stats stats.npz --expert-device cuda
    ```
 
    - The statistics file decides the rule. A file with only `x2`, `h2` and `n` gives weighted scales. One that also holds

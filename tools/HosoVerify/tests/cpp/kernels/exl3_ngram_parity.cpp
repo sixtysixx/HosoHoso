@@ -12,7 +12,7 @@
 // oracle for every K, hand-built and random rows, with and without bias; (3) PleTable on a synthetic GGUF per K
 // through read_row, issue/collect, gather_rows and gather_batch, in the mapped and Direct modes, with rows at every
 // head's boundaries (the bias follows the head, and the rows after the last head's vocabulary take the last head's bias), on
-// a table of a few dozen rows whose head ranges come in through PleIoOptions::consts; (4) the decoder against checksums computed by tools/convert/exl3.py.
+// a table of a few dozen rows whose head ranges come in through PleIoOptions::consts; (4) the decoder against checksums computed by tools/HosoBuild/exl3.py.
 #include "hosohoso/artifact/gguf_reader.hpp"
 #include "hosohoso/models/qwen4exp/kernels/ngram.hpp"
 
@@ -472,7 +472,7 @@ void check_bias_range(const char* dir) {
     }
 }
 
-// (4) checksums computed by tools/convert/exl3.py (ngram_rows, tested against the format in test_exl3.py): a fixed byte
+// (4) checksums computed by tools/HosoBuild/exl3.py (ngram_rows, tested against the format in test_exl3.py): a fixed byte
 // pattern read as a row of K bits, sum of (i + 1) * bits(value i) mod 2^32, and the bias added in fp32
 void check_checksums() {
     static const uint32_t want[8] = {0x65c72248u, 0xe38af004u, 0xc013affcu, 0x01541584u,
@@ -522,7 +522,7 @@ int main() {
     {
         const int before = g_bad;
         check_checksums();
-        std::printf("row decoder vs tools/convert/exl3.py (8 bitrates): %s\n", g_bad != before ? "DIFFER" : "equal");
+        std::printf("row decoder vs tools/HosoBuild/exl3.py (8 bitrates): %s\n", g_bad != before ? "DIFFER" : "equal");
     }
     check_bias_range(dir.c_str());
     std::printf("head_bias outside the file is refused at open: %s\n", g_bad ? "see above" : "OK");

@@ -20,14 +20,14 @@ and DSpark drafter:
 everything else as above. The MX8 pack reads a prompt about 5% faster on the card, with the release's native bits on
 block-scaled MXFP8 tensor cores, at level quality ([precision](../precision/inkling2.md#against-the-reference)). Either loads.
 
-Build it from the release directory: `tools/convert/convert.py --checkpoint DIR` reads both safetensors files, the quant config,
+Build it from the release directory: `tools/HosoBuild/convert.py --checkpoint DIR` reads both safetensors files, the quant config,
 the tokenizer and the template, and writes the MX8 form.
 
 ## Related Inkling2-loop releases
 
 Fine-tunes such as `migtissera/Tess-4.5-26B-A3B` use the `inkling2_loop` Hugging Face model type with the same
-24-layer, 2,304-wide, 128-expert Inkling 2 geometry. `tools/convert/inkling2_gguf.py` and
-`tools/convert/checkpoint_inkling2.py` translate `inkling2_loop` metadata into HosoHoso's `inkling2` architecture;
+24-layer, 2,304-wide, 128-expert Inkling 2 geometry. `tools/HosoBuild/inkling2_gguf.py` and
+`tools/HosoBuild/checkpoint_inkling2.py` translate `inkling2_loop` metadata into HosoHoso's `inkling2` architecture;
 use the Inkling 2 Mini conversion and serving path for those releases.
 
 ## Architecture

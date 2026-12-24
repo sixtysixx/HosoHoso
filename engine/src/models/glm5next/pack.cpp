@@ -77,7 +77,7 @@ bool read_expert_layout(const core::ModelFile& file, const char* section, int n_
 }
 
 /// The float tensors of a `dense` pool, from its `.index`: `<name> - <kind> <offset> <bytes> <offset> <stored> <ne0>
-/// <ne1> - - <align> -...` (tools/convert/model_sections.py writes them; a row's two offsets are the same number).
+/// <ne1> - - <align> -...` (tools/HosoBuild/model_sections.py writes them; a row's two offsets are the same number).
 /// A kind-0 row is a quantized tensor served from the `gguf` section, which the pack's tensor table already names, so
 /// it is skipped here; what is left is the pool's own tensors, which the table does not name at all. That is why the
 /// drafter's norms, router gate and index projection - and nothing else the model reads - can only be found here.

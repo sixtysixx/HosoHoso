@@ -15,7 +15,7 @@
 //   data                      at each entry's offset (a multiple of 256): rows x cols int8 codes, then
 //                             rows x srow f16 scales (a row's cols / 32 scales first, the rest zero), `bytes` in all
 // The names are the weight table's tensor names (e.g. blk.0.hc_attn_down.weight); the draft layer's matrices are
-// prefixed "mtp." and use the drafter's own tensor names.  tools/convert/hc8.py computes them from the file's bf16
+// prefixed "mtp." and use the drafter's own tensor names.  tools/HosoBuild/hc8.py computes them from the file's bf16
 // matrices, bit for bit as the kernels' quantizer (hc8_adopt) does.
 #include "hosohoso/core/model_format.hpp"
 

@@ -23,8 +23,8 @@ Method: the [quality suite](quality-suite.md).
 
 ## Weights
 
-Every conversion rounding is deterministic and runs once in [`checkpoint_ernie55.py`](../../tools/convert/checkpoint_ernie55.py)
-and [`dspark_ernie55_attach.py`](../../tools/convert/dspark_ernie55_attach.py) ([model file](../model-file/ernie55.md)):
+Every conversion rounding is deterministic and runs once in [`checkpoint_ernie55.py`](../../tools/HosoBuild/checkpoint_ernie55.py)
+and [`dspark_ernie55_attach.py`](../../tools/HosoBuild/dspark_ernie55_attach.py) ([model file](../model-file/ernie55.md)):
 
 | Tensors                                                                                                                                                                | Stored as                                                                   | From the release                                                                         |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |

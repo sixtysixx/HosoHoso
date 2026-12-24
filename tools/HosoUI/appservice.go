@@ -341,7 +341,7 @@ func (s *AppService) hosohosoPack(req HosoHosoRequest) string {
 	return filepath.Join("models", name)
 }
 
-// qwen4TextTypes matches Q4.TEXT_TYPES in tools/convert/qwen4moe_spec.py:
+// qwen4TextTypes matches Q4.TEXT_TYPES in tools/HosoBuild/qwen4moe_spec.py:
 // the checkpoints that accept --dense-i8 and --head-i8.
 var qwen4TextTypes = map[string]bool{
 	"qwen4_moe":      true,

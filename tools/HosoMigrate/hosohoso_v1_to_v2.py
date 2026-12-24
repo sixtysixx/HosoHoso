@@ -3,7 +3,7 @@
     python3 tools/HosoMigrate/hosohoso_v1_to_v2.py OLD.hosohoso NEW.hosohoso [--force]
 
 Every model section is copied byte for byte (its SHA-256 checked against OLD's table); `profile` is dropped; `hc8` is
-computed from the file's own hyper-connection matrices (tools/convert/hc8.py); `meta` loses `profile`, `hc8`,
+computed from the file's own hyper-connection matrices (tools/HosoBuild/hc8.py); `meta` loses `profile`, `hc8`,
 `sampling` and the converter's git revision, and records version 2. Sampling defaults that only `meta.sampling` held
 move to `gguf_kv` as llama.cpp's general.sampling.* keys. Needs numpy.
 """
@@ -21,7 +21,7 @@ _hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "to
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
-sys.path.insert(0, str(TOOLS / "convert"))
+sys.path.insert(0, str(TOOLS / "HosoBuild"))
 import hc8 as H  # noqa: E402
 from model_file import ModelFile, ModelWriter  # noqa: E402
 

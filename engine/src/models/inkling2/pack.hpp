@@ -1,6 +1,6 @@
 // src/models/inkling2/pack.hpp - the Inkling 2 .hosohoso pack as the loader sees it: geometry and loop from the meta's
 // gguf_kv, the tensor table, the experts layout, and where the vision tower and the drafter sit
-// (tools/convert/checkpoint_inkling2.py writes it).
+// (tools/HosoBuild/checkpoint_inkling2.py writes it).
 #pragma once
 
 #include "hosohoso/core/model_file.hpp"

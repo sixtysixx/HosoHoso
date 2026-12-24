@@ -115,7 +115,7 @@ the MTP instead; with several cards the MTP is the default and `--drafter dflash
 without a layer split):
 
 ```sh
-python3 tools/convert/convert.py --drafter Qwen4-35B-A3B-Dflash2 --into Qwen4-35B-A3B.hosohoso --undo-dir UNDO
+python3 tools/HosoBuild/convert.py --drafter Qwen4-35B-A3B-Dflash2 --into Qwen4-35B-A3B.hosohoso --undo-dir UNDO
 ```
 
 It reads five target layers, each as the next layer's block input (the hyper-connection read's mixed rows), and drafts a

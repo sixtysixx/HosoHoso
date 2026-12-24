@@ -8,7 +8,7 @@ and writes a config TOML plus progress/report JSON beside the saved checkpoint.
 
 The saved directory can then be converted with:
 
-    python tools/convert/convert.py --checkpoint <SAVE_DIR> --out model.hosohoso
+    python tools/HosoBuild/convert.py --checkpoint <SAVE_DIR> --out model.hosohoso
 
 or converted to a BF16 GGUF and fed to tools/HosoCompress/auto_compress.py.
 

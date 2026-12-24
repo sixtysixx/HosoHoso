@@ -16,7 +16,7 @@ _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "pytho
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
-sys.path.insert(0, str(HERE.parent / "convert"))
+sys.path.insert(0, str(HERE.parent / "HosoBuild"))
 import hosohoso_v1_to_v2 as M  # noqa: E402
 import hc8 as H  # noqa: E402
 import model_file  # noqa: E402

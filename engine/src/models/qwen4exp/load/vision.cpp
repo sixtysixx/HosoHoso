@@ -122,7 +122,7 @@ int vision(Context& context) {
         if (!f16 || wc->bytes != (uint64_t) wc->elements * 2) {
             hosohoso::log::error("hosohoso generate", "blk.1.ple_conv1d.weight is not stored as F16 (index kind %d, "
                                  "%llu B for %lld values); the PLE conv1d kernel reads F16 - convert the model again "
-                                 "with tools/convert/convert.py",
+                                 "with tools/HosoBuild/convert.py",
                          (int) wc->kind, (unsigned long long) wc->bytes, (long long) wc->elements);
             return 1;
         }

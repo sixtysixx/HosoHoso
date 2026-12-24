@@ -37,5 +37,5 @@
   "draft_len_struct": 6.7,
   "draft_len_prose": 1.8,
   "engine_args": "--gpu 0,1 --gpu-mode peer --max-context 66661 --kv int8",
-  "notes": "Same ESXi VM as the single-card row, a second 5060 Ti added as expert peer; pack self-converted from ISTA GSQ-RCO IQ3_S GGUFs with the v0.6.1 tools/convert; experts pinned, no SSD spill."
+  "notes": "Same ESXi VM as the single-card row, a second 5060 Ti added as expert peer; pack self-converted from ISTA GSQ-RCO IQ3_S GGUFs with the v0.6.1 tools/HosoBuild; experts pinned, no SSD spill."
 }

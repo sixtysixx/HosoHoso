@@ -18,7 +18,7 @@ constexpr int kTypeF32 = 0, kTypeQ8_0 = 8, kTypeBf16 = 30, kTypeNvfp4 = 40, kTyp
 inline std::string linear_type_error(const std::string& base, uint32_t type, int64_t rows, int64_t cols) {
     if (type == kTypeNvfp4)
         return "qwen35: " + base + ".weight is NVFP4 in ggml blocks, from a pack older than NVFP4_PLANES: re-convert the "
-               "pack (tools/convert/convert.py --checkpoint, docs/model-file.md)";
+               "pack (tools/HosoBuild/convert.py --checkpoint, docs/model-file.md)";
     if (type != kTypeQ8_0 && type != kTypeNvfp4Planes && type != kTypeF8)
         return "qwen35: " + base + ".weight is " + ggml_type_name(type) + "; the dense kernels read Q8_0, NVFP4_PLANES and F8_E4M3";
     if (type == kTypeNvfp4Planes && !kernels::nvfp4p::fits(rows, cols))

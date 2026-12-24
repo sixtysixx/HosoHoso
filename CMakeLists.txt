@@ -3576,7 +3576,7 @@ if(NOT _iq_python STREQUAL "")
 
   # the converter's own tests (the checkpoint repack, the pack sections, the requantizers): plain unittest, host only
 
-  hosohoso_cpu_test(NAME convert_tests COMMAND ${_iq_python} -m unittest discover -s tools/convert -p "test_*.py"
+  hosohoso_cpu_test(NAME convert_tests COMMAND ${_iq_python} -m unittest discover -s tools/HosoBuild -p "test_*.py"
 
            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 

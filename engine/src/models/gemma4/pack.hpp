@@ -1,5 +1,5 @@
 // src/models/gemma4/pack.hpp - the Gemma 4 .hosohoso pack as the loader sees it: geometry from the meta's gguf_kv, the
-// tensor table, the experts layout (tools/convert/checkpoint_gemma4.py writes it).
+// tensor table, the experts layout (tools/HosoBuild/checkpoint_gemma4.py writes it).
 #pragma once
 
 #include "hosohoso/core/model_file.hpp"

@@ -75,7 +75,7 @@ limit on an RTX 5080, one build and session, two alternating rounds (first / sec
 Paired over the same rows, the checkpoint's table lowers mean KLD by 0.0021 (95% interval 0.0010 to 0.0033, bootstrap over
 chunks); top-1 agreement is the same within +0.07 points (-0.17 to +0.32). The engine decodes a row to fp32 where ExLlamaV3
 rounds it to fp16, a difference of at most half an fp16 step. `exl3_ngram_parity` (bit-identical to its oracle at K = 1 to 8,
-and to `tools/convert/exl3.py`'s checksums): passes.
+and to `tools/HosoBuild/exl3.py`'s checksums): passes.
 
 ### Quality against BF16
 

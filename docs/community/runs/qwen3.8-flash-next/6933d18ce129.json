@@ -31,5 +31,5 @@
   "draft_len_struct": 6.7,
   "draft_len_prose": 1.8,
   "engine_args": "--gpu 0 --max-context 66661 --kv int8",
-  "notes": "ESXi virtual machine with GPU passthrough, PCIe 3.0 x8; pack self-converted from ISTA GSQ-RCO IQ3_S GGUFs (v0.6.1 tools/convert); MTP drafter embedded; experts pinned, no SSD spill."
+  "notes": "ESXi virtual machine with GPU passthrough, PCIe 3.0 x8; pack self-converted from ISTA GSQ-RCO IQ3_S GGUFs (v0.6.1 tools/HosoBuild); MTP drafter embedded; experts pinned, no SSD spill."
 }

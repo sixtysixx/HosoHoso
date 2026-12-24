@@ -9,10 +9,10 @@ has `hy_v4_flash`), the vision projector as llama.cpp's `mmproj-Hy4-flash-BF16.g
 `model.dfly_layers.*` tensors (its last shard, `model-00148-of-00148.safetensors`, or a side file with those 87 tensors).
 
 ```sh
-python3 tools/convert/convert.py --gguf Hy4-flash-BF16.gguf --nvfp4 --hf-dir tencent-Hy4-flash \
+python3 tools/HosoBuild/convert.py --gguf Hy4-flash-BF16.gguf --nvfp4 --hf-dir tencent-Hy4-flash \
     --mmproj mmproj-Hy4-flash-BF16.gguf --dfly tencent-Hy4-flash/model-00148-of-00148.safetensors \
     --out Hy4-flash-NVFP4.hosohoso --name "Hy4-flash NVFP4"
-python3 tools/convert/convert.py --verify Hy4-flash-NVFP4.hosohoso --gguf Hy4-flash-BF16.gguf
+python3 tools/HosoBuild/convert.py --verify Hy4-flash-NVFP4.hosohoso --gguf Hy4-flash-BF16.gguf
 ```
 
 - Routed experts (layers 1 to 41) NVFP4 (type 40): blobs `[gate | up | down]` and an FP32 tail `{s_gate, s_up, s_down, 0}`; per matrix the tensor scale amax / (6 x 448), per 16 values the UE4M3 scale with the least squared error among half
@@ -35,9 +35,9 @@ plus the model's Hugging Face directory ([tencent/Hy4-flash](https://huggingface
 only). Nothing is requantized: every tensor keeps its GGUF bytes and name.
 
 ```sh
-python3 tools/convert/convert.py --gguf Hy4-flash-Q4_K_M-00001-of-00002.gguf --hf-dir tencent-Hy4-flash \
+python3 tools/HosoBuild/convert.py --gguf Hy4-flash-Q4_K_M-00001-of-00002.gguf --hf-dir tencent-Hy4-flash \
     --out Hy4-flash-Q4_K_M-test.hosohoso --name "Hy4-flash Q4_K_M (test pack)"
-python3 tools/convert/convert.py --verify Hy4-flash-Q4_K_M-test.hosohoso --gguf Hy4-flash-Q4_K_M-00001-of-00002.gguf
+python3 tools/HosoBuild/convert.py --verify Hy4-flash-Q4_K_M-test.hosohoso --gguf Hy4-flash-Q4_K_M-00001-of-00002.gguf
 ```
 
 - `dense`, `dense.index`, `gguf`: as the DeepSeek pack (`gguf` holds every non-expert tensor, so float tensors are also in
