@@ -7,6 +7,7 @@ import json
 import subprocess
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -51,6 +52,19 @@ class MatrixInvariantsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("LEAN_MATRIX_OK 13 models", result.stdout)
 
+    def test_default_path_passes(self) -> None:
+        result = run_lean(MATRIX_LEAN)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("LEAN_MATRIX_OK", result.stdout)
+
+    def test_invalid_json_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "matrix.json"
+            path.write_text("{not json", encoding="utf-8")
+            result = run_lean(MATRIX_LEAN, path)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("invalid JSON", result.stdout)
+
     def test_tampered_matrix_fails(self) -> None:
         def dup_tag(m: dict) -> None:
             m["models"][1]["tag"] = m["models"][0]["tag"]
@@ -60,6 +74,60 @@ class MatrixInvariantsTest(unittest.TestCase):
 
         def bad_sha(m: dict) -> None:
             m["models"][0]["sha256"] = "abc123"
+
+        def non_hex_sha(m: dict) -> None:
+            m["models"][0]["sha256"] = "g" * 64
+
+        def empty_tag(m: dict) -> None:
+            m["models"][0]["tag"] = ""
+
+        def empty_model_path(m: dict) -> None:
+            m["models"][0]["model"] = ""
+
+        def empty_alias(m: dict) -> None:
+            m["models"][0]["alias"] = ""
+
+        def zero_context(m: dict) -> None:
+            m["models"][0]["max_context"] = 0
+
+        def empty_kv(m: dict) -> None:
+            m["models"][0]["kv"] = ""
+
+        def empty_vision(m: dict) -> None:
+            m["models"][0]["vision"] = ""
+
+        def empty_gpu(m: dict) -> None:
+            m["hardware"]["gpu"] = ""
+
+        def zero_ram(m: dict) -> None:
+            m["hardware"]["ram_gb"] = 0
+
+        def empty_os(m: dict) -> None:
+            m["hardware"]["os"] = ""
+
+        def benchmark_not_string(m: dict) -> None:
+            m["models"][0]["benchmarks"] = [1]
+
+        def context_wrong_type(m: dict) -> None:
+            m["models"][0]["max_context"] = "128k"
+
+        def benchmarks_wrong_type(m: dict) -> None:
+            m["models"][0]["benchmarks"] = "gsm8k"
+
+        def gpu_wrong_type(m: dict) -> None:
+            m["hardware"]["gpu"] = 1
+
+        def os_wrong_type(m: dict) -> None:
+            m["hardware"]["os"] = 1
+
+        def tag_wrong_type(m: dict) -> None:
+            m["models"][0]["tag"] = 1
+
+        def missing_version(m: dict) -> None:
+            del m["version"]
+
+        def missing_hardware(m: dict) -> None:
+            del m["hardware"]
 
         def low_sample_limit(m: dict) -> None:
             m["models"][0]["sample_limit"] = 1
@@ -90,6 +158,24 @@ class MatrixInvariantsTest(unittest.TestCase):
 
         mutators = {
             "duplicate tag": dup_tag,
+            "non-hex sha256": non_hex_sha,
+            "empty tag": empty_tag,
+            "empty model path": empty_model_path,
+            "empty alias": empty_alias,
+            "zero max_context": zero_context,
+            "empty kv": empty_kv,
+            "empty vision": empty_vision,
+            "empty gpu": empty_gpu,
+            "zero ram_gb": zero_ram,
+            "empty os": empty_os,
+            "benchmark not string": benchmark_not_string,
+            "context wrong type": context_wrong_type,
+            "benchmarks wrong type": benchmarks_wrong_type,
+            "gpu wrong type": gpu_wrong_type,
+            "os wrong type": os_wrong_type,
+            "tag wrong type": tag_wrong_type,
+            "missing version": missing_version,
+            "missing hardware": missing_hardware,
             "invalid backend": bad_backend,
             "bad sha256": bad_sha,
             "sample_limit below 20": low_sample_limit,
@@ -102,11 +188,15 @@ class MatrixInvariantsTest(unittest.TestCase):
             "bad version": bad_version,
             "empty model list": no_models,
         }
+        jobs = []
         for label, mutate in mutators.items():
+            data = copy.deepcopy(self.matrix)
+            mutate(data)
+            jobs.append((label, data))
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(lambda job: (job[0], self._run_case(job[1])), jobs))
+        for label, result in results:
             with self.subTest(case=label):
-                data = copy.deepcopy(self.matrix)
-                mutate(data)
-                result = self._run_case(data)
                 self.assertNotEqual(result.returncode, 0, result.stdout)
                 self.assertIn("LEAN_FAIL", result.stdout)
 
@@ -126,9 +216,52 @@ class KernelOptInvariantsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("LEAN_KERNEL_OPT_OK 5 entries, 3 kept", result.stdout)
 
+    def test_default_path_passes(self) -> None:
+        result = run_lean(ABBA_LEAN)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("LEAN_KERNEL_OPT_OK", result.stdout)
+
+    def test_invalid_json_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "abba.json"
+            path.write_text("{not json", encoding="utf-8")
+            result = run_lean(ABBA_LEAN, path)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("invalid JSON", result.stdout)
+
     def test_tampered_abba_fails(self) -> None:
         def wrong_median(d: dict) -> None:
             d["entries"][0]["baseline_median_milli"] += 1
+
+        def wrong_candidate_median(d: dict) -> None:
+            d["entries"][0]["candidate_median_milli"] += 1
+
+        def empty_model(d: dict) -> None:
+            d["entries"][0]["model"] = ""
+
+        def empty_wave(d: dict) -> None:
+            d["entries"][0]["wave"] = ""
+
+        def missing_model(d: dict) -> None:
+            del d["entries"][0]["model"]
+
+        def baseline_wrong_type(d: dict) -> None:
+            d["entries"][0]["baseline_milli"] = "x"
+
+        def baseline_element_wrong_type(d: dict) -> None:
+            d["entries"][0]["baseline_milli"] = [1, "x"]
+
+        def median_wrong_type(d: dict) -> None:
+            d["entries"][0]["baseline_median_milli"] = "x"
+
+        def kept_wrong_type(d: dict) -> None:
+            d["entries"][0]["kept"] = "yes"
+
+        def parity_note_wrong_type(d: dict) -> None:
+            d["entries"][4]["parity_note"] = 1
+
+        def model_wrong_type(d: dict) -> None:
+            d["entries"][0]["model"] = 1
 
         def kept_not_faster(d: dict) -> None:
             d["entries"][0]["candidate_median_milli"] = d["entries"][0]["baseline_median_milli"]
@@ -153,6 +286,16 @@ class KernelOptInvariantsTest(unittest.TestCase):
 
         mutators = {
             "wrong median": wrong_median,
+            "wrong candidate median": wrong_candidate_median,
+            "empty model": empty_model,
+            "empty wave": empty_wave,
+            "missing model": missing_model,
+            "baseline wrong type": baseline_wrong_type,
+            "baseline element wrong type": baseline_element_wrong_type,
+            "median wrong type": median_wrong_type,
+            "kept wrong type": kept_wrong_type,
+            "parity note wrong type": parity_note_wrong_type,
+            "model wrong type": model_wrong_type,
             "kept not faster": kept_not_faster,
             "non-bitwise kept without parity note": nonbitwise_without_note,
             "zero sample": zero_sample,
@@ -160,11 +303,15 @@ class KernelOptInvariantsTest(unittest.TestCase):
             "wrong schema": bad_schema,
             "empty entries": empty_entries,
         }
+        jobs = []
         for label, mutate in mutators.items():
+            data = copy.deepcopy(self.abba)
+            mutate(data)
+            jobs.append((label, data))
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(lambda job: (job[0], self._run_case(job[1])), jobs))
+        for label, result in results:
             with self.subTest(case=label):
-                data = copy.deepcopy(self.abba)
-                mutate(data)
-                result = self._run_case(data)
                 self.assertNotEqual(result.returncode, 0, result.stdout)
                 self.assertIn("LEAN_FAIL", result.stdout)
 

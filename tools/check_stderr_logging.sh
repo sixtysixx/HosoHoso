@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Engine code writes its log lines through include/hosohoso/log.hpp, which gives every line its level. This fails when
-# code under src/ or include/ names stderr (or cerr, perror) anywhere else, so a line cannot go out without a level.
+# Engine code writes its log lines through engine/include/hosohoso/log.hpp, which gives every line its level. This fails when
+# code under engine/src/ or engine/include/ names stderr (or cerr, perror) anywhere else, so a line cannot go out without a level.
 # Tests, parity checks and microbenchmarks print their own results and are not checked. tools/stderr_logging.allow
 # lists the files that still name stderr, with their hit counts (a use that is not a write, or help text); a count may
 # only go down, and a lower one fails until the allowlist is lowered to match.
@@ -26,8 +26,8 @@ while IFS= read -r row; do
   code="${code%%//*}"
   [[ "${code}" =~ ${pattern} ]] || continue
   hits["${path}"]=$(( ${hits["${path}"]:-0} + 1 ))
-done < <(git grep -nE "${pattern}" -- src include \
-           ':!*parity*' ':!*_test.*' ':!*_bench.*' ':!src/kernels/cpu/ggml' ':!include/hosohoso/log.hpp' || true)
+done < <(git grep -nE "${pattern}" -- engine/src engine/include \
+           ':!*parity*' ':!*_test.*' ':!*_bench.*' ':!engine/src/kernels/cpu/ggml' ':!engine/include/hosohoso/log.hpp' || true)
 
 status=0
 for path in "${!hits[@]}"; do
@@ -35,7 +35,7 @@ for path in "${!hits[@]}"; do
   count="${hits[${path}]}"
   if (( count > have )); then
     echo "stderr logging: ${path} names stderr ${count} times, allowed ${have}." >&2
-    echo "  Write log lines with hosohoso::log::info / warn / error (include/hosohoso/log.hpp)." >&2
+    echo "  Write log lines with hosohoso::log::info / warn / error (engine/include/hosohoso/log.hpp)." >&2
     status=1
   elif (( count < have )); then
     echo "stderr logging: ${path} is down to ${count} (allowlist says ${have}); lower it in ${allow}." >&2

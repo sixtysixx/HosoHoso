@@ -529,7 +529,7 @@ def _job(args):
 
 def nvfp4_scale_tiles(sc: np.ndarray) -> np.ndarray:
     """UE4M3 scales [rows, K/16] (rows in 128s) -> the NVFP4_PLANES scale tiles: per 128 rows and 4 groups a 512-byte tile
-    (tiles row-block major), byte (r % 32) * 16 + ((r % 128) // 32) * 4 + g % 4 (include/hosohoso/kernels/nvfp4_planes.hpp)."""
+    (tiles row-block major), byte (r % 32) * 16 + ((r % 128) // 32) * 4 + g % 4 (engine/include/hosohoso/kernels/nvfp4_planes.hpp)."""
     rows, groups = sc.shape
     return np.ascontiguousarray(sc.reshape(rows // 128, 4, 32, groups // 4, 4).transpose(0, 3, 2, 1, 4)).reshape(-1)
 

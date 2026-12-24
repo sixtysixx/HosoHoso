@@ -75,7 +75,7 @@ std::vector<int> top_ids(const float* y, int rows, int n) {
     return id;
 }
 
-// The head's exact logit, on the CPU (include/hosohoso/kernels/q80p_dot.cuh): per 32-block the exact integer dot, dd = d_w d_x,
+// The head's exact logit, on the CPU (engine/include/hosohoso/kernels/q80p_dot.cuh): per 32-block the exact integer dot, dd = d_w d_x,
 // 32 streams (blocks s, s + 32, ...) of fma chains, then the streams added by xor distance 16, 8, 4, 2, 1.
 float chain_ref(const uint8_t* row, const uint8_t* xq, int nb, int blk_bytes_w) {
     float st[32];

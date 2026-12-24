@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Engine code outside src/platform and include/hosohoso/platform must not use raw OS calls or platform macros.
-# tests/platform tests the backends themselves and is allowed like src/platform. tools/platform_boundary.allow lists the files that still do, with their hit counts. A count may only go down:
+# Engine code outside engine/src/platform and engine/include/hosohoso/platform must not use raw OS calls or platform macros.
+# tests/platform tests the backends themselves and is allowed like engine/src/platform. tools/platform_boundary.allow lists the files that still do, with their hit counts. A count may only go down:
 # a higher count fails, and a lower one fails too until the allowlist is lowered to match.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,14 +21,14 @@ while IFS=: read -r path count; do
   have="${allowed[${path}]:-0}"
   if (( count > have )); then
     echo "platform boundary: ${path} has ${count} raw OS/platform hits, allowed ${have}." >&2
-    echo "  Move the call behind src/platform (see CONTRIBUTING.md)." >&2
+    echo "  Move the call behind engine/src/platform (see CONTRIBUTING.md)." >&2
     status=1
   elif (( count < have )); then
     echo "platform boundary: ${path} is down to ${count} hits (allowlist says ${have}); lower it in ${allow}." >&2
     status=1
   fi
-done < <(git grep -cE "${pattern}" -- src include tools tests \
-           ':!src/platform' ':!include/hosohoso/platform' ':!tests/platform' ':!src/kernels/cpu/ggml' ':!*stb_image.h' \
+done < <(git grep -cE "${pattern}" -- engine/src engine/include tools tests \
+           ':!engine/src/platform' ':!engine/include/hosohoso/platform' ':!tests/platform' ':!engine/src/kernels/cpu/ggml' ':!*stb_image.h' \
            ':!*.py' ':!tools/check_platform_boundary.sh' ':!tools/platform_boundary.allow' || true)
 
 for path in "${!allowed[@]}"; do

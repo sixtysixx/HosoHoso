@@ -1,5 +1,5 @@
 // tests/models/qwen4exp/prefill/gdn_chunk_parity.cu - the prompt path's chunked DeltaNet recurrence with its fused conv
-// (gdn_recurrence, src/kernels/cuda/gdn_prompt.cu) against the token-serial FP32 kernel it replaced (behind a reference
+// (gdn_recurrence, engine/src/kernels/cuda/gdn_prompt.cu) against the token-serial FP32 kernel it replaced (behind a reference
 // conv) and a double-precision CPU reference.
 //
 // Synthetic inputs of the model's shape (16 key heads, 48 value heads, head size 128, q/k not yet normalized), a

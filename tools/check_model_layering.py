@@ -27,7 +27,7 @@ def statements(text, verb):
             yield words[0], words[1:]
 
 
-files = [ROOT / "CMakeLists.txt"] + sorted(ROOT.glob("src/models/*/**/*.cmake")) + sorted(ROOT.glob("src/models/*/*.cmake"))
+files = [ROOT / "CMakeLists.txt"] + sorted(ROOT.glob("engine/src/models/*/**/*.cmake")) + sorted(ROOT.glob("engine/src/models/*/*.cmake"))
 text = "\n".join(f.read_text(encoding="utf-8") for f in dict.fromkeys(files))
 
 
@@ -45,7 +45,7 @@ def is_test(target, sources):
 
 def own_tool(sources):
     """Every source in one model's folder: the target is that model's."""
-    return bool(sources) and all(s.startswith("src/models/") for s in sources if s.startswith("src/"))
+    return bool(sources) and all(s.startswith("engine/src/models/") for s in sources if s.startswith("engine/src/"))
 
 
 targets = {}
@@ -56,7 +56,7 @@ for verb in ("add_library", "add_executable"):
 for name, sources in targets.items():
     if name == "models" or owner(name) or is_test(name, sources) or own_tool(sources):
         continue
-    fail("shared target " + name + " builds a model's sources", [s for s in sources if s.startswith("src/models/")])
+    fail("shared target " + name + " builds a model's sources", [s for s in sources if s.startswith("engine/src/models/")])
 
 for name, words in statements(text, "target_link_libraries"):
     who = owner(name)
@@ -65,10 +65,10 @@ for name, words in statements(text, "target_link_libraries"):
     bad = [w for w in words if owner(w) and owner(w) != who]
     fail("target " + name + " links another model's library", bad)
 
-tracked = subprocess.check_output(["git", "ls-files", "src", "include"], cwd=ROOT, text=True).split()
+tracked = subprocess.check_output(["git", "ls-files", "engine/src", "engine/include"], cwd=ROOT, text=True).split()
 hits = []
 for f in tracked:
-    if f.startswith(("src/models/", "include/hosohoso/models/")) or not f.endswith((".cpp", ".hpp", ".cu", ".cuh", ".h", ".inc")):
+    if f.startswith(("engine/src/models/", "engine/include/hosohoso/models/")) or not f.endswith((".cpp", ".hpp", ".cu", ".cuh", ".h", ".inc")):
         continue
     for n, line in enumerate((ROOT / f).read_text(encoding="utf-8", errors="replace").splitlines(), 1):
         if NAMES.search(line):
@@ -78,20 +78,20 @@ fail("shared code names a model or its token ids", hits)
 # A model's widths in shared code: what a name check cannot see. Each allowed file says why.
 WIDTHS = re.compile(r"\b(2560|10240|1382400|1,382,400)\b|\bFF = 640\b|\b48 ?[x*] ?512\b")
 WIDTH_OK = {
-    "include/hosohoso/program/options.hpp": "2560 MiB, a RAM floor",
-    "src/program/cli/help.cpp": "2560 MiB, a RAM floor",
-    "src/kernels/cuda/gu2.cuh": "a shared kernel's instance for this width; other widths take the other path",
-    "include/hosohoso/kernels/q80p.cuh": "the Q8_0 head screen's instance for this row width; other widths are refused",
-    "src/kernels/cuda/gdn_window.cu": "the block widths the GDN window kernel is instantiated for; others are refused",
-    "src/prefill/moe_fp4.cu": "the row widths the FP4 quantizer is instantiated for; others are refused",
-    "src/prefill/moe_mmq.cu": "the Q2_0 blob layout of that format's instance",
-    "include/hosohoso/prefill/moe_mmq.hpp": "the Q2_0 blob layout of that format's instance",
-    "include/hosohoso/kernels/cpu/expert.hpp": "the capacity of the Q8_1 activation block, not a model width",
-    "src/kernels/cpu/kq_avx2.cpp": "a loop bound in a comment",
+    "engine/include/hosohoso/program/options.hpp": "2560 MiB, a RAM floor",
+    "engine/src/program/cli/help.cpp": "2560 MiB, a RAM floor",
+    "engine/src/kernels/cuda/gu2.cuh": "a shared kernel's instance for this width; other widths take the other path",
+    "engine/include/hosohoso/kernels/q80p.cuh": "the Q8_0 head screen's instance for this row width; other widths are refused",
+    "engine/src/kernels/cuda/gdn_window.cu": "the block widths the GDN window kernel is instantiated for; others are refused",
+    "engine/src/prefill/moe_fp4.cu": "the row widths the FP4 quantizer is instantiated for; others are refused",
+    "engine/src/prefill/moe_mmq.cu": "the Q2_0 blob layout of that format's instance",
+    "engine/include/hosohoso/prefill/moe_mmq.hpp": "the Q2_0 blob layout of that format's instance",
+    "engine/include/hosohoso/kernels/cpu/expert.hpp": "the capacity of the Q8_1 activation block, not a model width",
+    "engine/src/kernels/cpu/kq_avx2.cpp": "a loop bound in a comment",
 }
 hits = []
 for f in tracked:
-    if f.startswith(("src/models/", "include/hosohoso/models/", "include/hosohoso/ggml/", "src/kernels/cpu/ggml/")) or f in WIDTH_OK:
+    if f.startswith(("engine/src/models/", "engine/include/hosohoso/models/", "engine/include/hosohoso/ggml/", "engine/src/kernels/cpu/ggml/")) or f in WIDTH_OK:
         continue
     if not f.endswith((".cpp", ".hpp", ".cu", ".cuh", ".h", ".inc")):
         continue
@@ -100,13 +100,13 @@ for f in tracked:
             hits.append(f"{f}:{n}: {line.strip()[:100]}")
 fail("shared code holds a model's width", hits)
 
-py = subprocess.check_output(["git", "ls-files", "serve"], cwd=ROOT, text=True).split()
+py = subprocess.check_output(["git", "ls-files", "server"], cwd=ROOT, text=True).split()
 hits = []
 for f in py:
-    if not f.endswith(".py") or f.startswith(("serve/models/", "serve/tests/")):
+    if not f.endswith(".py") or f.startswith(("server/models/", "server/tests/")):
         continue
     for n, line in enumerate((ROOT / f).read_text(encoding="utf-8", errors="replace").splitlines(), 1):
         if re.search(r"qwen4exp|deepseek41|glm5next|\b24804[456]\b", line):
             hits.append(f"{f}:{n}: {line.strip()[:100]}")
-fail("the server names a model outside serve/models", hits)
+fail("the server names a model outside server/models", hits)
 sys.exit(status)

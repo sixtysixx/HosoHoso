@@ -1,4 +1,4 @@
-"""Read and write the .hosohoso model file (the layout in include/hosohoso/core/model_format.hpp).
+"""Read and write the .hosohoso model file (the layout in engine/include/hosohoso/core/model_format.hpp).
 
     w = ModelWriter(path)
     w.add_bytes("meta", json_bytes)

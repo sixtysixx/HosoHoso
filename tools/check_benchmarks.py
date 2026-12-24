@@ -29,7 +29,7 @@ SYSTEMS = ("Linux", "Windows", "WSL2")
 MODELS = ("Qwen3.8-Flash-Next", "Qwen3.8-27B", "Qwen3.6-35B-A3B", "Qwen4-35B-A3B", "DeepSeek-V4.1-Flash", "Hy4-flash", "Inkling-2-Mini", "ERNIE-5.5-Flash",
           "Gemma-4-26B-A4B", "Gemma-4-31B", "Gemma-4-12B", "GLM-5.3-Flash", "NemoChonk-Nano-95B-A7B-Preview",
           "Nemotron-Labs-Cascade-3-30B-A3B", "Nemotron-3.5-Bolt-E2B", "Nemotron-3.5-Bolt-E4B",
-          "Muse-Glimmer-1.5-30B", "Nemotron-3.5-Bolt-74B-A9B")   # the model names of src/program/model_registry.cpp (tools/test_model_registry.py compares)
+          "Muse-Glimmer-1.5-30B", "Nemotron-3.5-Bolt-74B-A9B")   # the model names of engine/src/program/model_registry.cpp (tools/test_model_registry.py compares)
 KV_FORMATS = ("fp16", "int8", "nvfp4", "q4_0", "k8v4", "k8v5", "fp8+fp4", "fp8")  # the cache formats the engine reports (DeepSeek --kv fp8 is fp8+fp4)
 
 

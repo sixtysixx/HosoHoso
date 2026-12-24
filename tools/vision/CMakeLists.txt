@@ -9,7 +9,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     set(_hosohoso_cuda_arch_default ON)
   endif()
   project(hosohoso_vision CXX CUDA)
-  include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/target_arch.cmake)
+  include(${CMAKE_CURRENT_LIST_DIR}/../../engine/cmake/target_arch.cmake)
   set(CMAKE_CXX_STANDARD 20)
   set(CMAKE_CUDA_STANDARD 20)
   if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -29,7 +29,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   endif()
   option(BUILD_TESTING "Build the parity programs" OFF)
   # the root project's `warnings` and `platform` targets, read from the one file both configurations include
-  include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/platform.cmake)
+  include(${CMAKE_CURRENT_LIST_DIR}/../../engine/cmake/platform.cmake)
 endif()
 find_package(CUDAToolkit REQUIRED)
 find_package(Threads REQUIRED)
@@ -38,39 +38,39 @@ set(VISION_ROOT ${CMAKE_CURRENT_LIST_DIR}/../..)
 
 # host side: preprocessing, FFmpeg loaded at run time, projector file, CPU encoder
 add_library(vision_core STATIC
-  ${VISION_ROOT}/src/vision/preprocess.cpp
-  ${VISION_ROOT}/src/vision/ffmpeg_api.cpp
-  ${VISION_ROOT}/src/vision/video.cpp
-  ${VISION_ROOT}/src/vision/mrope_positions.cpp
-  ${VISION_ROOT}/src/vision/mmproj.cpp
-  ${VISION_ROOT}/src/vision/encoder_cpu.cpp
-  ${VISION_ROOT}/src/vision/gemm_cpu.cpp
-  ${VISION_ROOT}/src/vision/gemm_cpu_avx512.cpp)
-target_include_directories(vision_core PUBLIC ${VISION_ROOT}/include PRIVATE ${VISION_ROOT}/src/vision)
+  ${VISION_ROOT}/engine/src/vision/preprocess.cpp
+  ${VISION_ROOT}/engine/src/vision/ffmpeg_api.cpp
+  ${VISION_ROOT}/engine/src/vision/video.cpp
+  ${VISION_ROOT}/engine/src/vision/mrope_positions.cpp
+  ${VISION_ROOT}/engine/src/vision/mmproj.cpp
+  ${VISION_ROOT}/engine/src/vision/encoder_cpu.cpp
+  ${VISION_ROOT}/engine/src/vision/gemm_cpu.cpp
+  ${VISION_ROOT}/engine/src/vision/gemm_cpu_avx512.cpp)
+target_include_directories(vision_core PUBLIC ${VISION_ROOT}/engine/include PRIVATE ${VISION_ROOT}/engine/src/vision)
 if(HOSOHOSO_ARM64)
   # the NEON matrix product in place of the AVX2 and AVX-512 BF16 ones
   hosohoso_drop_sources(vision_core "gemm_cpu(_avx512)?\.cpp$")
-  target_sources(vision_core PRIVATE ${VISION_ROOT}/src/vision/gemm_cpu_neon.cpp)
+  target_sources(vision_core PRIVATE ${VISION_ROOT}/engine/src/vision/gemm_cpu_neon.cpp)
 endif()
 if(MSVC)
   # /arch: selects the baseline; the intrinsics used below are available to a function that uses them either way.
-  set_source_files_properties(${VISION_ROOT}/src/vision/gemm_cpu.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2")
+  set_source_files_properties(${VISION_ROOT}/engine/src/vision/gemm_cpu.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2")
   # the AVX-512 BF16 file is only called after a run-time CPU check
-  set_source_files_properties(${VISION_ROOT}/src/vision/gemm_cpu_avx512.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX512")
+  set_source_files_properties(${VISION_ROOT}/engine/src/vision/gemm_cpu_avx512.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX512")
 else()
-  set_source_files_properties(${VISION_ROOT}/src/vision/gemm_cpu.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-mfma")
+  set_source_files_properties(${VISION_ROOT}/engine/src/vision/gemm_cpu.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-mfma")
   # the AVX-512 BF16 file is only called after a run-time CPU check
-  set_source_files_properties(${VISION_ROOT}/src/vision/gemm_cpu_avx512.cpp
+  set_source_files_properties(${VISION_ROOT}/engine/src/vision/gemm_cpu_avx512.cpp
                               PROPERTIES COMPILE_OPTIONS "-mavx512f;-mavx512bw;-mavx512vl;-mavx512bf16;-mfma")
 endif()
 target_link_libraries(vision_core PUBLIC model_file platform Threads::Threads)
 
 # device side
 add_library(vision_cuda STATIC
-  ${VISION_ROOT}/src/vision/encoder_cuda.cu
-  ${VISION_ROOT}/src/vision/encoder_region.cpp
-  ${VISION_ROOT}/src/vision/vision_kernels.cu)
-target_include_directories(vision_cuda PUBLIC ${VISION_ROOT}/include ${VISION_ROOT}/src/vision)
+  ${VISION_ROOT}/engine/src/vision/encoder_cuda.cu
+  ${VISION_ROOT}/engine/src/vision/encoder_region.cpp
+  ${VISION_ROOT}/engine/src/vision/vision_kernels.cu)
+target_include_directories(vision_cuda PUBLIC ${VISION_ROOT}/engine/include ${VISION_ROOT}/engine/src/vision)
 target_link_libraries(vision_cuda PUBLIC vision_core CUDA::cudart CUDA::cublas)
 
 add_executable(hosohoso-vision vision.cpp)
@@ -82,7 +82,7 @@ hosohoso_ship_to_bin(hosohoso-vision)
 # because this project also configures on its own.
 if(MSVC)
   target_link_options(hosohoso-vision PRIVATE "/MANIFEST:EMBED"
-                      "/MANIFESTINPUT:${VISION_ROOT}/src/platform/hosohoso.exe.manifest")
+                      "/MANIFESTINPUT:${VISION_ROOT}/engine/src/platform/hosohoso.exe.manifest")
 endif()
 
 if(BUILD_TESTING)
@@ -90,18 +90,18 @@ if(BUILD_TESTING)
   target_link_libraries(vision_cpu_parity PRIVATE vision_core)
   add_executable(vision_cuda_parity ${VISION_ROOT}/tests/vision/cuda_parity.cu)
   target_link_libraries(vision_cuda_parity PRIVATE vision_cuda)
-  # the parity program is outside src/vision and needs the private kernel header
-  target_include_directories(vision_cuda_parity PRIVATE ${VISION_ROOT}/src/vision)
+  # the parity program is outside engine/src/vision and needs the private kernel header
+  target_include_directories(vision_cuda_parity PRIVATE ${VISION_ROOT}/engine/src/vision)
   # Hy4-flash's tower on random weights (the position table against torch, CUDA against the CPU encoder)
   add_executable(hy4_encoder_parity ${VISION_ROOT}/tests/vision/hy4_encoder_parity.cpp)
   target_link_libraries(hy4_encoder_parity PRIVATE vision_cuda)
-  target_include_directories(hy4_encoder_parity PRIVATE ${VISION_ROOT}/src/vision)
+  target_include_directories(hy4_encoder_parity PRIVATE ${VISION_ROOT}/engine/src/vision)
   # the class-token tower on random weights (patch rows, the position table, the rotation, CUDA against the CPU encoder)
   add_executable(cls_encoder_parity ${VISION_ROOT}/tests/vision/cls_encoder_parity.cpp)
   target_link_libraries(cls_encoder_parity PRIVATE vision_cuda)
-  target_include_directories(cls_encoder_parity PRIVATE ${VISION_ROOT}/src/vision)
+  target_include_directories(cls_encoder_parity PRIVATE ${VISION_ROOT}/engine/src/vision)
   # the pooled tower on random weights (patch rows, positions, norms and turns, pooling, CUDA against a host reference)
   add_executable(pool_encoder_parity ${VISION_ROOT}/tests/vision/pool_encoder_parity.cpp)
   target_link_libraries(pool_encoder_parity PRIVATE vision_cuda)
-  target_include_directories(pool_encoder_parity PRIVATE ${VISION_ROOT}/src/vision)
+  target_include_directories(pool_encoder_parity PRIVATE ${VISION_ROOT}/engine/src/vision)
 endif()

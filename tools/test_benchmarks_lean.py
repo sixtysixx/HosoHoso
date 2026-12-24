@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -60,6 +61,16 @@ TAMPERS = [
         "tool mismatch",
         "tool\talpha\t1\t2\t500",
         "tool\talpha\t1\t2\t501",
+    ),
+    (
+        "tool correct > scored",
+        "tool\talpha\t1\t2\t500",
+        "tool\talpha\t3\t2\t500",
+    ),
+    (
+        "tool accuracy_milli > 1000",
+        "tool\talpha\t1\t2\t500",
+        "tool\talpha\t2\t2\t1001",
     ),
     (
         "tool scored == 0",
@@ -161,6 +172,66 @@ TAMPERS = [
         "report_accuracy\talpha\tgsm8k\t333",
         "report_accuracy\talpha\tgsm8k\t334",
     ),
+    (
+        "duplicate meta line",
+        "meta\tmodels\t2",
+        "meta\tmodels\t2\nmeta\tmodels\t2",
+    ),
+    (
+        "bad meta count",
+        "meta\tmodels\t2",
+        "meta\tmodels\tx",
+    ),
+    (
+        "bad accuracy correct",
+        "accuracy\talpha\tgsm8k\t1\t3\t333",
+        "accuracy\talpha\tgsm8k\tx\t3\t333",
+    ),
+    (
+        "bad accuracy scored",
+        "accuracy\talpha\tgsm8k\t1\t3\t333",
+        "accuracy\talpha\tgsm8k\t1\tx\t333",
+    ),
+    (
+        "bad accuracy milli",
+        "accuracy\talpha\tgsm8k\t1\t3\t333",
+        "accuracy\talpha\tgsm8k\t1\t3\tx",
+    ),
+    (
+        "bad tool correct",
+        "tool\talpha\t1\t2\t500",
+        "tool\talpha\tx\t2\t500",
+    ),
+    (
+        "bad tool scored",
+        "tool\talpha\t1\t2\t500",
+        "tool\talpha\t1\tx\t500",
+    ),
+    (
+        "bad tool milli",
+        "tool\talpha\t1\t2\t500",
+        "tool\talpha\t1\t2\tx",
+    ),
+    (
+        "bad speed sample",
+        "speed_samples\talpha\t100000\t300000\t200000",
+        "speed_samples\talpha\t100000\tx\t200000",
+    ),
+    (
+        "bad speed median",
+        "speed_median\talpha\t200000",
+        "speed_median\talpha\tx",
+    ),
+    (
+        "bad vision flag",
+        "vision\talpha\t1\t1",
+        "vision\talpha\tx\t1",
+    ),
+    (
+        "bad report accuracy",
+        "report_accuracy\talpha\tgsm8k\t333",
+        "report_accuracy\talpha\tgsm8k\tx",
+    ),
 ]
 
 
@@ -211,17 +282,33 @@ class BenchmarkInvariantsTest(unittest.TestCase):
             )
             self.assertIn("LEAN_OK 2 models", result.stdout)
 
+    def test_usage_requires_facts_path(self) -> None:
+        result = subprocess.run(
+            ["lean", "--run", str(LEAN_FILE)],
+            cwd=ROOT, capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=TIMEOUT,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("LEAN_FAIL", result.stdout)
+
     def test_tampered_invariants_fail(self) -> None:
+        def check(job: tuple[str, str]) -> tuple[str, subprocess.CompletedProcess[str]]:
+            label, tampered = job
+            with tempfile.TemporaryDirectory() as td:
+                facts = Path(td) / "tampered.tsv"
+                write_text(facts, tampered)
+                return label, run_lean(facts)
+
+        jobs = []
         for label, old, new in TAMPERS:
+            self.assertIn(old, VALID_TSV)
+            jobs.append((label, VALID_TSV.replace(old, new, 1)))
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(check, jobs))
+        for label, result in results:
             with self.subTest(invariant=label):
-                self.assertIn(old, VALID_TSV)
-                tampered = VALID_TSV.replace(old, new, 1)
-                with tempfile.TemporaryDirectory() as td:
-                    facts = Path(td) / "tampered.tsv"
-                    write_text(facts, tampered)
-                    result = run_lean(facts)
-                    self.assertNotEqual(result.returncode, 0, result.stdout)
-                    self.assertIn("LEAN_FAIL", result.stdout)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("LEAN_FAIL", result.stdout)
 
     def test_valid_unmeasured_vision_pair(self) -> None:
         tsv = VALID_TSV.replace("vision\tbeta\t0\t0", "vision\tbeta\t2\t2", 1)

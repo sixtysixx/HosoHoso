@@ -13,7 +13,7 @@
 // honest move is to say so than to half-build it.
 //
 // THE REFERENCE IS THE CHAIN: for each type the CPU side reconstructs the RAW GGUF block from the canonical
-// planes and decodes it with that type's scalar dequantizer from include/hosohoso/artifact/dequant.hpp - the
+// planes and decodes it with that type's scalar dequantizer from engine/include/hosohoso/artifact/dequant.hpp - the
 // ones that are checked against **ggml's own** dequantizers.  Reconstructing raw from
 // canonical is the inverse of what the converter does, and it is written here independently of the converter so the
 // two are not the same code.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds src/kernels/cpu/ggml/ggml_cpu_dots_neon.c from llama.cpp's Arm quant kernels.
+"""Builds engine/src/kernels/cpu/ggml/ggml_cpu_dots_neon.c from llama.cpp's Arm quant kernels.
 
 The x86 file beside it (ggml_cpu_dots.c) was taken from ggml/src/ggml-cpu/arch/x86/quants.c with the other
 instruction sets stripped. This does the same for ggml/src/ggml-cpu/arch/arm/quants.c of the same commit:
@@ -153,9 +153,9 @@ def main():
     assert not missing, missing
     text = "\n".join(out)
     text = re.sub(r"\n{3,}", "\n\n", text).strip("\n")
-    head = open(root + "/src/kernels/cpu/ggml/neon_head.c.in", encoding="utf-8").read()
-    tail = open(root + "/src/kernels/cpu/ggml/neon_tail.c.in", encoding="utf-8").read()
-    dst = root + "/src/kernels/cpu/ggml/ggml_cpu_dots_neon.c"
+    head = open(root + "/engine/src/kernels/cpu/ggml/neon_head.c.in", encoding="utf-8").read()
+    tail = open(root + "/engine/src/kernels/cpu/ggml/neon_tail.c.in", encoding="utf-8").read()
+    dst = root + "/engine/src/kernels/cpu/ggml/ggml_cpu_dots_neon.c"
     open(dst, "w", encoding="utf-8", newline="\n").write(head + text + "\n\n" + tail)
     print("wrote", dst, len((head + text + tail).split("\n")), "lines;", len(seen), "kernels")
 

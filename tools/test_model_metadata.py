@@ -9,7 +9,7 @@ KEYS = {"id", "name", "type", "maxContext", "input", "maxGpus", "expertsInRam", 
 
 
 def engine_names():
-    table = (ROOT / "src/models/registry_table.cpp").read_text(encoding="utf-8").split("// registry:begin", 1)[1].split("// registry:end", 1)[0]
+    table = (ROOT / "engine/src/models/registry_table.cpp").read_text(encoding="utf-8").split("// registry:begin", 1)[1].split("// registry:end", 1)[0]
     return set(re.findall(r'^\s*\{"([^"]+)", "', table, re.M))
 
 

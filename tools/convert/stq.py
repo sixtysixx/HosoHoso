@@ -14,7 +14,7 @@ halfSumScaled(h) is f16(f16(lo) + f16(hi)) then * 4096 and one more f16 rounding
 
 A PAIR1 tile is 2 n bytes (16 n bits) of 256 steps of n / 16 bits; the pack stores an expert's tiles pair-major,
 [OT/2][IT][2][n], so an output tile pair's whole K range is one run.  The tables are Sushi's
-(src/exl3/codebook_tables.zig, MIT), pinned by the digests the packs name.
+(engine/src/exl3/codebook_tables.zig, MIT), pinned by the digests the packs name.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ SCALE = 4096.0
 TILE_VALUES = 256
 PAIR_N_LO, PAIR_N_HI = 24, 64
 
-# PAIR1_ROWS, verbatim from Sushi's src/exl3/expert_exl3.zig: (mult, rot, mask0, mask1) per even n = 24 .. 64
+# PAIR1_ROWS, verbatim from Sushi's engine/src/exl3/expert_exl3.zig: (mult, rot, mask0, mask1) per even n = 24 .. 64
 PAIR_ROWS = (
     (0x58F41BF3, 3, 0x8ED78C13, 0x8EEE8C03),   # 24
     (0x58F41BF3, 3, 0x8ED78C13, 0x8EEE8C03),   # 26

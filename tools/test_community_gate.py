@@ -138,7 +138,7 @@ class Gate(unittest.TestCase):
         self.assertEqual(run([r]).status, "human")
 
     def test_files_outside_the_runs_folder_fail(self):
-        for extra in ([("src/main.cpp", "modified")], [("README.md", "modified")], [("docs/community/preset.json", "modified")],
+        for extra in ([("engine/src/main.cpp", "modified")], [("README.md", "modified")], [("docs/community/preset.json", "modified")],
                       [("docs/community/runs/readme.md", "added")], [("docs/community/runs/x.json", "added")],
                       [("docs/community/runs/Qwen/0123456789AB.json", "added")], [("docs/community/runs/a/b/0123456789ab.json", "added")]):
             with self.subTest(extra=extra):

@@ -12,7 +12,7 @@
 //   4. int8, fp16 and NVFP4 KV: the gated entry (`qsa_prompt_attn_gated`) is bitwise the unfused sequence - for
 //      NVFP4 rotate q, the warp kernel on the rotated copy, rotate the output back, `gate_attn` - and for NVFP4
 //      both sides are timed;
-// then times both over a prompt chunk (the old one in batches of 32, as src/models/qwen4exp/prefill/qsa.cpp calls it).
+// then times both over a prompt chunk (the old one in batches of 32, as engine/src/models/qwen4exp/prefill/qsa.cpp calls it).
 // NVFP4 KV runs once per case on the v3 warp kernel with int8/fp16's thresholds (vs FP64 <= 1.5e-3 x scale,
 // new vs old <= 2e-3 x scale). It takes batch independence bitwise and prints its output hash; the other
 // formats' hashes must not move.

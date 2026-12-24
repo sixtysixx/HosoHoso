@@ -25,7 +25,7 @@ constexpr double kRelTol = 1e-3;
 constexpr double kRowTol = 1e-2;
 constexpr cpu::Exl3Isa kIsas[] = {cpu::Exl3Isa::scalar, cpu::Exl3Isa::avx2, cpu::Exl3Isa::avx512};
 
-// Sushi's src/exl3/fixtures/exl3_pair1_tiles.safetensors (tests/dump_pair1_fixtures.py, rng seed 0xCA27): three random
+// Sushi's engine/src/exl3/fixtures/exl3_pair1_tiles.safetensors (tests/dump_pair1_fixtures.py, rng seed 0xCA27): three random
 // packed tiles per even rate, and the checksum sum (t + 1) * w of their decoded 256 weights each, as fp16 bits.
 struct Rate {
     int n;

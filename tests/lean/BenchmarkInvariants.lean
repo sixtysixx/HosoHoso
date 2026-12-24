@@ -163,16 +163,11 @@ def insertNat (v : Nat) : List Nat → List Nat
 def sortNat (xs : List Nat) : List Nat :=
   xs.foldl (fun acc x => insertNat x acc) []
 
-def medianOf (xs : List Nat) : Option Nat :=
+def medianNat (xs : List Nat) : Nat :=
   let n := xs.length
-  if n == 0 then
-    none
-  else if n % 2 == 1 then
-    xs.get? (n / 2)
-  else
-    match xs.get? (n / 2 - 1), xs.get? (n / 2) with
-    | some a, some b => some ((a + b) / 2)
-    | _, _ => none
+  if n == 0 then 0
+  else if n % 2 == 1 then xs.getD (n / 2) 0
+  else (xs.getD (n / 2 - 1) 0 + xs.getD (n / 2) 0) / 2
 
 def checkSpeedMedians (samples : List SpeedSamples) : List (String × Nat) → IO Unit
   | [] => pure ()
@@ -183,13 +178,11 @@ def checkSpeedMedians (samples : List SpeedSamples) : List (String × Nat) → I
         match findSamples tag samples with
         | none => fail s!"speed_median {tag}: no matching speed_samples"
         | some xs =>
-            match medianOf (sortNat xs) with
-            | none => fail s!"speed_median {tag}: empty samples"
-            | some med =>
-                if med != milli then
-                  fail s!"speed_median {tag}: {milli} != median {med}"
-                else
-                  checkSpeedMedians samples rest
+            let med := medianNat (sortNat xs)
+            if med != milli then
+              fail s!"speed_median {tag}: {milli} != median {med}"
+            else
+              checkSpeedMedians samples rest
 
 def hasMedian (tag : String) : List (String × Nat) → Bool
   | [] => false

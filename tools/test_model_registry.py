@@ -1,4 +1,4 @@
-"""The model registry (src/models/registry_table.cpp) and tools/check_benchmarks.py name the same models, and the registry's
+"""The model registry (engine/src/models/registry_table.cpp) and tools/check_benchmarks.py name the same models, and the registry's
 built binary reads the real packs it is given (the C++ test model_registry_test covers each entry and the quant rules)."""
 import re
 import sys

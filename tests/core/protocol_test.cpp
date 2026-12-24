@@ -1,4 +1,4 @@
-// include/hosohoso/protocol.hpp: protocol lines written from several threads each arrive whole on stdout.
+// engine/include/hosohoso/protocol.hpp: protocol lines written from several threads each arrive whole on stdout.
 #include "hosohoso/protocol.hpp"
 
 #include <cstdio>

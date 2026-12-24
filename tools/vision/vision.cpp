@@ -1,9 +1,9 @@
 // tools/vision/vision.cpp - the image half of the engine's multimodal path.
 //
 // Turns an image into the embeddings the text model reads in place of its <|image_pad|> tokens, with HosoHoso's own
-// encoder (src/vision) and the model's mmproj file (vision encoder + projector).  The engine does the rest: it
+// encoder (engine/src/vision) and the model's mmproj file (vision encoder + projector).  The engine does the rest: it
 // places the rows at the image's pad tokens and gives them their 2-D M-RoPE positions (see --serve GENI in
-// src/program/serve/commands.cpp).
+// engine/src/program/serve/commands.cpp).
 //
 //   hosohoso-vision --model <model.hosohoso> [--gpu] [--threads N] [--max-tokens N]
 //

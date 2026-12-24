@@ -15,7 +15,7 @@ ENGRAM_SECTION = "engram"
 ENGRAM_ROW_VALUES = 256
 IQ4_NL, Q5_K, Q6_K, MXFP4, MXFP8 = 20, 13, 14, 39, 43
 # the Engram types the engine reads: ggml type -> (values in a block, bytes in a block). Keep in sync with
-# engram_block in src/models/deepseek41/engram_rows.hpp. MXFP8 is type 43 as Unsloth's standalone table
+# engram_block in engine/src/models/deepseek41/engram_rows.hpp. MXFP8 is type 43 as Unsloth's standalone table
 # stores it (one E8M0 scale, then 32 E4M3 codes), which is not what the type's GGUF block geometry says
 # (one byte per value).
 ENGRAM_BLOCKS = {IQ4_NL: (32, 18), Q5_K: (256, 176), Q6_K: (256, 210), MXFP4: (32, 17), MXFP8: (32, 33)}
@@ -69,7 +69,7 @@ ENGRAM_KEYS = (
 
 def engram_row_bytes(type_id: int, row_values: int) -> int:
     """Bytes of one Engram row of `type_id` holding `row_values` values; 0 for a type the rows cannot have, and for a
-    row that is not whole blocks of it. The engine's own check (src/models/deepseek41/engram_rows.hpp) is the same."""
+    row that is not whole blocks of it. The engine's own check (engine/src/models/deepseek41/engram_rows.hpp) is the same."""
     block = ENGRAM_BLOCKS.get(type_id)
     if block is None or row_values <= 0 or row_values % block[0]:
         return 0

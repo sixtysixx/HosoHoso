@@ -4,7 +4,7 @@
 
 Builds the seeded normalized Hadamard rotation R = H_n * diag(signs) * P / sqrt(n) for the widths present (hidden 2048,
 ff 512) and documents the fold list over the checkpoint's tensors.  The --self-test runs the exact hyper-connection and
-PLE arithmetic of the engine kernels (src/models/qwen4exp/kernels/gr.cu + native_gr_postops.cu,
+PLE arithmetic of the engine kernels (engine/src/models/qwen4exp/kernels/gr.cu + native_gr_postops.cu,
 native_ple_postops_body.inc) on random data, applying the QuaRot-style fold (RMSNorm gamma folded into the following
 linear, rotated activations), and reports where the fold stops being function-preserving.
 

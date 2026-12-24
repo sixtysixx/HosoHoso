@@ -1,7 +1,7 @@
 """Minimal GGUF v3 header reader with no ggml or gguf-py dependency.
 
 gguf-py cannot open these files: its quantization enum has no type 42 (`Q2_0`). This is the reference for
-`src/artifact/`. It parses the header only; tensor data is never read.
+`engine/src/artifact/`. It parses the header only; tensor data is never read.
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ GGUF_MAGIC = 0x46554747  # "GGUF" little-endian
 # ggml_type values; 42 = Q2_0, the routed-expert encoding, absent from gguf-py; 43 = llama.cpp's F8_E4M3 (one E4M3 code per value, no
 # scale: the Hy4 Engram table), named F8_E4M3_RAW here because 44 = F8_E4M3 (one E4M3 code per value,
 # the tensor's FP32 scale a separate `<name>.scale`) and 45 = NVFP4_PLANES (NVFP4 as a code plane and a tiled scale plane,
-# include/hosohoso/kernels/nvfp4_planes.hpp), HosoHoso's own
+# engine/include/hosohoso/kernels/nvfp4_planes.hpp), HosoHoso's own
 GGML_TYPES: dict[int, str] = {
     0: "F32", 1: "F16", 2: "Q4_0", 3: "Q4_1", 4: "Q4_2", 5: "Q4_3", 6: "Q5_0", 7: "Q5_1",
     8: "Q8_0", 9: "Q8_1", 10: "Q2_K", 11: "Q3_K", 12: "Q4_K", 13: "Q5_K", 14: "Q6_K",

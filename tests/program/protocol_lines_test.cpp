@@ -1,5 +1,5 @@
 // tests/program/protocol_lines_test.cpp - the protocol lines the server reads for the conversation cache and for a
-// prompt that does not fit the context or the KV pool (include/hosohoso/protocol.hpp): their exact form, one line each.
+// prompt that does not fit the context or the KV pool (engine/include/hosohoso/protocol.hpp): their exact form, one line each.
 #include "hosohoso/protocol.hpp"
 
 #include <cstdio>

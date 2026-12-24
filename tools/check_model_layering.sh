@@ -8,15 +8,15 @@ status=0
 
 # 1. shared code must not include a model. The composition root header (hosohoso/models/builtin.hpp, one
 #    registration call) is the only models header a program main may include.
-hits=$(grep -rnE '#[[:space:]]*include[[:space:]]*"(models/|hosohoso/models/)' --include='*.[ch]pp' --include='*.cu' --include='*.cuh' src include \
-         | grep -vE '^(src/models|include/hosohoso/models)/' | grep -vE 'hosohoso/models/builtin\.hpp' || true)
+hits=$(grep -rnE '#[[:space:]]*include[[:space:]]*"(models/|hosohoso/models/)' --include='*.[ch]pp' --include='*.cu' --include='*.cuh' engine/src engine/include \
+         | grep -vE '^(engine/src/models|engine/include/hosohoso/models)/' | grep -vE 'hosohoso/models/builtin\.hpp' || true)
 if [[ -n "${hits}" ]]; then
   echo "model layering: shared code includes a model:" >&2
   echo "${hits}" >&2
   status=1
 fi
-hits=$(grep -rnE 'hosohoso/models/builtin\.hpp' src include \
-         | grep -vE '^(src/models/|include/hosohoso/models/|src/program/|src/artifact/gguf_reader\.cpp)' || true)
+hits=$(grep -rnE 'hosohoso/models/builtin\.hpp' engine/src engine/include \
+         | grep -vE '^(engine/src/models/|engine/include/hosohoso/models/|engine/src/program/|engine/src/artifact/gguf_reader\.cpp)' || true)
 if [[ -n "${hits}" ]]; then
   echo "model layering: only program mains include the composition root:" >&2
   echo "${hits}" >&2
@@ -24,7 +24,7 @@ if [[ -n "${hits}" ]]; then
 fi
 
 # 2. a model includes only itself (plus shared code)
-for dir in src/models/*/; do
+for dir in engine/src/models/*/; do
   name=$(basename "${dir}")
   hits=$(grep -rnE '#[[:space:]]*include[[:space:]]*"models/' "${dir}" | grep -vE "\"models/${name}/" || true)
   if [[ -n "${hits}" ]]; then
@@ -35,8 +35,8 @@ for dir in src/models/*/; do
 done
 
 # 3. relative includes reach a model too
-hits=$(grep -rnE '#[[:space:]]*include[[:space:]]*"[^"]*\.\./[^"]*models/' --include='*.[ch]pp' --include='*.cu' --include='*.cuh' src include \
-         | grep -vE '^(src/models|include/hosohoso/models)/' || true)
+hits=$(grep -rnE '#[[:space:]]*include[[:space:]]*"[^"]*\.\./[^"]*models/' --include='*.[ch]pp' --include='*.cu' --include='*.cuh' engine/src engine/include \
+         | grep -vE '^(engine/src/models|engine/include/hosohoso/models)/' || true)
 if [[ -n "${hits}" ]]; then
   echo "model layering: shared code includes a model by a relative path:" >&2
   echo "${hits}" >&2
@@ -52,7 +52,7 @@ if [[ -n "${hits}" ]]; then
 fi
 
 # 5. a model's host code lives in its own namespace
-hits=$(grep -rnE 'namespace hosohoso::program' --include='*.[ch]pp' src/models/qwen4exp include/hosohoso/models/qwen4exp \
+hits=$(grep -rnE 'namespace hosohoso::program' --include='*.[ch]pp' engine/src/models/qwen4exp engine/include/hosohoso/models/qwen4exp \
          | grep -v 'shared_names.hpp' || true)
 if [[ -n "${hits}" ]]; then
   echo "model layering: a model's code opens a shared namespace:" >&2

@@ -1,4 +1,4 @@
-// include/hosohoso/log.hpp: the line each level renders. The writes themselves are one call each to stderr.
+// engine/include/hosohoso/log.hpp: the line each level renders. The writes themselves are one call each to stderr.
 #include "hosohoso/log.hpp"
 
 #include <cstdio>

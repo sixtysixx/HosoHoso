@@ -197,16 +197,16 @@ class CodeReview(unittest.TestCase):
 
     def test_findings_are_ranked_with_file_and_line(self):
         reply = json.dumps({"summary": "Changes pointer handling.", "verdict": "merge_with_changes", "findings": [
-            {"file": "src/a.cpp", "line": 11, "severity": "low", "title": "t1", "detail": "see https://x.example"},
-            {"file": "src/a.cpp", "line": 11, "severity": "high", "title": "null deref", "detail": "p may be null"}]})
+            {"file": "engine/src/a.cpp", "line": 11, "severity": "low", "title": "t1", "detail": "see https://x.example"},
+            {"file": "engine/src/a.cpp", "line": 11, "severity": "high", "title": "null deref", "detail": "p may be null"}]})
         body = cr.review(DIFF, "rules", "focus on pointers", chat_fn=lambda c, m, max_tokens, effort=None: reply, cfg={})
         self.assertLess(body.index("null deref"), body.index("t1"))
-        self.assertIn("`src/a.cpp:11`", body)
+        self.assertIn("`engine/src/a.cpp:11`", body)
         self.assertNotIn("://", body)
 
     def test_summary_and_bold_verdict_lead_the_comment(self):
         reply = json.dumps({"summary": "It makes the CPU pool skip idle cores. Nothing else changes.", "verdict": "merge_with_changes",
-                            "findings": [{"file": "src/a.cpp", "line": 11, "severity": "medium", "title": "t", "detail": "d"}]})
+                            "findings": [{"file": "engine/src/a.cpp", "line": 11, "severity": "medium", "title": "t", "detail": "d"}]})
         body = cr.review(DIFF, "rules", "", chat_fn=lambda c, m, max_tokens, effort=None: reply, cfg={})
         self.assertIn("**Verdict: Merge with changes**", body)
         self.assertLess(body.index("**Verdict"), body.index("It makes the CPU pool"))
@@ -260,14 +260,14 @@ class CodeReview(unittest.TestCase):
     def test_whole_changed_files_ride_along_within_budget(self):
         diff = "diff --git a/src/a.cpp b/src/a.cpp\n--- a/src/a.cpp\n+++ b/src/a.cpp\n@@ -1,1 +1,1 @@\n-a\n+b\n" \
                "diff --git a/src/big.cpp b/src/big.cpp\n--- a/src/big.cpp\n+++ b/src/big.cpp\n@@ -1,1 +1,1 @@\n-a\n+b\n"
-        full = {"src/a.cpp": "int helper();  // defined in a.cpp\n", "src/big.cpp": "x" * int(cr.FULL_FILE_TOKENS * cr.CHARS_PER_TOKEN + 10)}
+        full = {"engine/src/a.cpp": "int helper();  // defined in a.cpp\n", "engine/src/big.cpp": "x" * int(cr.FULL_FILE_TOKENS * cr.CHARS_PER_TOKEN + 10)}
         sent = []
         body = cr.review(diff, "", "", chat_fn=lambda c, m, max_tokens, effort=None: sent.append(m[1]["content"]) or '{"summary": "Adds a check.", "verdict": "merge", "findings": []}',
                          cfg={"model": "m"}, full=full)
-        self.assertIn("=== src/a.cpp (whole file after the change) ===", sent[0])
+        self.assertIn("=== engine/src/a.cpp (whole file after the change) ===", sent[0])
         self.assertIn("int helper();", sent[0])
-        self.assertNotIn("=== src/big.cpp", sent[0])
-        self.assertIn("Seen as a diff only (too large to send whole): `src/big.cpp`", body)
+        self.assertNotIn("=== engine/src/big.cpp", sent[0])
+        self.assertIn("Seen as a diff only (too large to send whole): `engine/src/big.cpp`", body)
 
     def test_a_normal_pull_request_goes_whole_with_its_description(self):
         diff = "".join(f"diff --git a/src/f{i}.cpp b/src/f{i}.cpp\n--- a/src/f{i}.cpp\n+++ b/src/f{i}.cpp\n@@ -1,1 +1,1 @@\n"
@@ -277,7 +277,7 @@ class CodeReview(unittest.TestCase):
                   cfg={"model": "m"}, context="# inkling2: doorbell\n\nParity 20/20, ABBA +9.5%")
         self.assertEqual(len(sent), 1)
         self.assertIn("ABBA +9.5%", sent[0])
-        self.assertIn("src/f0.cpp, src/f1.cpp", sent[0])
+        self.assertIn("engine/src/f0.cpp, engine/src/f1.cpp", sent[0])
         self.assertIn("diff --git a/src/f11.cpp", sent[0])
 
 
@@ -353,8 +353,8 @@ class Ask(unittest.TestCase):
 
     def test_files_the_question_names_come_first(self):
         self.assertLess(cr.order_for_question(TWO, "what does modelfile.py do?").index("modelfile.py"),
-                        cr.order_for_question(TWO, "what does modelfile.py do?").index("src/a.cpp"))
-        self.assertLess(cr.order_for_question(TWO, "anything").index("src/a.cpp"), cr.order_for_question(TWO, "anything").index("modelfile.py"))
+                        cr.order_for_question(TWO, "what does modelfile.py do?").index("engine/src/a.cpp"))
+        self.assertLess(cr.order_for_question(TWO, "anything").index("engine/src/a.cpp"), cr.order_for_question(TWO, "anything").index("modelfile.py"))
 
     def test_a_diff_over_one_request_names_what_was_left_out(self):
         big = "".join(f"diff --git a/f{i}.py b/f{i}.py\n--- a/f{i}.py\n+++ b/f{i}.py\n@@ -1 +1 @@\n-a\n+" + "x" * 400000 + "\n" for i in range(3))

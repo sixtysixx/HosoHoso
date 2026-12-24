@@ -158,7 +158,7 @@ Options
   --force            overwrite --out
 
 Every mode writes a version 2 file; its `hc8` section is computed from the file's own hyper-connection matrices
-(tools/convert/hc8.py). Sections are listed in include/hosohoso/core/model_format.hpp. Everything is streamed.
+(tools/convert/hc8.py). Sections are listed in engine/include/hosohoso/core/model_format.hpp. Everything is streamed.
 """
 from __future__ import annotations
 

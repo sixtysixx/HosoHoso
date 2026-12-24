@@ -38,12 +38,6 @@ def getNat (j : Json) (k : String) : IO Nat := do
   | .ok n => pure n
   | .error _ => fail s!"field '{k}' must be a natural number"
 
-def getBool (j : Json) (k : String) : IO Bool := do
-  let v ← getField j k
-  match v.getBool? with
-  | .ok b => pure b
-  | .error _ => fail s!"field '{k}' must be a bool"
-
 def getArr (j : Json) (k : String) : IO (Array Json) := do
   let v ← getField j k
   match v.getArr? with
