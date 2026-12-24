@@ -1,0 +1,89 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: "Geist";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../../fonts/geist-latin-wght.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Geist Mono";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../../fonts/geist-mono-latin-wght.woff2") format("woff2");
+}
+
+:root {
+  --hosohoso-950: #0e1114;
+  --hosohoso-900: #151a1f;
+  --hosohoso-800: #1d242b;
+  --hosohoso-700: #2a333c;
+  --hosohoso-500: #56616c;
+  --hosohoso-300: #9aa4ad;
+  --accent: #a78bfa;
+  --accent-line: rgba(167, 139, 250, 0.45);
+  --warn: #e9c341;
+  --err: #d93a5b;
+  --ok: #a3b84b;
+  --t-vram: #c2cad0;
+  --t-peer: #6e9cc9;
+  --t-cpu: #5e6a75;
+  --line: #262e36;
+  --line-soft: #1c2329;
+  --fg: #e9ecee;
+  --fg-2: #a7b0b8;
+  --fg-3: #7e8993;
+
+  --background: 210 20% 7%;
+  --foreground: 210 10% 93%;
+  --card: 210 20% 10%;
+  --card-foreground: 210 10% 93%;
+  --popover: 210 20% 10%;
+  --popover-foreground: 210 10% 93%;
+  --primary: 255 92% 76%;
+  --primary-foreground: 260 50% 12%;
+  --secondary: 210 18% 17%;
+  --secondary-foreground: 210 10% 90%;
+  --muted: 210 18% 15%;
+  --muted-foreground: 210 8% 62%;
+  --accent: 255 92% 76%;
+  --accent-foreground: 260 50% 12%;
+  --destructive: 347 67% 54%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 210 7% 18%;
+  --input: 210 7% 18%;
+  --ring: 255 92% 76%;
+  --radius: 0.5rem;
+  color-scheme: dark;
+}
+
+* {
+  border-color: hsl(var(--border));
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--hosohoso-950);
+  color: var(--fg);
+  font: 400 14px/1.5 "Geist", "Helvetica Neue", Arial, sans-serif;
+}
+.tabular {
+  font-family: "Geist Mono", ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--hosohoso-700);
+  border: 2px solid var(--hosohoso-950);
+  border-radius: 6px;
+}
+.reaviz text {
+  fill: var(--fg-3);
+  font-family: "Geist Mono", monospace;
+  font-size: 10px;
+}
