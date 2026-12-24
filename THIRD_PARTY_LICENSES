@@ -1,8 +1,8 @@
 HosoHoso includes or is derived from the following projects.
 
 ================================================================================
-Basalt Ada (https://github.com/KurrynDev13/Basalt-Ada)
-The NVIDIA Ada Lovelace (sm_89) fork of Basalt from which HosoHoso is derived.
+Basalt Ada (<https://github.com/KurrynDev13/Basalt-Ada>)
+The NVIDIA Ada Lovelace (sm_89) fork of Basalt from which HosoHoso is derived
 ================================================================================
 
 MIT License
@@ -28,7 +28,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-Strata (https://github.com/Niko1221/Strata)
+Strata (<https://github.com/Niko1221/Strata>)
 ================================================================================
 
 MIT License
@@ -54,7 +54,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-Project Maya (https://github.com/mw00/project-maya), v1.1.17, through Strata (engine/src/dsv41)
+Project Maya (<https://github.com/mw00/project-maya>), v1.1.17, through Strata (engine/src/dsv41)
 The DeepSeek-V4.1 cache roundings and their packed rows, in engine/src/models/deepseek41/kernels/cache_rows.cuh
 ================================================================================
 
@@ -81,7 +81,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-ggml and llama.cpp (https://github.com/ggml-org/ggml, https://github.com/ggml-org/llama.cpp)
+ggml and llama.cpp (<https://github.com/ggml-org/ggml>, <https://github.com/ggml-org/llama.cpp>)
 Extracted from llama.cpp commit 3cf03257f219afbe7334045ff7c6a06ac68c627d into
   engine/include/hosohoso/ggml/, engine/src/kernels/cpu/ggml/ and engine/src/prefill/mmq/;
 kernels adapted from it elsewhere in engine/src/ (engine/src/kernels/cuda/, engine/src/prefill/, engine/src/kernels/cpu/);
@@ -90,7 +90,7 @@ the GBNF grammar engine and the JSON-schema-to-grammar builder, reworked from en
 the Qwen3.5 pre-tokenizer and the Unicode category table, reworked from engine/src/unicode.cpp
   (unicode_regex_split_custom_qwen35, by Kabir Potdar) and engine/src/unicode-data.cpp (unicode_ranges_flags) at commit
   f5027fb21 into engine/src/program/tokenizer/
-Both projects publish the same licence text, reproduced once below.
+Both projects publish the same licence text, reproduced once below
 ================================================================================
 
 MIT License
@@ -142,7 +142,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-ExLlamaV3 (https://github.com/turboderp-org/exllamav3), commit bd1f519172406a9560bd5c90e61000691bb69a07: the EXL3 weight format (trellis layout, mul1
+ExLlamaV3 (<https://github.com/turboderp-org/exllamav3>), commit bd1f519172406a9560bd5c90e61000691bb69a07: the EXL3 weight format (trellis layout, mul1
 codebook, tile order) read by tools/HosoBuild/exl3.py, engine/src/kernels/cpu/exl3_*.cpp and engine/src/kernels/cuda/exl3_kernels.cu
 ================================================================================
 
@@ -169,7 +169,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-sushi (https://github.com/beamivalice/sushi), commit 1334bb2d5f65d4ee8344d8259c5d97b402fb4a01: the STQ PAIR1 weight
+sushi (<https://github.com/beamivalice/sushi>), commit 1334bb2d5f65d4ee8344d8259c5d97b402fb4a01: the STQ PAIR1 weight
 format, PAIR1_ROWS / w15Pairs / w16Pairs hash-codebook constants, pair-major tile permutation (tensorCorePerm /
 tileMajorInverse) from engine/src/exl3/expert_exl3.zig, and parity fixture checksums (exl3_pair1_tiles.safetensors) used by
 engine/src/kernels/cuda/exl3_kernels.cu, engine/src/kernels/cpu/stq_pair_*.cpp, tools/HosoBuild/stq*.py, and
@@ -200,8 +200,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-stb_image (https://github.com/nothings/stb), v2.30, in engine/src/vision/stb_image.h
-Dual-licensed by its author (MIT or public domain); used here under the MIT licence.
+stb_image (<https://github.com/nothings/stb>), v2.30, in engine/src/vision/stb_image.h
+Dual-licensed by its author (MIT or public domain); used here under the MIT licence
 ================================================================================
 
 MIT License
@@ -227,8 +227,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-Infernix (https://github.com/Wallawalla47/Infernix), Apache License 2.0
-By Ian Ranson and the Infernix contributors.
+Infernix (<https://github.com/Wallawalla47/Infernix>), Apache License 2.0
+By Ian Ranson and the Infernix contributors
 ================================================================================
 
 The grouped NVFP4 expert GEMM in engine/src/prefill/moe_fp4.cu adapts code from Infernix.
@@ -465,8 +465,8 @@ Licensed under the Apache License, Version 2.0, reproduced below.
    limitations under the License.
 
 ================================================================================
-ninfer (https://github.com/Neroued/ninfer), Apache License 2.0
-By Neroued and the ninfer contributors.
+ninfer (<https://github.com/Neroued/ninfer>), Apache License 2.0
+By Neroued and the ninfer contributors
 ================================================================================
 
 The video input adapts ideas from ninfer, not its code: the decode guards (encoded bytes, source
@@ -565,8 +565,8 @@ whole-prefix packet of one sequence's queries sharing the staged tile. Licensed 
 reproduced above.
 
 ================================================================================
-ingine-batch (https://github.com/satellitedown/ingine-batch), Apache License 2.0
-Copyright 2026 satellitedown.
+ingine-batch (<https://github.com/satellitedown/ingine-batch>), Apache License 2.0
+Copyright 2026 satellitedown
 ================================================================================
 
 The MXFP8 and NVFP4 down grouped expert tiles in engine/src/kernels/cuda/nvfp4_grouped_mma.cuh adapt the design of
@@ -579,9 +579,9 @@ in registers, K streamed through cp.async shared-memory stages with the weights 
 gate and up rows of one output in the same thread. Licensed under the Apache License, Version 2.0, reproduced above.
 
 ================================================================================
-ERNIE-5.5-Flash-Preview (https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview,
-https://github.com/baidu/vLLM-ERNIE), Apache License 2.0
-Copyright (c) 2026 Baidu. All Rights Reserved.
+ERNIE-5.5-Flash-Preview (<https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview>,
+<https://github.com/baidu/vLLM-ERNIE>), Apache License 2.0
+Copyright (c) 2026 Baidu. All Rights Reserved
 ================================================================================
 
 The ERNIE-5.5-Flash runtime (engine/src/models/ernie55/), converter (tools/HosoBuild/checkpoint_ernie55.py,
@@ -591,7 +591,7 @@ decoding_ernie.py) and vLLM-ERNIE reference kernels as the reference design, not
 the Apache License, Version 2.0, reproduced above.
 
 ================================================================================
-DeepSeek-V4.1 chat encoding (https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017), in
+DeepSeek-V4.1 chat encoding (<https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017>), in
 serve/models/deepseek41_encoding.py
 ================================================================================
 
@@ -618,15 +618,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-Qwen4 chat encoding (https://huggingface.co/Qwen/Qwen4-35B-A3B), Apache License 2.0
-By the Qwen team.
+Qwen4 chat encoding (<https://huggingface.co/Qwen/Qwen4-35B-A3B>), Apache License 2.0
+By the Qwen team
 ================================================================================
 
 The chat encoder in serve/models/qwen4_encoding.py is vendored from the model repository's encoding_qwen4.py (the
 tokenizer-dependent parts pruned). Licensed under the Apache License, Version 2.0, reproduced above.
 
 ================================================================================
-FFmpeg (https://ffmpeg.org), declarations in engine/include/hosohoso/vision/ffmpeg_abi.hpp
+FFmpeg (<https://ffmpeg.org>), declarations in engine/include/hosohoso/vision/ffmpeg_abi.hpp
 ================================================================================
 
 HosoHoso does not link FFmpeg. The release archives do not include it; the
@@ -636,5 +636,5 @@ in engine/include/hosohoso/vision/ffmpeg_abi.hpp (function signatures, constants
 structure field offsets) are derived from FFmpeg's public headers, releases 6.0
 to 8.0. FFmpeg is Copyright (c) the FFmpeg developers and is licensed under the
 GNU Lesser General Public License version 2.1 or later
-(https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html); some optional parts
+(<https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html>); some optional parts
 of an FFmpeg build are under the GPL.
