@@ -380,6 +380,7 @@ bool Runtime::slot_window_end(int b, SlotWin& w) {
         timing->verify_ms += w.win_ms;
         timing->launch_ms += w.parts.launch_ms;
         timing->host_ms += w.parts.host_ms;
+        timing->offload_ms += w.have_parts ? std::max(0.0, w.parts.cpu_offload_ms) : 0.0;
     }
     {   // the decode gap warnings: judge this window's gap since the slot's previous emit, and keep its baselines
         const Clock::time_point now = Clock::now();
@@ -489,8 +490,10 @@ void Runtime::end_slot(int b, const char* fin) {
         const auto adapt = slot_session(b).decode_adapt_stats();
         const double w = (double) sl.windows;
         hosohoso::log::info("hosohoso decode timing", "%lld windows, slot %d, avg T %.2f, %.2f tokens/window, "
-                          "%.2f ms/window: shared verify %.2f", (long long) sl.windows, b, timing.rows / w,
-                          (sl.produced - timing.first_tokens) / w, ms / w, timing.verify_ms / w);
+                          "%.2f ms/window: shared verify %.2f (CPU offload %.2f, %lld CPU-served lookups)",
+                          (long long) sl.windows, b, timing.rows / w, (sl.produced - timing.first_tokens) / w, ms / w,
+                          timing.verify_ms / w, timing.offload_ms / w,
+                          (long long) std::max<int64_t>(0, lc.lookups - lc.hits - lc.offloaded));
         hosohoso::log::info("hosohoso decode host", "ms/window: shared graph launch %.3f, shared verify host %.3f, "
                           "emit %.3f; shared adapt thread %.3f; shared swaps copied %.1f MiB in, %.1f MiB out",
                           timing.launch_ms / w, timing.host_ms / w, timing.emit_ms / w,

@@ -413,7 +413,7 @@ public:
         struct DecodeTiming {
             hosohoso::core::DecodeHostTiming::AdaptStats adapt0;
             int64_t rows{}, first_tokens{};
-            double verify_ms{}, launch_ms{}, host_ms{}, emit_ms{};
+            double verify_ms{}, launch_ms{}, host_ms{}, emit_ms{}, offload_ms{};
         };
         std::optional<DecodeTiming> decode_timing;
         // the slot's own conversation cache: the tokens its sessions hold (the prompt, then every token a window
