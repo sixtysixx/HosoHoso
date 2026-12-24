@@ -51,6 +51,38 @@ def _expert_slice(W: np.ndarray, e: int) -> np.ndarray:
     return W[..., e, :]
 
 
+class _StatsCache:
+    """Loads each STATS.npz array once as float64; keeps only the last per-layer heavy (hh_) array."""
+
+    def __init__(self, npz):
+        self._npz = npz
+        self._files = set(npz.files)
+        self._arrays: dict[str, np.ndarray] = {}
+
+    def __contains__(self, key: str) -> bool:
+        return key in self._files
+
+    def array(self, key: str) -> np.ndarray:
+        arr = self._arrays.get(key)
+        if arr is not None:
+            return arr
+        if key.startswith("hh_"):
+            for k in [k for k in self._arrays if k.startswith("hh_")]:
+                del self._arrays[k]
+        arr = np.asarray(self._npz[key], dtype=np.float64)
+        self._arrays[key] = arr
+        return arr
+
+    def close(self) -> None:
+        self._npz.close()
+
+
+def _stat_array(stats, key: str) -> np.ndarray:
+    if isinstance(stats, _StatsCache):
+        return stats.array(key)
+    return np.asarray(stats[key], dtype=np.float64)
+
+
 def get_hessian(stats, name: str, expert_idx: int, in_dim: int) -> np.ndarray | None:
     """Return H = E[x x^T] for a tensor from STATS.npz, or None.
 
@@ -67,7 +99,7 @@ def get_hessian(stats, name: str, expert_idx: int, in_dim: int) -> np.ndarray | 
     def diag(key: str) -> np.ndarray | None:
         if key not in stats:
             return None
-        v = np.asarray(stats[key], dtype=np.float64)
+        v = _stat_array(stats, key)
         if v.ndim == 2:
             v = v[expert_idx] if v.shape[0] > expert_idx else v.mean(axis=0)
         if v.ndim == 1 and v.shape[0] == in_dim:
@@ -77,14 +109,14 @@ def get_hessian(stats, name: str, expert_idx: int, in_dim: int) -> np.ndarray | 
     if any(k in name for k in _GATE_UP_NAMES):
         key = f"cx_{layer}"
         if key in stats:
-            H = np.asarray(stats[key], dtype=np.float64)
+            H = _stat_array(stats, key)
             if H.ndim == 2 and H.shape == (in_dim, in_dim):
                 return H
         return diag(f"x2_{layer}")
     if any(k in name for k in _DOWN_NAMES):
         key = f"hh_{layer}"
         if key in stats:
-            H = np.asarray(stats[key], dtype=np.float64)
+            H = _stat_array(stats, key)
             if H.ndim == 3 and H.shape[0] > expert_idx and H.shape[1:] == (in_dim, in_dim):
                 return H[expert_idx]
             if H.ndim == 2 and H.shape == (in_dim, in_dim):
@@ -105,8 +137,23 @@ def quantize_column(w: np.ndarray, qmax: int = 127) -> np.ndarray:
     return q * s
 
 
+def hessian_factor(H: np.ndarray, damp: float = 0.01) -> np.ndarray:
+    """Upper Cholesky factor of the damped inverse covariance (Hinv = U^T U)."""
+    H = np.asarray(H, dtype=np.float64)
+    inn = H.shape[0]
+    d = float(np.mean(np.diag(H)))
+    Hd = H + damp * d * np.eye(inn)
+    try:
+        Hinv = np.linalg.inv(Hd)
+        Hinv = 0.5 * (Hinv + Hinv.T)
+        return np.linalg.cholesky(Hinv).T  # upper Cholesky factor of H^-1: H^-1 = U^T U
+    except np.linalg.LinAlgError:
+        return np.diag(1.0 / np.maximum(np.diag(Hd), 1e-8))
+
+
 def apply_feedback(W: np.ndarray, H: np.ndarray, qmax: int = 127,
-                   damp: float = 0.01, group_size: int = 32) -> np.ndarray:
+                   damp: float = 0.01, group_size: int = 32,
+                   U: np.ndarray | None = None, block: int = 64) -> np.ndarray:
     """Column-by-column GPTQ error feedback on a 2D (out, in) weight matrix.
 
     H is the input covariance E[x x^T]. Columns are quantized in order with
@@ -115,22 +162,17 @@ def apply_feedback(W: np.ndarray, H: np.ndarray, qmax: int = 127,
     remaining unquantized columns along the inverse-Hessian direction,
     minimizing tr(H (Wq - W)^T (Wq - W)) instead of the plain weight error.
     With a diagonal Hessian this degenerates to plain round-to-nearest
-    (no cross-column compensation).
+    (no cross-column compensation). `U` is an optional prepared factor from
+    hessian_factor() (shared across experts); columns update in blocks so the
+    tail update is one matrix product instead of one outer product per column.
     """
     W = W.astype(np.float64).copy()
     out, inn = W.shape
-    H = np.asarray(H, dtype=np.float64)
-    if H.shape != (inn, inn):
-        return W.astype(np.float32)
-
-    d = float(np.mean(np.diag(H)))
-    Hd = H + damp * d * np.eye(inn)
-    try:
-        Hinv = np.linalg.inv(Hd)
-        Hinv = 0.5 * (Hinv + Hinv.T)
-        U = np.linalg.cholesky(Hinv).T  # upper Cholesky factor of H^-1: H^-1 = U^T U
-    except np.linalg.LinAlgError:
-        U = np.diag(1.0 / np.maximum(np.diag(Hd), 1e-8))
+    if U is None:
+        H = np.asarray(H, dtype=np.float64)
+        if H.shape != (inn, inn):
+            return W.astype(np.float32)
+        U = hessian_factor(H, damp)
 
     # Fixed per-(row, input-group) scales from the ORIGINAL weights (matches
     # GGUF block quantization; group-wise scales keep compensation bounded).
@@ -140,14 +182,20 @@ def apply_feedback(W: np.ndarray, H: np.ndarray, qmax: int = 127,
     scales = np.maximum(np.max(np.abs(Wp.reshape(out, ng, group_size)), axis=2) / float(qmax), 1e-8)
 
     Wq = np.empty_like(W)
-    for j in range(inn):
-        w = W[:, j]
-        g = j // group_size
-        q = np.clip(np.round(w / scales[:, g]), -qmax, qmax) * scales[:, g]
-        Wq[:, j] = q
-        err = (w - q) / U[j, j]
-        if j + 1 < inn:
-            W[:, j + 1:] -= np.outer(err, U[j, j + 1:])
+    for b in range(0, inn, block):
+        e = min(inn, b + block)
+        errs = np.empty((out, e - b), dtype=np.float64)
+        for j in range(b, e):
+            w = W[:, j]
+            g = j // group_size
+            q = np.clip(np.round(w / scales[:, g]), -qmax, qmax) * scales[:, g]
+            Wq[:, j] = q
+            err = (w - q) / U[j, j]
+            errs[:, j - b] = err
+            if j + 1 < e:
+                W[:, j + 1:e] -= np.outer(err, U[j, j + 1:e])
+        if e < inn:
+            W[:, e:] -= errs @ U[b:e, e:]
     return Wq.astype(np.float32)
 
 
@@ -242,8 +290,8 @@ def main() -> None:
     if not (args.model and args.stats and args.out):
         ap.error("--model, --stats and --out are required (or use --self-test)")
 
-    stats = np.load(args.stats)
-    print(f"loaded stats: {len(stats.files)} arrays from {args.stats}")
+    stats = _StatsCache(np.load(args.stats))
+    print(f"loaded stats: {len(stats._files)} arrays from {args.stats}")
     tensors, data_start = parse_gguf(args.model)
     patterns = [p.strip() for p in args.tensors.split(",") if p.strip()] if args.tensors else None
     selected = _select_tensors(tensors, patterns)
@@ -251,6 +299,7 @@ def main() -> None:
 
     shutil.copyfile(args.model, args.out)
     report = []
+    factor_cache: dict[tuple, np.ndarray] = {}
     with open(args.out, "r+b") as f:
         for t in selected:
             name = t["name"]
@@ -260,6 +309,8 @@ def main() -> None:
             W = W.astype(np.float32)
             in_dim = W.shape[-1]
             n_exp = W.shape[-2] if W.ndim == 3 else 1
+            m = _LAYER_RE.search(name)
+            shared_key = (m.group(1), in_dim) if (m and any(k in name for k in _GATE_UP_NAMES)) else None
             processed = 0
             for e in range(n_exp):
                 H = get_hessian(stats, name, e, in_dim)
@@ -267,7 +318,12 @@ def main() -> None:
                     continue
                 W2 = _expert_slice(W, e)
                 base = hessian_mse(W2, _rtn(W2), H)
-                Wq = apply_feedback(W2, H, args.qmax, args.damp)
+                U = factor_cache.get(shared_key) if shared_key is not None else None
+                if U is None:
+                    U = hessian_factor(H, args.damp)
+                    if shared_key is not None:
+                        factor_cache[shared_key] = U
+                Wq = apply_feedback(W2, H, args.qmax, args.damp, U=U)
                 fed = hessian_mse(W2, Wq, H)
                 if W.ndim == 3:
                     W[..., e, :] = Wq
@@ -283,6 +339,7 @@ def main() -> None:
                       f"({report[-1]['improvement_pct']:+.2f}%)")
             if processed:
                 write_tensor(f, t, data_start, W)
+    stats.close()
 
     n = len(report)
     if n:
