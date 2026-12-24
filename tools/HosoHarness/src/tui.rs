@@ -5,7 +5,10 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use anyhow::Result;
-use crossterm::event::{self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use crossterm::event::{
+    self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture, Event, KeyCode,
+    KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use crossterm::execute;
 use ratatui::Frame;
 use ratatui::layout::{Alignment, Constraint, Layout, Rect};
@@ -20,9 +23,9 @@ use crate::util;
 
 pub fn run(app: &mut App) -> Result<()> {
     let mut terminal = ratatui::init();
-    let _ = execute!(stdout(), EnableBracketedPaste);
+    let _ = execute!(stdout(), EnableBracketedPaste, EnableMouseCapture);
     let res = event_loop(&mut terminal, app);
-    let _ = execute!(stdout(), DisableBracketedPaste);
+    let _ = execute!(stdout(), DisableMouseCapture, DisableBracketedPaste);
     ratatui::restore();
     res
 }
@@ -38,6 +41,10 @@ fn event_loop(terminal: &mut ratatui::DefaultTerminal, app: &mut App) -> Result<
                         let cleaned = text.replace("\r\n", "\n");
                         app.insert_str(&cleaned);
                     }
+                }
+                Event::Mouse(m) => {
+                    let width = terminal.size()?.width;
+                    handle_mouse(app, m, width);
                 }
                 _ => {}
             }
@@ -260,6 +267,42 @@ fn handle_key(app: &mut App, k: KeyEvent) {
             app.keymap.cancel_leader();
             app.scroll = 0;
             app.comp_index = 0;
+        }
+        _ => {}
+    }
+}
+
+/// Bounding x-range of each tab in the centered tab row.
+fn tab_bounds(width: u16) -> Vec<(u16, u16)> {
+    let total: usize = TABS.iter().map(|t| t.len() + 2).sum::<usize>() + (TABS.len() - 1) * 5;
+    let mut x = width.saturating_sub(total as u16) / 2;
+    let mut out = Vec::with_capacity(TABS.len());
+    for name in TABS {
+        let w = (name.len() + 2) as u16;
+        out.push((x, x + w));
+        x += w + 5;
+    }
+    out
+}
+
+fn handle_mouse(app: &mut App, m: MouseEvent, width: u16) {
+    match m.kind {
+        MouseEventKind::Down(MouseButton::Left) => {
+            // Tabs sit on row 1, below the centered title.
+            if m.row == 1 {
+                if let Some(i) = tab_bounds(width).iter().position(|(x0, x1)| m.column >= *x0 && m.column < *x1) {
+                    app.activate_tab(i);
+                }
+            }
+        }
+        MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
+            let up = matches!(m.kind, MouseEventKind::ScrollUp);
+            if let Some(crate::app::Overlay::Text { title, body, scroll }) = app.overlay.clone() {
+                let next = if up { scroll.saturating_sub(3) } else { scroll + 3 };
+                app.overlay = Some(crate::app::Overlay::Text { title, body, scroll: next });
+            } else if app.overlay.is_none() {
+                app.scroll = if up { app.scroll + 3 } else { app.scroll.saturating_sub(3) };
+            }
         }
         _ => {}
     }
