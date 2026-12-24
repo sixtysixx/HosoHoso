@@ -13,7 +13,7 @@ The engine's own 'score=N' mode scores a token stream from position N (teacher f
 "pos<TAB>target<TAB>nll<TAB>lse<TAB>id:logprob..." a line per position.
 
 Usage:
-  python3 tools/forced_score_agreement.py REF_BIN NEW_BIN --model FILE.hosohoso --tokens-file F
+  python3 tools/HosoVerify/checks/python/forced_score_agreement.py REF_BIN NEW_BIN --model FILE.hosohoso --tokens-file F
       [--tokens N] [-- --engine args]
 """
 from __future__ import annotations
@@ -26,6 +26,9 @@ import tempfile
 from pathlib import Path
 
 
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 def read_ids(path: Path) -> list[int]:
     text = path.read_text().strip()
     if "," in text:

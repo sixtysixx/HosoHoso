@@ -1,7 +1,7 @@
 """Tests of the community sync: the SQL and batches it builds, the D1 REST client against a fake server, the rebuild against
 SQLite (the dialect D1 runs), and the workflow's structure.
 
-    python3 tools/test_community_sync.py
+    python3 tools/HosoVerify/tests/Python/test_community_sync.py
 """
 import io
 import json
@@ -14,11 +14,14 @@ import urllib.error
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "checks" / "python"))
 import check_benchmarks as cb  # noqa: E402
 import community_sync as cs  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[4]
 TOKEN = "tok-SECRET-123"
 
 
@@ -301,7 +304,7 @@ class Workflow(unittest.TestCase):
         for m in re.finditer(r"uses: (\S+)", self.text):
             self.assertRegex(m.group(1), r"@[0-9a-f]{40}$")
         self.assertIn("contents: read", self.text)
-        self.assertIn("python3 tools/community_sync.py docs/community", self.text)
+        self.assertIn("python3 tools/HosoVerify/checks/python/community_sync.py docs/community", self.text)
 
 
 if __name__ == "__main__":

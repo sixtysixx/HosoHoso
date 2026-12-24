@@ -8,7 +8,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[1]
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+ROOT = Path(__file__).resolve().parents[4]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -217,7 +220,7 @@ class TestCliFlows(unittest.TestCase):
                  mock.patch("setup.subprocess.run", return_value=mock.Mock(returncode=0)) as run_mock:
                 self.assertEqual(hosohoso_setup.main(["--check-only"]), 0)
                 self.assertEqual(hosohoso_setup.main(["--setup-only", "--config", str(cfg)]), 0)
-                run_mock.assert_called_once()
+                self.assertTrue(any("-m" in c.args[0] and "pip" in c.args[0] and "install" in c.args[0] for c in run_mock.call_args_list))
                 self.assertTrue(cfg.is_file())
 
 

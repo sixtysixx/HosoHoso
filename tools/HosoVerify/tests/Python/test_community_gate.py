@@ -1,6 +1,6 @@
 """Tests of the community gate, the outcome decision and the workflow structure.
 
-    python3 -m pytest tools/test_community_gate.py
+    python3 -m pytest tools/HosoVerify/tests/Python/test_community_gate.py
 """
 import copy
 import json
@@ -9,13 +9,16 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "checks" / "python"))
 import check_benchmarks as cb  # noqa: E402
 import community_apply as apply_  # noqa: E402
 import community_gate as gate  # noqa: E402
 import llm_review as llm  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[4]
 PREFIX = gate.RUNS_PREFIX
 BASE = gate.read_tree(ROOT / "docs" / "community", "runs")   # {path relative to docs/community: text}
 BASE = {"docs/community/" + k: v for k, v in BASE.items()}

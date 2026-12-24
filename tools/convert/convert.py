@@ -176,6 +176,9 @@ import tempfile
 import time
 from pathlib import Path
 
+import pathlib as _hv_path, sys as _hv_sys
+_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+_hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))   # for model_file, gguf_reader, tokenizer
@@ -856,7 +859,7 @@ def load_vision_helper():
 
 
 def export_tokenizer(first_gguf: Path, out_dir: Path) -> list[Path]:
-    """The tokenizer files (tools/tokenizer.py) of the model's first shard, written under `out_dir`/tokenizer."""
+    """The tokenizer files (tools/HosoVerify/checks/python/tokenizer.py) of the model's first shard, written under `out_dir`/tokenizer."""
     import tokenizer
     tokenizer.extract(first_gguf, out_dir)
     return sorted(p for p in (out_dir / "tokenizer").iterdir() if p.is_file())

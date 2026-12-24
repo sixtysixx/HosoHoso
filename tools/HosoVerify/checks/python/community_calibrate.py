@@ -14,6 +14,9 @@ import sys
 import urllib.parse
 from pathlib import Path
 
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import community_gate as gate  # noqa: E402
 import llm_review as llm  # noqa: E402

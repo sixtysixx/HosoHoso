@@ -255,7 +255,7 @@ python tools/benchmarks/run_benchmarks.py --base-url http://127.0.0.1:8080/v1 \
 python scripts/eval_suite.py --bench ifeval --limit 20 --tag smoke --model local-model --base-url http://127.0.0.1:8080
 ```
 
-`eval_suite.py` also runs `ifbench`, `mmlu_pro`, `arc_agi_2`, `ifeval_jsonl`, and `humaneval`. DistillKit QLoRA and notebook flow: [fine-tuning](docs/compression/finetune.md), `notebooks/`. Benchmark catalog and scoring: [benchmarks](docs/benchmarks/index.md). Community rows: `hosohoso-bench --community --model PACK --submitter YourName`, then `python3 tools/check_benchmarks.py --fix docs/community` and open a PR ([community runs](docs/community.md)).
+`eval_suite.py` also runs `ifbench`, `mmlu_pro`, `arc_agi_2`, `ifeval_jsonl`, and `humaneval`. DistillKit QLoRA and notebook flow: [fine-tuning](docs/compression/finetune.md), `notebooks/`. Benchmark catalog and scoring: [benchmarks](docs/benchmarks/index.md). Community rows: `hosohoso-bench --community --model PACK --submitter YourName`, then `python3 tools/HosoVerify/checks/python/check_benchmarks.py --fix docs/community` and open a PR ([community runs](docs/community.md)).
 
 ### Desktop GUI
 

@@ -7,7 +7,7 @@
 //                        backed by huge pages; the bytes between sections are zero
 //
 // A section's bytes are opaque to the container; what each one holds is listed below.  Text sections are UTF-8.
-// tools/model_file.py is the Python side of this layout and must stay byte-compatible with it.
+// tools/HosoVerify/checks/python/model_file.py is the Python side of this layout and must stay byte-compatible with it.
 //
 // Sections (version 2; docs/hosohoso-file-changelog.md lists what each version holds):
 //   meta                     JSON: format/version, model name, the source GGUF metadata the engine and the server read

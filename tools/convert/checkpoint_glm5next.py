@@ -16,6 +16,9 @@ import pathlib
 import struct
 import sys
 
+import pathlib as _hv_path, sys as _hv_sys
+_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+_hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = pathlib.Path(__file__).resolve().parent
 for _p in (str(HERE.parent), str(HERE)):
     if _p not in sys.path:

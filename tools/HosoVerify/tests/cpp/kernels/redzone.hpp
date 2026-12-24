@@ -12,7 +12,7 @@
 //      redzone at the internal boundary, so an over-read across it is invisible however the sanitizer is configured.
 //      `exact_alloc` therefore never rounds and never shares.
 //   2. The guard band must be proven live before a green run is trusted. red_control.cu plants a one-byte over-read
-//      and says so; tools/run_sanitizer.sh refuses to trust a parity run whose control did not fault.
+//      and says so; tools/HosoVerify/checks/shell/run_sanitizer.sh refuses to trust a parity run whose control did not fault.
 //
 // This header holds host code only; the control's kernels live in red_control.cu.
 #pragma once

@@ -1,6 +1,6 @@
 """Every flag the engine lists in its help reaches the engine through hosohoso-bench.
 
-    HOSOHOSO_BIN=bin/hosohoso HOSOHOSO_BENCH_BIN=bin/hosohoso-bench python3 -m unittest tools.test_bench_flags
+    HOSOHOSO_BIN=bin/hosohoso HOSOHOSO_BENCH_BIN=bin/hosohoso-bench python3 -m unittest tools.HosoVerify.tests.Python.test_bench_flags
 """
 import json
 import os
@@ -10,7 +10,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+ROOT = Path(__file__).resolve().parents[4]
 ENGINE = Path(os.environ.get("HOSOHOSO_BIN", ROOT / "bin" / "hosohoso"))
 BENCH = Path(os.environ.get("HOSOHOSO_BENCH_BIN", ROOT / "bin" / "hosohoso-bench"))
 # bench's own options that share an engine flag's name

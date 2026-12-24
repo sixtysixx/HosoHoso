@@ -1,10 +1,10 @@
 // tests/kernels/iq_parity.cpp - the i-quant kernels against gguf-py on generated rows.
 //
-//     python tools/iq_fixture.py --out <dir> && build/iq_parity <dir>
+//     python tools/HosoVerify/checks/python/iq_fixture.py --out <dir> && build/iq_parity <dir>
 //
-// The fixtures are GENERATED (deterministic) - tools/iq_fixture.py writes each type's raw block
+// The fixtures are GENERATED (deterministic) - tools/HosoVerify/checks/python/iq_fixture.py writes each type's raw block
 // bytes and the gguf-py dequantized reference (Q2_0, this repository's type 42, is dequantized by
-// tools/gguf_writer.py's codec instead - gguf-py has no such type).  Dependencies: python3 with numpy and
+// tools/HosoVerify/checks/python/gguf_writer.py's codec instead - gguf-py has no such type).  Dependencies: python3 with numpy and
 // gguf-py.
 //
 // What is compared, and how: the dequant parity is a MEASURED relative error (sum|got-ref| / sum|ref|) -
@@ -35,7 +35,7 @@ int main(int argc, char** argv) {
         std::FILE* g = std::fopen((dir + "/" + nm + ".f32").c_str(), "rb");
         if (!f || !g) {
             std::printf("%-8s missing fixture: %s/%s.bin or %s/%s.f32 - generate the fixtures first with "
-                        "python tools/iq_fixture.py --out %s (deterministic; see the tool's --help)\n",
+                        "python tools/HosoVerify/checks/python/iq_fixture.py --out %s (deterministic; see the tool's --help)\n",
                         nm, dir.c_str(), nm, dir.c_str(), nm, dir.c_str());
             if (f) std::fclose(f);
             if (g) std::fclose(g);

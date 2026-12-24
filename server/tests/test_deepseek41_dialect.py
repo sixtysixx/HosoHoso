@@ -10,6 +10,9 @@ from server.models import deepseek41_encoding as enc
 from server.models.deepseek41 import DeepSeek41, DeepseekParser, DeepseekTemplate
 from server.models.qwen import Qwen
 
+import pathlib as _hv_path, sys as _hv_sys
+_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+_hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 BOS, EOS, A, U = enc.bos_token, enc.eos_token, enc.ASSISTANT_SP_TOKEN, enc.USER_SP_TOKEN
 CALLS = "<｜DSML｜ calls>\n"
 CALLS_END = "</｜DSML｜ calls>"

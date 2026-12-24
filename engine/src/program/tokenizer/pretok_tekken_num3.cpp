@@ -1,6 +1,6 @@
 // src/program/tokenizer/pretok_tekken_num3.cpp - the tekken-num3 pre-tokenizer: the text split into the pieces BPE merges.
 //
-// The splitting rules are the Mistral Tekken num3 expression shipped by tools/tokenizer.py and llama.cpp's
+// The splitting rules are the Mistral Tekken num3 expression shipped by tools/HosoVerify/checks/python/tokenizer.py and llama.cpp's
 // LLAMA_VOCAB_PRE_TYPE_TEKKEN_NUM3:
 //   [^\r\n\p{L}\p{N}]?(?:(?=[\p{L}\p{M}])(?:[^a-z]))*(?:(?=[\p{L}\p{M}])(?:[^A-Z]))+
 //   |[^\r\n\p{L}\p{N}]?(?:(?=[\p{L}\p{M}])(?:[^a-z]))+(?:(?=[\p{L}\p{M}])(?:[^A-Z]))*

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tokenizer_parity: the C++ tokenizer must give tools/tokenizer.py's ids, exactly, over a corpus.
+"""tokenizer_parity: the C++ tokenizer must give tools/HosoVerify/checks/python/tokenizer.py's ids, exactly, over a corpus.
 
 usage: tokenizer_parity.py <tokenizer_test binary> <tokenizer dir of a pack> [--big FILE ...]
 

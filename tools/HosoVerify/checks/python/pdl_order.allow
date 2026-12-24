@@ -1,4 +1,4 @@
-# The loads tools/check_pdl_order.py may find before a programmatic dependent's grid dependency wait (ACQBULK).
+# The loads tools/HosoVerify/checks/python/check_pdl_order.py may find before a programmatic dependent's grid dependency wait (ACQBULK).
 # One line a kernel family: the qualified name without template arguments (a regex), then the roots its pre-wait
 # LDG*.CONSTANT addresses may come from: p+N (the kernel parameter bytes at offset N: the pointer or a field used in
 # the index), sym (a __device__ table), ? (an address the trace cannot follow).  A root here was audited: the data

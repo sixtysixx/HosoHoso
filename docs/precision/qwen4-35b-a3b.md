@@ -16,7 +16,7 @@ What the `qwen4exp` pack of Qwen4-35B-A3B costs against the BF16 model. Where ea
   pack's E4M3 `hc_fp8` rows through the drafter's own FP8 read, which gives each token the same bits at any window
   width; a pack with BF16 hc matrices takes its BF16 read. Only the drafts depend on these cells: the target verifies
   every draft, so the output is unchanged.
-- **Batching:** every slot's tokens are bitwise its tokens alone (`tools/batch_identity.py` at 2, 8, 16 and 64 slots).
+- **Batching:** every slot's tokens are bitwise its tokens alone (`tools/HosoVerify/checks/python/batch_identity.py` at 2, 8, 16 and 64 slots).
 
 ## Where each stage rounds
 

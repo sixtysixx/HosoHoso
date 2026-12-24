@@ -5,9 +5,9 @@ The drafter (a DFlash2DraftModel with hyper-connections and the MTP T1 residual)
 returns the 6 scored hidden rows plus the T1 conditioner's Delta. Everything here is the design's formulas in
 plain torch ops; the C++ test feeds the same case file and diffs `hidden` and `delta`.
 
-    python tools/dmtp_reference.py CKPT_DIR --case CASE.npz --out OUT.npz   # forward, writes OUT.npz
-    python tools/dmtp_reference.py --make-case OUT.npz --seed N [--ctx N]    # deterministic random case
-    python tools/dmtp_reference.py CKPT_DIR --selftest                       # smoke check + max-abs per stage
+    python tools/HosoVerify/checks/python/dmtp_reference.py CKPT_DIR --case CASE.npz --out OUT.npz   # forward, writes OUT.npz
+    python tools/HosoVerify/checks/python/dmtp_reference.py --make-case OUT.npz --seed N [--ctx N]    # deterministic random case
+    python tools/HosoVerify/checks/python/dmtp_reference.py CKPT_DIR --selftest                       # smoke check + max-abs per stage
 
 The checkpoint has no embedding table, so a case carries the block's embeddings (`emb [8, 2048]`) next to its
 token ids; Delta is added to slot 1 here, before the 4x replication.
@@ -22,6 +22,9 @@ from pathlib import Path
 import numpy as np
 import torch
 
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 torch.set_num_threads(4)
 torch.backends.cuda.matmul.allow_tf32 = False
 torch.backends.cudnn.allow_tf32 = False

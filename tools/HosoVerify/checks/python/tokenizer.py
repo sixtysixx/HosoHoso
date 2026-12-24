@@ -14,6 +14,9 @@ import sys
 import regex
 
 # ------------------------------------------------------------------ byte <-> unicode (GPT-2 byte-level BPE)
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 def bytes_to_unicode() -> dict[int, str]:
     """The GPT-2 byte encoder: bytes 33..126, 161..172, 174..255 map to themselves, the other 68 are shifted to
     256+n in order; a wrong order is invisible in the ids."""

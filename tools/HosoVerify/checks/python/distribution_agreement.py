@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Do two engine builds agree on the next-token DISTRIBUTION, not just the argmax?
 
-tools/greedy_identity.py compares the greedy TOKENS.  Two placements can pick different tokens and still be
+tools/HosoVerify/checks/python/greedy_identity.py compares the greedy TOKENS.  Two placements can pick different tokens and still be
 the same model: the card's dp4a dot and the CPU's Q8_0 dot differ in the last bits, so a greedy pick near a
 tie flips.  What settles it is the DISTRIBUTION.  If the two builds' next-token distributions agree closely
 (a small KLD, the same top-1, a small gap between the top two), the answers are equally good and the token
@@ -12,7 +12,7 @@ and the row's likeliest tokens (logprobs=K), so both builds are asked the same q
 distributions are compared token by token.
 
 Usage:
-  python3 tools/distribution_agreement.py REF_BIN NEW_BIN --model FILE.hosohoso --tokens-file F [--tokens N]
+  python3 tools/HosoVerify/checks/python/distribution_agreement.py REF_BIN NEW_BIN --model FILE.hosohoso --tokens-file F [--tokens N]
       [-- --engine args]
 """
 from __future__ import annotations
@@ -24,6 +24,9 @@ import sys
 from pathlib import Path
 
 
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 def read_ids(path: Path) -> list[int]:
     text = path.read_text().strip()
     if "," in text:

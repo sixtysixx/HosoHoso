@@ -22,6 +22,9 @@ from uuid import uuid4
 import numpy as np
 import os
 
+import pathlib as _hv_path, sys as _hv_sys
+_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+_hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
@@ -193,7 +196,7 @@ def is_expert(name: str) -> bool:
 
 # ------------------------------------------------------------------ dense
 def _dequantize(raw: np.ndarray, type_name: str) -> np.ndarray:
-    """The tensor's values as float32 (floats exactly, quantized types through tools/ggufq.py)."""
+    """The tensor's values as float32 (floats exactly, quantized types through tools/HosoVerify/checks/python/ggufq.py)."""
     if type_name == "F32":
         return raw.view(np.float32)
     if type_name == "F16":

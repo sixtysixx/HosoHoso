@@ -10,6 +10,9 @@ import sys
 import urllib.error
 import urllib.request
 
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 TIMEOUT_S = 180
 MAX_OUTPUT_TOKENS = 4000   # the community review's cap; its short answer needs no reasoning (effort none)
 VERDICTS = ("auto_merge", "needs_human", "reject")

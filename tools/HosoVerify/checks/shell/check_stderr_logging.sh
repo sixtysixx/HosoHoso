@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Engine code writes its log lines through engine/include/hosohoso/log.hpp, which gives every line its level. This fails when
 # code under engine/src/ or engine/include/ names stderr (or cerr, perror) anywhere else, so a line cannot go out without a level.
-# Tests, parity checks and microbenchmarks print their own results and are not checked. tools/stderr_logging.allow
+# Tests, parity checks and microbenchmarks print their own results and are not checked. tools/HosoVerify/checks/python/stderr_logging.allow
 # lists the files that still name stderr, with their hit counts (a use that is not a write, or help text); a count may
 # only go down, and a lower one fails until the allowlist is lowered to match.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../../../.."
 
-allow=tools/stderr_logging.allow
+allow=tools/HosoVerify/checks/python/stderr_logging.allow
 pattern='\bstderr\b|std::cerr|std::clog|\bperror\('
 
 declare -A allowed

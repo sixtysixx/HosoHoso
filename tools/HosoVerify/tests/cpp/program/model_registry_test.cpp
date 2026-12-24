@@ -1,7 +1,7 @@
 // tests/program/model_registry_test.cpp - the model registry: every table entry is found by its shape and no other, an unknown shape is
 // "Unknown", and the quant rules read the experts' and the dense weights' formats. CPU only.
 //   model_registry_test            the built-in cases
-//   model_registry_test PACK...    prints "<file>: <model> <quant>" for each pack (tools/test_model_registry.py compares with the real packs)
+//   model_registry_test PACK...    prints "<file>: <model> <quant>" for each pack (tools/HosoVerify/tests/Python/test_model_registry.py compares with the real packs)
 #include "hosohoso/core/model_file.hpp"
 #include "hosohoso/models/builtin.hpp"
 #include "hosohoso/program/model_registry.hpp"

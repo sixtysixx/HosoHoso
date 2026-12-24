@@ -2,7 +2,7 @@
 // and string escaping. CPU only.
 //   community_row_test                    the built-in cases
 //   community_row_test --apply DIR CASE   writes the case row's run file under DIR and prints its path (community_row_fix_test.py
-//                                         compares the file and its path with what tools/check_benchmarks.py spells)
+//                                         compares the file and its path with what tools/HosoVerify/checks/python/check_benchmarks.py spells)
 //   community_row_test --ids FILE...      prints the id of each row file (the checker's row_id must agree)
 //   community_row_test --dup FILE...      prints "I J" for each row file I that has the setup of an earlier one J (the first such J),
 //                                         for community_row_fix_test.py to compare with the checker

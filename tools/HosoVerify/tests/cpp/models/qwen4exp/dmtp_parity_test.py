@@ -1,10 +1,10 @@
-"""Forward parity of the DMTP block drafter (decode/dmtp.cpp) against tools/dmtp_reference.py, on a two-section mini pack.
+"""Forward parity of the DMTP block drafter (decode/dmtp.cpp) against tools/HosoVerify/checks/python/dmtp_reference.py, on a two-section mini pack.
 
 The reference is the oracle: a PyTorch (CPU, float32) run of the design's formulas over the checkpoint's BF16 tensors.  The
 engine's side is `qwen4exp_dmtp_forward_test`, which loads a pack holding just `meta` (with meta.dmtp as
 tools/convert/dmtp_attach.py writes it) and the drafter's safetensors as the `dmtp` section, commits the case's context rows
 and runs one block forward from the case's embedding rows (draft_core, before the head).  Both read the same case
-(tools/dmtp_reference.py --make-case): the reference its npz, the engine a plain binary form of the same arrays.  The
+(tools/HosoVerify/checks/python/dmtp_reference.py --make-case): the reference its npz, the engine a plain binary form of the same arrays.  The
 scored hidden rows [6, 2048] and the T1 conditioner's delta [2048] are diffed: max abs and max rel error reported, the
 hidden rows's rel error asserted under 2e-2 (the engine packs its activations to BF16 for the window gemm and rounds the
 attention's keys and values to fp16; the reference is float32 throughout).

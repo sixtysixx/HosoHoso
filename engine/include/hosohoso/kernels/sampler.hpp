@@ -9,7 +9,7 @@
 // set (the temperature-0 greedy path never reaches the tail).  tfs/typical/top_a/xtc are list-scoped
 // like koboldcpp's: they run on the top_k survivors, so they need top_k <= 64 (the narrow path) and are
 // refused wider.  `src/kernels/cuda/sampler.cu` has the details; `sampler_parity` pins the chain and
-// `tools/koboldcpp_sampler_reference.py` measures its distributions against koboldcpp's definitions.
+// `tools/HosoVerify/checks/python/koboldcpp_sampler_reference.py` measures its distributions against koboldcpp's definitions.
 #pragma once
 
 #include <algorithm>

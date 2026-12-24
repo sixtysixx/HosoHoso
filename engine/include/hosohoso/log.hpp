@@ -8,7 +8,7 @@
 //
 // `tag` is the line's source, "hosohoso <area>" ("hosohoso generate", "hosohoso load"). The format is printf's; the line
 // is built whole and written with one call, so lines from different threads do not interleave. `raw` writes text
-// as given (tables, progress redraws) and counts as info. tools/check_stderr_logging.sh keeps every other write to
+// as given (tables, progress redraws) and counts as info. tools/HosoVerify/checks/shell/check_stderr_logging.sh keeps every other write to
 // stderr out of the engine sources.
 #pragma once
 

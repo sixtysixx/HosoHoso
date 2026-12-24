@@ -1,6 +1,6 @@
 """Do requests decoded together give the tokens they give alone, and how fast are they together?
 
-    python3 tools/batch_identity.py ENGINE --model FILE.hosohoso [--slots 2,4,8] [--tokens N] [--fixtures DIR]
+    python3 tools/HosoVerify/checks/python/batch_identity.py ENGINE --model FILE.hosohoso [--slots 2,4,8] [--tokens N] [--fixtures DIR]
                                     [--out FILE.json] [-- ENGINE ARGS...]
 
 The serve-level batch check of any model (docs/architecture/batching.md). First each prompt (the bench fixtures conv, struct,
@@ -21,6 +21,9 @@ import sys
 import time
 from pathlib import Path
 
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 HERE = Path(__file__).resolve().parent
 PROMPTS = ("conv", "struct", "prose")
 

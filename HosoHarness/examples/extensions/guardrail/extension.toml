@@ -1,0 +1,13 @@
+name = "guardrail"
+description = "Example extension: blocks shell writes outside src/ and posts a notice when a turn ends"
+version = "0.1.0"
+
+[hooks]
+on_user_prompt = "hooks/prompt.sh"
+on_tool_call = "hooks/guard.sh"
+on_agent_end = "hooks/notify.sh"
+
+[[commands]]
+name = "audit"
+description = "List risky changes in the current diff"
+prompt = "Run `git diff --stat` and `git diff`, then list risks, regressions and missing tests. $ARGUMENTS"

@@ -17,7 +17,7 @@
 // blind spot plain memcheck has, and it is the one a green parity run must not be trusted on. A miss here means the
 // guard band is not in effect, however healthy the sanitizer looks.
 //
-// tools/run_sanitizer.sh runs both before the parity test and refuses to trust a run where either did not fault.
+// tools/HosoVerify/checks/shell/run_sanitizer.sh runs both before the parity test and refuses to trust a run where either did not fault.
 #include "redzone.hpp"
 
 #include <cuda_runtime.h>

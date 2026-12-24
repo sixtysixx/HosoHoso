@@ -22,7 +22,7 @@
 // The routes past the dispatch come from hc_fp8_mix_internal.hpp.  Exit 77 without an sm_89+ GPU.
 //
 //     build/hc_fp8_mix_ref_parity [--bench] [--reps N] [--dump FILE | --compare FILE]
-#include "../../../../engine/src/models/qwen4exp/kernels/hc_fp8_mix_internal.hpp"
+#include "../../../../../../../engine/src/models/qwen4exp/kernels/hc_fp8_mix_internal.hpp"
 #include "hosohoso/kernels/native_mmvq.hpp"
 #include "hosohoso/kernels/pdl.hpp"
 #include "hosohoso/models/qwen4exp/kernels/hc_fp8_mix.hpp"

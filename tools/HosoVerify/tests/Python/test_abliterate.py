@@ -10,7 +10,10 @@ from pathlib import Path
 import numpy as np
 from gguf import GGMLQuantizationType, GGUFReader, GGUFWriter
 
-HOSOHOSO = Path(__file__).resolve().parent.parent
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+HOSOHOSO = Path(__file__).resolve().parents[4]
 SCRIPT = HOSOHOSO / "abliteration" / "abliterate.py"
 N_EMBD = 8
 

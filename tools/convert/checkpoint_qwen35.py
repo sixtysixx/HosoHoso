@@ -40,6 +40,9 @@ import numpy as np
 import checkpoint as C
 import model_sections as S
 
+import pathlib as _hv_path, sys as _hv_sys
+_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+_hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from gguf_writer import GGUFWriter  # noqa: E402

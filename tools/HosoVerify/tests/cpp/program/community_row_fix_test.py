@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""community_row_test against tools/check_benchmarks.py: the file the bench writes is the house format byte for byte, at the path
+"""community_row_test against tools/HosoVerify/checks/python/check_benchmarks.py: the file the bench writes is the house format byte for byte, at the path
 and with the id the checker computes, and the checker's rules hold.
 
     community_row_fix_test.py COMMUNITY_ROW_TEST_EXE REPO_ROOT

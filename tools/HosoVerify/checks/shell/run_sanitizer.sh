@@ -17,16 +17,16 @@
 #                   without the guard band the byte past its end is another allocation's byte and the read is legal.
 #                   A miss here means the guard band is not in effect however healthy the sanitizer looks.
 #
-# Usage: tools/run_sanitizer.sh <parity-test-binary> [args...]
-#   e.g. tools/run_sanitizer.sh build/s2_expert_grouped_parity --selftest
+# Usage: tools/HosoVerify/checks/shell/run_sanitizer.sh <parity-test-binary> [args...]
+#   e.g. tools/HosoVerify/checks/shell/run_sanitizer.sh build/s2_expert_grouped_parity --selftest
 #
 # Needs a GPU. The sanitizer is not available in CI, which is why this is a script under tools/ and not a test: the
 # parity binaries themselves are the same ones ctest runs.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../../../.."
 
 if [[ $# -lt 1 ]]; then
-    echo "usage: tools/run_sanitizer.sh <parity-test-binary> [args...]" >&2
+    echo "usage: tools/HosoVerify/checks/shell/run_sanitizer.sh <parity-test-binary> [args...]" >&2
     exit 2
 fi
 
@@ -59,9 +59,9 @@ if [[ -z "$sanitizer" ]]; then
 fi
 
 padding=${SANITIZER_PADDING:-65536}
-control=$(dirname "$0")/../build/bin/red_control
+control=$(dirname "$0")/../../../../build/bin/red_control
 if [[ ! -x "$control" ]]; then
-    control=$(dirname "$0")/../build/red_control
+    control=$(dirname "$0")/../../../../build/red_control
 fi
 if [[ ! -x "$control" ]]; then
     echo "run_sanitizer: red_control was not built; the control cannot prove the guard band is live." >&2

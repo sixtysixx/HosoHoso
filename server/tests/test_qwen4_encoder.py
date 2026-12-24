@@ -1,7 +1,7 @@
 """The Qwen4 dialect against the model's own reference (encoding_qwen4.py): the prompt of every request in the golden
 file is the reference's byte for byte and token for token (message text is data there, so a control tag in it is text,
 and the model's tokenizer reads each segment on its own, so no BPE piece spans two); the reply is parsed as the
-reference parser reads it. Text only: no engine, no pack. Regenerate the golden file with tools/qwen4_golden.py."""
+reference parser reads it. Text only: no engine, no pack. Regenerate the golden file with tools/HosoVerify/checks/python/qwen4_golden.py."""
 import json
 import sys
 import threading
@@ -18,6 +18,9 @@ from server.service import Service
 from server.tests.test_qwen4_dialect import controls
 from server.util.text import ByteTokenizer
 
+import pathlib as _hv_path, sys as _hv_sys
+_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+_hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import tokenizer as ST  # noqa: E402
 

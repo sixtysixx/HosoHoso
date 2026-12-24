@@ -84,7 +84,7 @@ pip install -r requirements-test.txt
 python -m unittest discover -s server/tests -t .
 
 # Individual tool tests
-python3 -m pytest tools/test_serve_hoso.py
+python3 -m pytest tools/HosoVerify/tests/Python/test_serve_hoso.py
 
 # GUI
 cd tools/hosohoso/gui && go test ./...
@@ -108,10 +108,10 @@ python3 tools/hosohoso/abliteration/abliterate.py --help
 python3 tools/hosohoso/finetune/train_knowledge.py --help
 python3 tools/hosohoso/tuning/runtime_tune.py --help
 hosohoso-bench --community --model PACK --submitter YourName
-python3 tools/check_benchmarks.py --fix docs/community
+python3 tools/HosoVerify/checks/python/check_benchmarks.py --fix docs/community
 ```
 
-**Lint/checks:** no `.clang-format`, `.clang-tidy`, `ruff`, or `pyproject.toml` exists. Warnings come from CMake (`-Wall -Wextra` or `/W4 /utf-8`; `-DWERROR=ON` makes them errors). Repository invariants are checked by scripts: `tools/check_stderr_logging.sh`, `tools/check_platform_boundary.sh`, `tools/check_model_layering.sh`, `tools/check_cu_includes.sh`, `tools/check_isa_isolation.py`, `tools/check_pdl_order.py`, `tools/check_benchmarks.py`.
+**Lint/checks:** no `.clang-format`, `.clang-tidy`, `ruff`, or `pyproject.toml` exists. Warnings come from CMake (`-Wall -Wextra` or `/W4 /utf-8`; `-DWERROR=ON` makes them errors). Repository invariants are checked by scripts: `tools/HosoVerify/checks/shell/check_stderr_logging.sh`, `tools/HosoVerify/checks/shell/check_platform_boundary.sh`, `tools/HosoVerify/checks/shell/check_model_layering.sh`, `tools/HosoVerify/checks/shell/check_cu_includes.sh`, `tools/HosoVerify/checks/python/check_isa_isolation.py`, `tools/HosoVerify/checks/python/check_pdl_order.py`, `tools/HosoVerify/checks/python/check_benchmarks.py`.
 
 ## Code Conventions & Common Patterns
 
@@ -119,9 +119,9 @@ python3 tools/check_benchmarks.py --fix docs/community
 
 - C++20, `namespace hosohoso`, `#pragma once`, 4-space indent. Types `PascalCase`; functions/variables `snake_case`; constants `kCamelCase`; enum values `PascalCase` (`Status::Ok`, `Place::Main`). Doxygen `///` comments on structs/members.
 - Errors: `model::Result { Status status; std::string message; bool ok(); }` with `Status::{Ok, NotImplemented, Error, Refused}`; `fail()` helper; CUDA calls checked inline (`cudaSuccess`, `cudaGetLastError()`).
-- Logging: engine stderr lines go only through `engine/include/hosohoso/log.hpp` (`hosohoso::log::info/warn/error`), format `hosohoso <area>: [warning: |error: ]<text>`. The server parses the level marker, never the words. `tools/check_stderr_logging.sh` rejects raw stderr.
+- Logging: engine stderr lines go only through `engine/include/hosohoso/log.hpp` (`hosohoso::log::info/warn/error`), format `hosohoso <area>: [warning: |error: ]<text>`. The server parses the level marker, never the words. `tools/HosoVerify/checks/shell/check_stderr_logging.sh` rejects raw stderr.
 - Kernels are `__device__` stage functions taking block/warp index as an argument, with thin `__global__` wrappers so they can fuse into persistent kernels. Never use `cp.async.bulk.shared::cluster`; use `cp.async.bulk.tensor.*.shared::cta` for TMA.
-- Build structure: one `.cu` per kernel variant behind a getter (no relocatable device code); shared device code in headers with no kernel; a `.cu` never includes another `.cu` (`tools/check_cu_includes.sh`, exceptions in `tools/cu_includes.allow`). Keep each `.cu` near 1-2 minutes standalone (`nvcc --time`); clean Release build under 10 minutes on 32 threads.
+- Build structure: one `.cu` per kernel variant behind a getter (no relocatable device code); shared device code in headers with no kernel; a `.cu` never includes another `.cu` (`tools/HosoVerify/checks/shell/check_cu_includes.sh`, exceptions in `tools/HosoVerify/checks/python/cu_includes.allow`). Keep each `.cu` near 1-2 minutes standalone (`nvcc --time`); clean Release build under 10 minutes on 32 threads.
 - Platform neutrality: no OS/compiler names or raw OS calls outside `engine/src/platform/`; add missing seams there with Linux and Windows bodies. Engine code reads no environment variables; everything is a CLI flag or config entry.
 - One fast path: no runtime-selected alternative kernels or per-user tuning flags. Winning changes replace the old path; A/B and diagnostic flags are off by default and undocumented as settings. No shims, aliases, or dead code after removals.
 - Comments are brief and stateless: what the code does and why. No hardware names, measured numbers, dates, or history in comments. Keep adapted third-party license headers intact.
@@ -173,15 +173,15 @@ python3 tools/check_benchmarks.py --fix docs/community
 
 ## Testing & QA
 
-- **Frameworks:** C++/CUDA via `ctest` (`BUILD_TESTING=ON`; labels `cpu`, `gpu`, `avx512`); Python via `unittest` (`server/tests/`, `tools/test_*.py`, `tools/hosohoso/tests/`, `tools/migrations/`); Go via `go test ./...` in `tools/hosohoso/gui/`.
+- **Frameworks:** C++/CUDA via `ctest` (`BUILD_TESTING=ON`; labels `cpu`, `gpu`, `avx512`); Python via `unittest` (`server/tests/`, `tools/test_*.py`, `tools/HosoVerify/tests/Python/`, `tools/migrations/`); Go via `go test ./...` in `tools/hosohoso/gui/`.
 - **CI:** `.github/workflows/release.yml` builds Linux and Windows with `BUILD_TESTING=OFF` (no GPU); `.github/workflows/hosohoso-release.yml` runs `go test ./...` and builds the GUI. GPU-labelled tests are not run in CI.
-- **Sanitizer:** `tools/run_sanitizer.sh` runs a parity test under `compute-sanitizer --tool memcheck --padding 65536` with planted-over-read controls.
+- **Sanitizer:** `tools/HosoVerify/checks/shell/run_sanitizer.sh` runs a parity test under `compute-sanitizer --tool memcheck --padding 65536` with planted-over-read controls.
 - **Required for kernel/numeric changes (CONTRIBUTING.md):**
   1. Parity test: random inputs plus real model geometry, compared against the replaced HosoHoso kernel and a CPU double-precision reference; report max absolute/relative error; verify token output is independent of batch/window width and token position; bitwise-neutral kernels match frozen hashes.
   2. Profile: microbench (µs/call and GB/s or TFLOP/s) plus `hosohoso-bench` ms per decode window and passes/s.
   3. Quality: bitwise greedy-identity check against the previous build with expert tiers pinned, or the quality suite against the BF16 reference in paired mode with mean KLD, top-1 agreement, and PPL ratio plus error bars. Default paths must stay lossless within the paired error bar; quality-costing changes are opt-in and documented in `docs/precision/`.
   4. Benchmark hygiene: state GPU power limit; alternate builds ABBA in one session with pinned expert tiers; include candidate/baseline revisions, command, configuration, four run-order measurements, power limit, placement, and raw output or durable artifact link. Cold first runs at real-user placement only.
-- **QA scripts:** `tools/ppl_gate.py`, `tools/greedy_identity.py`, `tools/distribution_agreement.py`, `tools/forced_score_agreement.py`, `tools/quality_suite/`, `tools/check_benchmarks.py`, plus the `tools/check_*.sh` invariant checks.
+- **QA scripts:** `tools/HosoVerify/checks/python/ppl_gate.py`, `tools/HosoVerify/checks/python/greedy_identity.py`, `tools/HosoVerify/checks/python/distribution_agreement.py`, `tools/HosoVerify/checks/python/forced_score_agreement.py`, `tools/quality_suite/`, `tools/HosoVerify/checks/python/check_benchmarks.py`, plus the `tools/check_*.sh` invariant checks.
 - **No new tests** are required for changes that do not alter kernels, numerics, or user-visible behavior; run the narrowest test files covering changed behavior.
 
 ## Agent Rules

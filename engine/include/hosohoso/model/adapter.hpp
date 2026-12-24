@@ -2,7 +2,7 @@
 //
 // Shared code (core, kernels, tiers, cache, server) sees a model only through `ModelDesc` and this interface.
 // Each model lives in src/models/<arch>/ and registers an adapter under its architecture name. Shared code
-// never includes a model's headers, and models never include each other (tools/check_model_layering.sh).
+// never includes a model's headers, and models never include each other (tools/HosoVerify/checks/shell/check_model_layering.sh).
 #pragma once
 
 #include "hosohoso/core/checkpoint_regions.hpp"

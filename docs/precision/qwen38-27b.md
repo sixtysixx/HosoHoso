@@ -102,7 +102,7 @@ and fp16's 12,246; struct decode is 789 tok/s against 811 and 830.
 ## Two cards
 
 `gpu-mode peer` and `gpu-mode split` give the tokens of one card, greedy, at 65,536 context on conversation, struct, prose and a
-16,672-token prompt (`tools/gpu_identity.py` against `--gpu 0`): the second card runs the main card's kernels on the same rows.
+16,672-token prompt (`tools/HosoVerify/checks/python/gpu_identity.py` against `--gpu 0`): the second card runs the main card's kernels on the same rows.
 
 ## Context past 262,144
 

@@ -116,7 +116,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-llama.cpp gguf-py (tools/ggufq.py)
+llama.cpp gguf-py (tools/HosoVerify/checks/python/ggufq.py)
 ================================================================================
 
 MIT License

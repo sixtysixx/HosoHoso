@@ -6,7 +6,7 @@
 from those functions' definitions, on fixed logit rows and requires the engine's final distribution
 (`sampler_parity --dist`: the probability of every token after the chain's last step) to match it.
 
-    python tools/koboldcpp_sampler_reference.py BUILD/bin/sampler_parity [--seed N] [--tolerance E]
+    python tools/HosoVerify/checks/python/koboldcpp_sampler_reference.py BUILD/bin/sampler_parity [--seed N] [--tolerance E]
 
 Exit status 1 when a case is outside the tolerance. The chain below is an independent statement of the same math
 (it shares no code with koboldcpp, which is AGPL-licensed).
@@ -19,6 +19,9 @@ import random
 import subprocess
 import sys
 
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 ORDER_TOP_A, ORDER_TFS, ORDER_TYP = "top_a", "tfs", "typical"
 XTC_BAN = -999.0                 # sample_xtc: what it takes off the tokens it removes
 

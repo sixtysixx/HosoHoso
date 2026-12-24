@@ -1,5 +1,5 @@
 {
-  "generated_by": "Qwen4-35B-A3B encoding_qwen4.py (Qwen4ChatEncoder.encode, parse_assistant_response_ids), tools/qwen4_golden.py",
+  "generated_by": "Qwen4-35B-A3B encoding_qwen4.py (Qwen4ChatEncoder.encode, parse_assistant_response_ids), tools/HosoVerify/checks/python/qwen4_golden.py",
   "render": [
     {
       "name": "plain",

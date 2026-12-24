@@ -29,12 +29,12 @@ jobs:
 
       - name: Repository invariants
         run: |
-          bash tools/check_cu_includes.sh
-          bash tools/check_model_layering.sh
-          bash tools/check_platform_boundary.sh
-          bash tools/check_stderr_logging.sh
-          python tools/check_model_layering.py
-          python tools/check_benchmarks.py docs/community
+          bash tools/HosoVerify/checks/shell/check_cu_includes.sh
+          bash tools/HosoVerify/checks/shell/check_model_layering.sh
+          bash tools/HosoVerify/checks/shell/check_platform_boundary.sh
+          bash tools/HosoVerify/checks/shell/check_stderr_logging.sh
+          python tools/HosoVerify/checks/python/check_model_layering.py
+          python tools/HosoVerify/checks/python/check_benchmarks.py docs/community
 
   build:
     strategy:
@@ -85,11 +85,11 @@ jobs:
 
       - name: ISA isolation
         if: runner.os == 'Linux'
-        run: python tools/check_isa_isolation.py build
+        run: python tools/HosoVerify/checks/python/check_isa_isolation.py build
 
       - name: PDL order
         if: runner.os == 'Linux'
-        run: python tools/check_pdl_order.py build
+        run: python tools/HosoVerify/checks/python/check_pdl_order.py build
 
   python:
     runs-on: ubuntu-24.04

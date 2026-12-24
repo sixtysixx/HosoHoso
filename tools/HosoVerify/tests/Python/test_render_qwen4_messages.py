@@ -8,6 +8,9 @@ import sys
 import tempfile
 import unittest
 
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 _HERE = os.path.dirname(os.path.abspath(__file__))
 for _p in (os.path.abspath(os.path.join(_HERE, "..")), os.path.join(_HERE, "benchmarks")):
     if _p not in sys.path:

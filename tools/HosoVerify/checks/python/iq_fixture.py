@@ -4,14 +4,14 @@ For each of the ten types iq_parity tests, writes `<out>/<name>.bin` (int32 head
 rows, cols - then the raw GGUF block bytes) and `<out>/<name>.f32` (rows*cols float32 reference values,
 dequantized by the same library the comparison treats as ground truth):
 
-    python tools/iq_fixture.py --out build/iq_fixture
-    python tools/iq_fixture.py --out build/iq_fixture --seed 7 --rows 32 --cols 256
+    python tools/HosoVerify/checks/python/iq_fixture.py --out build/iq_fixture
+    python tools/HosoVerify/checks/python/iq_fixture.py --out build/iq_fixture --seed 7 --rows 32 --cols 256
 
-Deterministic: a seed and fixed dimensions drive every random choice. The i-quants are only dequantized (tools/ggufq.py), so
+Deterministic: a seed and fixed dimensions drive every random choice. The i-quants are only dequantized (tools/HosoVerify/checks/python/ggufq.py), so
 each block pairs a sane fp16 scale (at the layout's scale offsets) with seeded index and sub-scale bytes.
 
 Needs numpy. Q2_0 (GGML type 42, not in ggufq) is
-encoded by tools/gguf_writer.py. The kernel ids in the .bin headers match the repo's i-quant dispatch table and the
+encoded by tools/HosoVerify/checks/python/gguf_writer.py. The kernel ids in the .bin headers match the repo's i-quant dispatch table and the
 ggufq enum ids.
 """
 from __future__ import annotations
@@ -23,7 +23,10 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[1]
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools"))
 
 try:

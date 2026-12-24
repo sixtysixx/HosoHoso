@@ -1,4 +1,4 @@
-"""Tests for tools/iq_fixture.py: IQ1_M scale packing, sub-scale preservation, and fixture generation."""
+"""Tests for tools/HosoVerify/checks/python/iq_fixture.py: IQ1_M scale packing, sub-scale preservation, and fixture generation."""
 import struct
 import subprocess
 import sys
@@ -8,7 +8,10 @@ from pathlib import Path
 
 import numpy as np
 
-TOOLS = Path(__file__).resolve().parent
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+TOOLS = Path(__file__).resolve().parents[2] / "checks" / "python"
 sys.path.insert(0, str(TOOLS))
 import iq_fixture as iqf  # noqa: E402
 

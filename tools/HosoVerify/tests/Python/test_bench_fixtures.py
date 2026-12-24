@@ -1,11 +1,14 @@
 """The decode fixtures are one prompt each, ending where the model starts answering.
 
-    python3 -m unittest tools.test_bench_fixtures
+    python3 -m unittest tools.HosoVerify.tests.Python.test_bench_fixtures
 """
 import unittest
 from pathlib import Path
 
-BENCH = Path(__file__).resolve().parent.parent / "data" / "bench"
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+BENCH = Path(__file__).resolve().parents[4] / "data" / "bench"
 # DeepSeek-V4.1 chat mode (thinking off): BOS, <User>, the text, <Assistant>, </think>; no end-of-sentence token
 DEEPSEEK_BOS, DEEPSEEK_USER, DEEPSEEK_ASSISTANT, DEEPSEEK_THINK_END, DEEPSEEK_EOS = 0, 128803, 128804, 128822, 1
 

@@ -18,6 +18,9 @@ import hashlib
 import os
 import struct
 
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 MAGIC = b"SWAGGIF8"
 LEGACY_MAGIC = bytes.fromhex("424153414c544d46")
 VERSION = 2

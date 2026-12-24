@@ -10,7 +10,10 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+ROOT = Path(__file__).resolve().parents[4]
 LEAN_FILE = ROOT / "tests" / "lean" / "BenchmarkInvariants.lean"
 GENERATOR = ROOT / "tools" / "benchmarks" / "lean_facts.py"
 TIMEOUT = 60

@@ -15,6 +15,9 @@ from pathlib import Path
 
 from dfly_attach import read_header
 
+import pathlib as _hv_path, sys as _hv_sys
+_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+_hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 SECTION = "dmtp"
 ROTARY_FACTOR = 0.25
 # the models a published DMTP draft exists for; a pack of any other model does not take one

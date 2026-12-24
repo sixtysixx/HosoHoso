@@ -71,7 +71,7 @@ one; a solo request reads the same windows itself (`read_windows`), so its cells
 
 ## Shared code and what a model provides
 
-Shared code never names a model (`tools/check_model_layering.sh`).
+Shared code never names a model (`tools/HosoVerify/checks/shell/check_model_layering.sh`).
 
 | Piece                                                                                                                        | Where                                                         |
 | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -83,7 +83,7 @@ Shared code never names a model (`tools/check_model_layering.sh`).
 | The device form of the segment table and a row's segment lookup, for any model's kernels                                     | `kernels/window_segs.hpp`                                     |
 | Segment-aware shared kernels: attention (`gqa_decode_attn_segs`), GDN recurrence (`dec_gdn_rec_seg`)                         | `kernels/gqa_attn.hpp`, `kernels/gdn_window.hpp`              |
 | The conformance check: each session's windows alone from a fresh start against the same windows in company, bitwise          | `model/batch_check.hpp`, `--diag-batch-check`                 |
-| Serve identity and throughput across slot counts against one slot                                                            | `tools/batch_identity.py`                                     |
+| Serve identity and throughput across slot counts against one slot                                                            | `tools/HosoVerify/checks/python/batch_identity.py`                                     |
 
 ### Per-slot state and shared scratch
 
@@ -140,7 +140,7 @@ whose pool already grows with its conversation and lends the rest of the card to
    `batch_ready`, and the batch's windows run in turn. `batch_end` (optional) runs once on every exit after `batch_stage`,
    with the status of the stream's sync after every draw (none on an earlier exit); false withholds the window's results.
 4. Run the checks: `hosohoso --model FILE --max-running 4 --tokens-file PROMPT --diag-batch-check` (every row of every composition
-   bitwise its alone run from a fresh start, and a control pass that repeats the company pass), then `tools/batch_identity.py ENGINE --model FILE --slots 1,2,4,8` (every slot's tokens, alone
+   bitwise its alone run from a fresh start, and a control pass that repeats the company pass), then `tools/HosoVerify/checks/python/batch_identity.py ENGINE --model FILE --slots 1,2,4,8` (every slot's tokens, alone
    and together, equal to a one-slot engine's).
 
 ## Models on the driver

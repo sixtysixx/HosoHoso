@@ -986,7 +986,7 @@ int split_parity(bool bench) {
 }
 
 // ---- `--dist`: the engine's final distribution of one logit row, for a reference outside this file.
-// tools/koboldcpp_sampler_reference.py writes a case as two lines - the parameters, then the logits - and reads
+// tools/HosoVerify/checks/python/koboldcpp_sampler_reference.py writes a case as two lines - the parameters, then the logits - and reads
 // back the probability of every token under the chain's last step (0 outside the survivors).  The row is repeated
 // once per token so that `sample_tokens_split` can be asked for each token's probability in turn.
 int dist_loop() {

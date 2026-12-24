@@ -5,7 +5,7 @@ Run from a tree that has been built (the executables are in bin/). The archive h
 executables, the server and the Python files it imports, the expert profiles, draft vocabularies and bench fixtures,
 the requirements, the licences and the docs. No CUDA libraries and no Python environment are packed.
 
-    python tools/package_release.py --tag v0.3.1 --platform linux-x64 [--root DIR] [--out DIR]
+    python tools/HosoVerify/checks/python/package_release.py --tag v0.3.1 --platform linux-x64 [--root DIR] [--out DIR]
 
 Prints the archive's path.
 """
@@ -18,8 +18,11 @@ import tarfile
 import zipfile
 from pathlib import Path
 
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 EXECUTABLES = ("hosohoso", "hosohoso-bench", "hosohoso-probe", "hosohoso-vision")
-TOOLS = ("tools/tokenizer.py", "tools/model_file.py", "tools/migrations/config_v1_to_v2.py")
+TOOLS = ("tools/HosoVerify/checks/python/tokenizer.py", "tools/HosoVerify/checks/python/model_file.py", "tools/migrations/config_v1_to_v2.py")
 FILES = ("requirements.txt", "LICENSE", "THIRD_PARTY_LICENSES", "README.md")
 TREES = ("server", "data/profiles", "data/draft-vocab", "data/bench", "docs")
 SKIP_DIRS = {"__pycache__", "tests", "img", "community", "assets"}   # docs/img, docs/community, docs/assets are web-only
@@ -58,7 +61,7 @@ def main() -> int:
     ap.add_argument("--tag", required=True, help="the release tag, v<major>.<minor>.<patch>")
     ap.add_argument("--platform", required=True,
                     choices=("linux-x64", "linux-arm64", "windows-x64", "windows-arm64"))
-    ap.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1], help="the built tree")
+    ap.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[4], help="the built tree")
     ap.add_argument("--out", type=Path, default=Path("dist"))
     a = ap.parse_args()
     if not re.fullmatch(r"v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?", a.tag):

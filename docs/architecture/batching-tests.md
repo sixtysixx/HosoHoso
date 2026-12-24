@@ -15,7 +15,7 @@ Back to [batched decoding](batching.md).
   The control pass reruns the company pass from a fresh start and must match it bitwise: it shows a late commit.
 - **CLI identity:** greedy tokens of the branch against main, plain and drafted (`--spec 1` and default), short and 16K
   prompts: one slot is unchanged.
-- **Serve identity** (`tools/batch_identity.py`): each prompt first in a one-slot engine, then in an engine
+- **Serve identity** (`tools/HosoVerify/checks/python/batch_identity.py`): each prompt first in a one-slot engine, then in an engine
   of N slots (`--max-running N`) alone in slot 0 and all together, one per slot; every slot's tokens must equal the one-slot run's, greedy,
   at 2, 4 and 8 slots; `--prompt-tokens N` cuts the prompts short, so they take the windowed read.
 - **Throughput:** the same tool's aggregate tokens per second (every slot's tokens over the wall time from the first slot's

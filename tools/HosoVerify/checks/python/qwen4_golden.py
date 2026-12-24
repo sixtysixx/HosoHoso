@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regenerates server/tests/fixtures/qwen4_golden.json from the Qwen4-35B-A3B reference encoder.
 
-    python3 -I tools/qwen4_golden.py REFERENCE_DIR [OUT.json]
+    python3 -I tools/HosoVerify/checks/python/qwen4_golden.py REFERENCE_DIR [OUT.json]
 
 REFERENCE_DIR holds the model repository's encoding_qwen4.py (no weights). Each render case is a chat request, the
 arguments the reference encoder takes for it, and the segments it returns (text and whether control tokens are read in
@@ -13,6 +13,9 @@ import re
 import sys
 from pathlib import Path
 
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 CONTROLS = ["<|im_start|>", "<|im_end|>", "<think>", "</think>", "<tool_call>", "</tool_call>"]
 PNG = "data:image/png;base64,iVBORw0KGgo="
 
@@ -171,7 +174,7 @@ def ids_of(text):
 
 def main():
     ref = load(sys.argv[1])
-    out_path = Path(sys.argv[2] if len(sys.argv) > 2 else Path(__file__).resolve().parents[1] / "server/tests/fixtures/qwen4_golden.json")
+    out_path = Path(sys.argv[2] if len(sys.argv) > 2 else Path(__file__).resolve().parents[4] / "server/tests/fixtures/qwen4_golden.json")
     enc = ref.Qwen4ChatEncoder(Tok())
     render = []
     for name, req, kwargs, gen in RENDER:
@@ -187,7 +190,7 @@ def main():
         except ValueError as e:
             parsed = {"error": str(e)}
         parse.append({"name": name, "text": text, "thinking": thinking, "tools": PARSE_TOOLS, "reference": parsed})
-    out = {"generated_by": "Qwen4-35B-A3B encoding_qwen4.py (Qwen4ChatEncoder.encode, parse_assistant_response_ids), tools/qwen4_golden.py",
+    out = {"generated_by": "Qwen4-35B-A3B encoding_qwen4.py (Qwen4ChatEncoder.encode, parse_assistant_response_ids), tools/HosoVerify/checks/python/qwen4_golden.py",
            "render": render, "parse": parse}
     out_path.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"{len(render)} render cases, {len(parse)} parse cases -> {out_path}")

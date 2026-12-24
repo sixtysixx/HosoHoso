@@ -5,7 +5,7 @@
 //   \p{N}{1,3}
 //   [\x{4e00}-\x{9fa5}\x{3040}-\x{309f}\x{30a0}-\x{30ff}]+
 //   [!"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{|}~][A-Za-z]+|[^\r\n\p{L}\p{P}\p{S}]?[\p{L}\p{M}]+| ?[\p{P}\p{S}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+
-// by hand, without backtracking. tools/tokenizer.py runs the regexes themselves; the parity test holds the two together.
+// by hand, without backtracking. tools/HosoVerify/checks/python/tokenizer.py runs the regexes themselves; the parity test holds the two together.
 #include "models/deepseek41/adapter.hpp"
 
 #include "unicode_flags.hpp"

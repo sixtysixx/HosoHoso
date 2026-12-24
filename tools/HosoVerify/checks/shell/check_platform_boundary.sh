@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Engine code outside engine/src/platform and engine/include/hosohoso/platform must not use raw OS calls or platform macros.
-# tests/platform tests the backends themselves and is allowed like engine/src/platform. tools/platform_boundary.allow lists the files that still do, with their hit counts. A count may only go down:
+# tests/platform tests the backends themselves and is allowed like engine/src/platform. tools/HosoVerify/checks/python/platform_boundary.allow lists the files that still do, with their hit counts. A count may only go down:
 # a higher count fails, and a lower one fails too until the allowlist is lowered to match.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../../../.."
 
-allow=tools/platform_boundary.allow
+allow=tools/HosoVerify/checks/python/platform_boundary.allow
 pattern='_WIN32|_MSC_VER|__linux__|__unix__|windows\.h|sys/mman\.h|unistd\.h|sys/stat\.h|\bmmap\(|\bmunmap\(|madvise|posix_fadvise|sched_setaffinity|pthread_|VirtualAlloc|CreateFileW?\b|__builtin_(ctz|ia32|cpu_supports)|__attribute__\(\(target|\bdlopen\(|\bwaitpid\(|"/proc/|"/sys/'
 
 declare -A allowed
@@ -28,8 +28,8 @@ while IFS=: read -r path count; do
     status=1
   fi
 done < <(git grep -cE "${pattern}" -- engine/src engine/include tools tests \
-           ':!engine/src/platform' ':!engine/include/hosohoso/platform' ':!tests/platform' ':!engine/src/kernels/cpu/ggml' ':!*stb_image.h' \
-           ':!*.py' ':!tools/check_platform_boundary.sh' ':!tools/platform_boundary.allow' || true)
+           ':!engine/src/platform' ':!engine/include/hosohoso/platform' ':!tools/HosoVerify/tests/cpp/platform' ':!engine/src/kernels/cpu/ggml' ':!*stb_image.h' \
+           ':!*.py' ':!tools/HosoVerify/checks/shell/check_platform_boundary.sh' ':!tools/HosoVerify/checks/python/platform_boundary.allow' || true)
 
 for path in "${!allowed[@]}"; do
   if [[ -z "${seen[${path}]:-}" ]]; then

@@ -67,7 +67,7 @@ public:
     /// made it give up, so the turn's tokens find the card as full as the start planned it.
     void end_prompt() override;
     /// What the expert tier has served since the session opened: the serve reporting layer's source for the stats
-    /// line's expert split and for the `DONE` line a client counts decode experts from (`tools/ppl_gate.py`). The
+    /// line's expert split and for the `DONE` line a client counts decode experts from (`tools/HosoVerify/checks/python/ppl_gate.py`). The
     /// inherited answer is zeros, which reads as a request that touched no experts.
     ExpertCounts expert_counts() const override;
     /// The experts each card holds now, for the console `stats` command's per-card lines: the main tier's arenas, the

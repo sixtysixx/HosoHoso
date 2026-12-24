@@ -6,7 +6,10 @@ from collections import Counter
 from pathlib import Path
 import re
 
-ROOT = Path(__file__).resolve().parents[1]
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools" / "benchmarks"))
 
 import distillkit_sft as dk  # noqa: E402

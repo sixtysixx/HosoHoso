@@ -34,6 +34,9 @@ import checkpoint as C
 import hy4flash_bf16 as H
 import model_sections as S
 
+import pathlib as _hv_path, sys as _hv_sys
+_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+_hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import ggufq  # noqa: E402
@@ -52,7 +55,7 @@ FLOAT_TYPES = ("F32", "BF16", "F16")
 # rows (kernels/cpu/pool.cpp native_gu_range) have no softcapped SwiGLU. Down rows are 1152 wide: 32- or 64-value blocks.
 STORED_GATE_UP_TYPES = frozenset({"Q8_0", "IQ1_S", "IQ1_M", "IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_XXS", "IQ3_S"})
 STORED_DOWN_TYPES = frozenset({"Q8_0", "Q2_0", "IQ4_NL"})
-# Quantized types tools/ggufq.py dequantizes (dense tensors are rounded from their values to the engine's types).
+# Quantized types tools/HosoVerify/checks/python/ggufq.py dequantizes (dense tensors are rounded from their values to the engine's types).
 DEQUANT_TYPES = frozenset(t.name for t in ggufq.GGMLQuantizationType if t.name not in FLOAT_TYPES)
 
 # Attention projection suffixes (after `blk.N.`) that the inkling2 engine requires in Q8_0.

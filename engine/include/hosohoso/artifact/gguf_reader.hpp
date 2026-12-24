@@ -4,7 +4,7 @@
 #pragma once
 // src/artifact/gguf_reader.cpp - GGUF v3 reader, mmap, no ggml dependency.
 //
-// The C++ counterpart of tools/gguf_reader.py (written
+// The C++ counterpart of tools/HosoVerify/checks/python/gguf_reader.py (written
 // because gguf-py cannot represent type 42 / Q2_0). It must:
 //   * mmap the file and parse header, metadata KV (ALL value types incl. arrays), tensor directory
 //   * be multi-shard aware (split.* keys)

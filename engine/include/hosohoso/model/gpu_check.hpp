@@ -1,7 +1,7 @@
 // include/hosohoso/model/gpu_check.hpp - the several-GPUs conformance check (docs/architecture/multi-gpu.md): a prompt and its greedy
 // continuation through the session interface only, so it names no model. `hosohoso --model FILE --gpu 0,1 --gpu-mode peer
 // --tokens-file F --diag-gpu-check --diag-gpu-trace OUT` records the run; the same command on the reference (one card, or a
-// split with both stages on one GPU) with `--diag-gpu-ref OUT` compares the two. tools/gpu_identity.py runs the pair.
+// split with both stages on one GPU) with `--diag-gpu-ref OUT` compares the two. tools/HosoVerify/checks/python/gpu_identity.py runs the pair.
 #pragma once
 
 #include "hosohoso/model/adapter.hpp"

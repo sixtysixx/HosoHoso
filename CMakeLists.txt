@@ -324,7 +324,7 @@ target_link_libraries(artifact INTERFACE platform warnings)
 
 # `model` is the registry and the adapter interface (shared code may use it). Each model is its own library under
 
-# engine/src/models/<arch>/; `models` is the composition root that registers them. tools/check_model_layering.sh keeps
+# engine/src/models/<arch>/; `models` is the composition root that registers them. tools/HosoVerify/checks/shell/check_model_layering.sh keeps
 
 # shared code from including engine/src/models and models from including each other.
 
@@ -1826,17 +1826,17 @@ if(BUILD_TESTING)
 
   if(NOT WIN32)
 
-    add_test(NAME model_layering COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_model_layering.sh)
+    add_test(NAME model_layering COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tools/HosoVerify/checks/shell/check_model_layering.sh)
 
     set_property(TEST model_layering APPEND PROPERTY LABELS cpu)
 
     # no load before a programmatic dependent's grid dependency wait reads more than the audited data: the shared
 
-    # and Qwen4 kernels' SASS against tools/pdl_order.allow (no GPU)
+    # and Qwen4 kernels' SASS against tools/HosoVerify/checks/python/pdl_order.allow (no GPU)
 
     if(HOSOHOSO_MODEL_QWEN4EXP)
 
-      add_test(NAME pdl_order COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_pdl_order.py
+      add_test(NAME pdl_order COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/HosoVerify/checks/python/check_pdl_order.py
 
                --cuobjdump ${CUDAToolkit_BIN_DIR}/cuobjdump
 
@@ -3346,7 +3346,7 @@ target_link_libraries(iq_parity PRIVATE kernels ${_gpu_runtime_target})
 
 hosohoso_embed_manifest(iq_parity)
 
-# the i-quant fixtures are generated, not shipped.  tools/iq_fixture.py needs python3 + numpy
+# the i-quant fixtures are generated, not shipped.  tools/HosoVerify/checks/python/iq_fixture.py needs python3 + numpy
 
 # and the repository's vendored gguf-py (no pip installs); it writes deterministic fixtures into the
 
@@ -3372,7 +3372,7 @@ set_tests_properties(model_registry_test PROPERTIES TIMEOUT 60)
 
 # writing a community run file under docs/community/runs: formatting cases, and a byte comparison with
 
-# tools/check_benchmarks.py (python3)
+# tools/HosoVerify/checks/python/check_benchmarks.py (python3)
 
 add_executable(community_row_test tools/HosoVerify/tests/cpp/program/community_row_test.cpp)
 
@@ -3484,7 +3484,7 @@ endif()
 
 
 
-# the C++ tokenizer's ids against tools/tokenizer.py over a corpus
+# the C++ tokenizer's ids against tools/HosoVerify/checks/python/tokenizer.py over a corpus
 
 # (-DHOSOHOSO_TOKENIZER_DIR=<a pack's extracted tokenizer/ directory>, with python3 and the regex package)
 
@@ -3562,7 +3562,7 @@ if(NOT _iq_python STREQUAL "")
 
   hosohoso_cpu_test(NAME iq_parity_fixtures
 
-           COMMAND ${_iq_python} ${CMAKE_CURRENT_SOURCE_DIR}/tools/iq_fixture.py
+           COMMAND ${_iq_python} ${CMAKE_CURRENT_SOURCE_DIR}/tools/HosoVerify/checks/python/iq_fixture.py
 
                    --out ${CMAKE_CURRENT_BINARY_DIR}/iq_fixture)
 
@@ -4104,7 +4104,7 @@ endif()
 
 # sanitizer run that cannot see the over-read is caught before a green parity run is believed.  The plain run reads
 
-# inside the allocation and must stay clean.  tools/run_sanitizer.sh runs both under `--padding 65536`.
+# inside the allocation and must stay clean.  tools/HosoVerify/checks/shell/run_sanitizer.sh runs both under `--padding 65536`.
 
 add_executable(red_control tools/HosoVerify/tests/cpp/kernels/red_control.cu)
 

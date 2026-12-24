@@ -6,7 +6,10 @@ import subprocess
 import sys
 import unittest
 
-HOSOHOSO_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+HOSOHOSO_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "tools", "hosohoso"))
 
 
 class TestAutoCompressVision(unittest.TestCase):

@@ -1,6 +1,6 @@
 # Community benchmark auto-merge and /review
 
-Two workflows (community auto-merge and the `/review` comment) call OpenAI-compatible models through `tools/llm_review.py` (urllib, no dependencies).
+Two workflows (community auto-merge and the `/review` comment) call OpenAI-compatible models through `tools/HosoVerify/checks/python/llm_review.py` (urllib, no dependencies).
 
 ## Community auto-merge
 
@@ -8,7 +8,7 @@ Two workflows (community auto-merge and the `/review` comment) call OpenAI-compa
 
 Order, enforced by the workflow and by `llm_review.decide`:
 
-1. **Gate** (`tools/community_gate.py`, no secrets). Any failure stops here: no model call, label `community-needs-changes` and a comment with the reasons.
+1. **Gate** (`tools/HosoVerify/checks/python/community_gate.py`, no secrets). Any failure stops here: no model call, label `community-needs-changes` and a comment with the reasons.
    - only files under `docs/community/runs/` changed (`MODEL/ID.json`, one row each), and each was added, modified or deleted. Anything else is a failure with its reason, including `preset.json` and `docs/community/benchmarks.json`. A modified or added file must be valid for `check_benchmarks.py`: the house format byte for byte, the folder of the model's slug and the id of its setup as its name, and no other file with the same setup (submitter, model, quant and hardware). At most 12 files are added or modified. The base is the commit the branch started from (the merge base), read from that commit's `docs/community/runs/`. What each change does:
      - an added file is a new row;
      - a modified file is an updated row, checked like a new one; it can merge automatically only when the pull request author's login is the `submitter` of the row both before and after (case-insensitive), otherwise it goes to a person (`community-needs-review`);
@@ -18,7 +18,7 @@ Order, enforced by the workflow and by `llm_review.decide`:
    - `engine_args` holds only `--gpu`, `--gpu-mode`, `--gpu-share`, `--max-context` and `--kv` with valid values (the preset's own arguments; `hosohoso-bench --community` refuses any other flag);
    - `commit` is an ancestor of `origin/main`, so it is a build of this repository;
    - numbers, for each added or modified file: `decode_tps` and `prefill_16k_tps` within 2.5x outside the lowest and highest earlier row of the same model, GPU name and GPU count; decode at most 2000 and prefill at most 40000 tok/s; `prefill_64k_tps / prefill_16k_tps` between 0.3 and 6. A card or model with no earlier row has nothing to compare with, so it goes to a person without a model call.
-2. **Model review** (only after a pass, `tools/llm_review.py`). It sees the added and modified rows and the check results, reasoning effort `none`, temperature 0, with the rows declared untrusted data. It answers `{"verdict": "auto_merge" | "needs_human" | "reject", "reason": "..."}`; anything else, a timeout, an API error or a missing key is `needs_human`. It can only downgrade: the one merge needs a passing gate and `auto_merge`.
+2. **Model review** (only after a pass, `tools/HosoVerify/checks/python/llm_review.py`). It sees the added and modified rows and the check results, reasoning effort `none`, temperature 0, with the rows declared untrusted data. It answers `{"verdict": "auto_merge" | "needs_human" | "reject", "reason": "..."}`; anything else, a timeout, an API error or a missing key is `needs_human`. It can only downgrade: the one merge needs a passing gate and `auto_merge`.
 3. **Act** (`community_apply.py`, job `act`).
    - `auto_merge`: squash-merge, pinned to the reviewed head commit (`--match-head-commit`), with the App token.
    - `needs_human`: label `community-needs-review` and a review request to jesdga95.
@@ -35,7 +35,7 @@ Security model: the review runs from base code with secrets only in the one mode
 3. GitHub App (`hosohoso-code-review-bot`), which merges and also posts the community and `/review` comments (they fall back to `github-actions` while it is not configured): Settings, Developer settings, GitHub Apps, New. Name it such as `hosohoso-code-review-bot`, no webhook, repository permissions Contents: read and write, Pull requests: read and write, installable on this account only. Generate a private key. Install it on `jesdga95/basalt` only.
 4. Repository variable `HOSOHOSO_REVIEW_APP_CLIENT_ID` (the App's client ID) and secret `HOSOHOSO_REVIEW_APP_PRIVATE_KEY` (the whole `.pem`).
 5. Ruleset `main` (Settings, Rules, Rulesets): Bypass list, Add bypass, choose the App, mode "Always". The ruleset requires a pull request, which the merge API call would otherwise fail; the bypass lets the App's squash merge through while everyone else still needs a pull request. No status checks are required.
-6. Run `python3 tools/community_calibrate.py --review` with `LLM_API_KEY`, `LLM_BASE_URL` and `CODE_REVIEW_MODEL` in the environment and look at the table.
+6. Run `python3 tools/HosoVerify/checks/python/community_calibrate.py --review` with `LLM_API_KEY`, `LLM_BASE_URL` and `CODE_REVIEW_MODEL` in the environment and look at the table.
 7. After shadow runs on real pull requests look right, set `COMMUNITY_AUTOMERGE` to `live`. Setting anything else turns merging off again.
 
 ## /review
@@ -51,7 +51,7 @@ A comment on a pull request that starts with `/review` and is written by `jesdga
 
 `deep` counts only as the first word. The rest of the comment, newlines kept, is the focus. The footer names the model. `/review`, `/review deep` and `/ask` run at `medium` reasoning effort. It also approves the pull request's CI runs that wait for a maintainer (a fork's first runs, `action_required` on its head commit), so `/review` is the "Approve and run workflows" click too. The workflow reacts with 👀 while it runs, reads the diff with `gh pr diff` (data; no checkout of the pull request), and posts one comment.
 
-`tools/code_review.py` splits the diff per file, skips generated, data and binary files (`data/`, `*.ids`, lock files, images, the community table), numbers the new-file lines, cuts a file past about 6k tokens at a hunk, sends chunks of about 7k tokens within a 40k token budget, and tells the model the rules of `AGENTS.md` and `CONTRIBUTING.md`. Replies must match the review schema (a two-to-three sentence plain summary, a verdict and the findings); the comment opens with the verdict in bold (**Merge**, **Merge with changes**, **Product decision** or **Needs additional review**; with several parts the worst one, and a part that failed makes it Needs additional review), then the summary, a **Product decision:** line naming any changed default, user-visible behavior, removed option or new dependency (flagged even when the code is right), then the validated findings ranked high to low with `file:line`, or `No findings.` Parts that failed or were skipped are named.
+`tools/HosoVerify/checks/python/code_review.py` splits the diff per file, skips generated, data and binary files (`data/`, `*.ids`, lock files, images, the community table), numbers the new-file lines, cuts a file past about 6k tokens at a hunk, sends chunks of about 7k tokens within a 40k token budget, and tells the model the rules of `AGENTS.md` and `CONTRIBUTING.md`. Replies must match the review schema (a two-to-three sentence plain summary, a verdict and the findings); the comment opens with the verdict in bold (**Merge**, **Merge with changes**, **Product decision** or **Needs additional review**; with several parts the worst one, and a part that failed makes it Needs additional review), then the summary, a **Product decision:** line naming any changed default, user-visible behavior, removed option or new dependency (flagged even when the code is right), then the validated findings ranked high to low with `file:line`, or `No findings.` Parts that failed or were skipped are named.
 
 ## /ask
 
@@ -62,11 +62,11 @@ A comment that starts with `/ask`, from the same author as `/review`, runs the s
 /ask how does modelfile.py decide the quantization?
 ```
 
-`tools/code_review.py --ask` makes one request: the question, the pull request's title and description, the diff (the files the question names by path or file name come first, then the rest in order) and the changed files whole, within the size of one review request. The model answers in plain markdown, cites `file:line`, says what is missing when the material does not answer, and has no verdict and no findings. It runs nothing, so an example output (a payload, a log line) is built from the code and tests and labeled as constructed. Files that did not fit are named under the answer. The answer is posted as text with links, images, HTML and `@` mentions neutralized, cut at 8,000 characters, under the marker `<!-- hosohoso-code-ask -->` and a footer naming the model. Unlike `/review`, `/ask` does not approve the pull request's waiting CI runs. Each `/ask` stands alone: earlier comments are not given to the model.
+`tools/HosoVerify/checks/python/code_review.py --ask` makes one request: the question, the pull request's title and description, the diff (the files the question names by path or file name come first, then the rest in order) and the changed files whole, within the size of one review request. The model answers in plain markdown, cites `file:line`, says what is missing when the material does not answer, and has no verdict and no findings. It runs nothing, so an example output (a payload, a log line) is built from the code and tests and labeled as constructed. Files that did not fit are named under the answer. The answer is posted as text with links, images, HTML and `@` mentions neutralized, cut at 8,000 characters, under the marker `<!-- hosohoso-code-ask -->` and a footer naming the model. Unlike `/review`, `/ask` does not approve the pull request's waiting CI runs. Each `/ask` stands alone: earlier comments are not given to the model.
 
 ## Community table sync
 
-`community-sync.yml` runs on every push to `main` that touches `docs/community/runs/**` or `docs/community/preset.json`, and by hand (`workflow_dispatch`). It runs `tools/community_sync.py`, which rebuilds the Cloudflare D1 table the landing page's `/api/runs` reads: all runs are deleted and every run file inserted again, so the table never drifts from the files.
+`community-sync.yml` runs on every push to `main` that touches `docs/community/runs/**` or `docs/community/preset.json`, and by hand (`workflow_dispatch`). It runs `tools/HosoVerify/checks/python/community_sync.py`, which rebuilds the Cloudflare D1 table the landing page's `/api/runs` reads: all runs are deleted and every run file inserted again, so the table never drifts from the files.
 
 - Setup (once): secret `CLOUDFLARE_D1_TOKEN` (a token that may edit D1), variables `CLOUDFLARE_ACCOUNT_ID` and `COMMUNITY_D1_ID` (the `hosohoso-community` database). A missing value fails the run by name; there is no fallback.
 - Tables, made by the script when missing: `runs(gen, id, model, data)` with the row's JSON in `data`, and `meta(key, value)` holding the preset and the live generation. A change of the row format needs no migration.
@@ -76,4 +76,4 @@ A comment that starts with `/ask`, from the same author as `/review`, runs the s
 
 ## Tests
 
-`tools/test_community_gate.py` (gate with fixture files, the mode rule, workflow structure), `tools/test_community_sync.py` (the table sync) and `tools/test_llm_review.py` (client against a local HTTP server, verdict parsing, review chunking) run in the CI lint job.
+`tools/HosoVerify/tests/Python/test_community_gate.py` (gate with fixture files, the mode rule, workflow structure), `tools/HosoVerify/tests/Python/test_community_sync.py` (the table sync) and `tools/HosoVerify/tests/Python/test_llm_review.py` (client against a local HTTP server, verdict parsing, review chunking) run in the CI lint job.

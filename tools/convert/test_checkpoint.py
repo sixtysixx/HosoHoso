@@ -11,6 +11,9 @@ from pathlib import Path
 
 import numpy as np
 
+import pathlib as _hv_path, sys as _hv_sys
+_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+_hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import checkpoint as C  # noqa: E402
@@ -18,7 +21,7 @@ import model_sections as S  # noqa: E402
 
 try:
     import regex  # noqa: F401
-except ImportError:      # the converter's tokenizer (tools/tokenizer.py) needs the regex package
+except ImportError:      # the converter's tokenizer (tools/HosoVerify/checks/python/tokenizer.py) needs the regex package
     regex = None
 # a conversion that writes the pack's tokenizer needs regex (requirements.txt): skipped without it
 needs_regex = unittest.skipUnless(regex is not None, "needs the regex package (the converter's tokenizer; requirements.txt)")

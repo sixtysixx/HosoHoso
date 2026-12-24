@@ -166,7 +166,7 @@ void synthetic() {
     CHECK((pieces("\xFF" "abc") == std::vector<std::string>{"\xFF" "abc"}));
 }
 
-// The pieces the glm4 expression fixes. Each expected split comes from the reference expression that tools/tokenizer.py
+// The pieces the glm4 expression fixes. Each expected split comes from the reference expression that tools/HosoVerify/checks/python/tokenizer.py
 // ships for the same pre-type, so the two implementations are checked against one another, not against my reading of it.
 // The cases are chosen where glm4 and qwen35 part company: a word run is \p{L} alone (a combining mark starts a piece),
 // a digit run holds at most three digits, and the punctuation class keeps the marks.
@@ -228,7 +228,7 @@ void glm4_pieces() {
     }
 }
 
-// The pieces the tekken-num3 expression fixes, taken from the reference expression in tools/tokenizer.py.
+// The pieces the tekken-num3 expression fixes, taken from the reference expression in tools/HosoVerify/checks/python/tokenizer.py.
 void tekken_pieces() {
     struct Case { const char* text; std::vector<std::string> pieces; };
     const std::vector<Case> cases = {

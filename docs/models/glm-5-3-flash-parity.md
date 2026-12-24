@@ -38,7 +38,7 @@ Back to the [model guide](glm-5-3-flash.md).
 
 - Engine against **llama.cpp over the same IQ1_S bytes** - two engines, one set of weights, so this measures
 
-  HosoHoso's decode path and not the quantisation. `tools/ppl_gate.py`, 20 chunks of wikitext-2, 255 scored rows
+  HosoHoso's decode path and not the quantisation. `tools/HosoVerify/checks/python/ppl_gate.py`, 20 chunks of wikitext-2, 255 scored rows
 
   each, the tier pinned (`--diag-tier-vram 8`), the drafter off the scored rows:
 
@@ -78,7 +78,7 @@ Back to the [model guide](glm-5-3-flash.md).
 
   Reproduce it with
 
-  `python3 tools/ppl_gate.py --model GLM5.3-Flash-UD-IQ1_S.hosohoso --base <llama.cpp's .kld> --out <dir> --architecture other --chunks 20`
+  `python3 tools/HosoVerify/checks/python/ppl_gate.py --model GLM5.3-Flash-UD-IQ1_S.hosohoso --base <llama.cpp's .kld> --out <dir> --architecture other --chunks 20`
 
   and the engine's own flags after it, which the gate hands to the engine: `--gpu 0 --vram-reserve-mib 512
 
@@ -98,7 +98,7 @@ chunks of wikitext-2, `glm5-bf16-base.kld` ([Hugging Face](https://huggingface.c
 
 sha256 `374d93d6e2719f2de50cfb0076d2c040f9039f1ad6fb0e029cf8bc073f98de48`). Its perplexity is 3.2276, and 3.2260 over
 
-the 25,500 rows the gate scores: `tools/ppl_gate.py --base-stats` reading the file on its own, which is the figure the
+the 25,500 rows the gate scores: `tools/HosoVerify/checks/python/ppl_gate.py --base-stats` reading the file on its own, which is the figure the
 
 engine's own base column reproduces.
 
@@ -152,7 +152,7 @@ a lossy expert layer shows up largest exactly where the base is sure.
 
 Reproduce it with
 
-`python3 tools/ppl_gate.py --model GLM5.3-Flash-UD-IQ1_S.hosohoso --base glm5-bf16-base.kld --out <dir> --architecture other --chunks 100`
+`python3 tools/HosoVerify/checks/python/ppl_gate.py --model GLM5.3-Flash-UD-IQ1_S.hosohoso --base glm5-bf16-base.kld --out <dir> --architecture other --chunks 100`
 
 and the engine's own flags after it, `--gpu 0 --vram-reserve-mib 512 --diag-tier-vram 8`. Over the first 20 chunks these
 

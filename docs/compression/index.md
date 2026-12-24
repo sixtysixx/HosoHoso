@@ -66,13 +66,13 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | GUI | `tools/hosohoso/gui/` | Wails3 app (`appservice.go`, `main.go`, `frontend/`) |
 
-| Component tests | `tools/hosohoso/tests/` | `test_hosohoso.py`, `test_knowledge_data.py`, `test_abliterate.py`, `test_oathburn_stage.py` |
+| Component tests | `tools/HosoVerify/tests/Python/` | `test_hosohoso.py`, `test_knowledge_data.py`, `test_abliterate.py`, `test_oathburn_stage.py` |
 
 | Shared helpers | `tools/hosohoso/common/` | `gguf_io.py`, `resolve_hf.py` |
 
 | Benchmarks | `tools/benchmarks/` | `fetch_benchmarks.py`, `run_benchmarks.py`, `run_model_matrix.py`, `make_finetune_data.py`, `distillkit_sft.py`, `tool_calling.py`, `lean_facts.py` |
 
-| Benchmark invariants | `tests/lean/` | `BenchmarkInvariants.lean`, exercised by `tools/test_benchmarks_lean.py` |
+| Benchmark invariants | `tests/lean/` | `BenchmarkInvariants.lean`, exercised by `tools/HosoVerify/tests/Python/test_benchmarks_lean.py` |
 
 | Migrations | `tools/migrations/` | `hosohoso_v1_to_v2.py`, `config_v1_to_v2.py` |
 
@@ -94,7 +94,7 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | `tools/hosohoso/gui/` | Wails3 GUI app (Go backend + vanilla-JS frontend); exe at `tools/hosohoso/gui/bin/hosotoolkit.exe` |
 
-| `tools/hosohoso/tests/` | Unit tests for compression, knowledge, abliteration, and Oathburn stage scripts |
+| `tools/HosoVerify/tests/Python/` | Unit tests for compression, knowledge, abliteration, and Oathburn stage scripts |
 
 | `tools/benchmarks/` | Benchmark catalog/adapters, runner, model matrix, SFT generation, DistillKit launcher, Lean facts |
 

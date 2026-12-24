@@ -43,9 +43,9 @@ before the next decode window.
 Forced-window identity (the same window width must give the same rows):
 
 ```sh
-python3 tools/ppl_gate.py --model PACK.hosohoso --architecture qwen4exp --engine-bin bin/hosohoso --base flashnext-bf16-base.kld \
+python3 tools/HosoVerify/checks/python/ppl_gate.py --model PACK.hosohoso --architecture qwen4exp --engine-bin bin/hosohoso --base flashnext-bf16-base.kld \
     --chunks 20 --t {1|3|7} --out DIR --expert-cache N --kv int8 --resident-experts --peer-exclusive --prefill auto
-python3 tools/ppl_gate.py --diff DIR1/rows.tsv DIR7/rows.tsv
+python3 tools/HosoVerify/checks/python/ppl_gate.py --diff DIR1/rows.tsv DIR7/rows.tsv
 ```
 
 MTP on and off, token by token: one engine session per configuration over `--serve`:
@@ -62,7 +62,7 @@ Batch slots against solo requests, one build: each fixture prompt solo, alone in
 with the prompt-to-slot order rotated, token by token against the solo run (drafting off):
 
 ```sh
-python3 tools/greedy_identity.py --slots bin/hosohoso --model PACK.hosohoso -- --expert-cache N --kv int8
+python3 tools/HosoVerify/checks/python/greedy_identity.py --slots bin/hosohoso --model PACK.hosohoso -- --expert-cache N --kv int8
 ```
 
 A row's bits do not depend on its slot, its place in the window or the window's width, solo or batched. What can differ
@@ -78,7 +78,7 @@ for quick checks and reproducing those numbers.
 
 ### The gate
 
-`hosohoso-bench --kld --kld-base FILE` runs the gate. `tools/ppl_gate.py` runs it offline against a built engine ([commands](#reproduce-the-reference)).
+`hosohoso-bench --kld --kld-base FILE` runs the gate. `tools/HosoVerify/checks/python/ppl_gate.py` runs it offline against a built engine ([commands](#reproduce-the-reference)).
 
 - **Text:** wikitext-2 in 512-token chunks. The first 256 tokens of each chunk are prefilled.
 - **Scored rows:** 256 to 510, through the decode path in verify windows of `--kld-t` tokens (default 3). The window tokens are the

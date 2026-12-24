@@ -63,14 +63,14 @@ jobs:
           AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           set -euo pipefail
-          python3 tools/community_gate.py "${RUNNER_TEMP}/base" "${RUNNER_TEMP}/head" "${AUTHOR}" \
+          python3 tools/HosoVerify/checks/python/community_gate.py "${RUNNER_TEMP}/base" "${RUNNER_TEMP}/head" "${AUTHOR}" \
             "${RUNNER_TEMP}/changed.json" "${RUNNER_TEMP}/gate.json"
           echo "status=$(jq -r .status "${RUNNER_TEMP}/gate.json")" >> "${GITHUB_OUTPUT}"
 
       # A gate that did not pass never reaches the model: this step has no secrets and refuses the call.
       - name: Outcome without the model
         if: steps.gate.outputs.status != 'pass'
-        run: python3 tools/llm_review.py --no-model "${RUNNER_TEMP}/gate.json" "${RUNNER_TEMP}/outcome.json"
+        run: python3 tools/HosoVerify/checks/python/llm_review.py --no-model "${RUNNER_TEMP}/gate.json" "${RUNNER_TEMP}/outcome.json"
 
       - name: Model review (only after the gate passed)
         if: steps.gate.outputs.status == 'pass'
@@ -78,7 +78,7 @@ jobs:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
           CODE_REVIEW_MODEL: ${{ vars.CODE_REVIEW_MODEL }}
-        run: python3 tools/llm_review.py "${RUNNER_TEMP}/gate.json" "${RUNNER_TEMP}/outcome.json"
+        run: python3 tools/HosoVerify/checks/python/llm_review.py "${RUNNER_TEMP}/gate.json" "${RUNNER_TEMP}/outcome.json"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -108,7 +108,7 @@ jobs:
       - name: Plan (only the exact value "live" merges)
         env:
           MODE: ${{ vars.COMMUNITY_AUTOMERGE }}
-        run: python3 tools/community_apply.py "${RUNNER_TEMP}/outcome.json" "${MODE}" "${RUNNER_TEMP}/plan.json"
+        run: python3 tools/HosoVerify/checks/python/community_apply.py "${RUNNER_TEMP}/outcome.json" "${MODE}" "${RUNNER_TEMP}/plan.json"
 
       # Comments (and the reaction) are posted as the GitHub App (basalt-code-review-bot) when it is configured; the token
       # is pull-requests write only. Without the App they fall back to the workflow's own token.

@@ -1,6 +1,6 @@
 """`hosohoso serve` hands the Python server its arguments, with MODEL.hosohoso and the --config/--model paths made absolute.
 
-    HOSOHOSO_BIN=bin/hosohoso python3 -m unittest tools.test_serve_launcher
+    HOSOHOSO_BIN=bin/hosohoso python3 -m unittest tools.HosoVerify.tests.Python.test_serve_launcher
 """
 import os
 import subprocess
@@ -8,7 +8,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+ROOT = Path(__file__).resolve().parents[4]
 ENGINE = Path(os.environ.get("HOSOHOSO_BIN", ROOT / "bin" / "hosohoso")).resolve()
 
 

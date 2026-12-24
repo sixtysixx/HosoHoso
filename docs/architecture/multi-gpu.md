@@ -114,7 +114,7 @@ given `gpu-share` is used for every use; otherwise the default depends on what i
 | Split's driver | `engine/include/hosohoso/model/split_hooks.hpp`, `engine/src/model/split_hooks.cpp` |
 | Transfers: peer access for every pair, device-to-device or host-staged copies, link probes | `engine/include/hosohoso/core/card_link.hpp` |
 | Prompt stages and peer expert storage | `core/prompt_stage.hpp`, `core/peer_experts.hpp`, `core/expert_tier.cpp` |
-| The conformance check | `engine/include/hosohoso/model/gpu_check.hpp`, `--diag-gpu-check`, `tools/gpu_identity.py` |
+| The conformance check | `engine/include/hosohoso/model/gpu_check.hpp`, `--diag-gpu-check`, `tools/HosoVerify/checks/python/gpu_identity.py` |
 
 The flow is the same for every model: parse and narrow the cards; check `gpu_modes()` (an unsupported mode, or more cards than the
 mode takes, is refused before the load and in `--gpu-plan`); the model states what it can divide, the shared layer deals or cuts
@@ -227,7 +227,7 @@ prompt in one prefill call (a long one takes the model's chunks and any prompt s
 logits and pick to T. The same command on the reference with `--diag-gpu-ref T` feeds T's picks (no step on two texts) and
 compares: bitwise steps, greedy identity, KLD (mean, worst), top-1; exit 0 only when bitwise.
 
-- `tools/gpu_identity.py` compares greedy tokens through the serving engine (`--ref-engine`: another build) for each fixture
+- `tools/HosoVerify/checks/python/gpu_identity.py` compares greedy tokens through the serving engine (`--ref-engine`: another build) for each fixture
   prompt; `--logits` also compares every accepted row's logits bitwise (Flash-Next). It is the only check Flash-Next's serving
   engine offers.
 
@@ -263,4 +263,4 @@ KLD, not a bug.
 
 3. Override `gpu_report` when the model has a split or extra words for a peer.
 
-4. Check it against its reference in the table above with `--diag-gpu-check`, and with `tools/gpu_identity.py` through the server.
+4. Check it against its reference in the table above with `--diag-gpu-check`, and with `tools/HosoVerify/checks/python/gpu_identity.py` through the server.

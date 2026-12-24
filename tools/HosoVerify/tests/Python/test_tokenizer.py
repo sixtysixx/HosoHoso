@@ -1,7 +1,7 @@
 """The tokenizer's piece memo changes speed, never ids; the files it extracts are the same bytes on every OS.
 
-    python3 -m unittest tools.test_tokenizer
-    HOSOHOSO_TOKENIZER_DIR=<pack>/tokenizer python3 -m unittest tools.test_tokenizer   # also the real vocabulary
+    python3 -m unittest tools.HosoVerify.tests.Python.test_tokenizer
+    HOSOHOSO_TOKENIZER_DIR=<pack>/tokenizer python3 -m unittest tools.HosoVerify.tests.Python.test_tokenizer   # also the real vocabulary
 """
 import json
 import os
@@ -11,7 +11,10 @@ import unittest
 from collections import Counter
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "checks" / "python"))
 import tokenizer as T  # noqa: E402
 
 CORPUS = [

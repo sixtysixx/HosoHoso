@@ -2,7 +2,7 @@
 //
 // Tables load from the pack's tokenizer files (vocab.json, merges.txt, token_type.json). encode() splits the text at
 // special-token literals, pre-tokenizes the plain spans with the qwen35 rules, and merges each piece by lowest rank
-// first. The ids equal tools/tokenizer.py's. Nothing here knows a GPU or an OS. One thread encodes at a time.
+// first. The ids equal tools/HosoVerify/checks/python/tokenizer.py's. Nothing here knows a GPU or an OS. One thread encodes at a time.
 #pragma once
 
 #include <cstddef>

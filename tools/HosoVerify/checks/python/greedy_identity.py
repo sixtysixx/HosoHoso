@@ -1,7 +1,7 @@
 """Do two engine builds produce the same greedy tokens? Does a request's output depend on batching or its slot?
 
-    python3 tools/greedy_identity.py REF_BIN NEW_BIN --model FILE.hosohoso [--fixtures DIR] [--tokens N] [-- ENGINE ARGS...]
-    python3 tools/greedy_identity.py --slots BIN --model FILE.hosohoso [--fixtures DIR] [--tokens N] [-- ENGINE ARGS...]
+    python3 tools/HosoVerify/checks/python/greedy_identity.py REF_BIN NEW_BIN --model FILE.hosohoso [--fixtures DIR] [--tokens N] [-- ENGINE ARGS...]
+    python3 tools/HosoVerify/checks/python/greedy_identity.py --slots BIN --model FILE.hosohoso [--fixtures DIR] [--tokens N] [-- ENGINE ARGS...]
 
 Each binary runs as `--serve` with BASE plus any flags after `--` (which replace BASE values). The bench fixtures'
 prompts (conv, struct, prose: comma-separated token ids per line; the model's own folder of them when the fixtures have
@@ -28,6 +28,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from model_file import ModelFile  # noqa: E402

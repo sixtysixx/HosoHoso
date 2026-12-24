@@ -10,7 +10,10 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[3]
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+ROOT = Path(__file__).resolve().parents[4]
 STAGE_DIR = ROOT / "tools" / "hosohoso" / "finetune"
 sys.path.insert(0, str(STAGE_DIR))
 

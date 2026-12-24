@@ -8,13 +8,13 @@ when there are two visible GPUs, --gpu 0,1 --gpu-mode peer (--gpu-mode goes only
 that names one card drops it). `--architecture qwen4exp` also disables adaptive swaps so placement stays
 fixed. Flags passed after the tool's options replace these defaults.
 
-  python3 tools/ppl_gate.py --model FILE.hosohoso --architecture qwen4exp|inkling2|other \
+  python3 tools/HosoVerify/checks/python/ppl_gate.py --model FILE.hosohoso --architecture qwen4exp|inkling2|other \
                              --base base.kld --out DIR [--engine-bin BIN] [--chunks 20] [--t 3]
                              [--gpu 0 ...]
-  python3 tools/ppl_gate.py --report DIR/rows.tsv          # summary of a finished run
-  python3 tools/ppl_gate.py --base-stats base.kld          # what the base says alone: llama.cpp's perplexity
-  python3 tools/ppl_gate.py --diff A/rows.tsv B/rows.tsv   # row by row: identical rows, largest NLL/KLD change
-  python3 tools/ppl_gate.py --model F --base B --out D --architecture other --chunks 1 --repeat 2
+  python3 tools/HosoVerify/checks/python/ppl_gate.py --report DIR/rows.tsv          # summary of a finished run
+  python3 tools/HosoVerify/checks/python/ppl_gate.py --base-stats base.kld          # what the base says alone: llama.cpp's perplexity
+  python3 tools/HosoVerify/checks/python/ppl_gate.py --diff A/rows.tsv B/rows.tsv   # row by row: identical rows, largest NLL/KLD change
+  python3 tools/HosoVerify/checks/python/ppl_gate.py --model F --base B --out D --architecture other --chunks 1 --repeat 2
       # one chunk scored twice in the same process: the spread between the passes answers in a minute whether a
       #   reused session restarts its recurrent state for every request (a nat says it does not)
 """
@@ -28,7 +28,10 @@ import sys
 import time
 from pathlib import Path
 
-ENGINE_BIN = Path(__file__).resolve().parents[1] / "bin" / "hosohoso"
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+ENGINE_BIN = Path(__file__).resolve().parents[4] / "bin" / "hosohoso"
 SHUTDOWN_TIMEOUT_S = 60
 
 

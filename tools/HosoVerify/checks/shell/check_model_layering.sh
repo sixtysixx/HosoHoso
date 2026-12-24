@@ -2,7 +2,7 @@
 # Layering of the model adapters: shared code never includes a model, and one model never includes another.
 # A model may include shared headers and its own files.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../../../.."
 
 status=0
 
@@ -61,6 +61,6 @@ if [[ -n "${hits}" ]]; then
 fi
 
 # 6. targets, names and token ids: see the script
-python3 tools/check_model_layering.py || status=1
+python3 tools/HosoVerify/checks/python/check_model_layering.py || status=1
 
 exit ${status}

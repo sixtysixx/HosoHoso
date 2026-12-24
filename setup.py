@@ -32,7 +32,7 @@ DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8099
 DEFAULT_CONFIG_PATH = ROOT / "hosohoso_config.json"
 MODELS_JSON_PATH = ROOT / "docs" / "models" / "models.json"
-CMAKE_MODELS_PATH = ROOT / "cmake" / "models.cmake"
+CMAKE_MODELS_PATH = ROOT / "engine" / "cmake" / "models.cmake"
 REQUIREMENTS_PATH = ROOT / "requirements.txt"
 REQUIREMENTS_TEST_PATH = ROOT / "requirements-test.txt"
 

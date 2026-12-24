@@ -1,0 +1,27 @@
+{
+  "$comment": "Copy to ~/.hosoharness/models.json. Custom providers accept api: openai-completions | anthropic-messages, baseUrl, apiKey or apiKeyEnv, headers, and a models list (ids or objects).",
+  "providers": {
+    "pawbs": {
+      "baseUrl": "https://pawbs.example.com/v1",
+      "api": "openai-completions",
+      "apiKeyEnv": "PAWBS_API_KEY",
+      "headers": { "X-Title": "HosoHarness" },
+      "models": [
+        { "id": "deepseek-v4.1-flash-1214", "name": "DeepSeek V4.1 Flash", "contextWindow": "200k", "reasoning": true },
+        { "id": "vision-small", "name": "Vision Small", "vision": true }
+      ]
+    },
+    "my-anthropic-proxy": {
+      "baseUrl": "https://anthropic-proxy.example.com/v1",
+      "api": "anthropic-messages",
+      "apiKey": "sk-ant-...",
+      "models": ["claude-sonnet-4-5"]
+    },
+    "local-llama": {
+      "baseUrl": "http://localhost:8080/v1",
+      "api": "openai-completions",
+      "local": true,
+      "models": [{ "id": "qwen3-coder-30b", "contextWindow": "128k" }]
+    }
+  }
+}

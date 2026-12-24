@@ -9,7 +9,7 @@ producer's buffer before the producer is done.
 
 For every function with an ACQBULK this finds the LDG*.CONSTANT loads reachable from the entry without passing one,
 traces each address back to the kernel parameters it is computed from (p+N: the parameter bytes at offset N; sym: a
-__device__ table) and checks them against tools/pdl_order.allow.  A new kernel, a hoisted load or a changed signature
+__device__ table) and checks them against tools/HosoVerify/checks/python/pdl_order.allow.  A new kernel, a hoisted load or a changed signature
 fails until it is audited and listed.
 
 usage: check_pdl_order.py [--allow FILE] [--cuobjdump PATH] [--jobs N] [--list] PATH...
@@ -24,6 +24,9 @@ import subprocess
 import sys
 from concurrent.futures import ProcessPoolExecutor
 
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 INS = re.compile(r'/\*([0-9a-f]{4,})\*/\s+(.*?)\s*;')
 CBANK = re.compile(r'c\[(0x[0-9a-f]+)\]\[(0x[0-9a-f]+)\]')
 REG = re.compile(r'\b(U?R)(\d+)\b')

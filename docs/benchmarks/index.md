@@ -153,7 +153,7 @@ Measured results: [results.md](results.md) ([results.pdf](results.pdf)) and
 | [`tools/benchmarks/tool_calling.py`](../../tools/benchmarks/tool_calling.py)             | Deterministic tool-calling smoke suite                      |
 | [`tools/benchmarks/lean_facts.py`](../../tools/benchmarks/lean_facts.py)                 | Facts exported to the Lean invariant model                  |
 | [`tests/lean/BenchmarkInvariants.lean`](../../tests/lean/BenchmarkInvariants.lean)       | Lean model of benchmark invariants                          |
-| [`tools/test_benchmarks_lean.py`](../../tools/test_benchmarks_lean.py)                   | Lean invariant tests                                        |
+| [`tools/HosoVerify/tests/Python/test_benchmarks_lean.py`](../../tools/HosoVerify/tests/Python/test_benchmarks_lean.py)                   | Lean invariant tests                                        |
 | [`data/benchmarks/model_matrix.json`](../../data/benchmarks/model_matrix.json)           | Model/preset matrix manifest                                |
 | [`data/benchmarks/catalog.json`](../../data/benchmarks/catalog.json)                     | Benchmark catalog                                           |
 | [`scripts/eval_suite.py`](../../scripts/eval_suite.py)                                   | IFEval and HumanEval runners                                |

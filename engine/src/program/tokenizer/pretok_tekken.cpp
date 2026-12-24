@@ -1,6 +1,6 @@
 // src/program/tokenizer/pretok_tekken.cpp - the tekken pre-tokenizer: the text split into the pieces BPE merges.
 //
-// The splitting rules are the Tekken expression shipped by tools/tokenizer.py and llama.cpp's
+// The splitting rules are the Tekken expression shipped by tools/HosoVerify/checks/python/tokenizer.py and llama.cpp's
 // LLAMA_VOCAB_PRE_TYPE_TEKKEN:
 //   [^\r\n\p{L}\p{N}]?(?:(?=[\p{L}\p{M}])(?:[^a-z]))*(?:(?=[\p{L}\p{M}])(?:[^A-Z]))+
 //   |[^\r\n\p{L}\p{N}]?(?:(?=[\p{L}\p{M}])(?:[^a-z]))+(?:(?=[\p{L}\p{M}])(?:[^A-Z]))*

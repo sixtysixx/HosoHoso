@@ -1855,7 +1855,7 @@ int main(int argc, char** argv) {
                               edit.path.c_str());
         } else {
             hosohoso::log::warn("hosohoso-bench", "the run was not written under %s (%s); save the row above as docs/community/runs/MODEL/ID.json "
-                              "(MODEL: the model name in lower case, ID: see docs/community.md), run python3 tools/check_benchmarks.py --fix on "
+                              "(MODEL: the model name in lower case, ID: see docs/community.md), run python3 tools/HosoVerify/checks/python/check_benchmarks.py --fix on "
                               "docs/community and open a pull request (docs/community.md)", dir.c_str(), why.c_str());
         }
     }

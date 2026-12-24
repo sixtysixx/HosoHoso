@@ -1,11 +1,14 @@
-"""The model registry (engine/src/models/registry_table.cpp) and tools/check_benchmarks.py name the same models, and the registry's
+"""The model registry (engine/src/models/registry_table.cpp) and tools/HosoVerify/checks/python/check_benchmarks.py name the same models, and the registry's
 built binary reads the real packs it is given (the C++ test model_registry_test covers each entry and the quant rules)."""
 import re
 import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools"))
 import check_benchmarks as cb  # noqa: E402
 

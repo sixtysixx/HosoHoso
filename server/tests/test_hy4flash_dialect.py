@@ -21,6 +21,9 @@ from server.service import Service
 from server.tests.test_sleep import SleepyEngine
 from server.util.text import ByteTokenizer
 
+import pathlib as _hv_path, sys as _hv_sys
+_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+_hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 OFFICIAL = (FIXTURES / "hy4_flash_chat_template.jinja").read_text(encoding="utf-8")
 GOLDEN = json.loads((FIXTURES / "hy4_flash_golden.json").read_text(encoding="utf-8"))

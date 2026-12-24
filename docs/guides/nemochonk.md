@@ -71,7 +71,7 @@ or `bin/llama-server.exe`).
 
 llama.cpp PR #35028 (commit `56489a5`) rejects NemoChonk contexts above `indexer_top_k` (2,048) with "sparse attention
 is not implemented, use -c 2048 or less". HosoHoso ships a one-hunk patch at
-`tools/patches/llama_nemochonk_full_context.patch` that removes that guard so the full 1,048,576-token context can load.
+`tools/HosoVerify/patches/llama_nemochonk_full_context.patch` that removes that guard so the full 1,048,576-token context can load.
 
 `bin/llama/` holds the `sm_89` build of `llama-server.exe` and `llama.dll` with the patch applied. Build it with:
 ```cmd
@@ -209,7 +209,7 @@ Notes from the [AtomicChat GGUF build](https://huggingface.co/AtomicChat/NemoCho
 
 - The Nano checkpoint stores BF16 weights alongside `qscale_weight` scales for optional MXFP8 quantization. Their `nemochonk-bf16.patch` drops those scales for BF16 inputs; apply it only if reproducing conversion at the pinned commit.
 
-- Their published GGUF builds are text-only and do not include vision, MTP, or sparse-attention kernels. Upstream PR #35028 also rejects sequences above 2,048 tokens; HosoHoso's `tools/patches/llama_nemochonk_full_context.patch` removes that guard so a patched llama.cpp build can load the full 1,048,576-token context (dense-attention fallback; see above). Sizes range from IQ1_S (23.91 GB) through Q4_K_M (59.05 GB); MXFP4_MOE is 53.38 GB.
+- Their published GGUF builds are text-only and do not include vision, MTP, or sparse-attention kernels. Upstream PR #35028 also rejects sequences above 2,048 tokens; HosoHoso's `tools/HosoVerify/patches/llama_nemochonk_full_context.patch` removes that guard so a patched llama.cpp build can load the full 1,048,576-token context (dense-attention fallback; see above). Sizes range from IQ1_S (23.91 GB) through Q4_K_M (59.05 GB); MXFP4_MOE is 53.38 GB.
 
 - A 24 GB GPU (for example A10) ran IQ1_S with `-ngl 99 -c 2048 -np 1 -b 128 -ub 128`, peaking at about 22.4 GB. On this machine `bin/llama/llama-server.exe` loaded the IQ2_XXS build with `-c 1048576` using the patch.
 

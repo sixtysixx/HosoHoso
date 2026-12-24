@@ -1,7 +1,7 @@
 # Adding a model
 
 A model lives in `engine/src/models/<arch>/` and `engine/include/hosohoso/models/<arch>/`. Shared code never names it
-(`tools/check_model_layering.sh` checks this).
+(`tools/HosoVerify/checks/shell/check_model_layering.sh` checks this).
 
 ## What a model writes
 
@@ -43,7 +43,7 @@ cards any `gpu-mode` takes), `expertsInRam`, `pack` (a Hugging Face URL, or `nul
 - The KV format a community row passes when the model does not take int8, in the same line, if any.
 - Nothing for the quant. It is read from the pack's tensor formats: the routed experts' gate/up type with the most bytes in `experts.layout`, else the quantized dense type with the most bytes. A new tensor type needs its label in `format_label` only when its ggml name is not how the format is written.
 - A test entry in `tests/program/model_registry_test.cpp` (the shape, and a case for any new quant rule).
-- The name in `MODELS` of `tools/check_benchmarks.py` and in [models.json](../models/models.json); `tools/test_model_registry.py` and `tools/test_model_metadata.py` fail when either differs from the table.
+- The name in `MODELS` of `tools/HosoVerify/checks/python/check_benchmarks.py` and in [models.json](../models/models.json); `tools/HosoVerify/tests/Python/test_model_registry.py` and `tools/HosoVerify/tests/Python/test_model_metadata.py` fail when either differs from the table.
 
 Check a real pack with `model_registry_test PACK`, which prints the model and quant it reads.
 
@@ -73,7 +73,7 @@ weights: cuda0 3.1/12.5`, ..., `ram`; each destination's share is summed from th
   writes each card's part of the start line; it never prices a mode or picks a cut. A model may price the prompt share of the second
   card inside the mode it was given - the shared `peer_take` price, not a flag; a layout gate decides which layers are eligible at
   all. A model whose experts are scattered across every layer has no contiguous peer block. Check it with `--diag-gpu-check` and
-  `tools/gpu_identity.py` against one card ([several GPUs](multi-gpu.md)).
+  `tools/HosoVerify/checks/python/gpu_identity.py` against one card ([several GPUs](multi-gpu.md)).
 - Slots in one pass through the weights: derive the session from `model::BatchSession`, write its hooks and run the batch
   check, see [batched decoding](batching.md#adding-batching-to-a-model); then back the caches from a KV pool, say so in
   `ModelAdapter::pooled_slots` and size the batch windows from `model::batch_window_rows`, see

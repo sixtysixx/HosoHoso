@@ -9,6 +9,9 @@ Both print a time series of the total tokens/s and the failures; `soak` also sam
 resident memory of the server's process group, and flags requests that stop producing."""
 import argparse, base64, http.client, json, os, random, struct, subprocess, sys, threading, time, urllib.parse, urllib.request, zlib
 
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 TOPICS = {
     "code": ["Write a complete Python module that implements an LRU cache, a rate limiter and a retry decorator, with docstrings and unit tests.",
              "Write a C++17 program with a thread pool, a lock-free queue and a small benchmark, explaining each part in comments.",

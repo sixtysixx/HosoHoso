@@ -57,7 +57,7 @@ serve_hoso.cmd --config hosohoso_config.json
 
 Key runtime parameters:
 
-- `--max-context`: the model is trained for 1,048,576 tokens; the local config uses 262,144. Contexts above 2,048 with the current llama.cpp NemoChonk graph require `tools/patches/llama_nemochonk_full_context.patch` (dense-attention fallback; see [NemoChonk guide](../guides/nemochonk.md#full-context-llamacpp-patch)).
+- `--max-context`: the model is trained for 1,048,576 tokens; the local config uses 262,144. Contexts above 2,048 with the current llama.cpp NemoChonk graph require `tools/HosoVerify/patches/llama_nemochonk_full_context.patch` (dense-attention fallback; see [NemoChonk guide](../guides/nemochonk.md#full-context-llamacpp-patch)).
 
 - `--kv`: accepts `int8` (recommended for memory savings over long context) and `fp16`.
 

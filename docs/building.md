@@ -16,7 +16,7 @@ The build commands are in the [README](../README.md). Windows: [platforms](platf
 
 - `tools/migrations/`: `.hosohoso` and server-config v1-to-v2 converters.
 
-- `tools/quality_suite/`: quality-suite scoring and extraction; `tools/model_file.py` is the `.hosohoso` reader; `tools/ppl_gate.py` is the wikitext KLD gate; `tools/tokenizer.py` and `tools/greedy_identity.py` are the tokenizer and greedy-identity helpers.
+- `tools/quality_suite/`: quality-suite scoring and extraction; `tools/HosoVerify/checks/python/model_file.py` is the `.hosohoso` reader; `tools/HosoVerify/checks/python/ppl_gate.py` is the wikitext KLD gate; `tools/HosoVerify/checks/python/tokenizer.py` and `tools/HosoVerify/checks/python/greedy_identity.py` are the tokenizer and greedy-identity helpers.
 
 - `tests/`: parity and unit tests, including `tests/lean/`; `data/`: expert profiles (`data/profiles`) and benchmark fixtures (`data/bench`).
 
@@ -134,7 +134,7 @@ Configure with `-DBUILD_TESTING=ON`, build, and run `ctest --test-dir build`.
 
 A tail over-read is a read past the last byte a tensor owns, and the driver hands out device memory in slabs, so a plain
 
-`compute-sanitizer --tool memcheck` misses one that lands in a neighbouring allocation's bytes. `tools/run_sanitizer.sh`
+`compute-sanitizer --tool memcheck` misses one that lands in a neighbouring allocation's bytes. `tools/HosoVerify/checks/shell/run_sanitizer.sh`
 
 runs a parity test under `--tool memcheck --padding 65536`, which puts a guard band after every allocation, and first
 

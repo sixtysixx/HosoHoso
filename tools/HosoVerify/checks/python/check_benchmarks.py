@@ -14,6 +14,9 @@ import os
 import re
 import sys
 
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 REQUIRED = {"submitter", "date", "commit", "preset", "model", "gpus", "ram_gib", "os",
             "quant", "kv", "prefill_16k_tps", "prefill_64k_tps", "decode_tps"}
 TESTS = ("conv", "struct", "prose")   # the decode fixtures of the preset
@@ -29,7 +32,7 @@ SYSTEMS = ("Linux", "Windows", "WSL2")
 MODELS = ("Qwen3.8-Flash-Next", "Qwen3.8-27B", "Qwen3.6-35B-A3B", "Qwen4-35B-A3B", "DeepSeek-V4.1-Flash", "Hy4-flash", "Inkling-2-Mini", "ERNIE-5.5-Flash",
           "Gemma-4-26B-A4B", "Gemma-4-31B", "Gemma-4-12B", "GLM-5.3-Flash", "NemoChonk-Nano-95B-A7B-Preview",
           "Nemotron-Labs-Cascade-3-30B-A3B", "Nemotron-3.5-Bolt-E2B", "Nemotron-3.5-Bolt-E4B",
-          "Muse-Glimmer-1.5-30B", "Nemotron-3.5-Bolt-74B-A9B")   # the model names of engine/src/program/model_registry.cpp (tools/test_model_registry.py compares)
+          "Muse-Glimmer-1.5-30B", "Nemotron-3.5-Bolt-74B-A9B")   # the model names of engine/src/program/model_registry.cpp (tools/HosoVerify/tests/Python/test_model_registry.py compares)
 KV_FORMATS = ("fp16", "int8", "nvfp4", "q4_0", "k8v4", "k8v5", "fp8+fp4", "fp8")  # the cache formats the engine reports (DeepSeek --kv fp8 is fp8+fp4)
 
 
@@ -152,7 +155,7 @@ RUNS_DIR = "runs"
 PRESET_FILE = "preset.json"
 DEFAULT_DIR = "docs/community"
 ID_LEN = 12
-FIX_HINT = "python3 tools/check_benchmarks.py --fix"
+FIX_HINT = "python3 tools/HosoVerify/checks/python/check_benchmarks.py --fix"
 
 
 def ordered(d, order):

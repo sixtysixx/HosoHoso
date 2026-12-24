@@ -1,7 +1,7 @@
 // src/program/tokenizer/pretok_glm4.cpp - the glm4 pre-tokenizer: the text split into the pieces BPE merges.
 //
 // The splitting rules are those of llama.cpp's LLAMA_VOCAB_PRE_TYPE_CHATGLM4 (src/llama-vocab.cpp, MIT licence; see
-// THIRD_PARTY_LICENSES), which tools/tokenizer.py ships as one GLM4_PATTERNS expression. It is
+// THIRD_PARTY_LICENSES), which tools/HosoVerify/checks/python/tokenizer.py ships as one GLM4_PATTERNS expression. It is
 //   (?:'[sS]|'[tT]|'[rR][eE]|'[vV][eE]|'[mM]|'[lL][lL]|'[dD])|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}{1,3}
 //   | ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+
 // and is done here by hand, without backtracking, exactly as pretok_qwen35.cpp does the qwen35 one: the code points are

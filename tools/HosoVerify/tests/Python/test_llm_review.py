@@ -1,6 +1,6 @@
 """Tests of the LLM client against a local HTTP server, the verdict parser and the /review chunking.
 
-    python3 -m pytest tools/test_llm_review.py
+    python3 -m pytest tools/HosoVerify/tests/Python/test_llm_review.py
 """
 import json
 import os
@@ -12,7 +12,10 @@ from unittest import mock
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "checks" / "python"))
 import code_review as cr  # noqa: E402
 import community_apply as apply_  # noqa: E402
 import llm_review as llm  # noqa: E402
@@ -151,7 +154,7 @@ class Client(unittest.TestCase):
             self.assertNotIn("LLM review ()", p2["comment"])
 
     def test_ui_screenshot_workflow_guards_bot_comments(self):
-        wf = (Path(__file__).resolve().parent.parent / ".github" / "workflows" / "ui-screenshot.yml").read_text(encoding="utf-8")
+        wf = (Path(__file__).resolve().parents[4] / ".github" / "workflows" / "ui-screenshot.yml").read_text(encoding="utf-8")
         self.assertIn("BOT_LOGIN:", wf)
         self.assertIn("in bot_logins", wf)
         self.assertIn(".startswith(marker)", wf)

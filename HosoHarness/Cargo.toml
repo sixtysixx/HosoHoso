@@ -1,0 +1,24 @@
+[package]
+name = "hosoharness"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "hh"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive"] }
+crossterm = "0.29.0"
+dirs = "7.0.0"
+oxi-snapcompact = "0.64.0"
+ratatui = "0.30.2"
+rusqlite = { version = "0.40.2", features = ["bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+shell-words = "1.1.1"
+toml = "1.2.3"
+unicode-width = "0.2.3"
+ureq = { version = "3.6.0", features = ["json"] }
+uuid = { version = "1.30.0", features = ["v4"] }

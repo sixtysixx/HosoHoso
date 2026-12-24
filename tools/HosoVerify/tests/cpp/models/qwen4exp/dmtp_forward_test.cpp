@@ -1,9 +1,9 @@
-// tests/models/qwen4exp/dmtp_forward_test.cpp - the DMTP block drafter's forward against tools/dmtp_reference.py.
+// tests/models/qwen4exp/dmtp_forward_test.cpp - the DMTP block drafter's forward against tools/HosoVerify/checks/python/dmtp_reference.py.
 //
 //     qwen4exp_dmtp_forward_test MINI_PACK.hosohoso CASE.bin OUT.bin
 //
 // The pack holds two sections: `meta` (with meta.dmtp as dmtp_attach.py writes it) and `dmtp` (the drafter's safetensors,
-// stored whole).  The case is the reference's (tools/dmtp_reference.py --make-case) in a plain binary form, the same arrays
+// stored whole).  The case is the reference's (tools/HosoVerify/checks/python/dmtp_reference.py --make-case) in a plain binary form, the same arrays
 // tests/models/qwen4exp/dmtp_parity_test.py hands the reference: int32 magic 0x50544d44, int32 version 1, int32 T_ctx,
 // int32 n_embd, int64 block_pos; tokens [8] int32; emb [8][n_embd], h_mtp [n_embd], taps [T_ctx][5 n_embd] float32;
 // ctx_pos [T_ctx] int64.  The drafter commits the context rows, runs one block forward from the case's embedding rows
@@ -91,7 +91,7 @@ int main(int argc, char** argv) {
         return fail("usage: dmtp_forward_test MINI_PACK.hosohoso CASE.bin OUT.bin [--weights bf16|nvfp4]");
     const std::string pack = pos[0], case_path = pos[1], out_path = pos[2];
     Case c;
-    if (!read_case(case_path, c)) return fail("the case file is not a DMTP case (tools/dmtp_reference.py's arrays)");
+    if (!read_case(case_path, c)) return fail("the case file is not a DMTP case (tools/HosoVerify/checks/python/dmtp_reference.py's arrays)");
 
     ModelFile mf;
     std::string err;

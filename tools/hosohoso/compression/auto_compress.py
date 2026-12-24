@@ -36,6 +36,9 @@ Presets / weight modifications:
 from __future__ import annotations
 import argparse, json, math, os, re, subprocess, sys, threading, time
 
+import pathlib as _hv_path, sys as _hv_sys
+_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+_hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOSOHOSO_ROOT = os.path.dirname(HERE)
 if HOSOHOSO_ROOT not in sys.path:

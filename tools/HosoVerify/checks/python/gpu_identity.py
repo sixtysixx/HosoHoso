@@ -1,6 +1,6 @@
 """Does a model on several cards give the greedy tokens it gives on one card (or with both stages on one GPU)?
 
-    python3 tools/gpu_identity.py ENGINE --model FILE.hosohoso --mode-flags "--gpu 0,1 --gpu-mode peer"
+    python3 tools/HosoVerify/checks/python/gpu_identity.py ENGINE --model FILE.hosohoso --mode-flags "--gpu 0,1 --gpu-mode peer"
         [--ref-flags "--gpu 0"] [--ref-engine BIN] [--prompts conv,struct,prose,prefill] [--tokens N] [--fixtures DIR]
         [--logits] [-- COMMON ENGINE ARGS...]   (Flash-Next: -- --adapt-swaps 0 --peer-adapt-swaps 0)
 
@@ -26,6 +26,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 

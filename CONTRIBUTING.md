@@ -10,7 +10,7 @@ HosoHoso is a local compression and inference toolkit. Every rule below exists t
 
 - **Engine code is platform-neutral.** No OS or compiler names and no raw OS calls outside the platform layer; a missing seam is added there with a Linux and a Windows body. See [platforms](docs/platforms.md).
 
-- **Engine log lines carry their level.** A line to stderr goes through `engine/include/hosohoso/log.hpp` (`hosohoso::log::info`, `warn` or `error`), which writes `hosohoso <area>: [warning: |error: ]<text>`; the server and the terminal read the level from that marker and never from the words. A warning is a fallback or a lost function, an error is a failure or a refusal, everything else is info. `tools/check_stderr_logging.sh` fails when engine code names stderr anywhere else. Lines are terse facts (what was decided, its value, at most the flag to change it), and the text of lines the server parses does not change.
+- **Engine log lines carry their level.** A line to stderr goes through `engine/include/hosohoso/log.hpp` (`hosohoso::log::info`, `warn` or `error`), which writes `hosohoso <area>: [warning: |error: ]<text>`; the server and the terminal read the level from that marker and never from the words. A warning is a fallback or a lost function, an error is a failure or a refusal, everything else is info. `tools/HosoVerify/checks/shell/check_stderr_logging.sh` fails when engine code names stderr anywhere else. Lines are terse facts (what was decided, its value, at most the flag to change it), and the text of lines the server parses does not change.
 
 - **No run scripts are shipped.** Running, serving, benchmarking and converting go through HosoHoso's own executables, never a shell, `.bat` or PowerShell wrapper. The HosoHoso convenience launchers (`build_hoso.cmd`, `serve_hoso.cmd`, `setup_hoso.cmd`) and the development pipeline launcher `run_qwen4_pipeline.cmd` call those same executables and Python entry points and are the only shipped wrappers. Repository checks under `tools/` may be scripts.
 
@@ -34,7 +34,7 @@ HosoHoso is a local compression and inference toolkit. Every rule below exists t
 
 - **The engine does the work, the server serves.** Tokenizing and per-request work run in C++. `server/` parses, routes and streams, names no model outside the per-model dialect helpers in `server/models/`, and never repairs model output; constrained decoding (grammar) handles structure.
 
-- **Build structure: no slow TU.** A clean Release build must finish in under 10 minutes on 32 threads, and nvcc compiles a translation unit on one core, so the build takes as long as its slowest `.cu`. Keep every `.cu` to about a minute or two alone: a kernel that is instantiated in several variants (like `dm_peer_kernel`) gets one `.cu` per variant, behind a getter that returns its address (no relocatable device code), and shared device code goes in a header with no kernel in it. A `.cu` does not include another `.cu` (`tools/check_cu_includes.sh` fails on a new one; `tools/cu_includes.allow` lists the few that must inline). Time a new or changed `.cu` alone (`nvcc --time`) and report it with the change.
+- **Build structure: no slow TU.** A clean Release build must finish in under 10 minutes on 32 threads, and nvcc compiles a translation unit on one core, so the build takes as long as its slowest `.cu`. Keep every `.cu` to about a minute or two alone: a kernel that is instantiated in several variants (like `dm_peer_kernel`) gets one `.cu` per variant, behind a getter that returns its address (no relocatable device code), and shared device code goes in a header with no kernel in it. A `.cu` does not include another `.cu` (`tools/HosoVerify/checks/shell/check_cu_includes.sh` fails on a new one; `tools/HosoVerify/checks/python/cu_includes.allow` lists the few that must inline). Time a new or changed `.cu` alone (`nvcc --time`) and report it with the change.
 
 ## What every change must include
 
@@ -100,7 +100,7 @@ HosoHoso is a local compression and inference toolkit. Every rule below exists t
 
   1. Run `hosohoso-bench --community --model PACK --submitter YourName`. It writes the row to its own file under `docs/community/runs/` ([building](docs/building.md)).
 
-  2. Review the file. After a hand edit, format and check it with `python3 tools/check_benchmarks.py --fix docs/community`.
+  2. Review the file. After a hand edit, format and check it with `python3 tools/HosoVerify/checks/python/check_benchmarks.py --fix docs/community`.
 
   3. Commit the new or changed file.
 

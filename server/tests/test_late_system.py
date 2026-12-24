@@ -6,6 +6,9 @@ import sys
 import unittest
 from pathlib import Path
 
+import pathlib as _hv_path, sys as _hv_sys
+_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+_hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from server.api.responses import input_messages  # noqa: E402
 from server.frontend import ChatTemplate, TemplateRequestError, openai_to_messages  # noqa: E402

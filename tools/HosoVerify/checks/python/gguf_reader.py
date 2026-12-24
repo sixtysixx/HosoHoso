@@ -10,6 +10,9 @@ import pathlib
 import struct
 from typing import Any
 
+import pathlib as _verify_pathlib
+import sys as _verify_sys
+_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 GGUF_MAGIC = 0x46554747  # "GGUF" little-endian
 
 # ggml_type values; 42 = Q2_0, the routed-expert encoding, absent from gguf-py; 43 = llama.cpp's F8_E4M3 (one E4M3 code per value, no
