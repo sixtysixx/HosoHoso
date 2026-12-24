@@ -59,7 +59,7 @@ def main() -> int:
     ap.add_argument("--ref-engine", default="")
     ap.add_argument("--prompts", default="conv,struct,prose,prefill")
     ap.add_argument("--tokens", type=int, default=64)
-    ap.add_argument("--fixtures", default=str(HERE.parent / "data" / "bench"))
+    ap.add_argument("--fixtures", default=str(HERE.parents[3] / "data" / "bench"))
     ap.add_argument("--out", default="")
     ap.add_argument("--logits", action="store_true")
     a = ap.parse_args(argv)

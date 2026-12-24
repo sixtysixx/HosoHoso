@@ -252,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("new", nargs="?")
     ap.add_argument("--slots", metavar="BIN", help="check one build's batch slots against its solo requests")
     ap.add_argument("--model", required=True)
-    ap.add_argument("--fixtures", default=str(HERE.parent / "data" / "bench"),
+    ap.add_argument("--fixtures", default=str(HERE.parents[3] / "data" / "bench"),
                     help="the fixtures folder; its subfolder named for the model's architecture when there is one")
     ap.add_argument("--tokens", type=int, default=300)
     a = ap.parse_args(argv)

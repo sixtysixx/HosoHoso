@@ -143,7 +143,7 @@ def main() -> int:
     cut = argv.index("--") if "--" in argv else len(argv)
     a = ap.parse_args(argv[:cut])
     extra = argv[cut + 1:]
-    fixtures = Path(a.fixtures) if a.fixtures else HERE.parent / "data" / "bench"
+    fixtures = Path(a.fixtures) if a.fixtures else HERE.parents[3] / "data" / "bench"
 
     def prompt_ids(name: str) -> str:
         ids = fixture_ids(fixtures, name)
