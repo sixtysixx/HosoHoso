@@ -61,10 +61,17 @@ fn handle_key(app: &mut App, k: KeyEvent) {
                 app.cancel.store(true, Ordering::SeqCst);
                 app.notice("Cancelling… (Ctrl+C again to quit)");
             }
-        } else {
+        } else if app.quit_armed {
             app.quit = true;
+        } else {
+            app.quit_armed = true;
+            app.status_line("Press Ctrl+C again to quit");
         }
         return;
+    }
+    if app.quit_armed {
+        app.quit_armed = false;
+        app.status.clear();
     }
     if app.overlay.is_some() {
         app.overlay_key(k.code);
@@ -113,7 +120,8 @@ fn handle_key(app: &mut App, k: KeyEvent) {
                     } else {
                         app.keymap.cancel_leader();
                         if app.composer.is_empty() {
-                            app.status_line("press ctrl+c again to quit");
+                            app.quit_armed = true;
+                            app.status_line("Press Ctrl+C again to quit");
                         } else {
                             app.composer.clear();
                             app.cursor = 0;
@@ -212,10 +220,12 @@ fn draw(f: &mut Frame, app: &App) {
     let area = f.area();
     let show_banner = app.settings.show_banner && app.items.len() <= 1;
     let header_h = if show_banner { 4 } else { 1 };
+    let comps = app.tutorial_completions();
+    let status_h = if comps.is_empty() { 1 } else { comps.len().min(6) as u16 + 1 };
     let chunks = Layout::vertical([
         Constraint::Length(header_h),
         Constraint::Min(4),
-        Constraint::Length(1),
+        Constraint::Length(status_h),
         Constraint::Length(4),
         Constraint::Length(1),
     ])
@@ -225,7 +235,7 @@ fn draw(f: &mut Frame, app: &App) {
 
     draw_header(f, app, chunks[0], show_banner);
     draw_transcript(f, app, chunks[1]);
-    draw_status(f, app, chunks[2]);
+    draw_status(f, app, chunks[2], &comps);
     draw_composer(f, app, chunks[3]);
     draw_footer(f, app, chunks[4]);
     if app.overlay.is_some() {
@@ -446,11 +456,11 @@ fn draw_transcript(f: &mut Frame, app: &App, area: Rect) {
 }
 
 const MASCOT: &[&str] = &[
-    "          へ        ╱|",
-    "    ૮  -   ՛ ) つ(",
-    "   < 7",
-    "     /   ⁻  ៸      、˜〵",
-    " 乀 (ˍ,  ل      じしˍ,)ノ",
+    "    /\\_/\\",
+    "   ( o.o )",
+    "    > ^ <",
+    "   /|   |\\",
+    "  (_|   |_)",
 ];
 
 fn draw_mascot(f: &mut Frame, app: &App, area: Rect) {
@@ -479,27 +489,26 @@ fn draw_mascot(f: &mut Frame, app: &App, area: Rect) {
     );
 }
 
-fn draw_status(f: &mut Frame, app: &App, area: Rect) {
-    // Completion suggestions appear directly above the composer.
-    let comps = app.tutorial_completions();
+fn draw_status(f: &mut Frame, app: &App, area: Rect, comps: &[(String, String)]) {
+    // Completion suggestions appear directly above the composer, one per line.
     if !comps.is_empty() {
-        let items: Vec<String> = comps
-            .iter()
-            .take(6)
-            .map(|(ins, desc)| {
-                if desc.is_empty() {
-                    ins.trim().to_string()
-                } else {
-                    format!("{} ({})", ins.trim(), util::shorten(desc, 40))
-                }
-            })
-            .collect();
-        let line = format!(" Tab: {}  ·  {}", items.join("  "), "Esc closes");
+        let mut lines = vec![Line::from(Span::styled(
+            " Tab: complete · Esc closes",
+            app.theme.dim_style(),
+        ))];
+        for (ins, desc) in comps.iter().take(6) {
+            let text = if desc.is_empty() {
+                ins.trim().to_string()
+            } else {
+                format!("{} ({})", ins.trim(), util::shorten(desc, 40))
+            };
+            lines.push(Line::from(Span::styled(
+                format!(" {}", util::shorten(&text, area.width.saturating_sub(1) as usize)),
+                app.theme.accent_style(),
+            )));
+        }
         f.render_widget(
-            Paragraph::new(Span::styled(
-                util::shorten(&line, area.width as usize),
-                app.theme.accent_style().bg(Theme::color(&app.theme.bg)),
-            )),
+            Paragraph::new(lines).style(Style::default().bg(Theme::color(&app.theme.bg))),
             area,
         );
         return;
@@ -558,10 +567,9 @@ fn draw_composer(f: &mut Frame, app: &App, area: Rect) {
 
 fn draw_footer(f: &mut Frame, app: &App, area: Rect) {
     let hint = format!(
-        " Enter send · Shift+Enter newline · Esc cancel · {} help · {} hotkeys · {} quit",
+        " Enter send · Shift+Enter newline · Esc cancel · {} help · {} hotkeys · Ctrl+C twice to quit",
         app.settings.prefix(),
-        app.keymap.leader.label(),
-        "Ctrl+C"
+        app.keymap.leader.label()
     );
     f.render_widget(
         Paragraph::new(Span::styled(util::shorten(&hint, area.width as usize), app.theme.dim_style())),

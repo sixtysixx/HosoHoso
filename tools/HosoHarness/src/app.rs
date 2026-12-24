@@ -94,6 +94,9 @@ pub struct App {
     pub extensions: Vec<Extension>,
     pub templates: Vec<CommandTemplate>,
     pub mcp: McpRegistry,
+    /// Background provider discovery and MCP connections; applied by `poll_worker`.
+    pub discovery_rx: Option<Receiver<Registry>>,
+    pub mcp_rx: Option<Receiver<McpRegistry>>,
     pub web: WebContext,
     pub snapshots: Option<Snapshots>,
 
@@ -107,6 +110,8 @@ pub struct App {
     pub status: String,
     pub usage: Usage,
     pub quit: bool,
+    /// Set by the first Ctrl+C while idle; a second Ctrl+C exits.
+    pub quit_armed: bool,
     pub running: bool,
     pub cancel: Arc<AtomicBool>,
     pub worker_rx: Option<Receiver<WorkerMsg>>,
@@ -125,7 +130,20 @@ impl App {
         let theme = Theme::resolve(&settings.theme, Some(&cwd), crate::theme::terminal_is_dark())
             .unwrap_or_else(|_| Theme::hoso());
         let keymap = Keymap::new(&settings);
-        let registry = Registry::build(&settings, &auth, true);
+        // Build from local config and caches only; network probes run in the
+        // background so a slow or unreachable provider cannot block launch.
+        let registry = Registry::build(&settings, &auth, false);
+        let discovery_rx = if settings.auto_discovery {
+            let (tx, rx) = channel();
+            let probe_settings = settings.clone();
+            std::thread::spawn(move || {
+                let auth = AuthStore::load();
+                let _ = tx.send(Registry::build(&probe_settings, &auth, true));
+            });
+            Some(rx)
+        } else {
+            None
+        };
         let mut model_error: Option<String> = None;
         let resolved = match settings.model.as_deref() {
             Some(spec) => match registry.find_model(spec) {
@@ -146,8 +164,18 @@ impl App {
         let skills = skills::discover(&cwd, project_trusted);
         let extensions = extensions::discover(&cwd, &settings, project_trusted);
         let templates = templates_for(&cwd, &extensions, project_trusted);
-        let mut mcp = McpRegistry::new();
-        mcp.connect_all(&cwd, &settings, project_trusted);
+        let mcp = McpRegistry::new();
+        let mcp_rx = {
+            let (tx, rx) = channel();
+            let mcp_cwd = cwd.clone();
+            let mcp_settings = settings.clone();
+            std::thread::spawn(move || {
+                let mut connected = McpRegistry::new();
+                connected.connect_all(&mcp_cwd, &mcp_settings, project_trusted);
+                let _ = tx.send(connected);
+            });
+            Some(rx)
+        };
         let web = WebContext::new(settings.web_search.clone());
         let snapshots = if settings.snapshots { Snapshots::open(&cwd).ok().flatten() } else { None };
 
@@ -172,6 +200,8 @@ impl App {
             extensions,
             templates,
             mcp,
+            discovery_rx,
+            mcp_rx,
             web,
             snapshots,
             composer: String::new(),
@@ -184,6 +214,7 @@ impl App {
             status: String::new(),
             usage: Usage::default(),
             quit: false,
+            quit_armed: false,
             running: false,
             cancel: Arc::new(AtomicBool::new(false)),
             worker_rx: None,
@@ -531,7 +562,37 @@ impl App {
     /// Drain worker messages. Returns true when something changed.
     pub fn poll_worker(&mut self) -> bool {
         let mut changed = false;
-        let Some(rx) = self.worker_rx.take() else { return false };
+        if let Some(rx) = self.discovery_rx.take() {
+            match rx.try_recv() {
+                Ok(reg) => {
+                    let current = self.model.as_ref().map(|m| m.key());
+                    self.registry = reg;
+                    if let Some(key) = current {
+                        if let Ok((p, m)) = self.registry.find_model(&key) {
+                            self.provider = Some(p);
+                            self.model = Some(m);
+                        }
+                    } else if let Some((p, m)) = provider::resolve_initial_model(&self.registry, &self.settings) {
+                        self.provider = Some(p);
+                        self.model = Some(m);
+                    }
+                    changed = true;
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => self.discovery_rx = Some(rx),
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {}
+            }
+        }
+        if let Some(rx) = self.mcp_rx.take() {
+            match rx.try_recv() {
+                Ok(m) => {
+                    self.mcp = m;
+                    changed = true;
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => self.mcp_rx = Some(rx),
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {}
+            }
+        }
+        let Some(rx) = self.worker_rx.take() else { return changed };
         let mut finished = false;
         loop {
             match rx.try_recv() {
