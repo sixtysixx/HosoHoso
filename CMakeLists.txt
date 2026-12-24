@@ -3584,7 +3584,7 @@ if(NOT _iq_python STREQUAL "")
 
   # the v1 -> v2 file migration on a tiny file
 
-  hosohoso_cpu_test(NAME migration_tests COMMAND ${_iq_python} -m unittest discover -s tools/migrations -p "test_*.py"
+  hosohoso_cpu_test(NAME migration_tests COMMAND ${_iq_python} -m unittest discover -s tools/HosoMigrate -p "test_*.py"
 
            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 

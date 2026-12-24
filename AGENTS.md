@@ -132,7 +132,7 @@ python3 tools/HosoVerify/checks/python/check_benchmarks.py --fix docs/community
 - Exceptions: `ModelError`, `EngineStartError`, `EngineError`, `EngineDied`, `EngineStuck`, `GpuBusy`, `ModelUnavailable`, `ServerStarting`, `BadBody`, `RamShort`, `TemplateRequestError`. `fail(msg)` prints `[server] error: <msg>` and exits 2. `ValueError` maps to client 400, `EngineError` to 500.
 - Concurrency: `threading.Lock`/`Condition`/`Event`/`threading.local()`, `WakeEvent`, SSE streaming with keepalive pings. No real timers in tests.
 - Dependency injection is explicit but minimal: `Router` holds `services`, `pools`, `cache`, `registry`, `shared`; `Service` holds `engine`, `tokenizer`, `template`, `dialect`, `vision`. The `Engine` protocol is implemented by `ProcessEngine` and `MockEngine`; `server/util/lazy.py` defers tokenizer/template construction.
-- Config is version 2 JSON (`{"version": 2, "server": {...}, "engine": {...}, "models": [...]}`). `server.`/`engine.`/model keys are strictly separated; `api-key` is CLI-only; relative paths resolve against the config file directory; engine flags are validated against `--list-flags`. v1 configs migrate via `tools/migrations/`.
+- Config is version 2 JSON (`{"version": 2, "server": {...}, "engine": {...}, "models": [...]}`). `server.`/`engine.`/model keys are strictly separated; `api-key` is CLI-only; relative paths resolve against the config file directory; engine flags are validated against `--list-flags`. v1 configs migrate via `tools/HosoMigrate/`.
 
 **Docs and commits**
 
@@ -173,7 +173,7 @@ python3 tools/HosoVerify/checks/python/check_benchmarks.py --fix docs/community
 
 ## Testing & QA
 
-- **Frameworks:** C++/CUDA via `ctest` (`BUILD_TESTING=ON`; labels `cpu`, `gpu`, `avx512`); Python via `unittest` (`server/tests/`, `tools/test_*.py`, `tools/HosoVerify/tests/Python/`, `tools/migrations/`); Go via `go test ./...` in `tools/HosoUI/`.
+- **Frameworks:** C++/CUDA via `ctest` (`BUILD_TESTING=ON`; labels `cpu`, `gpu`, `avx512`); Python via `unittest` (`server/tests/`, `tools/test_*.py`, `tools/HosoVerify/tests/Python/`, `tools/HosoMigrate/`); Go via `go test ./...` in `tools/HosoUI/`.
 - **CI:** `.github/workflows/release.yml` builds Linux and Windows with `BUILD_TESTING=OFF` (no GPU); `.github/workflows/hosohoso-release.yml` runs `go test ./...` and builds the GUI. GPU-labelled tests are not run in CI.
 - **Sanitizer:** `tools/HosoVerify/checks/shell/run_sanitizer.sh` runs a parity test under `compute-sanitizer --tool memcheck --padding 65536` with planted-over-read controls.
 - **Required for kernel/numeric changes (CONTRIBUTING.md):**

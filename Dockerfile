@@ -20,7 +20,7 @@
 # because the venv's own scripts name it absolutely.
 #
 # Mounts:
-#   /data    hosohoso_config.json (v2; tools/migrations/config_v1_to_v2.py converts
+#   /data    hosohoso_config.json (v2; tools/HosoMigrate/config_v1_to_v2.py converts
 #            an older file) and, since HOME is pinned there, the server's folder
 #            per model under ~/.cache/hosohoso: its engine log and, when the
 #            conversation disk tier is on, that tier

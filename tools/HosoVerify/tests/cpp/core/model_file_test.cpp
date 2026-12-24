@@ -122,7 +122,7 @@ int main() {
         check(!bad.open((d.path / "n.hosohoso").string(), e2), "a file without the magic is refused");
         const std::string v1 = write_model(d.path / "v1.hosohoso", {{"meta", meta}}, false, 1);
         check(!bad.open(v1, e2) && e2.find("version 1") != std::string::npos &&
-                  e2.find("tools/migrations/hosohoso_v1_to_v2.py") != std::string::npos,
+                  e2.find("tools/HosoMigrate/hosohoso_v1_to_v2.py") != std::string::npos,
               "a version 1 file is refused with the migration's name: " + e2);
     }
 

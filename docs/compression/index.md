@@ -74,7 +74,7 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | Benchmark invariants | `tests/lean/` | `BenchmarkInvariants.lean`, exercised by `tools/HosoVerify/tests/Python/test_benchmarks_lean.py` |
 
-| Migrations | `tools/migrations/` | `hosohoso_v1_to_v2.py`, `config_v1_to_v2.py` |
+| Migrations | `tools/HosoMigrate/` | `hosohoso_v1_to_v2.py`, `config_v1_to_v2.py` |
 
 | Quality suite | `tools/quality_suite/` | `score.py`, `hosohoso_score.py`, `extract.py`, `analysis.py`, `gen.py`, `make_req.py`, `slim_ref.py` |
 
@@ -98,7 +98,7 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | `tools/benchmarks/` | Benchmark catalog/adapters, runner, model matrix, SFT generation, DistillKit launcher, Lean facts |
 
-| `tools/migrations/` | `.hosohoso` v1-to-v2 and server config v1-to-v2 converters |
+| `tools/HosoMigrate/` | `.hosohoso` v1-to-v2 and server config v1-to-v2 converters |
 
 | `tools/quality_suite/` | Quality-suite scoring and reference extraction |
 

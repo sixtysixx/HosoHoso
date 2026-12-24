@@ -186,7 +186,7 @@ def read_config(path: str) -> dict:
         old = Path(os.path.abspath(path))
         new = old.with_name(f"{old.stem}.v{CONFIG_VERSION}{old.suffix}")
         raise ValueError(f"HosoHoso requires v{CONFIG_VERSION} config, please upgrade: "
-                         f"python3 {ROOT / 'tools/migrations/config_v1_to_v2.py'} {old} -o {new}")
+                         f"python3 {ROOT / 'tools/HosoMigrate/config_v1_to_v2.py'} {old} -o {new}")
     extra = set(raw) - {"version", "server", "engine", "models"}
     if extra:
         raise ValueError(f"unexpected key {sorted(extra)[0]!r}")

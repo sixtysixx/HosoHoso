@@ -14,7 +14,7 @@ The build commands are in the [README](../README.md). Windows: [platforms](platf
 
 - `tools/convert/`: `.hosohoso` converters (`convert.py`, `nemochonk_pack.py`, checkpoint/pack builders) and `verify_pack.py`.
 
-- `tools/migrations/`: `.hosohoso` and server-config v1-to-v2 converters.
+- `tools/HosoMigrate/`: `.hosohoso` and server-config v1-to-v2 converters.
 
 - `tools/quality_suite/`: quality-suite scoring and extraction; `tools/HosoVerify/checks/python/model_file.py` is the `.hosohoso` reader; `tools/HosoVerify/checks/python/ppl_gate.py` is the wikitext KLD gate; `tools/HosoVerify/checks/python/tokenizer.py` and `tools/HosoVerify/checks/python/greedy_identity.py` are the tokenizer and greedy-identity helpers.
 

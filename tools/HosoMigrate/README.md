@@ -6,7 +6,7 @@ ships its own, [data/profiles](../../data/profiles)), and the 8-bit hyper-connec
 file's own matrices, bit for bit what a version 1 start computed.
 
 ```sh
-python3 tools/migrations/hosohoso_v1_to_v2.py Qwen3.8-FN-NVFP4.hosohoso Qwen3.8-FN-NVFP4.v2.hosohoso
+python3 tools/HosoMigrate/hosohoso_v1_to_v2.py Qwen3.8-FN-NVFP4.hosohoso Qwen3.8-FN-NVFP4.v2.hosohoso
 ```
 
 It needs Python 3.12+ with numpy, and free disk space for a second copy of the file. The old file is only read; delete
@@ -17,5 +17,5 @@ shape with `"models"`, which is what the server reads ([configuration](../../doc
 is only read: it prints the new one, or writes it to a new file with `-o`.
 
 ```sh
-python3 tools/migrations/config_v1_to_v2.py hosohoso_config.json -o hosohoso_config.v2.json
+python3 tools/HosoMigrate/config_v1_to_v2.py hosohoso_config.json -o hosohoso_config.v2.json
 ```

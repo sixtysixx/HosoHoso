@@ -1,6 +1,6 @@
 """Tests for hosohoso_v1_to_v2.py on a tiny version 1 file.
 
-    python3 -m unittest discover -s tools/migrations -p 'test_*.py'"""
+    python3 -m unittest discover -s tools/HosoMigrate -p 'test_*.py'"""
 import json
 import struct
 import sys
@@ -88,7 +88,7 @@ class Migrate(unittest.TestCase):
         self.assertIn("version 2", str(c.exception))
         with self.assertRaises(ValueError) as c:
             ModelFile(str(self.v1))
-        self.assertIn("tools/migrations/hosohoso_v1_to_v2.py", str(c.exception))
+        self.assertIn("tools/HosoMigrate/hosohoso_v1_to_v2.py", str(c.exception))
         with open(self.v1, "rb") as f:
             self.assertEqual(struct.unpack_from("<I", f.read(12), 8)[0], 1)
         self.assertFalse((self.t / "again.hosohoso.partial").exists())

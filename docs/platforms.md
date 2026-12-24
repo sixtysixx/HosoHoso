@@ -86,7 +86,7 @@ docker run --rm --runtime=nvidia -e NVIDIA_VISIBLE_DEVICES=all \
 
 ```
 
-`/data` holds `hosohoso_config.json` (v2; `tools/migrations/config_v1_to_v2.py` converts an older file) and takes the server's
+`/data` holds `hosohoso_config.json` (v2; `tools/HosoMigrate/config_v1_to_v2.py` converts an older file) and takes the server's
 
 folder per model under `~/.cache/hosohoso`, where `HOME` points: its engine log and, when the conversation disk tier is on, that
 

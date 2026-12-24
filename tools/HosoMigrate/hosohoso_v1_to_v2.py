@@ -1,6 +1,6 @@
 """Write a version 2 .hosohoso file from a version 1 file, without re-quantizing anything.
 
-    python3 tools/migrations/hosohoso_v1_to_v2.py OLD.hosohoso NEW.hosohoso [--force]
+    python3 tools/HosoMigrate/hosohoso_v1_to_v2.py OLD.hosohoso NEW.hosohoso [--force]
 
 Every model section is copied byte for byte (its SHA-256 checked against OLD's table); `profile` is dropped; `hc8` is
 computed from the file's own hyper-connection matrices (tools/convert/hc8.py); `meta` loses `profile`, `hc8`,

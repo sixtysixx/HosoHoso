@@ -7,7 +7,7 @@ not in it.
 - **Layout:** a 64 KiB header (magic `SWAGGIF8`, version 2, up to 511 named sections with offset, size and SHA-256), then sections aligned
   to 2 MiB. Authoritative: [model_format.hpp](../include/hosohoso/core/model_format.hpp).
 - **Versions:** the engine reads version 2 only. Version 1 files convert with
-  [tools/migrations/hosohoso_v1_to_v2.py](../tools/migrations/README.md), without a download. What changed:
+  [tools/HosoMigrate/hosohoso_v1_to_v2.py](../tools/HosoMigrate/README.md), without a download. What changed:
   [file format changes](hosohoso-file-changelog.md).
 
 ## Build a pack from a GGUF

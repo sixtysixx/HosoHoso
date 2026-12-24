@@ -22,7 +22,7 @@ import pathlib as _verify_pathlib
 import sys as _verify_sys
 _verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
 EXECUTABLES = ("hosohoso", "hosohoso-bench", "hosohoso-probe", "hosohoso-vision")
-TOOLS = ("tools/HosoVerify/checks/python/tokenizer.py", "tools/HosoVerify/checks/python/model_file.py", "tools/migrations/config_v1_to_v2.py")
+TOOLS = ("tools/HosoVerify/checks/python/tokenizer.py", "tools/HosoVerify/checks/python/model_file.py", "tools/HosoMigrate/config_v1_to_v2.py")
 FILES = ("requirements.txt", "LICENSE", "THIRD_PARTY_LICENSES", "README.md")
 TREES = ("server", "data/profiles", "data/draft-vocab", "data/bench", "docs")
 SKIP_DIRS = {"__pycache__", "tests", "img", "community", "assets"}   # docs/img, docs/community, docs/assets are web-only

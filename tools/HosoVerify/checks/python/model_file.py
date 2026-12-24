@@ -24,7 +24,7 @@ _verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[
 MAGIC = b"SWAGGIF8"
 LEGACY_MAGIC = bytes.fromhex("424153414c544d46")
 VERSION = 2
-MIGRATION = "tools/migrations/hosohoso_v1_to_v2.py"
+MIGRATION = "tools/HosoMigrate/hosohoso_v1_to_v2.py"
 SECTION_ALIGN = 2 << 20
 HEADER_BYTES = 64 << 10
 TENSOR_ALIGN = 4096                            # inside the `gguf` section

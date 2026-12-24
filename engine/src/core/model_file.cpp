@@ -313,7 +313,7 @@ bool ModelFile::open(const std::string& path, std::string& err) {
     if (h.version != kModelVersion) {
         err = path + ": .hosohoso version " + std::to_string(h.version) + ", this build reads version " +
               std::to_string(kModelVersion) +
-              (h.version < kModelVersion ? "; upgrade it with tools/migrations/hosohoso_v1_to_v2.py" : "");
+              (h.version < kModelVersion ? "; upgrade it with tools/HosoMigrate/hosohoso_v1_to_v2.py" : "");
         return false;
     }
     if (h.n_sections > kMaxSections) { err = path + ": the section table is too long"; return false; }

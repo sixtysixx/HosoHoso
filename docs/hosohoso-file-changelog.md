@@ -6,7 +6,7 @@ The version is the `u32` after the magic in the file's header. The engine reads 
 ## Version 2
 
 The current version. The engine refuses version 1 files and names
-[tools/migrations/hosohoso_v1_to_v2.py](../tools/migrations/README.md), which writes a version 2 file from a version 1 file without a
+[tools/HosoMigrate/hosohoso_v1_to_v2.py](../tools/HosoMigrate/README.md), which writes a version 2 file from a version 1 file without a
 download or any re-quantizing.
 
 - **Contains:** `meta`, `tokenizer/*`, `dense`, `dense.index`, `experts`, `experts.layout`, `gguf`, `mtp/*`, `hc8`,
