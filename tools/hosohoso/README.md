@@ -57,7 +57,7 @@ python tools/HosoFinetune/knowledge_pipeline.py --help
 python tools/HosoNuke/abliterate.py --help
 
 # GUI discovery expects tools/HosoCompress/auto_compress.py
-tools/hosohoso/gui/bin/hosotoolkit.exe
+tools/HosoUI/bin/hosotoolkit.exe
 ```
 
 ## Documentation

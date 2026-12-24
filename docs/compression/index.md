@@ -24,7 +24,7 @@ HosoHoso is split into separate components so each workflow has its own document
 
 | **Benchmarks** | Dataset adapters, runner, model matrix, results, PDFs, Lean invariants | [benchmarks](../benchmarks/index.md) |
 
-- GUI executable: `tools/hosohoso/gui/bin/hosotoolkit.exe` (Wails3/Go + web frontend).
+- GUI executable: `tools/HosoUI/bin/hosotoolkit.exe` (Wails3/Go + web frontend).
 
 - CLI entry point: `uv run --with numpy python tools/HosoCompress/auto_compress.py --help`.
 
@@ -64,7 +64,7 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | Tuning | `tools/HosoTune/` | `runtime_tune.py`, `mtp_tune.py`, `scale_tuning.py` |
 
-| GUI | `tools/hosohoso/gui/` | Wails3 app (`appservice.go`, `main.go`, `frontend/`) |
+| GUI | `tools/HosoUI/` | Wails3 app (`appservice.go`, `main.go`, `frontend/`) |
 
 | Component tests | `tools/HosoVerify/tests/Python/` | `test_hosohoso.py`, `test_knowledge_data.py`, `test_abliterate.py`, `test_oathburn_stage.py` |
 
@@ -92,7 +92,7 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | `tools/hosohoso/` | Component tree: `common/`, `compression/`, `finetune/`, `abliteration/`, `tuning/`, `gui/`, `tests/` |
 
-| `tools/hosohoso/gui/` | Wails3 GUI app (Go backend + vanilla-JS frontend); exe at `tools/hosohoso/gui/bin/hosotoolkit.exe` |
+| `tools/HosoUI/` | Wails3 GUI app (Go backend + vanilla-JS frontend); exe at `tools/HosoUI/bin/hosotoolkit.exe` |
 
 | `tools/HosoVerify/tests/Python/` | Unit tests for compression, knowledge, abliteration, and Oathburn stage scripts |
 

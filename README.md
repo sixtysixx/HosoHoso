@@ -259,12 +259,12 @@ python scripts/eval_suite.py --bench ifeval --limit 20 --tag smoke --model local
 
 ### Desktop GUI
 
-The Wails3 app in `tools/hosohoso/gui/` drives GGUF compression and `.hosohoso` build/convert/serve/bench workflows. Needs Go 1.27+, Wails3 (`go install github.com/wailsapp/wails/v3/cmd/wails3@latest`), Bun/Node, `uv`, and for native builds Visual Studio 2022+, CUDA, CMake, Ninja.
+The Wails3 app in `tools/HosoUI/` drives GGUF compression and `.hosohoso` build/convert/serve/bench workflows. Needs Go 1.27+, Wails3 (`go install github.com/wailsapp/wails/v3/cmd/wails3@latest`), Bun/Node, `uv`, and for native builds Visual Studio 2022+, CUDA, CMake, Ninja.
 
 ```sh
-cd tools/hosohoso/gui/frontend && bun install
+cd tools/HosoUI/frontend && bun install
 cd .. && wails3 dev                       # development
-cd tools/hosohoso/gui && wails3 build     # -> bin/hosotoolkit.exe
+cd tools/HosoUI && wails3 build     # -> bin/hosotoolkit.exe
 ```
 
 Details: [GUI](docs/compression/gui.md).

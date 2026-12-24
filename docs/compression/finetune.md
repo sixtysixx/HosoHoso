@@ -267,7 +267,7 @@ python tools/HosoCompress/auto_compress.py \
   --llama-dir llama.cpp/build/bin
 ```
 
-Add `--dry-run` to inspect the tensor allocation first. Optional `--abliterate-direction <dirs.npy> --abliterate-layer 16 --abliterate-strength 1.5` runs refusal-direction ablation before quantization. The Wails GUI in `tools/hosohoso/gui` exposes the same options.
+Add `--dry-run` to inspect the tensor allocation first. Optional `--abliterate-direction <dirs.npy> --abliterate-layer 16 --abliterate-strength 1.5` runs refusal-direction ablation before quantization. The Wails GUI in `tools/HosoUI` exposes the same options.
 
 Note: in local measurements, the `--speed` preset produced repetitive long code/reasoning output compared with the NVFP4 pack, while `--quality-4bit` trades size for quality. Choose based on your deployment target and validate on held-out prompts.
 

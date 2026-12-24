@@ -36,7 +36,7 @@ CUDA 13+ is required. One compute capability per build: Blackwell by default (`s
 | `server/tests/`                 | Python `unittest` suite and fixtures                                                                                                |
 | `tests/`                       | C++/CUDA tests by area (`core/`, `kernels/`, `models/`, `prefill/`, `program/`, `platform/`, `spec/`, `ngram/`, `vision/`, `lean/`) |
 | `tools/`                       | Compression, abliteration, fine-tuning, conversion, tuning, benchmark/quality scripts, repo checks, tests                           |
-| `tools/hosohoso/gui/`          | Wails3 (Go + Vite/Bun) desktop GUI and its Go tests                                                                                 |
+| `tools/HosoUI/`          | Wails3 (Go + Vite/Bun) desktop GUI and its Go tests                                                                                 |
 | `scripts/`                     | Evaluation runners (`eval_suite.py`, `run_benchmarks.py`, `summarize.py`)                                                           |
 | `engine/cmake/`             | Build modules (`target_arch`, `platform`, `models`, `engine_flags`, `arm64`)                                                        |
 | `docs/`                        | Building, running, configuration, models, precision, architecture, compression, benchmarks, changelog                               |
@@ -87,7 +87,7 @@ python -m unittest discover -s server/tests -t .
 python3 -m pytest tools/HosoVerify/tests/Python/test_serve_hoso.py
 
 # GUI
-cd tools/hosohoso/gui && go test ./...
+cd tools/HosoUI && go test ./...
 ```
 
 **Run server:**
@@ -167,13 +167,13 @@ python3 tools/HosoVerify/checks/python/check_benchmarks.py --fix docs/community
 
 - **Toolchain:** CMake 3.24+, Ninja, CUDA 13.0+ (`FATAL_ERROR` below 13), GCC 13+ (Linux) or Visual Studio 2022+/MSVC 19.44+ (Windows). `CMAKE_CUDA_ARCHITECTURES` accepts only `89`, `120`, or `121`; `-DPEER_HOSO=ON` adds sm_89 peer kernels, `-DPEER_AMPERE=ON` adds sm_86 peer kernels (peer roles compute no model layers).
 - **Python:** 3.12+; `uv` is the preferred package manager for tools; server deps via `pip install -r requirements.txt` (numpy, jinja2, markupsafe, regex, pyyaml, tqdm, pillow, pypdf, psutil pinned); tests add `safetensors`.
-- **GUI only:** Bun + Vite frontend (`tools/hosohoso/gui/frontend`), Go and `wails3@v3.1.0`; not needed for engine/server work.
+- **GUI only:** Bun + Vite frontend (`tools/HosoUI/frontend`), Go and `wails3@v3.1.0`; not needed for engine/server work.
 - **External dependencies:** GGUF compression needs a llama.cpp build dir with `llama-quantize`, `llama-perplexity`, `llama-bench`, `llama-imatrix`; video needs FFmpeg 6-9.
 - **Constraints:** no ROCm/HIP/AMD/Intel/Apple/CPU-only main path; no shipped run scripts beyond the three `.cmd` launchers; no environment-variable knobs in engine code.
 
 ## Testing & QA
 
-- **Frameworks:** C++/CUDA via `ctest` (`BUILD_TESTING=ON`; labels `cpu`, `gpu`, `avx512`); Python via `unittest` (`server/tests/`, `tools/test_*.py`, `tools/HosoVerify/tests/Python/`, `tools/migrations/`); Go via `go test ./...` in `tools/hosohoso/gui/`.
+- **Frameworks:** C++/CUDA via `ctest` (`BUILD_TESTING=ON`; labels `cpu`, `gpu`, `avx512`); Python via `unittest` (`server/tests/`, `tools/test_*.py`, `tools/HosoVerify/tests/Python/`, `tools/migrations/`); Go via `go test ./...` in `tools/HosoUI/`.
 - **CI:** `.github/workflows/release.yml` builds Linux and Windows with `BUILD_TESTING=OFF` (no GPU); `.github/workflows/hosohoso-release.yml` runs `go test ./...` and builds the GUI. GPU-labelled tests are not run in CI.
 - **Sanitizer:** `tools/HosoVerify/checks/shell/run_sanitizer.sh` runs a parity test under `compute-sanitizer --tool memcheck --padding 65536` with planted-over-read controls.
 - **Required for kernel/numeric changes (CONTRIBUTING.md):**

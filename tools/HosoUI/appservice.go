@@ -158,7 +158,7 @@ func findAutoCompress() (string, error) {
 		cur := root
 		for i := 0; i < 7; i++ {
 			for _, rel := range []string{
-				filepath.Join("tools", "hosohoso", "compression", "auto_compress.py"),
+				filepath.Join("tools", "HosoCompress", "auto_compress.py"),
 				filepath.Join("compression", "auto_compress.py"),
 				"auto_compress.py",
 			} {

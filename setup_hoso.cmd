@@ -10,22 +10,22 @@ cd /d "%~dp0"
 if /I "%~1"=="--hosohoso" (
   shift
   echo Launching HosoHoso compression GUI...
-  if exist "tools\hosohoso\gui\bin\hosohoso.exe" (
-    start "" "tools\hosohoso\gui\bin\hosohoso.exe"
+  if exist "tools\HosoUI\bin\hosohoso.exe" (
+    start "" "tools\HosoUI\bin\hosohoso.exe"
     exit /b 0
   )
-  if exist "tools\hosohoso\gui\frontend\package.json" (
+  if exist "tools\HosoUI\frontend\package.json" (
     echo Building/starting HosoHoso GUI...
-    cd tools\hosohoso\gui
+    cd tools\HosoUI
     where wails3 >nul 2>nul
     if not errorlevel 1 (
       wails3 dev
       exit /b %errorlevel%
     )
-    echo wails3 CLI not found. Please install wails3 or build manually in tools\hosohoso\gui
+    echo wails3 CLI not found. Please install wails3 or build manually in tools\HosoUI
     exit /b 1
   )
-  echo HosoHoso GUI source not found in tools\hosohoso\gui
+  echo HosoHoso GUI source not found in tools\HosoUI
   exit /b 1
 )
 

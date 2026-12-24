@@ -1,14 +1,14 @@
 # HosoHoso GUI
 
 Desktop frontend for HosoHoso built with Wails3 (Go backend + vanilla-JS
-frontend), located at `tools/hosohoso/gui`.
+frontend), located at `tools/HosoUI`.
 
 ## Prerequisites
 
 - Go 1.27+
 - [Wails3](https://v3.wails.io/) CLI (`go install github.com/wailsapp/wails/v3/cmd/wails3@latest`)
 - [Bun](https://bun.sh/) or Node for the frontend (`bun install` in
-  `tools/hosohoso/gui/frontend`)
+  `tools/HosoUI/frontend`)
 - [uv](https://docs.astral.sh/uv/) (used to invoke
   `tools/HosoCompress/auto_compress.py` and the HosoHoso conversion script)
 - For llama.cpp compression: a llama.cpp directory containing
@@ -18,21 +18,21 @@ frontend), located at `tools/hosohoso/gui`.
 
 ## Development
 
-Run from `tools/hosohoso/gui`:
+Run from `tools/HosoUI`:
 
 ```sh
-cd tools/hosohoso/gui/frontend && bun install
-cd tools/hosohoso/gui && wails3 dev
+cd tools/HosoUI/frontend && bun install
+cd tools/HosoUI && wails3 dev
 ```
 
 ## Build
 
 ```sh
-cd tools/hosohoso/gui
+cd tools/HosoUI
 wails3 build
 ```
 
-The Windows executable is written to `tools/hosohoso/gui/bin/hosotoolkit.exe`.
+The Windows executable is written to `tools/HosoUI/bin/hosotoolkit.exe`.
 
 ## Script discovery
 

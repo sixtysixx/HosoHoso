@@ -128,7 +128,7 @@ Configure with `-DBUILD_TESTING=ON`, build, and run `ctest --test-dir build`.
 
 - Tool and converter tests: `python -m unittest discover -s tools -p "test_*.py"` and `python -m unittest discover -s tools/convert -p "test_*.py"`.
 
-- GUI tests: `go test ./...` in `tools/hosohoso/gui`.
+- GUI tests: `go test ./...` in `tools/HosoUI`.
 
 - Tokenizer parity: register `tokenizer_parity` with `-DHOSOHOSO_TOKENIZER_DIR=<a pack's tokenizer/ directory>`.
 
