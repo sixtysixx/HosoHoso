@@ -17,8 +17,8 @@ func init() {
 
 func main() {
 	app := application.New(application.Options{
-		Name:        "hosohoso",
-		Description: "GGUF compression (llama.cpp) and HosoHoso pack build/convert/serve/bench",
+		Name:        "hosotoolkit",
+		Description: "Hostoolkit: GGUF compression (llama.cpp) and HosoHoso pack build/convert/serve/bench",
 		Services: []application.Service{
 			application.NewService(&AppService{}),
 		},

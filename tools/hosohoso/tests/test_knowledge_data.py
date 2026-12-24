@@ -41,6 +41,7 @@ class TestKnowledgeData(unittest.TestCase):
                 max_per_source=100,
                 val_frac=0.1,
                 seed=0,
+                vision=False,
             )
             self.assertGreater(summary["train"], 0)
             self.assertGreater(summary["val"], 0)
@@ -53,14 +54,14 @@ class TestKnowledgeData(unittest.TestCase):
         script = KNOWLEDGE_DATA
         res = subprocess.run([sys.executable, script, "--help"], capture_output=True, text=True)
         self.assertEqual(res.returncode, 0, msg=res.stderr)
-        for flag in ("--sft-root", "--wiki", "--max-per-source", "--val-frac"):
+        for flag in ("--sft-root", "--wiki", "--max-per-source", "--val-frac", "--vision"):
             self.assertIn(flag, res.stdout)
 
     def test_train_knowledge_help(self):
         script = TRAIN_KNOWLEDGE
         res = subprocess.run([sys.executable, script, "--help"], capture_output=True, text=True)
         self.assertEqual(res.returncode, 0, msg=res.stderr)
-        for flag in ("--model", "--train", "--export-dir", "--max-steps", "--attn-implementation"):
+        for flag in ("--model", "--train", "--export-dir", "--max-steps", "--attn-implementation", "--vision"):
             self.assertIn(flag, res.stdout)
 
 

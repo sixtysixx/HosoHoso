@@ -247,7 +247,7 @@ $("btnCompress").addEventListener("click", () => {
     ablLayer: parseInt($("f-ablLayer").value, 10) || 16,
     ablStrength: parseFloat($("f-ablStrength").value) || 1.5,
   };
-  run("Compressing model with HosoHoso...", () => AppService.Compress(req));
+  run("Compressing model with HosoQuantize...", () => AppService.Compress(req));
 });
 
 // ---------- updater ----------
@@ -332,4 +332,4 @@ $("btnClear").addEventListener("click", () => {
   logEl.innerHTML = "";
 });
 
-appendLog("HosoHoso ready. Pick Simple/Advanced mode or backend above.", "ok");
+appendLog("Hostoolkit ready. Pick Simple/Advanced mode or backend above.", "ok");

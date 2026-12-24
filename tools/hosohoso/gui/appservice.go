@@ -229,7 +229,7 @@ func (s *AppService) Compress(req CompressRequest) error {
 	out := req.Out
 	if out == "" {
 		modelBase := filepath.Base(strings.TrimRight(req.Model, "/"))
-		out = strings.TrimSuffix(modelBase, ".gguf") + "-hosohoso.gguf"
+		out = strings.TrimSuffix(modelBase, ".gguf") + "-hosoquantize.gguf"
 		if !filepath.IsAbs(out) && !strings.HasPrefix(out, "models") {
 			out = filepath.Join("models", out)
 		}

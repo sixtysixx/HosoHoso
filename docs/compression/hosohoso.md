@@ -8,13 +8,13 @@ HosoHoso is the local compression, pack, and inference toolset. It is split into
 
 | **HosoHoso** | Desktop GUI, CLI entry point, backends, build and script discovery | this page |
 
-| **HosoHoso Compression** | Sensitivity allocation, `llama-quantize`, imatrix, AWQ/GPTQ, evaluation | [compression.md](compression.md) |
+| **HosoQuantize** | Sensitivity allocation, `llama-quantize`, imatrix, AWQ/GPTQ, evaluation | [compression.md](compression.md) |
 
-| **HosoHoso Finetune** | Benchmark-derived data, DistillKit QLoRA, knowledge training, export | [finetune.md](finetune.md) |
+| **HosoFinetune** | Benchmark-derived data, DistillKit QLoRA, knowledge training, export | [finetune.md](finetune.md) |
 
 | **HosoHoso Native Packs** | Build, convert, serve and bench `.hosohoso` packs | [hosohoso-packs.md](hosohoso-packs.md) |
 
-| **Abliteration** | Refusal-direction removal before compression, plus optional Oathburn uncensoring | [abliteration.md](abliteration.md) |
+| **HosoNuke** | Refusal-direction removal before compression, plus optional Oathburn uncensoring | [abliteration.md](abliteration.md) |
 
 | **GUI** | Wails3 desktop app details | [gui.md](gui.md) |
 
@@ -24,9 +24,9 @@ HosoHoso is the local compression, pack, and inference toolset. It is split into
 
 ## Quick start (GUI exe, Windows)
 
-`tools/hosohoso/gui/bin/hosohoso.exe` is the Wails3/Go + web frontend. The llama.cpp backend shells out to `uv run --with numpy python tools/hosohoso/compression/auto_compress.py`, so keep `tools/hosohoso/compression/auto_compress.py` discoverable from the exe/cwd or an ancestor directory (see [GUI](gui.md)) and `uv` on PATH:
+`tools/hosohoso/gui/bin/hosotoolkit.exe` is the Wails3/Go + web frontend. The llama.cpp backend shells out to `uv run --with numpy python tools/hosohoso/compression/auto_compress.py`, so keep `tools/hosohoso/compression/auto_compress.py` discoverable from the exe/cwd or an ancestor directory (see [GUI](gui.md)) and `uv` on PATH:
 
-1. Double-click `hosohoso.exe`.
+1. Double-click `hosotoolkit.exe`.
 
 2. Pick the source BF16 GGUF, output path, and target bpw (default 2.6).
 
@@ -42,13 +42,13 @@ The CLI remains available directly:
 
 ## Backends
 
-- **llama.cpp GGUF compression** — see [HosoHoso Compression](compression.md).
+- **llama.cpp GGUF compression** — see [HosoQuantize](compression.md).
 
 - **HosoHoso native packs** — build, convert, serve and bench `.hosohoso` packs; see [HosoHoso Native Packs](hosohoso-packs.md).
 
 - **GGUF / llama.cpp serving** — `serve/engine/gguf_model.py` and `serve/engine/llama_server.py` run GGUF models through a private `llama-server`; see [running](../running.md) and [configuration](../configuration/index.md).
 
-- **Finetune** — prepare data and train/export before compression; see [HosoHoso Finetune](finetune.md).
+- **Finetune** — prepare data and train/export before compression; see [HosoFinetune](finetune.md).
 
 ## Building the exe (Wails3)
 
@@ -62,7 +62,7 @@ for the frontend:
 
 cd tools/hosohoso/gui/frontend && bun install   # or npm install
 
-cd .. && wails3 build                           # -> bin/hosohoso.exe
+cd .. && wails3 build                           # -> bin/hosotoolkit.exe
 
 ```
 

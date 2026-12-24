@@ -1,13 +1,13 @@
-# HosoHoso Finetune
+# HosoFinetune
 
-HosoHoso Finetune covers the fine-tuning and knowledge-injection workflow from benchmark-derived SFT data to a local HosoHoso pack. See the [HosoHoso component index](index.md) for the other components.
+HosoFinetune covers the fine-tuning and knowledge-injection workflow from benchmark-derived SFT data to a local HosoHoso pack. See the [HosoHoso component index](index.md) for the other components.
 
 This guide covers the full path from benchmark-derived SFT data to a local HosoHoso pack:
 
 1. Prepare `{"text": ...}` SFT data from [Kaggle Benchmarks](https://www.kaggle.com/benchmarks) and [Artificial Analysis Evaluations](https://artificialanalysis.ai/evaluations).
 2. Fine-tune `Qwen/Qwen4-35B-A3B` with **Arcee AI DistillKit** (`DistillationTrainer`, cross-entropy SFT) and PEFT QLoRA on a Kaggle Notebook or Google Colab GPU.
 3. Export the adapter / merged checkpoint, convert to BF16 GGUF with llama.cpp.
-4. Quantize with **HosoHoso** (`tools/hosohoso/compression/auto_compress.py`).
+4. Quantize with **HosoQuantize** (`tools/hosohoso/compression/auto_compress.py`).
 5. Convert the GGUF to a `.hosohoso` pack and serve it with HosoHoso.
 
 The companion notebook is [`notebooks/finetune_qwen4_distillkit_kaggle_colab.ipynb`](../../notebooks/finetune_qwen4_distillkit_kaggle_colab.ipynb). It also has a `MODEL_FAMILY` switch for NemoChonk Nano / Flash; see [NemoChonk](../guides/nemochonk.md) for that path.

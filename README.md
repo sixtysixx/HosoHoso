@@ -2,7 +2,7 @@
 
 **HosoHoso** (short name **Hoso**; 細 / ほそ) is a local compression and inference toolkit for large language models on NVIDIA GPUs (Linux and Windows, x64 and Arm64). It combines a C++/CUDA engine with VRAM, system RAM, and SSD tiers, native `.hosohoso` packs, a GGUF compression pipeline, abliteration and optional Oathburn uncensoring, fine-tuning, a benchmark suite, a GGUF/llama.cpp backend, an OpenAI/Anthropic-compatible Python server, and a Wails3 desktop GUI.
 
-Lineage, attribution, and licences: [credits.md](credits.md). Issues and PRs: [sixtysixx/HosoHoso](https://github.com/sixtysixx/HosoHoso).
+Lineage, attribution, and licences: [credits.md](credits.md). `hosoforge` credits [fmoe](https://github.com/rinderdragon0823/fmoe) for inspiration (see `hosoforge/README.md`). Issues and PRs: [sixtysixx/HosoHoso](https://github.com/sixtysixx/HosoHoso).
 
 <p align="center"><img src="docs/img/frontend.gif" alt="The HosoHoso web UI while a reply streams" width="720"></p>
 
@@ -218,13 +218,13 @@ python3 tools/convert/nemotronh_pack.py --gguf MODEL.gguf --out MODEL.hosohoso -
 
 ```sh
 uv run --with numpy python tools/hosohoso/compression/auto_compress.py \
-  --model path/to/model-BF16.gguf --out model-HosoHoso-2.6bpw.gguf --target-bpw 2.6 \
+  --model path/to/model-BF16.gguf --out model-hosoquantize-2.6bpw.gguf --target-bpw 2.6 \
   --llama-dir /path/to/llama.cpp --imatrix imatrix.gguf --calibration calibration.txt
 ```
 
 `auto_compress.py` scores per-tensor sensitivity, allocates quantization types, quantizes with llama.cpp, and evaluates with perplexity and `llama-bench`. Presets: `--speed` (needs `--imatrix`), `--quality-4bit`, `--asymmetric`, `--nemochonk` (auto-selected for NemoChonk tensors), `--safeguards`, `--mtp-draft`, `--decouple-ngram`, `--awq`, `--gptq-stats`, `--abliterate-direction`, `--skip-bench`. Use `--dry-run` to inspect allocation first. Full flags and caveats: [compression](docs/compression/compression.md), [measured results](docs/compression/results.md).
 
-### Abliteration and Oathburn uncensoring
+### HosoNuke and Oathburn uncensoring
 
 ```sh
 uv run --with numpy python tools/hosohoso/abliteration/abliterate.py \
@@ -264,7 +264,7 @@ The Wails3 app in `tools/hosohoso/gui/` drives GGUF compression and `.hosohoso` 
 ```sh
 cd tools/hosohoso/gui/frontend && bun install
 cd .. && wails3 dev                       # development
-cd tools/hosohoso/gui && wails3 build     # -> bin/hosohoso.exe
+cd tools/hosohoso/gui && wails3 build     # -> bin/hosotoolkit.exe
 ```
 
 Details: [GUI](docs/compression/gui.md).
@@ -292,7 +292,7 @@ See [tools and scripts](docs/tool-map.md).
 
 ## Documentation
 
-- **Compression and tools:** [component index](docs/compression/index.md), [HosoHoso](docs/compression/hosohoso.md), [compression](docs/compression/compression.md), [measured results](docs/compression/results.md), [abliteration](docs/compression/abliteration.md), [fine-tuning](docs/compression/finetune.md), [Qwen4 fine-tune guide](docs/guides/finetune_qwen4_hosohoso.md), [native packs](docs/compression/hosohoso-packs.md), [GUI](docs/compression/gui.md).
+- **Compression and tools:** [component index](docs/compression/index.md), [HosoHoso](docs/compression/hosohoso.md), [HosoQuantize](docs/compression/compression.md), [measured results](docs/compression/results.md), [HosoNuke](docs/compression/abliteration.md), [fine-tuning](docs/compression/finetune.md), [Qwen4 fine-tune guide](docs/guides/finetune_qwen4_hosohoso.md), [native packs](docs/compression/hosohoso-packs.md), [GUI](docs/compression/gui.md).
 - **Benchmarks:** [benchmarks and fine-tuning](docs/benchmarks/index.md), [matrix results](docs/benchmarks/results.md), [results.pdf](docs/benchmarks/results.pdf), [index.pdf](docs/benchmarks/index.pdf).
 - **Engine and models:** [running](docs/running.md), [configuration](docs/configuration/index.md), [models](docs/models/index.md), [the `.hosohoso` file](docs/model-file.md), [file format changes](docs/hosohoso-file-changelog.md), [precision](docs/precision/index.md), [quality suite](docs/precision/quality-suite.md), [platforms](docs/platforms.md), [Arm64](docs/arm64.md), [probe](docs/probe.md), [NemoChonk guide](docs/guides/nemochonk.md).
 - **Build and develop:** [building](docs/building.md), [adding a model](docs/architecture/adding-a-model.md), [serving architecture](docs/architecture/serving.md), [changelog](docs/changelog/index.md), [contributing](CONTRIBUTING.md).

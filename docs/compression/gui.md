@@ -32,7 +32,7 @@ cd tools/hosohoso/gui
 wails3 build
 ```
 
-The Windows executable is written to `tools/hosohoso/gui/bin/hosohoso.exe`.
+The Windows executable is written to `tools/hosohoso/gui/bin/hosotoolkit.exe`.
 
 ## Script discovery
 
@@ -50,10 +50,10 @@ Pick the source BF16 GGUF, output path, target bpw, llama.cpp directory, and
 optional imatrix/calibration inputs, then start compression. The GUI exposes
 the CLI's allocation and preprocessing options (`--speed`, `--quality-4bit`,
 `--asymmetric`, safeguards, PLE quantization, routing stats, AWQ, GPTQ stats,
-bench flash-attention/KV-cache flags). See [HosoHoso Compression](compression.md) for flag
+bench flash-attention/KV-cache flags). See [HosoQuantize](compression.md) for flag
 details.
 
-#### Abliteration fields
+#### HosoNuke fields
 
 The llama.cpp panel includes three optional fields for refusal-direction
 removal before allocation and quantization:

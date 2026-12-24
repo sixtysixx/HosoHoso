@@ -19,6 +19,10 @@ HosoHoso is a rebranded and extended derivative of **Basalt Ada**, which is itse
 - **[NInfer](https://github.com/Neroued/ninfer)** (Neroued and contributors, Apache-2.0).
 - **[Oathburn](https://github.com/Oathbreaker-AI/oathburn)** (AGPL-3.0, not vendored; optional external stage invoked only with `--uncensor oathburn`).
 
+## Inspiration
+
+- **[fmoe](https://github.com/rinderdragon0823/fmoe)** — inspiration for dense-to-MoE partitioning, analytical/uniform/random router initialization concepts, sensitivity × activation-frequency bit allocation, exact reconstruction checks, and exhaustive oracle evaluation in `hosoforge`. No fmoe code is vendored, and `hosoforge` does not couple its API to fmoe. See `hosoforge/credits.md`.
+
 Licences for bundled third-party code are in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).
 
 ## HosoHoso contributors

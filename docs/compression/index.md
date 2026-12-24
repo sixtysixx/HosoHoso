@@ -10,13 +10,13 @@ HosoHoso is split into separate components so each workflow has its own document
 
 | **HosoHoso** | Desktop GUI, CLI entry point, backends, build and script discovery | [hosohoso.md](hosohoso.md) |
 
-| **HosoHoso Compression** | Sensitivity allocation, `llama-quantize`, imatrix, AWQ/GPTQ, PPL/bench, presets | [compression.md](compression.md) |
+| **HosoQuantize** | Sensitivity allocation, `llama-quantize`, imatrix, AWQ/GPTQ, PPL/bench, presets | [compression.md](compression.md) |
 
-| **HosoHoso Finetune** | Benchmark-derived SFT data, DistillKit QLoRA, knowledge training, export | [finetune.md](finetune.md) |
+| **HosoFinetune** | Benchmark-derived SFT data, DistillKit QLoRA, knowledge training, export | [finetune.md](finetune.md) |
 
 | **HosoHoso Native Packs** | Build, convert, serve and bench `.hosohoso` packs | [hosohoso-packs.md](hosohoso-packs.md) |
 
-| **Abliteration** | Refusal-direction removal before compression, plus optional Oathburn uncensoring | [abliteration.md](abliteration.md) |
+| **HosoNuke** | Refusal-direction removal before compression, plus optional Oathburn uncensoring | [abliteration.md](abliteration.md) |
 
 | **GUI** | Wails3 desktop app details | [gui.md](gui.md) |
 
@@ -24,21 +24,21 @@ HosoHoso is split into separate components so each workflow has its own document
 
 | **Benchmarks** | Dataset adapters, runner, model matrix, results, PDFs, Lean invariants | [benchmarks](../benchmarks/index.md) |
 
-- GUI executable: `tools/hosohoso/gui/bin/hosohoso.exe` (Wails3/Go + web frontend).
+- GUI executable: `tools/hosohoso/gui/bin/hosotoolkit.exe` (Wails3/Go + web frontend).
 
 - CLI entry point: `uv run --with numpy python tools/hosohoso/compression/auto_compress.py --help`.
 
 - Qwen4 fine-tune guide: [finetune_qwen4_hosohoso.md](../guides/finetune_qwen4_hosohoso.md).
 
-## HosoHoso Compression
+## HosoQuantize
 
-The GGUF quantization and evaluation pipeline: sensitivity allocation, `llama-quantize`, imatrix, AWQ/GPTQ preprocessing, PPL and `llama-bench`, presets (`--speed`, `--quality-4bit`, `--asymmetric`, `--nemochonk`, ...), and safeguards. See [HosoHoso Compression](compression.md).
+The GGUF quantization and evaluation pipeline: sensitivity allocation, `llama-quantize`, imatrix, AWQ/GPTQ preprocessing, PPL and `llama-bench`, presets (`--speed`, `--quality-4bit`, `--asymmetric`, `--nemochonk`, ...), and safeguards. See [HosoQuantize](compression.md).
 
 Measured presets are model-dependent. Full measurements, evidence paths and caveats: [measured results](results.md).
 
-## HosoHoso Finetune
+## HosoFinetune
 
-The fine-tuning and knowledge-injection workflow: benchmark-derived SFT data, Arcee DistillKit QLoRA on Kaggle/Colab, `train_knowledge.py` / `knowledge_pipeline.py`, adapter export and conversion to a BF16 GGUF source. See [HosoHoso Finetune](finetune.md).
+The fine-tuning and knowledge-injection workflow: benchmark-derived SFT data, Arcee DistillKit QLoRA on Kaggle/Colab, `train_knowledge.py` / `knowledge_pipeline.py`, adapter export and conversion to a BF16 GGUF source. See [HosoFinetune](finetune.md).
 
 The companion notebook is [`notebooks/finetune_qwen4_distillkit_kaggle_colab.ipynb`](../../notebooks/finetune_qwen4_distillkit_kaggle_colab.ipynb).
 
@@ -46,9 +46,9 @@ The companion notebook is [`notebooks/finetune_qwen4_distillkit_kaggle_colab.ipy
 
 Build the native HosoHoso engine, convert checkpoints to `.hosohoso` packs, and serve or benchmark them. See [HosoHoso Native Packs](hosohoso-packs.md), [the `.hosohoso` file](../model-file.md), and [file format changes](../hosohoso-file-changelog.md).
 
-## Abliteration and Oathburn
+## HosoNuke and Oathburn
 
-Refusal-direction removal before allocation and quantization, with the direction format, supported tensors and formula. Optional Oathburn uncensoring is an external stage invoked only with `--uncensor oathburn`. See [Abliteration](abliteration.md).
+Refusal-direction removal before allocation and quantization, with the direction format, supported tensors and formula. Optional Oathburn uncensoring is an external stage invoked only with `--uncensor oathburn`. See [HosoNuke](abliteration.md).
 
 ## Tools and scripts map
 
@@ -56,11 +56,11 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | --- | --- | --- |
 
-| Compression | `tools/hosohoso/compression/` | `auto_compress.py` (presets, allocation, imatrix, PPL/bench), `awq_scale.py`, `gptq_feedback.py`, `gptq_lite.py`, `qwen4_expert_stats_gguf.py`, `split_ngram.py` |
+| HosoQuantize | `tools/hosohoso/compression/` | `auto_compress.py` (presets, allocation, imatrix, PPL/bench), `awq_scale.py`, `gptq_feedback.py`, `gptq_lite.py`, `qwen4_expert_stats_gguf.py`, `split_ngram.py` |
 
-| Abliteration / Oathburn | `tools/hosohoso/abliteration/` | `abliterate.py`, `oathburn_stage.py` |
+| HosoNuke / Oathburn | `tools/hosohoso/abliteration/` | `abliterate.py`, `oathburn_stage.py` |
 
-| Finetune | `tools/hosohoso/finetune/` | `knowledge_data.py`, `train_knowledge.py`, `knowledge_pipeline.py` |
+| HosoFinetune | `tools/hosohoso/finetune/` | `knowledge_data.py`, `train_knowledge.py`, `knowledge_pipeline.py` |
 
 | Tuning | `tools/hosohoso/tuning/` | `runtime_tune.py`, `mtp_tune.py`, `scale_tuning.py` |
 
@@ -92,7 +92,7 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | `tools/hosohoso/` | Component tree: `common/`, `compression/`, `finetune/`, `abliteration/`, `tuning/`, `gui/`, `tests/` |
 
-| `tools/hosohoso/gui/` | Wails3 GUI app (Go backend + vanilla-JS frontend); exe at `tools/hosohoso/gui/bin/hosohoso.exe` |
+| `tools/hosohoso/gui/` | Wails3 GUI app (Go backend + vanilla-JS frontend); exe at `tools/hosohoso/gui/bin/hosotoolkit.exe` |
 
 | `tools/hosohoso/tests/` | Unit tests for compression, knowledge, abliteration, and Oathburn stage scripts |
 
@@ -120,7 +120,7 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 - NemoChonk (Mistral 5 Nano/Flash): [NemoChonk guide](../guides/nemochonk.md), [NemoChonk model](../models/nemochonk.md), [NemoChonk precision](../precision/nemochonk.md), [NemoChonk pack](../model-file/nemochonk.md).
 
-- Qwen4 fine-tune workflow: [HosoHoso Finetune](finetune.md), [Qwen4 fine-tune guide](../guides/finetune_qwen4_hosohoso.md).
+- Qwen4 fine-tune workflow: [HosoFinetune](finetune.md), [Qwen4 fine-tune guide](../guides/finetune_qwen4_hosohoso.md).
 
 - Benchmark matrix and evidence: [benchmarks](../benchmarks/index.md), [matrix results](../benchmarks/results.md).
 

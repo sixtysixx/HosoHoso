@@ -1,15 +1,15 @@
-# HosoHoso Compression
+# HosoQuantize
 
-HosoHoso Compression is the GGUF quantization and evaluation workflow in `tools/hosohoso/compression/auto_compress.py`. It compresses a BF16/F32 GGUF supported by llama.cpp to a target size or bits-per-weight (bpw) with sensitivity-scored per-tensor type allocation, quantizes with llama.cpp, and evaluates with perplexity and `llama-bench`.
+HosoQuantize is the GGUF quantization and evaluation workflow in `tools/hosohoso/compression/auto_compress.py`. It compresses a BF16/F32 GGUF supported by llama.cpp to a target size or bits-per-weight (bpw) with sensitivity-scored per-tensor type allocation, quantizes with llama.cpp, and evaluates with perplexity and `llama-bench`.
 
-The component map lives in [HosoHoso](hosohoso.md). See [measured results](results.md) for model-dependent presets and caveats, and [HosoHoso Finetune](finetune.md) for producing a fine-tuned BF16 source before compression.
+The component map lives in [HosoHoso](hosohoso.md). See [measured results](results.md) for model-dependent presets and caveats, and [HosoFinetune](finetune.md) for producing a fine-tuned BF16 source before compression.
 
 ## CLI example
 
 ```bash
 uv run --with numpy python tools/hosohoso/compression/auto_compress.py \
   --model path/to/model-BF16.gguf \
-  --out model-HosoHoso-2.6bpw.gguf \
+  --out model-hosoquantize-2.6bpw.gguf \
   --target-bpw 2.6 \
   --llama-dir /path/to/llama.cpp \
   --imatrix imatrix.gguf \
@@ -69,12 +69,12 @@ Evaluation and preprocessing options:
   remove a refusal direction from the BF16 source before allocation and
   quantization. Paired with `--abliterate-layer` (default 16),
   `--abliterate-strength` (default 1.5), and `--abliterate-out` (default
-  `<out stem>.abliterated.gguf`). See [abliteration](abliteration.md).
+  `<out stem>.abliterated.gguf`). See [HosoNuke](abliteration.md).
 - **Optional automatic uncensoring:** `tools/hosohoso/abliteration/oathburn_stage.py`
   runs [Oathburn](https://github.com/Oathbreaker-AI/oathburn) on a Hugging Face
   checkpoint to save an abliterated checkpoint (used directly by
   `tools/convert/convert.py --uncensor oathburn`, or converted to BF16 GGUF
-  before this compression pipeline). See [abliteration](abliteration.md#optional-automatic-uncensoring-with-oathburn).
+  before this compression pipeline). See [HosoNuke](abliteration.md#optional-automatic-uncensoring-with-oathburn).
 - `--skip-bench`: skip the post-quantization `llama-bench` run (useful for
   large models or VRAM-limited hosts).
 
@@ -86,7 +86,7 @@ Evaluation and preprocessing options:
 3. **Abliterate** (optional): when `--abliterate-direction` is set, remove the
    refusal direction from supported writer tensors and `token_embd.weight`
    into the abliterated GGUF before allocation and quantization. See
-   [abliteration](abliteration.md).
+   [HosoNuke](abliteration.md).
 4. **Allocate**: greedy upgrade from each tensor-kind ladder minimum by
    sensitivity-gain-per-byte until the bpw/size budget is met. Norms, gates,
    and small tensors stay F32; sink/conv projections stay BF16.
@@ -108,7 +108,7 @@ Evaluation and preprocessing options:
   stats for `--gptq-stats` on Qwen4 GGUFs.
 - `tools/hosohoso/abliteration/abliterate.py`: refusal-direction ablation on a BF16/F16/F32
   GGUF, copying the source byte-for-byte and patching only target tensor
-  payloads. See [abliteration](abliteration.md).
+  payloads. See [HosoNuke](abliteration.md).
 - `tools/hosohoso/common/gguf_io.py`: standalone GGUF reader/writer helpers.
 - `tools/hosohoso/compression/split_ngram.py`: split the PLE n-gram table into a separate
   GGUF shard.

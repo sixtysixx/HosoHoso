@@ -156,8 +156,8 @@ python3 tools/check_benchmarks.py --fix docs/community
 | `serve/engine/process.py`, `serve/engine/mock.py`                         | Engine line protocol and GPU-free test engine                     |
 | `hosohoso_config.example.json`                                            | Tracked config template (`hosohoso_config.json` is gitignored and used by `serve_hoso`) |
 | `tools/convert/convert.py`                                                | Builds/verifies `.hosohoso` packs                                 |
-| `tools/hosohoso/compression/auto_compress.py`                             | GGUF compression pipeline                                         |
-| `tools/hosohoso/abliteration/abliterate.py`                               | Direction-based abliteration                                      |
+| `tools/hosohoso/compression/auto_compress.py`                             | HosoQuantize GGUF compression pipeline                            |
+| `tools/hosohoso/abliteration/abliterate.py`                               | HosoNuke direction-based abliteration                             |
 | `tools/hosohoso/finetune/train_knowledge.py`                              | QLoRA fine-tune and merged export                                 |
 | `docs/architecture/adding-a-model.md`, `docs/architecture/serving.md`     | Required architecture reading for new models/serving changes      |
 | `docs/precision/quality-suite.md`                                         | KLD/top-1/PPL quality-suite procedure                             |

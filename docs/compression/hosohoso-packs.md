@@ -24,9 +24,9 @@ CMake builds for one GPU compute capability per build (`cmake/target_arch.cmake`
 
 The **Backend** dropdown switches from llama.cpp GGUF compression to the HosoHoso engine. The flow is build -> convert -> serve/bench:
 
-1. Pick the **hosohoso source dir**, **HF checkpoint dir** (safetensors release), and the **pack output** path. The GUI's `HOSOHOSO_MODELS` field defaults to `all`; narrow it to the models you build, for example `qwen4exp` or `inkling2;qwen4exp`. The default pack filename is derived from the checkpoint directory.
+1. Pick the **HosoHoso source dir**, **HF checkpoint dir** (safetensors release), and the **pack output** path. The GUI's `HOSOHOSO_MODELS` field defaults to `all`; narrow it to the models you build, for example `qwen4exp` or `inkling2;qwen4exp`. The default pack filename is derived from the checkpoint directory.
 
-2. **Build hosohoso** (tens of minutes; needs VS2022+ C++ workload, CUDA toolkit, CMake + Ninja; the GUI configures `build-hoso` with `-DCMAKE_CUDA_ARCHITECTURES=89`; `build_hoso.cmd` pins CUDA 13.5 / VS18 paths).
+2. **Build HosoHoso** (tens of minutes; needs VS2022+ C++ workload, CUDA toolkit, CMake + Ninja; the GUI configures `build-hoso` with `-DCMAKE_CUDA_ARCHITECTURES=89`; `build_hoso.cmd` pins CUDA 13.5 / VS18 paths).
 
 3. **Convert pack (optimize)**:
 

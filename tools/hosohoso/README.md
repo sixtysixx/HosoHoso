@@ -1,6 +1,6 @@
-# HosoHoso component tree
+# Hostoolkit component tree
 
-HosoHoso is organized around component boundaries, with thin CLI entry points, shared helpers isolated in `common/`, and tests beside the components. Intent and documentation live under `docs/compression/`; measured evidence lives under `docs/compression/results/`.
+Hostoolkit is organized around component boundaries, with thin CLI entry points, shared helpers isolated in `common/`, and tests beside the components. Intent and documentation live under `docs/compression/`; measured evidence lives under `docs/compression/results/`.
 
 ```text
 tools/hosohoso/
@@ -9,25 +9,25 @@ tools/hosohoso/
 ├── common/                   # shared, dependency-free helpers
 │   ├── gguf_io.py            # GGUF reader/writer + imatrix loader
 │   └── resolve_hf.py         # Hugging Face model resolution/download
-├── compression/              # HosoHoso Compression
+├── compression/              # HosoQuantize
 │   ├── auto_compress.py      # allocation + llama-quantize + PPL/bench
 │   ├── awq_scale.py          # AWQ per-channel scaling
 │   ├── gptq_feedback.py      # GPTQ error-feedback patching
 │   ├── gptq_lite.py          # diagonal-Hessian prototype
 │   ├── qwen4_expert_stats_gguf.py
 │   └── split_ngram.py        # PLE n-gram shard split
-├── finetune/                 # HosoHoso Finetune
+├── finetune/                 # HosoFinetune
 │   ├── knowledge_data.py     # corpus -> train/val JSONL
 │   ├── train_knowledge.py    # QLoRA fine-tune + merged bf16 export
 │   └── knowledge_pipeline.py # data -> train -> GGUF -> compress
-├── abliteration/             # Abliteration
+├── abliteration/             # HosoNuke
 │   └── abliterate.py
 ├── tuning/                   # runtime/MTP/scale tuning helpers
 │   ├── mtp_tune.py
 │   ├── runtime_tune.py
 │   └── scale_tuning.py
 ├── gui/                      # Wails3 desktop app (Go + web frontend)
-│   └── bin/hosohoso.exe
+│   └── bin/hosotoolkit.exe
 └── tests/                    # unittest modules; mirror component names
     ├── test_hosohoso.py
     ├── test_knowledge_data.py
@@ -53,19 +53,19 @@ python tools/hosohoso/finetune/knowledge_data.py --help
 python tools/hosohoso/finetune/train_knowledge.py --help
 python tools/hosohoso/finetune/knowledge_pipeline.py --help
 
-# Abliteration
+# HosoNuke
 python tools/hosohoso/abliteration/abliterate.py --help
 
 # GUI discovery expects tools/hosohoso/compression/auto_compress.py
-tools/hosohoso/gui/bin/hosohoso.exe
+tools/hosohoso/gui/bin/hosotoolkit.exe
 ```
 
 ## Documentation
 
 - [Component index](../../docs/compression/index.md)
 - [HosoHoso](../../docs/compression/hosohoso.md)
-- [HosoHoso Compression](../../docs/compression/compression.md)
-- [HosoHoso Finetune](../../docs/compression/finetune.md)
+- [HosoQuantize](../../docs/compression/compression.md)
+- [HosoFinetune](../../docs/compression/finetune.md)
 - [HosoHoso Native Packs](../../docs/compression/hosohoso-packs.md)
-- [Abliteration](../../docs/compression/abliteration.md)
+- [HosoNuke](../../docs/compression/abliteration.md)
 - [Results](../../docs/compression/results.md)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Abliterate a GGUF model: remove a refusal direction from residual writers.
+"""HosoNuke: remove a refusal direction from a GGUF model's residual writers.
 
 Reads a direction (.npy or .npz), normalizes the selected layer's row to unit
 norm, and projects it out of the residual-writing weight matrices in place in
@@ -433,7 +433,7 @@ def run(args) -> int:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Abliterate a GGUF model: remove a refusal direction from residual writers")
+    ap = argparse.ArgumentParser(description="HosoNuke: remove a refusal direction from a GGUF model's residual writers")
     ap.add_argument("--model", required=True, help="source GGUF (BF16/F16/F32 target tensors)")
     ap.add_argument("--out", required=True, help="output GGUF path")
     ap.add_argument("--direction", required=True, help="direction .npy/.npz file")

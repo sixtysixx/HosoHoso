@@ -167,6 +167,9 @@ class TestAutoCompress(unittest.TestCase):
             ("blk.0.ffn_up.weight", "attn"),
             ("blk.0.ffn_down.weight", "attn"),
             ("blk.0.exp_probs_b.bias", "small"),
+            # Vision tower tensors
+            ("mmproj.mm0.weight", "vision"),
+            ("vis.tok_emb.weight", "vision"),
         ]
         for name, expected in cases:
             with self.subTest(name=name):
@@ -350,6 +353,7 @@ class TestAutoCompressFlags(unittest.TestCase):
             "--safeguards", "--routing-stats", "--ple-quant",
             "--abliterate-direction", "--abliterate-layer",
             "--abliterate-strength", "--abliterate-out",
+            "--vision",
         ):
             self.assertIn(flag, res.stdout)
 

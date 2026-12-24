@@ -1,4 +1,4 @@
-# Abliteration (refusal-direction removal)
+# HosoNuke (refusal-direction removal)
 
 HosoHoso can remove a model's refusal direction from a GGUF before type
 allocation and quantization. The stage is optional and runs before

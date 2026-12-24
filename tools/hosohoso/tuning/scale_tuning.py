@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline post-quantization scale tuning for HosoHoso / HosoHoso packs.
+"""Offline post-quantization scale tuning for HosoHoso / .hosohoso packs.
 
 Given a BF16/F32 GGUF (or a standalone tensor) and optional calibration statistics
 from `qwen4_expert_stats_gguf.py` (STATS.npz), this script optimizes per-row /
