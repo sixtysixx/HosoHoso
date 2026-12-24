@@ -268,7 +268,7 @@ Example v2 entry:
 
 Backend note: `serve/engine/gguf_model.py` allowlists GGUF architectures `nemochonk`,
 `nemotron_h`, `nemotron_h_moe`, `nemotron_h_omni`, `muse-glimmer`, `gemma4` (not `qwen35moe`).
-The C++ registry already has `qwen35moe` and `muse_glimmer` (`cmake/models.cmake`; do not add
+The C++ registry already has `qwen35moe` and `muse_glimmer` (`engine/cmake/models.cmake`; do not add
 ids). The output declares `general.architecture=qwen35moe` with an ungated shared expert (no
 `ffn_gate_inp_shexp.weight`); stock HosoHoso qwen35moe loaders that concatenate that gate into
 the router need the documented mapping (ungated shared, or a unit gate) before native pack

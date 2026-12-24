@@ -43,7 +43,7 @@ class Server:
             self.port = s.getsockname()[1]
         assert self.port != 8080
         self.log = tempfile.NamedTemporaryFile("w+", suffix=".log", delete=False)
-        cmd = [sys.executable, "-m", "serve.server", "--engine-bin", engine, "--model", model, "--host", "127.0.0.1",
+        cmd = [sys.executable, "-m", "server.server", "--engine-bin", engine, "--model", model, "--host", "127.0.0.1",
                "--port", str(self.port), "--grammar", *(extra if "--max-running" in extra else ["--max-running", "4", *extra])]
         self.proc = subprocess.Popen(cmd, cwd=ROOT, stdout=self.log, stderr=subprocess.STDOUT,
                                      **({"start_new_session": True} if os.name == "posix" else {}))

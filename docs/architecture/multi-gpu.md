@@ -9,7 +9,7 @@ idle without the user having named it. Batching is built the same way (see [batc
 
 `gpu` says which cards, `gpu-mode` what they do together, `gpu-share` in what proportions. The same three names are used by the
 flags (`--gpu`, `--gpu-mode`, `--gpu-share`) of `hosohoso`, `hosohoso-bench` and `hosohoso-probe`, and by the entry options of the
-server config (`serve/config.py` `MODEL_OPTIONS`), so each model in a config sets its own.
+server config (`server/config.py` `MODEL_OPTIONS`), so each model in a config sets its own.
 
 | Setting | Values | Default | Meaning |
 | ----------- | --------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -108,13 +108,13 @@ given `gpu-share` is used for every use; otherwise the default depends on what i
 
 | Piece | Where |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Parsing `gpu`, `gpu-mode`, `gpu-share`; `GpuMode`, `GpuModes` and their refusals; the card table; `CUDA_VISIBLE_DEVICES` narrowing; the `--gpu-plan` JSON | `include/hosohoso/program/gpu_select.hpp`, `src/program/gpu_select.cpp` |
-| `GpuCards` (the cards main first, the mode, the shares, the diagnostic cut), `shares_for`, `split_cut`, `deal_experts`, `stage_cuts`, the start lines | `include/hosohoso/model/multi_gpu.hpp`, `src/model/multi_gpu.cpp` |
-| Peer's driver | `include/hosohoso/model/peer_hooks.hpp` |
-| Split's driver | `include/hosohoso/model/split_hooks.hpp`, `src/model/split_hooks.cpp` |
-| Transfers: peer access for every pair, device-to-device or host-staged copies, link probes | `include/hosohoso/core/card_link.hpp` |
+| Parsing `gpu`, `gpu-mode`, `gpu-share`; `GpuMode`, `GpuModes` and their refusals; the card table; `CUDA_VISIBLE_DEVICES` narrowing; the `--gpu-plan` JSON | `engine/include/hosohoso/program/gpu_select.hpp`, `engine/src/program/gpu_select.cpp` |
+| `GpuCards` (the cards main first, the mode, the shares, the diagnostic cut), `shares_for`, `split_cut`, `deal_experts`, `stage_cuts`, the start lines | `engine/include/hosohoso/model/multi_gpu.hpp`, `engine/src/model/multi_gpu.cpp` |
+| Peer's driver | `engine/include/hosohoso/model/peer_hooks.hpp` |
+| Split's driver | `engine/include/hosohoso/model/split_hooks.hpp`, `engine/src/model/split_hooks.cpp` |
+| Transfers: peer access for every pair, device-to-device or host-staged copies, link probes | `engine/include/hosohoso/core/card_link.hpp` |
 | Prompt stages and peer expert storage | `core/prompt_stage.hpp`, `core/peer_experts.hpp`, `core/expert_tier.cpp` |
-| The conformance check | `include/hosohoso/model/gpu_check.hpp`, `--diag-gpu-check`, `tools/gpu_identity.py` |
+| The conformance check | `engine/include/hosohoso/model/gpu_check.hpp`, `--diag-gpu-check`, `tools/gpu_identity.py` |
 
 The flow is the same for every model: parse and narrow the cards; check `gpu_modes()` (an unsupported mode, or more cards than the
 mode takes, is refused before the load and in `--gpu-plan`); the model states what it can divide, the shared layer deals or cuts
@@ -200,7 +200,7 @@ The most cards each mode takes, from each adapter's `gpu_modes()`. A model also 
 | GLM-5.3-Flash | 2 cards: experts by layer block, computed in every expert block; no prompt share | refused | refused |
 
 `peer_ada` is set for Flash-Next and GLM-5.3-Flash. The block-deal models (DeepSeek, Hy4, ERNIE, GLM) share `core::ExpertTier`,
-which is their `PeerHooks`. Flash-Next's peer is `TierPeers` and its split `LayerSplit` (`src/models/qwen4exp/load`); the 27B's `Loaded`
+which is their `PeerHooks`. Flash-Next's peer is `TierPeers` and its split `LayerSplit` (`engine/src/models/qwen4exp/load`); the 27B's `Loaded`
 
 and Inkling's `InklingModel` derive both hooks.
 

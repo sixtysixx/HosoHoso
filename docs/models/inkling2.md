@@ -32,7 +32,7 @@ use the Inkling 2 Mini conversion and serving path for those releases.
 
 ## Architecture
 
-The `inkling2` architecture (code in `src/models/inkling2`): 24 physical layers, 2,304 wide, no rotary positions anywhere in
+The `inkling2` architecture (code in `engine/src/models/inkling2`): 24 physical layers, 2,304 wide, no rotary positions anywhere in
 the text model.
 
 - **Loop:** a prelude (layers 0 to 5), a core (6 to 17) run three times, and a coda (18 to 23): 48 layer visits a token, each
@@ -219,7 +219,7 @@ about 14,100, 13,300, 12,200 and 8,900 tok/s.
 On when the pack has the DSpark drafter. One block pass drafts up to seven tokens: three dense layers over the anchor and seven
 mask rows, reading keys and values made from the target's visits 5, 23 and 41 and its final state, then a recurrent Markov
 head over the target's head (screened through 2-bit copies of its rows). The draft policy picks each window by expected
-tokens per millisecond (`include/hosohoso/spec/draft_policy.hpp`). `--spec N` caps the window (default 8: the last accepted token
+tokens per millisecond (`engine/include/hosohoso/spec/draft_policy.hpp`). `--spec N` caps the window (default 8: the last accepted token
 plus the block); `--spec 1` turns it off. The target checks every draft: output is plain decoding's.
 A window also takes a draft copied from an earlier repeat of at least 3 tokens of the context when the policy expects
 more from it than from the block: a 2,405-token copy prompt decodes 13 % faster. The model takes no `--suffix-draft` flag, so the

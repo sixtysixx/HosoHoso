@@ -1,10 +1,10 @@
 # HosoHoso Native Packs
 
-HosoHoso runs native `.hosohoso` packs through the HosoHoso engine; GGUF models can alternatively be served through the server's llama.cpp backend (`serve/engine/gguf_model.py`, `serve/engine/llama_server.py`). The native pack flow builds the engine, converts a checkpoint to a `.hosohoso` pack, and serves or benchmarks the result.
+HosoHoso runs native `.hosohoso` packs through the HosoHoso engine; GGUF models can alternatively be served through the server's llama.cpp backend (`server/engine/gguf_model.py`, `server/engine/llama_server.py`). The native pack flow builds the engine, converts a checkpoint to a `.hosohoso` pack, and serves or benchmarks the result.
 
 ## Backend builds
 
-CMake builds for one GPU compute capability per build (`cmake/target_arch.cmake`). The default is Blackwell: `sm_120` on x86-64 and `sm_121` on Arm64. Ada Lovelace (`sm_89`) is an explicit build option.
+CMake builds for one GPU compute capability per build (`engine/cmake/target_arch.cmake`). The default is Blackwell: `sm_120` on x86-64 and `sm_121` on Arm64. Ada Lovelace (`sm_89`) is an explicit build option.
 
 | Backend | GPU series | Build |
 
@@ -22,7 +22,7 @@ CMake builds for one GPU compute capability per build (`cmake/target_arch.cmake`
 
 ## GUI flow
 
-The **Backend** dropdown switches from llama.cpp GGUF compression to the HosoHoso engine. The flow is build -> convert -> serve/bench:
+The **Backend** dropdown switches from llama.cpp GGUF compression to the HosoHoso engine. The flow is build -> convert -> server/bench:
 
 1. Pick the **HosoHoso source dir**, **HF checkpoint dir** (safetensors release), and the **pack output** path. The GUI's `HOSOHOSO_MODELS` field defaults to `all`; narrow it to the models you build, for example `qwen4exp` or `inkling2;qwen4exp`. The default pack filename is derived from the checkpoint directory.
 

@@ -12,7 +12,7 @@
 # with no device present, and nothing runs CUDA during the build.
 #
 # The tree inside the image is a release archive's, with the venv already
-# installed: bin/, serve/, tools/, data/ and .venv/ under one top directory. A
+# installed: bin/, server/, tools/, data/ and .venv/ under one top directory. A
 # binary finds its install root as the directory above itself, and reads the
 # expert profiles from <install root>/data/profiles, execs the python of
 # <install root>/.venv for `hosohoso serve` and looks for the hosohoso-vision
@@ -32,7 +32,7 @@ ARG CUDA_TAG=13.4.3
 FROM nvidia/cuda:${CUDA_TAG}-devel-ubuntu24.04 AS builder
 
 # Models built into the image (cmake -DHOSOHOSO_MODELS): "all" builds every model; a semicolon list of
-# architecture ids from HOSOHOSO_BUILTIN_MODELS (see cmake/models.cmake) builds only those, for hosts that serve a subset.
+# architecture ids from HOSOHOSO_BUILTIN_MODELS (see engine/cmake/models.cmake) builds only those, for hosts that serve a subset.
 ARG HOSOHOSO_MODELS=all
 
 RUN apt-get update \
@@ -65,7 +65,7 @@ WORKDIR /opt/hosohoso
 # the engine reads, the venv, and the licences.
 COPY --from=builder /opt/hosohoso/.venv            /opt/hosohoso/.venv
 COPY --from=builder /opt/hosohoso/bin              /opt/hosohoso/bin
-COPY --from=builder /opt/hosohoso/serve            /opt/hosohoso/serve
+COPY --from=builder /opt/hosohoso/server           /opt/hosohoso/server
 COPY --from=builder /opt/hosohoso/tools            /opt/hosohoso/tools
 COPY --from=builder /opt/hosohoso/data             /opt/hosohoso/data
 COPY --from=builder /opt/hosohoso/requirements.txt \

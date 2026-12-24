@@ -77,7 +77,7 @@ def corpus(tk, big):
         add("fuzz%d_sp" % n, s, True)
     for p in sorted((ROOT / "src").rglob("*.cpp"))[:40]:
         add("src_" + p.name, p.read_text(encoding="utf-8", errors="replace"), True)
-    for p in sorted((ROOT / "serve").rglob("*.py"))[:20]:
+    for p in sorted((ROOT / "server").rglob("*.py"))[:20]:
         add("py_" + p.name, p.read_text(encoding="utf-8", errors="replace"))
     for f in big:
         add("big_" + pathlib.Path(f).name, pathlib.Path(f).read_text(encoding="utf-8"), True)

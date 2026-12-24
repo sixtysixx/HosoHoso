@@ -1,8 +1,7 @@
 @echo off
 rem HosoHoso server launcher.
 rem
-rem   serve_hoso.cmd                     hosohoso serve --config hosohoso_config.json (Qwen4 NVFP4, 256k context, vision)
-rem   serve_hoso.cmd --hosohoso            same local Qwen4 NVFP4 config (alias)
+rem   serve_hoso.cmd                     hosohoso serve --config hosohoso_config.json
 rem   serve_hoso.cmd --config FILE ...   any HosoHoso v2 JSON config; extra flags go to hosohoso serve
 rem
 setlocal
@@ -25,7 +24,10 @@ echo.
 echo       %~nx0
 echo.
 pause
-exit /b 1
+echo bypassing lol
+pause
+rem exit /b 1
+rem why doesnt this work on pwsh.exe
 :serve_hoso_cli
 if not defined CUDA_PATH (
   for /f "delims=" %%i in ('dir /b /o-n "%ProgramFiles%\NVIDIA GPU Computing Toolkit\CUDA\v*" 2^>nul') do (

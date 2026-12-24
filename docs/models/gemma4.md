@@ -39,7 +39,7 @@ any other Gemma 4 model.
 
 ## Architecture
 
-The `gemma4` architecture (code in `src/models/gemma4`):
+The `gemma4` architecture (code in `engine/src/models/gemma4`):
 
 - **Layers:** sliding-window layers (a window of 1,024, every rotary pair turning) interleaved with full-attention layers
   (partial "proportional" rotary: the first quarter of the pairs turns, the rest pass through). Queries and keys are RMS-normed
@@ -111,7 +111,7 @@ card's spare, and vision on or off give the same context.
 
 ## Chat
 
-The dialect (`serve/models/gemma4.py`) renders the checkpoint's template: thinking on by default (`<|think|>` in the system
+The dialect (`server/models/gemma4.py`) renders the checkpoint's template: thinking on by default (`<|think|>` in the system
 turn, the reply's `<|channel>thought ... <channel|>`), off with reasoning effort `none`. Tool calls are
 `<|tool_call>call:NAME{key:value,...}<tool_call|>`, string values between `<|"|>` marks; the parser turns them into JSON
 arguments.

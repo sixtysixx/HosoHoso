@@ -33,7 +33,7 @@ class ServeLauncher(unittest.TestCase):
         r = subprocess.run([str(ENGINE), "serve", *args, "--python", str(self.stub)], capture_output=True, text=True, cwd=self.dir)
         self.assertEqual(r.returncode, 0, r.stderr)
         argv = self.out.read_text().splitlines()
-        self.assertEqual(argv[:2], ["-m", "serve.server"])
+        self.assertEqual(argv[:2], ["-m", "server.server"])
         self.assertEqual(argv[2], "--engine-bin")
         return argv[4:]
 

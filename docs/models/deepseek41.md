@@ -152,7 +152,7 @@ distribution and verifies them with lossless rejection sampling against the targ
 and conversation without changing the output distribution; seeded and greedy runs use deterministic argmax drafting. Each
 window takes the drafts that pay: of the windows of 1 to 6 rows, the one with the most expected tokens per millisecond, from those
 chances (calibrated by how often drafts of that chance were accepted) and the round times this machine measured for each window
-size (`include/hosohoso/spec/draft_policy.hpp`). The block drafts at most one token more than the last window used, and at least 2.
+size (`engine/include/hosohoso/spec/draft_policy.hpp`). The block drafts at most one token more than the last window used, and at least 2.
 
 `--spec N` caps the window (default 6: the last accepted token plus the whole block; at most 8). `--spec 0` turns it off. Each
 drafter stage keeps its 32 most routed experts (`--draft-experts`, default 32; 64, 96, 128 or 0 for all), ranked by

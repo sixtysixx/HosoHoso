@@ -210,12 +210,12 @@ def render_qwen4(rec, reasoning_effort=None):
     so training never pairs "Reasoning effort is set to high." with an empty <think></think>.
     """
     try:
-        from serve.models.qwen4_encoding import Qwen4ChatEncoder
+        from server.models.qwen4_encoding import Qwen4ChatEncoder
     except ImportError:
         root = str(Path(__file__).resolve().parents[2])
         if root not in sys.path:
             sys.path.insert(0, root)
-        from serve.models.qwen4_encoding import Qwen4ChatEncoder
+        from server.models.qwen4_encoding import Qwen4ChatEncoder
     if reasoning_effort is None:
         has_reasoning = bool(str(rec.get("solution") or "").strip())
         reasoning_effort = "high" if has_reasoning else "off"

@@ -40,7 +40,7 @@ python3 tools/convert/dspark_ernie55_attach.py \
 
 ## Architecture
 
-The `ernie55` architecture (code in `src/models/ernie55/`): 43 layers (1 dense + 42 Latent MoE), mHC 4-stream Sinkhorn-Knopp
+The `ernie55` architecture (code in `engine/src/models/ernie55/`): 43 layers (1 dense + 42 Latent MoE), mHC 4-stream Sinkhorn-Knopp
 residuals, and hybrid attention:
 
 - **Attention:** 37× HCA layers (with weightless per-head Q-RMSNorm before RoPE, 128:1 compressed KV cache, VHA PostMix and
@@ -48,7 +48,7 @@ residuals, and hybrid attention:
 - **MoE:** 512 routed experts per MoE layer, top-10 active + shared expert, latent down/up projections, and SiTU-GLU softcap
   `4.0 / 25.0`.
 - **DSpark:** 3-stage SWA-mHC speculative drafter tapping target layers `[40, 41, 42]`, proposing up to 7 tokens per verify window.
-- **Chat, reasoning and tools:** `serve/models/ernie55.py` implements Baidu's prompt template, `<ernie:think>` reasoning with
+- **Chat, reasoning and tools:** `server/models/ernie55.py` implements Baidu's prompt template, `<ernie:think>` reasoning with
   `reasoning_effort` (`none`, `low`, `medium`, `high`, `max`), and parallel `<ernie:tool_call>` XML tool calling.
 
 ## Memory

@@ -10,7 +10,7 @@ HosoHoso provides two paths for running NemoChonk:
 
 ### 1. Native `.hosohoso` adapter
 
-The native `nemochonk` architecture (`hosohoso::models::nemochonk` in `src/models/nemochonk/` and `src/models/registry_table.cpp`) loads a `.hosohoso` pack and runs its embedded GGUF through llama.cpp in-process (`gguf.source`). The Python server, tokenizer, chat template, and streaming parser remain HosoHoso's; no separate `llama-server` process is started.
+The native `nemochonk` architecture (`hosohoso::models::nemochonk` in `engine/src/models/nemochonk/` and `engine/src/models/registry_table.cpp`) loads a `.hosohoso` pack and runs its embedded GGUF through llama.cpp in-process (`gguf.source`). The Python server, tokenizer, chat template, and streaming parser remain HosoHoso's; no separate `llama-server` process is started.
 
 The NemoChonk Nano `.hosohoso` pack uses this v2 config (the local `hosohoso_config.json` is gitignored; `hosohoso_config.example.json` is the tracked Qwen4 NVFP4 template):
 
@@ -65,7 +65,7 @@ Key runtime parameters:
 
 ### 2. GGUF serving via `llama-server` backend
 
-The Python server can also serve a NemoChonk `.gguf` directly through `serve/engine/gguf_model.py` and `serve/engine/llama_server.py`, which drives a private `llama-server` over its token-level `/completion` API. Set a model entry to a GGUF path (for example `models/NemoChonk-Nano-95B-A7B-Preview-IQ2_XXS.gguf`) and make `llama-server` available under `bin/llama/llama-server.exe` or `bin/llama-server.exe`.
+The Python server can also serve a NemoChonk `.gguf` directly through `server/engine/gguf_model.py` and `server/engine/llama_server.py`, which drives a private `llama-server` over its token-level `/completion` API. Set a model entry to a GGUF path (for example `models/NemoChonk-Nano-95B-A7B-Preview-IQ2_XXS.gguf`) and make `llama-server` available under `bin/llama/llama-server.exe` or `bin/llama-server.exe`.
 
 ## Pack
 

@@ -37,8 +37,8 @@ REQUIREMENTS_PATH = ROOT / "requirements.txt"
 REQUIREMENTS_TEST_PATH = ROOT / "requirements-test.txt"
 
 
-# Architecture ids from src/models/registry_table.cpp, using the spelling in
-# cmake/models.cmake for the model-build switch (muse_glimmer there).
+# Architecture ids from engine/src/models/registry_table.cpp, using the spelling in
+# engine/cmake/models.cmake for the model-build switch (muse_glimmer there).
 MODEL_ARCH = {
     "Qwen3.8-Flash-Next": "qwen4exp",
     "DeepSeek-V4.1-Flash": "deepseek41",
@@ -133,7 +133,7 @@ def is_windows() -> bool:
 
 
 def load_cmake_models(path: str | Path | None = None) -> set[str]:
-    """The model architecture ids in cmake/models.cmake's HOSOHOSO_BUILTIN_MODELS."""
+    """The model architecture ids in engine/cmake/models.cmake's HOSOHOSO_BUILTIN_MODELS."""
     source = Path(path) if path is not None else CMAKE_MODELS_PATH
     text = source.read_text(encoding="utf-8")
     match = re.search(r"set\s*\(\s*HOSOHOSO_BUILTIN_MODELS\s+(.*?)\)", text, re.S)
@@ -464,7 +464,7 @@ def build_config_dict(
     host: str = DEFAULT_HOST,
     port: int = DEFAULT_PORT,
 ) -> dict:
-    """Build a v2 HosoHoso config that serve/config.py accepts."""
+    """Build a v2 HosoHoso config that server/config.py accepts."""
     report = report or PrereqReport()
     max_context = spec.max_context or 8192
     vram = max((gpu.vram_mib for gpu in report.gpus), default=0)

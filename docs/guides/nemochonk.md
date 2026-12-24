@@ -38,9 +38,9 @@ Both checkpoints include `params.json`, `tekken.json`, `consolidated.safetensors
 
 HosoHoso supports NemoChonk in two ways:
 
-1. **Native `nemochonk` adapter (`.hosohoso` pack):** the C++/CUDA engine registers `nemochonk` (`src/models/nemochonk/`, `src/models/registry_table.cpp`) and runs the pack's embedded GGUF through llama.cpp in-process (`gguf.source`). Build the pack with `python tools/convert/nemochonk_pack.py --gguf <GGUF> --out <PACK.hosohoso>` from a NemoChonk GGUF (see [GGUF conversion and llama.cpp](#gguf-conversion-and-llamacpp)).
+1. **Native `nemochonk` adapter (`.hosohoso` pack):** the C++/CUDA engine registers `nemochonk` (`engine/src/models/nemochonk/`, `engine/src/models/registry_table.cpp`) and runs the pack's embedded GGUF through llama.cpp in-process (`gguf.source`). Build the pack with `python tools/convert/nemochonk_pack.py --gguf <GGUF> --out <PACK.hosohoso>` from a NemoChonk GGUF (see [GGUF conversion and llama.cpp](#gguf-conversion-and-llamacpp)).
 
-2. **GGUF backend (`llama-server`):** the Python server can also serve a `.gguf` directly through `serve/engine/gguf_model.py` and `serve/engine/llama_server.py`, which drives a private `llama-server` over its token-level `/completion` API. The OpenAI and Anthropic APIs, tokenizer, chat template and streaming parser stay HosoHoso's.
+2. **GGUF backend (`llama-server`):** the Python server can also serve a `.gguf` directly through `server/engine/gguf_model.py` and `server/engine/llama_server.py`, which drives a private `llama-server` over its token-level `/completion` API. The OpenAI and Anthropic APIs, tokenizer, chat template and streaming parser stay HosoHoso's.
 
 To serve the NemoChonk Nano `.hosohoso` pack, use a v2 config with these values (the local `hosohoso_config.json` is gitignored; `hosohoso_config.example.json` is the tracked Qwen4 NVFP4 template):
 

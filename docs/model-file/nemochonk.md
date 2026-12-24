@@ -1,6 +1,6 @@
 # NemoChonk pack
 
-The `.hosohoso` pack (`NemoChonk-Nano-95B-A7B-Preview.hosohoso`) packages Mistral AI's NemoChonk Nano 95B-A7B Preview weights into HosoHoso's container format. The native `nemochonk` adapter runs the pack's embedded GGUF through llama.cpp in-process (`src/models/nemochonk/model.cpp`).
+The `.hosohoso` pack (`NemoChonk-Nano-95B-A7B-Preview.hosohoso`) packages Mistral AI's NemoChonk Nano 95B-A7B Preview weights into HosoHoso's container format. The native `nemochonk` adapter runs the pack's embedded GGUF through llama.cpp in-process (`engine/src/models/nemochonk/model.cpp`).
 
 ## Overview and architecture
 

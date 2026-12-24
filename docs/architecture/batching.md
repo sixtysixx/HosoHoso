@@ -17,7 +17,7 @@ own conversation differs:
 
 ## The interface
 
-The interface is `include/hosohoso/model/adapter.hpp`; the shared serve rounds (`src/program/serve/batch_round.cpp`) drive it,
+The interface is `engine/include/hosohoso/model/adapter.hpp`; the shared serve rounds (`engine/src/program/serve/batch_round.cpp`) drive it,
 from the shared engine (`session_engine.cpp`) and from a model's own serving runtime alike. Every model batches through it:
 one batching path, no model-specific batching mode.
 
@@ -76,8 +76,8 @@ Shared code never names a model (`tools/check_model_layering.sh`).
 | Piece                                                                                                                        | Where                                                         |
 | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | The session interface: `batch_rows`, `decode_batch`, `decode_kept`, `draft_batch`, `own_window`                              | `model/adapter.hpp`                                           |
-| Rounds, row shares by the drafts' chances, groups, per-slot accept and output, for every runtime                             | `src/program/serve/batch_round.cpp`, `batch_plan.hpp`         |
-| Slot admission and the slots' conversations                                                                                  | `src/program/serve/request_finish.cpp`, `request_restore.cpp` |
+| Rounds, row shares by the drafts' chances, groups, per-slot accept and output, for every runtime                             | `engine/src/program/serve/batch_round.cpp`, `batch_plan.hpp`         |
+| Slot admission and the slots' conversations                                                                                  | `engine/src/program/serve/request_finish.cpp`, `request_restore.cpp` |
 | The driver: `decode_batch` for any model (checks, segments, head rows, graph per composition, stream order, one sync, picks) | `model/batch_driver.hpp` (`BatchSession`)                     |
 | A batch window's segments (rows, per-row positions and tokens) and the graph cache keyed by composition                      | `model/batch_window.hpp`                                      |
 | The device form of the segment table and a row's segment lookup, for any model's kernels                                     | `kernels/window_segs.hpp`                                     |
@@ -147,7 +147,7 @@ whose pool already grows with its conversation and lends the rest of the card to
 
 Every model batches through the shared driver and the shared rounds: no separate batching path.
 
-- **Qwen3.8-27B and Qwen3.6-35B-A3B** (the dense stack, `src/dense`) are on the driver. A window holds up to 128 rows
+- **Qwen3.8-27B and Qwen3.6-35B-A3B** (the dense stack, `engine/src/dense`) are on the driver. A window holds up to 128 rows
   (`kBatch`, two of the window gemm's 64-row groups); a decode window's routed experts run on tensor cores whatever its rows
   (W4A16, FP32 chains, `moe_tile.cu`); its kernels read device-resident segment tables (GDN's `BatchTable` through
   `dec_gdn_rec_seg_split`, attention's `AttnBatchMeta` and per-layer `AttnSegKv` through `attn_qk_prepare_segs_dev` and
@@ -160,10 +160,10 @@ Every model batches through the shared driver and the shared rounds: no separate
   `batch_draw` runs its sampler. The window scratch is the model's, shared by every session. A layer split runs its two cards'
   graphs itself (`batch_captured` false: `forward_batch` keeps each card's shape-keyed graphs in its model's `BatchShared`).
   The block drafter's batched pass (`draft_batch`) stays the model's.
-- **Gemma 4** (`src/models/gemma4`) is on the driver. A window holds 16 rows a slot (`kRows`) up to 64 (`kBatchRows`); a pack with
+- **Gemma 4** (`engine/src/models/gemma4`) is on the driver. A window holds 16 rows a slot (`kRows`) up to 64 (`kBatchRows`); a pack with
   experts keeps 16 without the KV pool or with experts off the card; the attention runs a window's rows in groups of 16 (its split scratch), each group with its rows'
   segments (`KvSegs`).
-- **Qwen3.8-Flash-Next** (`src/models/qwen4exp`) keeps its own serving runtime (prompt split, elastic KV arena, peer
+- **Qwen3.8-Flash-Next** (`engine/src/models/qwen4exp`) keeps its own serving runtime (prompt split, elastic KV arena, peer
   expert tier, conversation cache); its slots batch through the shared rounds and driver (see Retrofits).
 
 ## Retrofits
@@ -237,7 +237,7 @@ How each model sits on the driver: its state, the kernels that read it, its cap 
   slot.
 - **Kernels:** the verifier's batch window (`Verifier::run_slot_segs`) runs segments of several slots over their own
   states, one graph per row count; a segment's rows are its slot's window.
-- **On the driver:** a slot is a `QfnSlotSession` (`serve/slot_session.cpp`), `batch_captured` false (the host serves each
+- **On the driver:** a slot is a `QfnSlotSession` (`server/slot_session.cpp`), `batch_captured` false (the host serves each
   layer's CPU experts). `batch_forward` runs the window on the verifier, which draws every row with its slot's sampling, and
   `batch_draw` hands back the picks. A window's kept rows are committed at `decode_kept`, beside the drafts when drafts
   follow. `draft_batch` runs the draft chain of each slot that goes on, stopped by its own length rule (`own_window`, so the

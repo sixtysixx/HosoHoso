@@ -46,7 +46,7 @@ The CLI remains available directly:
 
 - **HosoHoso native packs** — build, convert, serve and bench `.hosohoso` packs; see [HosoHoso Native Packs](hosohoso-packs.md).
 
-- **GGUF / llama.cpp serving** — `serve/engine/gguf_model.py` and `serve/engine/llama_server.py` run GGUF models through a private `llama-server`; see [running](../running.md) and [configuration](../configuration/index.md).
+- **GGUF / llama.cpp serving** — `server/engine/gguf_model.py` and `server/engine/llama_server.py` run GGUF models through a private `llama-server`; see [running](../running.md) and [configuration](../configuration/index.md).
 
 - **Finetune** — prepare data and train/export before compression; see [HosoFinetune](finetune.md).
 

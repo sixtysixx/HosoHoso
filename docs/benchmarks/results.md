@@ -34,11 +34,11 @@ set HOSOHOSO_MODELS=all && build_hoso.cmd && build_hoso.cmd build
 
 Seeded greedy decode comparison (`--tokens 1,2,3,4,5,6,7,8,9,10 --max-new 64 --max-context 8192 --kv int8 --greedy --seed 1`) between pre-KernelOpt `.omp/hosohoso-baseline.exe` (`A`) and rebuilt `bin/hosohoso.exe` (`B`) containing:
 
-- `src/kernels/cuda/iq_kernels.cu`: `launch_gu` (`TG==19`, `n_embd==2048`, `KC=64`) and `launch_down` (`TD==20`, `n_ff==512`, `sub8`).
-- `src/models/qwen4exp/kernels/hc_fused.cu`: `sm_89` guard in `cn_rows()` and clearing `L.a.i8_down/i8_up` when `!use_i8` (fixes `qwen4-pruned` illegal memory access).
-- `src/models/qwen4exp/kernels/native_router.cu`: added `route<4, 8>` specialization (`n_expert == 128, k == 8`).
-- `src/kernels/cuda/fp4_cvt.cuh`: branchless `__byte_perm` E2M1 unpack for `< sm_1000` (verified bit-exact across all 256 byte values × 4 positions).
-- `src/models/inkling2/dflash2.cpp:406`, `src/models/inkling2/dspark.cpp:330`: removed two redundant trailing `cudaStreamSynchronize` calls.
+- `engine/src/kernels/cuda/iq_kernels.cu`: `launch_gu` (`TG==19`, `n_embd==2048`, `KC=64`) and `launch_down` (`TD==20`, `n_ff==512`, `sub8`).
+- `engine/src/models/qwen4exp/kernels/hc_fused.cu`: `sm_89` guard in `cn_rows()` and clearing `L.a.i8_down/i8_up` when `!use_i8` (fixes `qwen4-pruned` illegal memory access).
+- `engine/src/models/qwen4exp/kernels/native_router.cu`: added `route<4, 8>` specialization (`n_expert == 128, k == 8`).
+- `engine/src/kernels/cuda/fp4_cvt.cuh`: branchless `__byte_perm` E2M1 unpack for `< sm_1000` (verified bit-exact across all 256 byte values × 4 positions).
+- `engine/src/models/inkling2/dflash2.cpp:406`, `engine/src/models/inkling2/dspark.cpp:330`: removed two redundant trailing `cudaStreamSynchronize` calls.
 
 | Model                                    | A1 (tok/s) | B1 (tok/s) | B2 (tok/s) | A2 (tok/s) |   Median delta | Bitwise greedy match |
 | ---------------------------------------- | ---------: | ---------: | ---------: | ---------: | -------------: | -------------------- |
@@ -50,9 +50,9 @@ Seeded greedy decode comparison (`--tokens 1,2,3,4,5,6,7,8,9,10 --max-new 64 --m
 
 Wave 3 explored further `sm_89` kernel work and quality/finetuning paths:
 
-- `src/models/qwen4exp/kernels/hc_fused.cu`: enabled the pack's `dense_i8` int8-row hyper-connection path (`__dp4a` + `mma.sync.m16n8k32.s8`) on `sm_80+` (previously `sm_90+` only) and updated the `q8` setup guards. Seeded `--reproducible` decode on `Qwen4-35B-A3B-NVFP4-pruned128.hosohoso` (`A=.omp/hosohoso-wave2.exe`, `B=bin/hosohoso.exe`): `A1=59.26`, `B1=67.22`, `B2=66.61`, `A2=58.92 tok/s` (median `59.09 → 66.92 tok/s`, about `+13%`). The int8-row path uses the pack's `dense_i8` copy (the same code as the `sm_90+` path), so its outputs differ from the older `hc8` per-32 copy path; it is documented in `data/benchmarks/kernel-abba-2026-12-20.json`.
-- `src/kernels/cuda/window_gemm_nvfp4.cu`: kept `ST=2` (18 KiB shared memory vs 36 KiB) so two decode blocks fit per `sm_89` SM; `ks=1` for the 2048-wide Qwen4 dense shapes, so reduction order is unchanged. A branchless `__byte_perm` E2M1 LUT in `include/hosohoso/kernels/narrow_bf16.cuh` was verified bit-exact by a standalone `sm_89` CUDA test over all 256 byte values × 256 E4M3 scales, but produced no measured speed win and was reverted.
-- `src/models/inkling2/prompt.cpp`: enabled `mxfp8_shape()` on `sm_89`, using the existing Ada FP8 fallback in `src/prefill/moe_mxfp8.cu` instead of aborting with `MMQ has no tile for type 46`. `inkling-mx8` now starts and decodes on the RTX 4080 SUPER (see matrix rows below).
+- `engine/src/models/qwen4exp/kernels/hc_fused.cu`: enabled the pack's `dense_i8` int8-row hyper-connection path (`__dp4a` + `mma.sync.m16n8k32.s8`) on `sm_80+` (previously `sm_90+` only) and updated the `q8` setup guards. Seeded `--reproducible` decode on `Qwen4-35B-A3B-NVFP4-pruned128.hosohoso` (`A=.omp/hosohoso-wave2.exe`, `B=bin/hosohoso.exe`): `A1=59.26`, `B1=67.22`, `B2=66.61`, `A2=58.92 tok/s` (median `59.09 → 66.92 tok/s`, about `+13%`). The int8-row path uses the pack's `dense_i8` copy (the same code as the `sm_90+` path), so its outputs differ from the older `hc8` per-32 copy path; it is documented in `data/benchmarks/kernel-abba-2026-12-20.json`.
+- `engine/src/kernels/cuda/window_gemm_nvfp4.cu`: kept `ST=2` (18 KiB shared memory vs 36 KiB) so two decode blocks fit per `sm_89` SM; `ks=1` for the 2048-wide Qwen4 dense shapes, so reduction order is unchanged. A branchless `__byte_perm` E2M1 LUT in `engine/include/hosohoso/kernels/narrow_bf16.cuh` was verified bit-exact by a standalone `sm_89` CUDA test over all 256 byte values × 256 E4M3 scales, but produced no measured speed win and was reverted.
+- `engine/src/models/inkling2/prompt.cpp`: enabled `mxfp8_shape()` on `sm_89`, using the existing Ada FP8 fallback in `engine/src/prefill/moe_mxfp8.cu` instead of aborting with `MMQ has no tile for type 46`. `inkling-mx8` now starts and decodes on the RTX 4080 SUPER (see matrix rows below).
 - Full-model NVFP4 greedy output is not bitwise-stable across separate CLI processes because the adaptive expert cache can change placement/rounding between runs; kernel-level tests (e.g., `narrow_bf16_parity`, `hc_fused_parity`) are the reliable parity check.
 
 ## Model matrix and hashes
@@ -153,7 +153,7 @@ All scored values are verbatim from `summary.json` (`sample_limit=20`, `max_toke
 ## Limitations
 
 - Single RTX 4080 SUPER (16 GiB VRAM, `sm_89`) + 63.1 GiB RAM; models larger than 16 GiB rely on CPU offload and run sequentially.
-- `inkling-mx8` now runs on `sm_89` through the Ada FP8 fallback in `src/prefill/moe_mxfp8.cu`; its generic `run_benchmarks` suite still timed out at 360 s.
+- `inkling-mx8` now runs on `sm_89` through the Ada FP8 fallback in `engine/src/prefill/moe_mxfp8.cu`; its generic `run_benchmarks` suite still timed out at 360 s.
 - Native packs lack matching `.safetensors` reference checkpoints under `models/`, so `--quality` is `NOT MEASURED`.
 - `nemochonk-gguf`, `nemochonk-iq2xxs`, and `nemochonk-bf16` ran before the `calibration.txt` fallback path was added (`artifacts/hosohoso/calibration.txt` → `artifacts/swaggifier/calibration.txt`).
 - `bfcl_v3` list-wrapped ground truth and strict math/MC regex extraction under-score valid prose/tool answers; raw eval JSONs are preserved verbatim.

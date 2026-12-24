@@ -10,19 +10,19 @@ CUDA 13+ is required. One compute capability per build: Blackwell by default (`s
 
 ## Architecture & Data Flow
 
-**Engine (`src/`, `include/hosohoso/`)**: model-agnostic shared code plus per-model adapters.
+**Engine (`engine/src/`, `engine/include/hosohoso/`)**: model-agnostic shared code plus per-model adapters.
 
-- Model seam: `include/hosohoso/model/adapter.hpp` defines `ModelDesc`, `ModelSession` (`decode_window`, `prefill_chunk`, `decode_batch`, `draft_begin`/`draft_end`, KV pool, vision, probe), `LoadedModel` (`plan`, `attach`, `peer`), and `ModelAdapter` (`arch`, `validate`, `describe`, `make_model`, `start`, `run`, `parse_flag`). Models register through `register_adapter`/`find_adapter`; `cmake/models.cmake` generates `builtin_models.inc` consumed by `src/models/builtin.cpp`.
+- Model seam: `engine/include/hosohoso/model/adapter.hpp` defines `ModelDesc`, `ModelSession` (`decode_window`, `prefill_chunk`, `decode_batch`, `draft_begin`/`draft_end`, KV pool, vision, probe), `LoadedModel` (`plan`, `attach`, `peer`), and `ModelAdapter` (`arch`, `validate`, `describe`, `make_model`, `start`, `run`, `parse_flag`). Models register through `register_adapter`/`find_adapter`; `engine/cmake/models.cmake` generates `builtin_models.inc` consumed by `engine/src/models/builtin.cpp`.
 - Shared subsystems: `core/` (weights, virtual memory, `peer_experts`, `kv_pool`, `elastic_kv`, `tier_policy`), `kernels/`, `prefill/`, `spec/`, `ngram/`, `program/` (CLI/options), `model/` (registry, start, split/peer hooks), `dense/` (shared dense decoder stack), `vision/`, `artifact/` (GGUF reader/dequantizers), `platform/` (OS-neutral layer).
-- Placement: main card runs model layers; peer cards hold expert tiers; RAM holds remaining experts. `include/hosohoso/core/tier_policy.hpp` (`plan_homes`, `split_by_bytes`, `place_of_rank`) decides Main/Peer/Ram/File placement. KV cache supports fp16, int8, NVFP4, and K8V5.
-- Per-model code lives only under `src/models/<arch>/` (`adapter.cpp`, `pack`, `model`, `session`, `load/`, `serve/`, `decode/`, `prefill/`, `kernels/`, `cli/`). Builtin architecture ids: `qwen4exp`, `deepseek41`, `qwen35`, `qwen35moe`, `hy4flash`, `inkling2`, `ernie55`, `gemma4`, `glm5next`, `nemochonk`, `nemotron_h_moe`, `muse_glimmer`.
+- Placement: main card runs model layers; peer cards hold expert tiers; RAM holds remaining experts. `engine/include/hosohoso/core/tier_policy.hpp` (`plan_homes`, `split_by_bytes`, `place_of_rank`) decides Main/Peer/Ram/File placement. KV cache supports fp16, int8, NVFP4, and K8V5.
+- Per-model code lives only under `engine/src/models/<arch>/` (`adapter.cpp`, `pack`, `model`, `session`, `load/`, `server/`, `decode/`, `prefill/`, `kernels/`, `cli/`). Builtin architecture ids: `qwen4exp`, `deepseek41`, `qwen35`, `qwen35moe`, `hy4flash`, `inkling2`, `ernie55`, `gemma4`, `glm5next`, `nemochonk`, `nemotron_h_moe`, `muse_glimmer`.
 
-**Server (`serve/`)**: Python HTTP layer over a resident C++ engine child process.
+**Server (`server/`)**: Python HTTP layer over a resident C++ engine child process.
 
-- Request path: `serve/server.py` (`ThreadingHTTPServer`) -> `serve/handler.py` (routes, auth, sessions, CORS, body limits) -> `serve/router.py` (one model at a time, turn queueing, swaps, pools, model cache) -> `serve/service.py` (engine lock, metrics, sampling defaults, dialect, tokenizer) -> `serve/engine/process.py` (`ProcessEngine`) -> `hosohoso --serve` line protocol on stdin/stdout (`INFO`/`READY`, `GEN`/`T`/`PP`/`DONE`, `BGEN`/`BT`/`BDONE`, `PROMPT`, `VRAM`, `QUIT`) -> C++ `ModelSession` -> CUDA kernels -> SSE chunks to client.
-- `serve/engine/mock.py` (`MockEngine`) implements the same `generate(...)` protocol for GPU-free tests; `serve/engine/gguf_model.py` proxies a private `llama-server` for GGUF models; `serve/engine/vision.py` handles image/video encoding.
-- APIs: `serve/api/{openai,anthropic,responses,grammar,logit_bias,logprobs,structured,documents}.py`. Chat templates, tool-call parsing, and message normalization: `serve/frontend.py`. Per-model Python helpers: `serve/models/`. Web monitor: `serve/web/`.
-- Architectural rules: the engine does the work, the server serves. Tokenizing and per-request work run in C++; `serve/` parses, routes, and streams, names no model outside the per-model helpers in `serve/models/`, and never repairs model output. One serving loop runs every request of every model; a model plugs into it and never forks it. Shared code is model-agnostic and takes each model's numbers as parameters.
+- Request path: `server/server.py` (`ThreadingHTTPServer`) -> `server/handler.py` (routes, auth, sessions, CORS, body limits) -> `server/router.py` (one model at a time, turn queueing, swaps, pools, model cache) -> `server/service.py` (engine lock, metrics, sampling defaults, dialect, tokenizer) -> `server/engine/process.py` (`ProcessEngine`) -> `hosohoso --serve` line protocol on stdin/stdout (`INFO`/`READY`, `GEN`/`T`/`PP`/`DONE`, `BGEN`/`BT`/`BDONE`, `PROMPT`, `VRAM`, `QUIT`) -> C++ `ModelSession` -> CUDA kernels -> SSE chunks to client.
+- `server/engine/mock.py` (`MockEngine`) implements the same `generate(...)` protocol for GPU-free tests; `server/engine/gguf_model.py` proxies a private `llama-server` for GGUF models; `server/engine/vision.py` handles image/video encoding.
+- APIs: `server/api/{openai,anthropic,responses,grammar,logit_bias,logprobs,structured,documents}.py`. Chat templates, tool-call parsing, and message normalization: `server/frontend.py`. Per-model Python helpers: `server/models/`. Web monitor: `server/web/`.
+- Architectural rules: the engine does the work, the server serves. Tokenizing and per-request work run in C++; `server/` parses, routes, and streams, names no model outside the per-model helpers in `server/models/`, and never repairs model output. One serving loop runs every request of every model; a model plugs into it and never forks it. Shared code is model-agnostic and takes each model's numbers as parameters.
 
 **State**: sessions own KV cache, recurrent state, and drafter state; conversation cache parks/restores conversations to RAM/disk; the KV pool backs per-position cells; expert tiers track VRAM/RAM/file residency.
 
@@ -30,15 +30,15 @@ CUDA 13+ is required. One compute capability per build: Blackwell by default (`s
 
 | Path                           | Purpose                                                                                                                             |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `src/`, `include/hosohoso/`    | C++/CUDA engine shared code and public headers (mirrored layout)                                                                    |
-| `src/models/<arch>/`           | Per-model adapter, session, packing, load/serve/decode/prefill/kernels                                                              |
-| `serve/`                       | Python server: config, handler, router, service, engine protocol, APIs, frontend, web UI                                            |
-| `serve/tests/`                 | Python `unittest` suite and fixtures                                                                                                |
+| `engine/src/`, `engine/include/hosohoso/`    | C++/CUDA engine shared code and public headers (mirrored layout)                                                                    |
+| `engine/src/models/<arch>/`           | Per-model adapter, session, packing, load/serve/decode/prefill/kernels                                                              |
+| `server/`                       | Python server: config, handler, router, service, engine protocol, APIs, frontend, web UI                                            |
+| `server/tests/`                 | Python `unittest` suite and fixtures                                                                                                |
 | `tests/`                       | C++/CUDA tests by area (`core/`, `kernels/`, `models/`, `prefill/`, `program/`, `platform/`, `spec/`, `ngram/`, `vision/`, `lean/`) |
 | `tools/`                       | Compression, abliteration, fine-tuning, conversion, tuning, benchmark/quality scripts, repo checks, tests                           |
 | `tools/hosohoso/gui/`          | Wails3 (Go + Vite/Bun) desktop GUI and its Go tests                                                                                 |
 | `scripts/`                     | Evaluation runners (`eval_suite.py`, `run_benchmarks.py`, `summarize.py`)                                                           |
-| `cmake/`                       | Build modules (`target_arch`, `platform`, `models`, `engine_flags`, `arm64`)                                                        |
+| `engine/cmake/`             | Build modules (`target_arch`, `platform`, `models`, `engine_flags`, `arm64`)                                                        |
 | `docs/`                        | Building, running, configuration, models, precision, architecture, compression, benchmarks, changelog                               |
 | `bin/`                         | Built executables: `hosohoso`, `hosohoso-bench`, `hosohoso-probe`, `hosohoso-vision`                                                |
 | `configs/`, `models/`, `data/` | Local configs, model files, benchmark/abliteration data (mostly gitignored)                                                         |
@@ -81,7 +81,7 @@ ctest --test-dir build -L cpu -j 8 --output-on-failure   # CPU tests; GPU tests 
 
 # Python server
 pip install -r requirements-test.txt
-python -m unittest discover -s serve/tests -t .
+python -m unittest discover -s server/tests -t .
 
 # Individual tool tests
 python3 -m pytest tools/test_serve_hoso.py
@@ -94,7 +94,7 @@ cd tools/hosohoso/gui && go test ./...
 
 ```sh
 bin/hosohoso serve --config hosohoso_config.json          # default 127.0.0.1:8099
-python -m serve.server --config hosohoso_config.json      # or --mock-engine for no GPU
+python -m server.server --config hosohoso_config.json      # or --mock-engine for no GPU
 serve_hoso.cmd                                            # Windows wrapper (hosohoso_config.json, Qwen4 NVFP4 256k vision)
 ```
 
@@ -119,10 +119,10 @@ python3 tools/check_benchmarks.py --fix docs/community
 
 - C++20, `namespace hosohoso`, `#pragma once`, 4-space indent. Types `PascalCase`; functions/variables `snake_case`; constants `kCamelCase`; enum values `PascalCase` (`Status::Ok`, `Place::Main`). Doxygen `///` comments on structs/members.
 - Errors: `model::Result { Status status; std::string message; bool ok(); }` with `Status::{Ok, NotImplemented, Error, Refused}`; `fail()` helper; CUDA calls checked inline (`cudaSuccess`, `cudaGetLastError()`).
-- Logging: engine stderr lines go only through `include/hosohoso/log.hpp` (`hosohoso::log::info/warn/error`), format `hosohoso <area>: [warning: |error: ]<text>`. The server parses the level marker, never the words. `tools/check_stderr_logging.sh` rejects raw stderr.
+- Logging: engine stderr lines go only through `engine/include/hosohoso/log.hpp` (`hosohoso::log::info/warn/error`), format `hosohoso <area>: [warning: |error: ]<text>`. The server parses the level marker, never the words. `tools/check_stderr_logging.sh` rejects raw stderr.
 - Kernels are `__device__` stage functions taking block/warp index as an argument, with thin `__global__` wrappers so they can fuse into persistent kernels. Never use `cp.async.bulk.shared::cluster`; use `cp.async.bulk.tensor.*.shared::cta` for TMA.
 - Build structure: one `.cu` per kernel variant behind a getter (no relocatable device code); shared device code in headers with no kernel; a `.cu` never includes another `.cu` (`tools/check_cu_includes.sh`, exceptions in `tools/cu_includes.allow`). Keep each `.cu` near 1-2 minutes standalone (`nvcc --time`); clean Release build under 10 minutes on 32 threads.
-- Platform neutrality: no OS/compiler names or raw OS calls outside `src/platform/`; add missing seams there with Linux and Windows bodies. Engine code reads no environment variables; everything is a CLI flag or config entry.
+- Platform neutrality: no OS/compiler names or raw OS calls outside `engine/src/platform/`; add missing seams there with Linux and Windows bodies. Engine code reads no environment variables; everything is a CLI flag or config entry.
 - One fast path: no runtime-selected alternative kernels or per-user tuning flags. Winning changes replace the old path; A/B and diagnostic flags are off by default and undocumented as settings. No shims, aliases, or dead code after removals.
 - Comments are brief and stateless: what the code does and why. No hardware names, measured numbers, dates, or history in comments. Keep adapted third-party license headers intact.
 
@@ -131,7 +131,7 @@ python3 tools/check_benchmarks.py --fix docs/community
 - Python 3.12+, `from __future__ import annotations`, type hints (`str | None`, `list[int]`), docstrings on public functions/classes, `snake_case`/`PascalCase`, f-strings.
 - Exceptions: `ModelError`, `EngineStartError`, `EngineError`, `EngineDied`, `EngineStuck`, `GpuBusy`, `ModelUnavailable`, `ServerStarting`, `BadBody`, `RamShort`, `TemplateRequestError`. `fail(msg)` prints `[server] error: <msg>` and exits 2. `ValueError` maps to client 400, `EngineError` to 500.
 - Concurrency: `threading.Lock`/`Condition`/`Event`/`threading.local()`, `WakeEvent`, SSE streaming with keepalive pings. No real timers in tests.
-- Dependency injection is explicit but minimal: `Router` holds `services`, `pools`, `cache`, `registry`, `shared`; `Service` holds `engine`, `tokenizer`, `template`, `dialect`, `vision`. The `Engine` protocol is implemented by `ProcessEngine` and `MockEngine`; `serve/util/lazy.py` defers tokenizer/template construction.
+- Dependency injection is explicit but minimal: `Router` holds `services`, `pools`, `cache`, `registry`, `shared`; `Service` holds `engine`, `tokenizer`, `template`, `dialect`, `vision`. The `Engine` protocol is implemented by `ProcessEngine` and `MockEngine`; `server/util/lazy.py` defers tokenizer/template construction.
 - Config is version 2 JSON (`{"version": 2, "server": {...}, "engine": {...}, "models": [...]}`). `server.`/`engine.`/model keys are strictly separated; `api-key` is CLI-only; relative paths resolve against the config file directory; engine flags are validated against `--list-flags`. v1 configs migrate via `tools/migrations/`.
 
 **Docs and commits**
@@ -143,17 +143,17 @@ python3 tools/check_benchmarks.py --fix docs/community
 
 | Path                                                                      | Role                                                              |
 | ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `CMakeLists.txt`, `cmake/models.cmake`, `cmake/target_arch.cmake`         | Root build, model selection, GPU arch validation (`{89,120,121}`) |
+| `CMakeLists.txt`, `engine/cmake/models.cmake`, `engine/cmake/target_arch.cmake` | Root build, model selection, GPU arch validation (`{89,120,121}`) |
 | `build_hoso.cmd`, `setup_hoso.cmd`, `serve_hoso.cmd`                      | The only shipped Windows convenience launchers                    |
 | `requirements.txt`, `requirements-test.txt`, `notebooks/requirements.txt` | Pinned runtime/test deps; fine-tuning stack                       |
-| `include/hosohoso/model/adapter.hpp`                                      | Model/session/adapter seam and registry                           |
-| `include/hosohoso/log.hpp`                                                | Required engine logging interface                                 |
-| `src/dense/model.cpp`, `src/dense/session.cpp`                            | Shared dense model and session (streams, arenas, KV, graphs)      |
-| `src/model/registry.cpp`, `src/model/start.cpp`                           | Adapter registry and plan/place/attach start flow                 |
-| `src/program/options.hpp`                                                 | `CommonOptions` and CLI flag surface                              |
-| `serve/server.py`, `serve/config.py`                                      | Server entry point and v2 config parsing/validation               |
-| `serve/handler.py`, `serve/router.py`, `serve/service.py`                 | HTTP handling, model routing/queueing, request service            |
-| `serve/engine/process.py`, `serve/engine/mock.py`                         | Engine line protocol and GPU-free test engine                     |
+| `engine/include/hosohoso/model/adapter.hpp`                                      | Model/session/adapter seam and registry                           |
+| `engine/include/hosohoso/log.hpp`                                                | Required engine logging interface                                 |
+| `engine/src/dense/model.cpp`, `engine/src/dense/session.cpp`                            | Shared dense model and session (streams, arenas, KV, graphs)      |
+| `engine/src/model/registry.cpp`, `engine/src/model/start.cpp`                           | Adapter registry and plan/place/attach start flow                 |
+| `engine/src/program/options.hpp`                                                 | `CommonOptions` and CLI flag surface                              |
+| `server/server.py`, `server/config.py`                                      | Server entry point and v2 config parsing/validation               |
+| `server/handler.py`, `server/router.py`, `server/service.py`                 | HTTP handling, model routing/queueing, request service            |
+| `server/engine/process.py`, `server/engine/mock.py`                         | Engine line protocol and GPU-free test engine                     |
 | `hosohoso_config.example.json`                                            | Tracked config template (`hosohoso_config.json` is gitignored and used by `serve_hoso`) |
 | `tools/convert/convert.py`                                                | Builds/verifies `.hosohoso` packs                                 |
 | `tools/hosohoso/compression/auto_compress.py`                             | HosoQuantize GGUF compression pipeline                            |
@@ -173,7 +173,7 @@ python3 tools/check_benchmarks.py --fix docs/community
 
 ## Testing & QA
 
-- **Frameworks:** C++/CUDA via `ctest` (`BUILD_TESTING=ON`; labels `cpu`, `gpu`, `avx512`); Python via `unittest` (`serve/tests/`, `tools/test_*.py`, `tools/hosohoso/tests/`, `tools/migrations/`); Go via `go test ./...` in `tools/hosohoso/gui/`.
+- **Frameworks:** C++/CUDA via `ctest` (`BUILD_TESTING=ON`; labels `cpu`, `gpu`, `avx512`); Python via `unittest` (`server/tests/`, `tools/test_*.py`, `tools/hosohoso/tests/`, `tools/migrations/`); Go via `go test ./...` in `tools/hosohoso/gui/`.
 - **CI:** `.github/workflows/release.yml` builds Linux and Windows with `BUILD_TESTING=OFF` (no GPU); `.github/workflows/hosohoso-release.yml` runs `go test ./...` and builds the GUI. GPU-labelled tests are not run in CI.
 - **Sanitizer:** `tools/run_sanitizer.sh` runs a parity test under `compute-sanitizer --tool memcheck --padding 65536` with planted-over-read controls.
 - **Required for kernel/numeric changes (CONTRIBUTING.md):**

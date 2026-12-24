@@ -25,7 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from serve.engine import suspend  # noqa: E402  (the server's own lock, checkpoint, restore and unlock)
+from server.engine import suspend  # noqa: E402  (the server's own lock, checkpoint, restore and unlock)
 
 TOKENS = 48
 ASLEEP_S = 3.0          # the engine's idle work starts a second after its last command

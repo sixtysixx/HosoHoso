@@ -87,7 +87,7 @@ machine; frames decode on the GPU with NVDEC ([video](../running.md#video)).
 
 ## Chat, thinking and tools
 
-- **Template and calls:** the checkpoint's template (`serve/chat_template.jinja` shape) with
+- **Template and calls:** the checkpoint's template (`server/chat_template.jinja` shape) with
   `<tool_call><function=NAME><parameter=K>V</parameter></function></tool_call>` calls, several per turn. A
   `<tool_call>` with no `<function=` behind it is text, in the answer as in the thinking.
 - **A call inside the thinking:** the model may write the call before its own `</think>`. A call there ends the thinking

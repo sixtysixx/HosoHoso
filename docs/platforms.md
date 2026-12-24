@@ -28,7 +28,7 @@ Each release carries `hosohoso-vX.Y.Z-linux-x64.tar.gz` and `hosohoso-vX.Y.Z-win
 
 ([arm64](arm64.md)):
 
-`bin/` (`hosohoso`, `hosohoso-bench`, `hosohoso-probe`, `hosohoso-vision`), `serve/`, `tools/` (what the server imports), `data/`,
+`bin/` (`hosohoso`, `hosohoso-bench`, `hosohoso-probe`, `hosohoso-vision`), `server/`, `tools/` (what the server imports), `data/`,
 
 `docs/`, `requirements.txt` and the licences.
 

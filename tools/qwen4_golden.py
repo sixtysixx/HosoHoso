@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerates serve/tests/fixtures/qwen4_golden.json from the Qwen4-35B-A3B reference encoder.
+"""Regenerates server/tests/fixtures/qwen4_golden.json from the Qwen4-35B-A3B reference encoder.
 
     python3 -I tools/qwen4_golden.py REFERENCE_DIR [OUT.json]
 
@@ -171,7 +171,7 @@ def ids_of(text):
 
 def main():
     ref = load(sys.argv[1])
-    out_path = Path(sys.argv[2] if len(sys.argv) > 2 else Path(__file__).resolve().parents[1] / "serve/tests/fixtures/qwen4_golden.json")
+    out_path = Path(sys.argv[2] if len(sys.argv) > 2 else Path(__file__).resolve().parents[1] / "server/tests/fixtures/qwen4_golden.json")
     enc = ref.Qwen4ChatEncoder(Tok())
     render = []
     for name, req, kwargs, gen in RENDER:

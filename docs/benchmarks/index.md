@@ -291,8 +291,8 @@ under `--out-dir` so the notebook can train and evaluate directly.
 - **Matrix coverage:** all 13 local variants run sequentially on one RTX 4080 SUPER 16 GB (`sm_89`);
   `max_context` is 8192 for chat benchmark runs, and per-benchmark limits are
   recorded in [results.md](results.md). `inkling-mx8` runs on `sm_89` through the
-  Ada FP8 fallback in `src/prefill/moe_mxfp8.cu` (enabled in
-  `src/models/inkling2/prompt.cpp`); native compression presets are labels of
+  Ada FP8 fallback in `engine/src/prefill/moe_mxfp8.cu` (enabled in
+  `engine/src/models/inkling2/prompt.cpp`); native compression presets are labels of
   the shipped packs, and PPL/KLD are only reported when a matching reference
   exists under `models/`.
 - **Prose extraction:** `gsm8k`, `mmlu_pro`, and `truthfulqa` regex extraction

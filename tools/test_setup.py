@@ -13,7 +13,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import setup as hosohoso_setup  # noqa: E402
-from serve.config import build_parser, load_config_file  # noqa: E402
+from server.config import build_parser, load_config_file  # noqa: E402
 
 
 class TestSetupCatalog(unittest.TestCase):
@@ -26,7 +26,7 @@ class TestSetupCatalog(unittest.TestCase):
         self.assertIn(hosohoso_setup.DEFAULT_MODEL_ID, catalog)
 
         for spec in catalog.values():
-            self.assertIn(spec.arch, cmake_models, f"{spec.id} arch {spec.arch!r} missing from cmake/models.cmake")
+            self.assertIn(spec.arch, cmake_models, f"{spec.id} arch {spec.arch!r} missing from engine/cmake/models.cmake")
             if spec.pack_url is not None:
                 self.assertIsNotNone(spec.hf_repo, spec.id)
                 self.assertIsNotNone(spec.default_file, spec.id)

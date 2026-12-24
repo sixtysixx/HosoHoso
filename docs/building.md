@@ -4,9 +4,9 @@ The build commands are in the [README](../README.md). Windows: [platforms](platf
 
 ## What is in the repository
 
-- `src/`, `include/`: the engine (`hosohoso`, `hosohoso-bench`, `hosohoso-probe`, `hosohoso-vision`).
+- `engine/src/`, `engine/include/`: the engine (`hosohoso`, `hosohoso-bench`, `hosohoso-probe`, `hosohoso-vision`).
 
-- `serve/`: the Python server with the OpenAI and Anthropic API and the stats page.
+- `server/`: the Python server with the OpenAI and Anthropic API and the stats page.
 
 - `tools/hosohoso/`: compression, abliteration/Oathburn, fine-tuning, tuning, GUI, shared helpers, and tests.
 
@@ -20,13 +20,13 @@ The build commands are in the [README](../README.md). Windows: [platforms](platf
 
 - `tests/`: parity and unit tests, including `tests/lean/`; `data/`: expert profiles (`data/profiles`) and benchmark fixtures (`data/bench`).
 
-The build fetches nothing. The ggml and llama.cpp parts HosoHoso uses (quantization formats, CPU dot products, MMQ) are in `src/` and
+The build fetches nothing. The ggml and llama.cpp parts HosoHoso uses (quantization formats, CPU dot products, MMQ) are in `engine/src/` and
 
-`include/hosohoso/ggml/`, under the MIT licence in `THIRD_PARTY_LICENSES`.
+`engine/include/hosohoso/ggml/`, under the MIT licence in `THIRD_PARTY_LICENSES`.
 
 ## GPU target
 
-CMake builds for one GPU compute capability per build (`cmake/target_arch.cmake`). The default is Blackwell: `sm_120` on x86-64 and `sm_121` on Arm64 (integrated Blackwell). Ada Lovelace (`sm_89`) is built explicitly:
+CMake builds for one GPU compute capability per build (`engine/cmake/target_arch.cmake`). The default is Blackwell: `sm_120` on x86-64 and `sm_121` on Arm64 (integrated Blackwell). Ada Lovelace (`sm_89`) is built explicitly:
 
 ```sh
 
@@ -124,7 +124,7 @@ Configure with `-DBUILD_TESTING=ON`, build, and run `ctest --test-dir build`.
 
 - Kernel parity tests need the GPU. `expert_parity` and `pool_test` use a synthetic fixture; `--file experts.bin` checks real blobs.
 
-- Server tests: `python -m unittest discover -s serve/tests -t .` after `pip install -r requirements-test.txt`.
+- Server tests: `python -m unittest discover -s server/tests -t .` after `pip install -r requirements-test.txt`.
 
 - Tool and converter tests: `python -m unittest discover -s tools -p "test_*.py"` and `python -m unittest discover -s tools/convert -p "test_*.py"`.
 

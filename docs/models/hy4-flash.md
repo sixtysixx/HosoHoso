@@ -42,7 +42,7 @@ drafter. Precision figures: [precision](../precision/hy4-flash.md#hybrid-k-quant
 
 ## Architecture
 
-The `hy4flash` architecture (code in `src/models/hy4flash`): 42 layers over four identity hyper-connection streams.
+The `hy4flash` architecture (code in `engine/src/models/hy4flash`): 42 layers over four identity hyper-connection streams.
 
 - **Attention:** MLA over one shared latent. A position's cache row is 576 values (the normed 512-value latent and 64 roped
   values); attention has a learnable sink and a sigmoid output gate. 12 sparse layers (0, 1, 5, 9, ..., 41; 32 heads) keep
@@ -143,7 +143,7 @@ refused with the modes it runs.
 
 On when the pack has the DFly2 drafter. One block pass drafts up to 5 tokens and states each one's chance of acceptance, and the
 draft policy picks the window by expected tokens per millisecond, as for DeepSeek
-(`include/hosohoso/spec/draft_policy.hpp`). The heads run one draft at a time, each draft's chance before its pass over the
+(`engine/include/hosohoso/spec/draft_policy.hpp`). The heads run one draft at a time, each draft's chance before its pass over the
 vocabulary's rows, and stop at the first draft no window could hold. `--spec N` caps the window (default 6: the last accepted
 token plus the whole block); `--spec 0` turns it off.
 

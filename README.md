@@ -46,13 +46,13 @@ cmake --build build
 
 ### Model selection, GPU targets, and peers
 
-`-DHOSOHOSO_MODELS` is required: `all`, or a semicolon list from `cmake/models.cmake` (quote lists: `"-DHOSOHOSO_MODELS=qwen4exp;deepseek41"`). Builtin ids: `qwen4exp`, `deepseek41`, `qwen35`, `qwen35moe`, `hy4flash`, `inkling2`, `ernie55`, `gemma4`, `glm5next`, `nemochonk`, `nemotron_h_moe`, `muse_glimmer`. Models left out are not compiled, linked, or registered.
+`-DHOSOHOSO_MODELS` is required: `all`, or a semicolon list from `engine/cmake/models.cmake` (quote lists: `"-DHOSOHOSO_MODELS=qwen4exp;deepseek41"`). Builtin ids: `qwen4exp`, `deepseek41`, `qwen35`, `qwen35moe`, `hy4flash`, `inkling2`, `ernie55`, `gemma4`, `glm5next`, `nemochonk`, `nemotron_h_moe`, `muse_glimmer`. Models left out are not compiled, linked, or registered.
 
 `CMAKE_CUDA_ARCHITECTURES` accepts only `89`, `120`, or `121`. Add older peer cards to a Blackwell build with `-DPEER_HOSO=ON` (sm_89) or `-DPEER_AMPERE=ON` (sm_86); peers hold and compute experts but no model layers. Outputs land in `bin/`: `hosohoso`, `hosohoso-bench`, `hosohoso-probe`, `hosohoso-vision` (`.exe` on Windows).
 
 ### From release archives
 
-Releases ship `hosohoso-vX.Y.Z-linux-x64.tar.gz` and `hosohoso-vX.Y.Z-windows-x64.zip` containing `bin/`, `serve/`, `tools/`, `data/`, `docs/`, `requirements.txt`, and licences, but no CUDA libraries or Python environment. Needs driver R580+, CUDA 13 runtime libs on the library path, glibc 2.38 + `GLIBCXX_3.4.32` on Linux, and Python 3.12+.
+Releases ship `hosohoso-vX.Y.Z-linux-x64.tar.gz` and `hosohoso-vX.Y.Z-windows-x64.zip` containing `bin/`, `server/`, `tools/`, `data/`, `docs/`, `requirements.txt`, and licences, but no CUDA libraries or Python environment. Needs driver R580+, CUDA 13 runtime libs on the library path, glibc 2.38 + `GLIBCXX_3.4.32` on Linux, and Python 3.12+.
 
 ```sh
 cd hosohoso-vX.Y.Z-linux-x64
@@ -77,7 +77,7 @@ Entrypoint: `bin/hosohoso serve --config /data/hosohoso_config.json --host 0.0.0
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DHOSOHOSO_MODELS=all && cmake --build build
 ctest --test-dir build -L cpu -j 8 --output-on-failure   # CPU tests; GPU tests need a card
-pip install -r requirements-test.txt && python -m unittest discover -s serve/tests -t .
+pip install -r requirements-test.txt && python -m unittest discover -s server/tests -t .
 ```
 
 ## Quick start

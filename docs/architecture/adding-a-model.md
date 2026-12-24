@@ -1,11 +1,11 @@
 # Adding a model
 
-A model lives in `src/models/<arch>/` and `include/hosohoso/models/<arch>/`. Shared code never names it
+A model lives in `engine/src/models/<arch>/` and `engine/include/hosohoso/models/<arch>/`. Shared code never names it
 (`tools/check_model_layering.sh` checks this).
 
 ## What a model writes
 
-- An adapter (`include/hosohoso/model/adapter.hpp`): validate the file, describe it, make its `LoadedModel`, name its tokens,
+- An adapter (`engine/include/hosohoso/model/adapter.hpp`): validate the file, describe it, make its `LoadedModel`, name its tokens,
   pre-tokenizer and tool-call form. It is `hosohoso::models::<arch>::make_adapter()`, in the library `model_<arch>`.
 - A `ModelSession` with `decode_window`, `prefill_chunk` and the state calls it supports.
   A model whose conversations resume from checkpoints lists its running state in `running_state` (device regions, in a fixed
@@ -15,7 +15,7 @@ A model lives in `src/models/<arch>/` and `include/hosohoso/models/<arch>/`. Sha
   starts at `pos == 0`: the engine keeps one session per slot across conversations, and a model that keeps no checkpoints gets no other
   signal that a conversation begins (there is no reset hook on `ModelSession`, and the two calls that could bring a parked conversation
   back - `running_state` and `save_cells` - are the ones such a model declines; serve reads a declined restore as its cue to drop the
-  resume and read the prompt from the start, `restore_image` in `serve/session_engine.cpp`, so `pos == 0` really is where a fresh
+  resume and read the prompt from the start, `restore_image` in `server/session_engine.cpp`, so `pos == 0` really is where a fresh
   conversation arrives). Skipping it does not corrupt one conversation, only every later one in that slot, so it is a
   perplexity number and not a crash (`glm5next`: `GlmCaches::reset` from both `prefill_chunk` and `decode_window`; `deepseek41` trims
   its ops at the same place).
@@ -23,10 +23,10 @@ A model lives in `src/models/<arch>/` and `include/hosohoso/models/<arch>/`. Sha
   every position a window reaches cannot serve a stale row, and neither can a handoff keyed by absolute position that every window
   rewrites (`glm5next`'s MLA latents and indexer pool, and the drafter's kept tail in `mtp_prev_*`, which `mtp_keep_row` selects by
   position and `mtp_rows` overwrites on every drafting window).
-- A dialect in `serve/models/`: prompt rendering, output parsing, stop texts. The server core names no model; the per-model Python helpers under `serve/models/` are the one exception.
+- A dialect in `server/models/`: prompt rendering, output parsing, stop texts. The server core names no model; the per-model Python helpers under `server/models/` are the one exception.
 
-Registering it is one word: the id in `HOSOHOSO_BUILTIN_MODELS` (`cmake/models.cmake`), which adds it to `-DHOSOHOSO_MODELS`
-([building](../building.md#building-only-some-models)) and to the registration in `src/models/builtin.cpp`. Everything of the model in
+Registering it is one word: the id in `HOSOHOSO_BUILTIN_MODELS` (`engine/cmake/models.cmake`), which adds it to `-DHOSOHOSO_MODELS`
+([building](../building.md#building-only-some-models)) and to the registration in `engine/src/models/builtin.cpp`. Everything of the model in
 `CMakeLists.txt` (its libraries, kernels, tests and tools) sits under `if(HOSOHOSO_MODEL_<ARCH>)`, so a build without it compiles none of it.
 
 The router then needs one config entry. Nothing in the server names a model.
@@ -37,7 +37,7 @@ cards any `gpu-mode` takes), `expertsInRam`, `pack` (a Hugging Face URL, or `nul
 
 ## The model registry
 
-`src/models/registry_table.cpp` is the one list of every supported model, and `src/program/model_registry.cpp` matches a pack against it and reads its quant. The pack's display name is read nowhere. The table sits under `src/models/` because shared code may not name a model; it is data only and lists every model whether or not the build has it, so a build of one model reads another's pack the same way. A new model needs:
+`engine/src/models/registry_table.cpp` is the one list of every supported model, and `engine/src/program/model_registry.cpp` matches a pack against it and reads its quant. The pack's display name is read nowhere. The table sits under `engine/src/models/` because shared code may not name a model; it is data only and lists every model whether or not the build has it, so a build of one model reads another's pack the same way. A new model needs:
 
 - A line in the table: the model's name as community rows write it, its architecture (`general.architecture`, and a second spelling when a converted pack keeps the source file's), the key prefix of its `gguf_kv`, and the shape fingerprint (layer count, width and routed expert count, `0` for none), taken from the release as its adapter and loader check it. Two models of one architecture differ by shape. A pack that matches no line is "Unknown": nothing is guessed.
 - The KV format a community row passes when the model does not take int8, in the same line, if any.
@@ -78,10 +78,10 @@ weights: cuda0 3.1/12.5`, ..., `ram`; each destination's share is summed from th
   check, see [batched decoding](batching.md#adding-batching-to-a-model); then back the caches from a KV pool, say so in
   `ModelAdapter::pooled_slots` and size the batch windows from `model::batch_window_rows`, see
   [continuous batching](continuous.md#porting-a-model).
-- A model with its own fast path derives from `serve::Runtime` and `serve::Request`; see `src/models/qwen4exp/`.
+- A model with its own fast path derives from `serve::Runtime` and `serve::Request`; see `engine/src/models/qwen4exp/`.
 - A dense model of GDN and gated attention layers (the Qwen3.5 family) needs only its pack read into `dense::Geometry` and
-  `dense::Weights` (`include/hosohoso/dense/model.hpp`): the shared dense stack runs the layers, the drafters (MTP layer or DFlash
-  2 block drafter), images and video, and gives the session engine its sessions. See `src/models/qwen35/`.
+  `dense::Weights` (`engine/include/hosohoso/dense/model.hpp`): the shared dense stack runs the layers, the drafters (MTP layer or DFlash
+  2 block drafter), images and video, and gives the session engine its sessions. See `engine/src/models/qwen35/`.
 - A Qwen chat model takes the shared pre-tokenizer, tool form and token names (`hosohoso/program/qwen_forms.hpp`) and the
-  shared Qwen dialect (`serve/models/qwen.py`).
-- Kernels: shared kernels stay in `src/kernels/`. Every new kernel gets a parity test and a microbench line.
+  shared Qwen dialect (`server/models/qwen.py`).
+- Kernels: shared kernels stay in `engine/src/kernels/`. Every new kernel gets a parity test and a microbench line.

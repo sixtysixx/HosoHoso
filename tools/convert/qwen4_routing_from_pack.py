@@ -56,7 +56,7 @@ def main():
     a = ap.parse_args()
 
     from tokenizer import Tokenizer
-    from serve.models.qwen4 import Qwen4Template
+    from server.models.qwen4 import Qwen4Template
     tok = Tokenizer.from_gguf(a.gguf)
     tpl = Qwen4Template()
     prompts = []

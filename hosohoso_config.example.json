@@ -1,7 +1,10 @@
+// set 127.0.0.1 to 0.0.0.0 for network discoverablity, but be careful about security
+// remove these comments and save as hosohoso_config.json to run the server
+// serve_hoso.cmd
 {
   "version": 2,
   "server": {
-    "host": "127.0.0.1",
+    "host": "127.0.0.1", 
     "port": 8099,
     "allowed-host": ["localhost"],
     "cors-origin": ["http://localhost:3000"],

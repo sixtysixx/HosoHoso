@@ -5,8 +5,8 @@ Accepts the shapes public function-calling corpora ship:
   * {"messages": [OpenAI-style {role, content, tool_calls?, tool_call_id?}], "tools": [...]}
   * {"conversations": [{"from": ..., "value": ...}], "system": str?, "tools": [...]}
 Assistant turns may carry structured tool_calls or Qwen-style <tool_call> text; both
-are re-rendered canonically by serve.models.qwen4_encoding.Qwen4ChatEncoder so the
-trained mechanics match what serve/ parses at inference. ToolACE-style pseudo-call
+are re-rendered canonically by server.models.qwen4_encoding.Qwen4ChatEncoder so the
+trained mechanics match what server/ parses at inference. ToolACE-style pseudo-call
 values ("Name(arg=...)") are skipped and counted: that dialect needs a corpus-specific
 adapter, not a format rewrite.
 
@@ -37,14 +37,14 @@ import make_finetune_data as mfd  # noqa: E402
 
 
 def _load_encoder():
-    """Load the pure-stdlib Qwen4 encoder without triggering serve.models/__init__."""
+    """Load the pure-stdlib Qwen4 encoder without triggering server.models/__init__."""
     try:
-        from serve.models.qwen4_encoding import Qwen4ChatEncoder
+        from server.models.qwen4_encoding import Qwen4ChatEncoder
         return Qwen4ChatEncoder
     except ImportError:
         import importlib.util
 
-        path = REPO_ROOT / "serve" / "models" / "qwen4_encoding.py"
+        path = REPO_ROOT / "server" / "models" / "qwen4_encoding.py"
         spec = importlib.util.spec_from_file_location("hosohoso_qwen4_encoding", path)
         module = importlib.util.module_from_spec(spec)
         # dataclass field introspection resolves cls.__module__ through sys.modules.
