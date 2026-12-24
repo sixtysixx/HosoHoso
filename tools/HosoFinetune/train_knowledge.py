@@ -604,8 +604,10 @@ def _export_merged_qwen4(
         k for k in weight_map if k.startswith(("mtp.", "model.visual."))
     )
     for key in copy_keys:
+        # The mapped tensor pins its whole base shard (~4 GB) until freed; copy
+        # it out so only the tensor bytes stay alive while the shard is pending.
         with safe_open(os.path.join(base_model_dir, weight_map[key]), framework="pt", device="cpu") as f:
-            t = f.get_tensor(key)
+            t = f.get_tensor(key).clone()
         add_raw(key, t)
         del t
         if pending_bytes >= shard_bytes:
