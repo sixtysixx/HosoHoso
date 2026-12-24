@@ -518,11 +518,11 @@ fn draw_transcript(f: &mut Frame, app: &App, area: Rect) {
 }
 
 const MASCOT: &[&str] = &[
-    "    /\\_/\\",
-    "   ( o.o )",
-    "    > ^ <",
-    "   /|   |\\",
-    "  (_|   |_)",
+    "          へ        ╱|",
+    "    ૮  -   ՛ ) つ(",
+    "   < 7",
+    "     /   ⁻  ៸      、˜〵",
+    " 乀 (ˍ,  ل      じしˍ,)ノ",
 ];
 
 fn draw_mascot(f: &mut Frame, app: &App, area: Rect) {
@@ -535,12 +535,14 @@ fn draw_mascot(f: &mut Frame, app: &App, area: Rect) {
     }
     let x = area.x + area.width.saturating_sub(width);
     let y = area.y + area.height.saturating_sub(rows);
+    // Keep each line at its authored indent so the lines of the art stay aligned;
+    // pad on the right only, then place the whole block at the bottom-right.
     let lines: Vec<Line> = MASCOT
         .iter()
         .map(|l| {
             let pad = width as usize - UnicodeWidthStr::width(*l);
             Line::from(Span::styled(
-                format!("{}{}", " ".repeat(pad), l),
+                format!("{}{}", l, " ".repeat(pad)),
                 app.theme.dim_style().bg(Theme::color(&app.theme.bg)),
             ))
         })
