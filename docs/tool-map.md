@@ -4,7 +4,7 @@
 | ----------------------- | ------------------------------ | ---------------------------------------------------------------------------- |
 | HosoQuantize            | `tools/HosoCompress/`  | GGUF presets, allocation, imatrix, AWQ/GPTQ, PPL/bench                       |
 | HosoNuke / Oathburn     | `tools/HosoNuke/` | Direction ablation and optional Oathburn stage                               |
-| HosoFinetune            | `tools/hosohoso/finetune/`     | Knowledge data, QLoRA training, pipeline                                     |
+| HosoFinetune            | `tools/HosoFinetune/`     | Knowledge data, QLoRA training, pipeline                                     |
 | Tuning                  | `tools/hosohoso/tuning/`       | Runtime, MTP, and scale tuning helpers                                       |
 | GUI                     | `tools/hosohoso/gui/`          | Wails3 desktop app (Go backend + web frontend)                               |
 | Benchmarks              | `tools/benchmarks/`            | Adapters, fetcher, runner, matrix, SFT data, DistillKit launcher, Lean facts |

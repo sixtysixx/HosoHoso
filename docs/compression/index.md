@@ -60,7 +60,7 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | HosoNuke / Oathburn | `tools/HosoNuke/` | `abliterate.py`, `oathburn_stage.py` |
 
-| HosoFinetune | `tools/hosohoso/finetune/` | `knowledge_data.py`, `train_knowledge.py`, `knowledge_pipeline.py` |
+| HosoFinetune | `tools/HosoFinetune/` | `knowledge_data.py`, `train_knowledge.py`, `knowledge_pipeline.py` |
 
 | Tuning | `tools/hosohoso/tuning/` | `runtime_tune.py`, `mtp_tune.py`, `scale_tuning.py` |
 

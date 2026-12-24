@@ -6,7 +6,7 @@ text into deduplicated, shuffled JSONL files:
     {"text": "...", "source": "aya|sc2|smoltalk|wiki"}
 
 Usage:
-  python tools/hosohoso/finetune/knowledge_data.py --out out/knowledge/data --max-per-source 5000 \
+  python tools/HosoFinetune/knowledge_data.py --out out/knowledge/data --max-per-source 5000 \
       --sft-root <dir containing aya/sc2/smoltalk parquet> --wiki calibration.txt [--vision]
 
 pyarrow is imported lazily inside read_sft_source so --help and wiki-only runs

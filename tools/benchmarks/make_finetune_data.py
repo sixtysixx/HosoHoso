@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build train/val JSONL ({"text": ...}) from unified benchmark JSONL files.
 
-Stdlib only. Consumed by tools/hosohoso/finetune/train_knowledge.py.
+Stdlib only. Consumed by tools/HosoFinetune/train_knowledge.py.
 
 Usage:
   python tools/benchmarks/make_finetune_data.py \

@@ -39,7 +39,7 @@ def build_lora_config(n_layers: int, *, source_arch: str | None = None, seed: in
             "trainable_parameters": "router projections only (all layers)",
         },
         "hosohoso_usage": {
-            "tool": "tools/hosohoso/finetune/train_knowledge.py",
+            "tool": "tools/HosoFinetune/train_knowledge.py",
             "note": "Documented in hosoforge/README.md; adapt router targets when exporting an HF checkpoint.",
         },
     }

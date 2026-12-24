@@ -40,7 +40,7 @@ Heavy imports (torch / transformers / peft / bitsandbytes / safetensors) happen
 inside main() and helpers so --help works on a bare interpreter.
 
 Usage:
-  python tools/hosohoso/finetune/train_knowledge.py --model <snapshot dir> \
+  python tools/HosoFinetune/train_knowledge.py --model <snapshot dir> \
       --train data/train.jsonl --val data/val.jsonl --out out/adapter \
       --export-dir out/merged --max-steps 50 [--vision]
 """

@@ -49,9 +49,9 @@ tools/hosohoso/
 python tools/HosoCompress/auto_compress.py --help
 
 # Finetune data and training
-python tools/hosohoso/finetune/knowledge_data.py --help
-python tools/hosohoso/finetune/train_knowledge.py --help
-python tools/hosohoso/finetune/knowledge_pipeline.py --help
+python tools/HosoFinetune/knowledge_data.py --help
+python tools/HosoFinetune/train_knowledge.py --help
+python tools/HosoFinetune/knowledge_pipeline.py --help
 
 # HosoNuke
 python tools/HosoNuke/abliterate.py --help

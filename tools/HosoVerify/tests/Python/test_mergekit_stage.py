@@ -1,4 +1,4 @@
-"""Tests for tools/hosohoso/finetune/mergekit_stage.py."""
+"""Tests for tools/HosoFinetune/mergekit_stage.py."""
 from __future__ import annotations
 
 import json

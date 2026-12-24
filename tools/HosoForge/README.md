@@ -238,7 +238,7 @@ python3 tools/HosoNuke/abliterate.py \
 # Oathburn is an external stage invoked only with tools/convert/convert.py --uncensor oathburn.
 
 # Fine-tuning (HF snapshot, not GGUF); see the LoRA guide below.
-python3 tools/hosohoso/finetune/train_knowledge.py \
+python3 tools/HosoFinetune/train_knowledge.py \
   --model <HF-MoE-snapshot> --train data/router_train.jsonl --out runs/muse-router \
   --lora-r 16 --lora-alpha 32 --lora-dropout 0.05 --max-steps 2000 \
   --export-dir runs/muse-router-merged
@@ -281,7 +281,7 @@ serving. For GGUF/llama.cpp serving, use a llama.cpp build with this layout or a
 adapters (`ffn_gate_inp`) for every layer, recommending ~2,048 samples to close the
 analytical-to-oracle gap from `oracle --compare`. Training is not implemented by hosoforge.
 
-To use it with `tools/hosohoso/finetune/train_knowledge.py` (PEFT LoRA on an HF checkpoint):
+To use it with `tools/HosoFinetune/train_knowledge.py` (PEFT LoRA on an HF checkpoint):
 
 1. Export/reconstruct an HF MoE snapshot whose router maps to `blk.L.ffn_gate_inp`.
 2. Pass `--lora-r 16 --lora-alpha 32 --lora-dropout 0.05`.

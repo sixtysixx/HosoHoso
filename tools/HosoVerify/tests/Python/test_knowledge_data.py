@@ -15,10 +15,10 @@ HOSOHOSO_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__fi
 if HOSOHOSO_DIR not in sys.path:
     sys.path.insert(0, HOSOHOSO_DIR)
 
-from finetune import knowledge_data
+from HosoFinetune import knowledge_data
 
-KNOWLEDGE_DATA = os.path.join(HOSOHOSO_DIR, "finetune", "knowledge_data.py")
-TRAIN_KNOWLEDGE = os.path.join(HOSOHOSO_DIR, "finetune", "train_knowledge.py")
+KNOWLEDGE_DATA = os.path.join(os.path.dirname(HOSOHOSO_DIR), "HosoFinetune", "knowledge_data.py")
+TRAIN_KNOWLEDGE = os.path.join(os.path.dirname(HOSOHOSO_DIR), "HosoFinetune", "train_knowledge.py")
 
 
 class TestKnowledgeData(unittest.TestCase):

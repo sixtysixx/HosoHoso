@@ -40,7 +40,7 @@ Full guide: `docs/compression/finetune.md`. NemoChonk notes: `docs/guides/nemoch
 ## Outputs and next steps
 
 - `OUTPUT_DIR` contains the PEFT LoRA adapter (`adapter_config.json`, `adapter_model.safetensors`), tokenizer files, and training state.
-- Merge/export with `python tools/hosohoso/finetune/train_knowledge.py --model Qwen/Qwen4-35B-A3B --train data/benchmarks/finetune/train.jsonl --val data/benchmarks/finetune/val.jsonl --out out/lora --export-dir out/merged`, or merge the saved adapter with PEFT `merge_and_unload()`.
+- Merge/export with `python tools/HosoFinetune/train_knowledge.py --model Qwen/Qwen4-35B-A3B --train data/benchmarks/finetune/train.jsonl --val data/benchmarks/finetune/val.jsonl --out out/lora --export-dir out/merged`, or merge the saved adapter with PEFT `merge_and_unload()`.
 - Evaluate with `python tools/benchmarks/run_benchmarks.py --base-url http://127.0.0.1:8099/v1 --model <served-model> --datasets math500,mmlu_pro --limit 20`.
 
 ## Requirements and caveats

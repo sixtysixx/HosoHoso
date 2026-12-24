@@ -16,7 +16,7 @@ HOSOHOSO_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__fi
 if HOSOHOSO_DIR not in sys.path:
     sys.path.insert(0, HOSOHOSO_DIR)
 
-from finetune import train_knowledge
+from HosoFinetune import train_knowledge
 
 
 class TestStagedExport(unittest.TestCase):

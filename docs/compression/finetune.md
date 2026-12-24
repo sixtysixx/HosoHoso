@@ -221,7 +221,7 @@ merged.save_pretrained("qwen4-distillkit-merged", safe_serialization=True)
 AutoTokenizer.from_pretrained("Qwen/Qwen4-35B-A3B", trust_remote_code=True).save_pretrained("qwen4-distillkit-merged")
 ```
 
-Alternatively set `merge_dir` in the YAML and let `distillkit_sft.py` merge after training. The repo also has a plain TRL/PEFT QLoRA fallback in `tools/hosohoso/finetune/train_knowledge.py` (`--model ... --train ... --out ... --export-dir ...`).
+Alternatively set `merge_dir` in the YAML and let `distillkit_sft.py` merge after training. The repo also has a plain TRL/PEFT QLoRA fallback in `tools/HosoFinetune/train_knowledge.py` (`--model ... --train ... --out ... --export-dir ...`).
 
 ## 5. Convert to BF16 GGUF with llama.cpp
 

@@ -245,7 +245,7 @@ Abliteration removes refusal behavior; you are responsible for the output and li
 ### Fine-tuning and benchmarks
 
 ```sh
-python tools/hosohoso/finetune/train_knowledge.py --model path/to/hf-snapshot \
+python tools/HosoFinetune/train_knowledge.py --model path/to/hf-snapshot \
   --train data/train.jsonl --val data/val.jsonl --out out/adapter --export-dir out/merged --max-steps 50
 python tools/benchmarks/fetch_benchmarks.py --datasets --limit 5
 python tools/benchmarks/make_finetune_data.py --in-dir data/benchmarks/datasets \

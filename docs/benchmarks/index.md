@@ -7,7 +7,7 @@ This page covers the benchmark tooling: a catalog of public benchmarks from
 harnesses, adapters that download open datasets into one unified JSONL schema,
 a runner that scores a local HosoHoso server, a manifest-driven model/preset
 matrix runner, and a converter that turns benchmark records into supervised
-fine-tuning (SFT) text for `tools/hosohoso/finetune/train_knowledge.py`.
+fine-tuning (SFT) text for `tools/HosoFinetune/train_knowledge.py`.
 
 ## Sources
 
@@ -173,7 +173,7 @@ python tools/benchmarks/make_finetune_data.py --out-dir data/benchmarks/finetune
 `notebooks/finetune_qwen4_benchmarks.ipynb` is a self-contained Colab/Kaggle
 notebook that installs `notebooks/requirements.txt`, generates or uploads
 benchmark-derived SFT JSONL, and runs the QLoRA fine-tune through
-`tools/hosohoso/finetune/train_knowledge.py`, exporting a merged bf16 Hugging Face
+`tools/HosoFinetune/train_knowledge.py`, exporting a merged bf16 Hugging Face
 checkpoint for GGUF/HosoHoso conversion. On Kaggle, enable a GPU accelerator and
 add the datasets/training files as notebook inputs; on Colab, mount Google
 Drive or upload the train/val JSONL. The notebook accepts the output of
@@ -249,7 +249,7 @@ evaluation splits you choose to reserve) into JSONL where each line is:
 ```
 
 This is the same `{"text": ...}` corpus format consumed by
-`tools/hosohoso/finetune/train_knowledge.py` and the knowledge pipeline described in the
+`tools/HosoFinetune/train_knowledge.py` and the knowledge pipeline described in the
 [HosoHoso component index](../compression/index.md) ([HosoHoso Compression](../compression/compression.md), [HosoHoso Finetune](../compression/finetune.md)). For math and code records the solution
 field is used when present; for multiple choice and short answer the canonical
 answer is used as the target. The script writes `train.jsonl` and `val.jsonl`

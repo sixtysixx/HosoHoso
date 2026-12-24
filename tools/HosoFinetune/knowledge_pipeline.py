@@ -2,8 +2,8 @@
 """End-to-end knowledge-injection pipeline for HF causal-LM checkpoints.
 
 Stages (each verified by parsing its marker line):
-  1. tools/hosohoso/finetune/knowledge_data.py   -> train/val JSONL from SFT parquet + wiki text
-  2. tools/hosohoso/finetune/train_knowledge.py  -> QLoRA adapter + merged bf16 HF checkpoint
+  1. tools/HosoFinetune/knowledge_data.py   -> train/val JSONL from SFT parquet + wiki text
+  2. tools/HosoFinetune/train_knowledge.py  -> QLoRA adapter + merged bf16 HF checkpoint
   3. convert_hf_to_gguf.py              -> BF16 GGUF
   4. tools/HosoCompress/auto_compress.py    -> compressed GGUF at --target-bpw + PPL
 
@@ -11,7 +11,7 @@ Output GGUF names are derived from the --model basename (or --name).
 Writes <out>/summary.json and prints PIPELINE_DONE <out>/summary.json.
 
 Usage:
-  uv run --with numpy python tools/hosohoso/finetune/knowledge_pipeline.py \
+  uv run --with numpy python tools/HosoFinetune/knowledge_pipeline.py \
       --out out/knowledge-run --model <snapshot dir> \
       --llama-dir <llama.cpp build dir> --convert-script <convert_hf_to_gguf.py> \
       --max-steps 50 [--vision]
@@ -26,7 +26,7 @@ import shutil
 import subprocess
 import sys
 
-REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 HOSOHOSO_DIR = "tools/hosohoso"
 FINETUNE_DIR = f"{HOSOHOSO_DIR}/finetune"
 COMPRESSION_DIR = f"{HOSOHOSO_DIR}/compression"
