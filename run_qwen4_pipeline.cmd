@@ -8,7 +8,7 @@ rem   3/7  QLoRA fine-tune + merged BF16 HF export (train_knowledge.py)
 rem   4/7  Optional MergeKit base+FT merge (mergekit_stage.py, when --merge is set; default: dare_ties) + convert to BF16 GGUF (convert_hf_to_gguf.py)
 rem   5/7  Direction abliteration (abliterate.py) + calibration.txt + imatrix (CPU or GPU offload)
 rem   6/7  Compress & quantize GGUF (auto_compress.py)
-rem   7/7  Convert quantized GGUF to .hosohoso pack (tools\convert\convert.py)
+rem   7/7  Convert quantized GGUF to .hosohoso pack (tools\HosoBuild\convert.py)
 rem
 rem Every CLI flag also accepts an environment variable override (shown in brackets):
 rem   --repo REPO [REPO]                         HF repo ID or URL (default: Qwen/Qwen4-35B-A3B)
@@ -460,12 +460,12 @@ set "PREREQ_FAIL=0"
 
 if "%SKIP_TRAIN%"=="0" (
   if not exist "%TRAIN_FILE%" (
-    call :report_issue "Missing train JSONL: %TRAIN_FILE%. Build preset data via tools\benchmarks\finetune_presets.py or pass --train-file."
+    call :report_issue "Missing train JSONL: %TRAIN_FILE%. Build preset data via tools\HosoBench\benchmarks\finetune_presets.py or pass --train-file."
   ) else (
     echo [OK] Train JSONL found: %TRAIN_FILE%
   )
   if not exist "%VAL_FILE%" (
-    call :report_issue "Missing val JSONL: %VAL_FILE%. Build preset data via tools\benchmarks\finetune_presets.py or pass --val-file."
+    call :report_issue "Missing val JSONL: %VAL_FILE%. Build preset data via tools\HosoBench\benchmarks\finetune_presets.py or pass --val-file."
   ) else (
     echo [OK] Val JSONL found: %VAL_FILE%
   )
@@ -582,12 +582,12 @@ if /i not "%UNCENSOR%"=="oathburn" (
 set "OATHBURN_ARGS=--model "%HF_DIR%" --out-dir "%OATHBURN_DIR%" --trials %OATHBURN_TRIALS% --quantization %OATHBURN_QUANT%"
 call :append_oathburn_args
 if "%DRY_RUN%"=="1" (
-  echo   [DRY-RUN] %BASE_PY_CMD% tools\hosohoso\abliteration\oathburn_stage.py %OATHBURN_ARGS%
+  echo   [DRY-RUN] %BASE_PY_CMD% tools\HosoNuke\oathburn_stage.py %OATHBURN_ARGS%
   call :pack_stage_ckpt "2" "%STAGE2_PACK%" "%OATHBURN_DIR%" "%PACK_NAME%-stage2-oathburn"
   goto :stage3
 )
-if "%VERBOSE%"=="1" echo   [CMD] %BASE_PY_CMD% tools\hosohoso\abliteration\oathburn_stage.py %OATHBURN_ARGS%
-%BASE_PY_CMD% tools\hosohoso\abliteration\oathburn_stage.py %OATHBURN_ARGS%
+if "%VERBOSE%"=="1" echo   [CMD] %BASE_PY_CMD% tools\HosoNuke\oathburn_stage.py %OATHBURN_ARGS%
+%BASE_PY_CMD% tools\HosoNuke\oathburn_stage.py %OATHBURN_ARGS%
 set "_RC=%errorlevel%"
 if not "%_RC%"=="0" (
   echo [ERROR] Stage 2 failed: oathburn_stage.py exited with errorlevel %_RC%.
@@ -618,13 +618,13 @@ if defined OPTIM set "TRAIN_EXTRA=%TRAIN_EXTRA% --optim %OPTIM%"
 if defined MAX_GRAD_NORM set "TRAIN_EXTRA=%TRAIN_EXTRA% --max-grad-norm %MAX_GRAD_NORM%"
 if "%VERBOSE%"=="1" set "TRAIN_EXTRA=%TRAIN_EXTRA% --verbose"
 if "%DRY_RUN%"=="1" (
-  echo   [DRY-RUN] %TRAIN_PY_CMD% tools\hosohoso\finetune\train_knowledge.py --model "%TRAIN_MODEL%" --train "%TRAIN_FILE%" --val "%VAL_FILE%" --out "%ADAPTER_DIR%" --export-dir "%MERGED_DIR%" --max-steps %MAX_STEPS% --seq-len %SEQ_LEN% --lr %LR% --warmup-ratio %WARMUP_RATIO% --lr-scheduler-type %LR_SCHEDULER% --grad-accum %GRAD_ACCUM% --lora-r %LORA_R% --lora-alpha %LORA_ALPHA% --lora-dropout %LORA_DROPOUT% --early-stopping-patience %EARLY_STOPPING%%TRAIN_EXTRA%
+  echo   [DRY-RUN] %TRAIN_PY_CMD% tools\HosoFinetune\train_knowledge.py --model "%TRAIN_MODEL%" --train "%TRAIN_FILE%" --val "%VAL_FILE%" --out "%ADAPTER_DIR%" --export-dir "%MERGED_DIR%" --max-steps %MAX_STEPS% --seq-len %SEQ_LEN% --lr %LR% --warmup-ratio %WARMUP_RATIO% --lr-scheduler-type %LR_SCHEDULER% --grad-accum %GRAD_ACCUM% --lora-r %LORA_R% --lora-alpha %LORA_ALPHA% --lora-dropout %LORA_DROPOUT% --early-stopping-patience %EARLY_STOPPING%%TRAIN_EXTRA%
   if "%PACK_INTERMEDIATES%"=="1" call :pack_stage_ckpt "3" "%STAGE3_PACK%" "%MERGED_DIR%" "%PACK_NAME%-stage3-merged"
   goto :stage4
 )
 if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
-if "%VERBOSE%"=="1" echo   [CMD] %TRAIN_PY_CMD% tools\hosohoso\finetune\train_knowledge.py --model "%TRAIN_MODEL%" --train "%TRAIN_FILE%" --val "%VAL_FILE%" --out "%ADAPTER_DIR%" --export-dir "%MERGED_DIR%" --max-steps %MAX_STEPS% --seq-len %SEQ_LEN% --lr %LR% --warmup-ratio %WARMUP_RATIO% --lr-scheduler-type %LR_SCHEDULER% --grad-accum %GRAD_ACCUM% --lora-r %LORA_R% --lora-alpha %LORA_ALPHA% --lora-dropout %LORA_DROPOUT% --early-stopping-patience %EARLY_STOPPING%%TRAIN_EXTRA%
-%TRAIN_PY_CMD% tools\hosohoso\finetune\train_knowledge.py --model "%TRAIN_MODEL%" --train "%TRAIN_FILE%" --val "%VAL_FILE%" --out "%ADAPTER_DIR%" --export-dir "%MERGED_DIR%" --max-steps %MAX_STEPS% --seq-len %SEQ_LEN% --lr %LR% --warmup-ratio %WARMUP_RATIO% --lr-scheduler-type %LR_SCHEDULER% --grad-accum %GRAD_ACCUM% --lora-r %LORA_R% --lora-alpha %LORA_ALPHA% --lora-dropout %LORA_DROPOUT% --early-stopping-patience %EARLY_STOPPING%%TRAIN_EXTRA%
+if "%VERBOSE%"=="1" echo   [CMD] %TRAIN_PY_CMD% tools\HosoFinetune\train_knowledge.py --model "%TRAIN_MODEL%" --train "%TRAIN_FILE%" --val "%VAL_FILE%" --out "%ADAPTER_DIR%" --export-dir "%MERGED_DIR%" --max-steps %MAX_STEPS% --seq-len %SEQ_LEN% --lr %LR% --warmup-ratio %WARMUP_RATIO% --lr-scheduler-type %LR_SCHEDULER% --grad-accum %GRAD_ACCUM% --lora-r %LORA_R% --lora-alpha %LORA_ALPHA% --lora-dropout %LORA_DROPOUT% --early-stopping-patience %EARLY_STOPPING%%TRAIN_EXTRA%
+%TRAIN_PY_CMD% tools\HosoFinetune\train_knowledge.py --model "%TRAIN_MODEL%" --train "%TRAIN_FILE%" --val "%VAL_FILE%" --out "%ADAPTER_DIR%" --export-dir "%MERGED_DIR%" --max-steps %MAX_STEPS% --seq-len %SEQ_LEN% --lr %LR% --warmup-ratio %WARMUP_RATIO% --lr-scheduler-type %LR_SCHEDULER% --grad-accum %GRAD_ACCUM% --lora-r %LORA_R% --lora-alpha %LORA_ALPHA% --lora-dropout %LORA_DROPOUT% --early-stopping-patience %EARLY_STOPPING%%TRAIN_EXTRA%
 set "_RC=%errorlevel%"
 call :check_rc "Stage 3 failed: train_knowledge.py" || exit /b 1
 if "%PACK_INTERMEDIATES%"=="1" (
@@ -645,11 +645,11 @@ if not defined MERGE_METHOD (
 set "MERGEKIT_ARGS=--base "%TRAIN_MODEL%" --ft "%MERGED_DIR%" --out-dir "%MERGE_DIR%" --method %MERGE_METHOD% --weight %MERGE_WEIGHT% --density %MERGE_DENSITY% --dtype bfloat16"
 if "%MERGE_FORCE%"=="1" set "MERGEKIT_ARGS=%MERGEKIT_ARGS% --force"
 if "%DRY_RUN%"=="1" (
-  echo   [DRY-RUN] %MERGEKIT_PY_CMD% tools\hosohoso\finetune\mergekit_stage.py %MERGEKIT_ARGS%
+  echo   [DRY-RUN] %MERGEKIT_PY_CMD% tools\HosoFinetune\mergekit_stage.py %MERGEKIT_ARGS%
   goto :stage4_convert
 )
-if "%VERBOSE%"=="1" echo   [CMD] %MERGEKIT_PY_CMD% tools\hosohoso\finetune\mergekit_stage.py %MERGEKIT_ARGS%
-%MERGEKIT_PY_CMD% tools\hosohoso\finetune\mergekit_stage.py %MERGEKIT_ARGS%
+if "%VERBOSE%"=="1" echo   [CMD] %MERGEKIT_PY_CMD% tools\HosoFinetune\mergekit_stage.py %MERGEKIT_ARGS%
+%MERGEKIT_PY_CMD% tools\HosoFinetune\mergekit_stage.py %MERGEKIT_ARGS%
 set "_RC=%errorlevel%"
 call :check_rc "Stage 4 failed: mergekit_stage.py" || exit /b 1
 :stage4_convert
@@ -679,12 +679,12 @@ echo [STAGE 5/7] Calibration text, direction abliteration, and imatrix
 
 if "%NO_ABLITERATE%"=="0" (
   if "%DRY_RUN%"=="1" (
-    echo   [DRY-RUN] %ABLITERATE_PY_CMD% tools\hosohoso\abliteration\abliterate.py --model "%BF16_GGUF%" --out "%ABL_GGUF%" --direction "%ABL_DIR%" --layer %ABL_LAYER% --strength %ABL_STRENGTH% --force
+    echo   [DRY-RUN] %ABLITERATE_PY_CMD% tools\HosoNuke\abliterate.py --model "%BF16_GGUF%" --out "%ABL_GGUF%" --direction "%ABL_DIR%" --layer %ABL_LAYER% --strength %ABL_STRENGTH% --force
     call :pack_stage_gguf "5" "%STAGE5_PACK%" "%ABL_GGUF%" "%PACK_NAME%-stage5-abliterated"
   ) else (
     if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
-    if "%VERBOSE%"=="1" echo   [CMD] %ABLITERATE_PY_CMD% tools\hosohoso\abliteration\abliterate.py --model "%BF16_GGUF%" --out "%ABL_GGUF%" --direction "%ABL_DIR%" --layer %ABL_LAYER% --strength %ABL_STRENGTH% --force
-    %ABLITERATE_PY_CMD% tools\hosohoso\abliteration\abliterate.py --model "%BF16_GGUF%" --out "%ABL_GGUF%" --direction "%ABL_DIR%" --layer %ABL_LAYER% --strength %ABL_STRENGTH% --force
+    if "%VERBOSE%"=="1" echo   [CMD] %ABLITERATE_PY_CMD% tools\HosoNuke\abliterate.py --model "%BF16_GGUF%" --out "%ABL_GGUF%" --direction "%ABL_DIR%" --layer %ABL_LAYER% --strength %ABL_STRENGTH% --force
+    %ABLITERATE_PY_CMD% tools\HosoNuke\abliterate.py --model "%BF16_GGUF%" --out "%ABL_GGUF%" --direction "%ABL_DIR%" --layer %ABL_LAYER% --strength %ABL_STRENGTH% --force
     set "_RC=%errorlevel%"
     call :check_rc "Stage 5 failed: abliterate.py" || exit /b 1
     call :pack_stage_gguf "5" "%STAGE5_PACK%" "%ABL_GGUF%" "%PACK_NAME%-stage5-abliterated"
@@ -767,7 +767,7 @@ if "%SKIP_COMPRESS%"=="1" (
   echo   [SKIP] --skip-compress set.
   goto :stage7
 )
-set "COMPRESS_ARGS=tools\hosohoso\compression\auto_compress.py --model "%COMPRESS_SRC%" --out "%QUANT_GGUF%" --llama-dir "%LLAMA_DIR%" --calibration "%CALIBRATION%" %QUANT_FLAGS%"
+set "COMPRESS_ARGS=tools\HosoCompress\auto_compress.py --model "%COMPRESS_SRC%" --out "%QUANT_GGUF%" --llama-dir "%LLAMA_DIR%" --calibration "%CALIBRATION%" %QUANT_FLAGS%"
 call :append_compress_args
 if "%DRY_RUN%"=="1" (
   echo   [DRY-RUN] %COMPRESS_PY_CMD% %COMPRESS_ARGS%
@@ -800,16 +800,16 @@ if not defined FINAL_SECTIONS if exist "%STAGE3_PACK%" set "FINAL_SECTIONS=%STAG
 if not defined FINAL_SECTIONS if exist "%STAGE1_PACK%" set "FINAL_SECTIONS=%STAGE1_PACK%"
 if "%DRY_RUN%"=="1" (
   if defined FINAL_SECTIONS (
-    echo   [DRY-RUN] %BASE_PY_CMD% tools\convert\convert.py --gguf "%QUANT_GGUF%" --sections-from "%FINAL_SECTIONS%" --compat-bf16 --out "%PACK_OUT%" --name "%PACK_NAME%" --force
+    echo   [DRY-RUN] %BASE_PY_CMD% tools\HosoBuild\convert.py --gguf "%QUANT_GGUF%" --sections-from "%FINAL_SECTIONS%" --compat-bf16 --out "%PACK_OUT%" --name "%PACK_NAME%" --force
   ) else (
-    echo   [DRY-RUN] %BASE_PY_CMD% tools\convert\convert.py --gguf "%QUANT_GGUF%" --sections-from "%STAGE3_PACK%" --compat-bf16 --out "%PACK_OUT%" --name "%PACK_NAME%" --force
+    echo   [DRY-RUN] %BASE_PY_CMD% tools\HosoBuild\convert.py --gguf "%QUANT_GGUF%" --sections-from "%STAGE3_PACK%" --compat-bf16 --out "%PACK_OUT%" --name "%PACK_NAME%" --force
   )
   goto :summary
 )
 if not exist "%PACK_PARENT%" mkdir "%PACK_PARENT%"
 if defined FINAL_SECTIONS if exist "%FINAL_SECTIONS%" (
-  if "%VERBOSE%"=="1" echo   [CMD] %BASE_PY_CMD% tools\convert\convert.py --gguf "%QUANT_GGUF%" --sections-from "%FINAL_SECTIONS%" --compat-bf16 --out "%PACK_OUT%" --name "%PACK_NAME%" --force
-  %BASE_PY_CMD% tools\convert\convert.py --gguf "%QUANT_GGUF%" --sections-from "%FINAL_SECTIONS%" --compat-bf16 --out "%PACK_OUT%" --name "%PACK_NAME%" --force
+  if "%VERBOSE%"=="1" echo   [CMD] %BASE_PY_CMD% tools\HosoBuild\convert.py --gguf "%QUANT_GGUF%" --sections-from "%FINAL_SECTIONS%" --compat-bf16 --out "%PACK_OUT%" --name "%PACK_NAME%" --force
+  %BASE_PY_CMD% tools\HosoBuild\convert.py --gguf "%QUANT_GGUF%" --sections-from "%FINAL_SECTIONS%" --compat-bf16 --out "%PACK_OUT%" --name "%PACK_NAME%" --force
   set "_RC=%errorlevel%"
   call :check_rc "Stage 7 failed: convert.py" || exit /b 1
   goto :summary
@@ -819,8 +819,8 @@ if exist "%MERGED_DIR%\config.json" (
   set "_S7_EXDEV=--expert-device cpu"
   %BASE_PY_CMD% -c "import torch; assert torch.cuda.is_available()" >nul 2>nul
   if not errorlevel 1 set "_S7_EXDEV=--expert-device cuda --expert-batch 16"
-  if "%VERBOSE%"=="1" echo   [CMD] %BASE_PY_CMD% tools\convert\convert.py --checkpoint "%MERGED_DIR%" --out "%PACK_OUT%" --name "%PACK_NAME%" %_S7_EXDEV% --force
-  %BASE_PY_CMD% tools\convert\convert.py --checkpoint "%MERGED_DIR%" --out "%PACK_OUT%" --name "%PACK_NAME%" %_S7_EXDEV% --force
+  if "%VERBOSE%"=="1" echo   [CMD] %BASE_PY_CMD% tools\HosoBuild\convert.py --checkpoint "%MERGED_DIR%" --out "%PACK_OUT%" --name "%PACK_NAME%" %_S7_EXDEV% --force
+  %BASE_PY_CMD% tools\HosoBuild\convert.py --checkpoint "%MERGED_DIR%" --out "%PACK_OUT%" --name "%PACK_NAME%" %_S7_EXDEV% --force
   set "_RC=%errorlevel%"
   call :check_rc "Stage 7 failed: convert.py" || exit /b 1
   goto :summary
@@ -946,13 +946,13 @@ set "_PS_EXDEV=--expert-device cpu"
 %BASE_PY_CMD% -c "import torch; assert torch.cuda.is_available()" >nul 2>nul
 if not errorlevel 1 set "_PS_EXDEV=--expert-device cuda --expert-batch 16"
 if "%DRY_RUN%"=="1" (
-  echo   [DRY-RUN] [STAGE %_PS_NUM% HOSO] %BASE_PY_CMD% tools\convert\convert.py --checkpoint "%_PS_DIR%" --out "%_PS_OUT%" --name "%_PS_NAME%" %_PS_EXDEV% --force
+  echo   [DRY-RUN] [STAGE %_PS_NUM% HOSO] %BASE_PY_CMD% tools\HosoBuild\convert.py --checkpoint "%_PS_DIR%" --out "%_PS_OUT%" --name "%_PS_NAME%" %_PS_EXDEV% --force
   exit /b 0
 )
 if not exist "%STAGE_PACK_DIR%" mkdir "%STAGE_PACK_DIR%"
 echo   [STAGE %_PS_NUM% HOSO] Packing "%_PS_DIR%" -^> "%_PS_OUT%" ^(%_PS_EXDEV%^)
-if "%VERBOSE%"=="1" echo   [CMD] %BASE_PY_CMD% tools\convert\convert.py --checkpoint "%_PS_DIR%" --out "%_PS_OUT%" --name "%_PS_NAME%" %_PS_EXDEV% --force
-%BASE_PY_CMD% tools\convert\convert.py --checkpoint "%_PS_DIR%" --out "%_PS_OUT%" --name "%_PS_NAME%" %_PS_EXDEV% --force
+if "%VERBOSE%"=="1" echo   [CMD] %BASE_PY_CMD% tools\HosoBuild\convert.py --checkpoint "%_PS_DIR%" --out "%_PS_OUT%" --name "%_PS_NAME%" %_PS_EXDEV% --force
+%BASE_PY_CMD% tools\HosoBuild\convert.py --checkpoint "%_PS_DIR%" --out "%_PS_OUT%" --name "%_PS_NAME%" %_PS_EXDEV% --force
 set "_RC=%errorlevel%"
 if not "%_RC%"=="0" (
   echo [ERROR] Stage %_PS_NUM% .hosohoso pack failed: convert.py exited with errorlevel %_RC%.
@@ -974,9 +974,9 @@ if not defined _PG_SEC if exist "%STAGE3_PACK%" set "_PG_SEC=%STAGE3_PACK%"
 if not defined _PG_SEC if exist "%STAGE1_PACK%" set "_PG_SEC=%STAGE1_PACK%"
 if "%DRY_RUN%"=="1" (
   if defined _PG_SEC (
-    echo   [DRY-RUN] [STAGE %_PG_NUM% HOSO] %BASE_PY_CMD% tools\convert\convert.py --gguf "%_PG_GGUF%" --sections-from "%_PG_SEC%" --compat-bf16 --out "%_PG_OUT%" --name "%_PG_NAME%" --force
+    echo   [DRY-RUN] [STAGE %_PG_NUM% HOSO] %BASE_PY_CMD% tools\HosoBuild\convert.py --gguf "%_PG_GGUF%" --sections-from "%_PG_SEC%" --compat-bf16 --out "%_PG_OUT%" --name "%_PG_NAME%" --force
   ) else (
-    echo   [DRY-RUN] [STAGE %_PG_NUM% HOSO] %BASE_PY_CMD% tools\convert\convert.py --gguf "%_PG_GGUF%" --sections-from "%STAGE3_PACK%" --compat-bf16 --out "%_PG_OUT%" --name "%_PG_NAME%" --force
+    echo   [DRY-RUN] [STAGE %_PG_NUM% HOSO] %BASE_PY_CMD% tools\HosoBuild\convert.py --gguf "%_PG_GGUF%" --sections-from "%STAGE3_PACK%" --compat-bf16 --out "%_PG_OUT%" --name "%_PG_NAME%" --force
   )
   exit /b 0
 )
@@ -990,8 +990,8 @@ if not exist "%_PG_SEC%" (
 )
 if not exist "%STAGE_PACK_DIR%" mkdir "%STAGE_PACK_DIR%"
 echo   [STAGE %_PG_NUM% HOSO] Packing "%_PG_GGUF%" -^> "%_PG_OUT%" ^(sections-from "%_PG_SEC%"^)
-if "%VERBOSE%"=="1" echo   [CMD] %BASE_PY_CMD% tools\convert\convert.py --gguf "%_PG_GGUF%" --sections-from "%_PG_SEC%" --compat-bf16 --out "%_PG_OUT%" --name "%_PG_NAME%" --force
-%BASE_PY_CMD% tools\convert\convert.py --gguf "%_PG_GGUF%" --sections-from "%_PG_SEC%" --compat-bf16 --out "%_PG_OUT%" --name "%_PG_NAME%" --force
+if "%VERBOSE%"=="1" echo   [CMD] %BASE_PY_CMD% tools\HosoBuild\convert.py --gguf "%_PG_GGUF%" --sections-from "%_PG_SEC%" --compat-bf16 --out "%_PG_OUT%" --name "%_PG_NAME%" --force
+%BASE_PY_CMD% tools\HosoBuild\convert.py --gguf "%_PG_GGUF%" --sections-from "%_PG_SEC%" --compat-bf16 --out "%_PG_OUT%" --name "%_PG_NAME%" --force
 set "_RC=%errorlevel%"
 if not "%_RC%"=="0" (
   echo [ERROR] Stage %_PG_NUM% .hosohoso pack failed: convert.py exited with errorlevel %_RC%.
@@ -1193,7 +1193,7 @@ echo   3/7 QLoRA fine-tune + merged BF16 HF export (train_knowledge.py)
 echo   4/7 Convert merged BF16 HF checkpoint to BF16 GGUF
 echo   5/7 Direction abliteration + calibration.txt + imatrix (CPU or GPU offload)
 echo   6/7 Compress and quantize GGUF (auto_compress.py)
-echo   7/7 Convert quantized GGUF to .hosohoso pack (tools\convert\convert.py)
+echo   7/7 Convert quantized GGUF to .hosohoso pack (tools\HosoBuild\convert.py)
 echo.
 echo Options:
 echo   --repo REPO               HF repo ID or URL (default: Qwen/Qwen4-35B-A3B)
