@@ -104,6 +104,12 @@ pub struct App {
     pub cursor: usize,
     pub items: Vec<Item>,
     pub scroll: usize,
+    /// Selected item in the inline completion popup.
+    pub comp_index: usize,
+    /// Submitted prompts, newest last, for Ctrl+P / Ctrl+N recall.
+    pub input_history: Vec<String>,
+    pub history_pos: Option<usize>,
+    pub history_draft: String,
     pub overlay: Option<Overlay>,
     pub picker_action: Option<PickerAction>,
     pub pending_rollback: Option<PendingRollback>,
@@ -208,6 +214,10 @@ impl App {
             cursor: 0,
             items: Vec::new(),
             scroll: 0,
+            comp_index: 0,
+            input_history: Vec::new(),
+            history_pos: None,
+            history_draft: String::new(),
             overlay: None,
             picker_action: None,
             pending_rollback: None,
@@ -411,12 +421,14 @@ impl App {
         let idx = byte_index(&self.composer, self.cursor);
         self.composer.insert(idx, c);
         self.cursor += 1;
+        self.comp_index = 0;
     }
 
     pub fn insert_str(&mut self, s: &str) {
         let idx = byte_index(&self.composer, self.cursor);
         self.composer.insert_str(idx, s);
         self.cursor += s.chars().count();
+        self.comp_index = 0;
     }
 
     pub fn backspace(&mut self) {
@@ -427,6 +439,7 @@ impl App {
         let end = byte_index(&self.composer, self.cursor);
         self.composer.replace_range(start..end, "");
         self.cursor -= 1;
+        self.comp_index = 0;
     }
 
     pub fn delete(&mut self) {
@@ -436,6 +449,72 @@ impl App {
         let start = byte_index(&self.composer, self.cursor);
         let end = byte_index(&self.composer, self.cursor + 1);
         self.composer.replace_range(start..end, "");
+        self.comp_index = 0;
+    }
+
+    /// Delete the word before the cursor (Ctrl+W).
+    pub fn delete_word(&mut self) {
+        if self.cursor == 0 {
+            return;
+        }
+        let chars: Vec<char> = self.composer.chars().collect();
+        let mut start = self.cursor;
+        while start > 0 && chars[start - 1].is_whitespace() {
+            start -= 1;
+        }
+        while start > 0 && !chars[start - 1].is_whitespace() {
+            start -= 1;
+        }
+        let s = byte_index(&self.composer, start);
+        let e = byte_index(&self.composer, self.cursor);
+        self.composer.replace_range(s..e, "");
+        self.cursor = start;
+        self.comp_index = 0;
+    }
+
+    /// Selected completion index, clamped to the list length.
+    pub fn completion_index(&self, len: usize) -> usize {
+        if len == 0 {
+            0
+        } else {
+            self.comp_index.min(len - 1)
+        }
+    }
+
+    /// Recall an earlier prompt into the composer (Ctrl+P).
+    pub fn history_prev(&mut self) {
+        if self.input_history.is_empty() {
+            return;
+        }
+        let pos = match self.history_pos {
+            Some(p) => p,
+            None => {
+                self.history_draft = self.composer.clone();
+                self.input_history.len()
+            }
+        };
+        if pos == 0 {
+            return;
+        }
+        let p = pos - 1;
+        self.history_pos = Some(p);
+        self.composer = self.input_history[p].clone();
+        self.cursor = self.composer.chars().count();
+        self.comp_index = 0;
+    }
+
+    /// Move forward in prompt history, or restore the draft (Ctrl+N).
+    pub fn history_next(&mut self) {
+        let Some(pos) = self.history_pos else { return };
+        if pos + 1 >= self.input_history.len() {
+            self.history_pos = None;
+            self.composer = std::mem::take(&mut self.history_draft);
+        } else {
+            self.history_pos = Some(pos + 1);
+            self.composer = self.input_history[pos + 1].clone();
+        }
+        self.cursor = self.composer.chars().count();
+        self.comp_index = 0;
     }
 
     /// Text before the cursor on the current line, used for @ and slash completion.
@@ -464,6 +543,15 @@ impl App {
         }
         self.composer.clear();
         self.cursor = 0;
+        self.comp_index = 0;
+        if self.input_history.last().map(|h| h != &text).unwrap_or(true) {
+            self.input_history.push(text.clone());
+            if self.input_history.len() > 200 {
+                self.input_history.remove(0);
+            }
+        }
+        self.history_pos = None;
+        self.history_draft.clear();
 
         let (Some(provider), Some(model)) = (self.provider.clone(), self.model.clone()) else {
             self.error("No model selected. Use /login or /model first.");

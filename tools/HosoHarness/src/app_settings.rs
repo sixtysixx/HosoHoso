@@ -468,6 +468,7 @@ impl App {
         let e = crate::app::byte_index(&self.composer, self.cursor);
         self.composer.replace_range(s..e, insert);
         self.cursor = start + insert.chars().count();
+        self.comp_index = 0;
     }
 }
 

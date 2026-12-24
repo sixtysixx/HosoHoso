@@ -79,12 +79,41 @@ fn handle_key(app: &mut App, k: KeyEvent) {
     }
     if k.code == KeyCode::Tab {
         let comps = app.inline_completions();
-        if let Some((insert, _)) = comps.first() {
-            app.apply_completion(insert);
-        } else {
+        if comps.is_empty() {
             app.insert_str("  ");
+        } else {
+            let i = app.completion_index(comps.len());
+            app.apply_completion(&comps[i].0);
         }
         return;
+    }
+    // While completions are open, Up/Down/PageUp/PageDown scroll the popup
+    // instead of the transcript.
+    if !(k.modifiers.contains(KeyModifiers::CONTROL) || k.modifiers.contains(KeyModifiers::ALT)) {
+        let comps = app.inline_completions();
+        if !comps.is_empty() {
+            let n = comps.len();
+            let cur = app.completion_index(n);
+            match k.code {
+                KeyCode::Up => {
+                    app.comp_index = if cur == 0 { n - 1 } else { cur - 1 };
+                    return;
+                }
+                KeyCode::Down => {
+                    app.comp_index = (cur + 1) % n;
+                    return;
+                }
+                KeyCode::PageUp => {
+                    app.comp_index = cur.saturating_sub(6);
+                    return;
+                }
+                KeyCode::PageDown => {
+                    app.comp_index = (cur + 6).min(n - 1);
+                    return;
+                }
+                _ => {}
+            }
+        }
     }
     let Some(chord) = Chord::from_event(&k) else { return };
     match app.keymap.resolve(chord) {
@@ -153,6 +182,38 @@ fn handle_key(app: &mut App, k: KeyEvent) {
         Resolved::Unbound => {}
     }
     match k.code {
+        KeyCode::Char('p') if k.modifiers.contains(KeyModifiers::CONTROL) => {
+            if !app.running {
+                app.history_prev();
+            }
+        }
+        KeyCode::Char('n') if k.modifiers.contains(KeyModifiers::CONTROL) => {
+            if !app.running {
+                app.history_next();
+            }
+        }
+        KeyCode::Char('u') if k.modifiers.contains(KeyModifiers::CONTROL) => {
+            if !app.running {
+                app.composer.clear();
+                app.cursor = 0;
+                app.comp_index = 0;
+            }
+        }
+        KeyCode::Char('w') if k.modifiers.contains(KeyModifiers::CONTROL) => {
+            if !app.running {
+                app.delete_word();
+            }
+        }
+        KeyCode::Char('a') if k.modifiers.contains(KeyModifiers::CONTROL) => {
+            if !app.running {
+                app.cursor = 0;
+            }
+        }
+        KeyCode::Char('e') if k.modifiers.contains(KeyModifiers::CONTROL) => {
+            if !app.running {
+                app.cursor = app.composer_char_count();
+            }
+        }
         KeyCode::Char(c) => {
             if app.running {
                 return;
@@ -188,6 +249,7 @@ fn handle_key(app: &mut App, k: KeyEvent) {
         KeyCode::Esc => {
             app.keymap.cancel_leader();
             app.scroll = 0;
+            app.comp_index = 0;
         }
         _ => {}
     }
@@ -456,11 +518,11 @@ fn draw_transcript(f: &mut Frame, app: &App, area: Rect) {
 }
 
 const MASCOT: &[&str] = &[
-    "    /\\_/\\",
-    "   ( o.o )",
-    "    > ^ <",
-    "   /|   |\\",
-    "  (_|   |_)",
+    "          へ        ╱|",
+    "    ૮  -   ՛ ) つ(",
+    "   < 7",
+    "     /   ⁻  ៸      、˜〵",
+    " 乀 (ˍ,  ل      じしˍ,)ノ",
 ];
 
 fn draw_mascot(f: &mut Frame, app: &App, area: Rect) {
@@ -492,19 +554,42 @@ fn draw_mascot(f: &mut Frame, app: &App, area: Rect) {
 fn draw_status(f: &mut Frame, app: &App, area: Rect, comps: &[(String, String)]) {
     // Completion suggestions appear directly above the composer, one per line.
     if !comps.is_empty() {
+        let total = comps.len();
+        let rows = total.min(6);
+        let selected = app.completion_index(total);
+        let start = if total <= rows {
+            0
+        } else {
+            selected.saturating_sub(rows / 2).min(total - rows)
+        };
+        let range = if total > rows {
+            format!(" · {}-{} of {}", start + 1, start + rows, total)
+        } else {
+            String::new()
+        };
         let mut lines = vec![Line::from(Span::styled(
-            " Tab: complete · Esc closes",
+            format!(" ↑↓ scroll · Tab: complete · Esc closes{range}"),
             app.theme.dim_style(),
         ))];
-        for (ins, desc) in comps.iter().take(6) {
+        for (i, (ins, desc)) in comps.iter().enumerate().skip(start).take(rows) {
+            let chosen = i == selected;
             let text = if desc.is_empty() {
                 ins.trim().to_string()
             } else {
                 format!("{} ({})", ins.trim(), util::shorten(desc, 40))
             };
+            let style = if chosen {
+                app.theme.accent_style().add_modifier(Modifier::BOLD)
+            } else {
+                app.theme.accent_style()
+            };
             lines.push(Line::from(Span::styled(
-                format!(" {}", util::shorten(&text, area.width.saturating_sub(1) as usize)),
-                app.theme.accent_style(),
+                format!(
+                    "{} {}",
+                    if chosen { '❯' } else { ' ' },
+                    util::shorten(&text, area.width.saturating_sub(3) as usize)
+                ),
+                style,
             )));
         }
         f.render_widget(
@@ -567,7 +652,7 @@ fn draw_composer(f: &mut Frame, app: &App, area: Rect) {
 
 fn draw_footer(f: &mut Frame, app: &App, area: Rect) {
     let hint = format!(
-        " Enter send · Shift+Enter newline · Esc cancel · {} help · {} hotkeys · Ctrl+C twice to quit",
+        " Enter send · Shift+Enter newline · Esc cancel · Ctrl+P history · Ctrl+W word · {} help · {} hotkeys · Ctrl+C twice to quit",
         app.settings.prefix(),
         app.keymap.leader.label()
     );
