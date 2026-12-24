@@ -341,7 +341,9 @@ fn draw(f: &mut Frame, app: &App) {
     let status_h = if comps.is_empty() { 1 } else { comps.len().min(6) as u16 + 1 };
     let chunks = Layout::vertical([
         Constraint::Length(header_h),
+        Constraint::Length(1),
         Constraint::Min(4),
+        Constraint::Length(1),
         Constraint::Length(status_h),
         Constraint::Length(4),
         Constraint::Length(1),
@@ -351,12 +353,12 @@ fn draw(f: &mut Frame, app: &App) {
     f.render_widget(Block::default().style(app.theme.base()), area);
 
     draw_header(f, app, chunks[0], show_banner);
-    draw_transcript(f, app, chunks[1]);
-    draw_status(f, app, chunks[2], &comps);
-    draw_composer(f, app, chunks[3]);
-    draw_footer(f, app, chunks[4]);
+    draw_transcript(f, app, chunks[2]);
+    draw_status(f, app, chunks[4], &comps);
+    draw_composer(f, app, chunks[5]);
+    draw_footer(f, app, chunks[6]);
     if app.overlay.is_some() {
-        draw_overlay(f, app, area);
+        draw_overlay(f, app, area, header_h + 1);
     }
 }
 
@@ -587,24 +589,30 @@ fn transcript_lines(app: &App, width: usize) -> Vec<Line<'static>> {
 }
 
 fn draw_transcript(f: &mut Frame, app: &App, area: Rect) {
-    let width = area.width.saturating_sub(1) as usize;
+    let inner = Rect {
+        x: area.x + 2,
+        y: area.y,
+        width: area.width.saturating_sub(4),
+        height: area.height,
+    };
+    let width = inner.width as usize;
     let lines = transcript_lines(app, width);
-    let height = area.height as usize;
+    let height = inner.height as usize;
     let total = lines.len();
     let offset = app.scroll.min(total.saturating_sub(1));
     let end = total.saturating_sub(offset);
     let start = end.saturating_sub(height);
     let visible: Vec<Line> = lines[start..end].to_vec();
-    f.render_widget(Paragraph::new(visible).style(app.theme.base()), area);
+    f.render_widget(Paragraph::new(visible).style(app.theme.base()), inner);
     if offset > 0 {
         let hint = format!(" ↓ {} more line(s) — End to jump to bottom ", total - end);
         let width = hint.len() as u16 + 1;
         f.render_widget(
             Paragraph::new(Span::styled(hint, app.theme.accent_style())).style(app.theme.panel_style()),
-            Rect { x: area.x + area.width.saturating_sub(width), y: area.y + area.height - 1, width, height: 1 },
+            Rect { x: inner.x + inner.width.saturating_sub(width), y: inner.y + inner.height - 1, width, height: 1 },
         );
     } else {
-        draw_mascot(f, app, area);
+        draw_mascot(f, app, inner);
     }
 }
 
@@ -781,9 +789,15 @@ fn centered(area: Rect, width_pct: u16, height_pct: u16) -> Rect {
     }
 }
 
-fn draw_overlay(f: &mut Frame, app: &App, area: Rect) {
+fn draw_overlay(f: &mut Frame, app: &App, area: Rect, reserve_top: u16) {
     let theme = &app.theme;
     let Some(overlay) = &app.overlay else { return };
+    // Keep the header greeting and tabs visible above overlays.
+    let area = Rect {
+        y: area.y + reserve_top,
+        height: area.height.saturating_sub(reserve_top + 1),
+        ..area
+    };
     match overlay {
         Overlay::Text { title, body, scroll } => {
             let rect = centered(area, 80, 80);
@@ -805,7 +819,12 @@ fn draw_overlay(f: &mut Frame, app: &App, area: Rect) {
             let h = inner.height as usize;
             let start = (*scroll).min(lines.len().saturating_sub(1));
             let visible: Vec<Line> = lines.into_iter().skip(start).take(h).collect();
-            f.render_widget(Paragraph::new(visible).style(theme.panel_style()), inner);
+            f.render_widget(Paragraph::new(visible).style(theme.panel_style()), Rect {
+                x: inner.x + 2,
+                y: inner.y + 1,
+                width: inner.width.saturating_sub(4),
+                height: inner.height.saturating_sub(1),
+            });
         }
         Overlay::Picker { title, items, index, query } => {
             draw_list_overlay(f, app, area, title, items, *index, false, Some(query));
@@ -822,6 +841,12 @@ fn draw_overlay(f: &mut Frame, app: &App, area: Rect) {
                 .style(theme.panel_style())
                 .title(Span::styled(" Settings ", theme.accent_style()));
             let inner = block.inner(rect);
+            let inner_pad = Rect {
+                x: inner.x + 2,
+                y: inner.y + 1,
+                width: inner.width.saturating_sub(4),
+                height: inner.height.saturating_sub(1),
+            };
             f.render_widget(block, rect);
             let items = app.settings_items();
             let list_items: Vec<ListItem> = items
@@ -838,7 +863,7 @@ fn draw_overlay(f: &mut Frame, app: &App, area: Rect) {
                     ]))
                 })
                 .collect();
-            f.render_widget(List::new(list_items).style(theme.panel_style()), inner);
+            f.render_widget(List::new(list_items).style(theme.panel_style()), inner_pad);
         }
     }
 }
