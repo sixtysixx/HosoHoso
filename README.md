@@ -1,10 +1,12 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/hosohoso-lockup-dark.png"><img src="assets/hosohoso-lockup-light.png" alt="HosoHoso" width="460"></picture></p>
+# HosoHoso
+
+![HosoHoso](assets/hosohoso-lockup-light.png)
 
 **HosoHoso** (short name **Hoso**; 細 / ほそ) is a local compression and inference toolkit for large language models on NVIDIA GPUs (Linux and Windows, x64 and Arm64). It combines a C++/CUDA engine with VRAM, system RAM, and SSD tiers, native `.hosohoso` packs, a GGUF compression pipeline, abliteration and optional Oathburn uncensoring, fine-tuning, a benchmark suite, a GGUF/llama.cpp backend, an OpenAI/Anthropic-compatible Python server, a Wails3 desktop GUI, HosoForge for dense-to-MoE conversion, and HosoHarness, a Rust terminal coding-agent harness.
 
 Lineage, attribution, and licences: [credits.md](credits.md). `hosoforge` credits [fmoe](https://github.com/rinderdragon0823/fmoe) for inspiration (see [tools/HosoForge/README.md](tools/HosoForge/README.md)). Issues and PRs: [sixtysixx/HosoHoso](https://github.com/sixtysixx/HosoHoso).
 
-<p align="center"><img src="docs/img/frontend.gif" alt="The HosoHoso web UI while a reply streams" width="720"></p>
+![The HosoHoso web UI while a reply streams](docs/img/frontend.gif)
 
 ## Requirements
 
@@ -67,6 +69,7 @@ docker run --rm --runtime=nvidia -e NVIDIA_VISIBLE_DEVICES=all \
 Entrypoint: `bin/hosohoso serve --config /data/hosohoso_config.json --host 0.0.0.0`; extra args follow the image name. Packs live under `/models` and are referenced as `/models/<pack>.hosohoso`.
 
 ### Verify the build ([details](docs/building.md))
+
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DHOSOHOSO_MODELS=all && cmake --build build
 ctest --test-dir build -L cpu -j 8 --output-on-failure   # CPU tests; GPU tests need a card
@@ -264,19 +267,19 @@ Details: [GUI](docs/compression/gui.md).
 
 ## Models
 
-| Model                                                  | Context                | Drafter                | Images          | Pack                                                                                                                                 | Precision                                                               |
-| ------------------------------------------------------ | ---------------------- | ---------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| [Qwen3.8-Flash-Next](docs/models/qwen38-flash-next.md) | 262K, longer with YaRN | MTP                    | yes             | [Hugging Face](https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt)                                                              | [precision](docs/precision/qwen38-flash-next.md)                        |
-| [DeepSeek-V4.1-Flash](docs/models/deepseek41.md)       | 1M                     | DSpark                 | yes             | [Hugging Face](https://huggingface.co/jesdga/DeepSeek-V4.1-Flash-1017-Basalt) ([STQ](docs/models/deepseek41.md#community-stq-packs)) | [precision](docs/precision/deepseek41.md)                               |
-| [Qwen3.8-27B](docs/models/qwen38-27b.md)               | 262K                   | DFlash 2               | yes             | [Hugging Face](https://huggingface.co/jesdga/Qwen3.8-27B-Basalt)                                                                     | [precision](docs/precision/qwen38-27b.md)                               |
-| [Qwen4-35B-A3B](docs/models/qwen4-35b-a3b.md)          | 1M                     | DFlash 2, MTP          | yes             | [Hugging Face](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt)                                                                   | [precision](docs/precision/qwen4-35b-a3b.md)                            |
-| [Qwen3.6-35B-A3B](docs/models/qwen36-35b-a3b.md)       | 262K                   | MTP                    | yes             | [Hugging Face](https://huggingface.co/jesdga/Qwen3.6-35B-A3B-Basalt)                                                                 | [precision](docs/precision/qwen36-35b-a3b.md)                           |
-| [Hy4-flash](docs/models/hy4-flash.md)                  | 1M                     | DFly2                  | yes             | [Hugging Face](https://huggingface.co/jesdga/Hy4-flash-Basalt) ([hybrids](docs/models/hy4-flash.md#community-hybrid-packs))          | [precision](docs/precision/hy4-flash.md)                                |
-| [Inkling 2 Mini](docs/models/inkling2.md)              | 1M                     | DSpark                 | yes             | [Hugging Face](https://huggingface.co/jesdga/Inkling-2-Mini-Basalt)                                                                  | [precision](docs/precision/inkling2.md)                                 |
-| [ERNIE-5.5-Flash](docs/models/ernie55.md)              | 1M                     | DSpark                 | no              | [Hugging Face](https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-Basalt)                                                 | [precision](docs/precision/ernie55.md)                                  |
-| [Gemma 4](docs/models/gemma4.md)                       | 262K                   | assistant drafter      | 26B A4B and 31B | [Hugging Face](https://huggingface.co/jesdga/Gemma-4-Basalt)                                                                         | [precision](docs/precision/gemma4.md)                                   |
+| Model                                                  | Context                | Drafter                | Images          | Pack                                                                                                                                 | Precision                                                                   |
+| ------------------------------------------------------ | ---------------------- | ---------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| [Qwen3.8-Flash-Next](docs/models/qwen38-flash-next.md) | 262K, longer with YaRN | MTP                    | yes             | [Hugging Face](https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt)                                                              | [precision](docs/precision/qwen38-flash-next.md)                            |
+| [DeepSeek-V4.1-Flash](docs/models/deepseek41.md)       | 1M                     | DSpark                 | yes             | [Hugging Face](https://huggingface.co/jesdga/DeepSeek-V4.1-Flash-1017-Basalt) ([STQ](docs/models/deepseek41.md#community-stq-packs)) | [precision](docs/precision/deepseek41.md)                                   |
+| [Qwen3.8-27B](docs/models/qwen38-27b.md)               | 262K                   | DFlash 2               | yes             | [Hugging Face](https://huggingface.co/jesdga/Qwen3.8-27B-Basalt)                                                                     | [precision](docs/precision/qwen38-27b.md)                                   |
+| [Qwen4-35B-A3B](docs/models/qwen4-35b-a3b.md)          | 1M                     | DFlash 2, MTP          | yes             | [Hugging Face](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt)                                                                   | [precision](docs/precision/qwen4-35b-a3b.md)                                |
+| [Qwen3.6-35B-A3B](docs/models/qwen36-35b-a3b.md)       | 262K                   | MTP                    | yes             | [Hugging Face](https://huggingface.co/jesdga/Qwen3.6-35B-A3B-Basalt)                                                                 | [precision](docs/precision/qwen36-35b-a3b.md)                               |
+| [Hy4-flash](docs/models/hy4-flash.md)                  | 1M                     | DFly2                  | yes             | [Hugging Face](https://huggingface.co/jesdga/Hy4-flash-Basalt) ([hybrids](docs/models/hy4-flash.md#community-hybrid-packs))          | [precision](docs/precision/hy4-flash.md)                                    |
+| [Inkling 2 Mini](docs/models/inkling2.md)              | 1M                     | DSpark                 | yes             | [Hugging Face](https://huggingface.co/jesdga/Inkling-2-Mini-Basalt)                                                                  | [precision](docs/precision/inkling2.md)                                     |
+| [ERNIE-5.5-Flash](docs/models/ernie55.md)              | 1M                     | DSpark                 | no              | [Hugging Face](https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-Basalt)                                                 | [precision](docs/precision/ernie55.md)                                      |
+| [Gemma 4](docs/models/gemma4.md)                       | 262K                   | assistant drafter      | 26B A4B and 31B | [Hugging Face](https://huggingface.co/jesdga/Gemma-4-Basalt)                                                                         | [precision](docs/precision/gemma4.md)                                       |
 | [GLM-5.3-Flash](docs/models/glm-5-3-flash.md)          | the pack's own         | next-n, off by default | no              | [convert from Unsloth's GGUFs](docs/models/glm-5-3-flash.md#pack)                                                                    | [precision](docs/models/glm-5-3-flash-parity.md#against-the-bf16-reference) |
-| [NemoChonk Nano](docs/models/nemochonk.md)             | 1M                     | 3-token MTP built in   | yes (Pixtral)   | [convert from GGUF / HF](docs/models/nemochonk.md#pack)                                                                              | [precision](docs/precision/nemochonk.md)                                |
+| [NemoChonk Nano](docs/models/nemochonk.md)             | 1M                     | 3-token MTP built in   | yes (Pixtral)   | [convert from GGUF / HF](docs/models/nemochonk.md#pack)                                                                              | [precision](docs/precision/nemochonk.md)                                    |
 
 Every model reads documents, and its drafter is on by default unless the table says otherwise. Nemotron-Labs-Cascade-3 (`nemotron_h_moe`) and Muse-Glimmer 1.5 run through the GGUF/llama.cpp backend and in-process `.hosohoso` bridges; see [models](docs/models/index.md) for all models, context limits, flags, and cards. Video input (Qwen4-35B-A3B, Qwen3.8-Flash-Next, Qwen3.8-27B) needs `--vision` and FFmpeg: [video](docs/running.md#video).
 
