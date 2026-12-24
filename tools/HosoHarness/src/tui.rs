@@ -8,7 +8,7 @@ use anyhow::Result;
 use crossterm::event::{self, DisableBracketedPaste, EnableBracketedPaste, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use crossterm::execute;
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::layout::{Alignment, Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, List, ListItem, Paragraph, Wrap};
@@ -298,7 +298,7 @@ fn draw(f: &mut Frame, app: &App) {
     draw_header(f, app, chunks[0], show_banner);
     draw_transcript(f, app, chunks[1]);
     draw_status(f, app, chunks[2], &comps);
-    draw_composer(f, app, chunks[3]);
+    draw_composer(f, app, centered_column(chunks[3]));
     draw_footer(f, app, chunks[4]);
     if app.overlay.is_some() {
         draw_overlay(f, app, area);
@@ -341,19 +341,29 @@ fn draw_header(f: &mut Frame, app: &App, area: Rect, banner: bool) {
     if app.running {
         spans.push(Span::styled("  ·  ● running", app.theme.warn_style()));
     }
-    f.render_widget(Paragraph::new(Line::from(spans)).style(app.theme.base()), Rect { height: 1, ..area });
+    f.render_widget(
+        Paragraph::new(Line::from(spans))
+            .alignment(Alignment::Center)
+            .style(app.theme.base()),
+        Rect { height: 1, ..area },
+    );
     if banner && area.height > 1 {
         let help = format!(
-            "  {} for commands · @ to attach files · {}+u undo · {}+r redo · F1 hotkeys",
+            "{} for commands · @ to attach files · {}+u undo · {}+r redo · F1 hotkeys",
             app.settings.prefix(),
             app.keymap.leader.label(),
             app.keymap.leader.label()
         );
-        f.render_widget(Paragraph::new(help).style(app.theme.dim_style().bg(Theme::color(&app.theme.bg))), Rect {
-            y: area.y + 2,
-            height: 1,
-            ..area
-        });
+        f.render_widget(
+            Paragraph::new(help)
+                .alignment(Alignment::Center)
+                .style(app.theme.dim_style().bg(Theme::color(&app.theme.bg))),
+            Rect {
+                y: area.y + 2,
+                height: 1,
+                ..area
+            },
+        );
     }
 }
 
@@ -495,7 +505,24 @@ fn transcript_lines(app: &App, width: usize) -> Vec<Line<'static>> {
     lines
 }
 
+/// Widest content column (transcript, composer) on wide terminals.
+const MAX_COLUMN: u16 = 100;
+
+fn centered_column(area: Rect) -> Rect {
+    if area.width > MAX_COLUMN + 8 {
+        let pad = (area.width - MAX_COLUMN) / 2;
+        Rect {
+            x: area.x + pad,
+            width: area.width - pad * 2,
+            ..area
+        }
+    } else {
+        area
+    }
+}
+
 fn draw_transcript(f: &mut Frame, app: &App, area: Rect) {
+    let area = centered_column(area);
     let width = area.width.saturating_sub(1) as usize;
     let lines = transcript_lines(app, width);
     let height = area.height as usize;
@@ -615,7 +642,10 @@ fn draw_status(f: &mut Frame, app: &App, area: Rect, comps: &[(String, String)])
     } else {
         (String::new(), app.theme.dim_style())
     };
-    f.render_widget(Paragraph::new(Span::styled(util::shorten(&text, area.width as usize), style)), area);
+    f.render_widget(
+        Paragraph::new(Span::styled(util::shorten(&text, area.width as usize), style)).alignment(Alignment::Center),
+        area,
+    );
 }
 
 fn draw_composer(f: &mut Frame, app: &App, area: Rect) {
@@ -654,12 +684,13 @@ fn draw_composer(f: &mut Frame, app: &App, area: Rect) {
 
 fn draw_footer(f: &mut Frame, app: &App, area: Rect) {
     let hint = format!(
-        " Enter send · Shift+Enter newline · Esc cancel · Ctrl+P history · Ctrl+W word · {} help · {} hotkeys · Ctrl+C twice to quit",
+        "Enter send · Shift+Enter newline · Esc cancel · Ctrl+P history · Ctrl+W word · {} help · {} hotkeys · Ctrl+C twice to quit",
         app.settings.prefix(),
         app.keymap.leader.label()
     );
     f.render_widget(
-        Paragraph::new(Span::styled(util::shorten(&hint, area.width as usize), app.theme.dim_style())),
+        Paragraph::new(Span::styled(util::shorten(&hint, area.width as usize), app.theme.dim_style()))
+            .alignment(Alignment::Center),
         area,
     );
 }
