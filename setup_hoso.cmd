@@ -24,7 +24,10 @@ echo.
 echo       %~nx0
 echo.
 pause
-exit /b 1
+echo bypassing lol
+pause
+rem exit /b 1
+rem why doesnt this work on pwsh.exe
 :setup_hoso_cli
 cd /d "%~dp0"
 
