@@ -61,7 +61,7 @@ int serve_subcommand(int argc, char** argv) {
         hosohoso::log::error("hosohoso serve", "cannot enter %s", src_dir.c_str());
         return 1;
     }
-    std::vector<std::string> args = {python, "-m", "serve.server", "--engine-bin", exe};
+    std::vector<std::string> args = {python, "-m", "server.server", "--engine-bin", exe};
     args.insert(args.end(), extra.begin(), extra.end());
     // Does not return when it works. Windows has no exec, so this process waits for the server and ends with the
     // server's exit code. Reaching the line below means the server never started, and errno says why.
