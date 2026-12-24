@@ -26,7 +26,7 @@ Python 3.10+ (3.12+ recommended; `uv` preferred). From the repository root:
 ```sh
 uv pip install --python .venv/Scripts/python.exe numpy gguf pytest
 # optional editable install (pyproject.toml lives in hosoforge/):
-uv pip install --python .venv/Scripts/python.exe -e hosoforge
+uv pip install --python .venv/Scripts/python.exe -e tools/HosoForge
 python -m hosoforge --help
 ```
 
@@ -38,18 +38,18 @@ The reproducible fixture `examples/tiny/` has 2 layers, hidden 128, FFN 256, hyb
 attention, vision tensors and tokenizer metadata. Run it end to end:
 
 ```sh
-python hosoforge/examples/tiny/build_tiny.py
-python -m hosoforge plan --src hosoforge/examples/tiny/tiny.gguf --experts 4 --top-k 2 \
-  --calib hosoforge/examples/tiny/calibration.txt --json-out /tmp/plan.json
-python -m hosoforge convert --src hosoforge/examples/tiny/tiny.gguf --out /tmp/tiny_moe.gguf \
-  --experts 4 --top-k 2 --calib hosoforge/examples/tiny/calibration.txt --skip-vision \
+python tools/HosoForge/hosoforge/examples/tiny/build_tiny.py
+python -m hosoforge plan --src tools/HosoForge/hosoforge/examples/tiny/tiny.gguf --experts 4 --top-k 2 \
+  --calib tools/HosoForge/hosoforge/examples/tiny/calibration.txt --json-out /tmp/plan.json
+python -m hosoforge convert --src tools/HosoForge/hosoforge/examples/tiny/tiny.gguf --out /tmp/tiny_moe.gguf \
+  --experts 4 --top-k 2 --calib tools/HosoForge/hosoforge/examples/tiny/calibration.txt --skip-vision \
   --report-memory --emit-lora-config /tmp/lora_config.json --json-out /tmp/convert.json
-python -m hosoforge prove --src hosoforge/examples/tiny/tiny.gguf --out /tmp/tiny_moe.gguf
+python -m hosoforge prove --src tools/HosoForge/hosoforge/examples/tiny/tiny.gguf --out /tmp/tiny_moe.gguf
 python -m hosoforge oracle --out /tmp/tiny_moe.gguf --tokens 16 --compare
 python -m hosoforge gguf-check --gguf /tmp/tiny_moe.gguf --prompt "hello"
 ```
 
-Tests: `python -m pytest hosoforge/tests -q` (or from `hosoforge/`: `python -m pytest -q`).
+Tests: `python -m pytest tools/HosoForge/tests -q` (or from `tools/HosoForge/`: `python -m pytest -q`).
 
 ## Architecture: dense Muse Glimmer to MoE GGUF
 
@@ -295,6 +295,6 @@ To use it with `tools/hosohoso/finetune/train_knowledge.py` (PEFT LoRA on an HF 
 ## Memory, streaming, and tests
 
 - Source reads are `mmap`/chunked; generated tensors flow through a single-layer payload cache. `--report-memory` records `peak_rss_mib`, `peak_live_ffn_mib`, `max_live_layers`; tests assert `max_live_layers == 1` (`MemoryTracker.layer_ffn` marks each layer's live FFN bytes).
-- Tiny fixture files: `hosoforge/examples/tiny/{tiny.gguf,config.json,calibration.txt}` (built by `build_tiny.py`). Full 30B BF16 conversion needs ~200 GB free staging disk even for <= 18 GB output because of the exact F32 proof temp.
+- Tiny fixture files: `tools/HosoForge/hosoforge/examples/tiny/{tiny.gguf,config.json,calibration.txt}` (built by `build_tiny.py`). Full 30B BF16 conversion needs ~200 GB free staging disk even for <= 18 GB output because of the exact F32 proof temp.
 - `hosoforge/tests/` covers auto-detection (including the real 52-layer Muse topology), calibration streaming, balanced k-means capacity/determinism, router modes, entropy utilization, proof pass and corruption loud-fail, convert proof-gate cleanup, oracle `--compare`, allocation round-trip and strict budget/proof gates, one-layer peak memory, vision preservation/mmproj, GGUF metadata/tensors, CLI end-to-end, and LoRA config. Optional `llama.cpp` and `hosohoso-bench` smoke tests skip when binaries are absent.
 - Tooling note: ARIVE MCP status was checked at runtime (sh/search usable; LSP/DAP downstreams unavailable). Execution and verification ran locally with Python 3.12, numpy, gguf and pytest. A full 30B Muse source and `llama.cpp` binaries are not present here, so those checks were not run; `hosohoso-bench --help` smoke passed.

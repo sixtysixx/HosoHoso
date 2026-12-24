@@ -23,8 +23,8 @@ hosoforge = "hosoforge.__main__:main"
 
 [tool.setuptools]
 packages = ["hosoforge"]
-package-dir = { hosoforge = "." }
+package-dir = { hosoforge = "hosoforge" }
 
 [tool.pytest.ini_options]
-pythonpath = [".."]
+pythonpath = ["."]
 testpaths = ["tests"]
