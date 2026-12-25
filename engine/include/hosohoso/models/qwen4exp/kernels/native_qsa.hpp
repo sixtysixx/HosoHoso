@@ -13,13 +13,15 @@ namespace hosohoso::kernels {
 // otherwise all three spans must be disjoint. Epsilon must be finite and >= 0;
 // epsilon==0 additionally requires a nonzero sum of squares in every row.
 // Pinned 256-thread (width<1024) or 1024-thread XOR reduction, (scale*x)*gamma.
-void native_qsa_rms_norm_weighted(const float* input, const float* gamma, float* output,
-                                  int n_cols, int n_rows, float epsilon, void* stream);
+void native_qsa_rms_norm_weighted(const float *input, const float *gamma,
+                                  float *output, int n_cols, int n_rows,
+                                  float epsilon, void *stream);
 
 // attn/output [head_dim,n_head]; q_full [2*head_dim,n_head], each row is
 // [query channels, gate channels]. Output is attn*sigmoid(second-half gate).
 // Exact output==attn is supported; all other spans must be disjoint.
-void native_qsa_gate_apply(const float* attn, const float* q_full, float* output,
-                           int n_head, int head_dim, void* stream);
+void native_qsa_gate_apply(const float *attn, const float *q_full,
+                           float *output, int n_head, int head_dim,
+                           void *stream);
 
 } // namespace hosohoso::kernels

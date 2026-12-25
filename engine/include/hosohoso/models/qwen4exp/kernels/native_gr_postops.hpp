@@ -10,19 +10,21 @@ namespace hosohoso::kernels {
 // Implementation compiles separately with --use_fast_math.
 
 // In-place pinned SCALE(1/hc), then SiLU, applied to the raw down projection.
-void native_gr_down_silu(float* lo, int hc_lr, int hc, void* stream);
+void native_gr_down_silu(float *lo, int hc_lr, int hc, void *stream);
 
-// xn and raw gate contain [n_embd,hc]. gate is overwritten with xn*sigmoid(gate).
-// Layer path: pinned DSV4_HC_PRE_GATED ordered FMA accumulation, then scale.
-// Head path (fused_layer=false): individually rounded products, ordered adds
-// starting from stream zero, then SCALE. This retains the oracle's il=-1 graph.
-void native_gr_pre_gated(const float* xn, float* gate, float* mixed,
-                         int n_embd, int hc, bool fused_layer, void* stream);
+// xn and raw gate contain [n_embd,hc]. gate is overwritten with
+// xn*sigmoid(gate). Layer path: pinned DSV4_HC_PRE_GATED ordered FMA
+// accumulation, then scale. Head path (fused_layer=false): individually rounded
+// products, ordered adds starting from stream zero, then SCALE. This retains
+// the oracle's il=-1 graph.
+void native_gr_pre_gated(const float *xn, float *gate, float *mixed, int n_embd,
+                         int hc, bool fused_layer, void *stream);
 
 // inject[hc] -> SCALE(1/hc), sigmoid, SCALE(2), identity DSV4_HC_POST.
 // residual/output contain [n_embd,hc], block_out has n_embd elements.
 // output may equal residual exactly; all other overlaps are invalid.
-void native_gr_post(const float* residual, const float* block_out, const float* inject,
-                    float* output, int n_embd, int hc, void* stream);
+void native_gr_post(const float *residual, const float *block_out,
+                    const float *inject, float *output, int n_embd, int hc,
+                    void *stream);
 
 } // namespace hosohoso::kernels

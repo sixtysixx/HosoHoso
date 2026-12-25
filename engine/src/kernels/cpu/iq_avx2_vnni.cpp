@@ -1,5 +1,6 @@
-// src/kernels/cpu/iq_avx2_vnni.cpp - iq_avx2_rows.inc built for AVX-VNNI: the same rows, the int16 products summed by the
-// one instruction that does the `madd` and the `add`.  Only called behind cpu_avxvnni_ok().
+// src/kernels/cpu/iq_avx2_vnni.cpp - iq_avx2_rows.inc built for AVX-VNNI: the
+// same rows, the int16 products summed by the one instruction that does the
+// `madd` and the `add`.  Only called behind cpu_avxvnni_ok().
 
 #include "hosohoso/kernels/cpu/iq_avx2.hpp"
 

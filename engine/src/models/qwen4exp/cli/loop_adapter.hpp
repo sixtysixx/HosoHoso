@@ -14,6 +14,7 @@ struct Options;
 
 namespace hosohoso::models::qwen4exp::cli {
 
-bool load_loop_adapter(const Options& o, const hosohoso::core::ModelGeometry& g, std::string& error);
+bool load_loop_adapter(const Options &o, const hosohoso::core::ModelGeometry &g,
+                       std::string &error);
 
-}  // namespace hosohoso::models::qwen4exp::cli
+} // namespace hosohoso::models::qwen4exp::cli

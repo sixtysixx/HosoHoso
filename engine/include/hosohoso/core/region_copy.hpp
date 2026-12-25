@@ -1,5 +1,6 @@
-// include/hosohoso/core/region_copy.hpp - a running state's device regions packed into one device buffer and back, in a
-// few launches instead of a copy per region (a checkpoint of a model with hundreds of regions).
+// include/hosohoso/core/region_copy.hpp - a running state's device regions
+// packed into one device buffer and back, in a few launches instead of a copy
+// per region (a checkpoint of a model with hundreds of regions).
 #pragma once
 
 #include "hosohoso/core/checkpoint_regions.hpp"
@@ -11,9 +12,13 @@
 
 namespace hosohoso::core {
 
-/// The regions' bytes back to back into `dst` (device memory), queued on `stream`.
-cudaError_t regions_gather(const std::vector<DeviceRegion>& regions, uint8_t* dst, cudaStream_t stream);
-/// The bytes back to back in `src` (device memory) into the regions, queued on `stream`.
-cudaError_t regions_scatter(const std::vector<DeviceRegion>& regions, const uint8_t* src, cudaStream_t stream);
+/// The regions' bytes back to back into `dst` (device memory), queued on
+/// `stream`.
+cudaError_t regions_gather(const std::vector<DeviceRegion> &regions,
+                           uint8_t *dst, cudaStream_t stream);
+/// The bytes back to back in `src` (device memory) into the regions, queued on
+/// `stream`.
+cudaError_t regions_scatter(const std::vector<DeviceRegion> &regions,
+                            const uint8_t *src, cudaStream_t stream);
 
-}  // namespace hosohoso::core
+} // namespace hosohoso::core

@@ -11,69 +11,74 @@
 namespace hosohoso::models::muse_glimmer {
 
 struct Geometry {
-    int n_layers = 52;
-    int n_embd = 6656;
-    int n_vocab = 202048;
-    int n_head = 32;
-    int key_length = 128;
-    int value_length = 128;
-    int n_expert = 0;
-    int n_used = 0;
-    int n_shared = 0;
-    int moe_latent_size = 768;
-    float expert_weights_scale = 2.5f;
-    int idx_heads = 4;
-    int idx_key_length = 128;
-    int idx_top_k = 2048;
-    int scv_kernel = 4;
-    int ssm_groups = 24;
-    int ssm_state_size = 128;
-    int ssm_inner_size = 1536;
-    int hc_count = 3;
-    int64_t context_length = 1048576;
-    std::vector<int> head_count_kv;  ///< per-layer kv head count: 0 for DeltaNet SSM, 1 for DSA attention
-    std::vector<int> ffn_length;     ///< per-layer dense FFN length (0 for sparse MoE layers)
-    std::vector<int> exp_ffn_length; ///< per-layer expert FFN length (4096 for sparse layers)
+  int n_layers = 52;
+  int n_embd = 6656;
+  int n_vocab = 202048;
+  int n_head = 32;
+  int key_length = 128;
+  int value_length = 128;
+  int n_expert = 0;
+  int n_used = 0;
+  int n_shared = 0;
+  int moe_latent_size = 768;
+  float expert_weights_scale = 2.5f;
+  int idx_heads = 4;
+  int idx_key_length = 128;
+  int idx_top_k = 2048;
+  int scv_kernel = 4;
+  int ssm_groups = 24;
+  int ssm_state_size = 128;
+  int ssm_inner_size = 1536;
+  int hc_count = 3;
+  int64_t context_length = 1048576;
+  std::vector<int> head_count_kv; ///< per-layer kv head count: 0 for DeltaNet
+                                  ///< SSM, 1 for DSA attention
+  std::vector<int>
+      ffn_length; ///< per-layer dense FFN length (0 for sparse MoE layers)
+  std::vector<int>
+      exp_ffn_length; ///< per-layer expert FFN length (4096 for sparse layers)
 
-    bool is_dsa(int layer) const {
-        return layer >= 0 && layer < (int) head_count_kv.size() && head_count_kv[layer] > 0;
-    }
-    bool is_moe(int layer) const {
-        return layer >= 0 && layer < (int) exp_ffn_length.size() && exp_ffn_length[layer] > 0;
-    }
+  bool is_dsa(int layer) const {
+    return layer >= 0 && layer < (int)head_count_kv.size() &&
+           head_count_kv[layer] > 0;
+  }
+  bool is_moe(int layer) const {
+    return layer >= 0 && layer < (int)exp_ffn_length.size() &&
+           exp_ffn_length[layer] > 0;
+  }
 };
 
 struct TensorRef {
-    std::string name;
-    int type = 0;
-    std::vector<uint64_t> shape;
-    uint64_t offset = 0;
-    uint64_t bytes = 0;
+  std::string name;
+  int type = 0;
+  std::vector<uint64_t> shape;
+  uint64_t offset = 0;
+  uint64_t bytes = 0;
 };
 
 struct ExpertLayer {
-    int gu_type = 0;
-    int d_type = 0;
-    uint64_t offset = 0;
-    uint64_t blob_bytes = 0;
+  int gu_type = 0;
+  int d_type = 0;
+  uint64_t offset = 0;
+  uint64_t blob_bytes = 0;
 };
 
 struct Pack {
-    core::ModelFile file;
-    Geometry geo;
-    std::map<std::string, TensorRef> tensors;
-    std::vector<ExpertLayer> experts;
-    core::FileRange experts_range;
+  core::ModelFile file;
+  Geometry geo;
+  std::map<std::string, TensorRef> tensors;
+  std::vector<ExpertLayer> experts;
+  core::FileRange experts_range;
 
-    const TensorRef* find(const std::string& n) const {
-        auto it = tensors.find(n);
-        return it == tensors.end() ? nullptr : &it->second;
-    }
-    const TensorRef* find(int layer, const char* suffix) const {
-        return find("blk." + std::to_string(layer) + "." + suffix);
-    }
+  const TensorRef *find(const std::string &n) const {
+    auto it = tensors.find(n);
+    return it == tensors.end() ? nullptr : &it->second;
+  }
+  const TensorRef *find(int layer, const char *suffix) const {
+    return find("blk." + std::to_string(layer) + "." + suffix);
+  }
 };
 
-bool open_pack(const std::string& path, Pack& p, std::string& err);
+bool open_pack(const std::string &path, Pack &p, std::string &err);
 
-}  // namespace hosohoso::models::muse_glimmer
+} // namespace hosohoso::models::muse_glimmer

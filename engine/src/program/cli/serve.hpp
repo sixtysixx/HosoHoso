@@ -2,6 +2,6 @@
 
 namespace hosohoso::program::cli {
 
-int serve_subcommand(int argc, char** argv);
+int serve_subcommand(int argc, char **argv);
 
-}  // namespace hosohoso::program::cli
+} // namespace hosohoso::program::cli

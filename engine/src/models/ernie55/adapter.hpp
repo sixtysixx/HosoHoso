@@ -1,4 +1,5 @@
-// src/models/ernie55/adapter.hpp - ERNIE-5.5-Flash adapter factory and pre-tokenizer entry point.
+// src/models/ernie55/adapter.hpp - ERNIE-5.5-Flash adapter factory and
+// pre-tokenizer entry point.
 #pragma once
 
 #include "hosohoso/model/adapter.hpp"
@@ -11,7 +12,8 @@ namespace hosohoso::models::ernie55 {
 
 std::unique_ptr<model::ModelAdapter> make_adapter();
 
-/// Pre-tokenizer matching ERNIE 5.5's tokenizer.json Sequence (right-aligned 3-digit runs + CJK + word/punct/space).
-void pretok_ernie55(const char* text, size_t size, std::vector<size_t>& ends);
+/// Pre-tokenizer matching ERNIE 5.5's tokenizer.json Sequence (right-aligned
+/// 3-digit runs + CJK + word/punct/space).
+void pretok_ernie55(const char *text, size_t size, std::vector<size_t> &ends);
 
-}  // namespace hosohoso::models::ernie55
+} // namespace hosohoso::models::ernie55

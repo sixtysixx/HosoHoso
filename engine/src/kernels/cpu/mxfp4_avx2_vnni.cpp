@@ -1,4 +1,5 @@
-// src/kernels/cpu/mxfp4_avx2_vnni.cpp - mxfp4_avx2_rows.inc compiled with AVX-VNNI (`vpdpbusd`).
+// src/kernels/cpu/mxfp4_avx2_vnni.cpp - mxfp4_avx2_rows.inc compiled with
+// AVX-VNNI (`vpdpbusd`).
 #include "hosohoso/kernels/cpu/mxfp4_avx2.hpp"
 
 #define GGML_COMMON_DECL_CPP

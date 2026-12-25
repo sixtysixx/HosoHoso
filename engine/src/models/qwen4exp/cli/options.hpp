@@ -5,32 +5,45 @@
 #include <string>
 #include <vector>
 
-namespace hosohoso::core { struct Json; }
-namespace hosohoso::models::qwen4exp { struct Options; }
-namespace hosohoso::kernels { struct RopeScaling; struct SamplerParams; }
+namespace hosohoso::core {
+struct Json;
+}
+namespace hosohoso::models::qwen4exp {
+struct Options;
+}
+namespace hosohoso::kernels {
+struct RopeScaling;
+struct SamplerParams;
+} // namespace hosohoso::kernels
 
 namespace hosohoso::models::qwen4exp::cli {
 
-// The name of the engine's expert profile for a model (data/profiles/<key>.prof): "<architecture>-<block_count>x
-// <expert_count>" from meta.gguf_kv; empty when the metadata does not say.
-std::string profile_key(const hosohoso::core::Json& meta);
+// The name of the engine's expert profile for a model
+// (data/profiles/<key>.prof): "<architecture>-<block_count>x <expert_count>"
+// from meta.gguf_kv; empty when the metadata does not say.
+std::string profile_key(const hosohoso::core::Json &meta);
 
-// The file names under data/profiles the engine ships for the pack `key` names; empty for any other pack.
-std::vector<std::string> shipped_profiles(const std::string& key);
+// The file names under data/profiles the engine ships for the pack `key` names;
+// empty for any other pack.
+std::vector<std::string> shipped_profiles(const std::string &key);
 
 // Resolve defaults after the model's sections and GPU roles are known.
-std::optional<int> resolve_model_options(Options& o, bool multi_gpu);
+std::optional<int> resolve_model_options(Options &o, bool multi_gpu);
 
-// Supply the server's seed prompt and check the token input, PLE options and KV format.
-std::optional<int> prepare_input_options(Options& o);
+// Supply the server's seed prompt and check the token input, PLE options and KV
+// format.
+std::optional<int> prepare_input_options(Options &o);
 
-std::optional<int> validate_kv_streaming(const Options& o);
+std::optional<int> validate_kv_streaming(const Options &o);
 
-// Normalize the draft window options; returns whether serving uses one-token windows.
-bool normalize_speculation_options(Options& o);
+// Normalize the draft window options; returns whether serving uses one-token
+// windows.
+bool normalize_speculation_options(Options &o);
 
-// Check CLI ranges and conflicts before allocating weights; seed the RoPE type for model resolution.
-std::optional<int> validate_generation_options(const Options& o, bool multi_gpu);
-hosohoso::kernels::SamplerParams sampling_options(const Options& o);
+// Check CLI ranges and conflicts before allocating weights; seed the RoPE type
+// for model resolution.
+std::optional<int> validate_generation_options(const Options &o,
+                                               bool multi_gpu);
+hosohoso::kernels::SamplerParams sampling_options(const Options &o);
 
-}  // namespace hosohoso::models::qwen4exp::cli
+} // namespace hosohoso::models::qwen4exp::cli

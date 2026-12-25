@@ -1,13 +1,16 @@
-// src/models/qwen4exp/load/split.hpp - Flash-Next's gpu-mode split (model::SplitHooks, docs/architecture/multi-gpu.md): each card
-// after the main one runs a block of later layers as a stage with its own dense weights, session and expert cache. The
-// shared driver cuts the layers by the shares over the bytes stated here (or at --diag-gpu-cut) and writes each card's
-// part of the start line; this states the bytes and takes the cut and the stages' devices.
+// src/models/qwen4exp/load/split.hpp - Flash-Next's gpu-mode split
+// (model::SplitHooks, docs/architecture/multi-gpu.md): each card after the main
+// one runs a block of later layers as a stage with its own dense weights,
+// session and expert cache. The shared driver cuts the layers by the shares
+// over the bytes stated here (or at --diag-gpu-cut) and writes each card's part
+// of the start line; this states the bytes and takes the cut and the stages'
+// devices.
 #pragma once
 
+#include "dense_i8.hpp"
 #include "hosohoso/core/weights.hpp"
 #include "hosohoso/model/split_hooks.hpp"
 #include "hosohoso/models/qwen4exp/decode/layout.hpp"
-#include "dense_i8.hpp"
 
 #include <cstdint>
 #include <functional>
@@ -19,30 +22,36 @@ namespace hosohoso::models::qwen4exp::engine_local {
 
 class LayerSplit final : public hosohoso::model::SplitHooks {
 public:
-    /// What the bytes are counted over, once the geometry is known.
-    struct Open {
-        const hosohoso::core::PackFiles* pack = nullptr;
-        const std::vector<std::string>* native_shards = nullptr;
-        const std::set<std::string>* skip = nullptr;    ///< tensors no card loads
-        const hosohoso::core::ModelGeometry* g = nullptr;
-        const DenseI8* dense_i8 = nullptr;              ///< the int8 projections by layer
-        int64_t k = 0, max_context = 0;
-        std::function<uint64_t(size_t card)> room;      ///< per card: its free memory past its reserves
-        std::vector<int64_t>* split_at = nullptr;       ///< out: each later stage's first layer
-        std::vector<int>* split_devs = nullptr;         ///< out: each later stage's device
-    };
-    /// Set before split_open.
-    void set_open(const Open& in) { in_ = in; }
-    /// Each card's part beside its layers, once its expert cache is filled.
-    std::function<std::string(size_t card)> part;
+  /// What the bytes are counted over, once the geometry is known.
+  struct Open {
+    const hosohoso::core::PackFiles *pack = nullptr;
+    const std::vector<std::string> *native_shards = nullptr;
+    const std::set<std::string> *skip = nullptr; ///< tensors no card loads
+    const hosohoso::core::ModelGeometry *g = nullptr;
+    const DenseI8 *dense_i8 = nullptr; ///< the int8 projections by layer
+    int64_t k = 0, max_context = 0;
+    std::function<uint64_t(size_t card)>
+        room; ///< per card: its free memory past its reserves
+    std::vector<int64_t> *split_at =
+        nullptr; ///< out: each later stage's first layer
+    std::vector<int> *split_devs = nullptr; ///< out: each later stage's device
+  };
+  /// Set before split_open.
+  void set_open(const Open &in) { in_ = in; }
+  /// Each card's part beside its layers, once its expert cache is filled.
+  std::function<std::string(size_t card)> part;
 
 protected:
-    hosohoso::model::SplitSpec split_spec(const hosohoso::model::GpuCards& c) const override;
-    bool split_place(const hosohoso::model::SplitCut& cut, const std::vector<int>& devices, std::string& err) override;
-    std::string split_part(size_t card) const override { return part ? part(card) : std::string(); }
+  hosohoso::model::SplitSpec
+  split_spec(const hosohoso::model::GpuCards &c) const override;
+  bool split_place(const hosohoso::model::SplitCut &cut,
+                   const std::vector<int> &devices, std::string &err) override;
+  std::string split_part(size_t card) const override {
+    return part ? part(card) : std::string();
+  }
 
 private:
-    Open in_;
+  Open in_;
 };
 
-}  // namespace hosohoso::models::qwen4exp::engine_local
+} // namespace hosohoso::models::qwen4exp::engine_local

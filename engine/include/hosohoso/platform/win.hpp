@@ -1,7 +1,8 @@
 // include/hosohoso/platform/win.hpp - the one place <windows.h> is included.
 //
-// Windows only, and for the platform layer's own sources: engine code never includes it. NOMINMAX keeps the min and
-// max macros from breaking std::min and std::max, WIN32_LEAN_AND_MEAN leaves out the rarely used API families.
+// Windows only, and for the platform layer's own sources: engine code never
+// includes it. NOMINMAX keeps the min and max macros from breaking std::min and
+// std::max, WIN32_LEAN_AND_MEAN leaves out the rarely used API families.
 #pragma once
 
 #if !defined(_WIN32)

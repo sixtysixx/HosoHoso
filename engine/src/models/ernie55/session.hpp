@@ -1,4 +1,5 @@
-// src/models/ernie55/session.hpp - per-conversation session factory for ERNIE-5.5-Flash.
+// src/models/ernie55/session.hpp - per-conversation session factory for
+// ERNIE-5.5-Flash.
 #pragma once
 
 #include "models/ernie55/model.hpp"
@@ -8,6 +9,7 @@
 
 namespace hosohoso::models::ernie55 {
 
-std::unique_ptr<model::ModelSession> make_session(ErnieModel& model, std::string& err);
+std::unique_ptr<model::ModelSession> make_session(ErnieModel &model,
+                                                  std::string &err);
 
-}  // namespace hosohoso::models::ernie55
+} // namespace hosohoso::models::ernie55
