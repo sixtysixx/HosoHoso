@@ -1,6 +1,8 @@
-// tests/program/grammar_llama_schema_test.cpp - llama.cpp's tests/test-json-schema-to-grammar.cpp run against HosoHoso's
-// schema converter: every case's grammar text must equal llama.cpp's expected text (up to the whitespace its own
-// trim() ignores). Cases are copied from llama.cpp (MIT, see THIRD_PARTY_LICENSES).
+// tests/program/grammar_llama_schema_test.cpp - llama.cpp's
+// tests/test-json-schema-to-grammar.cpp run against HosoHoso's schema
+// converter: every case's grammar text must equal llama.cpp's expected text (up
+// to the whitespace its own trim() ignores). Cases are copied from llama.cpp
+// (MIT, see THIRD_PARTY_LICENSES).
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -20,64 +22,65 @@ using namespace hosohoso::program::grammar;
 
 static int g_cases = 0;
 
-static std::string trim(const std::string & source) {
-    std::string s(source);
-    s.erase(0,s.find_first_not_of(" \n\r\t"));
-    s.erase(s.find_last_not_of(" \n\r\t")+1);
-    return std::regex_replace(s, std::regex("(^|\n)[ \t]+"), "$1");
+static std::string trim(const std::string &source) {
+  std::string s(source);
+  s.erase(0, s.find_first_not_of(" \n\r\t"));
+  s.erase(s.find_last_not_of(" \n\r\t") + 1);
+  return std::regex_replace(s, std::regex("(^|\n)[ \t]+"), "$1");
 }
 
-enum TestCaseStatus {
-    SUCCESS,
-    FAILURE
-};
+enum TestCaseStatus { SUCCESS, FAILURE };
 
 struct TestCase {
-    TestCaseStatus expected_status;
-    std::string name;
-    std::string schema;
-    std::string expected_grammar;
+  TestCaseStatus expected_status;
+  std::string name;
+  std::string schema;
+  std::string expected_grammar;
 
-    void _print_failure_header() const {
-        fprintf(stderr, "#\n# Test '%s' failed.\n#\n%s\n", name.c_str(), schema.c_str());
+  void _print_failure_header() const {
+    fprintf(stderr, "#\n# Test '%s' failed.\n#\n%s\n", name.c_str(),
+            schema.c_str());
+  }
+  void verify(const std::string &actual_grammar) const {
+    if (trim(actual_grammar) != trim(expected_grammar)) {
+      _print_failure_header();
+      fprintf(stderr, "# EXPECTED:\n%s\n# ACTUAL:\n%s\n",
+              expected_grammar.c_str(), actual_grammar.c_str());
+      assert(false);
     }
-    void verify(const std::string & actual_grammar) const {
-        if (trim(actual_grammar) != trim(expected_grammar)) {
-            _print_failure_header();
-            fprintf(stderr, "# EXPECTED:\n%s\n# ACTUAL:\n%s\n", expected_grammar.c_str(), actual_grammar.c_str());
-            assert(false);
-        }
+  }
+  void verify_expectation_parseable() const {
+    std::string err;
+    auto g = Grammar::parse(expected_grammar, err);
+    if (!g) {
+      _print_failure_header();
+      fprintf(stderr, "# GRAMMAR ERROR: %s\n", err.c_str());
+      assert(false);
     }
-    void verify_expectation_parseable() const {
-        std::string err;
-        auto g = Grammar::parse(expected_grammar, err);
-        if (!g) {
-            _print_failure_header();
-            fprintf(stderr, "# GRAMMAR ERROR: %s\n", err.c_str());
-            assert(false);
-        }
+  }
+  void verify_status(TestCaseStatus status) const {
+    if (status != expected_status) {
+      _print_failure_header();
+      fprintf(stderr, "# EXPECTED STATUS: %s\n",
+              expected_status == SUCCESS ? "SUCCESS" : "FAILURE");
+      fprintf(stderr, "# ACTUAL STATUS: %s\n",
+              status == SUCCESS ? "SUCCESS" : "FAILURE");
+      assert(false);
     }
-    void verify_status(TestCaseStatus status) const {
-        if (status != expected_status) {
-            _print_failure_header();
-            fprintf(stderr, "# EXPECTED STATUS: %s\n", expected_status == SUCCESS ? "SUCCESS" : "FAILURE");
-            fprintf(stderr, "# ACTUAL STATUS: %s\n", status == SUCCESS ? "SUCCESS" : "FAILURE");
-            assert(false);
-        }
-    }
+  }
 };
 
-static void test_all(const std::string & title, std::function<void(const TestCase &)> runner) {
-    fprintf(stderr, "#\n# %s\n#\n", title.c_str());
-    auto test = [&](const TestCase & tc) {
-        fprintf(stderr, "- %s%s\n", tc.name.c_str(), tc.expected_status == FAILURE ? " (failure expected)" : "");
-        runner(tc);
-        ++g_cases;
-    };
+static void test_all(const std::string &title,
+                     std::function<void(const TestCase &)> runner) {
+  fprintf(stderr, "#\n# %s\n#\n", title.c_str());
+  auto test = [&](const TestCase &tc) {
+    fprintf(stderr, "- %s%s\n", tc.name.c_str(),
+            tc.expected_status == FAILURE ? " (failure expected)" : "");
+    runner(tc);
+    ++g_cases;
+  };
 
-    test({
-        SUCCESS,
-        "min 0",
+  test({SUCCESS, "min 0",
         R"""({
             "type": "integer",
             "minimum": 0
@@ -85,12 +88,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= ([0] | [1-9] [0-9]{0,15})
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "min 1",
+  test({SUCCESS, "min 1",
         R"""({
             "type": "integer",
             "minimum": 1
@@ -98,12 +98,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= ([1-9] [0-9]{0,15})
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "min 3",
+  test({SUCCESS, "min 3",
         R"""({
             "type": "integer",
             "minimum": 3
@@ -111,12 +108,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= ([1-2] [0-9]{1,15} | [3-9] [0-9]{0,15})
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "min 9",
+  test({SUCCESS, "min 9",
         R"""({
             "type": "integer",
             "minimum": 9
@@ -124,12 +118,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= ([1-8] [0-9]{1,15} | [9] [0-9]{0,15})
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "min 10",
+  test({SUCCESS, "min 10",
         R"""({
             "type": "integer",
             "minimum": 10
@@ -137,12 +128,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= ([1] ([0-9]{1,15}) | [2-9] [0-9]{1,15})
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "min 25",
+  test({SUCCESS, "min 25",
         R"""({
             "type": "integer",
             "minimum": 25
@@ -150,12 +138,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= ([1] [0-9]{2,15} | [2] ([0-4] [0-9]{1,14} | [5-9] [0-9]{0,14}) | [3-9] [0-9]{1,15})
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "max 30",
+  test({SUCCESS, "max 30",
         R"""({
             "type": "integer",
             "maximum": 30
@@ -163,12 +148,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= ("-" [1-9] [0-9]{0,15} | [0-9] | ([1-2] [0-9] | [3] "0"))
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "min -5",
+  test({SUCCESS, "min -5",
         R"""({
             "type": "integer",
             "minimum": -5
@@ -176,12 +158,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= ("-" ([0-5]) | [0] | [1-9] [0-9]{0,15})
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "min -123",
+  test({SUCCESS, "min -123",
         R"""({
             "type": "integer",
             "minimum": -123
@@ -189,12 +168,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= ("-" ([0-9] | ([1-8] [0-9] | [9] [0-9]) | "1" ([0-1] [0-9] | [2] [0-3])) | [0] | [1-9] [0-9]{0,15})
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "max -5",
+  test({SUCCESS, "max -5",
         R"""({
             "type": "integer",
             "maximum": -5
@@ -202,12 +178,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= ("-" ([0-4] [0-9]{1,15} | [5-9] [0-9]{0,15}))
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "max 1",
+  test({SUCCESS, "max 1",
         R"""({
             "type": "integer",
             "maximum": 1
@@ -215,12 +188,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= ("-" [1-9] [0-9]{0,15} | [0-1])
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "max 100",
+  test({SUCCESS, "max 100",
         R"""({
             "type": "integer",
             "maximum": 100
@@ -228,12 +198,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= ("-" [1-9] [0-9]{0,15} | [0-9] | ([1-8] [0-9] | [9] [0-9]) | "100")
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "min 0 max 23",
+  test({SUCCESS, "min 0 max 23",
         R"""({
             "type": "integer",
             "minimum": 0,
@@ -242,12 +209,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= ([0-9] | ([1] [0-9] | [2] [0-3]))
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "min 15 max 300",
+  test({SUCCESS, "min 15 max 300",
         R"""({
             "type": "integer",
             "minimum": 15,
@@ -256,12 +220,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= (([1] ([5-9]) | [2-9] [0-9]) | ([1-2] [0-9]{2} | [3] "00"))
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "min 5 max 30",
+  test({SUCCESS, "min 5 max 30",
         R"""({
             "type": "integer",
             "minimum": 5,
@@ -270,12 +231,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= ([5-9] | ([1-2] [0-9] | [3] "0"))
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "min -123 max 42",
+  test({SUCCESS, "min -123 max 42",
         R"""({
             "type": "integer",
             "minimum": -123,
@@ -284,12 +242,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= ("-" ([0-9] | ([1-8] [0-9] | [9] [0-9]) | "1" ([0-1] [0-9] | [2] [0-3])) | [0-9] | ([1-3] [0-9] | [4] [0-2]))
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "min -10 max 10",
+  test({SUCCESS, "min -10 max 10",
         R"""({
             "type": "integer",
             "minimum": -10,
@@ -298,31 +253,21 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= ("-" ([0-9] | "10") | [0-9] | "10")
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        FAILURE,
-        "unknown type",
+  test({FAILURE, "unknown type",
         R"""({
             "type": "kaboom"
         })""",
-        ""
-    });
+        ""});
 
-    test({
-        FAILURE,
-        "invalid type",
+  test({FAILURE, "invalid type",
         R"""({
             "type": 123
         })""",
-        ""
-    });
+        ""});
 
-    test({
-        SUCCESS,
-        "empty schema (any value)",
-        "{}",
+  test({SUCCESS, "empty schema (any value)", "{}",
         R"""(
             array ::= "[" space ( value ("," space value)* )? space "]"
             boolean ::= ("true" | "false")
@@ -336,12 +281,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
             value ::= object | array | string | number | boolean | null
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "exotic formats",
+  test({SUCCESS, "exotic formats",
         R"""({
             "items": [
                 { "format": "date" },
@@ -363,12 +305,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             tuple-2 ::= time-string
             tuple-3 ::= date-time-string
             uuid ::= "\"" [0-9a-fA-F]{8} "-" [0-9a-fA-F]{4} "-" [0-9a-fA-F]{4} "-" [0-9a-fA-F]{4} "-" [0-9a-fA-F]{12} "\""
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "string",
+  test({SUCCESS, "string",
         R"""({
             "type": "string"
         })""",
@@ -376,12 +315,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             char ::= [^"\\\x7F\x00-\x1F] | [\\] (["\\bfnrt] | "u" [0-9a-fA-F]{4})
             root ::= "\"" char* "\""
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "string w/ min length 1",
+  test({SUCCESS, "string w/ min length 1",
         R"""({
             "type": "string",
             "minLength": 1
@@ -390,12 +326,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             char ::= [^"\\\x7F\x00-\x1F] | [\\] (["\\bfnrt] | "u" [0-9a-fA-F]{4})
             root ::= "\"" char+ "\""
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "string w/ min length 3",
+  test({SUCCESS, "string w/ min length 3",
         R"""({
             "type": "string",
             "minLength": 3
@@ -404,12 +337,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             char ::= [^"\\\x7F\x00-\x1F] | [\\] (["\\bfnrt] | "u" [0-9a-fA-F]{4})
             root ::= "\"" char{3,} "\""
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "string w/ max length",
+  test({SUCCESS, "string w/ max length",
         R"""({
             "type": "string",
             "maxLength": 3
@@ -418,12 +348,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             char ::= [^"\\\x7F\x00-\x1F] | [\\] (["\\bfnrt] | "u" [0-9a-fA-F]{4})
             root ::= "\"" char{0,3} "\""
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "string w/ min & max length",
+  test({SUCCESS, "string w/ min & max length",
         R"""({
             "type": "string",
             "minLength": 1,
@@ -433,24 +360,18 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             char ::= [^"\\\x7F\x00-\x1F] | [\\] (["\\bfnrt] | "u" [0-9a-fA-F]{4})
             root ::= "\"" char{1,4} "\""
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "boolean",
+  test({SUCCESS, "boolean",
         R"""({
             "type": "boolean"
         })""",
         R"""(
             root ::= ("true" | "false")
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "integer",
+  test({SUCCESS, "integer",
         R"""({
             "type": "integer"
         })""",
@@ -458,48 +379,36 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             integral-part ::= [0] | [1-9] [0-9]{0,15}
             root ::= ("-"? integral-part)
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "string const",
+  test({SUCCESS, "string const",
         R"""({
             "const": "foo"
         })""",
         R"""(
             root ::= "\"foo\""
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "non-string const",
+  test({SUCCESS, "non-string const",
         R"""({
             "const": 123
         })""",
         R"""(
             root ::= "123"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "non-string enum",
+  test({SUCCESS, "non-string enum",
         R"""({
             "enum": ["red", "amber", "green", null, 42, ["foo"]]
         })""",
         R"""(
             root ::= ("\"red\"" | "\"amber\"" | "\"green\"" | "null" | "42" | "[\"foo\"]")
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "string array",
+  test({SUCCESS, "string array",
         R"""({
             "type": "array",
             "prefixItems": { "type": "string" }
@@ -509,12 +418,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             root ::= "[" space (string ("," space string)*)? space "]"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "nullable string array",
+  test({SUCCESS, "nullable string array",
         R"""({
             "type": ["array", "null"],
             "prefixItems": { "type": "string" }
@@ -526,12 +432,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             root ::= alternative-0 | null
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "tuple1",
+  test({SUCCESS, "tuple1",
         R"""({
             "prefixItems": [{ "type": "string" }]
         })""",
@@ -540,12 +443,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             root ::= "[" space string space "]"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "tuple2",
+  test({SUCCESS, "tuple2",
         R"""({
             "prefixItems": [{ "type": "string" }, { "type": "number" }]
         })""",
@@ -557,13 +457,10 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             root ::= "[" space string "," space number space "]"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
-        )"""
-    });
+        )"""});
 
-    // items {} constrains nothing, the same as no items at all
-    test({
-        SUCCESS,
-        "array with empty items",
+  // items {} constrains nothing, the same as no items at all
+  test({SUCCESS, "array with empty items",
         R"""({
             "type": "array",
             "items": {}
@@ -581,12 +478,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
             value ::= object | array | string | number | boolean | null
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "array with empty items and prefixItems",
+  test({SUCCESS, "array with empty items and prefixItems",
         R"""({
             "type": "array",
             "items": {},
@@ -605,12 +499,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
             value ::= object | array | string | number | boolean | null
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "number",
+  test({SUCCESS, "number",
         R"""({
             "type": "number"
         })""",
@@ -619,12 +510,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             integral-part ::= [0] | [1-9] [0-9]{0,15}
             root ::= ("-"? integral-part) ("." decimal-part)? ([eE] [-+]? integral-part)?
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "minItems",
+  test({SUCCESS, "minItems",
         R"""({
             "items": {
                 "type": "boolean"
@@ -635,12 +523,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             boolean ::= ("true" | "false")
             root ::= "[" space boolean ("," space boolean)+ space "]"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "maxItems 0",
+  test({SUCCESS, "maxItems 0",
         R"""({
             "items": {
                 "type": "boolean"
@@ -651,12 +536,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             boolean ::= ("true" | "false")
             root ::= "[" space  space "]"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "maxItems 1",
+  test({SUCCESS, "maxItems 1",
         R"""({
             "items": {
                 "type": "boolean"
@@ -667,12 +549,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             boolean ::= ("true" | "false")
             root ::= "[" space boolean? space "]"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "maxItems 2",
+  test({SUCCESS, "maxItems 2",
         R"""({
             "items": {
                 "type": "boolean"
@@ -683,12 +562,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             boolean ::= ("true" | "false")
             root ::= "[" space (boolean ("," space boolean)?)? space "]"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "min + maxItems",
+  test({SUCCESS, "min + maxItems",
         R"""({
             "items": {
                 "type": ["number", "integer"]
@@ -704,12 +580,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             number ::= ("-"? integral-part) ("." decimal-part)? ([eE] [-+]? integral-part)?
             root ::= "[" space item ("," space item){2,4} space "]"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "min + max items with min + max values across zero",
+  test({SUCCESS, "min + max items with min + max values across zero",
         R"""({
             "items": {
                 "type": "integer",
@@ -723,12 +596,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             item ::= ("-" ([0-9] | "1" [0-2]) | [0-9] | ([1-8] [0-9] | [9] [0-9]) | ([1] [0-9]{2} | [2] "0" [0-7]))
             root ::= "[" space item ("," space item){2,4} space "]"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "min + max items with min + max values",
+  test({SUCCESS, "min + max items with min + max values",
         R"""({
             "items": {
                 "type": "integer",
@@ -742,12 +612,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             item ::= (([1] ([2-9]) | [2-9] [0-9]) | ([1] [0-9]{2} | [2] "0" [0-7]))
             root ::= "[" space item ("," space item){2,4} space "]"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "simple regexp",
+  test({SUCCESS, "simple regexp",
         R"""({
             "type": "string",
             "pattern": "^abc?d*efg+(hij)?kl$"
@@ -755,12 +622,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= "\"" ("ab" "c"? "d"* "ef" "g"+ ("hij")? "kl") "\""
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "regexp escapes",
+  test({SUCCESS, "regexp escapes",
         R"""({
             "type": "string",
             "pattern": "^\\[\\]\\{\\}\\(\\)\\|\\+\\*\\?$"
@@ -768,12 +632,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= "\"" ("[]{}()|+*?") "\""
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "regexp quote",
+  test({SUCCESS, "regexp quote",
         R"""({
             "type": "string",
             "pattern": "^\"$"
@@ -781,12 +642,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= "\"" ("\"") "\""
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "regexp with top-level alternation",
+  test({SUCCESS, "regexp with top-level alternation",
         R"""({
             "type": "string",
             "pattern": "^A|B|C|D$"
@@ -794,12 +652,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= "\"" ("A" | "B" | "C" | "D") "\""
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "regexp",
+  test({SUCCESS, "regexp",
         R"""({
             "type": "string",
             "pattern": "^(\\([0-9]{1,3}\\))?[0-9]{3}-[0-9]{4} a{3,5}nd...$"
@@ -809,12 +664,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             root ::= "\"" (("(" root-1{1,3} ")")? root-1{3,3} "-" root-1{4,4} " " "a"{3,5} "nd" dot dot dot) "\""
             root-1 ::= [0-9]
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "required props in original order",
+  test({SUCCESS, "required props in original order",
         R"""({
             "type": "object",
             "properties": {
@@ -838,12 +690,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             root ::= "{" space b-kv "," space c-kv "," space a-kv space "}"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "1 optional prop",
+  test({SUCCESS, "1 optional prop",
         R"""({
             "properties": {
                 "a": {
@@ -858,12 +707,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             root ::= "{" space  (a-kv )? space "}"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "N optional props",
+  test({SUCCESS, "N optional props",
         R"""({
             "properties": {
                 "a": {"type": "string"},
@@ -882,12 +728,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             root ::= "{" space  (a-kv a-rest | b-kv b-rest | c-kv )? space "}"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "required + optional props each in original order",
+  test({SUCCESS, "required + optional props each in original order",
         R"""({
             "properties": {
                 "b": {"type": "string"},
@@ -908,12 +751,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             root ::= "{" space b-kv "," space a-kv ( "," space ( d-kv d-rest | c-kv ) )? space "}"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "additional props",
+  test({SUCCESS, "additional props",
         R"""({
             "type": "object",
             "additionalProperties": {"type": "array", "items": {"type": "number"}}
@@ -928,12 +768,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             root ::= "{" space  (additional-kv ( "," space additional-kv )* )? space "}"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "additional props (true)",
+  test({SUCCESS, "additional props (true)",
         R"""({
             "type": "object",
             "additionalProperties": true
@@ -951,12 +788,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
             value ::= object | array | string | number | boolean | null
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "additional props (implicit)",
+  test({SUCCESS, "additional props (implicit)",
         R"""({
             "type": "object"
         })""",
@@ -973,12 +807,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
             value ::= object | array | string | number | boolean | null
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "empty w/o additional props",
+  test({SUCCESS, "empty w/o additional props",
         R"""({
             "type": "object",
             "additionalProperties": false
@@ -986,12 +817,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= "{" space "}"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "required + additional props",
+  test({SUCCESS, "required + additional props",
         R"""({
             "type": "object",
             "properties": {
@@ -1011,12 +839,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             root ::= "{" space a-kv ( "," space ( additional-kv ( "," space additional-kv )* ) )? space "}"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "optional + additional props",
+  test({SUCCESS, "optional + additional props",
         R"""({
             "type": "object",
             "properties": {
@@ -1035,12 +860,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             number ::= ("-"? integral-part) ("." decimal-part)? ([eE] [-+]? integral-part)?
             root ::= "{" space  (a-kv a-rest | additional-kv ( "," space additional-kv )* )? space "}"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "required + optional + additional props",
+  test({SUCCESS, "required + optional + additional props",
         R"""({
             "type": "object",
             "properties": {
@@ -1062,12 +884,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             number ::= ("-"? integral-part) ("." decimal-part)? ([eE] [-+]? integral-part)?
             root ::= "{" space and-kv ( "," space ( also-kv also-rest | additional-kv ( "," space additional-kv )* ) )? space "}"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "optional props with empty name",
+  test({SUCCESS, "optional props with empty name",
         R"""({
             "properties": {
                 "": {"type": "integer"},
@@ -1088,12 +907,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             root ::= ("-"? integral-part)
             root0 ::= "{" space  (-kv -rest | a-kv a-rest | additional-kv ( "," space additional-kv )* )? space "}"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "optional props with nested names",
+  test({SUCCESS, "optional props with nested names",
         R"""({
             "properties": {
                 "a": {"type": "integer"},
@@ -1113,12 +929,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             integral-part ::= [0] | [1-9] [0-9]{0,15}
             root ::= "{" space  (a-kv a-rest | aa-kv aa-rest | additional-kv ( "," space additional-kv )* )? space "}"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "optional props with common prefix",
+  test({SUCCESS, "optional props with common prefix",
         R"""({
             "properties": {
                 "ab": {"type": "integer"},
@@ -1138,12 +951,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             integral-part ::= [0] | [1-9] [0-9]{0,15}
             root ::= "{" space  (ab-kv ab-rest | ac-kv ac-rest | additional-kv ( "," space additional-kv )* )? space "}"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "top-level $ref",
+  test({SUCCESS, "top-level $ref",
         R"""({
             "$ref": "#/definitions/foo",
             "definitions": {
@@ -1168,12 +978,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             root ::= ref-definitions-foo
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "anyOf",
+  test({SUCCESS, "anyOf",
         R"""({
             "anyOf": [
                 {"$ref": "#/definitions/foo"},
@@ -1201,12 +1008,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             ref-definitions-foo-a-kv ::= "\"a\"" space ":" space number
             root ::= alternative-0 | alternative-1
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "anyOf $ref",
+  test({SUCCESS, "anyOf $ref",
         R"""({
             "properties": {
                 "a": {
@@ -1239,12 +1043,11 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             root ::= "{" space  (a-kv a-rest | b-kv )? space "}"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "mix of allOf, anyOf and $ref (similar to https://json.schemastore.org/tsconfig.json)",
+  test({SUCCESS,
+        "mix of allOf, anyOf and $ref (similar to "
+        "https://json.schemastore.org/tsconfig.json)",
         R"""({
             "allOf": [
                 {"$ref": "#/definitions/foo"},
@@ -1272,7 +1075,8 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             },
             "type": "object"
         })""",
-        // None of foo/bar/baz/bam declares "required", so all four properties stay optional.
+        // None of foo/bar/baz/bam declares "required", so all four properties
+        // stay optional.
         R"""(
             a-kv ::= "\"a\"" space ":" space number
             a-rest ::= ( "," space b-kv )? b-rest
@@ -1286,12 +1090,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             number ::= ("-"? integral-part) ("." decimal-part)? ([eE] [-+]? integral-part)?
             root ::= "{" space  (a-kv a-rest | b-kv b-rest | d-kv d-rest | c-kv )? space "}"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "allOf with enum schema",
+  test({SUCCESS, "allOf with enum schema",
         R"""({
             "allOf": [
                 {"$ref": "#/definitions/foo"}
@@ -1306,12 +1107,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= ("\"a\"" | "\"b\"")
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "allOf with multiple enum schemas",
+  test({SUCCESS, "allOf with multiple enum schemas",
         R"""({
             "allOf": [
                 {"$ref": "#/definitions/foo"},
@@ -1331,12 +1129,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= ("\"b\"" | "\"c\"")
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "conflicting names",
+  test({SUCCESS, "conflicting names",
         R"""({
             "type": "object",
             "properties": {
@@ -1379,14 +1174,12 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             number-number-root-kv ::= "\"root\"" space ":" space number
             root ::= "{" space number-kv space "}"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "description only (no type) treated as unconstrained",
-        R"""({"description": "The 0-based index of the last line to be retrieved (inclusive). If None, read until the end of the file."})""",
-        R"""(
+  test(
+      {SUCCESS, "description only (no type) treated as unconstrained",
+       R"""({"description": "The 0-based index of the last line to be retrieved (inclusive). If None, read until the end of the file."})""",
+       R"""(
             array ::= "[" space ( value ("," space value)* )? space "]"
             boolean ::= ("true" | "false")
             char ::= [^"\\\x7F\x00-\x1F] | [\\] (["\\bfnrt] | "u" [0-9a-fA-F]{4})
@@ -1399,12 +1192,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
             value ::= object | array | string | number | boolean | null
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "literal string with escapes",
+  test({SUCCESS, "literal string with escapes",
         R"""({
             "properties": {
                 "code": {
@@ -1425,12 +1215,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             code-kv ::= "\"code\"" space ":" space code
             root ::= "{" space code-kv space "}"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "regexp with non-capturing group",
+  test({SUCCESS, "regexp with non-capturing group",
         R"""({
             "type": "string",
             "pattern": "^(?:foo|bar)baz$"
@@ -1438,12 +1225,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= "\"" (("foo" | "bar") "baz") "\""
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "regexp with nested non-capturing groups",
+  test({SUCCESS, "regexp with nested non-capturing groups",
         R"""({
             "type": "string",
             "pattern": "^(?:(?:ab)+c)?d$"
@@ -1451,12 +1235,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= "\"" ((("ab")+ "c")? "d") "\""
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "unanchored regexp",
+  test({SUCCESS, "unanchored regexp",
         R"""({
             "type": "string",
             "pattern": "[0-9]+"
@@ -1466,13 +1247,11 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             root ::= string
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
-        )"""
-    });
+        )"""});
 
-    // the rules of the partial conversion (here "root-0") must not leak into the grammar
-    test({
-        SUCCESS,
-        "regexp with unsupported shorthand",
+  // the rules of the partial conversion (here "root-0") must not leak into the
+  // grammar
+  test({SUCCESS, "regexp with unsupported shorthand",
         R"""({
             "type": "string",
             "pattern": "^[0-9]{3}\\w$"
@@ -1482,12 +1261,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             root ::= string
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "regexp with escaped hyphen in a character class",
+  test({SUCCESS, "regexp with escaped hyphen in a character class",
         R"""({
             "type": "string",
             "pattern": "^[a-z\\-]+$"
@@ -1495,12 +1271,9 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= "\"" ([a-z\-]+) "\""
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    test({
-        SUCCESS,
-        "regexp with escaped hyphen outside a character class",
+  test({SUCCESS, "regexp with escaped hyphen outside a character class",
         R"""({
             "type": "string",
             "pattern": "^a\\-b$"
@@ -1508,24 +1281,18 @@ static void test_all(const std::string & title, std::function<void(const TestCas
         R"""(
             root ::= "\"" ("a\-b") "\""
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
-        )"""
-    });
+        )"""});
 
-    // a regexp that is invalid under any flavor is still an error
-    test({
-        FAILURE,
-        "regexp with unbalanced parentheses",
+  // a regexp that is invalid under any flavor is still an error
+  test({FAILURE, "regexp with unbalanced parentheses",
         R"""({
             "type": "string",
             "pattern": "^(a$"
         })""",
-        ""
-    });
+        ""});
 
-    // only the property with the bad pattern degrades
-    test({
-        SUCCESS,
-        "unsupported regexp in a property",
+  // only the property with the bad pattern degrades
+  test({SUCCESS, "unsupported regexp in a property",
         R"""({
             "type": "object",
             "properties": {
@@ -1541,28 +1308,28 @@ static void test_all(const std::string & title, std::function<void(const TestCas
             root ::= "{" space a-kv space "}"
             space ::= | " " | "\n"{1,2} [ \t]{0,20}
             string ::= "\"" char* "\""
-        )"""
-    });
+        )"""});
 }
 
 int run_grammar_llama_schema_test() {
-    test_all("JSON schema conversion", [](const TestCase & tc) {
-        std::string err;
-        std::string grammar = json_schema_to_gbnf(tc.schema, err);
-        if (err.empty()) {
-            tc.verify(grammar);
-            tc.verify_status(SUCCESS);
-        } else {
-            fprintf(stderr, "Error: %s\n", err.c_str());
-            tc.verify_status(FAILURE);
-        }
-    });
-    const int n_schema = g_cases;
+  test_all("JSON schema conversion", [](const TestCase &tc) {
+    std::string err;
+    std::string grammar = json_schema_to_gbnf(tc.schema, err);
+    if (err.empty()) {
+      tc.verify(grammar);
+      tc.verify_status(SUCCESS);
+    } else {
+      fprintf(stderr, "Error: %s\n", err.c_str());
+      tc.verify_status(FAILURE);
+    }
+  });
+  const int n_schema = g_cases;
 
-    // a document built up front gives the same grammar as the JSON, recursion included
-    {
-        fprintf(stderr, "- parsed document\n");
-        const char * text = R"""({
+  // a document built up front gives the same grammar as the JSON, recursion
+  // included
+  {
+    fprintf(stderr, "- parsed document\n");
+    const char *text = R"""({
             "$ref": "#/$defs/node",
             "$defs": {
                 "node": {
@@ -1572,21 +1339,21 @@ int run_grammar_llama_schema_test() {
                 }
             }
         })""";
-        JsonValue schema;
-        std::string err;
-        assert(JsonReader::parse(text, schema, err));
-        std::string direct = json_schema_to_gbnf(text, err);
-        assert(!direct.empty());
-        assert(schema_document_to_gbnf(build_schema_document(schema)) == direct);
-        ++g_cases;
-    }
+    JsonValue schema;
+    std::string err;
+    assert(JsonReader::parse(text, schema, err));
+    std::string direct = json_schema_to_gbnf(text, err);
+    assert(!direct.empty());
+    assert(schema_document_to_gbnf(build_schema_document(schema)) == direct);
+    ++g_cases;
+  }
 
-    // a property node carries its $ref target, so its grammar names the ref rule
-    {
-        fprintf(stderr, "- sub-schema $ref\n");
-        JsonValue parameters;
-        std::string err;
-        assert(JsonReader::parse(R"""({
+  // a property node carries its $ref target, so its grammar names the ref rule
+  {
+    fprintf(stderr, "- sub-schema $ref\n");
+    JsonValue parameters;
+    std::string err;
+    assert(JsonReader::parse(R"""({
             "type": "object",
             "properties": {"item": {"$ref": "#/$defs/item"}},
             "$defs": {
@@ -1597,12 +1364,13 @@ int run_grammar_llama_schema_test() {
                     "additionalProperties": false
                 }
             }
-        })""", parameters, err));
-        TestCase tc {
-            SUCCESS,
-            "sub-schema $ref",
-            "",
-            R"""(
+        })""",
+                             parameters, err));
+    TestCase tc{
+        SUCCESS,
+        "sub-schema $ref",
+        "",
+        R"""(
                 char ::= [^"\\\x7F\x00-\x1F] | [\\] (["\\bfnrt] | "u" [0-9a-fA-F]{4})
                 ref-defs-item ::= "{" space ref-defs-item-a-kv space "}"
                 ref-defs-item-a-kv ::= "\"a\"" space ":" space string
@@ -1610,20 +1378,22 @@ int run_grammar_llama_schema_test() {
                 space ::= | " " | "\n"{1,2} [ \t]{0,20}
                 string ::= "\"" char* "\""
             )""",
-        };
-        SchemaDocument doc = build_schema_document(parameters);
-        SchemaConverter converter;
-        converter.add_schema("root", *doc.root->properties.at(0).schema);
-        converter.check_errors();
-        tc.verify(converter.format_grammar());
-        ++g_cases;
-    }
+    };
+    SchemaDocument doc = build_schema_document(parameters);
+    SchemaConverter converter;
+    converter.add_schema("root", *doc.root->properties.at(0).schema);
+    converter.check_errors();
+    tc.verify(converter.format_grammar());
+    ++g_cases;
+  }
 
-    test_all("Check the expectations parse", [](const TestCase & tc) {
-        if (tc.expected_status == SUCCESS) {
-            tc.verify_expectation_parseable();
-        }
-    });
-    std::printf("grammar_llama_schema_test: %d schema cases and %d checks passed\n", n_schema, g_cases - n_schema);
-    return 0;
+  test_all("Check the expectations parse", [](const TestCase &tc) {
+    if (tc.expected_status == SUCCESS) {
+      tc.verify_expectation_parseable();
+    }
+  });
+  std::printf(
+      "grammar_llama_schema_test: %d schema cases and %d checks passed\n",
+      n_schema, g_cases - n_schema);
+  return 0;
 }
