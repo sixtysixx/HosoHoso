@@ -61,7 +61,7 @@ Key runtime parameters:
 
 - `--kv`: accepts `int8` (recommended for memory savings over long context) and `fp16`.
 
-- `--vision dynamic`: enables the Pixtral image path when a compatible projector is available. The local `.hosohoso` pack stores `vision: null`, so the config keeps vision off.
+- `--vision dynamic`: enables the Pixtral image path when a compatible projector is available. The native `.hosohoso` adapter does not yet read images; use the GGUF backend with a companion `mmproj-*.gguf` for vision.
 
 ### 2. GGUF serving via `llama-server` backend
 
@@ -79,9 +79,12 @@ python3 tools/HosoBuild/nemochonk_pack.py \
 
     --out models/NemoChonk-Nano-95B-A7B-Preview.hosohoso \
 
-    --name "NemoChonk-Nano-95B-A7B-Preview"
+    --mmproj mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf \
 
+    --name "NemoChonk-Nano-95B-A7B-Preview"
 ```
+
+Pass `--mmproj` to embed the Pixtral projector as the `vision/mmproj` section. Serve the companion GGUF with `--vision dynamic` (or a generated `hosohoso_nemochonk_config.json`) to use images now.
 
 `tools/HosoBuild/convert.py` does not implement the `nemochonk` architecture. See [NemoChonk model file](../model-file/nemochonk.md) for the pack layout.
 
