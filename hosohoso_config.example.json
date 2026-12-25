@@ -18,6 +18,8 @@
   "engine": {
     "max-context": 262144,
     "kv": "nvfp4",
+    "prompt-cache": 6,
+    "expert-cache": "auto",
     "vram-reserve-mib": 2048,
     "ram-reserve-mib": 2048,
     "pool-workers": 12,

@@ -20,7 +20,7 @@ __pycache__/
 /temp/
 hosohoso_config.json
 hosohoso_config.totals.json
-hosohoso_config.totals.prev.json
+hosohoso_config.totals.*.json
 
 # local benchmark results and cloned graders
 /results/
