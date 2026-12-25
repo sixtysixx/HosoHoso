@@ -147,12 +147,12 @@ fn handle_key(app: &mut App, k: KeyEvent) {
                         return;
                     }
                     if app.execute_line(&line) {
-                        // A template may have expanded into the composer; submit it.
-                        if !app.composer.is_empty() {
-                            app.submit();
-                        } else {
+                        // Consumed as a command. Clear the command text unless the
+                        // command put new text in the composer (for example /undo).
+                        if app.composer == line && !line.trim().is_empty() {
                             app.composer.clear();
                             app.cursor = 0;
+                            app.comp_index = 0;
                         }
                         return;
                     }
