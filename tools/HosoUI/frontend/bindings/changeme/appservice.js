@@ -4,11 +4,7 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import {
-  Call as $Call,
-  CancellablePromise as $CancellablePromise,
-  Create as $Create,
-} from "@wailsio/runtime";
+import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Create } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -19,52 +15,16 @@ import * as $models from "./models.js";
  * @returns {$CancellablePromise<string>}
  */
 export function ApplyUpdate(downloadURL) {
-  return $Call.ByID(833371355, downloadURL);
-}
-
-/**
- * @param {$models.HosoHosoRequest} req
- * @returns {$CancellablePromise<void>}
- */
-export function HosoHosoBench(req) {
-  return $Call.ByID(3434654535, req);
-}
-
-/**
- * @param {$models.HosoHosoRequest} req
- * @returns {$CancellablePromise<void>}
- */
-export function HosoHosoBuild(req) {
-  return $Call.ByID(1733459545, req);
-}
-
-/**
- * @param {$models.HosoHosoRequest} req
- * @returns {$CancellablePromise<void>}
- */
-export function HosoHosoConvert(req) {
-  return $Call.ByID(2728581166, req);
-}
-
-/**
- * @param {$models.HosoHosoRequest} req
- * @returns {$CancellablePromise<void>}
- */
-export function HosoHosoServe(req) {
-  return $Call.ByID(2410562466, req);
+    return $Call.ByID(833371355, downloadURL);
 }
 
 /**
  * @returns {$CancellablePromise<$models.UpdateInfo | null>}
  */
 export function CheckUpdate() {
-  return $Call.ByID(3935949939).then(
-    /** @type {($result: any) => any} */ (
-      ($result) => {
+    return $Call.ByID(3935949939).then(/** @type {($result: any) => any} */(($result) => {
         return $$createType1($result);
-      }
-    ),
-  );
+    }));
 }
 
 /**
@@ -72,7 +32,7 @@ export function CheckUpdate() {
  * @returns {$CancellablePromise<void>}
  */
 export function Compress(req) {
-  return $Call.ByID(437363754, req);
+    return $Call.ByID(437363754, req);
 }
 
 /**
@@ -80,13 +40,9 @@ export function Compress(req) {
  * @returns {$CancellablePromise<$models.GPUInfo>}
  */
 export function DetectGPU() {
-  return $Call.ByID(2353290733).then(
-    /** @type {($result: any) => any} */ (
-      ($result) => {
+    return $Call.ByID(2353290733).then(/** @type {($result: any) => any} */(($result) => {
         return $$createType2($result);
-      }
-    ),
-  );
+    }));
 }
 
 /**
@@ -94,21 +50,53 @@ export function DetectGPU() {
  * @returns {$CancellablePromise<void>}
  */
 export function DownloadHF(req) {
-  return $Call.ByID(1011785424, req);
+    return $Call.ByID(1011785424, req);
 }
 
 /**
  * @returns {$CancellablePromise<string>}
  */
 export function GetVersion() {
-  return $Call.ByID(2729898890);
+    return $Call.ByID(2729898890);
+}
+
+/**
+ * @param {$models.HosoHosoRequest} req
+ * @returns {$CancellablePromise<void>}
+ */
+export function HosoHosoBench(req) {
+    return $Call.ByID(1510155376, req);
+}
+
+/**
+ * @param {$models.HosoHosoRequest} req
+ * @returns {$CancellablePromise<void>}
+ */
+export function HosoHosoBuild(req) {
+    return $Call.ByID(702226962, req);
+}
+
+/**
+ * @param {$models.HosoHosoRequest} req
+ * @returns {$CancellablePromise<void>}
+ */
+export function HosoHosoConvert(req) {
+    return $Call.ByID(169388265, req);
+}
+
+/**
+ * @param {$models.HosoHosoRequest} req
+ * @returns {$CancellablePromise<void>}
+ */
+export function HosoHosoServe(req) {
+    return $Call.ByID(541737469, req);
 }
 
 /**
  * @returns {$CancellablePromise<string>}
  */
 export function PickDir() {
-  return $Call.ByID(3481925306);
+    return $Call.ByID(3481925306);
 }
 
 /**
@@ -116,7 +104,7 @@ export function PickDir() {
  * @returns {$CancellablePromise<string>}
  */
 export function PickFile(kind) {
-  return $Call.ByID(870419925, kind);
+    return $Call.ByID(870419925, kind);
 }
 
 /**
@@ -124,14 +112,14 @@ export function PickFile(kind) {
  * @returns {$CancellablePromise<string>}
  */
 export function PickSave(kind) {
-  return $Call.ByID(2580359574, kind);
+    return $Call.ByID(2580359574, kind);
 }
 
 /**
  * @returns {$CancellablePromise<void>}
  */
 export function Stop() {
-  return $Call.ByID(2098087154);
+    return $Call.ByID(2098087154);
 }
 
 // Private type creation functions

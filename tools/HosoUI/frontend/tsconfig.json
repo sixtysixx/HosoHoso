@@ -13,6 +13,7 @@
      */
     "target": "ESNext",
     "module": "ESNext",
+    "noEmit": true,
     "resolveJsonModule": true,
     /**
      * Enable checkJs if you'd like type checking in `.js` files.

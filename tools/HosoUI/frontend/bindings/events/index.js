@@ -15,3 +15,4 @@ export const Done = "done";
  * Name of the custom event "log".
  */
 export const Log = "log";
+

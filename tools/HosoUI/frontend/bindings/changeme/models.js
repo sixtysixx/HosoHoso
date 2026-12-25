@@ -6,377 +6,404 @@
 // @ts-ignore: Unused imports
 import { Create as $Create } from "@wailsio/runtime";
 
-export class HosoHosoRequest {
-  /**
-   * Creates a new HosoHosoRequest instance.
-   * @param {Partial<HosoHosoRequest>} [$$source = {}] - The source object to create the HosoHosoRequest.
-   */
-  constructor($$source = {}) {
-    if (!("backend" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["backend"] = "";
-    }
-    if (!("hosohosoDir" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["hosohosoDir"] = "";
-    }
-    if (!("checkpoint" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["checkpoint"] = "";
-    }
-    if (!("hosohosoModels" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["hosohosoModels"] = "";
-    }
-    if (!("packOut" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["packOut"] = "";
-    }
-    if (!("dq8" in $$source)) {
-      /**
-       * @member
-       * @type {boolean}
-       */
-      this["dq8"] = false;
-    }
-
-    Object.assign(this, $$source);
-  }
-
-  /**
-   * Creates a new HosoHosoRequest instance from a string or object.
-   * @param {any} [$$source = {}]
-   * @returns {HosoHosoRequest}
-   */
-  static createFrom($$source = {}) {
-    let $$parsedSource =
-      typeof $$source === "string" ? JSON.parse($$source) : $$source;
-    return new HosoHosoRequest(
-      /** @type {Partial<HosoHosoRequest>} */ ($$parsedSource),
-    );
-  }
-}
-
 export class CompressRequest {
-  /**
-   * Creates a new CompressRequest instance.
-   * @param {Partial<CompressRequest>} [$$source = {}] - The source object to create the CompressRequest.
-   */
-  constructor($$source = {}) {
-    if (!("model" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["model"] = "";
-    }
-    if (!("out" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["out"] = "";
-    }
-    if (!("targetBpw" in $$source)) {
-      /**
-       * @member
-       * @type {number}
-       */
-      this["targetBpw"] = 0;
-    }
-    if (!("llamaDir" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["llamaDir"] = "";
-    }
-    if (!("speed" in $$source)) {
-      /**
-       * @member
-       * @type {boolean}
-       */
-      this["speed"] = false;
-    }
-    if (!("quality4Bit" in $$source)) {
-      /**
-       * @member
-       * @type {boolean}
-       */
-      this["quality4Bit"] = false;
-    }
-    if (!("asymmetric" in $$source)) {
-      /**
-       * @member
-       * @type {boolean}
-       */
-      this["asymmetric"] = false;
-    }
-    if (!("safeguards" in $$source)) {
-      /**
-       * @member
-       * @type {boolean}
-       */
-      this["safeguards"] = false;
-    }
-    if (!("ple" in $$source)) {
-      /**
-       * @member
-       * @type {boolean}
-       */
-      this["ple"] = false;
-    }
-    if (!("routingStats" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["routingStats"] = "";
-    }
-    if (!("awq" in $$source)) {
-      /**
-       * @member
-       * @type {boolean}
-       */
-      this["awq"] = false;
-    }
-    if (!("gptqStats" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["gptqStats"] = "";
-    }
-    if (!("flashAttention" in $$source)) {
-      /**
-       * @member
-       * @type {boolean}
-       */
-      this["flashAttention"] = false;
-    }
-    if (!("kvCache" in $$source)) {
-      /**
-       * @member
-       * @type {boolean}
-       */
-      this["kvCache"] = false;
-    }
-    if (!("imatrix" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["imatrix"] = "";
-    }
-    if (!("calibration" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["calibration"] = "";
-    }
-    if (!("ablDirection" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["ablDirection"] = "";
-    }
-    if (!("ablLayer" in $$source)) {
-      /**
-       * @member
-       * @type {number}
-       */
-      this["ablLayer"] = 0;
-    }
-    if (!("ablStrength" in $$source)) {
-      /**
-       * @member
-       * @type {number}
-       */
-      this["ablStrength"] = 0;
+    /**
+     * Creates a new CompressRequest instance.
+     * @param {Partial<CompressRequest>} [$$source = {}] - The source object to create the CompressRequest.
+     */
+    constructor($$source = {}) {
+        if (!("model" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["model"] = "";
+        }
+        if (!("out" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["out"] = "";
+        }
+        if (!("targetBpw" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["targetBpw"] = 0;
+        }
+        if (!("llamaDir" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["llamaDir"] = "";
+        }
+        if (!("speed" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["speed"] = false;
+        }
+        if (!("quality4Bit" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["quality4Bit"] = false;
+        }
+        if (!("asymmetric" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["asymmetric"] = false;
+        }
+        if (!("safeguards" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["safeguards"] = false;
+        }
+        if (!("ple" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["ple"] = false;
+        }
+        if (!("routingStats" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["routingStats"] = "";
+        }
+        if (!("awq" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["awq"] = false;
+        }
+        if (!("gptqStats" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["gptqStats"] = "";
+        }
+        if (!("flashAttention" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["flashAttention"] = false;
+        }
+        if (!("kvCache" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["kvCache"] = false;
+        }
+        if (!("imatrix" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["imatrix"] = "";
+        }
+        if (!("calibration" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["calibration"] = "";
+        }
+        if (!("ablDirection" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["ablDirection"] = "";
+        }
+        if (!("ablLayer" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["ablLayer"] = 0;
+        }
+        if (!("ablStrength" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["ablStrength"] = 0;
+        }
+
+        Object.assign(this, $$source);
     }
 
-    Object.assign(this, $$source);
-  }
-
-  /**
-   * Creates a new CompressRequest instance from a string or object.
-   * @param {any} [$$source = {}]
-   * @returns {CompressRequest}
-   */
-  static createFrom($$source = {}) {
-    let $$parsedSource =
-      typeof $$source === "string" ? JSON.parse($$source) : $$source;
-    return new CompressRequest(
-      /** @type {Partial<CompressRequest>} */ ($$parsedSource),
-    );
-  }
+    /**
+     * Creates a new CompressRequest instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {CompressRequest}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new CompressRequest(/** @type {Partial<CompressRequest>} */($$parsedSource));
+    }
 }
 
 export class GPUInfo {
-  /**
-   * Creates a new GPUInfo instance.
-   * @param {Partial<GPUInfo>} [$$source = {}] - The source object to create the GPUInfo.
-   */
-  constructor($$source = {}) {
-    if (!("name" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["name"] = "";
-    }
-    if (!("vramTotalMb" in $$source)) {
-      /**
-       * @member
-       * @type {number}
-       */
-      this["vramTotalMb"] = 0;
-    }
-    if (!("recommended" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["recommended"] = "";
+    /**
+     * Creates a new GPUInfo instance.
+     * @param {Partial<GPUInfo>} [$$source = {}] - The source object to create the GPUInfo.
+     */
+    constructor($$source = {}) {
+        if (!("name" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["name"] = "";
+        }
+        if (!("vramTotalMb" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["vramTotalMb"] = 0;
+        }
+        if (!("recommended" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["recommended"] = "";
+        }
+
+        Object.assign(this, $$source);
     }
 
-    Object.assign(this, $$source);
-  }
-
-  /**
-   * Creates a new GPUInfo instance from a string or object.
-   * @param {any} [$$source = {}]
-   * @returns {GPUInfo}
-   */
-  static createFrom($$source = {}) {
-    let $$parsedSource =
-      typeof $$source === "string" ? JSON.parse($$source) : $$source;
-    return new GPUInfo(/** @type {Partial<GPUInfo>} */ ($$parsedSource));
-  }
+    /**
+     * Creates a new GPUInfo instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {GPUInfo}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new GPUInfo(/** @type {Partial<GPUInfo>} */($$parsedSource));
+    }
 }
 
 export class HFDownloadRequest {
-  /**
-   * Creates a new HFDownloadRequest instance.
-   * @param {Partial<HFDownloadRequest>} [$$source = {}] - The source object to create the HFDownloadRequest.
-   */
-  constructor($$source = {}) {
-    if (!("repoId" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["repoId"] = "";
-    }
-    if (!("filename" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["filename"] = "";
-    }
-    if (!("destDir" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["destDir"] = "";
+    /**
+     * Creates a new HFDownloadRequest instance.
+     * @param {Partial<HFDownloadRequest>} [$$source = {}] - The source object to create the HFDownloadRequest.
+     */
+    constructor($$source = {}) {
+        if (!("repoId" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["repoId"] = "";
+        }
+        if (!("filename" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["filename"] = "";
+        }
+        if (!("destDir" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["destDir"] = "";
+        }
+
+        Object.assign(this, $$source);
     }
 
-    Object.assign(this, $$source);
-  }
+    /**
+     * Creates a new HFDownloadRequest instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {HFDownloadRequest}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new HFDownloadRequest(/** @type {Partial<HFDownloadRequest>} */($$parsedSource));
+    }
+}
 
-  /**
-   * Creates a new HFDownloadRequest instance from a string or object.
-   * @param {any} [$$source = {}]
-   * @returns {HFDownloadRequest}
-   */
-  static createFrom($$source = {}) {
-    let $$parsedSource =
-      typeof $$source === "string" ? JSON.parse($$source) : $$source;
-    return new HFDownloadRequest(
-      /** @type {Partial<HFDownloadRequest>} */ ($$parsedSource),
-    );
-  }
+export class HosoHosoRequest {
+    /**
+     * Creates a new HosoHosoRequest instance.
+     * @param {Partial<HosoHosoRequest>} [$$source = {}] - The source object to create the HosoHosoRequest.
+     */
+    constructor($$source = {}) {
+        if (!("backend" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["backend"] = "";
+        }
+        if (!("hosohosoDir" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["hosohosoDir"] = "";
+        }
+        if (!("checkpoint" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["checkpoint"] = "";
+        }
+        if (!("hosohosoModels" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["hosohosoModels"] = "";
+        }
+        if (!("packOut" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["packOut"] = "";
+        }
+        if (!("dq8" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["dq8"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new HosoHosoRequest instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {HosoHosoRequest}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new HosoHosoRequest(/** @type {Partial<HosoHosoRequest>} */($$parsedSource));
+    }
 }
 
 export class UpdateInfo {
-  /**
-   * Creates a new UpdateInfo instance.
-   * @param {Partial<UpdateInfo>} [$$source = {}] - The source object to create the UpdateInfo.
-   */
-  constructor($$source = {}) {
-    if (!("available" in $$source)) {
-      /**
-       * @member
-       * @type {boolean}
-       */
-      this["available"] = false;
-    }
-    if (!("currentVersion" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["currentVersion"] = "";
-    }
-    if (!("latestVersion" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["latestVersion"] = "";
-    }
-    if (!("releaseNotes" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["releaseNotes"] = "";
-    }
-    if (!("downloadURL" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["downloadURL"] = "";
-    }
-    if (!("publishedAt" in $$source)) {
-      /**
-       * @member
-       * @type {string}
-       */
-      this["publishedAt"] = "";
+    /**
+     * Creates a new UpdateInfo instance.
+     * @param {Partial<UpdateInfo>} [$$source = {}] - The source object to create the UpdateInfo.
+     */
+    constructor($$source = {}) {
+        if (!("available" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["available"] = false;
+        }
+        if (!("currentVersion" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["currentVersion"] = "";
+        }
+        if (!("latestVersion" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["latestVersion"] = "";
+        }
+        if (!("releaseNotes" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["releaseNotes"] = "";
+        }
+        if (!("downloadURL" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["downloadURL"] = "";
+        }
+        if (!("publishedAt" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["publishedAt"] = "";
+        }
+
+        Object.assign(this, $$source);
     }
 
-    Object.assign(this, $$source);
-  }
+    /**
+     * Creates a new UpdateInfo instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {UpdateInfo}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new UpdateInfo(/** @type {Partial<UpdateInfo>} */($$parsedSource));
+    }
+}
 
-  /**
-   * Creates a new UpdateInfo instance from a string or object.
-   * @param {any} [$$source = {}]
-   * @returns {UpdateInfo}
-   */
-  static createFrom($$source = {}) {
-    let $$parsedSource =
-      typeof $$source === "string" ? JSON.parse($$source) : $$source;
-    return new UpdateInfo(/** @type {Partial<UpdateInfo>} */ ($$parsedSource));
-  }
+/**
+ * doneEvent is the payload of the Wails "done" event.
+ */
+export class doneEvent {
+    /**
+     * Creates a new doneEvent instance.
+     * @param {Partial<doneEvent>} [$$source = {}] - The source object to create the doneEvent.
+     */
+    constructor($$source = {}) {
+        if (!("success" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["success"] = false;
+        }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {string | undefined}
+             */
+            this["error"] = undefined;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new doneEvent instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {doneEvent}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new doneEvent(/** @type {Partial<doneEvent>} */($$parsedSource));
+    }
 }
