@@ -384,6 +384,8 @@ def load_config_file(path: str, ap: argparse.ArgumentParser) -> ConfigFile:
     seen = {Path(m.path).resolve() for m in models}
     extra: list[dict] = []
     for entry in entries:
+        if entry["model"].strip().lower().endswith(".gguf"):
+            continue
         parent = (here / os.path.expanduser(entry["model"])).parent
         if not parent.is_dir():
             continue

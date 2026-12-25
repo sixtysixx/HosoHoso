@@ -104,6 +104,21 @@ int main(int argc, char **argv) {
 #else
   expect("glm5next", false);
 #endif
+#ifdef HOSOHOSO_MODEL_NEMOCHONK
+  expect("nemochonk", true);
+#else
+  expect("nemochonk", false);
+#endif
+#ifdef HOSOHOSO_MODEL_NEMOTRON_H_MOE
+  expect("nemotron_h_moe", true);
+#else
+  expect("nemotron_h_moe", false);
+#endif
+#ifdef HOSOHOSO_MODEL_MUSE_GLIMMER
+  expect("muse-glimmer", true);
+#else
+  expect("muse-glimmer", false);
+#endif
   check(model::adapter_names().size() == built,
         "registering twice keeps one adapter per name");
   if (const model::ModelAdapter *ds = model::find_adapter("deepseek41")) {

@@ -538,6 +538,31 @@ class ConfigFile(unittest.TestCase):
             ],
         )
 
+    def test_sibling_discovery_skips_gguf_entries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            gguf = d / "model.gguf"
+            pack = d / "model.hosohoso"
+            other = d / "other.hosohoso"
+            gguf.write_text("", encoding="utf-8")
+            pack.write_text("", encoding="utf-8")
+            other.write_text("", encoding="utf-8")
+
+            gguf_cfg = load_config_file(
+                conf({"models": [{"model": str(gguf)}]}), build_parser()
+            )
+            self.assertEqual(
+                [Path(m.path).resolve() for m in gguf_cfg.models], [gguf.resolve()]
+            )
+
+            pack_cfg = load_config_file(
+                conf({"models": [{"model": str(pack)}]}), build_parser()
+            )
+            self.assertEqual(
+                {Path(m.path).resolve() for m in pack_cfg.models},
+                {pack.resolve(), other.resolve()},
+            )
+
 
 class Precedence(unittest.TestCase):
     def test_server_options(self):

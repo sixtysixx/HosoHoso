@@ -11,9 +11,11 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+// clang-format off
+#include <windows.h>
 #include <powrprof.h>
 #include <psapi.h>
-#include <windows.h>
+// clang-format on
 
 #include <algorithm>
 #include <cstdio>

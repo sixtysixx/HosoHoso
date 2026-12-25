@@ -4,8 +4,10 @@
 // (dec_moe_peer_*.cu, reached through dec_moe_peer.hpp), the VRAM share's pair
 // kernels (dec_moe_vram.cu, through dec_moe_vram.hpp) and the persistent
 // experts (pk_moe.cu).
-#include "dec_moe_host.cuh"    // the launchers
-#include "dec_moe_kernels.cuh" // route, stage, wait and the tests
-#include "dec_moe_peer.hpp"
+// clang-format off
 #include "dec_moe_prelude.cuh"
+#include "dec_moe_peer.hpp"
 #include "dec_moe_vram.hpp"
+#include "dec_moe_kernels.cuh" // route, stage, wait and the tests
+#include "dec_moe_host.cuh"    // the launchers
+// clang-format on

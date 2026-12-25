@@ -8,10 +8,12 @@
 #include "models/muse_glimmer/model.hpp"
 
 #include "hosohoso/core/model_file.hpp"
+#include "hosohoso/platform/file.hpp"
 #include "models/muse_glimmer/session.hpp"
 
 #include <llama.h>
 
+#include <cstdint>
 #include <cstdio>
 #include <string>
 
@@ -92,8 +94,8 @@ MuseModel::plan(const model::LoadRequest &req, core::LoadPlan &reads,
     source_file_ = std::fopen(path_.c_str(), "rb");
     if (!source_file_)
       return {model::Status::Error, "muse_glimmer: cannot open pack " + path_};
-    if (std::fseek(source_file_, static_cast<long>(sec->offset), SEEK_SET) !=
-        0) {
+    if (hosohoso::platform::fseek64(
+            source_file_, static_cast<int64_t>(sec->offset), SEEK_SET) != 0) {
       std::fclose(source_file_);
       source_file_ = nullptr;
       return {model::Status::Error, "muse_glimmer: cannot seek to " + section};

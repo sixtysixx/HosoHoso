@@ -8,10 +8,12 @@
 #include "models/nemotron_h_moe/model.hpp"
 
 #include "hosohoso/core/model_file.hpp"
+#include "hosohoso/platform/file.hpp"
 #include "models/nemotron_h_moe/session.hpp"
 
 #include <llama.h>
 
+#include <cstdint>
 #include <cstdio>
 #include <string>
 
@@ -93,8 +95,8 @@ model::Result NemotronModel::plan(
     if (!source_file_)
       return {model::Status::Error,
               "nemotron_h_moe: cannot open pack " + path_};
-    if (std::fseek(source_file_, static_cast<long>(sec->offset), SEEK_SET) !=
-        0) {
+    if (hosohoso::platform::fseek64(
+            source_file_, static_cast<int64_t>(sec->offset), SEEK_SET) != 0) {
       std::fclose(source_file_);
       source_file_ = nullptr;
       return {model::Status::Error,

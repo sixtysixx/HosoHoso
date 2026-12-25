@@ -1442,9 +1442,8 @@ target_include_directories(model_nemochonk PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/en
 
     PRIVATE ${_gpu_include_directories}
 
-            "${CMAKE_CURRENT_SOURCE_DIR}/artifacts/llama.cpp/include"
-
-            "${CMAKE_CURRENT_SOURCE_DIR}/artifacts/llama.cpp/ggml/include")
+            "${HOSOHOSO_LLAMA_BUILD}/../include"
+            "${HOSOHOSO_LLAMA_BUILD}/../ggml/include")
 
 target_compile_definitions(model_nemochonk PRIVATE LLAMA_SHARED)
 
@@ -1492,9 +1491,8 @@ target_include_directories(model_nemotron_h_moe PUBLIC ${CMAKE_CURRENT_SOURCE_DI
 
     PRIVATE ${_gpu_include_directories}
 
-            "${CMAKE_CURRENT_SOURCE_DIR}/artifacts/llama.cpp/include"
-
-            "${CMAKE_CURRENT_SOURCE_DIR}/artifacts/llama.cpp/ggml/include")
+            "${HOSOHOSO_LLAMA_BUILD}/../include"
+            "${HOSOHOSO_LLAMA_BUILD}/../ggml/include")
 
 target_compile_definitions(model_nemotron_h_moe PRIVATE LLAMA_SHARED)
 
@@ -1543,8 +1541,8 @@ add_library(model_muse_glimmer STATIC
 target_include_directories(model_muse_glimmer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/engine/src
     PRIVATE ${_gpu_include_directories}
             ${CMAKE_CURRENT_SOURCE_DIR}/engine/src/program/tokenizer
-            "${CMAKE_CURRENT_SOURCE_DIR}/artifacts/llama.cpp/include"
-            "${CMAKE_CURRENT_SOURCE_DIR}/artifacts/llama.cpp/ggml/include")
+            "${HOSOHOSO_LLAMA_BUILD}/../include"
+            "${HOSOHOSO_LLAMA_BUILD}/../ggml/include")
 target_compile_definitions(model_muse_glimmer PRIVATE LLAMA_SHARED)
 target_link_libraries(model_muse_glimmer PUBLIC model tokenizer core expert_tier warnings ${_gpu_runtime_target} "${_hosohoso_llama_lib}")
 
