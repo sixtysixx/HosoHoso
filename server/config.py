@@ -234,8 +234,8 @@ def load_config_file(path: str, ap: argparse.ArgumentParser) -> ConfigFile:
         else:
             shared_engine[name] = engine_words(key, value)
     models: list[ModelEntry] = []
-    for i, entry in enumerate(entries):
-        where = f"models[{i}]"
+
+    def add_entry(entry: dict, where: str) -> None:
         if not isinstance(entry.get("model"), str) or not entry["model"].strip():
             raise ValueError(f'{where}: "model" names the model file')
         entry_model: dict[str, list[str]] = {}
@@ -256,6 +256,27 @@ def load_config_file(path: str, ap: argparse.ArgumentParser) -> ConfigFile:
         if vision_exe is not None and not isinstance(vision_exe, str):
             raise ValueError(f'{where}.vision-exe: expected a string path')
         models.append(ModelEntry(str(here / os.path.expanduser(entry["model"])), argv, s_words, own_words, vision_exe))
+
+    for i, entry in enumerate(entries):
+        add_entry(entry, f"models[{i}]")
+    # Packs that sit beside a configured model file (`models/`) are selectable too: users can unload one and load
+    # another from the console without editing the config. They take the entry's settings, without its alias.
+    seen = {Path(m.path).resolve() for m in models}
+    extra: list[dict] = []
+    for entry in entries:
+        parent = (here / os.path.expanduser(entry["model"])).parent
+        if not parent.is_dir():
+            continue
+        for path in sorted(parent.iterdir(), key=lambda p: p.name.casefold()):
+            if not path.is_file() or path.suffix.lower() not in (".hosohoso", ".basalt"):
+                continue
+            resolved = path.resolve()
+            if resolved in seen:
+                continue
+            seen.add(resolved)
+            extra.append({**{k: v for k, v in entry.items() if k not in ("alias", "model")}, "alias": path.name, "model": str(path)})
+    for i, entry in enumerate(extra, start=len(entries)):
+        add_entry(entry, f"models[{i}]")
     return ConfigFile(server_argv, models)
 
 
