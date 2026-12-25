@@ -721,6 +721,12 @@ impl App {
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    if self.running {
+                        // The worker died before it sent Finished; release the UI.
+                        self.running = false;
+                        self.streaming_item = None;
+                        self.error("turn worker stopped unexpectedly");
+                    }
                     finished = true;
                     break;
                 }
