@@ -1,0 +1,87 @@
+#!/bin/sh
+# Lint and verify formatting before push. No Prettier (it corrupts files).
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+zero=0000000000000000000000000000000000000000
+tmp=$(mktemp)
+sorted=$(mktemp)
+trap 'rm -f "$tmp" "$sorted"' EXIT HUP INT TERM
+
+add_files() {
+    [ -n "$1" ] || return 0
+    printf '%s\n' "$1" | while IFS= read -r f; do
+        [ -f "$f" ] && printf '%s\n' "$f" >> "$tmp"
+    done
+}
+
+if [ ! -t 0 ]; then
+    while read -r _local_ref local_sha _remote_ref remote_sha; do
+        [ -n "$local_sha" ] || continue
+        if [ "$remote_sha" = "$zero" ]; then
+            commits=$(git rev-list "$local_sha" --not --remotes 2>/dev/null || true)
+        else
+            commits=$(git rev-list "$remote_sha..$local_sha" 2>/dev/null || true)
+        fi
+        for c in $commits; do
+            add_files "$(git diff-tree --no-commit-id --name-only -r "$c" 2>/dev/null || true)"
+        done
+    done
+fi
+
+add_files "$(git diff --cached --name-only --diff-filter=ACMR 2>/dev/null || true)"
+add_files "$(git diff --name-only --diff-filter=ACMR 2>/dev/null || true)"
+
+if [ ! -s "$tmp" ]; then
+    exit 0
+fi
+
+failed=0
+sort -u "$tmp" > "$sorted"
+while IFS= read -r f; do
+    case "$f" in
+        *.c|*.cc|*.cpp|*.cxx|*.h|*.hh|*.hpp|*.hxx|*.cu|*.cuh)
+            if command -v clang-format >/dev/null 2>&1; then
+                clang-format --dry-run --Werror "$f" || failed=1
+            else
+                echo "pre-push: clang-format not found; cannot check $f" >&2
+                failed=1
+            fi
+            ;;
+        *.py)
+            if command -v ruff >/dev/null 2>&1; then
+                ruff check "$f" || failed=1
+                ruff format --check "$f" || failed=1
+            else
+                echo "pre-push: ruff not found; cannot check $f" >&2
+                failed=1
+            fi
+            ;;
+        *.go)
+            if command -v gofmt >/dev/null 2>&1; then
+                if [ -n "$(gofmt -l "$f")" ]; then
+                    echo "pre-push: gofmt needed for $f" >&2
+                    failed=1
+                fi
+            else
+                echo "pre-push: gofmt not found; cannot check $f" >&2
+                failed=1
+            fi
+            ;;
+        *.rs)
+            if command -v rustfmt >/dev/null 2>&1; then
+                rustfmt --edition 2024 --check "$f" || failed=1
+            else
+                echo "pre-push: rustfmt not found; cannot check $f" >&2
+                failed=1
+            fi
+            ;;
+        *.sh)
+            bash -n "$f" || failed=1
+            ;;
+    esac
+done < "$sorted"
+
+exit $failed

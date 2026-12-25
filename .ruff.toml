@@ -1,0 +1,8 @@
+target-version = "py312"
+line-length = 88
+
+[lint]
+# E402: scripts add the repo root to sys.path before importing local helpers.
+# E731: a few short local callbacks are clearer as one-line assignments.
+# E741: single-letter loop names such as `l` are common in numeric loops.
+ignore = ["E402", "E731", "E741"]

@@ -112,7 +112,7 @@ hosohoso-bench --community --model PACK --submitter YourName
 python3 tools/HosoVerify/checks/python/check_benchmarks.py --fix docs/community
 ```
 
-**Lint/checks:** no `.clang-format`, `.clang-tidy`, `ruff`, or `pyproject.toml` exists. Warnings come from CMake (`-Wall -Wextra` or `/W4 /utf-8`; `-DWERROR=ON` makes them errors). Repository invariants are checked by scripts: `tools/HosoVerify/checks/shell/check_stderr_logging.sh`, `tools/HosoVerify/checks/shell/check_platform_boundary.sh`, `tools/HosoVerify/checks/shell/check_model_layering.sh`, `tools/HosoVerify/checks/shell/check_cu_includes.sh`, `tools/HosoVerify/checks/python/check_isa_isolation.py`, `tools/HosoVerify/checks/python/check_pdl_order.py`, `tools/HosoVerify/checks/python/check_benchmarks.py`.
+**Lint/checks:** `.clang-format` (LLVM style), `.ruff.toml`, and `.githooks/` (pre-commit formats; pre-push lints; no Prettier) define the local format/lint hooks. No `.clang-tidy` or `pyproject.toml` exists. Warnings come from CMake (`-Wall -Wextra` or `/W4 /utf-8`; `-DWERROR=ON` makes them errors). Repository invariants are checked by scripts: `tools/HosoVerify/checks/shell/check_stderr_logging.sh`, `tools/HosoVerify/checks/shell/check_platform_boundary.sh`, `tools/HosoVerify/checks/shell/check_model_layering.sh`, `tools/HosoVerify/checks/shell/check_cu_includes.sh`, `tools/HosoVerify/checks/python/check_isa_isolation.py`, `tools/HosoVerify/checks/python/check_pdl_order.py`, `tools/HosoVerify/checks/python/check_benchmarks.py`.
 
 ## Code Conventions & Common Patterns
 
