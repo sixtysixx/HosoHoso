@@ -26,6 +26,9 @@ Presets / weight modifications:
   --quality-4bit      strict >=4-bit floor (Q4_K / IQ4_NL min)
   --nemochonk         NemoChonk (Mistral 5 Nano) quality preset: F32 SSM/router/
                       hyper-connections, Q6_K embeddings, and --safeguards
+  --alloc-search      estimate per-tensor quantization error and minimize it
+                      under the size budget (greedy plus exchanges); weight by
+                      imatrix activation RMS with --imatrix-sensitivity
   --asymmetric        asymmetric MoE: attn Q8_0/Q6_K, shexp Q8_0, down Q3_K/IQ3_S/IQ4_NL,
                       gate/up Q2_K/IQ2_S/IQ3_XXS, MTP blk.40 Q4_K
   --decouple-ngram    split per_layer_token_embd.weight into -00002-of-00002.gguf
@@ -43,7 +46,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HOSOHOSO_ROOT = os.path.dirname(HERE)
 if HOSOHOSO_ROOT not in sys.path:
     sys.path.insert(0, HOSOHOSO_ROOT)
-from HosoHelper.gguf_io import bf16_to_f32, load_imatrix_activations, parse_gguf, tensor_bytes
+from HosoCompress.alloc_search import allocate_search, build_costs
+from HosoHelper.gguf_io import load_imatrix_activations, parse_gguf, read_tensor_sample, tensor_bytes
 from HosoHelper.llama import llama_tool
 # quantization ladders per tensor kind, low -> high bpw (NVFP4 excluded: llama-quantize cannot produce it from BF16)
 LADDERS = {
@@ -212,17 +216,8 @@ def sensitivity_scores(path, tensors, data_start, sample_bytes=1 << 22, act_rms=
             if t["type_id"] not in (0, 1, 30):
                 scores[t["name"]] = 1.0
                 continue
-            n = 1
-            for d in t["dims"]:
-                n *= d
-            dt = {0: np.float32, 1: np.float16, 30: np.uint16}[t["type_id"]]
-            f.seek(data_start + t["offset"])
-            raw = f.read(min(n * np.dtype(dt).itemsize, sample_bytes))
-            if t["type_id"] == 30:  # BF16 -> float32 via shift
-                a = bf16_to_f32(np.frombuffer(raw, dtype=np.uint16))
-            else:
-                a = np.frombuffer(raw, dtype=dt).astype(np.float32)
-            if a.size == 0:
+            a = read_tensor_sample(f, t, data_start, sample_bytes)
+            if a is None or a.size == 0:
                 scores[t["name"]] = 1.0
                 continue
             rms = float(np.sqrt(np.mean(a.astype(np.float64) ** 2)))
@@ -359,6 +354,7 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="allocation only, no quantize/eval")
     ap.add_argument("--no-sensitivity", action="store_true", help="skip BF16 weight scan (kind heuristic only)")
     ap.add_argument("--imatrix-sensitivity", action="store_true", help="weight sensitivity scores by imatrix activation RMS (requires --imatrix)")
+    ap.add_argument("--alloc-search", action="store_true", help="Ora-style mixed-precision search: estimate each tensor's quantization error from weights (+ imatrix activation RMS) and minimize total error under the size budget")
     ap.add_argument("--speed", action="store_true", help="speed compression preset: aggressive quant ladder (IQ1_S/IQ2_XS) targeting highest tok/s (requires --imatrix; ~2.72bpw at target 2.6)")
     ap.add_argument("--quality-4bit", action="store_true", help="quality-first compression preset: strict >=4-bit floor across all layers (Q4_K/IQ4_NL minimum) for maximal accuracy")
     ap.add_argument("--asymmetric", action="store_true", help="asymmetric MoE compression preset: preserves attention and shared experts at higher bit-depths while compacting routed experts")
@@ -380,6 +376,8 @@ def main():
     ap.add_argument("--vision", action="store_true",
                     help="quantize the vision tower (mmproj.* / vis.*) and print the llama-server launch flag")
     args = ap.parse_args()
+    if args.alloc_search and args.no_sensitivity:
+        ap.error("--alloc-search cannot be combined with --no-sensitivity")
 
     model_path = args.model
     if not os.path.exists(model_path) and ("/" in model_path or model_path.startswith("http")):
@@ -489,7 +487,12 @@ def main():
     act_rms = load_imatrix_activations(args.imatrix) if (args.imatrix_sensitivity and args.imatrix) else None
     import numpy as np
     routing_stats = np.load(args.routing_stats) if args.routing_stats else None
-    scores = {t["name"]: 1.0 for t in tensors} if args.no_sensitivity else sensitivity_scores(model_path, tensors, data_start, act_rms=act_rms)
+    costs = build_costs(model_path, tensors, data_start, ladders, kind_of, act_rms=act_rms) if args.alloc_search else None
+    scores = (
+        {t["name"]: 1.0 for t in tensors}
+        if (args.no_sensitivity or args.alloc_search)
+        else sensitivity_scores(model_path, tensors, data_start, act_rms=act_rms)
+    )
     if routing_stats is not None:
         # Routing-guided weighting: scale expert-tensor sensitivity by per-layer
         # mean expert routing counts (n_l), log-compressed and normalized to
@@ -511,10 +514,18 @@ def main():
                 name = t["name"]
                 m = re.search(r"blk\.(\d+)\.", name)
                 if m and kind_of(name) in ("expert_gate_up", "expert_down") and int(m.group(1)) in layer_w:
-                    scores[name] = scores.get(name, 1.0) * layer_w[int(m.group(1))] / wmean
+                    weight = layer_w[int(m.group(1))] / wmean
+                    if costs is not None:
+                        costs[name] = [(ty, nbytes, error * weight) for ty, nbytes, error in costs[name]]
+                    else:
+                        scores[name] = scores.get(name, 1.0) * weight
     if args.speed and not args.imatrix:
         print("WARNING: --speed types IQ1_S/IQ2_XS require --imatrix (quantizer asserts without imatrix data)")
-    choice, total = allocate(tensors, scores, budget, ladders)
+    if costs is not None:
+        choice, total, objective = allocate_search(tensors, costs, budget)
+        print(f"alloc-search: predicted weighted error={objective:.6g}")
+    else:
+        choice, total = allocate(tensors, scores, budget, ladders)
 
     if args.safeguards:
         # Precision guardrails (override budget-driven allocation):

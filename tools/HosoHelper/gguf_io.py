@@ -82,6 +82,24 @@ def bf16_to_f32(u):
     return (u.astype(np.uint32) << 16).view(np.float32)
 
 
+def read_tensor_sample(f, t, data_start, sample_bytes=1 << 17):
+    """Read up to sample_bytes of an F32/F16/BF16 tensor as flat float32. Returns None for other types."""
+    import numpy as np
+    if t["type_id"] not in (0, 1, 30):
+        return None
+    n = math.prod(t["dims"])
+    dt = {0: np.float32, 1: np.float16, 30: np.uint16}[t["type_id"]]
+    item = np.dtype(dt).itemsize
+    count = max(0, min(n * item, max(1, sample_bytes)) // item)
+    f.seek(data_start + t["offset"])
+    raw = f.read(count * item)
+    if not raw:
+        return np.empty(0, dtype=np.float32)
+    if t["type_id"] == 30:
+        return bf16_to_f32(np.frombuffer(raw, dtype=np.uint16))
+    return np.frombuffer(raw, dtype=dt).astype(np.float32)
+
+
 def f32_to_bf16(a):
     import numpy as np
     u = a.astype(np.float32).view(np.uint32).copy()

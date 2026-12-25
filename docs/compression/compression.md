@@ -19,8 +19,13 @@ uv run --with numpy python tools/HosoCompress/auto_compress.py \
 Key flags: `--target-bpw` / `--target-size` (budget), `--dry-run`
 (allocation only, writes `<out>.types.txt`), `--no-sensitivity` (skip the
 BF16 weight scan), `--imatrix-sensitivity` (weight scores by imatrix
-activation RMS; requires `--imatrix`), `--max-iters` / `--target-ppl`
-(PPL-feedback requantize loop).
+activation RMS; requires `--imatrix`), `--alloc-search` (estimate each
+tensor's quantization error from weights, then minimize predicted total
+error under the budget with greedy plus exchange steps; combine with
+`--imatrix-sensitivity` to weight by activation RMS), `--max-iters` /
+`--target-ppl` (PPL-feedback requantize loop). `--alloc-search` is an
+independent implementation of the publicly described OraQuant allocation
+idea, not Ora code, and does not include pruning, QAT, or scale tuning.
 
 Allocation presets (model-dependent, measured on the tested models):
 

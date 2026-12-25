@@ -2,8 +2,8 @@
 
 GGUF compression and evaluation pipeline.
 
-- `auto_compress.py`: sensitivity allocation, imatrix, quantization, PPL and
-  `llama-bench`, presets.
+- `auto_compress.py`: sensitivity allocation, `--alloc-search` mixed-precision
+  error search, imatrix, quantization, PPL and `llama-bench`, presets.
 - `awq_scale.py`, `gptq_feedback.py`, `gptq_lite.py`: AWQ/GPTQ preprocessing.
 - `qwen4_expert_stats_gguf.py`, `split_ngram.py`: model-specific helpers.
 
