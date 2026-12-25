@@ -65,7 +65,7 @@ cmake --build build-hoso
 **Build (Windows):**
 
 ```bat
-build_hoso.cmd              rem configure build-hoso (defaults HOSOHOSO_MODELS=nemochonk;qwen4exp, arch 89)
+build_hoso.cmd              rem configure build-hoso (defaults HOSOHOSO_MODELS=all, arch 89)
 build_hoso.cmd build        rem cmake --build build-hoso -j %BUILD_JOBS%
 build_hoso.cmd clean        rem remove build-hoso
 ```

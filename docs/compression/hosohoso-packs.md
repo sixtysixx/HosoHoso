@@ -18,7 +18,7 @@ CMake builds for one GPU compute capability per build (`engine/cmake/target_arch
 
 | Blackwell + Ampere peer | Blackwell main + RTX 30-series (sm_86) expert tier | Blackwell build + `-DPEER_AMPERE=ON` (peer-only) |
 
-`build_hoso.cmd` configures `build-hoso` with `-DCMAKE_CUDA_ARCHITECTURES=89` and defaults `HOSOHOSO_MODELS` to `nemochonk;qwen4exp`; set `HOSOHOSO_MODELS=all` in the environment to build every model. `-DHOSOHOSO_MODELS` is required for every configure. See [building](../building.md) and [platforms](../platforms.md).
+`build_hoso.cmd` configures `build-hoso` with `-DCMAKE_CUDA_ARCHITECTURES=89` and defaults `HOSOHOSO_MODELS` to `all`; set `HOSOHOSO_MODELS` to a semicolon list (for example `nemochonk;qwen4exp`) in the environment to build only some models. `-DHOSOHOSO_MODELS` is required for every configure. See [building](../building.md) and [platforms](../platforms.md).
 
 ## GUI flow
 
@@ -42,9 +42,12 @@ NemoChonk Nano/Flash can be built as a `.hosohoso` pack for the native NemoChonk
 
 ```sh
 
-python tools/HosoBuild/nemochonk_pack.py --gguf <GGUF> --out <PACK.hosohoso>
+python tools/HosoBuild/nemochonk_pack.py --gguf <GGUF> --out <PACK.hosohoso> \
+    --mmproj mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf
 
 ```
+
+`--mmproj` embeds the Pixtral projector as the pack's `vision/mmproj` section. Without it the pack has `vision: null`.
 
 ## Requirements
 

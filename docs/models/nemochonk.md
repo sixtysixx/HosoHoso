@@ -104,7 +104,7 @@ NemoChonk uses Mistral's Pixtral vision encoder architecture:
 
 - Enabled with `--vision dynamic` where a compatible projector is available.
 
-- The server loads a companion `mmproj-*.gguf` projector or an embedded `mmproj` pack section when present.
+- The GGUF backend loads a companion `mmproj-*.gguf` projector beside the model. The native `.hosohoso` adapter does not read images yet, even when the pack embeds `vision/mmproj`.
 
 - High-resolution images are broken into 16x16 patch embeddings and passed as dynamic image token sequences to the language trunk.
 

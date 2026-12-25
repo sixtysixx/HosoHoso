@@ -21,6 +21,7 @@ __pycache__/
 hosohoso_config.json
 hosohoso_config.totals.json
 hosohoso_config.totals.*.json
+hosohoso_qwen_config.json
 
 # local benchmark results and cloned graders
 /results/

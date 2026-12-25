@@ -293,6 +293,15 @@ def model_config(a, engine_words: list[str]) -> dict:
 
     prompt_cache_dir.mkdir(parents=True, exist_ok=True)
 
+    moe_cache_mib = flag_value(engine_words, "--moe-cache-mib")
+    moe_cache_cpu_share = flag_value(engine_words, "--moe-cache-cpu-share")
+    cpu_moe = (
+        "--cpu-moe" in engine_words
+        or "-cmoe" in engine_words
+        or moe_cache_mib is not None
+        or moe_cache_cpu_share is not None
+    )
+
     llama_args = [
         "-c",
         str(max_context),
@@ -301,14 +310,57 @@ def model_config(a, engine_words: list[str]) -> dict:
         "--jinja",
         "-fa",
         "on",
-        "--moe-cache-fit",
         "--cache-disk",
         str(prompt_cache_dir),
     ]
 
+    if cpu_moe:
+        llama_args += ["-cmoe"]
+    else:
+        llama_args += ["--moe-cache-fit"]
+
+    if moe_cache_mib is not None:
+        llama_args += ["--moe-cache-mib", moe_cache_mib]
+
+    if moe_cache_cpu_share is not None:
+        llama_args += ["--moe-cache-cpu-share", moe_cache_cpu_share]
+
+    load_mode = flag_value(engine_words, "--load-mode") or flag_value(
+        engine_words, "-lm"
+    )
+    if load_mode is not None:
+        llama_args += ["-lm", load_mode]
+
+    ubatch = flag_value(engine_words, "--ubatch-size") or flag_value(
+        engine_words, "-ub"
+    )
+    if ubatch is not None:
+        llama_args += ["-ub", ubatch]
+
+    batch = flag_value(engine_words, "--batch-size") or flag_value(engine_words, "-b")
+    if batch is not None:
+        llama_args += ["-b", batch]
+
+    threads = flag_value(engine_words, "--threads") or flag_value(engine_words, "-t")
+    if threads is not None:
+        llama_args += ["-t", threads]
+
+    threads_batch = flag_value(engine_words, "--threads-batch") or flag_value(
+        engine_words, "-tb"
+    )
+    if threads_batch is not None:
+        llama_args += ["-tb", threads_batch]
+
+    spec_type = flag_value(engine_words, "--spec-type")
+    if spec_type is not None:
+        llama_args += ["--spec-type", spec_type]
+
+    spec_draft_n_max = flag_value(engine_words, "--spec-draft-n-max")
+    if spec_draft_n_max is not None:
+        llama_args += ["--spec-draft-n-max", spec_draft_n_max]
+
     if mmproj_path is not None:
         llama_args += ["--mmproj", str(mmproj_path)]
-
         if vision_mode == "cpu":
             llama_args += ["--mmproj-device", "none"]
 
@@ -317,16 +369,13 @@ def model_config(a, engine_words: list[str]) -> dict:
 
     if flag_value(engine_words, "--kv") not in (None, "fp16", "f16"):
         kv = flag_value(engine_words, "--kv")
-
         # llama.cpp accepts q8_0/q4_0 cache types; map the HosoHoso int8/fp8 family conservatively.
-
         if kv in ("int8", "fp8"):
             llama_args += ["--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]
 
     n_gpu_layers = flag_value(engine_words, "--n-gpu-layers") or flag_value(
         engine_words, "-ngl"
     )
-
     if n_gpu_layers is not None:
         llama_args += ["--n-gpu-layers", n_gpu_layers]
 

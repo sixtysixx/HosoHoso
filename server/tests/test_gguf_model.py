@@ -119,6 +119,78 @@ class GgufModelConfigTests(unittest.TestCase):
             self.assertEqual(args[args.index("--cache-type-v") + 1], "q8_0")
             self.assertEqual(args[args.index("--n-gpu-layers") + 1], "12")
 
+    def test_model_config_forwards_moe_cache_and_mtp_flags(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            model_path = root / "NemoChonk-Test.gguf"
+            model_path.write_bytes(b"GGUF")
+            cache_dir = root / "cache"
+            meta = {
+                "general.architecture": "nemochonk",
+                "general.name": "NemoChonk-Test",
+                "nemochonk.context_length": 262144,
+                "tokenizer.ggml.eos_token_id": 2,
+            }
+            spec = SimpleNamespace(
+                model=str(model_path),
+                alias="NemoChonk",
+                vision="off",
+                reasoning_effort="high",
+            )
+            with (
+                mock.patch.object(gguf_model, "_metadata", return_value=meta),
+                mock.patch.object(
+                    gguf_model,
+                    "_tokenizer_files",
+                    return_value=(
+                        {"vocab.json": b"{}", "chat_template.jinja": b"{{messages}}"},
+                        cache_dir,
+                    ),
+                ),
+                mock.patch.object(
+                    gguf_model,
+                    "llama_server_binary",
+                    return_value=root / "llama-server.exe",
+                ),
+            ):
+                cfg = gguf_model.model_config(
+                    spec,
+                    [
+                        "--max-context",
+                        "262144",
+                        "--kv",
+                        "int8",
+                        "--moe-cache-mib",
+                        "4096",
+                        "--moe-cache-cpu-share",
+                        "0.0",
+                        "--load-mode",
+                        "dio",
+                        "--ubatch-size",
+                        "512",
+                        "--threads",
+                        "12",
+                        "--threads-batch",
+                        "12",
+                        "--spec-type",
+                        "draft-mtp",
+                        "--spec-draft-n-max",
+                        "1",
+                    ],
+                )
+
+            args = cfg["llama"]["args"]
+            self.assertIn("-cmoe", args)
+            self.assertNotIn("--moe-cache-fit", args)
+            self.assertEqual(args[args.index("--moe-cache-mib") + 1], "4096")
+            self.assertEqual(args[args.index("--moe-cache-cpu-share") + 1], "0.0")
+            self.assertEqual(args[args.index("-lm") + 1], "dio")
+            self.assertEqual(args[args.index("-ub") + 1], "512")
+            self.assertEqual(args[args.index("-t") + 1], "12")
+            self.assertEqual(args[args.index("-tb") + 1], "12")
+            self.assertEqual(args[args.index("--spec-type") + 1], "draft-mtp")
+            self.assertEqual(args[args.index("--spec-draft-n-max") + 1], "1")
+
     def test_model_config_accepts_nemotron_h_moe(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

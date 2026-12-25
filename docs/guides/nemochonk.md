@@ -53,7 +53,7 @@ To serve the NemoChonk Nano `.hosohoso` pack, use a v2 config with these values 
 | KV cache         | `int8`                                                                                       |
 | Reasoning effort | `high` (`low`, `high`, `max`)                                                                |
 | Sampling         | `temperature=0.2`, `top_p=0.95`, `min_p=0.05`, `top_k=40`, `repetition_penalty=1.05`         |
-| Vision           | off (the current pack stores `vision: null`; enable with `--vision dynamic` where supported) |
+| Vision           | off for the native adapter (it does not read images yet); the GGUF backend serves images with `vision: dynamic` and a companion `mmproj-*.gguf`. The pack embeds `vision/mmproj` when built with `--mmproj`. |
 
 Run it directly, or pass the config through the launcher:
 
@@ -87,7 +87,7 @@ git fetch origin 56489a569ded577e5420cedb839c47f0b338a17a
 
 git checkout --detach 56489a569ded577e5420cedb839c47f0b338a17a
 
-git apply C:\path\to\tools\patches\llama_nemochonk_full_context.patch
+git apply C:\path\to\tools\HosoVerify\patches\llama_nemochonk_full_context.patch
 
 cmake -S . -B build-hoso -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=89 -DLLAMA_BUILD_UI=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=ON -DLLAMA_CURL=OFF
 
@@ -279,7 +279,7 @@ python tools/HosoCompress/auto_compress.py \
 
 ```
 
-The preset is also auto-selected when the GGUF contains `ssm_a.weight` and `ffn_up_exps.weight`. Check the `--dry-run` tensor allocation first: `small` must be F32, `ffn_latent_*`/`shexp` must not fall back to F32, and routed experts must use IQ2/Q3/MXFP4/Q4_K. For quality validation, compare the compressed GGUF against the BF16 reference with `llama-perplexity` and the benchmark/KLD tooling; do not claim quality from allocation alone. The AtomicChat repo publishes reference IQ1_S, IQ2_XXS/S/M, Q3_K_M, MXFP4_MOE, and Q4_K_M builds for cross-checking. Build a `.hosohoso` pack for the native adapter with `tools/HosoBuild/nemochonk_pack.py --gguf <GGUF> --out <PACK.hosohoso>`; `convert.py` does not implement the `nemochonk` architecture.
+The preset is also auto-selected when the GGUF contains `ssm_a.weight` and `ffn_up_exps.weight`. Check the `--dry-run` tensor allocation first: `small` must be F32, `ffn_latent_*`/`shexp` must not fall back to F32, and routed experts must use IQ2/Q3/MXFP4/Q4_K. For quality validation, compare the compressed GGUF against the BF16 reference with `llama-perplexity` and the benchmark/KLD tooling; do not claim quality from allocation alone. The AtomicChat repo publishes reference IQ1_S, IQ2_XXS/S/M, Q3_K_M, MXFP4_MOE, and Q4_K_M builds for cross-checking. Build a `.hosohoso` pack for the native adapter with `tools/HosoBuild/nemochonk_pack.py --gguf <GGUF> --out <PACK.hosohoso> [--mmproj mmproj.gguf]`; `convert.py` does not implement the `nemochonk` architecture.
 
 ## Fine-tuning NemoChonk
 

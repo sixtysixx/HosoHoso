@@ -33,7 +33,7 @@ pip install -r requirements.txt
 ### From source (Windows)
 
 ```bat
-build_hoso.cmd              rem configure build-hoso (Ada sm_89; models default to nemochonk;qwen4exp)
+build_hoso.cmd              rem configure build-hoso (Ada sm_89; models default to all)
 build_hoso.cmd build        rem cmake --build build-hoso -j %BUILD_JOBS%
 build_hoso.cmd clean        rem remove build-hoso
 set HOSOHOSO_MODELS=all     rem build every model before configuring
