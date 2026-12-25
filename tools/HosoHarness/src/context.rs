@@ -57,7 +57,10 @@ pub fn discover(cwd: &Path) -> Vec<ContextFile> {
             }
             if let Ok(content) = std::fs::read_to_string(&candidate) {
                 seen.push(canon);
-                out.push(ContextFile { path: candidate, content });
+                out.push(ContextFile {
+                    path: candidate,
+                    content,
+                });
             }
         }
     }

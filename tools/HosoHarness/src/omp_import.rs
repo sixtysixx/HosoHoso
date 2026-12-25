@@ -60,22 +60,40 @@ pub struct ImportReport {
 impl ImportReport {
     pub fn render(&self) -> String {
         let mut out = String::new();
-        out.push_str(&format!("Imported omp agent data from {}\n", self.source.display()));
-        out.push_str(&format!("  Providers     {} ({} key(s) saved to auth.json)\n", self.providers, self.auth_keys));
+        out.push_str(&format!(
+            "Imported omp agent data from {}\n",
+            self.source.display()
+        ));
+        out.push_str(&format!(
+            "  Providers     {} ({} key(s) saved to auth.json)\n",
+            self.providers, self.auth_keys
+        ));
         out.push_str(&format!("  MCP servers   {}\n", self.mcp_servers));
         out.push_str(&format!("  Skills        {}\n", self.skills));
-        out.push_str(&format!("  Sessions      {} ({} skipped)\n", self.sessions, self.sessions_skipped));
+        out.push_str(&format!(
+            "  Sessions      {} ({} skipped)\n",
+            self.sessions, self.sessions_skipped
+        ));
         if self.rules_skipped > 0 {
-            out.push_str(&format!("  Rules         {} not imported (conditional rules are omp-only)\n", self.rules_skipped));
+            out.push_str(&format!(
+                "  Rules         {} not imported (conditional rules are omp-only)\n",
+                self.rules_skipped
+            ));
         }
         if !self.settings_updated.is_empty() {
-            out.push_str(&format!("  Settings      {}\n", self.settings_updated.join(", ")));
+            out.push_str(&format!(
+                "  Settings      {}\n",
+                self.settings_updated.join(", ")
+            ));
         }
         for e in self.session_errors.iter().take(5) {
             out.push_str(&format!("  session error: {e}\n"));
         }
         if self.session_errors.len() > 5 {
-            out.push_str(&format!("  …and {} more session errors\n", self.session_errors.len() - 5));
+            out.push_str(&format!(
+                "  …and {} more session errors\n",
+                self.session_errors.len() - 5
+            ));
         }
         out
     }
@@ -93,7 +111,10 @@ pub fn import_agent_dir_with(src: &Path, opts: ImportOptions) -> Result<ImportRe
         bail!("not a directory: {}", src.display());
     }
     paths::ensure_dirs().ok();
-    let mut report = ImportReport { source: src.clone(), ..Default::default() };
+    let mut report = ImportReport {
+        source: src.clone(),
+        ..Default::default()
+    };
     import_providers(&src, &mut report)?;
     import_mcp(&src, &mut report)?;
     import_skills(&src, &mut report)?;
@@ -112,7 +133,10 @@ pub fn import_pi_agent_dir_with(src: &Path, opts: ImportOptions) -> Result<Impor
         bail!("not a directory: {}", src.display());
     }
     paths::ensure_dirs().ok();
-    let mut report = ImportReport { source: src.clone(), ..Default::default() };
+    let mut report = ImportReport {
+        source: src.clone(),
+        ..Default::default()
+    };
     import_pi_providers(&src, &mut report)?;
     import_mcp(&src, &mut report)?;
     import_skills(&src, &mut report)?;
@@ -131,7 +155,11 @@ fn import_pi_providers(src: &Path, report: &mut ImportReport) -> Result<()> {
         if let Ok(v) = serde_json::from_str::<Value>(&raw) {
             if let Some(map) = v.get("providers").and_then(|p| p.as_object()) {
                 for (id, p) in map {
-                    if let Some(key) = p.get("apiKey").or_else(|| p.get("api_key")).and_then(|k| k.as_str()) {
+                    if let Some(key) = p
+                        .get("apiKey")
+                        .or_else(|| p.get("api_key"))
+                        .and_then(|k| k.as_str())
+                    {
                         if !key.is_empty() {
                             keys.insert(id.clone(), key.to_string());
                         }
@@ -166,11 +194,18 @@ fn import_pi_providers(src: &Path, report: &mut ImportReport) -> Result<()> {
 }
 
 fn import_pi_settings(src: &Path, report: &mut ImportReport) -> Result<()> {
-    let Ok(raw) = fs::read_to_string(src.join("settings.json")) else { return Ok(()) };
-    let Ok(v) = serde_json::from_str::<Value>(&raw) else { return Ok(()) };
+    let Ok(raw) = fs::read_to_string(src.join("settings.json")) else {
+        return Ok(());
+    };
+    let Ok(v) = serde_json::from_str::<Value>(&raw) else {
+        return Ok(());
+    };
     let mut settings = Settings::load();
     let mut changed = false;
-    let provider = v.get("defaultProvider").and_then(|p| p.as_str()).unwrap_or("");
+    let provider = v
+        .get("defaultProvider")
+        .and_then(|p| p.as_str())
+        .unwrap_or("");
     let model = v.get("defaultModel").and_then(|m| m.as_str()).unwrap_or("");
     if !provider.is_empty() && !model.is_empty() && settings.model.is_none() {
         let spec = format!("{provider}/{model}");
@@ -185,7 +220,9 @@ fn import_pi_settings(src: &Path, report: &mut ImportReport) -> Result<()> {
             if let Some(t) = ThinkingLevel::parse(level) {
                 if settings.thinking != t {
                     settings.thinking = t;
-                    report.settings_updated.push(format!("thinking={}", t.as_str()));
+                    report
+                        .settings_updated
+                        .push(format!("thinking={}", t.as_str()));
                     changed = true;
                 }
             }
@@ -198,8 +235,12 @@ fn import_pi_settings(src: &Path, report: &mut ImportReport) -> Result<()> {
 }
 
 fn import_pi_trust(src: &Path) {
-    let Ok(raw) = fs::read_to_string(src.join("trust.json")) else { return };
-    let Ok(v) = serde_json::from_str::<Value>(&raw) else { return };
+    let Ok(raw) = fs::read_to_string(src.join("trust.json")) else {
+        return;
+    };
+    let Ok(v) = serde_json::from_str::<Value>(&raw) else {
+        return;
+    };
     let Some(map) = v.as_object() else { return };
     let mut store = crate::config::TrustStore::load();
     let mut changed = false;
@@ -276,7 +317,9 @@ fn import_providers(src: &Path, report: &mut ImportReport) -> Result<()> {
                     }
                 }
             }
-            Err(e) => report.session_errors.push(format!("custom-providers.json: {e}")),
+            Err(e) => report
+                .session_errors
+                .push(format!("custom-providers.json: {e}")),
         }
     }
 
@@ -300,7 +343,11 @@ fn import_providers(src: &Path, report: &mut ImportReport) -> Result<()> {
                 if p.get("auth").and_then(|a| a.as_str()) == Some("none") {
                     o.insert("local".into(), json!(true));
                 }
-                if o.is_empty() { None } else { Some(Value::Object(o)) }
+                if o.is_empty() {
+                    None
+                } else {
+                    Some(Value::Object(o))
+                }
             });
             if let Some(norm) = norm {
                 providers.entry(id).or_insert(norm);
@@ -393,16 +440,22 @@ fn normalize_omp_model(_provider: &str, m: &Value) -> Option<Value> {
             if let Some(mt) = o.get("maxTokens").or_else(|| o.get("max_output")) {
                 out.insert("maxTokens".into(), mt.clone());
             }
-            let vision = o.get("vision").and_then(|v| v.as_bool()).unwrap_or_else(|| {
-                o.get("input")
-                    .and_then(|v| v.as_array())
-                    .map(|a| a.iter().any(|x| x.as_str() == Some("image")))
-                    .unwrap_or(false)
-            });
+            let vision = o
+                .get("vision")
+                .and_then(|v| v.as_bool())
+                .unwrap_or_else(|| {
+                    o.get("input")
+                        .and_then(|v| v.as_array())
+                        .map(|a| a.iter().any(|x| x.as_str() == Some("image")))
+                        .unwrap_or(false)
+                });
             if vision {
                 out.insert("vision".into(), json!(true));
             }
-            if o.get("reasoning").and_then(|v| v.as_bool()).unwrap_or(false) {
+            if o.get("reasoning")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false)
+            {
                 out.insert("reasoning".into(), json!(true));
             }
         }
@@ -436,7 +489,10 @@ fn parse_models_yaml(raw: &str) -> Vec<(String, Value)> {
             if let Some((id, map)) = current.take() {
                 out.push((id, Value::Object(map)));
             }
-            current = Some((trimmed.trim_end_matches(':').trim().to_string(), serde_json::Map::new()));
+            current = Some((
+                trimmed.trim_end_matches(':').trim().to_string(),
+                serde_json::Map::new(),
+            ));
             continue;
         }
         if indent > 2 {
@@ -459,7 +515,9 @@ fn parse_models_yaml(raw: &str) -> Vec<(String, Value)> {
 
 fn import_mcp(src: &Path, report: &mut ImportReport) -> Result<()> {
     let path = src.join("mcp.json");
-    let Ok(raw) = fs::read_to_string(&path) else { return Ok(()) };
+    let Ok(raw) = fs::read_to_string(&path) else {
+        return Ok(());
+    };
     let parsed: McpFile = match serde_json::from_str(&raw) {
         Ok(f) => f,
         Err(e) => {
@@ -611,7 +669,9 @@ fn import_settings(src: &Path, report: &mut ImportReport) -> Result<()> {
                     if let Some(level) = ThinkingLevel::parse(val) {
                         if settings.thinking != level {
                             settings.thinking = level;
-                            report.settings_updated.push(format!("thinking={}", level.as_str()));
+                            report
+                                .settings_updated
+                                .push(format!("thinking={}", level.as_str()));
                             changed = true;
                         }
                     }
@@ -627,7 +687,11 @@ fn import_settings(src: &Path, report: &mut ImportReport) -> Result<()> {
             continue;
         }
         if indent == 2 {
-            if section == "modelRoles" && k == "default" && !v.is_empty() && settings.model.is_none() {
+            if section == "modelRoles"
+                && k == "default"
+                && !v.is_empty()
+                && settings.model.is_none()
+            {
                 if known_provider(v) {
                     settings.model = Some(v.to_string());
                     report.settings_updated.push(format!("model={v}"));
@@ -643,7 +707,9 @@ fn import_settings(src: &Path, report: &mut ImportReport) -> Result<()> {
                     let pct = pct.clamp(10, 95);
                     if settings.compact_threshold_percent != pct {
                         settings.compact_threshold_percent = pct;
-                        report.settings_updated.push(format!("compact_threshold_percent={pct}"));
+                        report
+                            .settings_updated
+                            .push(format!("compact_threshold_percent={pct}"));
                         changed = true;
                     }
                 }
@@ -658,14 +724,20 @@ fn import_settings(src: &Path, report: &mut ImportReport) -> Result<()> {
 
 /// True when a `provider/model` spec refers to an imported or built-in provider.
 fn known_provider(spec: &str) -> bool {
-    let Some((prov, _)) = spec.split_once('/') else { return false };
+    let Some((prov, _)) = spec.split_once('/') else {
+        return false;
+    };
     if crate::provider::BUILTINS.iter().any(|b| b.id == prov) {
         return true;
     }
     fs::read_to_string(paths::models_path())
         .ok()
         .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
-        .and_then(|v| v.get("providers").and_then(|p| p.as_object()).map(|o| o.contains_key(prov)))
+        .and_then(|v| {
+            v.get("providers")
+                .and_then(|p| p.as_object())
+                .map(|o| o.contains_key(prov))
+        })
         .unwrap_or(false)
 }
 
@@ -677,7 +749,11 @@ fn import_sessions(src: &Path, report: &mut ImportReport) {
     let mut files = Vec::new();
     collect_jsonl(&root, &mut files, 0);
     files.sort();
-    let blob_root = if src.join("blobs").is_dir() { Some(src) } else { None };
+    let blob_root = if src.join("blobs").is_dir() {
+        Some(src)
+    } else {
+        None
+    };
     for f in files {
         if f.file_name().and_then(|s| s.to_str()) == Some("changes.jsonl") {
             continue;
@@ -689,7 +765,9 @@ fn import_sessions(src: &Path, report: &mut ImportReport) {
             Ok(_) => report.sessions += 1,
             Err(e) => {
                 report.sessions_skipped += 1;
-                report.session_errors.push(format!("{}: {e:#}", f.display()));
+                report
+                    .session_errors
+                    .push(format!("{}: {e:#}", f.display()));
             }
         }
     }
@@ -713,7 +791,9 @@ fn collect_jsonl(dir: &Path, out: &mut Vec<PathBuf>, depth: usize) {
 /// True when the file has an omp-style `{"type":"session", "id": ...}` header
 /// anywhere in its leading lines (omp writes a `title` line before it).
 pub fn looks_like_omp_session(path: &Path) -> bool {
-    let Ok(raw) = fs::read_to_string(path) else { return false };
+    let Ok(raw) = fs::read_to_string(path) else {
+        return false;
+    };
     for (i, line) in raw.lines().enumerate() {
         if i > 6 {
             break;
@@ -747,9 +827,7 @@ fn find_omp_root(path: &Path) -> Option<PathBuf> {
 /// Import one omp/Pi session file into the HosoHarness session store.
 pub fn import_omp_session(src: &Path) -> Result<Session> {
     let root = find_omp_root(src);
-    let blob_root = root
-        .as_deref()
-        .filter(|r| r.join("blobs").is_dir());
+    let blob_root = root.as_deref().filter(|r| r.join("blobs").is_dir());
     convert_and_write(src, blob_root)
 }
 
@@ -768,7 +846,11 @@ pub(crate) fn write_converted_session(session: Session) -> Result<Session> {
         .replace([':', '.', 'T', 'Z'], "-")
         .trim_matches('-')
         .to_string();
-    let stamp = if stamp.is_empty() { util::now_iso().replace([':', '.'], "-") } else { stamp };
+    let stamp = if stamp.is_empty() {
+        util::now_iso().replace([':', '.'], "-")
+    } else {
+        stamp
+    };
     let base = format!("{stamp}_{}", session.header.id);
     let mut dest = dest_dir.join(format!("{base}.jsonl"));
     let mut n = 1;
@@ -831,7 +913,12 @@ pub fn convert_omp_session(src: &Path, blob_root: Option<&Path>) -> Result<Sessi
         .filter(|s| !s.is_empty());
     for v in &values {
         if v.get("type").and_then(|t| t.as_str()) == Some("title_change") {
-            if let Some(t) = v.get("title").and_then(|t| t.as_str()).map(str::trim).filter(|s| !s.is_empty()) {
+            if let Some(t) = v
+                .get("title")
+                .and_then(|t| t.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
                 title = Some(t.to_string());
             }
         }
@@ -849,8 +936,15 @@ pub fn convert_omp_session(src: &Path, blob_root: Option<&Path>) -> Result<Sessi
         if kind == "session" || kind == "title" {
             continue;
         }
-        let old_id = v.get("id").and_then(|i| i.as_str()).unwrap_or("").to_string();
-        let raw_parent = v.get("parentId").and_then(|p| p.as_str()).map(|s| s.to_string());
+        let old_id = v
+            .get("id")
+            .and_then(|i| i.as_str())
+            .unwrap_or("")
+            .to_string();
+        let raw_parent = v
+            .get("parentId")
+            .and_then(|p| p.as_str())
+            .map(|s| s.to_string());
         let parent: Option<String> = match &raw_parent {
             None => None,
             Some(pid) => match id_map.get(pid) {
@@ -863,12 +957,20 @@ pub fn convert_omp_session(src: &Path, blob_root: Option<&Path>) -> Result<Sessi
             .get("timestamp")
             .and_then(|t| t.as_str())
             .map(|s| s.to_string())
-            .unwrap_or_else(|| entries.last().map(|e| e.timestamp.clone()).unwrap_or_else(util::now_iso));
+            .unwrap_or_else(|| {
+                entries
+                    .last()
+                    .map(|e| e.timestamp.clone())
+                    .unwrap_or_else(util::now_iso)
+            });
 
         let mut entry: Option<Entry> = None;
         match kind {
             "message" => {
-                if let Some(m) = v.get("message").and_then(|m| omp_message_to_hoso(m, blob_root)) {
+                if let Some(m) = v
+                    .get("message")
+                    .and_then(|m| omp_message_to_hoso(m, blob_root))
+                {
                     entry = Some(Entry {
                         kind: "message".into(),
                         message: Some(m),
@@ -888,7 +990,11 @@ pub fn convert_omp_session(src: &Path, blob_root: Option<&Path>) -> Result<Sessi
                             .get("modelId")
                             .or_else(|| v.get("model_id"))
                             .and_then(|m| m.as_str())?;
-                        if id.is_empty() { None } else { Some(format!("{provider}/{id}")) }
+                        if id.is_empty() {
+                            None
+                        } else {
+                            Some(format!("{provider}/{id}"))
+                        }
                     });
                 if let Some(model) = model {
                     header_model = Some(model.clone());
@@ -916,7 +1022,11 @@ pub fn convert_omp_session(src: &Path, blob_root: Option<&Path>) -> Result<Sessi
                 }
             }
             "title_change" => {
-                if let Some(t) = v.get("title").and_then(|t| t.as_str()).filter(|s| !s.trim().is_empty()) {
+                if let Some(t) = v
+                    .get("title")
+                    .and_then(|t| t.as_str())
+                    .filter(|s| !s.trim().is_empty())
+                {
                     entry = Some(Entry {
                         kind: "session_name".into(),
                         name: Some(t.trim().to_string()),
@@ -961,7 +1071,11 @@ pub fn convert_omp_session(src: &Path, blob_root: Option<&Path>) -> Result<Sessi
             e.parent_id = parent;
             e.timestamp = ts;
             // Preserve the omp entry id when unique (keeps trees traceable).
-            let mut new_id = if old_id.is_empty() { gen_id() } else { old_id.clone() };
+            let mut new_id = if old_id.is_empty() {
+                gen_id()
+            } else {
+                old_id.clone()
+            };
             while used_ids.contains(&new_id) {
                 new_id = gen_id();
             }
@@ -1015,7 +1129,10 @@ fn normalize_thinking(level: &str) -> String {
 fn omp_message_to_hoso(m: &Value, blob_root: Option<&Path>) -> Option<Message> {
     let role = m.get("role").and_then(|r| r.as_str())?;
     match role {
-        "user" => Some(Message { role: Role::User, content: convert_blocks(m.get("content"), blob_root) }),
+        "user" => Some(Message {
+            role: Role::User,
+            content: convert_blocks(m.get("content"), blob_root),
+        }),
         "assistant" => {
             let mut content = convert_blocks(m.get("content"), blob_root);
             if content.is_empty() {
@@ -1024,17 +1141,25 @@ fn omp_message_to_hoso(m: &Value, blob_root: Option<&Path>) -> Option<Message> {
                     .or_else(|| m.get("error_message"))
                     .and_then(|e| e.as_str())
                 {
-                    content.push(ContentBlock::Text { text: format!("[error] {err}") });
+                    content.push(ContentBlock::Text {
+                        text: format!("[error] {err}"),
+                    });
                 }
             }
-            Some(Message { role: Role::Assistant, content })
+            Some(Message {
+                role: Role::Assistant,
+                content,
+            })
         }
         "developer" | "system" => {
             let content = convert_blocks(m.get("content"), blob_root);
             if content.is_empty() {
                 None
             } else {
-                Some(Message { role: Role::System, content })
+                Some(Message {
+                    role: Role::System,
+                    content,
+                })
             }
         }
         "toolResult" => {
@@ -1050,7 +1175,11 @@ fn omp_message_to_hoso(m: &Value, blob_root: Option<&Path>) -> Option<Message> {
                 || m.get("is_error").and_then(|e| e.as_bool()).unwrap_or(false);
             Some(Message {
                 role: Role::Tool,
-                content: vec![ContentBlock::ToolResult { tool_use_id, content: text, is_error }],
+                content: vec![ContentBlock::ToolResult {
+                    tool_use_id,
+                    content: text,
+                    is_error,
+                }],
             })
         }
         "fileMention" => {
@@ -1058,19 +1187,28 @@ fn omp_message_to_hoso(m: &Value, blob_root: Option<&Path>) -> Option<Message> {
             if let Some(files) = m.get("files").and_then(|f| f.as_array()) {
                 for f in files {
                     let path = f.get("path").and_then(|p| p.as_str()).unwrap_or("file");
-                    let content = f.get("content").and_then(|c| c.as_str()).unwrap_or("").to_string();
+                    let content = f
+                        .get("content")
+                        .and_then(|c| c.as_str())
+                        .unwrap_or("")
+                        .to_string();
                     let content = if content.chars().count() > 60_000 {
                         content.chars().take(60_000).collect::<String>() + "\n…"
                     } else {
                         content
                     };
-                    text.push_str(&format!("\n<attached-file path=\"{path}\">\n{content}\n</attached-file>\n"));
+                    text.push_str(&format!(
+                        "\n<attached-file path=\"{path}\">\n{content}\n</attached-file>\n"
+                    ));
                 }
             }
             if text.trim().is_empty() {
                 return None;
             }
-            Some(Message { role: Role::User, content: vec![ContentBlock::Text { text }] })
+            Some(Message {
+                role: Role::User,
+                content: vec![ContentBlock::Text { text }],
+            })
         }
         "custom" => {
             let content = match m.get("content") {
@@ -1081,7 +1219,10 @@ fn omp_message_to_hoso(m: &Value, blob_root: Option<&Path>) -> Option<Message> {
             if content.is_empty() {
                 None
             } else {
-                Some(Message { role: Role::System, content })
+                Some(Message {
+                    role: Role::System,
+                    content,
+                })
             }
         }
         _ => None,
@@ -1103,7 +1244,9 @@ fn convert_blocks(content: Option<&Value>, blob_root: Option<&Path>) -> Vec<Cont
                     "text" => {
                         if let Some(t) = b.get("text").and_then(|t| t.as_str()) {
                             if !t.is_empty() {
-                                out.push(ContentBlock::Text { text: t.to_string() });
+                                out.push(ContentBlock::Text {
+                                    text: t.to_string(),
+                                });
                             }
                         }
                     }
@@ -1114,7 +1257,9 @@ fn convert_blocks(content: Option<&Value>, blob_root: Option<&Path>) -> Vec<Cont
                             .and_then(|t| t.as_str())
                         {
                             if !t.is_empty() {
-                                out.push(ContentBlock::Thinking { thinking: t.to_string() });
+                                out.push(ContentBlock::Thinking {
+                                    thinking: t.to_string(),
+                                });
                             }
                         }
                     }
@@ -1134,7 +1279,8 @@ fn convert_blocks(content: Option<&Value>, blob_root: Option<&Path>) -> Vec<Cont
                             .or_else(|| b.get("input"))
                             .cloned()
                             .map(|v| match v {
-                                Value::String(s) => serde_json::from_str::<Value>(&s).unwrap_or(json!({ "input": s })),
+                                Value::String(s) => serde_json::from_str::<Value>(&s)
+                                    .unwrap_or(json!({ "input": s })),
                                 other => other,
                             })
                             .unwrap_or_else(|| json!({}));
@@ -1152,11 +1298,19 @@ fn convert_blocks(content: Option<&Value>, blob_root: Option<&Path>) -> Vec<Cont
                             .get("content")
                             .and_then(|c| c.as_str())
                             .map(|s| s.to_string())
-                            .unwrap_or_else(|| blocks_to_text(&convert_blocks(b.get("content"), blob_root)));
-                        out.push(ContentBlock::ToolResult { tool_use_id: id, content: text, is_error: false });
+                            .unwrap_or_else(|| {
+                                blocks_to_text(&convert_blocks(b.get("content"), blob_root))
+                            });
+                        out.push(ContentBlock::ToolResult {
+                            tool_use_id: id,
+                            content: text,
+                            is_error: false,
+                        });
                     }
                     "image" => {
-                        let Some(data) = b.get("data").and_then(|d| d.as_str()) else { continue };
+                        let Some(data) = b.get("data").and_then(|d| d.as_str()) else {
+                            continue;
+                        };
                         let media = b
                             .get("mimeType")
                             .or_else(|| b.get("media_type"))
@@ -1174,7 +1328,10 @@ fn convert_blocks(content: Option<&Value>, blob_root: Option<&Path>) -> Vec<Cont
                             }
                         } else if !data.is_empty() && data.len() <= 12_000_000 {
                             // Pi stores image blocks as raw base64.
-                            out.push(ContentBlock::Image { media_type: media, data: data.to_string() });
+                            out.push(ContentBlock::Image {
+                                media_type: media,
+                                data: data.to_string(),
+                            });
                         }
                     }
                     _ => {}

@@ -33,7 +33,11 @@ pub fn complete(cwd: &Path, fragment: &str) -> Vec<String> {
         Some((d, f)) => (d, f),
         None => ("", fragment),
     };
-    let scan_dir = if dir_part.is_empty() { cwd.to_path_buf() } else { cwd.join(dir_part) };
+    let scan_dir = if dir_part.is_empty() {
+        cwd.to_path_buf()
+    } else {
+        cwd.join(dir_part)
+    };
     // Never escape the working directory for relative completion.
     if !is_within(cwd, &scan_dir) {
         return Vec::new();
@@ -131,15 +135,17 @@ pub fn stat(cwd: &Path, token: &str) -> Option<Attachment> {
 
 fn image_type(path: &Path) -> Option<String> {
     let ext = path.extension()?.to_str()?.to_ascii_lowercase();
-    Some(match ext.as_str() {
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "webp" => "image/webp",
-        "bmp" => "image/bmp",
-        _ => return None,
-    }
-    .to_string())
+    Some(
+        match ext.as_str() {
+            "png" => "image/png",
+            "jpg" | "jpeg" => "image/jpeg",
+            "gif" => "image/gif",
+            "webp" => "image/webp",
+            "bmp" => "image/bmp",
+            _ => return None,
+        }
+        .to_string(),
+    )
 }
 
 /// Turn the composer text plus resolved attachments into content blocks.
@@ -160,7 +166,10 @@ pub fn build_content(text: &str, tokens: &[String], cwd: &Path) -> (String, Vec<
         };
         if att.is_image {
             let media = att.media_type.clone().unwrap_or_else(|| "image/png".into());
-            blocks.push(ContentBlock::Image { media_type: media, data: base64(&data) });
+            blocks.push(ContentBlock::Image {
+                media_type: media,
+                data: base64(&data),
+            });
             continue;
         }
         if data.len() as u64 > MAX_TEXT_BYTES {
@@ -178,7 +187,10 @@ pub fn build_content(text: &str, tokens: &[String], cwd: &Path) -> (String, Vec<
             .unwrap_or("")
             .to_string();
         blocks.push(ContentBlock::Text {
-            text: format!("\n<attached-file path=\"{}\">\n```{lang}\n{}\n```\n</attached-file>\n", att.display, body),
+            text: format!(
+                "\n<attached-file path=\"{}\">\n```{lang}\n{}\n```\n</attached-file>\n",
+                att.display, body
+            ),
         });
     }
     let mut preamble = String::new();
@@ -193,12 +205,24 @@ pub fn base64(data: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity((data.len() + 2) / 3 * 4);
     for chunk in data.chunks(3) {
-        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
         let n = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | b[2] as u32;
         out.push(TABLE[((n >> 18) & 63) as usize] as char);
         out.push(TABLE[((n >> 12) & 63) as usize] as char);
-        out.push(if chunk.len() > 1 { TABLE[((n >> 6) & 63) as usize] as char } else { '=' });
-        out.push(if chunk.len() > 2 { TABLE[(n & 63) as usize] as char } else { '=' });
+        out.push(if chunk.len() > 1 {
+            TABLE[((n >> 6) & 63) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(n & 63) as usize] as char
+        } else {
+            '='
+        });
     }
     out
 }

@@ -75,7 +75,11 @@ impl App {
     }
 
     pub fn show_text(&mut self, title: &str, body: String) {
-        self.overlay = Some(Overlay::Text { title: title.to_string(), body, scroll: 0 });
+        self.overlay = Some(Overlay::Text {
+            title: title.to_string(),
+            body,
+            scroll: 0,
+        });
     }
 
     fn cmd_new(&mut self) {
@@ -86,7 +90,10 @@ impl App {
         match crate::session::Session::create(&self.cwd) {
             Ok(s) => {
                 let _ = self.load_session(s);
-                self.notice(format!("Started new session {}.", &self.session.header.id[..8]));
+                self.notice(format!(
+                    "Started new session {}.",
+                    &self.session.header.id[..8]
+                ));
                 self.status_line("new session");
             }
             Err(e) => self.error(format!("failed to create session: {e:#}")),
@@ -104,7 +111,9 @@ impl App {
             .map(|s| PickerItem {
                 label: format!(
                     "{}  {}",
-                    s.name.clone().unwrap_or_else(|| s.id[..8.min(s.id.len())].to_string()),
+                    s.name
+                        .clone()
+                        .unwrap_or_else(|| s.id[..8.min(s.id.len())].to_string()),
                     crate::util::relative_age(&s.timestamp)
                 ),
                 hint: format!("{} msgs · {}", s.messages, s.preview),
@@ -112,12 +121,20 @@ impl App {
             })
             .collect();
         self.picker_action = Some(PickerAction::Resume);
-        self.overlay = Some(Overlay::Picker { title: "Resume session".into(), items, index: 0, query: String::new() });
+        self.overlay = Some(Overlay::Picker {
+            title: "Resume session".into(),
+            items,
+            index: 0,
+            query: String::new(),
+        });
     }
 
     fn cmd_name(&mut self, args: &str) {
         if args.is_empty() {
-            let name = self.session.current_name().unwrap_or_else(|| "(unnamed)".into());
+            let name = self
+                .session
+                .current_name()
+                .unwrap_or_else(|| "(unnamed)".into());
             self.notice(format!("Session name: {name}"));
             return;
         }
@@ -149,7 +166,12 @@ impl App {
             })
             .collect();
         self.picker_action = Some(PickerAction::Tree);
-        self.overlay = Some(Overlay::Picker { title: "Session tree (select a node to check out)".into(), items, index: 0, query: String::new() });
+        self.overlay = Some(Overlay::Picker {
+            title: "Session tree (select a node to check out)".into(),
+            items,
+            index: 0,
+            query: String::new(),
+        });
     }
 
     fn cmd_fork(&mut self) {
@@ -159,7 +181,10 @@ impl App {
             .into_iter()
             .filter(|e| {
                 e.kind == "message"
-                    && e.message.as_ref().map(|m| m.role == crate::types::Role::User).unwrap_or(false)
+                    && e.message
+                        .as_ref()
+                        .map(|m| m.role == crate::types::Role::User)
+                        .unwrap_or(false)
             })
             .map(|e| PickerItem {
                 label: format!("{} · {}", e.id, e.preview()),
@@ -172,14 +197,22 @@ impl App {
             return;
         }
         self.picker_action = Some(PickerAction::Fork);
-        self.overlay = Some(Overlay::Picker { title: "Fork from a user message".into(), items, index: 0, query: String::new() });
+        self.overlay = Some(Overlay::Picker {
+            title: "Fork from a user message".into(),
+            items,
+            index: 0,
+            query: String::new(),
+        });
     }
 
     fn cmd_clone(&mut self) {
         match self.session.clone_current() {
             Ok(new) => {
                 let _ = self.load_session(new);
-                self.notice(format!("Cloned session at its current position ({}).", &self.session.header.id[..8]));
+                self.notice(format!(
+                    "Cloned session at its current position ({}).",
+                    &self.session.header.id[..8]
+                ));
             }
             Err(e) => self.error(format!("clone failed: {e:#}")),
         }
@@ -201,7 +234,11 @@ impl App {
             &provider,
             model.clone(),
             &messages,
-            if instructions.is_empty() { None } else { Some(instructions) },
+            if instructions.is_empty() {
+                None
+            } else {
+                Some(instructions)
+            },
             self.settings.thinking,
         ) {
             Ok(s) => s,
@@ -257,7 +294,11 @@ impl App {
         )) {
             Ok(id) => {
                 if !frames_meta.is_empty() {
-                    let _ = self.session.append(crate::session::Entry::custom("snapcompact", data, Some(&id)));
+                    let _ = self.session.append(crate::session::Entry::custom(
+                        "snapcompact",
+                        data,
+                        Some(&id),
+                    ));
                 }
             }
             Err(e) => {
@@ -303,30 +344,48 @@ impl App {
         // Boundary = most recent user message on the active branch.
         let Some(boundary) = chain.iter().rev().find(|e| {
             e.kind == "message"
-                && e.message.as_ref().map(|m| m.role == crate::types::Role::User).unwrap_or(false)
+                && e.message
+                    .as_ref()
+                    .map(|m| m.role == crate::types::Role::User)
+                    .unwrap_or(false)
         }) else {
             self.notice("Nothing to undo — no user message on this branch.");
             return;
         };
         let boundary_id = boundary.id.clone();
-        let boundary_text = boundary.message.as_ref().map(|m| m.text()).unwrap_or_default();
+        let boundary_text = boundary
+            .message
+            .as_ref()
+            .map(|m| m.text())
+            .unwrap_or_default();
         let previous_leaf = self.session.leaf.clone();
 
         // Steps after the boundary: snapshot custom entries whose step_entry_id follows the boundary.
         let boundary_pos = chain.iter().position(|e| e.id == boundary_id).unwrap_or(0);
-        let mut steps: Vec<(Option<crate::snapshots::Snapshot>, Option<crate::snapshots::Snapshot>, Vec<String>)> =
-            Vec::new();
+        let mut steps: Vec<(
+            Option<crate::snapshots::Snapshot>,
+            Option<crate::snapshots::Snapshot>,
+            Vec<String>,
+        )> = Vec::new();
         for e in chain.iter().skip(boundary_pos + 1) {
             if e.kind == "custom" && e.custom_type.as_deref() == Some("snapshot") {
                 let d = e.data.clone().unwrap_or(serde_json::Value::Null);
-                let before: Option<crate::snapshots::Snapshot> =
-                    serde_json::from_value(d.get("before").cloned().unwrap_or(serde_json::Value::Null)).ok();
-                let after: Option<crate::snapshots::Snapshot> =
-                    serde_json::from_value(d.get("after").cloned().unwrap_or(serde_json::Value::Null)).ok();
+                let before: Option<crate::snapshots::Snapshot> = serde_json::from_value(
+                    d.get("before").cloned().unwrap_or(serde_json::Value::Null),
+                )
+                .ok();
+                let after: Option<crate::snapshots::Snapshot> = serde_json::from_value(
+                    d.get("after").cloned().unwrap_or(serde_json::Value::Null),
+                )
+                .ok();
                 let changed: Vec<String> = d
                     .get("changed")
                     .and_then(|c| c.as_array())
-                    .map(|a| a.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                            .collect()
+                    })
                     .unwrap_or_default();
                 steps.push((before, after, changed));
             }
@@ -355,7 +414,10 @@ impl App {
         }
 
         // Move the leaf back to the parent of the boundary message.
-        let parent = self.session.entry(&boundary_id).and_then(|e| e.parent_id.clone());
+        let parent = self
+            .session
+            .entry(&boundary_id)
+            .and_then(|e| e.parent_id.clone());
         match &parent {
             Some(pid) => {
                 let _ = self.session.checkout(pid);
@@ -407,7 +469,10 @@ impl App {
             Some(text) => {
                 let copied = crate::app::copy_to_clipboard(&text);
                 if copied {
-                    self.notice(format!("Copied the last assistant message ({} chars).", text.len()));
+                    self.notice(format!(
+                        "Copied the last assistant message ({} chars).",
+                        text.len()
+                    ));
                 } else {
                     self.error("Could not access the clipboard.");
                 }
@@ -418,7 +483,10 @@ impl App {
 
     fn cmd_export(&mut self, path: &str) {
         let target = if path.is_empty() {
-            self.cwd.join(format!("hoso-session-{}.html", &self.session.header.id[..8]))
+            self.cwd.join(format!(
+                "hoso-session-{}.html",
+                &self.session.header.id[..8]
+            ))
         } else {
             crate::tools::fs::resolve(&self.cwd, path)
         };
@@ -453,11 +521,18 @@ impl App {
                 let expanded = crate::skills::expand_invocation(&skill, rest);
                 self.composer = expanded;
                 self.cursor = self.composer.chars().count();
-                self.notice(format!("Loaded skill `{}`. Press Enter to send.", skill.name));
+                self.notice(format!(
+                    "Loaded skill `{}`. Press Enter to send.",
+                    skill.name
+                ));
             }
             None => self.error(format!(
                 "unknown skill `{name}` (available: {})",
-                self.skills.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join(", ")
+                self.skills
+                    .iter()
+                    .map(|s| s.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
             )),
         }
     }
@@ -490,15 +565,26 @@ impl App {
                 let mut body = String::new();
                 if self.mcp.servers.is_empty() {
                     body.push_str("No MCP servers configured.\n\nAdd one with:\n  /mcp add <name> -- <command> [args...]\n  /mcp add <name> --url <url>\n");
-                    body.push_str(&format!("User config: {}\n", crate::paths::mcp_path().display()));
+                    body.push_str(&format!(
+                        "User config: {}\n",
+                        crate::paths::mcp_path().display()
+                    ));
                 }
                 for (name, server) in &self.mcp.servers {
                     let status = if let Some(c) = self.mcp.clients.get(name) {
                         format!(
                             "connected · {} · {} tool(s){}",
-                            if c.server_info.is_empty() { "server".to_string() } else { c.server_info.clone() },
+                            if c.server_info.is_empty() {
+                                "server".to_string()
+                            } else {
+                                c.server_info.clone()
+                            },
                             c.tools.len(),
-                            if c.protocol_version.is_empty() { String::new() } else { format!(" · protocol {}", c.protocol_version) }
+                            if c.protocol_version.is_empty() {
+                                String::new()
+                            } else {
+                                format!(" · protocol {}", c.protocol_version)
+                            }
                         )
                     } else if let Some(err) = self.mcp.errors.get(name) {
                         format!("error: {err}")
@@ -509,8 +595,15 @@ impl App {
                     };
                     body.push_str(&format!(
                         "{} [{}, {}] exposure={} · {}\n",
-                        name, server.origin, if server.config.is_enabled() { "enabled" } else { "disabled" },
-                        server.config.exposure_mode(), status
+                        name,
+                        server.origin,
+                        if server.config.is_enabled() {
+                            "enabled"
+                        } else {
+                            "disabled"
+                        },
+                        server.config.exposure_mode(),
+                        status
                     ));
                     if let Some(c) = self.mcp.clients.get(name) {
                         for t in &c.tools {
@@ -521,16 +614,26 @@ impl App {
                         .config
                         .url
                         .clone()
-                        .or_else(|| server.config.command.clone().map(|c| {
-                            if server.config.args.is_empty() { c } else { format!("{c} {}", server.config.args.join(" ")) }
-                        }))
+                        .or_else(|| {
+                            server.config.command.clone().map(|c| {
+                                if server.config.args.is_empty() {
+                                    c
+                                } else {
+                                    format!("{c} {}", server.config.args.join(" "))
+                                }
+                            })
+                        })
                         .unwrap_or_default();
                     body.push_str(&format!("    transport: {transport}\n"));
                 }
                 body.push_str("\nSubcommands: /mcp add <name> -- <cmd>, /mcp add <name> --url <url>, /mcp enable|disable <name>,\n  /mcp reconnect [name], /mcp exposure <name> direct|deferred|hidden, /mcp signin <name>, /mcp remove <name>\n");
                 self.show_text("MCP servers", body);
             }
-            McpAction::AddStdio { name, command, args } => {
+            McpAction::AddStdio {
+                name,
+                command,
+                args,
+            } => {
                 let cfg = crate::mcp::McpServerConfig {
                     command: Some(command),
                     args,
@@ -540,7 +643,8 @@ impl App {
                 };
                 match crate::mcp::upsert_user_server(&name, cfg) {
                     Ok(_) => {
-                        self.mcp.connect_all(&self.cwd, &self.settings, self.project_trusted);
+                        self.mcp
+                            .connect_all(&self.cwd, &self.settings, self.project_trusted);
                         self.notice(format!("Added MCP server `{name}`."));
                     }
                     Err(e) => self.error(format!("failed to save mcp.json: {e:#}")),
@@ -555,7 +659,8 @@ impl App {
                 };
                 match crate::mcp::upsert_user_server(&name, cfg) {
                     Ok(_) => {
-                        self.mcp.connect_all(&self.cwd, &self.settings, self.project_trusted);
+                        self.mcp
+                            .connect_all(&self.cwd, &self.settings, self.project_trusted);
                         self.notice(format!("Added MCP server `{name}`."));
                     }
                     Err(e) => self.error(format!("failed to save mcp.json: {e:#}")),
@@ -564,7 +669,8 @@ impl App {
             McpAction::Remove { name } => match crate::mcp::remove_user_server(&name) {
                 Ok(true) => {
                     self.mcp.disconnect(&name);
-                    self.mcp.connect_all(&self.cwd, &self.settings, self.project_trusted);
+                    self.mcp
+                        .connect_all(&self.cwd, &self.settings, self.project_trusted);
                     self.notice(format!("Removed MCP server `{name}`."));
                 }
                 Ok(false) => self.notice(format!("No user-level server named `{name}`.")),
@@ -583,24 +689,26 @@ impl App {
                         let _ = file.save(&crate::paths::mcp_path());
                     }
                 }
-                self.notice(format!("MCP server `{name}` {}.", if enabled { "enabled" } else { "disabled" }));
+                self.notice(format!(
+                    "MCP server `{name}` {}.",
+                    if enabled { "enabled" } else { "disabled" }
+                ));
             }
-            McpAction::Reconnect { name } => {
-                match name {
-                    Some(n) => {
-                        self.mcp.connect_one(&n);
-                        if let Some(err) = self.mcp.errors.get(&n) {
-                            self.error(format!("reconnect `{n}` failed: {err}"));
-                        } else {
-                            self.notice(format!("Reconnected `{n}`."));
-                        }
-                    }
-                    None => {
-                        self.mcp.connect_all(&self.cwd, &self.settings, self.project_trusted);
-                        self.notice(format!("Reconnected {} server(s).", self.mcp.clients.len()));
+            McpAction::Reconnect { name } => match name {
+                Some(n) => {
+                    self.mcp.connect_one(&n);
+                    if let Some(err) = self.mcp.errors.get(&n) {
+                        self.error(format!("reconnect `{n}` failed: {err}"));
+                    } else {
+                        self.notice(format!("Reconnected `{n}`."));
                     }
                 }
-            }
+                None => {
+                    self.mcp
+                        .connect_all(&self.cwd, &self.settings, self.project_trusted);
+                    self.notice(format!("Reconnected {} server(s).", self.mcp.clients.len()));
+                }
+            },
             McpAction::Exposure { name, exposure } => {
                 if !matches!(exposure.as_str(), "direct" | "deferred" | "hidden") {
                     self.error("exposure must be direct, deferred or hidden");
@@ -627,7 +735,10 @@ impl App {
                     .unwrap_or(false);
                 if authed {
                     self.mcp.connect_one(&name);
-                    self.notice(format!("Token for `{name}` found in {}.", env_var.unwrap_or_default()));
+                    self.notice(format!(
+                        "Token for `{name}` found in {}.",
+                        env_var.unwrap_or_default()
+                    ));
                 } else {
                     self.show_text(
                         "MCP sign in",

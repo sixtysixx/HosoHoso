@@ -42,7 +42,11 @@ fn key_for(provider: &str, cfg: &WebSearchSettings) -> Option<String> {
 
 /// Providers that currently have an API key available, in configured order.
 pub fn available_providers(cfg: &WebSearchSettings) -> Vec<String> {
-    cfg.providers.iter().filter(|p| key_for(p, cfg).is_some()).cloned().collect()
+    cfg.providers
+        .iter()
+        .filter(|p| key_for(p, cfg).is_some())
+        .cloned()
+        .collect()
 }
 
 #[derive(Clone)]
@@ -59,7 +63,12 @@ impl WebContext {
         !available_providers(&self.cfg).is_empty()
     }
 
-    pub fn search(&self, query: &str, max_results: u32, recency_minutes: Option<u32>) -> Result<Vec<SearchResult>> {
+    pub fn search(
+        &self,
+        query: &str,
+        max_results: u32,
+        recency_minutes: Option<u32>,
+    ) -> Result<Vec<SearchResult>> {
         let mut errors: Vec<String> = Vec::new();
         for provider in available_providers(&self.cfg) {
             let key = key_for(&provider, &self.cfg).unwrap();
@@ -93,7 +102,10 @@ impl WebContext {
         }
         let mut resp = agent(30)
             .get(url)
-            .header("user-agent", "HosoHarness/1.0 (+https://github.com/sixtysixx/HosoHarness)")
+            .header(
+                "user-agent",
+                "HosoHarness/1.0 (+https://github.com/sixtysixx/HosoHarness)",
+            )
             .call()
             .map_err(|e| anyhow!("fetch {url}: {e}"))?;
         let body = resp.body_mut().read_to_string()?;
@@ -107,10 +119,7 @@ fn tinyfish_search(
     max_results: u32,
     recency_minutes: Option<u32>,
 ) -> Result<Vec<SearchResult>> {
-    let mut url = format!(
-        "https://api.search.tinyfish.ai?query={}",
-        urlencode(query)
-    );
+    let mut url = format!("https://api.search.tinyfish.ai?query={}", urlencode(query));
     if let Some(r) = recency_minutes {
         url.push_str(&format!("&recency_minutes={r}"));
     }
@@ -121,8 +130,8 @@ fn tinyfish_search(
         .call()
         .map_err(|e| anyhow!("tinyfish search request failed: {e}"))?;
     let text = resp.body_mut().read_to_string()?;
-    let v: Value = serde_json::from_str(&text)
-        .map_err(|e| anyhow!("tinyfish returned invalid JSON: {e}"))?;
+    let v: Value =
+        serde_json::from_str(&text).map_err(|e| anyhow!("tinyfish returned invalid JSON: {e}"))?;
     Ok(parse_results(&v, max_results))
 }
 
@@ -168,8 +177,8 @@ fn parallel_search(key: &str, query: &str, max_results: u32) -> Result<Vec<Searc
         .send_json(&body)
         .map_err(|e| anyhow!("parallel search request failed: {e}"))?;
     let text = resp.body_mut().read_to_string()?;
-    let v: Value = serde_json::from_str(&text)
-        .map_err(|e| anyhow!("parallel returned invalid JSON: {e}"))?;
+    let v: Value =
+        serde_json::from_str(&text).map_err(|e| anyhow!("parallel returned invalid JSON: {e}"))?;
     Ok(parse_results(&v, max_results))
 }
 
@@ -232,7 +241,11 @@ fn parse_results(v: &Value, max_results: u32) -> Vec<SearchResult> {
         if url.is_empty() && title == "(untitled)" {
             continue;
         }
-        out.push(SearchResult { title, url, snippet });
+        out.push(SearchResult {
+            title,
+            url,
+            snippet,
+        });
     }
     out
 }
@@ -279,8 +292,26 @@ pub fn html_to_text(html: &str) -> String {
                 .take_while(|c| c.is_ascii_alphanumeric())
                 .collect();
             if name == "script" || name == "style" || name == "noscript" {
-                skip_until = Some(if name == "script" { "</script" } else if name == "style" { "</style" } else { "</noscript" });
-            } else if matches!(name.as_str(), "p" | "div" | "br" | "li" | "tr" | "h1" | "h2" | "h3" | "h4" | "section" | "article") {
+                skip_until = Some(if name == "script" {
+                    "</script"
+                } else if name == "style" {
+                    "</style"
+                } else {
+                    "</noscript"
+                });
+            } else if matches!(
+                name.as_str(),
+                "p" | "div"
+                    | "br"
+                    | "li"
+                    | "tr"
+                    | "h1"
+                    | "h2"
+                    | "h3"
+                    | "h4"
+                    | "section"
+                    | "article"
+            ) {
                 out.push('\n');
                 if name.starts_with('h') {
                     out.push_str("## ");

@@ -1,9 +1,9 @@
 //! Application state shared by the TUI and the non-interactive runner.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{Receiver, channel};
-use std::sync::Arc;
 
 use anyhow::Result;
 
@@ -24,20 +24,48 @@ use crate::util;
 
 #[derive(Debug, Clone)]
 pub enum Item {
-    User { text: String, attachments: Vec<String> },
-    Assistant { text: String, thinking: String, streaming: bool },
-    Tool { name: String, input: String, output: Option<String>, ok: bool },
-    Notice { text: String, error: bool },
+    User {
+        text: String,
+        attachments: Vec<String>,
+    },
+    Assistant {
+        text: String,
+        thinking: String,
+        streaming: bool,
+    },
+    Tool {
+        name: String,
+        input: String,
+        output: Option<String>,
+        ok: bool,
+    },
+    Notice {
+        text: String,
+        error: bool,
+    },
 }
 
 #[derive(Debug, Clone)]
 pub enum Overlay {
     /// Scrollable text panel (help, session info, hotkeys, changelog, tree).
-    Text { title: String, body: String, scroll: usize },
+    Text {
+        title: String,
+        body: String,
+        scroll: usize,
+    },
     /// Single-select list with a typed search filter.
-    Picker { title: String, items: Vec<PickerItem>, index: usize, query: String },
+    Picker {
+        title: String,
+        items: Vec<PickerItem>,
+        index: usize,
+        query: String,
+    },
     /// Multi-select list used by /scoped-models.
-    MultiPicker { title: String, items: Vec<PickerItem>, index: usize },
+    MultiPicker {
+        title: String,
+        items: Vec<PickerItem>,
+        index: usize,
+    },
     /// Settings list where Enter cycles the value.
     Settings { index: usize },
 }
@@ -135,8 +163,12 @@ impl App {
         let trust = TrustStore::load();
         let auth = AuthStore::load();
         let project_trusted = trust.is_trusted(&cwd);
-        let theme = Theme::resolve(&settings.theme, Some(&cwd), crate::theme::terminal_is_dark())
-            .unwrap_or_else(|_| Theme::hoso());
+        let theme = Theme::resolve(
+            &settings.theme,
+            Some(&cwd),
+            crate::theme::terminal_is_dark(),
+        )
+        .unwrap_or_else(|_| Theme::hoso());
         let keymap = Keymap::new(&settings);
         // Build from local config and caches only; network probes run in the
         // background so a slow or unreachable provider cannot block launch.
@@ -158,7 +190,13 @@ impl App {
                 Ok(pair) => Some(pair),
                 Err(e) => {
                     model_error = Some(format!("configured model `{spec}` is unavailable: {e:#}"));
-                    provider::resolve_initial_model(&registry, &Settings { model: None, ..settings.clone() })
+                    provider::resolve_initial_model(
+                        &registry,
+                        &Settings {
+                            model: None,
+                            ..settings.clone()
+                        },
+                    )
                 }
             },
             None => provider::resolve_initial_model(&registry, &settings),
@@ -185,7 +223,11 @@ impl App {
             Some(rx)
         };
         let web = WebContext::new(settings.web_search.clone());
-        let snapshots = if settings.snapshots { Snapshots::open(&cwd).ok().flatten() } else { None };
+        let snapshots = if settings.snapshots {
+            Snapshots::open(&cwd).ok().flatten()
+        } else {
+            None
+        };
 
         // The session file is written lazily on the first appended entry so an
         // empty session does not shadow `--continue` in listings.
@@ -256,13 +298,19 @@ impl App {
     }
 
     pub fn notice(&mut self, text: impl Into<String>) {
-        self.items.push(Item::Notice { text: text.into(), error: false });
+        self.items.push(Item::Notice {
+            text: text.into(),
+            error: false,
+        });
     }
 
     pub fn error(&mut self, text: impl Into<String>) {
         let t = text.into();
         self.status = t.clone();
-        self.items.push(Item::Notice { text: t, error: true });
+        self.items.push(Item::Notice {
+            text: t,
+            error: true,
+        });
     }
 
     pub fn status_line(&mut self, text: impl Into<String>) {
@@ -294,8 +342,12 @@ impl App {
 
     pub fn reload(&mut self) {
         self.project_trusted = self.trust.is_trusted(&self.cwd);
-        self.theme = Theme::resolve(&self.settings.theme, Some(&self.cwd), crate::theme::terminal_is_dark())
-            .unwrap_or_else(|_| Theme::hoso());
+        self.theme = Theme::resolve(
+            &self.settings.theme,
+            Some(&self.cwd),
+            crate::theme::terminal_is_dark(),
+        )
+        .unwrap_or_else(|_| Theme::hoso());
         self.keymap = Keymap::new(&self.settings);
         self.auth = AuthStore::load();
         self.registry = Registry::build_with(&self.settings, &self.auth, true, true);
@@ -304,8 +356,13 @@ impl App {
         self.extensions = extensions::discover(&self.cwd, &self.settings, self.project_trusted);
         self.templates = templates_for(&self.cwd, &self.extensions, self.project_trusted);
         self.web = WebContext::new(self.settings.web_search.clone());
-        self.mcp.connect_all(&self.cwd, &self.settings, self.project_trusted);
-        self.snapshots = if self.settings.snapshots { Snapshots::open(&self.cwd).ok().flatten() } else { None };
+        self.mcp
+            .connect_all(&self.cwd, &self.settings, self.project_trusted);
+        self.snapshots = if self.settings.snapshots {
+            Snapshots::open(&self.cwd).ok().flatten()
+        } else {
+            None
+        };
         // Keep the selected model if it still exists.
         if let Some(m) = self.model.clone() {
             match self.registry.find_model(&m.key()) {
@@ -319,7 +376,12 @@ impl App {
             self.select_first_model();
         }
         let payload = serde_json::json!({"event": "reload", "cwd": self.cwd});
-        for o in extensions::run_hooks(&self.extensions, extensions::HookEvent::Reload, &payload, &self.cwd) {
+        for o in extensions::run_hooks(
+            &self.extensions,
+            extensions::HookEvent::Reload,
+            &payload,
+            &self.cwd,
+        ) {
             if !o.message().is_empty() {
                 self.notice(format!("[{}] {}", o.hook, o.message()));
             }
@@ -396,14 +458,22 @@ impl App {
                 let text = m.text();
                 self.items.push(Item::User {
                     text: text.trim().to_string(),
-                    attachments: if images > 0 { vec![format!("{images} image(s)")] } else { vec![] },
+                    attachments: if images > 0 {
+                        vec![format!("{images} image(s)")]
+                    } else {
+                        vec![]
+                    },
                 });
             }
             Role::Assistant => {
                 let text = m.text();
                 let thinking = m.thinking();
                 if !text.trim().is_empty() || !thinking.trim().is_empty() {
-                    self.items.push(Item::Assistant { text, thinking, streaming: false });
+                    self.items.push(Item::Assistant {
+                        text,
+                        thinking,
+                        streaming: false,
+                    });
                 }
                 for (_, name, input) in m.tool_uses() {
                     self.items.push(Item::Tool {
@@ -416,7 +486,10 @@ impl App {
             }
             Role::Tool => {
                 for b in &m.content {
-                    if let crate::types::ContentBlock::ToolResult { content, is_error, .. } = b {
+                    if let crate::types::ContentBlock::ToolResult {
+                        content, is_error, ..
+                    } = b
+                    {
                         // Attach to the most recent pending tool item.
                         if let Some(Item::Tool { output, ok, .. }) = self
                             .items
@@ -435,7 +508,11 @@ impl App {
     }
 
     pub fn active_messages(&self) -> Vec<Message> {
-        let vision = self.model.as_ref().map(|m| m.supports_vision()).unwrap_or(false);
+        let vision = self
+            .model
+            .as_ref()
+            .map(|m| m.supports_vision())
+            .unwrap_or(false);
         self.session.messages_for(vision)
     }
 
@@ -570,7 +647,12 @@ impl App {
         self.composer.clear();
         self.cursor = 0;
         self.comp_index = 0;
-        if self.input_history.last().map(|h| h != &text).unwrap_or(true) {
+        if self
+            .input_history
+            .last()
+            .map(|h| h != &text)
+            .unwrap_or(true)
+        {
             self.input_history.push(text.clone());
             if self.input_history.len() > 200 {
                 self.input_history.remove(0);
@@ -593,10 +675,15 @@ impl App {
         };
         let mut content = Vec::new();
         if !clean_text.trim().is_empty() {
-            content.push(crate::types::ContentBlock::Text { text: clean_text.clone() });
+            content.push(crate::types::ContentBlock::Text {
+                text: clean_text.clone(),
+            });
         }
         content.extend(attached_blocks);
-        let user_msg = Message { role: crate::types::Role::User, content };
+        let user_msg = Message {
+            role: crate::types::Role::User,
+            content,
+        };
 
         // Extension on_user_prompt hooks may rewrite the prompt or annotate it.
         let payload = serde_json::json!({
@@ -605,7 +692,12 @@ impl App {
             "cwd": self.cwd,
             "prompt": clean_text,
         });
-        for o in extensions::run_hooks(&self.extensions, extensions::HookEvent::UserPrompt, &payload, &self.cwd) {
+        for o in extensions::run_hooks(
+            &self.extensions,
+            extensions::HookEvent::UserPrompt,
+            &payload,
+            &self.cwd,
+        ) {
             if !o.ok {
                 self.notice(format!("[{}] {}", o.hook, o.message()));
             }
@@ -621,7 +713,8 @@ impl App {
         self.turn_snapshots.clear();
 
         let history = self.active_messages();
-        let tools = crate::tools::specs(self.web.any_provider(), !self.skills.is_empty(), &self.mcp);
+        let tools =
+            crate::tools::specs(self.web.any_provider(), !self.skills.is_empty(), &self.mcp);
         let system = crate::agent::build_system_prompt(
             &self.cwd,
             &model,
@@ -670,7 +763,13 @@ impl App {
             let _ = forwarder.join();
             let _ = tx.send(WorkerMsg::Finished(res));
         });
-        self.status_line(format!("{} is thinking… (Esc to cancel)", self.model.as_ref().map(|m| m.id.clone()).unwrap_or_default()));
+        self.status_line(format!(
+            "{} is thinking… (Esc to cancel)",
+            self.model
+                .as_ref()
+                .map(|m| m.id.clone())
+                .unwrap_or_default()
+        ));
     }
 
     /// Drain worker messages. Returns true when something changed.
@@ -686,7 +785,9 @@ impl App {
                             self.provider = Some(p);
                             self.model = Some(m);
                         }
-                    } else if let Some((p, m)) = provider::resolve_initial_model(&self.registry, &self.settings) {
+                    } else if let Some((p, m)) =
+                        provider::resolve_initial_model(&self.registry, &self.settings)
+                    {
                         self.provider = Some(p);
                         self.model = Some(m);
                     }
@@ -706,7 +807,9 @@ impl App {
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {}
             }
         }
-        let Some(rx) = self.worker_rx.take() else { return changed };
+        let Some(rx) = self.worker_rx.take() else {
+            return changed;
+        };
         let mut finished = false;
         loop {
             match rx.try_recv() {
@@ -760,8 +863,14 @@ impl App {
                     ok: true,
                 });
             }
-            AgentEvent::ToolEnd { name: _, ok, output } => {
-                if let Some(Item::Tool { output: o, ok: k, .. }) = self
+            AgentEvent::ToolEnd {
+                name: _,
+                ok,
+                output,
+            } => {
+                if let Some(Item::Tool {
+                    output: o, ok: k, ..
+                }) = self
                     .items
                     .iter_mut()
                     .rev()
@@ -771,8 +880,14 @@ impl App {
                     *k = ok;
                 }
             }
-            AgentEvent::StepFinished { index, message, usage } => {
-                if let Some(Item::Assistant { streaming, .. }) = self.streaming_item.and_then(|i| self.items.get_mut(i)) {
+            AgentEvent::StepFinished {
+                index,
+                message,
+                usage,
+            } => {
+                if let Some(Item::Assistant { streaming, .. }) =
+                    self.streaming_item.and_then(|i| self.items.get_mut(i))
+                {
                     *streaming = false;
                 }
                 self.streaming_item = None;
@@ -790,7 +905,11 @@ impl App {
         if let Some(i) = self.streaming_item {
             return i;
         }
-        self.items.push(Item::Assistant { text: String::new(), thinking: String::new(), streaming: true });
+        self.items.push(Item::Assistant {
+            text: String::new(),
+            thinking: String::new(),
+            streaming: true,
+        });
         let i = self.items.len() - 1;
         self.streaming_item = Some(i);
         i
@@ -802,7 +921,11 @@ impl App {
         crate::agent::commit_turn(&mut self.session, &res);
         self.mcp = res.mcp;
         self.turn_snapshots = res.steps;
-        self.snapshots = if self.settings.snapshots { Snapshots::open(&self.cwd).ok().flatten() } else { None };
+        self.snapshots = if self.settings.snapshots {
+            Snapshots::open(&self.cwd).ok().flatten()
+        } else {
+            None
+        };
         self.running = false;
         self.streaming_item = None;
         if let Some(e) = error {
@@ -815,7 +938,10 @@ impl App {
             "~{} tokens in context · session {} · {}",
             stats.tokens_estimate,
             &self.session.header.id[..8.min(self.session.header.id.len())],
-            self.model.as_ref().map(|m| m.id.clone()).unwrap_or_default()
+            self.model
+                .as_ref()
+                .map(|m| m.id.clone())
+                .unwrap_or_default()
         ));
         // Auto-compaction check.
         if let Some(m) = &self.model {
@@ -832,7 +958,11 @@ impl App {
     }
 }
 
-fn templates_for(cwd: &Path, extensions: &[Extension], project_trusted: bool) -> Vec<CommandTemplate> {
+fn templates_for(
+    cwd: &Path,
+    extensions: &[Extension],
+    project_trusted: bool,
+) -> Vec<CommandTemplate> {
     let mut out = extensions::discover_templates(cwd, project_trusted);
     for e in extensions {
         if e.enabled {
@@ -847,7 +977,10 @@ fn paths_ensure() {
 }
 
 pub fn byte_index(s: &str, char_idx: usize) -> usize {
-    s.char_indices().nth(char_idx).map(|(i, _)| i).unwrap_or(s.len())
+    s.char_indices()
+        .nth(char_idx)
+        .map(|(i, _)| i)
+        .unwrap_or(s.len())
 }
 
 /// Copy text to the clipboard using a platform tool, falling back to OSC 52.

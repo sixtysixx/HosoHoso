@@ -51,17 +51,19 @@ pub enum HookEvent {
 
 impl HookEvent {
     pub fn parse(s: &str) -> Option<Self> {
-        Some(match s.trim().to_ascii_lowercase().replace('-', "_").as_str() {
-            "session_start" => HookEvent::SessionStart,
-            "session_end" => HookEvent::SessionEnd,
-            "user_prompt" => HookEvent::UserPrompt,
-            "tool_call" | "pre_tool" => HookEvent::ToolCall,
-            "tool_result" | "post_tool" => HookEvent::ToolResult,
-            "agent_end" | "agent_stop" => HookEvent::AgentEnd,
-            "file_change" => HookEvent::FileChange,
-            "reload" => HookEvent::Reload,
-            _ => return None,
-        })
+        Some(
+            match s.trim().to_ascii_lowercase().replace('-', "_").as_str() {
+                "session_start" => HookEvent::SessionStart,
+                "session_end" => HookEvent::SessionEnd,
+                "user_prompt" => HookEvent::UserPrompt,
+                "tool_call" | "pre_tool" => HookEvent::ToolCall,
+                "tool_result" | "post_tool" => HookEvent::ToolResult,
+                "agent_end" | "agent_stop" => HookEvent::AgentEnd,
+                "file_change" => HookEvent::FileChange,
+                "reload" => HookEvent::Reload,
+                _ => return None,
+            },
+        )
     }
     pub fn as_str(&self) -> &'static str {
         match self {
@@ -130,8 +132,16 @@ fn load_extension(dir: &Path, settings: &Settings) -> Option<Extension> {
         .name
         .clone()
         .filter(|s| !s.is_empty())
-        .or_else(|| dir.file_name().and_then(|s| s.to_str()).map(|s| s.to_string()))?;
-    let enabled = settings.extensions_enabled.get(&name).copied().unwrap_or(true);
+        .or_else(|| {
+            dir.file_name()
+                .and_then(|s| s.to_str())
+                .map(|s| s.to_string())
+        })?;
+    let enabled = settings
+        .extensions_enabled
+        .get(&name)
+        .copied()
+        .unwrap_or(true);
     let commands = manifest
         .commands
         .iter()
@@ -210,7 +220,10 @@ pub fn discover_templates(cwd: &Path, project_trusted: bool) -> Vec<CommandTempl
                 .cloned()
                 .filter(|s| !s.is_empty())
                 .unwrap_or_else(|| {
-                    f.file_stem().and_then(|s| s.to_str()).unwrap_or("template").to_string()
+                    f.file_stem()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or("template")
+                        .to_string()
                 });
             out.push(CommandTemplate {
                 name,
@@ -308,7 +321,10 @@ pub fn run_hook(
         .env("HOSO_HOOK", event.as_str())
         .env("HOSO_CWD", cwd)
         .env("HOSO_EXT_DIR", &ext.dir)
-        .env("HOSO_SESSION_ID", std::env::var("HOSO_SESSION_ID").unwrap_or_default())
+        .env(
+            "HOSO_SESSION_ID",
+            std::env::var("HOSO_SESSION_ID").unwrap_or_default(),
+        )
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -326,7 +342,11 @@ pub fn run_hook(
         }
     };
     if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(serde_json::to_string(payload).unwrap_or_default().as_bytes());
+        let _ = stdin.write_all(
+            serde_json::to_string(payload)
+                .unwrap_or_default()
+                .as_bytes(),
+        );
         let _ = stdin.flush();
     }
     let timeout = Duration::from_millis(

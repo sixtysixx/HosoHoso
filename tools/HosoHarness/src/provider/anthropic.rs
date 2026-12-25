@@ -34,9 +34,9 @@ fn build_messages(req: &ChatRequest) -> Vec<Value> {
                         ContentBlock::Text { text } if !text.is_empty() => {
                             blocks.push(json!({"type":"text","text": text}))
                         }
-                        ContentBlock::ToolUse { id, name, input } => {
-                            blocks.push(json!({"type":"tool_use","id": id, "name": name, "input": input}))
-                        }
+                        ContentBlock::ToolUse { id, name, input } => blocks.push(
+                            json!({"type":"tool_use","id": id, "name": name, "input": input}),
+                        ),
                         _ => {}
                     }
                 }
@@ -60,14 +60,16 @@ fn user_blocks(m: &Message, tool_results: bool) -> Vec<Value> {
                 "type":"image",
                 "source": {"type":"base64","media_type": media_type,"data": data}
             })),
-            ContentBlock::ToolResult { tool_use_id, content, is_error } if tool_results => {
-                blocks.push(json!({
-                    "type":"tool_result",
-                    "tool_use_id": tool_use_id,
-                    "content": content,
-                    "is_error": is_error
-                }))
-            }
+            ContentBlock::ToolResult {
+                tool_use_id,
+                content,
+                is_error,
+            } if tool_results => blocks.push(json!({
+                "type":"tool_result",
+                "tool_use_id": tool_use_id,
+                "content": content,
+                "is_error": is_error
+            })),
             _ => {}
         }
     }
@@ -168,7 +170,9 @@ pub fn stream_chat(
     let mut reader = resp.body_mut().as_reader();
     let mut chunk = [0u8; 4096];
     'outer: loop {
-        let n = reader.read(&mut chunk).context("reading Anthropic SSE stream")?;
+        let n = reader
+            .read(&mut chunk)
+            .context("reading Anthropic SSE stream")?;
         if n == 0 {
             break;
         }
@@ -183,9 +187,13 @@ pub fn stream_chat(
                 event_name = ev.trim().to_string();
                 continue;
             }
-            let Some(data) = line.strip_prefix("data:") else { continue };
+            let Some(data) = line.strip_prefix("data:") else {
+                continue;
+            };
             let data = data.trim();
-            let Ok(v) = serde_json::from_str::<Value>(data) else { continue };
+            let Ok(v) = serde_json::from_str::<Value>(data) else {
+                continue;
+            };
             let kind = v
                 .get("type")
                 .and_then(|t| t.as_str())
@@ -214,10 +222,20 @@ pub fn stream_chat(
                     let index = v.get("index").and_then(|i| i.as_u64()).unwrap_or(0) as usize;
                     if let Some(cb) = v.get("content_block") {
                         if cb.get("type").and_then(|t| t.as_str()) == Some("tool_use") {
-                            let id = cb.get("id").and_then(|i| i.as_str()).unwrap_or("").to_string();
-                            let name =
-                                cb.get("name").and_then(|n| n.as_str()).unwrap_or("").to_string();
-                            on_event(StreamEvent::ToolUseStart { id: id.clone(), name: name.clone() });
+                            let id = cb
+                                .get("id")
+                                .and_then(|i| i.as_str())
+                                .unwrap_or("")
+                                .to_string();
+                            let name = cb
+                                .get("name")
+                                .and_then(|n| n.as_str())
+                                .unwrap_or("")
+                                .to_string();
+                            on_event(StreamEvent::ToolUseStart {
+                                id: id.clone(),
+                                name: name.clone(),
+                            });
                             tools.push((index, id, name, String::new()));
                         } else if cb.get("type").and_then(|t| t.as_str()) == Some("text") {
                             if let Some(t) = cb.get("text").and_then(|t| t.as_str()) {
@@ -243,7 +261,8 @@ pub fn stream_chat(
                                 }
                             }
                             Some("input_json_delta") => {
-                                if let Some(p) = delta.get("partial_json").and_then(|t| t.as_str()) {
+                                if let Some(p) = delta.get("partial_json").and_then(|t| t.as_str())
+                                {
                                     if let Some(slot) = tools.iter_mut().find(|t| t.0 == index) {
                                         slot.3.push_str(p);
                                         on_event(StreamEvent::ToolUseDelta {

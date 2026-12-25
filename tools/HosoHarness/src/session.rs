@@ -75,18 +75,35 @@ impl Entry {
         }
     }
     pub fn message(msg: Message, parent: Option<&str>) -> Entry {
-        Entry { message: Some(msg), ..Entry::base("message", parent) }
+        Entry {
+            message: Some(msg),
+            ..Entry::base("message", parent)
+        }
     }
     pub fn model_change(model: &str, parent: Option<&str>) -> Entry {
-        Entry { model: Some(model.to_string()), ..Entry::base("model_change", parent) }
+        Entry {
+            model: Some(model.to_string()),
+            ..Entry::base("model_change", parent)
+        }
     }
     pub fn thinking_change(thinking: &str, parent: Option<&str>) -> Entry {
-        Entry { thinking: Some(thinking.to_string()), ..Entry::base("thinking_change", parent) }
+        Entry {
+            thinking: Some(thinking.to_string()),
+            ..Entry::base("thinking_change", parent)
+        }
     }
     pub fn session_name(name: &str, parent: Option<&str>) -> Entry {
-        Entry { name: Some(name.to_string()), ..Entry::base("session_name", parent) }
+        Entry {
+            name: Some(name.to_string()),
+            ..Entry::base("session_name", parent)
+        }
     }
-    pub fn compaction(summary: &str, first_kept: Option<&str>, tokens_before: u64, parent: Option<&str>) -> Entry {
+    pub fn compaction(
+        summary: &str,
+        first_kept: Option<&str>,
+        tokens_before: u64,
+        parent: Option<&str>,
+    ) -> Entry {
         Entry {
             summary: Some(summary.to_string()),
             first_kept_entry_id: first_kept.map(|s| s.to_string()),
@@ -95,10 +112,17 @@ impl Entry {
         }
     }
     pub fn branch_summary(summary: &str, parent: Option<&str>) -> Entry {
-        Entry { summary: Some(summary.to_string()), ..Entry::base("branch_summary", parent) }
+        Entry {
+            summary: Some(summary.to_string()),
+            ..Entry::base("branch_summary", parent)
+        }
     }
     pub fn custom(custom_type: &str, data: Value, parent: Option<&str>) -> Entry {
-        Entry { custom_type: Some(custom_type.to_string()), data: Some(data), ..Entry::base("custom", parent) }
+        Entry {
+            custom_type: Some(custom_type.to_string()),
+            data: Some(data),
+            ..Entry::base("custom", parent)
+        }
     }
 
     pub fn preview(&self) -> String {
@@ -113,8 +137,13 @@ impl Entry {
                     };
                     let body = m.text();
                     let body = if body.trim().is_empty() {
-                        let tools: Vec<String> = m.tool_uses().into_iter().map(|(_, n, _)| n).collect();
-                        if tools.is_empty() { "(no text)".to_string() } else { format!("→ tools: {}", tools.join(", ")) }
+                        let tools: Vec<String> =
+                            m.tool_uses().into_iter().map(|(_, n, _)| n).collect();
+                        if tools.is_empty() {
+                            "(no text)".to_string()
+                        } else {
+                            format!("→ tools: {}", tools.join(", "))
+                        }
                     } else {
                         util::first_line(&body, 70)
                     };
@@ -122,12 +151,20 @@ impl Entry {
                 }
                 None => "message".into(),
             },
-            "compaction" => format!("[compaction] {}", util::first_line(self.summary.as_deref().unwrap_or(""), 60)),
+            "compaction" => format!(
+                "[compaction] {}",
+                util::first_line(self.summary.as_deref().unwrap_or(""), 60)
+            ),
             "session_name" => format!("[name] {}", self.name.clone().unwrap_or_default()),
             "model_change" => format!("[model] {}", self.model.clone().unwrap_or_default()),
-            "thinking_change" => format!("[thinking] {}", self.thinking.clone().unwrap_or_default()),
+            "thinking_change" => {
+                format!("[thinking] {}", self.thinking.clone().unwrap_or_default())
+            }
             "branch_summary" => "[branch summary]".into(),
-            "custom" => format!("[{}]", self.custom_type.clone().unwrap_or_else(|| "custom".into())),
+            "custom" => format!(
+                "[{}]",
+                self.custom_type.clone().unwrap_or_else(|| "custom".into())
+            ),
             other => format!("[{other}]"),
         }
     }
@@ -236,18 +273,29 @@ impl Session {
     fn read_leaf_state(&self) -> Option<Option<String>> {
         let raw = std::fs::read_to_string(self.state_path()).ok()?;
         let v: Value = serde_json::from_str(&raw).ok()?;
-        Some(v.get("leaf").and_then(|l| l.as_str()).map(|s| s.to_string()))
+        Some(
+            v.get("leaf")
+                .and_then(|l| l.as_str())
+                .map(|s| s.to_string()),
+        )
     }
 
     pub fn write_leaf_state(&mut self) {
         // The sidecar only records a leaf that differs from the newest entry
         // (i.e. after branch navigation); appending resets it to the last entry.
-        let at_tail = self.entries.last().map(|e| Some(&e.id) == self.leaf.as_ref()).unwrap_or(true);
+        let at_tail = self
+            .entries
+            .last()
+            .map(|e| Some(&e.id) == self.leaf.as_ref())
+            .unwrap_or(true);
         if at_tail {
             let _ = std::fs::remove_file(self.state_path());
         } else {
             let payload = serde_json::json!({ "leaf": self.leaf });
-            let _ = std::fs::write(self.state_path(), serde_json::to_string(&payload).unwrap_or_default());
+            let _ = std::fs::write(
+                self.state_path(),
+                serde_json::to_string(&payload).unwrap_or_default(),
+            );
         }
         self.leaf_persisted = true;
     }
@@ -260,7 +308,10 @@ impl Session {
         let line = serde_json::to_string(&entry)?;
         use std::io::Write;
         let fresh = !self.path.exists();
-        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&self.path)?;
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.path)?;
         if fresh {
             // The header must come first in the JSONL file.
             let mut header_line = serde_json::to_string(&self.header)?;
@@ -308,7 +359,9 @@ impl Session {
             if guard > 10_000 {
                 break;
             }
-            let Some(e) = self.entries.iter().find(|e| e.id == id) else { break };
+            let Some(e) = self.entries.iter().find(|e| e.id == id) else {
+                break;
+            };
             chain.push(e);
             cur = e.parent_id.clone();
         }
@@ -338,14 +391,10 @@ impl Session {
                     let summary = e.summary.clone().unwrap_or_default();
                     // Keep messages produced by entries at/after the boundary entry.
                     let drop_count = match e.first_kept_entry_id.as_ref() {
-                        Some(keep) => {
-                            match chain.iter().position(|c| &c.id == keep) {
-                                Some(bi) => {
-                                    chain[..bi].iter().filter(|c| c.kind == "message").count()
-                                }
-                                None => out.len(),
-                            }
-                        }
+                        Some(keep) => match chain.iter().position(|c| &c.id == keep) {
+                            Some(bi) => chain[..bi].iter().filter(|c| c.kind == "message").count(),
+                            None => out.len(),
+                        },
                         None => out.len(),
                     };
                     let drop_count = drop_count.min(out.len());
@@ -380,7 +429,10 @@ impl Session {
                                 out.push(Message::system(
                                     "Bitmap frames of the compacted history follow; read them if the summary is not enough.",
                                 ));
-                                out.push(Message { role: Role::User, content: images });
+                                out.push(Message {
+                                    role: Role::User,
+                                    content: images,
+                                });
                             }
                         }
                     }
@@ -395,7 +447,13 @@ impl Session {
         self.active_chain()
             .into_iter()
             .rev()
-            .find(|e| e.kind == "message" && e.message.as_ref().map(|m| m.role == Role::Assistant).unwrap_or(false))
+            .find(|e| {
+                e.kind == "message"
+                    && e.message
+                        .as_ref()
+                        .map(|m| m.role == Role::Assistant)
+                        .unwrap_or(false)
+            })
             .and_then(|e| e.message.as_ref().map(|m| m.text()))
             .filter(|t| !t.trim().is_empty())
     }
@@ -453,7 +511,13 @@ impl Session {
         self.active_chain()
             .into_iter()
             .rev()
-            .find_map(|e| if e.kind == "model_change" { e.model.clone() } else { None })
+            .find_map(|e| {
+                if e.kind == "model_change" {
+                    e.model.clone()
+                } else {
+                    None
+                }
+            })
             .or_else(|| self.header.model.clone())
     }
 
@@ -461,7 +525,13 @@ impl Session {
         self.active_chain()
             .into_iter()
             .rev()
-            .find_map(|e| if e.kind == "thinking_change" { e.thinking.clone() } else { None })
+            .find_map(|e| {
+                if e.kind == "thinking_change" {
+                    e.thinking.clone()
+                } else {
+                    None
+                }
+            })
             .or_else(|| self.header.thinking.clone())
     }
 
@@ -474,9 +544,15 @@ impl Session {
                     .iter()
                     .map(|b| match b {
                         crate::types::ContentBlock::Text { text } => estimate_tokens(text),
-                        crate::types::ContentBlock::Thinking { thinking } => estimate_tokens(thinking),
-                        crate::types::ContentBlock::ToolUse { input, .. } => estimate_tokens(&input.to_string()),
-                        crate::types::ContentBlock::ToolResult { content, .. } => estimate_tokens(content),
+                        crate::types::ContentBlock::Thinking { thinking } => {
+                            estimate_tokens(thinking)
+                        }
+                        crate::types::ContentBlock::ToolUse { input, .. } => {
+                            estimate_tokens(&input.to_string())
+                        }
+                        crate::types::ContentBlock::ToolResult { content, .. } => {
+                            estimate_tokens(content)
+                        }
                         crate::types::ContentBlock::Image { .. } => 1200,
                     })
                     .sum::<u64>()
@@ -565,7 +641,12 @@ impl Session {
     }
 
     /// Append a compaction entry and move the leaf to it.
-    pub fn append_compaction(&mut self, summary: &str, first_kept: Option<&str>, tokens_before: u64) -> Result<String> {
+    pub fn append_compaction(
+        &mut self,
+        summary: &str,
+        first_kept: Option<&str>,
+        tokens_before: u64,
+    ) -> Result<String> {
         let parent = self.leaf.clone();
         let e = Entry::compaction(summary, first_kept, tokens_before, parent.as_deref());
         self.append(e)
@@ -574,7 +655,11 @@ impl Session {
     /// Render the session tree for `/tree`.
     pub fn render_tree(&self) -> String {
         let mut out = String::new();
-        let roots: Vec<&Entry> = self.entries.iter().filter(|e| e.parent_id.is_none()).collect();
+        let roots: Vec<&Entry> = self
+            .entries
+            .iter()
+            .filter(|e| e.parent_id.is_none())
+            .collect();
         for r in roots {
             self.render_branch(r, 0, &mut out, &mut Vec::new());
         }
@@ -601,7 +686,11 @@ impl Session {
             e.id,
             e.preview()
         ));
-        for child in self.entries.iter().filter(|c| c.parent_id.as_deref() == Some(e.id.as_str())) {
+        for child in self
+            .entries
+            .iter()
+            .filter(|c| c.parent_id.as_deref() == Some(e.id.as_str()))
+        {
             self.render_branch(child, depth + 1, out, seen);
         }
     }
@@ -627,15 +716,25 @@ impl SessionStats {
         s.push_str(&format!("Session:   {}\n", self.id));
         s.push_str(&format!(
             "Name:      {}\n",
-            if self.name.is_empty() { "(unnamed)" } else { &self.name }
+            if self.name.is_empty() {
+                "(unnamed)"
+            } else {
+                &self.name
+            }
         ));
         s.push_str(&format!("Directory: {}\n", self.cwd));
         s.push_str(&format!("File:      {}\n", self.path.display()));
         s.push_str(&format!("Created:   {}\n", util::pretty_ts(&self.created)));
-        s.push_str(&format!("Entries:   {} ({} on active branch)\n", self.entries, self.active_entries));
+        s.push_str(&format!(
+            "Entries:   {} ({} on active branch)\n",
+            self.entries, self.active_entries
+        ));
         s.push_str(&format!("Messages:  {}\n", self.messages));
         s.push_str(&format!("Tokens:    ~{}\n", self.tokens_estimate));
-        s.push_str(&format!("Model:     {}\n", self.model.clone().unwrap_or_else(|| "(none)".into())));
+        s.push_str(&format!(
+            "Model:     {}\n",
+            self.model.clone().unwrap_or_else(|| "(none)".into())
+        ));
         s
     }
 }
@@ -655,7 +754,9 @@ pub struct SessionSummary {
 pub fn list_sessions(cwd: &Path) -> Vec<SessionSummary> {
     let dir = paths::session_dir_for(cwd);
     let mut out = Vec::new();
-    let Ok(rd) = std::fs::read_dir(&dir) else { return out };
+    let Ok(rd) = std::fs::read_dir(&dir) else {
+        return out;
+    };
     for e in rd.flatten() {
         let p = e.path();
         if p.extension().and_then(|s| s.to_str()) != Some("jsonl") {

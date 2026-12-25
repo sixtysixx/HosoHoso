@@ -22,7 +22,9 @@ fn python() -> Option<&'static str> {
 }
 
 fn script_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("mock_mcp_server.py")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("mock_mcp_server.py")
 }
 
 #[test]
@@ -45,9 +47,13 @@ fn stdio_mcp_server_lists_and_calls_tools() {
     let names: Vec<&str> = client.tools.iter().map(|t| t.name.as_str()).collect();
     assert_eq!(names, vec!["echo", "add"]);
 
-    let echoed = client.call_tool("echo", &serde_json::json!({"text": "hello mcp"})).unwrap();
+    let echoed = client
+        .call_tool("echo", &serde_json::json!({"text": "hello mcp"}))
+        .unwrap();
     assert_eq!(echoed, "hello mcp");
-    let sum = client.call_tool("add", &serde_json::json!({"a": 2, "b": 3})).unwrap();
+    let sum = client
+        .call_tool("add", &serde_json::json!({"a": 2, "b": 3}))
+        .unwrap();
     assert_eq!(sum, "5");
     // unknown tool surfaces an error
     assert!(client.call_tool("nope", &serde_json::json!({})).is_err());
@@ -100,10 +106,16 @@ fn registry_exposes_mcp_tools_and_dispatches() {
     let (server, tool) = parse_tool_name("mcp__mock__echo").unwrap();
     assert_eq!(server, "mock");
     assert_eq!(tool, "echo");
-    let out = reg.call("mock", "echo", &serde_json::json!({"text": "via registry"})).unwrap();
+    let out = reg
+        .call("mock", "echo", &serde_json::json!({"text": "via registry"}))
+        .unwrap();
     assert_eq!(out, "via registry");
     let out = reg
-        .call("deferred", "invoke", &serde_json::json!({"tool": "add", "arguments": {"a": 4, "b": 6}}))
+        .call(
+            "deferred",
+            "invoke",
+            &serde_json::json!({"tool": "add", "arguments": {"a": 4, "b": 6}}),
+        )
         .unwrap();
     assert_eq!(out, "10");
 
@@ -111,5 +123,9 @@ fn registry_exposes_mcp_tools_and_dispatches() {
     let mut settings2 = settings.clone();
     reg.set_enabled("mock", &mut settings2, false);
     assert!(!reg.clients.contains_key("mock"));
-    assert!(reg.tool_specs().iter().all(|s| !s.name.starts_with("mcp__mock__")));
+    assert!(
+        reg.tool_specs()
+            .iter()
+            .all(|s| !s.name.starts_with("mcp__mock__"))
+    );
 }

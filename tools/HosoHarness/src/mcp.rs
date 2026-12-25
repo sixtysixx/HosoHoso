@@ -39,7 +39,11 @@ pub struct McpServerConfig {
     pub enabled: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exposure: Option<String>,
-    #[serde(rename = "toolExposure", default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "toolExposure",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
     pub tool_exposure: Option<Vec<String>>,
     #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
@@ -107,7 +111,11 @@ pub struct ResolvedServer {
     pub origin: &'static str,
 }
 
-pub fn resolve_servers(cwd: &Path, settings: &Settings, project_trusted: bool) -> Vec<ResolvedServer> {
+pub fn resolve_servers(
+    cwd: &Path,
+    settings: &Settings,
+    project_trusted: bool,
+) -> Vec<ResolvedServer> {
     let user = McpFile::load(&paths::mcp_path()).unwrap_or_default();
     let project = if project_trusted {
         McpFile::load(&paths::project_paths(cwd).mcp).unwrap_or_default()
@@ -123,7 +131,11 @@ pub fn resolve_servers(cwd: &Path, settings: &Settings, project_trusted: bool) -
         if let Some(en) = settings.mcp_enabled.get(name) {
             cfg.enabled = Some(*en);
         }
-        out.push(ResolvedServer { name: name.clone(), config: cfg, origin: "user" });
+        out.push(ResolvedServer {
+            name: name.clone(),
+            config: cfg,
+            origin: "user",
+        });
     }
     for (name, cfg) in &project.servers {
         if user.servers.contains_key(name) {
@@ -133,7 +145,11 @@ pub fn resolve_servers(cwd: &Path, settings: &Settings, project_trusted: bool) -
         if let Some(en) = settings.mcp_enabled.get(name) {
             cfg.enabled = Some(*en);
         }
-        out.push(ResolvedServer { name: name.clone(), config: cfg, origin: "project" });
+        out.push(ResolvedServer {
+            name: name.clone(),
+            config: cfg,
+            origin: "project",
+        });
     }
     out.sort_by(|a, b| a.name.cmp(&b.name));
     out
@@ -202,7 +218,11 @@ impl McpClient {
                     headers.push(("Authorization".into(), format!("Bearer {tok}")));
                 }
             }
-            Transport::Http { url: url.clone(), headers, session_id: None }
+            Transport::Http {
+                url: url.clone(),
+                headers,
+                session_id: None,
+            }
         } else if let Some(command) = &config.command {
             let mut cmd = Command::new(command);
             cmd.args(&config.args);
@@ -217,7 +237,11 @@ impl McpClient {
                 .with_context(|| format!("spawning MCP server `{name}` ({command})"))?;
             let stdin = child.stdin.take().ok_or_else(|| anyhow!("no stdin"))?;
             let stdout = child.stdout.take().ok_or_else(|| anyhow!("no stdout"))?;
-            Transport::Stdio { child, stdin, stdout: BufReader::new(stdout) }
+            Transport::Stdio {
+                child,
+                stdin,
+                stdout: BufReader::new(stdout),
+            }
         } else {
             bail!("MCP server `{name}` has neither `command` nor `url`");
         };
@@ -249,7 +273,11 @@ impl McpClient {
         if let Some(info) = init.get("serverInfo") {
             let n = info.get("name").and_then(|v| v.as_str()).unwrap_or(name);
             let v = info.get("version").and_then(|v| v.as_str()).unwrap_or("");
-            client.server_info = if v.is_empty() { n.to_string() } else { format!("{n} {v}") };
+            client.server_info = if v.is_empty() {
+                n.to_string()
+            } else {
+                format!("{n} {v}")
+            };
         }
         client.notify("notifications/initialized", json!({}))?;
         client.connected = true;
@@ -275,7 +303,10 @@ impl McpClient {
         if let Some(err) = resp.get("error") {
             bail!("{}", err);
         }
-        let is_error = resp.get("isError").and_then(|v| v.as_bool()).unwrap_or(false);
+        let is_error = resp
+            .get("isError")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
         let text = render_content(resp.get("content"));
         if is_error {
             bail!("{text}");
@@ -321,7 +352,11 @@ impl McpClient {
                     }
                 }
             }
-            Transport::Http { url, headers, session_id } => {
+            Transport::Http {
+                url,
+                headers,
+                session_id,
+            } => {
                 let body = serde_json::to_string(&msg)?;
                 let parsed = http_rpc(url, headers, session_id.as_deref(), &body)?;
                 Ok(parsed.get("result").cloned().unwrap_or(Value::Null))
@@ -337,7 +372,11 @@ impl McpClient {
                 stdin.flush()?;
                 Ok(())
             }
-            Transport::Http { url, headers, session_id } => {
+            Transport::Http {
+                url,
+                headers,
+                session_id,
+            } => {
                 let body = serde_json::to_string(msg)?;
                 http_rpc(url, headers, session_id.as_deref(), &body)?;
                 Ok(())
@@ -388,7 +427,11 @@ fn render_content(content: Option<&Value>) -> String {
         Some(Value::Array(items)) => items
             .iter()
             .map(|item| match item.get("type").and_then(|t| t.as_str()) {
-                Some("text") => item.get("text").and_then(|t| t.as_str()).unwrap_or("").to_string(),
+                Some("text") => item
+                    .get("text")
+                    .and_then(|t| t.as_str())
+                    .unwrap_or("")
+                    .to_string(),
                 Some(kind) => format!("[{kind}]"),
                 None => item.to_string(),
             })
@@ -444,8 +487,12 @@ fn http_rpc(
         }
         bail!("no JSON-RPC response in SSE stream from {url}");
     }
-    let v: Value = serde_json::from_str(&text)
-        .with_context(|| format!("invalid JSON from {url}: {}", text.chars().take(200).collect::<String>()))?;
+    let v: Value = serde_json::from_str(&text).with_context(|| {
+        format!(
+            "invalid JSON from {url}: {}",
+            text.chars().take(200).collect::<String>()
+        )
+    })?;
     Ok(v)
 }
 
@@ -489,7 +536,10 @@ impl McpRegistry {
                     }))
                 })
                 .collect();
-            handles.into_iter().map(|h| h.join().unwrap_or_else(|_| (String::new(), None))).collect()
+            handles
+                .into_iter()
+                .map(|h| h.join().unwrap_or_else(|_| (String::new(), None)))
+                .collect()
         });
         for (name, result) in results {
             match result {
@@ -507,7 +557,8 @@ impl McpRegistry {
 
     pub fn connect_one(&mut self, name: &str) {
         let Some(server) = self.servers.get(name).cloned() else {
-            self.errors.insert(name.to_string(), "unknown server".into());
+            self.errors
+                .insert(name.to_string(), "unknown server".into());
             return;
         };
         if !server.config.is_enabled() {
@@ -560,7 +611,9 @@ impl McpRegistry {
     pub fn tool_specs(&self) -> Vec<ToolSpec> {
         let mut out = Vec::new();
         for (name, client) in &self.clients {
-            let Some(server) = self.servers.get(name) else { continue };
+            let Some(server) = self.servers.get(name) else {
+                continue;
+            };
             let allowed: Option<&Vec<String>> = server.config.tool_exposure.as_ref();
             match server.config.exposure_mode() {
                 "off" | "hidden" => {}
@@ -615,8 +668,13 @@ impl McpRegistry {
             .clients
             .get_mut(server)
             .ok_or_else(|| anyhow!("MCP server `{server}` is not connected"))?;
-        if tool == "invoke" && self.servers.get(server).map(|s| s.config.exposure_mode()) == Some("deferred") {
-            let inner = args.get("tool").and_then(|t| t.as_str()).ok_or_else(|| anyhow!("missing `tool`"))?;
+        if tool == "invoke"
+            && self.servers.get(server).map(|s| s.config.exposure_mode()) == Some("deferred")
+        {
+            let inner = args
+                .get("tool")
+                .and_then(|t| t.as_str())
+                .ok_or_else(|| anyhow!("missing `tool`"))?;
             let inner_args = args.get("arguments").cloned().unwrap_or(json!({}));
             return client.call_tool(inner, &inner_args);
         }
@@ -636,7 +694,15 @@ impl McpRegistry {
 }
 
 pub fn sanitize(name: &str) -> String {
-    name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' }).collect()
+    name.chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
 }
 
 /// Parse `mcp__<server>__<tool>` into its parts.

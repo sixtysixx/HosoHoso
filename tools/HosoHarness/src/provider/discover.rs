@@ -23,7 +23,10 @@ fn cache_path(provider: &str) -> std::path::PathBuf {
 }
 
 fn now_secs() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 fn read_cache(provider: &str) -> Option<Vec<ModelInfo>> {
@@ -67,7 +70,9 @@ pub fn probe_models(p: &Provider, force: bool) -> Option<Vec<ModelInfo>> {
 
 fn fetch_models(p: &Provider) -> Option<Vec<ModelInfo>> {
     let url = format!("{}/models", p.base_url.trim_end_matches('/'));
-    let mut req = agent(Duration::from_secs(8)).get(&url).header("accept", "application/json");
+    let mut req = agent(Duration::from_secs(8))
+        .get(&url)
+        .header("accept", "application/json");
     match p.api {
         ApiKind::AnthropicMessages => {
             req = req.header("anthropic-version", "2023-06-01");
@@ -140,14 +145,45 @@ fn fetch_models(p: &Provider) -> Option<Vec<ModelInfo>> {
 
 pub fn infer_vision(id: &str) -> bool {
     let id = id.to_ascii_lowercase();
-    ["vision", "-vl", "gpt-4o", "gpt-4.1", "gpt-5", "claude", "gemini", "pixtral", "llava", "qwen2-vl", "qwen-vl", "internvl", "llama-4", "muse", "grok-2-vision", "grok-4"]
-        .iter()
-        .any(|k| id.contains(k))
+    [
+        "vision",
+        "-vl",
+        "gpt-4o",
+        "gpt-4.1",
+        "gpt-5",
+        "claude",
+        "gemini",
+        "pixtral",
+        "llava",
+        "qwen2-vl",
+        "qwen-vl",
+        "internvl",
+        "llama-4",
+        "muse",
+        "grok-2-vision",
+        "grok-4",
+    ]
+    .iter()
+    .any(|k| id.contains(k))
 }
 
 pub fn infer_reasoning(id: &str) -> bool {
     let id = id.to_ascii_lowercase();
-    ["o1", "o3", "o4", "reason", "thinking", "r1", "qwq", "deepseek-r", "-r1", "claude-opus", "claude-sonnet-4", "gpt-5", "gemini-2.5"]
-        .iter()
-        .any(|k| id.contains(k))
+    [
+        "o1",
+        "o3",
+        "o4",
+        "reason",
+        "thinking",
+        "r1",
+        "qwq",
+        "deepseek-r",
+        "-r1",
+        "claude-opus",
+        "claude-sonnet-4",
+        "gpt-5",
+        "gemini-2.5",
+    ]
+    .iter()
+    .any(|k| id.contains(k))
 }

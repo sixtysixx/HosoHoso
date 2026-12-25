@@ -123,15 +123,19 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>, depth: usize) {
 fn load_skill(path: &Path, source: SkillSource) -> Option<Skill> {
     let raw = std::fs::read_to_string(path).ok()?;
     let (fields, _body) = frontmatter::parse(&raw);
-    let name = fields.get("name").cloned().filter(|s| !s.is_empty()).unwrap_or_else(|| {
-        path.parent()
-            .filter(|p| p.join("SKILL.md") == path)
-            .and_then(|p| p.file_name())
-            .or_else(|| path.file_stem())
-            .and_then(|s| s.to_str())
-            .unwrap_or("skill")
-            .to_string()
-    });
+    let name = fields
+        .get("name")
+        .cloned()
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| {
+            path.parent()
+                .filter(|p| p.join("SKILL.md") == path)
+                .and_then(|p| p.file_name())
+                .or_else(|| path.file_stem())
+                .and_then(|s| s.to_str())
+                .unwrap_or("skill")
+                .to_string()
+        });
     let description = fields
         .get("description")
         .cloned()
@@ -141,7 +145,10 @@ fn load_skill(path: &Path, source: SkillSource) -> Option<Skill> {
         .get("disable-model-invocation")
         .map(|v| v == "true")
         .unwrap_or(false);
-    let allowed_tools = fields.get("allowed-tools").map(|v| frontmatter::list(v)).unwrap_or_default();
+    let allowed_tools = fields
+        .get("allowed-tools")
+        .map(|v| frontmatter::list(v))
+        .unwrap_or_default();
     Some(Skill {
         name,
         description,

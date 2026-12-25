@@ -41,8 +41,16 @@ pub fn build_transcript(messages: &[Message]) -> String {
             }
             Role::Tool => {
                 for b in &m.content {
-                    if let ContentBlock::ToolResult { tool_use_id, content, .. } = b {
-                        out.push_str(&format!("Tool({tool_use_id}): {}\n", content.replace('\n', " ")));
+                    if let ContentBlock::ToolResult {
+                        tool_use_id,
+                        content,
+                        ..
+                    } = b
+                    {
+                        out.push_str(&format!(
+                            "Tool({tool_use_id}): {}\n",
+                            content.replace('\n', " ")
+                        ));
                     }
                 }
             }
@@ -79,7 +87,10 @@ pub fn summarize(
     let mut user = String::from("Summarize the conversation below.\n\n");
     if let Some(i) = instructions {
         if !i.trim().is_empty() {
-            user.push_str(&format!("Additional instructions for the summary:\n{}\n\n", i.trim()));
+            user.push_str(&format!(
+                "Additional instructions for the summary:\n{}\n\n",
+                i.trim()
+            ));
         }
     }
     user.push_str("<conversation>\n");
@@ -128,7 +139,11 @@ pub struct SnapCompactOutcome {
 }
 
 /// Render discarded history into bitmap frames with `oxi-snapcompact`.
-pub fn snapcompact(transcript: &str, model_id: &str, max_frames: u32) -> Result<SnapCompactOutcome> {
+pub fn snapcompact(
+    transcript: &str,
+    model_id: &str,
+    max_frames: u32,
+) -> Result<SnapCompactOutcome> {
     let prepared = oxi_snapcompact::prepare(transcript, 2_000, 400_000);
     let options = oxi_snapcompact::CompactOptions {
         model_id: model_id.to_string(),

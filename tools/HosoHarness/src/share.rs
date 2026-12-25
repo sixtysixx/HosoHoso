@@ -40,9 +40,17 @@ pub fn share(session: &Session, settings: &Settings) -> Result<String> {
         .send_json(&payload)
         .with_context(|| format!("uploading session to {endpoint}"))?;
     let text = resp.body_mut().read_to_string()?;
-    let v: serde_json::Value = serde_json::from_str(&text)
-        .with_context(|| format!("unexpected share response: {}", text.chars().take(200).collect::<String>()))?;
-    if let Some(url) = v.get("url").or_else(|| v.get("link")).and_then(|u| u.as_str()) {
+    let v: serde_json::Value = serde_json::from_str(&text).with_context(|| {
+        format!(
+            "unexpected share response: {}",
+            text.chars().take(200).collect::<String>()
+        )
+    })?;
+    if let Some(url) = v
+        .get("url")
+        .or_else(|| v.get("link"))
+        .and_then(|u| u.as_str())
+    {
         return Ok(url.to_string());
     }
     bail!("share endpoint did not return a `url`: {text}")

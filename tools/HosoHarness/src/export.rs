@@ -38,7 +38,10 @@ fn render_blocks(m: &Message) -> String {
     for b in &m.content {
         match b {
             ContentBlock::Text { text } => {
-                out.push_str(&format!("<div class=\"text\">{}</div>", escape(text).replace('\n', "<br>")));
+                out.push_str(&format!(
+                    "<div class=\"text\">{}</div>",
+                    escape(text).replace('\n', "<br>")
+                ));
             }
             ContentBlock::Thinking { thinking } => {
                 out.push_str(&format!(
@@ -59,7 +62,9 @@ fn render_blocks(m: &Message) -> String {
                     escape(&serde_json::to_string_pretty(input).unwrap_or_default())
                 ));
             }
-            ContentBlock::ToolResult { content, is_error, .. } => {
+            ContentBlock::ToolResult {
+                content, is_error, ..
+            } => {
                 out.push_str(&format!(
                     "<details class=\"tool{}\"><summary>tool result</summary><pre>{}</pre></details>",
                     if *is_error { " error" } else { "" },
@@ -73,9 +78,12 @@ fn render_blocks(m: &Message) -> String {
 
 /// Render a session as a self-contained HTML page.
 pub fn to_html(session: &Session, theme: &Theme) -> String {
-    let title = session
-        .current_name()
-        .unwrap_or_else(|| format!("Session {}", &session.header.id[..8.min(session.header.id.len())]));
+    let title = session.current_name().unwrap_or_else(|| {
+        format!(
+            "Session {}",
+            &session.header.id[..8.min(session.header.id.len())]
+        )
+    });
     let mut body = String::new();
     for m in session.messages() {
         let role = role_label(m.role);

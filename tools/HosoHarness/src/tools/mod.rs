@@ -27,10 +27,16 @@ pub struct ToolOutcome {
 
 impl ToolOutcome {
     pub fn ok(content: impl Into<String>) -> Self {
-        Self { content: content.into(), is_error: false }
+        Self {
+            content: content.into(),
+            is_error: false,
+        }
     }
     pub fn err(content: impl Into<String>) -> Self {
-        Self { content: content.into(), is_error: true }
+        Self {
+            content: content.into(),
+            is_error: true,
+        }
     }
 }
 
@@ -176,7 +182,10 @@ pub fn dispatch(name: &str, args: &Value, rt: &mut ToolRuntime) -> ToolOutcome {
                 .get("max_results")
                 .and_then(|v| v.as_u64())
                 .unwrap_or(rt.web.cfg.max_results as u64) as u32;
-            let recency = args.get("recency_minutes").and_then(|v| v.as_u64()).map(|v| v as u32);
+            let recency = args
+                .get("recency_minutes")
+                .and_then(|v| v.as_u64())
+                .map(|v| v as u32);
             rt.web.search(&q, max, recency).map(|results| {
                 let mut s = format!("{} result(s) for `{q}`\n\n", results.len());
                 for r in &results {
@@ -194,11 +203,20 @@ pub fn dispatch(name: &str, args: &Value, rt: &mut ToolRuntime) -> ToolOutcome {
             };
             match rt.skills.iter().find(|s| s.name == name) {
                 Some(skill) => skill.load_body().map(|b| {
-                    format!("# Skill: {}\n\n{}\n\n(skill directory: {})", skill.name, b, skill.dir.display())
+                    format!(
+                        "# Skill: {}\n\n{}\n\n(skill directory: {})",
+                        skill.name,
+                        b,
+                        skill.dir.display()
+                    )
                 }),
                 None => Err(anyhow::anyhow!(
                     "unknown skill `{name}` (available: {})",
-                    rt.skills.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join(", ")
+                    rt.skills
+                        .iter()
+                        .map(|s| s.name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 )),
             }
         }

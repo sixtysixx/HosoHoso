@@ -52,13 +52,22 @@ pub struct Message {
 
 impl Message {
     pub fn user(text: impl Into<String>) -> Self {
-        Message { role: Role::User, content: vec![ContentBlock::text(text)] }
+        Message {
+            role: Role::User,
+            content: vec![ContentBlock::text(text)],
+        }
     }
     pub fn assistant(text: impl Into<String>) -> Self {
-        Message { role: Role::Assistant, content: vec![ContentBlock::text(text)] }
+        Message {
+            role: Role::Assistant,
+            content: vec![ContentBlock::text(text)],
+        }
     }
     pub fn system(text: impl Into<String>) -> Self {
-        Message { role: Role::System, content: vec![ContentBlock::text(text)] }
+        Message {
+            role: Role::System,
+            content: vec![ContentBlock::text(text)],
+        }
     }
 
     /// Concatenate every text block.
@@ -121,10 +130,23 @@ pub enum StopReason {
 pub enum StreamEvent {
     TextDelta(String),
     ThinkingDelta(String),
-    ToolUseStart { id: String, name: String },
-    ToolUseDelta { id: String, partial_json: String },
-    ToolUseEnd { id: String, name: String, input: serde_json::Value },
-    Done { stop: StopReason, usage: Usage },
+    ToolUseStart {
+        id: String,
+        name: String,
+    },
+    ToolUseDelta {
+        id: String,
+        partial_json: String,
+    },
+    ToolUseEnd {
+        id: String,
+        name: String,
+        input: serde_json::Value,
+    },
+    Done {
+        stop: StopReason,
+        usage: Usage,
+    },
     Failed(String),
 }
 
@@ -168,14 +190,19 @@ impl MessageBuilder {
             }
             StreamEvent::Failed(msg) => {
                 self.stop = Some(StopReason::Error);
-                self.blocks.push(ContentBlock::Text { text: format!("\n[error] {msg}") });
+                self.blocks.push(ContentBlock::Text {
+                    text: format!("\n[error] {msg}"),
+                });
             }
             _ => {}
         }
     }
 
     pub fn finish(self, role: Role) -> Message {
-        Message { role, content: self.blocks }
+        Message {
+            role,
+            content: self.blocks,
+        }
     }
 }
 

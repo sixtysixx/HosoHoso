@@ -173,8 +173,13 @@ impl Theme {
     }
 
     pub fn available(project: Option<&Path>) -> Vec<String> {
-        let mut names: Vec<String> =
-            vec!["hoso".into(), "hoso-light".into(), "dark".into(), "light".into(), "system".into()];
+        let mut names: Vec<String> = vec![
+            "hoso".into(),
+            "hoso-light".into(),
+            "dark".into(),
+            "light".into(),
+            "system".into(),
+        ];
         for (n, _) in Self::load_custom(project) {
             if !names.contains(&n) {
                 names.push(n);
@@ -250,7 +255,10 @@ impl Theme {
                 return Ok(t);
             }
         }
-        anyhow::bail!("unknown theme `{spec}` (available: {})", Theme::available(project).join(", "))
+        anyhow::bail!(
+            "unknown theme `{spec}` (available: {})",
+            Theme::available(project).join(", ")
+        )
     }
 
     pub fn color(spec: &str) -> Color {
@@ -292,19 +300,27 @@ impl Theme {
         Style::default().fg(Self::color(spec))
     }
     pub fn base(&self) -> Style {
-        Style::default().fg(Self::color(&self.fg)).bg(Self::color(&self.bg))
+        Style::default()
+            .fg(Self::color(&self.fg))
+            .bg(Self::color(&self.bg))
     }
     pub fn panel_style(&self) -> Style {
-        Style::default().fg(Self::color(&self.fg)).bg(Self::color(&self.panel))
+        Style::default()
+            .fg(Self::color(&self.fg))
+            .bg(Self::color(&self.panel))
     }
     pub fn dim_style(&self) -> Style {
         Style::default().fg(Self::color(&self.dim))
     }
     pub fn accent_style(&self) -> Style {
-        Style::default().fg(Self::color(&self.accent)).add_modifier(Modifier::BOLD)
+        Style::default()
+            .fg(Self::color(&self.accent))
+            .add_modifier(Modifier::BOLD)
     }
     pub fn user_style(&self) -> Style {
-        Style::default().fg(Self::color(&self.user)).add_modifier(Modifier::BOLD)
+        Style::default()
+            .fg(Self::color(&self.user))
+            .add_modifier(Modifier::BOLD)
     }
     pub fn tool_style(&self) -> Style {
         Style::default().fg(Self::color(&self.tool))
@@ -319,7 +335,11 @@ impl Theme {
         Style::default().fg(Self::color(&self.error))
     }
     pub fn border_style(&self, focused: bool) -> Style {
-        let c = if focused { &self.border_focus } else { &self.border };
+        let c = if focused {
+            &self.border_focus
+        } else {
+            &self.border
+        };
         Style::default().fg(Self::color(c))
     }
 

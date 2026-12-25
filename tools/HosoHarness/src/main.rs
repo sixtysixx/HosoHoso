@@ -120,10 +120,19 @@ enum McpCommand {
         command: Vec<String>,
     },
     /// Add a streamable HTTP server.
-    AddHttp { name: String, url: String },
-    Remove { name: String },
-    Enable { name: String },
-    Disable { name: String },
+    AddHttp {
+        name: String,
+        url: String,
+    },
+    Remove {
+        name: String,
+    },
+    Enable {
+        name: String,
+    },
+    Disable {
+        name: String,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -227,7 +236,9 @@ fn print_items(app: &App) {
         match item {
             Item::User { text, .. } => println!("❯ {text}"),
             Item::Assistant { text, .. } => println!("{text}"),
-            Item::Tool { name, output, ok, .. } => {
+            Item::Tool {
+                name, output, ok, ..
+            } => {
                 if let Some(o) = output {
                     let status = if *ok { "ok" } else { "error" };
                     let first = o.lines().take(3).collect::<Vec<_>>().join("\n  ");
@@ -257,7 +268,10 @@ fn run_subcommand(cmd: &Command, cli: &Cli) -> Result<()> {
                 let trusted = hosoharness::config::TrustStore::load().is_trusted(&cwd);
                 let servers = mcp::resolve_servers(&cwd, &settings, trusted);
                 if servers.is_empty() {
-                    println!("No MCP servers configured ({})", paths::mcp_path().display());
+                    println!(
+                        "No MCP servers configured ({})",
+                        paths::mcp_path().display()
+                    );
                 }
                 for s in servers {
                     let transport = s
@@ -270,7 +284,11 @@ fn run_subcommand(cmd: &Command, cli: &Cli) -> Result<()> {
                         "{:<16} {:<8} {:<9} exposure={:<9} {}",
                         s.name,
                         s.origin,
-                        if s.config.is_enabled() { "enabled" } else { "disabled" },
+                        if s.config.is_enabled() {
+                            "enabled"
+                        } else {
+                            "disabled"
+                        },
                         s.config.exposure_mode(),
                         transport
                     );
@@ -300,7 +318,10 @@ fn run_subcommand(cmd: &Command, cli: &Cli) -> Result<()> {
                     ..Default::default()
                 };
                 mcp::upsert_user_server(name, cfg)?;
-                println!("Added MCP server `{name}` to {}", paths::mcp_path().display());
+                println!(
+                    "Added MCP server `{name}` to {}",
+                    paths::mcp_path().display()
+                );
             }
             McpCommand::AddHttp { name, url } => {
                 let cfg = mcp::McpServerConfig {
@@ -314,7 +335,14 @@ fn run_subcommand(cmd: &Command, cli: &Cli) -> Result<()> {
             }
             McpCommand::Remove { name } => {
                 let removed = mcp::remove_user_server(name)?;
-                println!("{}", if removed { "Removed" } else { "No such server:" });
+                println!(
+                    "{}",
+                    if removed {
+                        "Removed"
+                    } else {
+                        "No such server:"
+                    }
+                );
                 println!("{name}");
             }
             McpCommand::Enable { name } => set_enabled(name, true)?,
@@ -347,69 +375,103 @@ fn run_subcommand(cmd: &Command, cli: &Cli) -> Result<()> {
             }
         },
         Command::ImportOmp { path, no_sessions } => {
-            let src = match path.clone().or_else(hosoharness::omp_import::default_source) {
+            let src = match path
+                .clone()
+                .or_else(hosoharness::omp_import::default_source)
+            {
                 Some(p) => p,
                 None => {
-                    eprintln!("could not determine the omp agent directory; pass a path explicitly");
+                    eprintln!(
+                        "could not determine the omp agent directory; pass a path explicitly"
+                    );
                     std::process::exit(2);
                 }
             };
-            let opts = hosoharness::omp_import::ImportOptions { sessions: !*no_sessions };
+            let opts = hosoharness::omp_import::ImportOptions {
+                sessions: !*no_sessions,
+            };
             let report = hosoharness::omp_import::import_agent_dir_with(&src, opts)?;
             print!("{}", report.render());
         }
         Command::ImportPi { path, no_sessions } => {
-            let src = match path.clone().or_else(hosoharness::omp_import::default_pi_source) {
+            let src = match path
+                .clone()
+                .or_else(hosoharness::omp_import::default_pi_source)
+            {
                 Some(p) => p,
                 None => {
                     eprintln!("could not determine the Pi agent directory; pass a path explicitly");
                     std::process::exit(2);
                 }
             };
-            let opts = hosoharness::omp_import::ImportOptions { sessions: !*no_sessions };
+            let opts = hosoharness::omp_import::ImportOptions {
+                sessions: !*no_sessions,
+            };
             let report = hosoharness::omp_import::import_pi_agent_dir_with(&src, opts)?;
             print!("{}", report.render());
         }
         Command::ImportOpencode { path, no_sessions } => {
-            let src = match path.clone().or_else(hosoharness::opencode_import::default_source) {
+            let src = match path
+                .clone()
+                .or_else(hosoharness::opencode_import::default_source)
+            {
                 Some(p) => p,
                 None => {
-                    eprintln!("could not determine the opencode data directory; pass a path explicitly");
+                    eprintln!(
+                        "could not determine the opencode data directory; pass a path explicitly"
+                    );
                     std::process::exit(2);
                 }
             };
-            let opts = hosoharness::opencode_import::OpencodeOptions { sessions: !*no_sessions };
+            let opts = hosoharness::opencode_import::OpencodeOptions {
+                sessions: !*no_sessions,
+            };
             let report = hosoharness::opencode_import::import_opencode_dir_with(&src, opts, None)?;
             print!("{}", report.render());
         }
         Command::ImportClaude { path, no_sessions } => {
-            let src = match path.clone().or_else(hosoharness::claude_import::default_source) {
+            let src = match path
+                .clone()
+                .or_else(hosoharness::claude_import::default_source)
+            {
                 Some(p) => p,
                 None => {
-                    eprintln!("could not determine the Claude Code directory; pass a path explicitly");
+                    eprintln!(
+                        "could not determine the Claude Code directory; pass a path explicitly"
+                    );
                     std::process::exit(2);
                 }
             };
-            let opts = hosoharness::omp_import::ImportOptions { sessions: !*no_sessions };
+            let opts = hosoharness::omp_import::ImportOptions {
+                sessions: !*no_sessions,
+            };
             let report = hosoharness::claude_import::import_claude_dir_with(&src, opts)?;
             print!("{}", report.render());
         }
         Command::ImportCodex { path, no_sessions } => {
-            let src = match path.clone().or_else(hosoharness::codex_import::default_source) {
+            let src = match path
+                .clone()
+                .or_else(hosoharness::codex_import::default_source)
+            {
                 Some(p) => p,
                 None => {
                     eprintln!("could not determine the Codex directory; pass a path explicitly");
                     std::process::exit(2);
                 }
             };
-            let opts = hosoharness::omp_import::ImportOptions { sessions: !*no_sessions };
+            let opts = hosoharness::omp_import::ImportOptions {
+                sessions: !*no_sessions,
+            };
             let report = hosoharness::codex_import::import_codex_dir_with(&src, opts)?;
             print!("{}", report.render());
         }
         Command::List => {
             let auth = hosoharness::config::AuthStore::load();
             let reg = provider::Registry::build(&settings, &auth, false);
-            println!("Themes:     {}", hosoharness::theme::Theme::available(Some(&cwd)).join(", "));
+            println!(
+                "Themes:     {}",
+                hosoharness::theme::Theme::available(Some(&cwd)).join(", ")
+            );
             let trusted = hosoharness::config::TrustStore::load().is_trusted(&cwd);
             let skills = hosoharness::skills::discover(&cwd, trusted);
             println!(
@@ -417,7 +479,11 @@ fn run_subcommand(cmd: &Command, cli: &Cli) -> Result<()> {
                 if skills.is_empty() {
                     "(none)".to_string()
                 } else {
-                    skills.iter().map(|s| s.name.clone()).collect::<Vec<_>>().join(", ")
+                    skills
+                        .iter()
+                        .map(|s| s.name.clone())
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 }
             );
             let exts = hosoharness::extensions::discover(&cwd, &settings, trusted);
@@ -426,7 +492,10 @@ fn run_subcommand(cmd: &Command, cli: &Cli) -> Result<()> {
                 if exts.is_empty() {
                     "(none)".to_string()
                 } else {
-                    exts.iter().map(|e| e.name.clone()).collect::<Vec<_>>().join(", ")
+                    exts.iter()
+                        .map(|e| e.name.clone())
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 }
             );
             let servers = mcp::resolve_servers(&cwd, &settings, trusted);
@@ -435,15 +504,27 @@ fn run_subcommand(cmd: &Command, cli: &Cli) -> Result<()> {
                 if servers.is_empty() {
                     "(none)".to_string()
                 } else {
-                    servers.iter().map(|s| s.name.clone()).collect::<Vec<_>>().join(", ")
+                    servers
+                        .iter()
+                        .map(|s| s.name.clone())
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 }
             );
             println!("Providers:  {}", reg.provider_ids().join(", "));
             println!(
                 "Models:     {}",
-                reg.models().iter().map(|m| m.key()).collect::<Vec<_>>().join(", ")
+                reg.models()
+                    .iter()
+                    .map(|m| m.key())
+                    .collect::<Vec<_>>()
+                    .join(", ")
             );
-            println!("Commands:   prefix `{}` ({} built-in)", settings.prefix(), hosoharness::commands::COMMANDS.len());
+            println!(
+                "Commands:   prefix `{}` ({} built-in)",
+                settings.prefix(),
+                hosoharness::commands::COMMANDS.len()
+            );
             println!("Data dir:   {}", paths::home().display());
         }
     }
@@ -459,7 +540,10 @@ fn set_enabled(name: &str, enabled: bool) -> Result<()> {
         Some(cfg) => {
             cfg.enabled = Some(enabled);
             file.save(&path)?;
-            println!("MCP server `{name}` {}.", if enabled { "enabled" } else { "disabled" });
+            println!(
+                "MCP server `{name}` {}.",
+                if enabled { "enabled" } else { "disabled" }
+            );
         }
         None => {
             eprintln!("no user-level MCP server named `{name}`");

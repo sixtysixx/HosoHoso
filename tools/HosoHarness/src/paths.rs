@@ -10,7 +10,9 @@ pub fn home() -> PathBuf {
             return PathBuf::from(v);
         }
     }
-    dirs::home_dir().unwrap_or_else(|| PathBuf::from(".")).join(".hosoharness")
+    dirs::home_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join(".hosoharness")
 }
 
 pub fn ensure_dirs() -> std::io::Result<()> {

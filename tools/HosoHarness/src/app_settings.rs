@@ -15,7 +15,11 @@ impl App {
 
     pub fn settings_items(&self) -> Vec<(String, String, String)> {
         vec![
-            ("Theme".into(), self.settings.theme.clone(), "colour palette for the UI and exports".into()),
+            (
+                "Theme".into(),
+                self.settings.theme.clone(),
+                "colour palette for the UI and exports".into(),
+            ),
             (
                 "Snapshots".into(),
                 on_off(self.settings.snapshots).into(),
@@ -36,15 +40,31 @@ impl App {
                 self.settings.prefix(),
                 "character that introduces commands".into(),
             ),
-            ("Leader key".into(), self.settings.leader_key.clone(), "prefix for leader shortcuts".into()),
-            ("Thinking".into(), self.settings.thinking.as_str().into(), "default reasoning effort".into()),
+            (
+                "Leader key".into(),
+                self.settings.leader_key.clone(),
+                "prefix for leader shortcuts".into(),
+            ),
+            (
+                "Thinking".into(),
+                self.settings.thinking.as_str().into(),
+                "default reasoning effort".into(),
+            ),
             (
                 "Compact threshold".into(),
                 format!("{}%", self.settings.compact_threshold_percent),
                 "context usage that warns to compact".into(),
             ),
-            ("Max steps".into(), self.settings.max_steps.to_string(), "tool round trips per prompt".into()),
-            ("Banner".into(), on_off(self.settings.show_banner).into(), "show the startup banner".into()),
+            (
+                "Max steps".into(),
+                self.settings.max_steps.to_string(),
+                "tool round trips per prompt".into(),
+            ),
+            (
+                "Banner".into(),
+                on_off(self.settings.show_banner).into(),
+                "show the startup banner".into(),
+            ),
             (
                 "Model".into(),
                 crate::app::model_label(self.model.as_ref()),
@@ -62,10 +82,17 @@ impl App {
         match index {
             0 => {
                 let names = crate::theme::Theme::available(Some(&self.cwd));
-                let cur = names.iter().position(|n| n == &self.settings.theme).unwrap_or(0);
+                let cur = names
+                    .iter()
+                    .position(|n| n == &self.settings.theme)
+                    .unwrap_or(0);
                 let next = names[(cur + 1) % names.len()].clone();
                 self.settings.theme = next.clone();
-                match crate::theme::Theme::resolve(&next, Some(&self.cwd), crate::theme::terminal_is_dark()) {
+                match crate::theme::Theme::resolve(
+                    &next,
+                    Some(&self.cwd),
+                    crate::theme::terminal_is_dark(),
+                ) {
                     Ok(t) => self.theme = t,
                     Err(e) => self.error(format!("{e:#}")),
                 }
@@ -75,12 +102,18 @@ impl App {
             3 => self.settings.auto_discovery = !self.settings.auto_discovery,
             4 => {
                 let opts = ["/", "|", "!", ":", "."];
-                let cur = opts.iter().position(|o| *o == self.settings.slash_prefix).unwrap_or(0);
+                let cur = opts
+                    .iter()
+                    .position(|o| *o == self.settings.slash_prefix)
+                    .unwrap_or(0);
                 self.settings.slash_prefix = opts[(cur + 1) % opts.len()].to_string();
             }
             5 => {
                 let opts = ["ctrl+x", "ctrl+b", "ctrl+space", "alt+x"];
-                let cur = opts.iter().position(|o| *o == self.settings.leader_key).unwrap_or(0);
+                let cur = opts
+                    .iter()
+                    .position(|o| *o == self.settings.leader_key)
+                    .unwrap_or(0);
                 self.settings.leader_key = opts[(cur + 1) % opts.len()].to_string();
                 self.keymap = crate::keybinds::Keymap::new(&self.settings);
             }
@@ -91,12 +124,18 @@ impl App {
             }
             7 => {
                 let opts = [60u8, 70, 75, 80, 85, 90, 95];
-                let cur = opts.iter().position(|o| *o == self.settings.compact_threshold_percent).unwrap_or(3);
+                let cur = opts
+                    .iter()
+                    .position(|o| *o == self.settings.compact_threshold_percent)
+                    .unwrap_or(3);
                 self.settings.compact_threshold_percent = opts[(cur + 1) % opts.len()];
             }
             8 => {
                 let opts = [8u32, 12, 16, 24, 32, 48, 64];
-                let cur = opts.iter().position(|o| *o == self.settings.max_steps).unwrap_or(1);
+                let cur = opts
+                    .iter()
+                    .position(|o| *o == self.settings.max_steps)
+                    .unwrap_or(1);
                 self.settings.max_steps = opts[(cur + 1) % opts.len()];
             }
             9 => self.settings.show_banner = !self.settings.show_banner,
@@ -134,7 +173,9 @@ impl App {
                         "{}{}{}",
                         if m.supports_vision() { "vision " } else { "" },
                         if m.reasoning { "reasoning " } else { "" },
-                        m.context_window.map(|c| format!("{}k ctx", c / 1000)).unwrap_or_default()
+                        m.context_window
+                            .map(|c| format!("{}k ctx", c / 1000))
+                            .unwrap_or_default()
                     )
                     .trim()
                     .to_string(),
@@ -144,7 +185,12 @@ impl App {
             let current = self.model.as_ref().map(|m| m.key()).unwrap_or_default();
             let index = items.iter().position(|i| i.value == current).unwrap_or(0);
             self.picker_action = Some(PickerAction::Model);
-            self.overlay = Some(Overlay::Picker { title: "Select model".into(), items, index, query: String::new() });
+            self.overlay = Some(Overlay::Picker {
+                title: "Select model".into(),
+                items,
+                index,
+                query: String::new(),
+            });
             return;
         }
         match self.registry.find_model(spec) {
@@ -190,11 +236,23 @@ impl App {
             .iter()
             .map(|m| {
                 let key = m.key();
-                let mark = if self.settings.scoped_models.contains(&key) { "[x]" } else { "[ ]" };
-                PickerItem { label: format!("{mark} {key}"), hint: String::new(), value: key }
+                let mark = if self.settings.scoped_models.contains(&key) {
+                    "[x]"
+                } else {
+                    "[ ]"
+                };
+                PickerItem {
+                    label: format!("{mark} {key}"),
+                    hint: String::new(),
+                    value: key,
+                }
             })
             .collect();
-        self.overlay = Some(Overlay::MultiPicker { title: "Scoped models (Enter toggles, Esc closes)".into(), items, index: 0 });
+        self.overlay = Some(Overlay::MultiPicker {
+            title: "Scoped models (Enter toggles, Esc closes)".into(),
+            items,
+            index: 0,
+        });
     }
 
     pub fn cmd_login(&mut self, args: &str) {
@@ -221,7 +279,12 @@ impl App {
                     }
                 }
                 self.picker_action = Some(PickerAction::Login);
-                self.overlay = Some(Overlay::Picker { title: "Add provider authentication".into(), items, index: 0, query: String::new() });
+                self.overlay = Some(Overlay::Picker {
+                    title: "Add provider authentication".into(),
+                    items,
+                    index: 0,
+                    query: String::new(),
+                });
             }
             Some(prov) => self.login_with(&prov, key.as_deref()),
         }
@@ -249,7 +312,9 @@ impl App {
                     .providers
                     .get(provider)
                     .and_then(|p| p.api_key_env.clone())
-                    .unwrap_or_else(|| format!("{}_API_KEY", provider.to_uppercase().replace('-', "_")))
+                    .unwrap_or_else(|| {
+                        format!("{}_API_KEY", provider.to_uppercase().replace('-', "_"))
+                    })
             });
         match std::env::var(&env_name) {
             Ok(v) if !v.trim().is_empty() => {
@@ -282,10 +347,19 @@ impl App {
         }
         let items: Vec<PickerItem> = keys
             .into_iter()
-            .map(|k| PickerItem { label: k.clone(), hint: "saved in auth.json".into(), value: k })
+            .map(|k| PickerItem {
+                label: k.clone(),
+                hint: "saved in auth.json".into(),
+                value: k,
+            })
             .collect();
         self.picker_action = Some(PickerAction::Logout);
-        self.overlay = Some(Overlay::Picker { title: "Remove provider authentication".into(), items, index: 0, query: String::new() });
+        self.overlay = Some(Overlay::Picker {
+            title: "Remove provider authentication".into(),
+            items,
+            index: 0,
+            query: String::new(),
+        });
     }
 
     pub fn close_overlay(&mut self) {
@@ -295,61 +369,140 @@ impl App {
     }
 
     pub fn overlay_key(&mut self, code: KeyCode) -> bool {
-        let Some(overlay) = self.overlay.clone() else { return false };
+        let Some(overlay) = self.overlay.clone() else {
+            return false;
+        };
         match overlay {
-            Overlay::Text { title, body, scroll } => match code {
+            Overlay::Text {
+                title,
+                body,
+                scroll,
+            } => match code {
                 KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q') => self.close_overlay(),
                 KeyCode::Up | KeyCode::Char('k') => {
-                    self.overlay = Some(Overlay::Text { title, body, scroll: scroll.saturating_sub(1) });
+                    self.overlay = Some(Overlay::Text {
+                        title,
+                        body,
+                        scroll: scroll.saturating_sub(1),
+                    });
                 }
                 KeyCode::Down | KeyCode::Char('j') => {
-                    self.overlay = Some(Overlay::Text { title, body, scroll: scroll + 1 });
+                    self.overlay = Some(Overlay::Text {
+                        title,
+                        body,
+                        scroll: scroll + 1,
+                    });
                 }
                 KeyCode::PageUp => {
-                    self.overlay = Some(Overlay::Text { title, body, scroll: scroll.saturating_sub(10) });
+                    self.overlay = Some(Overlay::Text {
+                        title,
+                        body,
+                        scroll: scroll.saturating_sub(10),
+                    });
                 }
                 KeyCode::PageDown => {
-                    self.overlay = Some(Overlay::Text { title, body, scroll: scroll + 10 });
+                    self.overlay = Some(Overlay::Text {
+                        title,
+                        body,
+                        scroll: scroll + 10,
+                    });
                 }
                 _ => {}
             },
-            Overlay::Picker { title, items, index, mut query } => match code {
+            Overlay::Picker {
+                title,
+                items,
+                index,
+                mut query,
+            } => match code {
                 KeyCode::Esc => self.close_overlay(),
                 KeyCode::Up => {
                     let count = filtered_picker(&items, &query).len();
-                    let i = if count == 0 || index == 0 { count.saturating_sub(1) } else { index - 1 };
-                    self.overlay = Some(Overlay::Picker { title, items, index: i, query });
+                    let i = if count == 0 || index == 0 {
+                        count.saturating_sub(1)
+                    } else {
+                        index - 1
+                    };
+                    self.overlay = Some(Overlay::Picker {
+                        title,
+                        items,
+                        index: i,
+                        query,
+                    });
                 }
                 KeyCode::Down => {
                     let count = filtered_picker(&items, &query).len();
-                    let i = if count == 0 { 0 } else if index + 1 >= count { 0 } else { index + 1 };
-                    self.overlay = Some(Overlay::Picker { title, items, index: i, query });
+                    let i = if count == 0 {
+                        0
+                    } else if index + 1 >= count {
+                        0
+                    } else {
+                        index + 1
+                    };
+                    self.overlay = Some(Overlay::Picker {
+                        title,
+                        items,
+                        index: i,
+                        query,
+                    });
                 }
                 KeyCode::Backspace => {
                     query.pop();
-                    self.overlay = Some(Overlay::Picker { title, items, index: 0, query });
+                    self.overlay = Some(Overlay::Picker {
+                        title,
+                        items,
+                        index: 0,
+                        query,
+                    });
                 }
                 KeyCode::Char(c) => {
                     query.push(c);
-                    self.overlay = Some(Overlay::Picker { title, items, index: 0, query });
+                    self.overlay = Some(Overlay::Picker {
+                        title,
+                        items,
+                        index: 0,
+                        query,
+                    });
                 }
                 KeyCode::Enter => self.picker_confirm(),
                 _ => {}
             },
-            Overlay::MultiPicker { title, mut items, mut index } => match code {
+            Overlay::MultiPicker {
+                title,
+                mut items,
+                mut index,
+            } => match code {
                 KeyCode::Esc => self.close_overlay(),
                 KeyCode::Up | KeyCode::Char('k') => {
-                    index = if index == 0 { items.len().saturating_sub(1) } else { index - 1 };
-                    self.overlay = Some(Overlay::MultiPicker { title, items, index });
+                    index = if index == 0 {
+                        items.len().saturating_sub(1)
+                    } else {
+                        index - 1
+                    };
+                    self.overlay = Some(Overlay::MultiPicker {
+                        title,
+                        items,
+                        index,
+                    });
                 }
                 KeyCode::Down | KeyCode::Char('j') => {
-                    index = if index + 1 >= items.len() { 0 } else { index + 1 };
-                    self.overlay = Some(Overlay::MultiPicker { title, items, index });
+                    index = if index + 1 >= items.len() {
+                        0
+                    } else {
+                        index + 1
+                    };
+                    self.overlay = Some(Overlay::MultiPicker {
+                        title,
+                        items,
+                        index,
+                    });
                 }
                 KeyCode::Enter => {
                     if let Some(item) = items.get_mut(index) {
                         let key = item.value.clone();
-                        if let Some(pos) = self.settings.scoped_models.iter().position(|k| k == &key) {
+                        if let Some(pos) =
+                            self.settings.scoped_models.iter().position(|k| k == &key)
+                        {
                             self.settings.scoped_models.remove(pos);
                             item.label = format!("[ ] {key}");
                         } else {
@@ -358,14 +511,22 @@ impl App {
                         }
                         let _ = self.settings.save();
                     }
-                    self.overlay = Some(Overlay::MultiPicker { title, items, index });
+                    self.overlay = Some(Overlay::MultiPicker {
+                        title,
+                        items,
+                        index,
+                    });
                 }
                 _ => {}
             },
             Overlay::Settings { index } => match code {
                 KeyCode::Esc => self.close_overlay(),
                 KeyCode::Up | KeyCode::Char('k') => {
-                    let i = if index == 0 { SETTINGS_COUNT - 1 } else { index - 1 };
+                    let i = if index == 0 {
+                        SETTINGS_COUNT - 1
+                    } else {
+                        index - 1
+                    };
                     self.overlay = Some(Overlay::Settings { index: i });
                 }
                 KeyCode::Down | KeyCode::Char('j') => {
@@ -386,7 +547,15 @@ impl App {
     }
 
     pub fn picker_confirm(&mut self) {
-        let Some(Overlay::Picker { items, index, query, .. }) = self.overlay.clone() else { return };
+        let Some(Overlay::Picker {
+            items,
+            index,
+            query,
+            ..
+        }) = self.overlay.clone()
+        else {
+            return;
+        };
         let filtered = filtered_picker(&items, &query);
         let Some(item) = filtered.get(index).cloned() else {
             self.close_overlay();
@@ -395,14 +564,16 @@ impl App {
         let action = self.picker_action.clone();
         self.close_overlay();
         match action {
-            Some(PickerAction::Resume) => match crate::session::Session::load(std::path::Path::new(&item.value)) {
-                Ok(s) => {
-                    let id = s.header.id.clone();
-                    let _ = self.load_session(s);
-                    self.notice(format!("Resumed session {}.", &id[..8.min(id.len())]));
+            Some(PickerAction::Resume) => {
+                match crate::session::Session::load(std::path::Path::new(&item.value)) {
+                    Ok(s) => {
+                        let id = s.header.id.clone();
+                        let _ = self.load_session(s);
+                        self.notice(format!("Resumed session {}.", &id[..8.min(id.len())]));
+                    }
+                    Err(e) => self.error(format!("failed to load session: {e:#}")),
                 }
-                Err(e) => self.error(format!("failed to load session: {e:#}")),
-            },
+            }
             Some(PickerAction::Model) => self.cmd_model(&item.value),
             Some(PickerAction::Fork) => {
                 let text = self

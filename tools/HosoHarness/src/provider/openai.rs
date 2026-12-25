@@ -23,7 +23,10 @@ fn build_messages(req: &ChatRequest) -> Vec<Value> {
         match m.role {
             Role::System => out.push(json!({"role":"system","content": m.text()})),
             Role::User => {
-                let has_image = m.content.iter().any(|b| matches!(b, ContentBlock::Image { .. }));
+                let has_image = m
+                    .content
+                    .iter()
+                    .any(|b| matches!(b, ContentBlock::Image { .. }));
                 if has_image {
                     let mut parts = Vec::new();
                     for b in &m.content {
@@ -59,13 +62,22 @@ fn build_messages(req: &ChatRequest) -> Vec<Value> {
                 if calls.is_empty() {
                     out.push(json!({"role":"assistant","content": text}));
                 } else {
-                    let content = if text.is_empty() { Value::Null } else { json!(text) };
+                    let content = if text.is_empty() {
+                        Value::Null
+                    } else {
+                        json!(text)
+                    };
                     out.push(json!({"role":"assistant","content": content, "tool_calls": calls}));
                 }
             }
             Role::Tool => {
                 for b in &m.content {
-                    if let ContentBlock::ToolResult { tool_use_id, content, is_error } = b {
+                    if let ContentBlock::ToolResult {
+                        tool_use_id,
+                        content,
+                        is_error,
+                    } = b
+                    {
                         let mut c = content.clone();
                         if *is_error {
                             c = format!("ERROR: {c}");
@@ -133,7 +145,10 @@ pub fn stream_chat(
     req: &ChatRequest,
     on_event: &mut dyn FnMut(StreamEvent),
 ) -> Result<()> {
-    let url = format!("{}/chat/completions", provider.base_url.trim_end_matches('/'));
+    let url = format!(
+        "{}/chat/completions",
+        provider.base_url.trim_end_matches('/')
+    );
     let body = build_body(req);
     let agent = ureq::Agent::config_builder()
         .timeout_connect(Some(std::time::Duration::from_secs(10)))
@@ -182,13 +197,17 @@ pub fn stream_chat(
             if line.is_empty() {
                 continue;
             }
-            let Some(data) = line.strip_prefix("data:") else { continue };
+            let Some(data) = line.strip_prefix("data:") else {
+                continue;
+            };
             let data = data.trim();
             if data == "[DONE]" {
                 saw_done = true;
                 break;
             }
-            let Ok(v) = serde_json::from_str::<Value>(data) else { continue };
+            let Ok(v) = serde_json::from_str::<Value>(data) else {
+                continue;
+            };
             if let Some(err) = v.get("error") {
                 let msg = err
                     .get("message")
@@ -210,7 +229,9 @@ pub fn stream_chat(
                         .unwrap_or(usage.output_tokens);
                 }
             }
-            let Some(choice) = v.get("choices").and_then(|c| c.get(0)) else { continue };
+            let Some(choice) = v.get("choices").and_then(|c| c.get(0)) else {
+                continue;
+            };
             if let Some(delta) = choice.get("delta") {
                 if let Some(text) = delta.get("content").and_then(|t| t.as_str()) {
                     if !text.is_empty() {
@@ -292,9 +313,17 @@ pub fn stream_chat(
             slot.id
         };
         let input: Value = serde_json::from_str(&slot.args).unwrap_or_else(|_| {
-            if slot.args.trim().is_empty() { json!({}) } else { json!({"__raw": slot.args}) }
+            if slot.args.trim().is_empty() {
+                json!({})
+            } else {
+                json!({"__raw": slot.args})
+            }
         });
-        on_event(StreamEvent::ToolUseEnd { id, name: slot.name, input });
+        on_event(StreamEvent::ToolUseEnd {
+            id,
+            name: slot.name,
+            input,
+        });
     }
     let stop = stop.unwrap_or(StopReason::EndTurn);
     on_event(StreamEvent::Done { stop, usage });

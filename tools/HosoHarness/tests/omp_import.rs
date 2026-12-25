@@ -11,7 +11,8 @@ use hosoharness::types::{ContentBlock, Role};
 use serde_json::{Value, json};
 
 fn temp_home(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("hoso-test-{tag}-{}", uuid::Uuid::new_v4().simple()));
+    let dir =
+        std::env::temp_dir().join(format!("hoso-test-{tag}-{}", uuid::Uuid::new_v4().simple()));
     fs::create_dir_all(&dir).unwrap();
     // SAFETY: tests run serially with isolated homes.
     unsafe { std::env::set_var("HOSO_HARNESS_HOME", &dir) };
@@ -90,7 +91,11 @@ fn sample_omp_fixture(home: &Path) -> (PathBuf, PathBuf) {
     )
     .unwrap();
     fs::create_dir_all(src.join("rules")).unwrap();
-    fs::write(src.join("rules").join("rule.md"), "---\nname: rule\n---\nUse bun.\n").unwrap();
+    fs::write(
+        src.join("rules").join("rule.md"),
+        "---\nname: rule\n---\nUse bun.\n",
+    )
+    .unwrap();
 
     // config.yml.
     fs::write(
@@ -160,19 +165,30 @@ fn imports_omp_workspace_resources_and_sessions() {
     assert_eq!(report.rules_skipped, 1);
     assert_eq!(report.sessions, 1);
     assert_eq!(report.sessions_skipped, 0);
-    assert!(report.session_errors.is_empty(), "{:?}", report.session_errors);
+    assert!(
+        report.session_errors.is_empty(),
+        "{:?}",
+        report.session_errors
+    );
 
     // Providers + auth.
-    let models: Value = serde_json::from_str(&fs::read_to_string(paths::models_path()).unwrap()).unwrap();
+    let models: Value =
+        serde_json::from_str(&fs::read_to_string(paths::models_path()).unwrap()).unwrap();
     let provs = models["providers"].as_object().unwrap();
-    assert_eq!(provs["custom.test"]["baseUrl"], "https://api.test.example/v1");
+    assert_eq!(
+        provs["custom.test"]["baseUrl"],
+        "https://api.test.example/v1"
+    );
     assert_eq!(provs["custom.test"]["models"][0]["id"], "model-a");
     assert_eq!(provs["custom.test"]["models"][0]["contextWindow"], 200000);
     assert_eq!(provs["custom.test"]["models"][1]["vision"], true);
     assert_eq!(provs["yamltest"]["baseUrl"], "https://yaml.example/v1");
     assert_eq!(provs["localtest"]["local"], true);
     let auth = hosoharness::config::AuthStore::load();
-    assert_eq!(auth.get("custom.test").map(String::as_str), Some("test-secret-key"));
+    assert_eq!(
+        auth.get("custom.test").map(String::as_str),
+        Some("test-secret-key")
+    );
     assert_eq!(auth.get("yamltest").map(String::as_str), Some("yaml-key"));
 
     // MCP.
@@ -182,7 +198,10 @@ fn imports_omp_workspace_resources_and_sessions() {
 
     // Skill.
     let skills = hosoharness::skills::discover(&project, false);
-    assert!(skills.iter().any(|s| s.name == "demo-skill"), "skills: {skills:?}");
+    assert!(
+        skills.iter().any(|s| s.name == "demo-skill"),
+        "skills: {skills:?}"
+    );
 
     // Settings.
     let settings = Settings::load();
@@ -202,10 +221,19 @@ fn imports_omp_workspace_resources_and_sessions() {
     let session = Session::load(&files[0]).unwrap();
     assert_eq!(session.header.id, "01a0bcc8-1d53-748f-919e-d31aed1e1063");
     assert_eq!(session.header.name.as_deref(), Some("Renamed omp session"));
-    assert_eq!(session.current_model().as_deref(), Some("custom.test/model-a"));
+    assert_eq!(
+        session.current_model().as_deref(),
+        Some("custom.test/model-a")
+    );
     assert_eq!(session.current_thinking().as_deref(), Some("high"));
     assert!(session.entries.iter().any(|e| e.kind == "compaction" && e.summary.as_deref() == Some("Earlier work summary")));
-    assert!(session.entries.iter().all(|e| e.id != "mu1" && e.id != "c1"), "unmodelled entries are skipped");
+    assert!(
+        session
+            .entries
+            .iter()
+            .all(|e| e.id != "mu1" && e.id != "c1"),
+        "unmodelled entries are skipped"
+    );
 
     // Active branch replays compaction: summary + final user message.
     let msgs = session.messages_for(false);
@@ -216,17 +244,32 @@ fn imports_omp_workspace_resources_and_sessions() {
     assert_eq!(msgs[1].text(), "next");
 
     // Full message content converted correctly before compaction.
-    let entries: Vec<_> = session.entries.iter().filter_map(|e| e.message.clone()).collect();
-    let user = entries.iter().find(|m| m.role == Role::User && m.text() == "look at this").unwrap();
-    let image = user.content.iter().find_map(|b| match b {
-        ContentBlock::Image { media_type, data } => Some((media_type.clone(), data.clone())),
-        _ => None,
-    }).expect("image block");
+    let entries: Vec<_> = session
+        .entries
+        .iter()
+        .filter_map(|e| e.message.clone())
+        .collect();
+    let user = entries
+        .iter()
+        .find(|m| m.role == Role::User && m.text() == "look at this")
+        .unwrap();
+    let image = user
+        .content
+        .iter()
+        .find_map(|b| match b {
+            ContentBlock::Image { media_type, data } => Some((media_type.clone(), data.clone())),
+            _ => None,
+        })
+        .expect("image block");
     assert_eq!(image.0, "image/png");
     assert_eq!(image.1, hosoharness::attachments::base64(b"PNGDATA"));
 
     let assistant = entries.iter().find(|m| m.role == Role::Assistant).unwrap();
-    assert!(assistant.content.iter().any(|b| matches!(b, ContentBlock::Thinking { thinking } if thinking == "thinking hard")));
+    assert!(
+        assistant.content.iter().any(
+            |b| matches!(b, ContentBlock::Thinking { thinking } if thinking == "thinking hard")
+        )
+    );
     assert!(assistant.content.iter().any(|b| matches!(
         b,
         ContentBlock::ToolUse { id, name, input } if id == "call_1" && name == "read_file" && input["path"] == "a.txt"
@@ -250,7 +293,16 @@ fn import_session_auto_detects_omp_jsonl() {
     assert!(hosoharness::omp_import::looks_like_omp_session(&omp_file));
     let session = import_session(&omp_file).unwrap();
     assert_eq!(session.header.id, "01a0bcc8-1d53-748f-919e-d31aed1e1063");
-    assert_eq!(session.current_model().as_deref(), Some("custom.test/model-a"));
+    assert_eq!(
+        session.current_model().as_deref(),
+        Some("custom.test/model-a")
+    );
     let dest_dir = paths::session_dir_for(&project);
-    assert!(fs::read_dir(dest_dir).unwrap().flatten().any(|e| e.path().extension().and_then(|s| s.to_str()) == Some("jsonl")));
+    assert!(
+        fs::read_dir(dest_dir).unwrap().flatten().any(|e| e
+            .path()
+            .extension()
+            .and_then(|s| s.to_str())
+            == Some("jsonl"))
+    );
 }

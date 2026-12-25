@@ -9,7 +9,8 @@ use hosoharness::session::{Entry, Session};
 use hosoharness::types::{Message, Role};
 
 fn temp_home(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("hoso-test-{tag}-{}", uuid::Uuid::new_v4().simple()));
+    let dir =
+        std::env::temp_dir().join(format!("hoso-test-{tag}-{}", uuid::Uuid::new_v4().simple()));
     std::fs::create_dir_all(&dir).unwrap();
     // SAFETY: tests in this file run with isolated homes; we restore on drop.
     unsafe { std::env::set_var("HOSO_HARNESS_HOME", &dir) };
@@ -26,16 +27,42 @@ fn slash_prefix_is_configurable() {
     let parsed = commands::parse("|model openai/gpt-4.1", "|").unwrap();
     assert_eq!(parsed.name, "model");
     assert_eq!(parsed.args, "openai/gpt-4.1");
-    let s = Settings { slash_prefix: "|".into(), ..Default::default() };
+    let s = Settings {
+        slash_prefix: "|".into(),
+        ..Default::default()
+    };
     assert_eq!(s.prefix(), "|");
 }
 
 #[test]
 fn every_documented_command_exists() {
     let names = [
-        "new", "resume", "name", "session", "tree", "fork", "clone", "compact", "import", "copy",
-        "export", "share", "trust", "mcp", "reload", "hotkeys", "changelog", "quit", "settings",
-        "model", "thinking", "scoped-models", "login", "logout", "undo", "redo",
+        "new",
+        "resume",
+        "name",
+        "session",
+        "tree",
+        "fork",
+        "clone",
+        "compact",
+        "import",
+        "copy",
+        "export",
+        "share",
+        "trust",
+        "mcp",
+        "reload",
+        "hotkeys",
+        "changelog",
+        "quit",
+        "settings",
+        "model",
+        "thinking",
+        "scoped-models",
+        "login",
+        "logout",
+        "undo",
+        "redo",
     ];
     for n in names {
         assert!(commands::find(n).is_some(), "missing command {n}");
@@ -65,11 +92,21 @@ fn keymap_supports_leader_sequences_and_overrides() {
     assert_eq!(km.resolve(z), Resolved::Action(Action::Undo));
     // default redo binding
     assert_eq!(km.resolve(leader), Resolved::LeaderPending);
-    assert_eq!(km.resolve(Chord::parse("r").unwrap()), Resolved::Action(Action::Redo));
+    assert_eq!(
+        km.resolve(Chord::parse("r").unwrap()),
+        Resolved::Action(Action::Redo)
+    );
     // interrupt
-    assert_eq!(km.resolve(Chord::parse("esc").unwrap()), Resolved::Action(Action::Interrupt));
+    assert_eq!(
+        km.resolve(Chord::parse("esc").unwrap()),
+        Resolved::Action(Action::Interrupt)
+    );
     let table = km.table();
-    assert!(table.iter().any(|(_, _, combos)| combos.iter().any(|c| c.contains("ctrl+x z"))));
+    assert!(
+        table
+            .iter()
+            .any(|(_, _, combos)| combos.iter().any(|c| c.contains("ctrl+x z")))
+    );
 }
 
 #[test]
@@ -93,12 +130,24 @@ fn mcp_arguments_parse() {
     );
     assert_eq!(
         parse_mcp_args("add docs --url https://example.com/mcp"),
-        McpAction::AddHttp { name: "docs".into(), url: "https://example.com/mcp".into() }
+        McpAction::AddHttp {
+            name: "docs".into(),
+            url: "https://example.com/mcp".into()
+        }
     );
-    assert_eq!(parse_mcp_args("disable filesystem"), McpAction::Enable { name: "filesystem".into(), enabled: false });
+    assert_eq!(
+        parse_mcp_args("disable filesystem"),
+        McpAction::Enable {
+            name: "filesystem".into(),
+            enabled: false
+        }
+    );
     assert_eq!(
         parse_mcp_args("exposure tools deferred"),
-        McpAction::Exposure { name: "tools".into(), exposure: "deferred".into() }
+        McpAction::Exposure {
+            name: "tools".into(),
+            exposure: "deferred".into()
+        }
     );
 }
 
@@ -109,7 +158,10 @@ fn frontmatter_parses_skill_fields() {
     assert_eq!(fields.get("name").unwrap(), "pdf-tools");
     assert_eq!(fields.get("version").unwrap(), "1.2");
     assert_eq!(fields.get("disable-model-invocation").unwrap(), "true");
-    assert_eq!(hosoharness::frontmatter::list(fields.get("allowed-tools").unwrap()), vec!["read_file", "bash"]);
+    assert_eq!(
+        hosoharness::frontmatter::list(fields.get("allowed-tools").unwrap()),
+        vec!["read_file", "bash"]
+    );
     assert!(body.contains("# PDF tools"));
 }
 
@@ -123,7 +175,11 @@ fn themes_resolve_builtins_and_custom() {
     assert_eq!(pair.name, "dark");
     // custom theme
     let custom = serde_json::json!({"name": "midnight", "accent": "#ff00ff"});
-    std::fs::write(home.join("themes").join("midnight.json"), custom.to_string()).unwrap();
+    std::fs::write(
+        home.join("themes").join("midnight.json"),
+        custom.to_string(),
+    )
+    .unwrap();
     let loaded = hosoharness::theme::Theme::resolve("midnight", None, true).unwrap();
     assert_eq!(loaded.name, "midnight");
     assert!(hosoharness::theme::Theme::available(None).contains(&"midnight".to_string()));
@@ -143,7 +199,8 @@ fn attachments_scan_cwd_only_and_base64_roundtrips() {
     assert!(hosoharness::attachments::complete(&cwd, "@../").is_empty());
     let tokens = hosoharness::attachments::extract_tokens("look at @notes.txt and mail a@b.com");
     assert_eq!(tokens, vec!["@notes.txt".to_string()]);
-    let (text, blocks) = hosoharness::attachments::build_content("look at @notes.txt", &tokens, &cwd);
+    let (text, blocks) =
+        hosoharness::attachments::build_content("look at @notes.txt", &tokens, &cwd);
     assert!(text.contains("notes.txt"));
     assert_eq!(blocks.len(), 1);
     // base64 sanity
@@ -158,9 +215,12 @@ fn session_tree_fork_clone_compaction_and_export() {
     std::fs::create_dir_all(&cwd).unwrap();
     let mut s = Session::create(&cwd).unwrap();
     s.append_message(Message::user("first prompt")).unwrap();
-    let _a1 = s.append_message(Message::assistant("first answer")).unwrap();
+    let _a1 = s
+        .append_message(Message::assistant("first answer"))
+        .unwrap();
     let u2 = s.append_message(Message::user("second prompt")).unwrap();
-    s.append_message(Message::assistant("second answer")).unwrap();
+    s.append_message(Message::assistant("second answer"))
+        .unwrap();
     s.set_name("demo session").unwrap();
     assert_eq!(s.current_name().as_deref(), Some("demo session"));
     assert_eq!(s.messages().len(), 4);
@@ -178,7 +238,8 @@ fn session_tree_fork_clone_compaction_and_export() {
     assert!(cloned.path.exists());
 
     // Compaction replaces earlier turns with the summary message.
-    s.append_compaction("Summary of earlier work", None, 1234).unwrap();
+    s.append_compaction("Summary of earlier work", None, 1234)
+        .unwrap();
     s.append_message(Message::user("after compaction")).unwrap();
     let msgs = s.messages();
     assert!(msgs[0].text().contains("Summary of earlier work"));
@@ -187,8 +248,11 @@ fn session_tree_fork_clone_compaction_and_export() {
     // A non-None boundary keeps messages produced at/after that entry.
     let mut s2 = Session::create(&cwd).unwrap();
     s2.append_message(Message::user("keep me")).unwrap();
-    let boundary = s2.append_message(Message::assistant("kept answer")).unwrap();
-    s2.append_compaction("Partial summary", Some(&boundary), 10).unwrap();
+    let boundary = s2
+        .append_message(Message::assistant("kept answer"))
+        .unwrap();
+    s2.append_compaction("Partial summary", Some(&boundary), 10)
+        .unwrap();
     let msgs2 = s2.messages();
     assert!(msgs2[0].text().contains("Partial summary"));
     assert!(msgs2.iter().any(|m| m.text() == "kept answer"));
@@ -198,7 +262,13 @@ fn session_tree_fork_clone_compaction_and_export() {
     assert!(html.contains("HosoHarness"));
     assert!(html.contains("細"));
     let jsonl = hosoharness::export::jsonl(&s);
-    assert!(jsonl.lines().next().unwrap().contains("\"type\":\"session\""));
+    assert!(
+        jsonl
+            .lines()
+            .next()
+            .unwrap()
+            .contains("\"type\":\"session\"")
+    );
 
     // Import preserves id + working directory
     let src = home.join("import-me.jsonl");
@@ -237,8 +307,18 @@ fn snapshots_capture_diff_and_restore() {
     let repo = home.join("repo");
     std::fs::create_dir_all(repo.join("src")).unwrap();
     let git = |args: &[&str]| {
-        let out = std::process::Command::new("git").arg("-C").arg(&repo).args(args).output().unwrap();
-        assert!(out.status.success(), "git {:?}: {}", args, String::from_utf8_lossy(&out.stderr));
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {:?}: {}",
+            args,
+            String::from_utf8_lossy(&out.stderr)
+        );
     };
     git(&["init", "--quiet"]);
     git(&["config", "user.email", "test@example.com"]);
@@ -248,7 +328,9 @@ fn snapshots_capture_diff_and_restore() {
     git(&["add", "."]);
     git(&["commit", "--quiet", "-m", "init"]);
 
-    let snaps = hosoharness::snapshots::Snapshots::open(&repo).unwrap().expect("in a git repo");
+    let snaps = hosoharness::snapshots::Snapshots::open(&repo)
+        .unwrap()
+        .expect("in a git repo");
     let before = snaps.capture().unwrap();
     // model edits src/api.ts and creates src/new.ts; ignored + oversized files are skipped
     std::fs::write(repo.join("src").join("api.ts"), "version B\n").unwrap();
@@ -264,17 +346,28 @@ fn snapshots_capture_diff_and_restore() {
 
     // restore to `before`: api.ts back to A, new.ts removed
     let report = snaps.restore(&before, &changed).unwrap();
-    assert_eq!(std::fs::read_to_string(repo.join("src").join("api.ts")).unwrap(), "version A\n");
+    assert_eq!(
+        std::fs::read_to_string(repo.join("src").join("api.ts")).unwrap(),
+        "version A\n"
+    );
     assert!(!repo.join("src").join("new.ts").exists());
     assert!(report.removed.contains(&"src/new.ts".to_string()));
 
     // restore to `after`: edits come back
     snaps.restore(&after, &changed).unwrap();
-    assert_eq!(std::fs::read_to_string(repo.join("src").join("api.ts")).unwrap(), "version B\n");
+    assert_eq!(
+        std::fs::read_to_string(repo.join("src").join("api.ts")).unwrap(),
+        "version B\n"
+    );
     assert!(repo.join("src").join("new.ts").exists());
 
     // the user's own index/worktree state is untouched by capture
-    let status = std::process::Command::new("git").arg("-C").arg(&repo).args(["status", "--short"]).output().unwrap();
+    let status = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&repo)
+        .args(["status", "--short"])
+        .output()
+        .unwrap();
     let st = String::from_utf8_lossy(&status.stdout);
     assert!(st.contains("src/api.ts"));
 }
@@ -302,7 +395,11 @@ fn custom_provider_registry_and_model_resolution() {
         }
     });
     std::fs::write(home.join("models.json"), models.to_string()).unwrap();
-    let settings = Settings { auto_discovery: false, model: Some("localish/tiny-vision".into()), ..Default::default() };
+    let settings = Settings {
+        auto_discovery: false,
+        model: Some("localish/tiny-vision".into()),
+        ..Default::default()
+    };
     let reg = hosoharness::provider::Registry::build(&settings, &Default::default(), false);
     let (p, m) = reg.find_model("localish/tiny-vision").unwrap();
     assert_eq!(p.api, hosoharness::provider::ApiKind::OpenAiCompletions);
@@ -346,7 +443,10 @@ fn extension_hooks_run_and_can_veto() {
     let settings = Settings::default();
     let cwd = home.clone();
     let exts = hosoharness::extensions::discover(&cwd, &settings, false);
-    let guard = exts.iter().find(|e| e.name == "guard").expect("extension discovered");
+    let guard = exts
+        .iter()
+        .find(|e| e.name == "guard")
+        .expect("extension discovered");
     assert!(guard.commands.iter().any(|c| c.name == "audit"));
     let out = hosoharness::extensions::run_hook(
         guard,
@@ -417,10 +517,12 @@ fn tools_edit_glob_grep_and_read() {
     assert!(out.contains("created"));
     let edit = serde_json::json!({"path": "src/lib.rs", "old_string": "fn a() {}", "new_string": "fn a() { /* edited */ }"});
     hosoharness::tools::fs::edit_file(&cwd, &edit).unwrap();
-    let read = hosoharness::tools::fs::read_file(&cwd, &serde_json::json!({"path": "src/lib.rs"})).unwrap();
+    let read = hosoharness::tools::fs::read_file(&cwd, &serde_json::json!({"path": "src/lib.rs"}))
+        .unwrap();
     assert!(read.contains("edited"));
     // ambiguous edit fails without replace_all
-    let amb = serde_json::json!({"path": "src/lib.rs", "old_string": "fn ", "new_string": "pub fn "});
+    let amb =
+        serde_json::json!({"path": "src/lib.rs", "old_string": "fn ", "new_string": "pub fn "});
     assert!(hosoharness::tools::fs::edit_file(&cwd, &amb).is_err());
     let g = hosoharness::tools::fs::glob(&cwd, &serde_json::json!({"pattern": "**/*.rs"})).unwrap();
     assert!(g.contains("src/lib.rs") && g.contains("src/new.rs"));
@@ -431,8 +533,14 @@ fn tools_edit_glob_grep_and_read() {
     // glob matcher details
     assert!(hosoharness::tools::fs::glob_match("*.rs", "main.rs"));
     assert!(!hosoharness::tools::fs::glob_match("*.rs", "src/main.rs"));
-    assert!(hosoharness::tools::fs::glob_match("**/*.rs", "src/deep/main.rs"));
-    assert!(hosoharness::tools::fs::glob_match("src/[lm]*.rs", "src/lib.rs"));
+    assert!(hosoharness::tools::fs::glob_match(
+        "**/*.rs",
+        "src/deep/main.rs"
+    ));
+    assert!(hosoharness::tools::fs::glob_match(
+        "src/[lm]*.rs",
+        "src/lib.rs"
+    ));
 }
 
 #[test]
@@ -442,8 +550,18 @@ fn message_builder_assembles_stream() {
     b.apply(StreamEvent::ThinkingDelta("hmm".into()));
     b.apply(StreamEvent::TextDelta("Hello ".into()));
     b.apply(StreamEvent::TextDelta("world".into()));
-    b.apply(StreamEvent::ToolUseEnd { id: "t1".into(), name: "read_file".into(), input: serde_json::json!({"path":"a"}) });
-    b.apply(StreamEvent::Done { stop: StopReason::ToolUse, usage: Usage { input_tokens: 10, output_tokens: 5 } });
+    b.apply(StreamEvent::ToolUseEnd {
+        id: "t1".into(),
+        name: "read_file".into(),
+        input: serde_json::json!({"path":"a"}),
+    });
+    b.apply(StreamEvent::Done {
+        stop: StopReason::ToolUse,
+        usage: Usage {
+            input_tokens: 10,
+            output_tokens: 5,
+        },
+    });
     let stop = b.stop;
     let usage = b.usage;
     let msg = b.finish(Role::Assistant);

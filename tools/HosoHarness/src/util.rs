@@ -4,7 +4,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 /// UTC timestamp in ISO-8601 form: `2026-12-24T10:00:28.123Z`.
 pub fn now_iso() -> String {
-    let d = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+    let d = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
     let secs = d.as_secs() as i64;
     let millis = d.subsec_millis();
     iso_from_unix(secs, millis)
@@ -34,13 +36,23 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
 
 /// Human-friendly timestamp from an ISO string (strips `T` and millis).
 pub fn pretty_ts(ts: &str) -> String {
-    ts.replace('T', " ").trim_end_matches('Z').split('.').next().unwrap_or(ts).to_string()
+    ts.replace('T', " ")
+        .trim_end_matches('Z')
+        .split('.')
+        .next()
+        .unwrap_or(ts)
+        .to_string()
 }
 
 /// Compact age label like `3m`, `2h`, `4d` for session lists.
 pub fn relative_age(ts: &str) -> String {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
-    let Some(secs) = parse_iso(ts) else { return String::new() };
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let Some(secs) = parse_iso(ts) else {
+        return String::new();
+    };
     let delta = now - secs;
     if delta < 60 {
         "just now".into()

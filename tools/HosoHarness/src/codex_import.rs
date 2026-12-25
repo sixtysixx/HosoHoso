@@ -35,8 +35,14 @@ pub struct CodexReport {
 impl CodexReport {
     pub fn render(&self) -> String {
         let mut out = String::new();
-        out.push_str(&format!("Imported Codex data from {}\n", self.source.display()));
-        out.push_str(&format!("  Sessions      {} ({} skipped)\n", self.sessions, self.skipped));
+        out.push_str(&format!(
+            "Imported Codex data from {}\n",
+            self.source.display()
+        ));
+        out.push_str(&format!(
+            "  Sessions      {} ({} skipped)\n",
+            self.sessions, self.skipped
+        ));
         for e in self.errors.iter().take(5) {
             out.push_str(&format!("  error: {e}\n"));
         }
@@ -52,7 +58,10 @@ impl CodexReport {
 pub fn import_codex_dir_with(src: &Path, opts: ImportOptions) -> Result<CodexReport> {
     let src = paths::canonicalize_dir(src);
     paths::ensure_dirs().ok();
-    let mut report = CodexReport { source: src.clone(), ..Default::default() };
+    let mut report = CodexReport {
+        source: src.clone(),
+        ..Default::default()
+    };
     if src.is_file() {
         match import_codex_session(&src) {
             Ok(_) => report.sessions += 1,
@@ -67,7 +76,11 @@ pub fn import_codex_dir_with(src: &Path, opts: ImportOptions) -> Result<CodexRep
         bail!("not a directory: {}", src.display());
     }
     if opts.sessions {
-        let root = if src.join("sessions").is_dir() { src.join("sessions") } else { src.clone() };
+        let root = if src.join("sessions").is_dir() {
+            src.join("sessions")
+        } else {
+            src.clone()
+        };
         let mut files = Vec::new();
         collect_jsonl(&root, &mut files, 0);
         files.sort();
@@ -104,7 +117,9 @@ fn collect_jsonl(dir: &Path, out: &mut Vec<PathBuf>, depth: usize) {
 
 /// True when the file begins with a Codex `session_meta` record.
 pub fn looks_like_codex_session(path: &Path) -> bool {
-    let Ok(raw) = fs::read_to_string(path) else { return false };
+    let Ok(raw) = fs::read_to_string(path) else {
+        return false;
+    };
     for (i, line) in raw.lines().enumerate() {
         if i > 4 {
             break;
@@ -150,7 +165,10 @@ pub fn convert_codex_session(src: &Path) -> Result<Session> {
         .filter(|s| !s.is_empty())
         .map(|s| s.to_string())
         .unwrap_or_else(|| {
-            src.file_stem().and_then(|s| s.to_str()).map(|s| s.to_string()).unwrap_or_else(gen_id)
+            src.file_stem()
+                .and_then(|s| s.to_str())
+                .map(|s| s.to_string())
+                .unwrap_or_else(gen_id)
         });
     let cwd = meta
         .get("cwd")
@@ -171,10 +189,10 @@ pub fn convert_codex_session(src: &Path) -> Result<Session> {
     let mut current_ts = timestamp.clone();
 
     let push_msg = |used: &mut HashSet<String>,
-                        last_kept: &mut Option<String>,
-                        entries: &mut Vec<Entry>,
-                        msg: Message,
-                        ts: &str| {
+                    last_kept: &mut Option<String>,
+                    entries: &mut Vec<Entry>,
+                    msg: Message,
+                    ts: &str| {
         let mut id = gen_id();
         while used.contains(&id) {
             id = gen_id();
@@ -213,11 +231,24 @@ pub fn convert_codex_session(src: &Path) -> Result<Session> {
                     "developer" | "system" => Role::System,
                     _ => Role::User,
                 };
-                push_msg(&mut used, &mut last_kept, &mut entries, Message { role, content: blocks }, &current_ts);
+                push_msg(
+                    &mut used,
+                    &mut last_kept,
+                    &mut entries,
+                    Message {
+                        role,
+                        content: blocks,
+                    },
+                    &current_ts,
+                );
             }
             "reasoning" => {
                 let blocks = convert_content(p.get("summary"));
-                let mut blocks = if blocks.is_empty() { convert_content(p.get("content")) } else { blocks };
+                let mut blocks = if blocks.is_empty() {
+                    convert_content(p.get("content"))
+                } else {
+                    blocks
+                };
                 blocks = blocks
                     .into_iter()
                     .filter_map(|b| match b {
@@ -230,7 +261,16 @@ pub fn convert_codex_session(src: &Path) -> Result<Session> {
                 if blocks.is_empty() {
                     continue;
                 }
-                push_msg(&mut used, &mut last_kept, &mut entries, Message { role: Role::Assistant, content: blocks }, &current_ts);
+                push_msg(
+                    &mut used,
+                    &mut last_kept,
+                    &mut entries,
+                    Message {
+                        role: Role::Assistant,
+                        content: blocks,
+                    },
+                    &current_ts,
+                );
             }
             "function_call" | "custom_tool_call" => {
                 let call_id = p
@@ -240,24 +280,38 @@ pub fn convert_codex_session(src: &Path) -> Result<Session> {
                     .filter(|s| !s.is_empty())
                     .map(|s| s.to_string())
                     .unwrap_or_else(gen_id);
-                let name = p.get("name").and_then(|n| n.as_str()).unwrap_or("tool").to_string();
+                let name = p
+                    .get("name")
+                    .and_then(|n| n.as_str())
+                    .unwrap_or("tool")
+                    .to_string();
                 let input = p
                     .get("arguments")
                     .or_else(|| p.get("input"))
                     .cloned()
                     .map(|v| match v {
-                        Value::String(s) => serde_json::from_str::<Value>(&s).unwrap_or(json!({ "input": s })),
+                        Value::String(s) => {
+                            serde_json::from_str::<Value>(&s).unwrap_or(json!({ "input": s }))
+                        }
                         other => other,
                     })
                     .unwrap_or_else(|| json!({}));
                 let msg = Message {
                     role: Role::Assistant,
-                    content: vec![ContentBlock::ToolUse { id: call_id, name, input }],
+                    content: vec![ContentBlock::ToolUse {
+                        id: call_id,
+                        name,
+                        input,
+                    }],
                 };
                 push_msg(&mut used, &mut last_kept, &mut entries, msg, &current_ts);
             }
             "function_call_output" | "custom_tool_call_output" => {
-                let call_id = p.get("call_id").and_then(|i| i.as_str()).unwrap_or("").to_string();
+                let call_id = p
+                    .get("call_id")
+                    .and_then(|i| i.as_str())
+                    .unwrap_or("")
+                    .to_string();
                 let text = match p.get("output") {
                     Some(Value::String(s)) => s.clone(),
                     Some(v) => serde_json::to_string(v).unwrap_or_default(),
@@ -266,7 +320,11 @@ pub fn convert_codex_session(src: &Path) -> Result<Session> {
                 let is_error = p.get("is_error").and_then(|e| e.as_bool()).unwrap_or(false);
                 let msg = Message {
                     role: Role::Tool,
-                    content: vec![ContentBlock::ToolResult { tool_use_id: call_id, content: text, is_error }],
+                    content: vec![ContentBlock::ToolResult {
+                        tool_use_id: call_id,
+                        content: text,
+                        is_error,
+                    }],
                 };
                 push_msg(&mut used, &mut last_kept, &mut entries, msg, &current_ts);
             }
@@ -285,7 +343,10 @@ pub fn convert_codex_session(src: &Path) -> Result<Session> {
             cwd,
             timestamp,
             name: None,
-            model: meta.get("model").and_then(|m| m.as_str()).map(|s| s.to_string()),
+            model: meta
+                .get("model")
+                .and_then(|m| m.as_str())
+                .map(|s| s.to_string()),
             thinking: None,
             parent_session: None,
         },
@@ -309,14 +370,23 @@ fn convert_content(content: Option<&Value>) -> Vec<ContentBlock> {
                 let kind = b.get("type").and_then(|t| t.as_str()).unwrap_or("");
                 match kind {
                     "input_text" | "output_text" | "text" | "summary_text" => {
-                        if let Some(t) = b.get("text").and_then(|t| t.as_str()).filter(|t| !t.is_empty()) {
-                            out.push(ContentBlock::Text { text: t.to_string() });
+                        if let Some(t) = b
+                            .get("text")
+                            .and_then(|t| t.as_str())
+                            .filter(|t| !t.is_empty())
+                        {
+                            out.push(ContentBlock::Text {
+                                text: t.to_string(),
+                            });
                         }
                     }
                     "input_image" | "image" => {
                         if let Some(url) = b.get("image_url").and_then(|u| u.as_str()) {
                             if let Some((media, data)) = parse_data_url(url) {
-                                out.push(ContentBlock::Image { media_type: media, data });
+                                out.push(ContentBlock::Image {
+                                    media_type: media,
+                                    data,
+                                });
                             }
                         }
                     }

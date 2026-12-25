@@ -2,9 +2,9 @@
 //! extension hooks and per-step snapshot capture.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
-use std::sync::Arc;
 
 use serde_json::json;
 
@@ -27,10 +27,21 @@ use crate::types::{
 pub enum AgentEvent {
     TextDelta(String),
     ThinkingDelta(String),
-    ToolStart { name: String, input: serde_json::Value },
-    ToolEnd { name: String, ok: bool, output: String },
+    ToolStart {
+        name: String,
+        input: serde_json::Value,
+    },
+    ToolEnd {
+        name: String,
+        ok: bool,
+        output: String,
+    },
     /// One assistant step finished; `index` is the index into `AgentResult.steps`.
-    StepFinished { index: usize, message: Message, usage: Usage },
+    StepFinished {
+        index: usize,
+        message: Message,
+        usage: Usage,
+    },
     Notice(String),
     Done,
     Error(String),
@@ -83,15 +94,25 @@ pub fn build_system_prompt(
     s.push_str("You work directly in the user's working directory through tools. Be concise, concrete and honest.\n");
     s.push_str("\n# Environment\n");
     s.push_str(&format!("- Working directory: {}\n", cwd.display()));
-    s.push_str(&format!("- Platform: {} {}\n", std::env::consts::OS, std::env::consts::ARCH));
+    s.push_str(&format!(
+        "- Platform: {} {}\n",
+        std::env::consts::OS,
+        std::env::consts::ARCH
+    ));
     s.push_str(&format!("- Model: {} ({})\n", model.id, model.provider));
     s.push_str(&format!(
         "- Project trust: {}\n",
-        if project_trusted { "granted (project-local skills, extensions, themes and MCP servers are active)" } else { "not granted (only user-level resources are loaded)" }
+        if project_trusted {
+            "granted (project-local skills, extensions, themes and MCP servers are active)"
+        } else {
+            "not granted (only user-level resources are loaded)"
+        }
     ));
     s.push_str("\n# Working rules\n");
     s.push_str("- Prefer `edit_file` for targeted changes; read a file before editing it.\n");
-    s.push_str("- Use `grep`/`glob` to locate code, `read_file` with offset/limit for large files.\n");
+    s.push_str(
+        "- Use `grep`/`glob` to locate code, `read_file` with offset/limit for large files.\n",
+    );
     s.push_str("- Verify your work (build, test, run) before claiming success.\n");
     s.push_str("- Ask before destructive or irreversible actions.\n");
     s.push_str("- Never invent file contents, command output or API details.\n");
@@ -207,52 +228,66 @@ pub fn run(req: AgentRequest, tx: Sender<AgentEvent>, cancel: Arc<AtomicBool>) -
         let mut tool_messages: Vec<Message> = Vec::new();
         if run_tools {
             for (id, name, input) in tool_calls {
-            if cancel.load(Ordering::SeqCst) {
-                result.cancelled = true;
-                break;
-            }
-            let _ = tx.send(AgentEvent::ToolStart { name: name.clone(), input: input.clone() });
+                if cancel.load(Ordering::SeqCst) {
+                    result.cancelled = true;
+                    break;
+                }
+                let _ = tx.send(AgentEvent::ToolStart {
+                    name: name.clone(),
+                    input: input.clone(),
+                });
 
-            // Pre-tool hook: a non-zero exit vetoes the call.
-            let pre_payload = json!({
-                "event": "tool_call", "session_id": session_id, "cwd": cwd,
-                "tool": name, "arguments": input
-            });
-            let pre = extensions::run_hooks(&extensions, HookEvent::ToolCall, &pre_payload, &cwd);
-            let veto = pre.iter().find(|o| !o.ok);
+                // Pre-tool hook: a non-zero exit vetoes the call.
+                let pre_payload = json!({
+                    "event": "tool_call", "session_id": session_id, "cwd": cwd,
+                    "tool": name, "arguments": input
+                });
+                let pre =
+                    extensions::run_hooks(&extensions, HookEvent::ToolCall, &pre_payload, &cwd);
+                let veto = pre.iter().find(|o| !o.ok);
 
-            let outcome = if let Some(v) = veto {
-                tools::ToolOutcome::err(format!(
-                    "denied by extension {}: {}",
-                    v.hook,
-                    if v.message().is_empty() { format!("exit {:?}", v.exit_code) } else { v.message() }
-                ))
-            } else {
-                let mut rt = ToolRuntime { cwd: &cwd, skills: &skills, web: &web, mcp: &mut mcp };
-                tools::dispatch(&name, &input, &mut rt)
-            };
+                let outcome = if let Some(v) = veto {
+                    tools::ToolOutcome::err(format!(
+                        "denied by extension {}: {}",
+                        v.hook,
+                        if v.message().is_empty() {
+                            format!("exit {:?}", v.exit_code)
+                        } else {
+                            v.message()
+                        }
+                    ))
+                } else {
+                    let mut rt = ToolRuntime {
+                        cwd: &cwd,
+                        skills: &skills,
+                        web: &web,
+                        mcp: &mut mcp,
+                    };
+                    tools::dispatch(&name, &input, &mut rt)
+                };
 
-            let post_payload = json!({
-                "event": "tool_result", "session_id": session_id, "cwd": cwd,
-                "tool": name, "arguments": input,
-                "is_error": outcome.is_error, "result": outcome.content
-            });
-            let _ = extensions::run_hooks(&extensions, HookEvent::ToolResult, &post_payload, &cwd);
+                let post_payload = json!({
+                    "event": "tool_result", "session_id": session_id, "cwd": cwd,
+                    "tool": name, "arguments": input,
+                    "is_error": outcome.is_error, "result": outcome.content
+                });
+                let _ =
+                    extensions::run_hooks(&extensions, HookEvent::ToolResult, &post_payload, &cwd);
 
-            let _ = tx.send(AgentEvent::ToolEnd {
-                name: name.clone(),
-                ok: !outcome.is_error,
-                output: outcome.content.clone(),
-            });
+                let _ = tx.send(AgentEvent::ToolEnd {
+                    name: name.clone(),
+                    ok: !outcome.is_error,
+                    output: outcome.content.clone(),
+                });
 
-            tool_messages.push(Message {
-                role: Role::Tool,
-                content: vec![ContentBlock::ToolResult {
-                    tool_use_id: id,
-                    content: outcome.content,
-                    is_error: outcome.is_error,
-                }],
-            });
+                tool_messages.push(Message {
+                    role: Role::Tool,
+                    content: vec![ContentBlock::ToolResult {
+                        tool_use_id: id,
+                        content: outcome.content,
+                        is_error: outcome.is_error,
+                    }],
+                });
             }
         }
 
@@ -297,7 +332,11 @@ pub fn run(req: AgentRequest, tx: Sender<AgentEvent>, cancel: Arc<AtomicBool>) -
     });
     for outcome in extensions::run_hooks(&extensions, HookEvent::AgentEnd, &end_payload, &cwd) {
         if !outcome.message().is_empty() {
-            let _ = tx.send(AgentEvent::Notice(format!("[{}] {}", outcome.hook, outcome.message())));
+            let _ = tx.send(AgentEvent::Notice(format!(
+                "[{}] {}",
+                outcome.hook,
+                outcome.message()
+            )));
         }
     }
 
@@ -321,7 +360,11 @@ pub fn commit_turn(session: &mut Session, res: &AgentResult) {
                 });
                 // The snapshot entry stays on the active branch so rollback can
                 // attribute changed paths to the assistant step that produced them.
-                let _ = session.append(crate::session::Entry::custom("snapshot", data, Some(&entry_id)));
+                let _ = session.append(crate::session::Entry::custom(
+                    "snapshot",
+                    data,
+                    Some(&entry_id),
+                ));
             }
             step_i += 1;
         }

@@ -9,7 +9,8 @@ use hosoharness::session::{Entry, Session};
 use hosoharness::types::Message;
 
 fn temp_home(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("hoso-flow-{tag}-{}", uuid::Uuid::new_v4().simple()));
+    let dir =
+        std::env::temp_dir().join(format!("hoso-flow-{tag}-{}", uuid::Uuid::new_v4().simple()));
     std::fs::create_dir_all(&dir).unwrap();
     unsafe {
         std::env::set_var("HOSO_HARNESS_HOME", &dir);
@@ -24,7 +25,12 @@ fn new_app(tag: &str) -> (App, PathBuf) {
     let repo = home.join("repo");
     std::fs::create_dir_all(&repo).unwrap();
     let git = |args: &[&str]| {
-        let out = std::process::Command::new("git").arg("-C").arg(&repo).args(args).output().unwrap();
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(args)
+            .output()
+            .unwrap();
         assert!(out.status.success(), "git {:?} failed", args);
     };
     git(&["init", "--quiet"]);
@@ -34,7 +40,11 @@ fn new_app(tag: &str) -> (App, PathBuf) {
     git(&["add", "."]);
     git(&["commit", "--quiet", "-m", "init"]);
     // Avoid touching the network: no provider keys in this registry.
-    let settings = Settings { auto_discovery: false, model: Some("none/none".into()), ..Default::default() };
+    let settings = Settings {
+        auto_discovery: false,
+        model: Some("none/none".into()),
+        ..Default::default()
+    };
     let app = App::new(repo.clone(), settings).expect("app");
     (app, repo)
 }
@@ -49,7 +59,9 @@ fn run_cmd(app: &mut App, line: &str) {
 fn undo_and_redo_stage_rollback_and_restore_files() {
     let (mut app, repo) = new_app("undo");
     // Simulate one assistant step that created a file, with real snapshots.
-    let snaps = hosoharness::snapshots::Snapshots::open(&repo).unwrap().unwrap();
+    let snaps = hosoharness::snapshots::Snapshots::open(&repo)
+        .unwrap()
+        .unwrap();
     let before = snaps.capture().unwrap();
     std::fs::write(repo.join("a.txt"), "v1\n").unwrap();
     let after = snaps.capture().unwrap();
@@ -57,8 +69,13 @@ fn undo_and_redo_stage_rollback_and_restore_files() {
     assert_eq!(changed, vec!["a.txt".to_string()]);
 
     app.session = Session::new(&repo);
-    app.session.append_message(Message::user("make a.txt")).unwrap();
-    let aid = app.session.append_message(Message::assistant("done")).unwrap();
+    app.session
+        .append_message(Message::user("make a.txt"))
+        .unwrap();
+    let aid = app
+        .session
+        .append_message(Message::assistant("done"))
+        .unwrap();
     app.session
         .append(Entry::custom(
             "snapshot",
@@ -97,14 +114,21 @@ fn undo_and_redo_stage_rollback_and_restore_files() {
 #[test]
 fn submitting_commits_a_staged_rollback() {
     let (mut app, repo) = new_app("commit");
-    let snaps = hosoharness::snapshots::Snapshots::open(&repo).unwrap().unwrap();
+    let snaps = hosoharness::snapshots::Snapshots::open(&repo)
+        .unwrap()
+        .unwrap();
     let before = snaps.capture().unwrap();
     std::fs::write(repo.join("b.txt"), "x\n").unwrap();
     let after = snaps.capture().unwrap();
     let changed = snaps.changed_paths(Some(&before), Some(&after)).unwrap();
     app.session = Session::new(&repo);
-    app.session.append_message(Message::user("create b")).unwrap();
-    let aid = app.session.append_message(Message::assistant("ok")).unwrap();
+    app.session
+        .append_message(Message::user("create b"))
+        .unwrap();
+    let aid = app
+        .session
+        .append_message(Message::assistant("ok"))
+        .unwrap();
     app.session
         .append(Entry::custom(
             "snapshot",
@@ -128,21 +152,29 @@ fn submitting_commits_a_staged_rollback() {
 fn slash_prefix_change_reroutes_commands() {
     let (mut app, _repo) = new_app("prefix");
     assert!(app.execute_line("/session"));
-    assert!(matches!(app.overlay, Some(hosoharness::app::Overlay::Text { .. })));
+    assert!(matches!(
+        app.overlay,
+        Some(hosoharness::app::Overlay::Text { .. })
+    ));
     app.close_overlay();
 
     app.settings.slash_prefix = "|".into();
     assert!(!app.execute_line("/session"));
     assert!(app.overlay.is_none());
     assert!(app.execute_line("|session"));
-    assert!(matches!(app.overlay, Some(hosoharness::app::Overlay::Text { .. })));
+    assert!(matches!(
+        app.overlay,
+        Some(hosoharness::app::Overlay::Text { .. })
+    ));
     app.close_overlay();
 
     run_cmd(&mut app, "|name demo");
     assert_eq!(app.session.current_name().as_deref(), Some("demo"));
     // `/name` alone reports the current name.
     run_cmd(&mut app, "|name");
-    assert!(app.items.iter().any(|i| matches!(i, hosoharness::app::Item::Notice { text, .. } if text.contains("demo"))));
+    assert!(app.items.iter().any(
+        |i| matches!(i, hosoharness::app::Item::Notice { text, .. } if text.contains("demo"))
+    ));
 }
 
 #[test]
@@ -156,7 +188,9 @@ fn session_commands_work_through_the_app() {
     // /name, /clone, /tree checkout
     run_cmd(&mut app, "/name first");
     app.session.append_message(Message::user("one")).unwrap();
-    app.session.append_message(Message::assistant("two")).unwrap();
+    app.session
+        .append_message(Message::assistant("two"))
+        .unwrap();
     let before_clone = app.session.header.id.clone();
     run_cmd(&mut app, "/clone");
     assert_ne!(app.session.header.id, before_clone);
@@ -168,7 +202,13 @@ fn session_commands_work_through_the_app() {
     assert!(repo.join("out.html").is_file());
     run_cmd(&mut app, "/export out.jsonl");
     let jsonl = std::fs::read_to_string(repo.join("out.jsonl")).unwrap();
-    assert!(jsonl.lines().next().unwrap().contains("\"type\":\"session\""));
+    assert!(
+        jsonl
+            .lines()
+            .next()
+            .unwrap()
+            .contains("\"type\":\"session\"")
+    );
 
     // /import preserves the session id
     run_cmd(&mut app, "/import out.jsonl");
@@ -188,7 +228,9 @@ fn session_commands_work_through_the_app() {
     app.close_overlay();
     run_cmd(&mut app, "/changelog");
     match &app.overlay {
-        Some(hosoharness::app::Overlay::Text { body, .. }) => assert!(body.contains("HosoHarness changelog")),
+        Some(hosoharness::app::Overlay::Text { body, .. }) => {
+            assert!(body.contains("HosoHarness changelog"))
+        }
         other => panic!("unexpected overlay {other:?}"),
     }
     app.close_overlay();
@@ -219,7 +261,10 @@ fn trust_and_settings_commands() {
 
     // /settings overlay cycles values
     run_cmd(&mut app, "/settings");
-    assert!(matches!(app.overlay, Some(hosoharness::app::Overlay::Settings { index: 0 })));
+    assert!(matches!(
+        app.overlay,
+        Some(hosoharness::app::Overlay::Settings { index: 0 })
+    ));
     let theme_before = app.settings.theme.clone();
     app.cycle_setting(0);
     assert_ne!(app.settings.theme, theme_before);

@@ -54,8 +54,14 @@ pub struct OpencodeReport {
 impl OpencodeReport {
     pub fn render(&self) -> String {
         let mut out = String::new();
-        out.push_str(&format!("Imported opencode data from {}\n", self.source.display()));
-        out.push_str(&format!("  Sessions      {} ({} skipped)\n", self.sessions, self.skipped));
+        out.push_str(&format!(
+            "Imported opencode data from {}\n",
+            self.source.display()
+        ));
+        out.push_str(&format!(
+            "  Sessions      {} ({} skipped)\n",
+            self.sessions, self.skipped
+        ));
         if self.providers > 0 || self.mcp_servers > 0 {
             out.push_str(&format!(
                 "  Providers     {} ({} key(s))\n  MCP servers   {}\n",
@@ -85,12 +91,23 @@ pub fn import_opencode_dir_with(
 ) -> Result<OpencodeReport> {
     let src = paths::canonicalize_dir(src);
     paths::ensure_dirs().ok();
-    let db_path = if src.is_file() { src.clone() } else { src.join("opencode.db") };
+    let db_path = if src.is_file() {
+        src.clone()
+    } else {
+        src.join("opencode.db")
+    };
     if !db_path.is_file() {
         bail!("no opencode.db found at {}", db_path.display());
     }
-    let base = if src.is_file() { src.parent().unwrap_or(Path::new(".")).to_path_buf() } else { src.clone() };
-    let mut report = OpencodeReport { source: base.clone(), ..Default::default() };
+    let base = if src.is_file() {
+        src.parent().unwrap_or(Path::new(".")).to_path_buf()
+    } else {
+        src.clone()
+    };
+    let mut report = OpencodeReport {
+        source: base.clone(),
+        ..Default::default()
+    };
 
     let config = config_path.map(|p| p.to_path_buf()).or_else(default_config);
     if let Some(cfg) = config.filter(|p| p.is_file()) {
@@ -119,7 +136,9 @@ fn import_sessions(conn: &Connection, report: &mut OpencodeReport) {
         .map(|n| n > 0)
         .unwrap_or(false);
     if !has_v2 {
-        report.errors.push("opencode.db has no session_v2 table".into());
+        report
+            .errors
+            .push("opencode.db has no session_v2 table".into());
         return;
     }
     let mut stmt = match conn.prepare(
@@ -131,12 +150,27 @@ fn import_sessions(conn: &Connection, report: &mut OpencodeReport) {
             return;
         }
     };
-    let rows: Vec<(String, Option<String>, Option<String>, Option<String>, Option<i64>)> = stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+    let rows: Vec<(
+        String,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<i64>,
+    )> = stmt
+        .query_map([], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+        })
         .map(|it| it.filter_map(|r| r.ok()).collect())
         .unwrap_or_default();
     for (id, directory, title, model, created) in rows {
-        match convert_session(conn, &id, directory.as_deref(), title.as_deref(), model.as_deref(), created) {
+        match convert_session(
+            conn,
+            &id,
+            directory.as_deref(),
+            title.as_deref(),
+            model.as_deref(),
+            created,
+        ) {
             Ok(Some(session)) => match write_converted_session(session) {
                 Ok(_) => report.sessions += 1,
                 Err(e) => {
@@ -161,10 +195,11 @@ fn convert_session(
     model: Option<&str>,
     created_ms: Option<i64>,
 ) -> Result<Option<Session>> {
-    let cwd = directory.filter(|d| !d.trim().is_empty()).unwrap_or(".").to_string();
-    let timestamp = created_ms
-        .map(ms_to_iso)
-        .unwrap_or_else(util::now_iso);
+    let cwd = directory
+        .filter(|d| !d.trim().is_empty())
+        .unwrap_or(".")
+        .to_string();
+    let timestamp = created_ms.map(ms_to_iso).unwrap_or_else(util::now_iso);
     let model_spec = model.and_then(|m| {
         let v: Value = serde_json::from_str(m).ok()?;
         let provider = v.get("providerID").and_then(|p| p.as_str()).unwrap_or("");
@@ -190,7 +225,9 @@ fn convert_session(
         "SELECT type, data FROM session_part WHERE message_id = ?1 ORDER BY ordinal, time_created",
     )?;
     let messages: Vec<(String, String, String)> = msg_stmt
-        .query_map(params![session_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .query_map(params![session_id], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
         .map(|it| it.filter_map(|r| r.ok()).collect())
         .unwrap_or_default();
 
@@ -231,13 +268,25 @@ fn convert_session(
                     let p: Value = serde_json::from_str(&praw).unwrap_or(Value::Null);
                     match ptype.as_str() {
                         "reasoning" => {
-                            if let Some(t) = p.get("text").and_then(|t| t.as_str()).filter(|t| !t.is_empty()) {
-                                content.push(ContentBlock::Thinking { thinking: t.to_string() });
+                            if let Some(t) = p
+                                .get("text")
+                                .and_then(|t| t.as_str())
+                                .filter(|t| !t.is_empty())
+                            {
+                                content.push(ContentBlock::Thinking {
+                                    thinking: t.to_string(),
+                                });
                             }
                         }
                         "text" => {
-                            if let Some(t) = p.get("text").and_then(|t| t.as_str()).filter(|t| !t.is_empty()) {
-                                content.push(ContentBlock::Text { text: t.to_string() });
+                            if let Some(t) = p
+                                .get("text")
+                                .and_then(|t| t.as_str())
+                                .filter(|t| !t.is_empty())
+                            {
+                                content.push(ContentBlock::Text {
+                                    text: t.to_string(),
+                                });
                             }
                         }
                         "tool" => {
@@ -247,10 +296,18 @@ fn convert_session(
                                 .filter(|s| !s.is_empty())
                                 .map(|s| s.to_string())
                                 .unwrap_or_else(gen_id);
-                            let name = p.get("name").and_then(|n| n.as_str()).unwrap_or("tool").to_string();
+                            let name = p
+                                .get("name")
+                                .and_then(|n| n.as_str())
+                                .unwrap_or("tool")
+                                .to_string();
                             let state = p.get("state").cloned().unwrap_or(Value::Null);
                             let input = state.get("input").cloned().unwrap_or_else(|| json!({}));
-                            content.push(ContentBlock::ToolUse { id: call_id.clone(), name, input });
+                            content.push(ContentBlock::ToolUse {
+                                id: call_id.clone(),
+                                name,
+                                input,
+                            });
                             let status = state.get("status").and_then(|s| s.as_str()).unwrap_or("");
                             let is_error = status == "error" || status == "failed";
                             let mut out_text = state
@@ -274,7 +331,11 @@ fn convert_session(
                                 }
                             }
                             if out_text.is_empty() {
-                                out_text = state.get("output").and_then(|o| o.as_str()).unwrap_or("").to_string();
+                                out_text = state
+                                    .get("output")
+                                    .and_then(|o| o.as_str())
+                                    .unwrap_or("")
+                                    .to_string();
                             }
                             results.push((call_id, out_text, is_error));
                         }
@@ -289,7 +350,10 @@ fn convert_session(
                         id: id.clone(),
                         parent_id: parent,
                         timestamp: msg_ts.clone(),
-                        message: Some(Message { role: Role::Assistant, content }),
+                        message: Some(Message {
+                            role: Role::Assistant,
+                            content,
+                        }),
                         ..Default::default()
                     });
                     last_kept = Some(id);
@@ -304,7 +368,11 @@ fn convert_session(
                         timestamp: msg_ts.clone(),
                         message: Some(Message {
                             role: Role::Tool,
-                            content: vec![ContentBlock::ToolResult { tool_use_id: call_id, content: text, is_error }],
+                            content: vec![ContentBlock::ToolResult {
+                                tool_use_id: call_id,
+                                content: text,
+                                is_error,
+                            }],
                         }),
                         ..Default::default()
                     });
@@ -362,7 +430,11 @@ fn convert_session(
 }
 
 fn unique_id(old: &str, used: &mut HashSet<String>) -> String {
-    let mut id = if old.is_empty() { gen_id() } else { old.to_string() };
+    let mut id = if old.is_empty() {
+        gen_id()
+    } else {
+        old.to_string()
+    };
     while used.contains(&id) {
         id = gen_id();
     }
@@ -375,8 +447,12 @@ fn ms_to_iso(ms: i64) -> String {
 }
 
 fn import_opencode_config(path: &Path, report: &mut OpencodeReport) {
-    let Ok(raw) = fs::read_to_string(path) else { return };
-    let Ok(v) = serde_json::from_str::<Value>(&raw) else { return };
+    let Ok(raw) = fs::read_to_string(path) else {
+        return;
+    };
+    let Ok(v) = serde_json::from_str::<Value>(&raw) else {
+        return;
+    };
 
     // Providers: provider.<id>.options.{baseURL, apiKey} and models.
     let mut providers: BTreeMap<String, Value> = BTreeMap::new();
@@ -393,7 +469,11 @@ fn import_opencode_config(path: &Path, report: &mut OpencodeReport) {
             if base.is_empty() {
                 continue;
             }
-            if let Some(key) = opts.get("apiKey").and_then(|k| k.as_str()).filter(|k| !k.is_empty()) {
+            if let Some(key) = opts
+                .get("apiKey")
+                .and_then(|k| k.as_str())
+                .filter(|k| !k.is_empty())
+            {
                 keys.insert(id.clone(), key.to_string());
             }
             let mut out = serde_json::Map::new();
@@ -411,10 +491,18 @@ fn import_opencode_config(path: &Path, report: &mut OpencodeReport) {
                             .to_string();
                         let mut mo = serde_json::Map::new();
                         mo.insert("id".into(), json!(mid));
-                        if let Some(c) = m.get("limit").and_then(|l| l.get("context")).and_then(|x| x.as_u64()) {
+                        if let Some(c) = m
+                            .get("limit")
+                            .and_then(|l| l.get("context"))
+                            .and_then(|x| x.as_u64())
+                        {
                             mo.insert("contextWindow".into(), json!(c));
                         }
-                        if let Some(o) = m.get("limit").and_then(|l| l.get("output")).and_then(|x| x.as_u64()) {
+                        if let Some(o) = m
+                            .get("limit")
+                            .and_then(|l| l.get("output"))
+                            .and_then(|x| x.as_u64())
+                        {
                             mo.insert("maxTokens".into(), json!(o));
                         }
                         Value::Object(mo)
@@ -432,7 +520,9 @@ fn import_opencode_config(path: &Path, report: &mut OpencodeReport) {
             .and_then(|r| serde_json::from_str(&r).ok())
             .unwrap_or_else(|| json!({ "providers": {} }));
         if let Some(obj) = root.as_object_mut() {
-            let dest = obj.entry("providers").or_insert_with(|| Value::Object(serde_json::Map::new()));
+            let dest = obj
+                .entry("providers")
+                .or_insert_with(|| Value::Object(serde_json::Map::new()));
             if let Some(dest) = dest.as_object_mut() {
                 for (id, p) in providers {
                     dest.insert(id, p);
@@ -440,7 +530,10 @@ fn import_opencode_config(path: &Path, report: &mut OpencodeReport) {
                 }
             }
         }
-        let _ = fs::write(&path, serde_json::to_string_pretty(&root).unwrap_or_default());
+        let _ = fs::write(
+            &path,
+            serde_json::to_string_pretty(&root).unwrap_or_default(),
+        );
     }
     if !keys.is_empty() {
         let mut auth = crate::config::AuthStore::load();
@@ -453,11 +546,17 @@ fn import_opencode_config(path: &Path, report: &mut OpencodeReport) {
 
     // MCP: mcp.servers.<name> local/remote.
     let mut mcp = crate::mcp::McpFile::load(&paths::mcp_path()).unwrap_or_default();
-    if let Some(servers) = v.get("mcp").and_then(|m| m.get("servers")).and_then(|s| s.as_object()) {
+    if let Some(servers) = v
+        .get("mcp")
+        .and_then(|m| m.get("servers"))
+        .and_then(|s| s.as_object())
+    {
         for (name, cfg) in servers {
             let kind = cfg.get("type").and_then(|t| t.as_str()).unwrap_or("local");
             if kind == "remote" {
-                let Some(url) = cfg.get("url").and_then(|u| u.as_str()) else { continue };
+                let Some(url) = cfg.get("url").and_then(|u| u.as_str()) else {
+                    continue;
+                };
                 let mut out = crate::mcp::McpServerConfig {
                     url: Some(url.to_string()),
                     enabled: cfg.get("enabled").and_then(|e| e.as_bool()),
@@ -472,9 +571,16 @@ fn import_opencode_config(path: &Path, report: &mut OpencodeReport) {
                 mcp.servers.insert(name.clone(), out);
                 report.mcp_servers += 1;
             } else {
-                let Some(cmd) = cfg.get("command").and_then(|c| c.as_array()) else { continue };
-                let words: Vec<String> = cmd.iter().filter_map(|c| c.as_str().map(|s| s.to_string())).collect();
-                let Some((command, args)) = words.split_first() else { continue };
+                let Some(cmd) = cfg.get("command").and_then(|c| c.as_array()) else {
+                    continue;
+                };
+                let words: Vec<String> = cmd
+                    .iter()
+                    .filter_map(|c| c.as_str().map(|s| s.to_string()))
+                    .collect();
+                let Some((command, args)) = words.split_first() else {
+                    continue;
+                };
                 let mut out = crate::mcp::McpServerConfig {
                     command: Some(command.clone()),
                     args: args.to_vec(),

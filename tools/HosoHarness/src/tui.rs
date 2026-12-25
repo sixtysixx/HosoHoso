@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use anyhow::Result;
 use crossterm::event::{
-    self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture, Event, KeyCode,
-    KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+    self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
+    Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use crossterm::execute;
 use ratatui::Frame;
@@ -132,7 +132,9 @@ fn handle_key(app: &mut App, k: KeyEvent) {
             }
         }
     }
-    let Some(chord) = Chord::from_event(&k) else { return };
+    let Some(chord) = Chord::from_event(&k) else {
+        return;
+    };
     match app.keymap.resolve(chord) {
         Resolved::LeaderPending => {
             app.status_line(format!("{} … (leader)", app.keymap.leader.label()));
@@ -235,7 +237,9 @@ fn handle_key(app: &mut App, k: KeyEvent) {
             if app.running {
                 return;
             }
-            if !k.modifiers.contains(KeyModifiers::CONTROL) && !k.modifiers.contains(KeyModifiers::ALT) {
+            if !k.modifiers.contains(KeyModifiers::CONTROL)
+                && !k.modifiers.contains(KeyModifiers::ALT)
+            {
                 app.insert_char(c);
             }
         }
@@ -253,7 +257,10 @@ fn handle_key(app: &mut App, k: KeyEvent) {
         }
         KeyCode::Home => {
             let before: String = app.composer.chars().take(app.cursor).collect();
-            let line_start = before.rfind('\n').map(|i| before[..i].chars().count() + 1).unwrap_or(0);
+            let line_start = before
+                .rfind('\n')
+                .map(|i| before[..i].chars().count() + 1)
+                .unwrap_or(0);
             app.cursor = line_start;
         }
         KeyCode::End => {
@@ -290,18 +297,38 @@ fn handle_mouse(app: &mut App, m: MouseEvent, width: u16) {
         MouseEventKind::Down(MouseButton::Left) => {
             // Tabs sit on row 1, below the centered title.
             if m.row == 1 {
-                if let Some(i) = tab_bounds(width).iter().position(|(x0, x1)| m.column >= *x0 && m.column < *x1) {
+                if let Some(i) = tab_bounds(width)
+                    .iter()
+                    .position(|(x0, x1)| m.column >= *x0 && m.column < *x1)
+                {
                     app.activate_tab(i);
                 }
             }
         }
         MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
             let up = matches!(m.kind, MouseEventKind::ScrollUp);
-            if let Some(crate::app::Overlay::Text { title, body, scroll }) = app.overlay.clone() {
-                let next = if up { scroll.saturating_sub(3) } else { scroll + 3 };
-                app.overlay = Some(crate::app::Overlay::Text { title, body, scroll: next });
+            if let Some(crate::app::Overlay::Text {
+                title,
+                body,
+                scroll,
+            }) = app.overlay.clone()
+            {
+                let next = if up {
+                    scroll.saturating_sub(3)
+                } else {
+                    scroll + 3
+                };
+                app.overlay = Some(crate::app::Overlay::Text {
+                    title,
+                    body,
+                    scroll: next,
+                });
             } else if app.overlay.is_none() {
-                app.scroll = if up { app.scroll + 3 } else { app.scroll.saturating_sub(3) };
+                app.scroll = if up {
+                    app.scroll + 3
+                } else {
+                    app.scroll.saturating_sub(3)
+                };
             }
         }
         _ => {}
@@ -336,11 +363,23 @@ const TABS: &[&str] = &["Chat", "Sessions", "Models", "Settings", "Help"];
 fn draw(f: &mut Frame, app: &App) {
     let area = f.area();
     let show_banner = app.settings.show_banner && app.items.len() <= 1;
-    let header_h = if show_banner && area.height >= 14 { 4 } else { 2 };
+    let header_h = if show_banner && area.height >= 14 {
+        4
+    } else {
+        2
+    };
     let comps = app.tutorial_completions();
-    let status_h = if comps.is_empty() { 1 } else { comps.len().min(6) as u16 + 1 };
+    let status_h = if comps.is_empty() {
+        1
+    } else {
+        comps.len().min(6) as u16 + 1
+    };
     // Drop spacing rows on short terminals so the composer and footer stay visible.
-    let gaps = if area.height >= header_h + 1 + 4 + 1 + status_h + 4 + 1 { 1 } else { 0 };
+    let gaps = if area.height >= header_h + 1 + 4 + 1 + status_h + 4 + 1 {
+        1
+    } else {
+        0
+    };
     let chunks = Layout::vertical([
         Constraint::Length(header_h),
         Constraint::Length(gaps),
@@ -371,7 +410,12 @@ fn gradient_text(theme: &Theme, text: &str) -> Vec<Span<'static>> {
         .into_iter()
         .enumerate()
         .map(|(i, c)| {
-            Span::styled(c.to_string(), Style::default().fg(theme.gradient_at(i as f32 / n)).add_modifier(Modifier::BOLD))
+            Span::styled(
+                c.to_string(),
+                Style::default()
+                    .fg(theme.gradient_at(i as f32 / n))
+                    .add_modifier(Modifier::BOLD),
+            )
         })
         .collect()
 }
@@ -407,7 +451,15 @@ fn draw_header(f: &mut Frame, app: &App, area: Rect, banner: bool) {
         Rect { height: 1, ..area },
     );
     if area.height > 1 {
-        draw_tabs(f, app, Rect { y: area.y + 1, height: 1, ..area });
+        draw_tabs(
+            f,
+            app,
+            Rect {
+                y: area.y + 1,
+                height: 1,
+                ..area
+            },
+        );
     }
     if banner && area.height > 1 {
         let help = format!(
@@ -438,7 +490,9 @@ fn draw_tabs(f: &mut Frame, app: &App, area: Rect) {
         if i == app.active_tab {
             spans.push(Span::styled(
                 format!(" {name} "),
-                app.theme.accent_style().add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
+                app.theme
+                    .accent_style()
+                    .add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
             ));
         } else {
             spans.push(Span::styled(format!(" {name} "), app.theme.dim_style()));
@@ -464,7 +518,10 @@ fn markdown_lines(theme: &Theme, text: &str, width: usize, base: Style) -> Vec<L
         }
         if in_code {
             for w in util::wrap(line, width.saturating_sub(2).max(10)) {
-                out.push(Line::from(Span::styled(format!("  {w}"), Style::default().fg(Theme::color(&theme.tool)))));
+                out.push(Line::from(Span::styled(
+                    format!("  {w}"),
+                    Style::default().fg(Theme::color(&theme.tool)),
+                )));
             }
             continue;
         }
@@ -482,8 +539,18 @@ fn markdown_lines(theme: &Theme, text: &str, width: usize, base: Style) -> Vec<L
             }
         } else if trimmed.starts_with("- ") || trimmed.starts_with("* ") {
             let bullet = format!("• {}", &trimmed[2..]);
-            for (i, w) in util::wrap(&bullet, width.saturating_sub(2)).into_iter().enumerate() {
-                out.push(Line::from(Span::styled(if i == 0 { format!("  {w}") } else { format!("    {w}") }, base)));
+            for (i, w) in util::wrap(&bullet, width.saturating_sub(2))
+                .into_iter()
+                .enumerate()
+            {
+                out.push(Line::from(Span::styled(
+                    if i == 0 {
+                        format!("  {w}")
+                    } else {
+                        format!("    {w}")
+                    },
+                    base,
+                )));
             }
         } else if trimmed.is_empty() {
             out.push(Line::from(""));
@@ -497,8 +564,14 @@ fn markdown_lines(theme: &Theme, text: &str, width: usize, base: Style) -> Vec<L
 }
 
 fn app_style(theme: &Theme, big: bool) -> Style {
-    let s = Style::default().fg(Theme::color(&theme.accent)).add_modifier(Modifier::BOLD);
-    if big { s.add_modifier(Modifier::UNDERLINED) } else { s }
+    let s = Style::default()
+        .fg(Theme::color(&theme.accent))
+        .add_modifier(Modifier::BOLD);
+    if big {
+        s.add_modifier(Modifier::UNDERLINED)
+    } else {
+        s
+    }
 }
 
 fn transcript_lines(app: &App, width: usize) -> Vec<Line<'static>> {
@@ -517,7 +590,10 @@ fn transcript_lines(app: &App, width: usize) -> Vec<Line<'static>> {
                         ]));
                         first = false;
                     } else {
-                        lines.push(Line::from(Span::styled(format!("  {l}"), theme.user_style())));
+                        lines.push(Line::from(Span::styled(
+                            format!("  {l}"),
+                            theme.user_style(),
+                        )));
                     }
                 }
                 if !attachments.is_empty() {
@@ -528,14 +604,34 @@ fn transcript_lines(app: &App, width: usize) -> Vec<Line<'static>> {
                 }
                 lines.push(Line::from(""));
             }
-            Item::Assistant { text, thinking, streaming } => {
+            Item::Assistant {
+                text,
+                thinking,
+                streaming,
+            } => {
                 if !thinking.trim().is_empty() {
-                    let shown = thinking.lines().rev().take(3).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("\n");
+                    let shown = thinking
+                        .lines()
+                        .rev()
+                        .take(3)
+                        .collect::<Vec<_>>()
+                        .into_iter()
+                        .rev()
+                        .collect::<Vec<_>>()
+                        .join("\n");
                     for l in util::wrap(&shown, w.saturating_sub(4)) {
-                        lines.push(Line::from(Span::styled(format!("  ⋯ {l}"), theme.dim_style())));
+                        lines.push(Line::from(Span::styled(
+                            format!("  ⋯ {l}"),
+                            theme.dim_style(),
+                        )));
                     }
                 }
-                let mut body = markdown_lines(theme, text, w.saturating_sub(2), Style::default().fg(Theme::color(&theme.assistant)));
+                let mut body = markdown_lines(
+                    theme,
+                    text,
+                    w.saturating_sub(2),
+                    Style::default().fg(Theme::color(&theme.assistant)),
+                );
                 if *streaming {
                     if let Some(last) = body.last_mut() {
                         let mut spans = last.spans.clone();
@@ -548,16 +644,28 @@ fn transcript_lines(app: &App, width: usize) -> Vec<Line<'static>> {
                 lines.extend(body);
                 lines.push(Line::from(""));
             }
-            Item::Tool { name, input, output, ok } => {
+            Item::Tool {
+                name,
+                input,
+                output,
+                ok,
+            } => {
                 lines.push(Line::from(vec![
                     Span::styled("⚙ ", theme.tool_style()),
-                    Span::styled(name.clone(), theme.tool_style().add_modifier(Modifier::BOLD)),
+                    Span::styled(
+                        name.clone(),
+                        theme.tool_style().add_modifier(Modifier::BOLD),
+                    ),
                     Span::styled(format!("  {}", util::shorten(input, 90)), theme.dim_style()),
                 ]));
                 match output {
                     None => lines.push(Line::from(Span::styled("  … running", theme.dim_style()))),
                     Some(out) => {
-                        let style = if *ok { theme.dim_style() } else { theme.error_style() };
+                        let style = if *ok {
+                            theme.dim_style()
+                        } else {
+                            theme.error_style()
+                        };
                         let shown: Vec<&str> = out.lines().take(12).collect();
                         for l in shown {
                             for w2 in util::wrap(l, w.saturating_sub(4)) {
@@ -566,7 +674,10 @@ fn transcript_lines(app: &App, width: usize) -> Vec<Line<'static>> {
                         }
                         let total = out.lines().count();
                         if total > 12 {
-                            lines.push(Line::from(Span::styled(format!("  … {} more lines", total - 12), theme.dim_style())));
+                            lines.push(Line::from(Span::styled(
+                                format!("  … {} more lines", total - 12),
+                                theme.dim_style(),
+                            )));
                         }
                     }
                 }
@@ -610,8 +721,14 @@ fn draw_transcript(f: &mut Frame, app: &App, area: Rect) {
         let hint = format!(" ↓ {} more line(s) — End to jump to bottom ", total - end);
         let width = hint.len() as u16 + 1;
         f.render_widget(
-            Paragraph::new(Span::styled(hint, app.theme.accent_style())).style(app.theme.panel_style()),
-            Rect { x: inner.x + inner.width.saturating_sub(width), y: inner.y + inner.height - 1, width, height: 1 },
+            Paragraph::new(Span::styled(hint, app.theme.accent_style()))
+                .style(app.theme.panel_style()),
+            Rect {
+                x: inner.x + inner.width.saturating_sub(width),
+                y: inner.y + inner.height - 1,
+                width,
+                height: 1,
+            },
         );
     } else {
         draw_mascot(f, app, inner);
@@ -629,7 +746,11 @@ const MASCOT: &[&str] = &[
 fn draw_mascot(f: &mut Frame, app: &App, area: Rect) {
     use unicode_width::UnicodeWidthStr;
     let rows = MASCOT.len() as u16;
-    let width = MASCOT.iter().map(|l| UnicodeWidthStr::width(*l)).max().unwrap_or(0) as u16;
+    let width = MASCOT
+        .iter()
+        .map(|l| UnicodeWidthStr::width(*l))
+        .max()
+        .unwrap_or(0) as u16;
     // Only draw when the transcript has room; keep it out of the way on tiny terminals.
     if area.height < rows + 2 || area.width < width + 12 {
         return;
@@ -650,7 +771,12 @@ fn draw_mascot(f: &mut Frame, app: &App, area: Rect) {
         .collect();
     f.render_widget(
         Paragraph::new(lines).style(Style::default().bg(Theme::color(&app.theme.bg))),
-        Rect { x, y, width, height: rows },
+        Rect {
+            x,
+            y,
+            width,
+            height: rows,
+        },
     );
 }
 
@@ -706,7 +832,11 @@ fn draw_status(f: &mut Frame, app: &App, area: Rect, comps: &[(String, String)])
             format!(
                 " ● rollback staged for {} ({}) — Enter commits, {}redo cancels",
                 &p.boundary_id,
-                if p.affected_paths.is_empty() { "no file changes".into() } else { p.affected_paths.join(", ") },
+                if p.affected_paths.is_empty() {
+                    "no file changes".into()
+                } else {
+                    p.affected_paths.join(", ")
+                },
                 app.settings.prefix()
             ),
             app.theme.warn_style(),
@@ -731,7 +861,13 @@ fn draw_status(f: &mut Frame, app: &App, area: Rect, comps: &[(String, String)])
             app.theme.dim_style(),
         )
     };
-    f.render_widget(Paragraph::new(Span::styled(util::shorten(&text, area.width as usize), style)), area);
+    f.render_widget(
+        Paragraph::new(Span::styled(
+            util::shorten(&text, area.width as usize),
+            style,
+        )),
+        area,
+    );
 }
 
 fn draw_composer(f: &mut Frame, app: &App, area: Rect) {
@@ -740,7 +876,11 @@ fn draw_composer(f: &mut Frame, app: &App, area: Rect) {
         .border_style(app.theme.border_style(!app.running))
         .style(app.theme.panel_style())
         .title(Span::styled(
-            if app.running { " working " } else { " message " },
+            if app.running {
+                " working "
+            } else {
+                " message "
+            },
             app.theme.dim_style(),
         ));
     let inner = block.inner(area);
@@ -762,7 +902,12 @@ fn draw_composer(f: &mut Frame, app: &App, area: Rect) {
     let before_line = before.rsplit('\n').next().unwrap_or("");
     let cursor_row_in_text = util::wrap(&before, width).len().saturating_sub(1);
     let row_in_box = cursor_row_in_text.saturating_sub(first_row) as u16;
-    let col = unicode_width::UnicodeWidthStr::width(util::wrap(before_line, width).last().map(|s| s.as_str()).unwrap_or("")) as u16;
+    let col = unicode_width::UnicodeWidthStr::width(
+        util::wrap(before_line, width)
+            .last()
+            .map(|s| s.as_str())
+            .unwrap_or(""),
+    ) as u16;
     let x = inner.x + col.min(inner.width.saturating_sub(1));
     let y = inner.y + row_in_box.min(inner.height.saturating_sub(1));
     f.set_cursor_position((x, y));
@@ -775,7 +920,10 @@ fn draw_footer(f: &mut Frame, app: &App, area: Rect) {
         app.keymap.leader.label()
     );
     f.render_widget(
-        Paragraph::new(Span::styled(util::shorten(&hint, area.width as usize), app.theme.dim_style())),
+        Paragraph::new(Span::styled(
+            util::shorten(&hint, area.width as usize),
+            app.theme.dim_style(),
+        )),
         area,
     );
 }
@@ -801,7 +949,11 @@ fn draw_overlay(f: &mut Frame, app: &App, area: Rect, reserve_top: u16) {
         ..area
     };
     match overlay {
-        Overlay::Text { title, body, scroll } => {
+        Overlay::Text {
+            title,
+            body,
+            scroll,
+        } => {
             let rect = centered(area, 80, 80);
             f.render_widget(Clear, rect);
             let block = Block::default()
@@ -821,17 +973,29 @@ fn draw_overlay(f: &mut Frame, app: &App, area: Rect, reserve_top: u16) {
             let h = inner.height as usize;
             let start = (*scroll).min(lines.len().saturating_sub(1));
             let visible: Vec<Line> = lines.into_iter().skip(start).take(h).collect();
-            f.render_widget(Paragraph::new(visible).style(theme.panel_style()), Rect {
-                x: inner.x + 2,
-                y: inner.y + 1,
-                width: inner.width.saturating_sub(4),
-                height: inner.height.saturating_sub(1),
-            });
+            f.render_widget(
+                Paragraph::new(visible).style(theme.panel_style()),
+                Rect {
+                    x: inner.x + 2,
+                    y: inner.y + 1,
+                    width: inner.width.saturating_sub(4),
+                    height: inner.height.saturating_sub(1),
+                },
+            );
         }
-        Overlay::Picker { title, items, index, query } => {
+        Overlay::Picker {
+            title,
+            items,
+            index,
+            query,
+        } => {
             draw_list_overlay(f, app, area, title, items, *index, false, Some(query));
         }
-        Overlay::MultiPicker { title, items, index } => {
+        Overlay::MultiPicker {
+            title,
+            items,
+            index,
+        } => {
             draw_list_overlay(f, app, area, title, items, *index, true, None);
         }
         Overlay::Settings { index } => {
@@ -856,7 +1020,11 @@ fn draw_overlay(f: &mut Frame, app: &App, area: Rect, reserve_top: u16) {
                 .enumerate()
                 .map(|(i, (label, value, hint))| {
                     let selected = i == *index;
-                    let style = if selected { theme.accent_style().bg(Theme::color(&theme.bg)) } else { theme.panel_style() };
+                    let style = if selected {
+                        theme.accent_style().bg(Theme::color(&theme.bg))
+                    } else {
+                        theme.panel_style()
+                    };
                     let marker = if selected { "❯ " } else { "  " };
                     ListItem::new(Line::from(vec![
                         Span::styled(format!("{marker}{label:<20}"), style),
@@ -927,7 +1095,10 @@ fn draw_list_overlay(
         .map(|(i, item)| {
             let selected = i == index;
             let style = if selected {
-                Style::default().fg(Theme::color(&theme.bg)).bg(Theme::color(&theme.accent)).add_modifier(Modifier::BOLD)
+                Style::default()
+                    .fg(Theme::color(&theme.bg))
+                    .bg(Theme::color(&theme.accent))
+                    .add_modifier(Modifier::BOLD)
             } else {
                 theme.panel_style()
             };
@@ -940,7 +1111,10 @@ fn draw_list_overlay(
         })
         .collect();
     let list_items = if list_items.is_empty() {
-        vec![ListItem::new(Line::from(Span::styled("  No matches", theme.dim_style())))]
+        vec![ListItem::new(Line::from(Span::styled(
+            "  No matches",
+            theme.dim_style(),
+        )))]
     } else {
         list_items
     };

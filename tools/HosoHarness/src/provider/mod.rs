@@ -20,7 +20,11 @@ use crate::types::{Message, StreamEvent, ToolSpec};
 pub enum ApiKind {
     #[serde(alias = "openai", alias = "openai-completions", alias = "openai_chat")]
     OpenAiCompletions,
-    #[serde(alias = "anthropic", alias = "anthropic-messages", alias = "anthropic_messages")]
+    #[serde(
+        alias = "anthropic",
+        alias = "anthropic-messages",
+        alias = "anthropic_messages"
+    )]
     AnthropicMessages,
 }
 
@@ -249,7 +253,12 @@ impl Registry {
 
     /// Like [`Registry::build`]; `force_refresh` ignores fresh model caches
     /// and probes every provider again (used by `/reload`).
-    pub fn build_with(settings: &Settings, auth: &AuthStore, probe: bool, force_refresh: bool) -> Self {
+    pub fn build_with(
+        settings: &Settings,
+        auth: &AuthStore,
+        probe: bool,
+        force_refresh: bool,
+    ) -> Self {
         let mut reg = Registry::default();
         reg.load_custom(auth);
         reg.load_builtins(settings, auth);
@@ -258,7 +267,8 @@ impl Registry {
         }
         reg.fill_fallbacks();
         // Filter to providers that have credentials at all.
-        reg.providers.retain(|_, p| p.has_credentials() || !p.models.is_empty());
+        reg.providers
+            .retain(|_, p| p.has_credentials() || !p.models.is_empty());
         reg
     }
 
@@ -308,7 +318,8 @@ impl Registry {
                 })
                 .unwrap_or_default();
             if base_url.is_empty() {
-                self.warnings.push(format!("provider `{id}`: missing baseUrl"));
+                self.warnings
+                    .push(format!("provider `{id}`: missing baseUrl"));
                 continue;
             }
             let api_key = cp
@@ -335,12 +346,10 @@ impl Registry {
                             .unwrap_or("model")
                             .to_string();
                         let parse_u64 = |key: &str| {
-                            o.get(key)
-                                .and_then(|v| v.as_u64())
-                                .or_else(|| {
-                                    // support values like "200k" / "1m"
-                                    o.get(key).and_then(|v| v.as_str()).and_then(parse_size)
-                                })
+                            o.get(key).and_then(|v| v.as_u64()).or_else(|| {
+                                // support values like "200k" / "1m"
+                                o.get(key).and_then(|v| v.as_str()).and_then(parse_size)
+                            })
                         };
                         models.push(ModelInfo {
                             provider: id.clone(),
@@ -362,8 +371,7 @@ impl Registry {
                                 .or_else(|| o.get("supportsReasoning"))
                                 .and_then(|v| v.as_bool())
                                 .unwrap_or(false),
-                            max_output: parse_u64("maxTokens")
-                                .or_else(|| parse_u64("max_output")),
+                            max_output: parse_u64("maxTokens").or_else(|| parse_u64("max_output")),
                         });
                     }
                     _ => {}
@@ -434,7 +442,10 @@ impl Registry {
                     scope.spawn(move || (id.clone(), discover::probe_models(p, force_refresh)))
                 })
                 .collect();
-            handles.into_iter().map(|h| h.join().unwrap_or_else(|_| (String::new(), None))).collect()
+            handles
+                .into_iter()
+                .map(|h| h.join().unwrap_or_else(|_| (String::new(), None)))
+                .collect()
         });
         for (id, models) in probed {
             if let Some(models) = models {
@@ -458,8 +469,12 @@ impl Registry {
                             id: m.to_string(),
                             name: None,
                             context_window: None,
-                            vision: m.contains("4o") || m.contains("gemini") || m.contains("claude"),
-                            reasoning: m.contains("reasoner") || m.contains("o3") || m.contains("o4"),
+                            vision: m.contains("4o")
+                                || m.contains("gemini")
+                                || m.contains("claude"),
+                            reasoning: m.contains("reasoner")
+                                || m.contains("o3")
+                                || m.contains("o4"),
                             max_output: None,
                         })
                         .collect();
@@ -503,7 +518,10 @@ impl Registry {
                     },
                 ));
             }
-            bail!("unknown provider `{prov}` (known: {})", self.provider_ids().join(", "));
+            bail!(
+                "unknown provider `{prov}` (known: {})",
+                self.provider_ids().join(", ")
+            );
         }
         // bare model id: search all providers
         let all = self.models();
@@ -518,7 +536,11 @@ impl Registry {
     }
 
     pub fn provider_ids(&self) -> Vec<String> {
-        self.providers.iter().filter(|(_, p)| p.has_credentials()).map(|(k, _)| k.clone()).collect()
+        self.providers
+            .iter()
+            .filter(|(_, p)| p.has_credentials())
+            .map(|(k, _)| k.clone())
+            .collect()
     }
 }
 

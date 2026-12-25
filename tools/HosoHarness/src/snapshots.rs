@@ -93,7 +93,10 @@ impl Snapshots {
                 .output()
                 .context("initialising snapshot object database")?;
             if !out.status.success() {
-                bail!("git init --bare failed: {}", String::from_utf8_lossy(&out.stderr));
+                bail!(
+                    "git init --bare failed: {}",
+                    String::from_utf8_lossy(&out.stderr)
+                );
             }
         }
         Ok(Some(Snapshots {
@@ -118,7 +121,11 @@ impl Snapshots {
         if let Some(idx) = index {
             cmd.env("GIT_INDEX_FILE", idx);
         }
-        cmd.stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() });
+        cmd.stdin(if stdin.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        });
         cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
         let mut child = cmd.spawn().context("spawning git")?;
         if let Some(input) = stdin {
@@ -143,9 +150,12 @@ impl Snapshots {
             .unwrap_or_default()
             .into_iter()
             .collect();
-        let candidates: Vec<String> = git_z_list(&self.active, &["ls-files", "-co", "--exclude-standard", "-z"])?
-            .into_iter()
-            .collect();
+        let candidates: Vec<String> = git_z_list(
+            &self.active,
+            &["ls-files", "-co", "--exclude-standard", "-z"],
+        )?
+        .into_iter()
+        .collect();
 
         let mut eligible: Vec<(String, PathBuf)> = Vec::new();
         for rel in candidates {
@@ -161,7 +171,11 @@ impl Snapshots {
                 continue;
             }
             let is_tracked = tracked.contains(&rel);
-            let limit = if is_tracked { MAX_TRACKED_BYTES } else { MAX_UNTRACKED_BYTES };
+            let limit = if is_tracked {
+                MAX_TRACKED_BYTES
+            } else {
+                MAX_UNTRACKED_BYTES
+            };
             if meta.len() > limit {
                 continue;
             }
@@ -170,8 +184,14 @@ impl Snapshots {
 
         if eligible.is_empty() {
             // Empty tree object.
-            let empty = self.git(&["hash-object", "-t", "tree", "-w", "--stdin"], Some(b""), None)?;
-            return Ok(Snapshot { tree: String::from_utf8_lossy(&empty).trim().to_string() });
+            let empty = self.git(
+                &["hash-object", "-t", "tree", "-w", "--stdin"],
+                Some(b""),
+                None,
+            )?;
+            return Ok(Snapshot {
+                tree: String::from_utf8_lossy(&empty).trim().to_string(),
+            });
         }
 
         // Batch-hash all files into the private object database.
@@ -185,10 +205,16 @@ impl Snapshots {
             Some(input.as_bytes()),
             None,
         )?;
-        let hashes: Vec<String> =
-            String::from_utf8_lossy(&hashed).lines().map(|l| l.trim().to_string()).collect();
+        let hashes: Vec<String> = String::from_utf8_lossy(&hashed)
+            .lines()
+            .map(|l| l.trim().to_string())
+            .collect();
         if hashes.len() != eligible.len() {
-            bail!("hash-object returned {} hashes for {} files", hashes.len(), eligible.len());
+            bail!(
+                "hash-object returned {} hashes for {} files",
+                hashes.len(),
+                eligible.len()
+            );
         }
 
         // Build a temporary index and write a tree.
@@ -199,10 +225,16 @@ impl Snapshots {
             let mode = file_mode(abs);
             index_info.push_str(&format!("{mode} {hash}\t{rel}\n"));
         }
-        self.git(&["update-index", "--index-info"], Some(index_info.as_bytes()), Some(&index_path))?;
+        self.git(
+            &["update-index", "--index-info"],
+            Some(index_info.as_bytes()),
+            Some(&index_path),
+        )?;
         let tree = self.git(&["write-tree"], None, Some(&index_path))?;
         let _ = std::fs::remove_file(&index_path);
-        Ok(Snapshot { tree: String::from_utf8_lossy(&tree).trim().to_string() })
+        Ok(Snapshot {
+            tree: String::from_utf8_lossy(&tree).trim().to_string(),
+        })
     }
 
     fn tree_entries(&self, tree: &str) -> Result<BTreeMap<String, TreeEntry>> {
@@ -213,7 +245,9 @@ impl Snapshots {
             if rec.trim().is_empty() {
                 continue;
             }
-            let Some((meta, path)) = rec.split_once('\t') else { continue };
+            let Some((meta, path)) = rec.split_once('\t') else {
+                continue;
+            };
             let mut parts = meta.split_whitespace();
             let mode = parts.next().unwrap_or("100644").to_string();
             let _kind = parts.next();
@@ -280,7 +314,8 @@ impl Snapshots {
                     #[cfg(unix)]
                     if entry.mode == "100755" {
                         use std::os::unix::fs::PermissionsExt;
-                        let _ = std::fs::set_permissions(&abs, std::fs::Permissions::from_mode(0o755));
+                        let _ =
+                            std::fs::set_permissions(&abs, std::fs::Permissions::from_mode(0o755));
                     }
                     #[cfg(not(unix))]
                     let _ = &entry.mode;

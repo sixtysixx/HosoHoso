@@ -164,7 +164,11 @@ impl Settings {
 
     /// Prefix used for slash commands (defaults to `/` when blank).
     pub fn prefix(&self) -> String {
-        if self.slash_prefix.trim().is_empty() { "/".into() } else { self.slash_prefix.clone() }
+        if self.slash_prefix.trim().is_empty() {
+            "/".into()
+        } else {
+            self.slash_prefix.clone()
+        }
     }
 
     pub fn is_trusted(&self, cwd: &Path) -> bool {
@@ -181,7 +185,9 @@ impl Settings {
 }
 
 pub fn canonical_string(p: &Path) -> String {
-    crate::paths::canonicalize_dir(p).to_string_lossy().to_string()
+    crate::paths::canonicalize_dir(p)
+        .to_string_lossy()
+        .to_string()
 }
 
 /// Project trust decisions live in `trust.json`, mirroring Pi's separation.

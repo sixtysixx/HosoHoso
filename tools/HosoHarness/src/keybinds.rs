@@ -98,7 +98,9 @@ impl Action {
             Action::Quit => "Quit HosoHarness",
             Action::Hotkeys => "Show active keyboard shortcuts (/hotkeys)",
             Action::Settings => "Open settings (/settings)",
-            Action::Reload => "Reload keybindings, extensions, skills, templates, themes and context files",
+            Action::Reload => {
+                "Reload keybindings, extensions, skills, templates, themes and context files"
+            }
             Action::CopyLast => "Copy the last assistant message (/copy)",
             Action::CycleModel => "Cycle through scoped models",
             Action::CycleThinking => "Cycle the thinking level",
@@ -155,7 +157,10 @@ impl Chord {
             modifiers.remove(KeyModifiers::SHIFT);
         }
         modifiers.remove(KeyModifiers::NONE);
-        Some(Chord { modifiers, code: ev.code })
+        Some(Chord {
+            modifiers,
+            code: ev.code,
+        })
     }
 
     pub fn parse(spec: &str) -> Option<Chord> {
@@ -199,7 +204,10 @@ impl Chord {
                 }
             }
         }
-        Some(Chord { modifiers: mods, code: code? })
+        Some(Chord {
+            modifiers: mods,
+            code: code?,
+        })
     }
 
     pub fn label(&self) -> String {
@@ -283,7 +291,12 @@ impl Keymap {
                 overrides.insert(*action, val);
             }
         }
-        Keymap { leader, map, pending_leader: false, overrides }
+        Keymap {
+            leader,
+            map,
+            pending_leader: false,
+            overrides,
+        }
     }
 
     fn load_file_overrides() -> HashMap<String, String> {
