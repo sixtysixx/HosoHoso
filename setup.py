@@ -64,17 +64,17 @@ MODEL_ARCH = {
 # models.json records the model's pack landing page; these are the download repos and
 # default files documented under docs/models/*.md.
 PACK_INFO = {
-    "Qwen3.8-Flash-Next": ("jesdga/Qwen3.8-Flash-Next-HosoHoso", "Qwen3.8-FN-NVFP4-DQ6_K.hosohoso"),
-    "DeepSeek-V4.1-Flash": ("jesdga/DeepSeek-V4.1-Flash-1017-HosoHoso", "DeepSeek-V4.1-Flash-1017-UD-IQ1_M.hosohoso"),
-    "Qwen3.8-27B": ("jesdga/Qwen3.8-27B-HosoHoso", "Qwen3.8-27B-QUASAR-NVFP4.hosohoso"),
-    "Qwen4-35B-A3B": ("SC117/Qwen4-35B-A3B-abliterated-HosoHoso", "Qwen4-35B-A3B-abliterated-NVFP4.hosohoso"),
-    "Qwen3.6-35B-A3B": ("jesdga/Qwen3.6-35B-A3B-HosoHoso", "Qwen3.6-35B-A3B-NVFP4.hosohoso"),
-    "Hy4-flash": ("jesdga/Hy4-flash-HosoHoso", "Hy4-flash-NVFP4.hosohoso"),
-    "Inkling-2-Mini": ("jesdga/Inkling-2-Mini-HosoHoso", "Inkling-2-Mini-NVFP4-MX8.hosohoso"),
-    "ERNIE-5.5-Flash": ("florian862-art/ERNIE-5.5-Flash-Preview-HosoHoso", "ERNIE-5.5-Flash-Preview-MXFP4.hosohoso"),
-    "Gemma-4-26B-A4B": ("jesdga/Gemma-4-HosoHoso", "Gemma-4-26B-A4B-it-NVFP4-F8.hosohoso"),
-    "Gemma-4-31B": ("jesdga/Gemma-4-HosoHoso", "Gemma-4-31B-it-NVFP4.hosohoso"),
-    "Gemma-4-12B": ("jesdga/Gemma-4-HosoHoso", "Gemma-4-12B-it.hosohoso"),
+    "Qwen3.8-Flash-Next": ("jesdga/Qwen3.8-Flash-Next-Basalt", "Qwen3.8-FN-NVFP4-DQ6_K.basalt"),
+    "DeepSeek-V4.1-Flash": ("jesdga/DeepSeek-V4.1-Flash-1017-Basalt", "DeepSeek-V4.1-Flash-1017-UD-IQ1_M.basalt"),
+    "Qwen3.8-27B": ("jesdga/Qwen3.8-27B-Basalt", "Qwen3.8-27B-QUASAR-NVFP4.basalt"),
+    "Qwen4-35B-A3B": ("jesdga/Qwen4-35B-A3B-Basalt", "Qwen4-35B-A3B-NVFP4.basalt"),
+    "Qwen3.6-35B-A3B": ("jesdga/Qwen3.6-35B-A3B-Basalt", "Qwen3.6-35B-A3B-NVFP4.basalt"),
+    "Hy4-flash": ("jesdga/Hy4-flash-Basalt", "Hy4-flash-NVFP4.basalt"),
+    "Inkling-2-Mini": ("jesdga/Inkling-2-Mini-Basalt", "Inkling-2-Mini-NVFP4-MX8.basalt"),
+    "ERNIE-5.5-Flash": ("florian862-art/ERNIE-5.5-Flash-Preview-Basalt", "ERNIE-5.5-Flash-Preview-MXFP4.basalt"),
+    "Gemma-4-26B-A4B": ("jesdga/Gemma-4-Basalt", "Gemma-4-26B-A4B-it-NVFP4-F8.basalt"),
+    "Gemma-4-31B": ("jesdga/Gemma-4-Basalt", "Gemma-4-31B-it-NVFP4-F8.basalt"),
+    "Gemma-4-12B": ("jesdga/Gemma-4-Basalt", "Gemma-4-12B-it-F8.basalt"),
 }
 
 

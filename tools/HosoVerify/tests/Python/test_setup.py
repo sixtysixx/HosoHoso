@@ -33,13 +33,13 @@ class TestSetupCatalog(unittest.TestCase):
             if spec.pack_url is not None:
                 self.assertIsNotNone(spec.hf_repo, spec.id)
                 self.assertIsNotNone(spec.default_file, spec.id)
-                self.assertTrue(spec.default_file.endswith(".hosohoso"), spec.id)
+                self.assertTrue(spec.default_file.endswith((".basalt", ".hosohoso")), spec.id)
             else:
                 self.assertIsNone(spec.hf_repo, spec.id)
 
         qwen4 = catalog["Qwen4-35B-A3B"]
-        self.assertEqual(qwen4.hf_repo, "SC117/Qwen4-35B-A3B-abliterated-HosoHoso")
-        self.assertEqual(qwen4.default_file, "Qwen4-35B-A3B-abliterated-NVFP4.hosohoso")
+        self.assertEqual(qwen4.hf_repo, "jesdga/Qwen4-35B-A3B-Basalt")
+        self.assertEqual(qwen4.default_file, "Qwen4-35B-A3B-NVFP4.basalt")
 
     def test_resolve_model_case_insensitive(self):
         catalog = hosohoso_setup.load_model_catalog()

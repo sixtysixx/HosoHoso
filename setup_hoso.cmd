@@ -1,7 +1,7 @@
 @echo off
 rem Setup and launch entrypoint for HosoHoso and HosoHoso GUI.
 rem
-rem   setup_hoso.cmd              Sets up environment and launches server with NemoChonk Nano (default)
+rem   setup_hoso.cmd              Sets up environment and launches server
 rem   setup_hoso.cmd --hosohoso   Launches the HosoHoso compression and quantization Wails desktop GUI
 rem
 setlocal
