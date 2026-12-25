@@ -729,7 +729,8 @@ function SlotsPane({ M, smooth }: { M: any; smooth: boolean }) {
       <Empty text={`No slots in use. ${total} slots available. Busy and recent ones are listed here.`} />
     );
   const seriesFor = (s: any): number[] => {
-    const arr = (hist.slots || []).find?.((x: any) => x?.id === s.id)?.tok_s;
+    // the telemetry's per-slot series: one list per slot, in slot-table row order, and a row's id is its index
+    const arr = (hist.slot_tok_s || [])[s.id];
     if (Array.isArray(arr)) return tail(arr);
     return [s.is_processing ? s.tok_s || 0 : recent(s).decode_tok_s || 0];
   };
