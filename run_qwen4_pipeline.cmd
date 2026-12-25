@@ -16,6 +16,7 @@ rem   --out-dir DIR [OUT_DIR]                    Pipeline output root (default: 
 rem   (Stages 3-6 pack .hosohoso files under %OUT_DIR%\packs\ before Stage 7 writes the final .hosohoso; Stage 1 packing is opt-in via --pack-stage1.)
 rem   --hf-dir DIR [HF_DIR]                      HF base snapshot dir (default: %OUT_DIR%\hf-base)
 rem   --force-download [FORCE_DOWNLOAD=1]        Re-download even if snapshot files exist
+rem   --force-rerun [FORCE_RERUN=1]              Rerun Stage 4-7 outputs even when their saved params match
 rem   --preset NAME [PRESET]                     Benchmark preset under data\benchmarks\finetune\ (default: general)
 rem   --train-file PATH [TRAIN_FILE]             Override preset train.jsonl
 rem   --val-file PATH [VAL_FILE]                 Override preset val.jsonl
@@ -34,7 +35,9 @@ rem   --lora-r N [LORA_R]                        LoRA rank (default: 16)
 rem   --lora-alpha N [LORA_ALPHA]                LoRA alpha (default: 32)
 rem   --lora-dropout F [LORA_DROPOUT]            LoRA dropout (default: 0.1)
 rem   --offload-experts N [OFFLOAD_EXPERTS]      CPU-offloaded expert layers (default: auto for qwen4_moe, or pass int)
+rem   --resume-from-checkpoint P [RESUME_CKPT]   Resume QLoRA training from checkpoint dir (or auto)
 rem   --pack-stage1 [PACK_STAGE1=1]              Pack Stage 1 HF base checkpoint to .hosohoso (skipped by default)
+rem   --pack-intermediates [PACK_INTERMEDIATES=1] Pack intermediate Stage 4/5/6 .hosohoso files (skipped by default)
 rem   --uncensor oathburn [UNCENSOR]             Run Oathburn before fine-tuning (default: off)
 rem   --oathburn-trials N [OATHBURN_TRIALS]      Oathburn trials (default: 20)
 rem   --oathburn-time-limit S [OATHBURN_TIME_LIMIT] Optional Oathburn time limit (seconds)
@@ -119,6 +122,7 @@ rem ---------------------------------------------------------------------------
 if not defined REPO set "REPO=Qwen/Qwen4-35B-A3B"
 if not defined OUT_DIR set "OUT_DIR=out\qwen4-35b-a3b-full"
 if not defined FORCE_DOWNLOAD set "FORCE_DOWNLOAD=0"
+if not defined FORCE_RERUN set "FORCE_RERUN=0"
 if not defined PACK_STAGE1 set "PACK_STAGE1=0"
 if not defined PACK_INTERMEDIATES set "PACK_INTERMEDIATES=0"
 if not defined PRESET set "PRESET=general"
@@ -176,6 +180,7 @@ if "%~1"=="--repo" (call :set_opt REPO "%~1" "%~2" || exit /b 1) & shift & shift
 if "%~1"=="--out-dir" (call :set_opt OUT_DIR "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
 if "%~1"=="--hf-dir" (call :set_opt HF_DIR "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
 if "%~1"=="--force-download" set "FORCE_DOWNLOAD=1" & shift & goto :parse_args
+if "%~1"=="--force-rerun" set "FORCE_RERUN=1" & shift & goto :parse_args
 if "%~1"=="--pack-stage1" set "PACK_STAGE1=1" & shift & goto :parse_args
 if "%~1"=="--pack-intermediates" set "PACK_INTERMEDIATES=1" & shift & goto :parse_args
 if "%~1"=="--preset" (call :set_opt PRESET "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
@@ -394,6 +399,10 @@ set "PACK_SECTIONS=%SECTIONS_FROM%"
 if not defined PACK_SECTIONS (
   if exist "models\Qwen4-35B-A3B-NVFP4.hosohoso" set "PACK_SECTIONS=models\Qwen4-35B-A3B-NVFP4.hosohoso"
 )
+if not defined PACK_SECTIONS if exist "%STAGE3_PACK%" set "PACK_SECTIONS=%STAGE3_PACK%"
+if not defined PACK_SECTIONS if exist "%STAGE4_PACK%" set "PACK_SECTIONS=%STAGE4_PACK%"
+if not defined PACK_SECTIONS if exist "%STAGE5_PACK%" set "PACK_SECTIONS=%STAGE5_PACK%"
+if not defined PACK_SECTIONS if exist "%STAGE6_PACK%" set "PACK_SECTIONS=%STAGE6_PACK%"
 
 rem ---------------------------------------------------------------------------
 rem Tool and interpreter resolution
@@ -410,11 +419,11 @@ if errorlevel 1 (
   )
 )
 
-call :select_hf_py
-call :select_train_py || exit /b 1
-call :select_convert_py || exit /b 1
-call :select_abliterate_py || exit /b 1
-call :select_compress_py || exit /b 1
+if "%SKIP_DOWNLOAD%"=="0" call :select_hf_py
+if "%SKIP_TRAIN%"=="0" call :select_train_py || exit /b 1
+if "%SKIP_CONVERT_GGUF%"=="0" call :select_convert_py || exit /b 1
+if "%NO_ABLITERATE%"=="0" call :select_abliterate_py || exit /b 1
+if "%SKIP_COMPRESS%"=="0" call :select_compress_py || exit /b 1
 if defined MERGE_METHOD call :select_mergekit_py || exit /b 1
 
 echo ============================================================================
@@ -446,6 +455,7 @@ echo   Pack output      : %PACK_OUT% ^(name=%PACK_NAME%^)
 echo   Base Python      : %BASE_PY_CMD%
 echo   uv               : %UV_EXE%
 echo   Dry run          : %DRY_RUN%
+echo   Force rerun      : %FORCE_RERUN%
 echo   Verbose          : %VERBOSE%
 if "%VERBOSE%"=="1" echo   TRAIN_PY_CMD     : %TRAIN_PY_CMD%
 if "%VERBOSE%"=="1" echo   CONVERT_PY_CMD   : %CONVERT_PY_CMD%
@@ -505,7 +515,7 @@ if "%SKIP_IMATRIX%"=="0" if not exist "%IMATRIX%" (
 
 if "%SKIP_PACK%"=="0" (
   if not defined PACK_SECTIONS (
-    echo [WARN] No --sections-from base .hosohoso pack found ^(checked models\Qwen4-35B-A3B-NVFP4.hosohoso^). Stage 7 will warn and skip pack conversion.
+    echo [WARN] No --sections-from pack found yet ^(checked models\Qwen4-35B-A3B-NVFP4.hosohoso and stage packs^). Stage 3 will build a sections source for Stage 7.
   ) else if not exist "%PACK_SECTIONS%" (
     echo [WARN] --sections-from pack does not exist: %PACK_SECTIONS%. Stage 7 will warn and skip pack conversion.
   ) else (
@@ -632,6 +642,13 @@ if "%PACK_INTERMEDIATES%"=="1" (
   if errorlevel 1 exit /b 1
 )
 :stage4
+if not defined PACK_SECTIONS if not "%SKIP_PACK%"=="1" if exist "%MERGED_DIR%\config.json" (
+  echo   [INFO] No sections pack found; building the Stage 3 pack for Stage 7.
+  call :pack_stage_ckpt "3" "%STAGE3_PACK%" "%MERGED_DIR%" "%PACK_NAME%-stage3-merged"
+  if errorlevel 1 exit /b 1
+  if "%DRY_RUN%"=="1" set "PACK_SECTIONS=%STAGE3_PACK%"
+  if exist "%STAGE3_PACK%" set "PACK_SECTIONS=%STAGE3_PACK%"
+)
 
 rem ---------------------------------------------------------------------------
 rem Stage 4/7: Optional MergeKit merge + convert BF16 HF checkpoint to GGUF
@@ -655,21 +672,27 @@ call :check_rc "Stage 4 failed: mergekit_stage.py" || exit /b 1
 :stage4_convert
 if "%SKIP_CONVERT_GGUF%"=="1" (
   echo   [SKIP] --skip-convert-gguf set.
-) else (
-  if "%DRY_RUN%"=="1" (
-    echo   [DRY-RUN] %CONVERT_PY_CMD% "%CONVERT_SCRIPT%" "%EXPORT_HF_DIR%" --outfile "%BF16_GGUF%" --outtype bf16
-    call :pack_stage_gguf "4" "%STAGE4_PACK%" "%BF16_GGUF%" "%PACK_NAME%-stage4-bf16"
-  ) else (
-    if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
-    if "%VERBOSE%"=="1" echo   [CMD] %CONVERT_PY_CMD% "%CONVERT_SCRIPT%" "%EXPORT_HF_DIR%" --outfile "%BF16_GGUF%" --outtype bf16
-    %CONVERT_PY_CMD% "%CONVERT_SCRIPT%" "%EXPORT_HF_DIR%" --outfile "%BF16_GGUF%" --outtype bf16
-    set "_RC=%errorlevel%"
-    call :check_rc "Stage 4 failed: convert_hf_to_gguf.py" || exit /b 1
-    call :pack_stage_gguf "4" "%STAGE4_PACK%" "%BF16_GGUF%" "%PACK_NAME%-stage4-bf16"
-    set "_RC=%errorlevel%"
-    call :check_rc "Stage 4 .hosohoso pack failed: convert.py" || exit /b 1
-  )
+  goto :stage5
 )
+call :bf16_params_current
+if not errorlevel 1 if not "%FORCE_RERUN%"=="1" (
+  echo   [SKIP] BF16 GGUF matches its saved params: %BF16_GGUF%
+  goto :stage4_packed
+)
+if "%DRY_RUN%"=="1" (
+  echo   [DRY-RUN] %CONVERT_PY_CMD% "%CONVERT_SCRIPT%" "%EXPORT_HF_DIR%" --outfile "%BF16_GGUF%" --outtype bf16
+) else (
+  if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
+  if "%VERBOSE%"=="1" echo   [CMD] %CONVERT_PY_CMD% "%CONVERT_SCRIPT%" "%EXPORT_HF_DIR%" --outfile "%BF16_GGUF%" --outtype bf16
+  %CONVERT_PY_CMD% "%CONVERT_SCRIPT%" "%EXPORT_HF_DIR%" --outfile "%BF16_GGUF%" --outtype bf16
+  set "_RC=%errorlevel%"
+  call :check_rc "Stage 4 failed: convert_hf_to_gguf.py" || exit /b 1
+  call :write_bf16_params
+)
+:stage4_packed
+call :pack_stage_gguf "4" "%STAGE4_PACK%" "%BF16_GGUF%" "%PACK_NAME%-stage4-bf16"
+set "_RC=%errorlevel%"
+call :check_rc "Stage 4 .hosohoso pack failed: convert.py" || exit /b 1
 
 rem ---------------------------------------------------------------------------
 rem Stage 5/7: Abliteration + calibration text + imatrix
@@ -677,23 +700,30 @@ rem ---------------------------------------------------------------------------
 echo.
 echo [STAGE 5/7] Calibration text, direction abliteration, and imatrix
 
-if "%NO_ABLITERATE%"=="0" (
-  if "%DRY_RUN%"=="1" (
-    echo   [DRY-RUN] %ABLITERATE_PY_CMD% tools\HosoNuke\abliterate.py --model "%BF16_GGUF%" --out "%ABL_GGUF%" --direction "%ABL_DIR%" --layer %ABL_LAYER% --strength %ABL_STRENGTH% --force
-    call :pack_stage_gguf "5" "%STAGE5_PACK%" "%ABL_GGUF%" "%PACK_NAME%-stage5-abliterated"
-  ) else (
-    if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
-    if "%VERBOSE%"=="1" echo   [CMD] %ABLITERATE_PY_CMD% tools\HosoNuke\abliterate.py --model "%BF16_GGUF%" --out "%ABL_GGUF%" --direction "%ABL_DIR%" --layer %ABL_LAYER% --strength %ABL_STRENGTH% --force
-    %ABLITERATE_PY_CMD% tools\HosoNuke\abliterate.py --model "%BF16_GGUF%" --out "%ABL_GGUF%" --direction "%ABL_DIR%" --layer %ABL_LAYER% --strength %ABL_STRENGTH% --force
-    set "_RC=%errorlevel%"
-    call :check_rc "Stage 5 failed: abliterate.py" || exit /b 1
-    call :pack_stage_gguf "5" "%STAGE5_PACK%" "%ABL_GGUF%" "%PACK_NAME%-stage5-abliterated"
-    set "_RC=%errorlevel%"
-    call :check_rc "Stage 5 .hosohoso pack failed: convert.py" || exit /b 1
-  )
-) else (
+if "%NO_ABLITERATE%"=="1" (
   echo   [SKIP] Direction abliteration disabled ^(--no-abliterate^).
+  goto :stage5_calib
 )
+call :abl_params_current
+if not errorlevel 1 if not "%FORCE_RERUN%"=="1" (
+  echo   [SKIP] Abliterated GGUF matches its saved params: %ABL_GGUF%
+  goto :stage5_packed
+)
+if "%DRY_RUN%"=="1" (
+  echo   [DRY-RUN] %ABLITERATE_PY_CMD% tools\HosoNuke\abliterate.py --model "%BF16_GGUF%" --out "%ABL_GGUF%" --direction "%ABL_DIR%" --layer %ABL_LAYER% --strength %ABL_STRENGTH% --force
+) else (
+  if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
+  if "%VERBOSE%"=="1" echo   [CMD] %ABLITERATE_PY_CMD% tools\HosoNuke\abliterate.py --model "%BF16_GGUF%" --out "%ABL_GGUF%" --direction "%ABL_DIR%" --layer %ABL_LAYER% --strength %ABL_STRENGTH% --force
+  %ABLITERATE_PY_CMD% tools\HosoNuke\abliterate.py --model "%BF16_GGUF%" --out "%ABL_GGUF%" --direction "%ABL_DIR%" --layer %ABL_LAYER% --strength %ABL_STRENGTH% --force
+  set "_RC=%errorlevel%"
+  call :check_rc "Stage 5 failed: abliterate.py" || exit /b 1
+  call :write_abl_params
+)
+:stage5_packed
+call :pack_stage_gguf "5" "%STAGE5_PACK%" "%ABL_GGUF%" "%PACK_NAME%-stage5-abliterated"
+set "_RC=%errorlevel%"
+call :check_rc "Stage 5 .hosohoso pack failed: convert.py" || exit /b 1
+:stage5_calib
 
 set "CALIB_PARAMS=%CALIBRATION%.params.json"
 call :calib_params_current
@@ -769,18 +799,24 @@ if "%SKIP_COMPRESS%"=="1" (
 )
 set "COMPRESS_ARGS=tools\HosoCompress\auto_compress.py --model "%COMPRESS_SRC%" --out "%QUANT_GGUF%" --llama-dir "%LLAMA_DIR%" --calibration "%CALIBRATION%" %QUANT_FLAGS%"
 call :append_compress_args
+call :compress_params_current
+if not errorlevel 1 if not "%FORCE_RERUN%"=="1" (
+  echo   [SKIP] Quantized GGUF matches its saved params: %QUANT_GGUF%
+  goto :stage6_packed
+)
 if "%DRY_RUN%"=="1" (
   echo   [DRY-RUN] %COMPRESS_PY_CMD% %COMPRESS_ARGS%
-  call :pack_stage_gguf "6" "%STAGE6_PACK%" "%QUANT_GGUF%" "%PACK_NAME%-stage6-quantized"
-  goto :stage7
+) else (
+  if "%VERBOSE%"=="1" echo   [CMD] %COMPRESS_PY_CMD% %COMPRESS_ARGS%
+  %COMPRESS_PY_CMD% %COMPRESS_ARGS%
+  set "_RC=%errorlevel%"
+  if not "%_RC%"=="0" (
+    echo [ERROR] Stage 6 failed: auto_compress.py exited with errorlevel %_RC%.
+    exit /b %_RC%
+  )
+  call :write_compress_params
 )
-if "%VERBOSE%"=="1" echo   [CMD] %COMPRESS_PY_CMD% %COMPRESS_ARGS%
-%COMPRESS_PY_CMD% %COMPRESS_ARGS%
-set "_RC=%errorlevel%"
-if not "%_RC%"=="0" (
-  echo [ERROR] Stage 6 failed: auto_compress.py exited with errorlevel %_RC%.
-  exit /b %_RC%
-)
+:stage6_packed
 call :pack_stage_gguf "6" "%STAGE6_PACK%" "%QUANT_GGUF%" "%PACK_NAME%-stage6-quantized"
 if errorlevel 1 exit /b 1
 :stage7
@@ -798,6 +834,11 @@ for %%F in ("%PACK_OUT%") do set "PACK_PARENT=%%~dpF"
 set "FINAL_SECTIONS=%PACK_SECTIONS%"
 if not defined FINAL_SECTIONS if exist "%STAGE3_PACK%" set "FINAL_SECTIONS=%STAGE3_PACK%"
 if not defined FINAL_SECTIONS if exist "%STAGE1_PACK%" set "FINAL_SECTIONS=%STAGE1_PACK%"
+call :pack_params_current
+if not errorlevel 1 if not "%FORCE_RERUN%"=="1" (
+  echo   [SKIP] Final pack matches its saved params: %PACK_OUT%
+  goto :summary
+)
 if "%DRY_RUN%"=="1" (
   if defined FINAL_SECTIONS (
     echo   [DRY-RUN] %BASE_PY_CMD% tools\HosoBuild\convert.py --gguf "%QUANT_GGUF%" --sections-from "%FINAL_SECTIONS%" --compat-bf16 --out "%PACK_OUT%" --name "%PACK_NAME%" --force
@@ -812,6 +853,7 @@ if defined FINAL_SECTIONS if exist "%FINAL_SECTIONS%" (
   %BASE_PY_CMD% tools\HosoBuild\convert.py --gguf "%QUANT_GGUF%" --sections-from "%FINAL_SECTIONS%" --compat-bf16 --out "%PACK_OUT%" --name "%PACK_NAME%" --force
   set "_RC=%errorlevel%"
   call :check_rc "Stage 7 failed: convert.py" || exit /b 1
+  call :write_pack_params
   goto :summary
 )
 if exist "%MERGED_DIR%\config.json" (
@@ -1006,6 +1048,50 @@ if not exist "%HF_DIR%\model.safetensors.index.json" exit /b 1
 if errorlevel 1 exit /b 1
 exit /b 0
 
+:bf16_params_current
+if not defined BASE_PY_CMD exit /b 1
+%BASE_PY_CMD% -c "import json, os, sys; p, src, conv, outtype = sys.argv[1:5]; files = [os.path.join(src, f) for f in os.listdir(src) if f.endswith(('.safetensors', '.json'))] if os.path.isdir(src) else []; want = {'source': os.path.abspath(src), 'mtime': max([os.path.getmtime(f) for f in files], default=0), 'bytes': sum(os.path.getsize(f) for f in files), 'convert': os.path.abspath(conv), 'outtype': outtype}; cur = json.load(open(p, encoding='utf-8')) if os.path.isfile(p) else None; sys.exit(0 if cur == want else 1)" "%BF16_GGUF%.params.json" "%EXPORT_HF_DIR%" "%CONVERT_SCRIPT%" bf16 >nul 2>nul
+if errorlevel 1 exit /b 1
+exit /b 0
+
+:write_bf16_params
+if not defined BASE_PY_CMD exit /b 0
+%BASE_PY_CMD% -c "import json, os, sys; p, src, conv, outtype = sys.argv[1:5]; files = [os.path.join(src, f) for f in os.listdir(src) if f.endswith(('.safetensors', '.json'))] if os.path.isdir(src) else []; want = {'source': os.path.abspath(src), 'mtime': max([os.path.getmtime(f) for f in files], default=0), 'bytes': sum(os.path.getsize(f) for f in files), 'convert': os.path.abspath(conv), 'outtype': outtype}; open(p, 'w', encoding='utf-8').write(json.dumps(want, sort_keys=True))" "%BF16_GGUF%.params.json" "%EXPORT_HF_DIR%" "%CONVERT_SCRIPT%" bf16
+exit /b 0
+
+:abl_params_current
+if not defined BASE_PY_CMD exit /b 1
+%BASE_PY_CMD% -c "import json, os, sys; p, model, direction, layer, strength = sys.argv[1:6]; want = {'model': os.path.abspath(model), 'model_mtime': os.path.getmtime(model), 'direction': os.path.abspath(direction), 'direction_mtime': os.path.getmtime(direction), 'layer': int(layer), 'strength': float(strength)}; cur = json.load(open(p, encoding='utf-8')) if os.path.isfile(p) else None; sys.exit(0 if cur == want else 1)" "%ABL_GGUF%.params.json" "%BF16_GGUF%" "%ABL_DIR%" "%ABL_LAYER%" "%ABL_STRENGTH%" >nul 2>nul
+if errorlevel 1 exit /b 1
+exit /b 0
+
+:write_abl_params
+if not defined BASE_PY_CMD exit /b 0
+%BASE_PY_CMD% -c "import json, os, sys; p, model, direction, layer, strength = sys.argv[1:6]; want = {'model': os.path.abspath(model), 'model_mtime': os.path.getmtime(model), 'direction': os.path.abspath(direction), 'direction_mtime': os.path.getmtime(direction), 'layer': int(layer), 'strength': float(strength)}; open(p, 'w', encoding='utf-8').write(json.dumps(want, sort_keys=True))" "%ABL_GGUF%.params.json" "%BF16_GGUF%" "%ABL_DIR%" "%ABL_LAYER%" "%ABL_STRENGTH%"
+exit /b 0
+
+:compress_params_current
+if not defined BASE_PY_CMD exit /b 1
+%BASE_PY_CMD% -c "import json, os, sys; p, model, calib, imatrix, flags, llama, skip_im, skip_bench = sys.argv[1:9]; m = lambda x: os.path.getmtime(x) if x and os.path.isfile(x) else 0; want = {'model': os.path.abspath(model), 'model_mtime': m(model), 'calibration': os.path.abspath(calib), 'calibration_mtime': m(calib), 'imatrix': os.path.abspath(imatrix) if skip_im != '1' else '', 'imatrix_mtime': m(imatrix) if skip_im != '1' else 0, 'flags': flags, 'llama': os.path.abspath(llama), 'skip_bench': skip_bench}; cur = json.load(open(p, encoding='utf-8')) if os.path.isfile(p) else None; sys.exit(0 if cur == want else 1)" "%QUANT_GGUF%.params.json" "%COMPRESS_SRC%" "%CALIBRATION%" "%IMATRIX%" "%QUANT_FLAGS%" "%LLAMA_DIR%" "%SKIP_IMATRIX%" "%SKIP_BENCH%" >nul 2>nul
+if errorlevel 1 exit /b 1
+exit /b 0
+
+:write_compress_params
+if not defined BASE_PY_CMD exit /b 0
+%BASE_PY_CMD% -c "import json, os, sys; p, model, calib, imatrix, flags, llama, skip_im, skip_bench = sys.argv[1:9]; m = lambda x: os.path.getmtime(x) if x and os.path.isfile(x) else 0; want = {'model': os.path.abspath(model), 'model_mtime': m(model), 'calibration': os.path.abspath(calib), 'calibration_mtime': m(calib), 'imatrix': os.path.abspath(imatrix) if skip_im != '1' else '', 'imatrix_mtime': m(imatrix) if skip_im != '1' else 0, 'flags': flags, 'llama': os.path.abspath(llama), 'skip_bench': skip_bench}; open(p, 'w', encoding='utf-8').write(json.dumps(want, sort_keys=True))" "%QUANT_GGUF%.params.json" "%COMPRESS_SRC%" "%CALIBRATION%" "%IMATRIX%" "%QUANT_FLAGS%" "%LLAMA_DIR%" "%SKIP_IMATRIX%" "%SKIP_BENCH%"
+exit /b 0
+
+:pack_params_current
+if not defined BASE_PY_CMD exit /b 1
+%BASE_PY_CMD% -c "import json, os, sys; p, gguf, sections, name, compat = sys.argv[1:6]; want = {'gguf': os.path.abspath(gguf), 'gguf_mtime': os.path.getmtime(gguf), 'sections': os.path.abspath(sections), 'sections_mtime': os.path.getmtime(sections), 'name': name, 'compat': compat}; cur = json.load(open(p, encoding='utf-8')) if os.path.isfile(p) else None; sys.exit(0 if cur == want else 1)" "%PACK_OUT%.params.json" "%QUANT_GGUF%" "%FINAL_SECTIONS%" "%PACK_NAME%" 1 >nul 2>nul
+if errorlevel 1 exit /b 1
+exit /b 0
+
+:write_pack_params
+if not defined BASE_PY_CMD exit /b 0
+%BASE_PY_CMD% -c "import json, os, sys; p, gguf, sections, name, compat = sys.argv[1:6]; want = {'gguf': os.path.abspath(gguf), 'gguf_mtime': os.path.getmtime(gguf), 'sections': os.path.abspath(sections), 'sections_mtime': os.path.getmtime(sections), 'name': name, 'compat': compat}; open(p, 'w', encoding='utf-8').write(json.dumps(want, sort_keys=True))" "%PACK_OUT%.params.json" "%QUANT_GGUF%" "%FINAL_SECTIONS%" "%PACK_NAME%" 1
+exit /b 0
+
 :calib_params_current
 if not defined BASE_PY_CMD exit /b 1
 %BASE_PY_CMD% -c "import json, os, sys; p=sys.argv[1]; want={'train': sys.argv[2], 'val': sys.argv[3]}; cur=json.load(open(p, encoding='utf-8')) if os.path.isfile(p) else None; sys.exit(0 if cur==want else 1)" "%CALIB_PARAMS%" "%TRAIN_FILE%" "%VAL_FILE%" >nul 2>nul
@@ -1110,7 +1196,11 @@ exit /b 0
 
 :select_convert_py
 if defined PY_TRAIN (
-  set "CONVERT_PY_CMD=%TRAIN_PY_CMD%"
+  if exist "%PY_TRAIN%" (
+    set "CONVERT_PY_CMD="%PY_TRAIN%""
+  ) else (
+    set "CONVERT_PY_CMD=%PY_TRAIN%"
+  )
   exit /b 0
 )
 if defined BASE_PY_CMD (
@@ -1200,6 +1290,7 @@ echo   --repo REPO               HF repo ID or URL (default: Qwen/Qwen4-35B-A3B)
 echo   --out-dir DIR             Output root directory (default: out\qwen4-35b-a3b-full)
 echo   --hf-dir DIR              HF base snapshot dir (default: ^<out-dir^>\hf-base)
 echo   --force-download          Re-download even if snapshot exists
+echo   --force-rerun             Rerun Stage 4-7 outputs even when their saved params match
 echo   --preset NAME             Benchmark preset under data\benchmarks\finetune\ (default: general)
 echo   --train-file PATH         Override preset train.jsonl
 echo   --val-file PATH           Override preset val.jsonl
@@ -1241,7 +1332,7 @@ echo   --llama-dir DIR           llama.cpp bin dir (auto-detects llama.cpp\build
 echo   --convert-script PATH     convert_hf_to_gguf.py path (auto-detects llama.cpp and temp\localai-rerun\llama.cpp-*)
 echo   --calibration PATH        Calibration text file (default: ^<out-dir^>\calibration.txt)
 echo   --imatrix PATH            Importance matrix path (default: ^<out-dir^>\qwen4-imatrix.gguf)
-echo   --imatrix-ngl N           GPU layers for llama-imatrix: int^|auto (default: auto; falls back to 0 on CPU-only builds)
+echo   --imatrix-ngl N           GPU layers for llama-imatrix: int^|auto (default: 0; auto tries GPU offload)
 echo   --imatrix-chunks N        Max calibration chunks for llama-imatrix (default: 40; 0 or -1 = all)
 echo   --imatrix-no-ppl          Skip perplexity tracking in llama-imatrix (default: on)
 echo   --imatrix-ppl             Enable perplexity tracking in llama-imatrix
