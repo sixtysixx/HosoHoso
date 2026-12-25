@@ -1,4 +1,5 @@
 """Unit tests for auto_compress.py allocation and vision support (no heavy imports)."""
+
 from __future__ import annotations
 
 import os
@@ -10,8 +11,13 @@ import unittest
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
-TOOLS_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
+TOOLS_DIR = os.path.abspath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
+)
 if TOOLS_DIR not in sys.path:
     sys.path.insert(0, TOOLS_DIR)
 
@@ -36,7 +42,9 @@ def _write_tiny_gguf(path: str) -> None:
 class TestAutoCompressVision(unittest.TestCase):
     def test_auto_compress_help_has_vision_flag(self):
         script = os.path.join(TOOLS_DIR, "HosoCompress", "auto_compress.py")
-        res = subprocess.run([sys.executable, script, "--help"], capture_output=True, text=True)
+        res = subprocess.run(
+            [sys.executable, script, "--help"], capture_output=True, text=True
+        )
         self.assertEqual(res.returncode, 0, msg=res.stderr)
         self.assertIn("--vision", res.stdout)
         self.assertIn("--alloc-search", res.stdout)
@@ -88,9 +96,20 @@ class TestAllocSearch(unittest.TestCase):
             _write_tiny_gguf(model)
             script = os.path.join(TOOLS_DIR, "HosoCompress", "auto_compress.py")
             res = subprocess.run(
-                [sys.executable, script, "--model", model, "--out", out,
-                 "--target-bpw", "6.0", "--alloc-search", "--dry-run"],
-                capture_output=True, text=True,
+                [
+                    sys.executable,
+                    script,
+                    "--model",
+                    model,
+                    "--out",
+                    out,
+                    "--target-bpw",
+                    "6.0",
+                    "--alloc-search",
+                    "--dry-run",
+                ],
+                capture_output=True,
+                text=True,
             )
             self.assertEqual(res.returncode, 0, msg=res.stderr)
             self.assertIn("alloc-search:", res.stdout)

@@ -1,5 +1,6 @@
 """The engine pipe frames lines on "\n" alone: a "\r" before it is a text-mode extra and is dropped, a "\r" inside
 a line is data.  The fake engine writes and reads raw bytes, so the platform's own text mode plays no part."""
+
 from __future__ import annotations
 
 import subprocess
@@ -12,7 +13,7 @@ from unittest import mock
 
 from server.engine.process import ProcessEngine  # noqa: E402
 
-FAKE = r'''
+FAKE = r"""
 import sys
 def say(text):
     sys.stdout.buffer.write(text.encode() + b"\r\n")
@@ -24,7 +25,7 @@ for raw in sys.stdin.buffer:
         say("ERR tail=%s one\rtwo" % ("CRLF" if raw.endswith(b"\r\n") else "LF"))
     elif raw.startswith(b"QUIT"):
         break
-'''
+"""
 
 
 class PipeFraming(unittest.TestCase):
@@ -32,8 +33,11 @@ class PipeFraming(unittest.TestCase):
         script = Path(d) / "fake_engine.py"
         script.write_text(FAKE, encoding="utf-8")
         real = subprocess.Popen
-        with mock.patch.object(subprocess, "Popen",
-                               lambda cmd, **kw: real([sys.executable, str(script), *cmd[1:]], **kw)):
+        with mock.patch.object(
+            subprocess,
+            "Popen",
+            lambda cmd, **kw: real([sys.executable, str(script), *cmd[1:]], **kw),
+        ):
             engine = ProcessEngine("hosohoso", [])
         self.addCleanup(engine.close)
         return engine
@@ -44,7 +48,9 @@ class PipeFraming(unittest.TestCase):
             self.assertEqual((engine.max_context, engine.can_stop), (4096, True))
             self.assertEqual(engine.info.get("engine"), "fake")
 
-    def test_a_request_ends_with_a_bare_newline_and_a_CR_inside_a_reply_line_is_data(self):
+    def test_a_request_ends_with_a_bare_newline_and_a_CR_inside_a_reply_line_is_data(
+        self,
+    ):
         with tempfile.TemporaryDirectory() as d:
             engine = self.engine(d)
             with self.assertRaises(ValueError) as cm:

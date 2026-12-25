@@ -1,4 +1,5 @@
 """A tool list that comes back in another order keeps the prompt prefix."""
+
 import json
 import random
 import unittest
@@ -6,31 +7,78 @@ from pathlib import Path
 
 from server import frontend
 from server.api.responses import request_tools
-from server.frontend import ChatTemplate, OutputParser, anthropic_to_messages, openai_to_messages
+from server.frontend import (
+    ChatTemplate,
+    OutputParser,
+    anthropic_to_messages,
+    openai_to_messages,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = ChatTemplate.from_file(ROOT / "server/chat_template.jinja")
-NAMES = ["read", "write", "edit", "bash", "grep", "glob", "fetch", "todo", "task", "ctx7"]
+NAMES = [
+    "read",
+    "write",
+    "edit",
+    "bash",
+    "grep",
+    "glob",
+    "fetch",
+    "todo",
+    "task",
+    "ctx7",
+]
 
 
 def oa(names):
-    return [{"type": "function", "function": {"name": n, "description": f"does {n}",
-                                              "parameters": {"type": "object", "properties": {"a": {"type": "string"}}}}}
-            for n in names]
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": n,
+                "description": f"does {n}",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"a": {"type": "string"}},
+                },
+            },
+        }
+        for n in names
+    ]
 
 
 def an(names):
-    return [{"name": n, "description": f"does {n}", "input_schema": {"type": "object", "properties": {}}}
-            for n in names]
+    return [
+        {
+            "name": n,
+            "description": f"does {n}",
+            "input_schema": {"type": "object", "properties": {}},
+        }
+        for n in names
+    ]
 
 
 def rs(names):
-    return [{"type": "function", "name": n, "description": f"does {n}",
-             "parameters": {"type": "object", "properties": {}}} for n in names]
+    return [
+        {
+            "type": "function",
+            "name": n,
+            "description": f"does {n}",
+            "parameters": {"type": "object", "properties": {}},
+        }
+        for n in names
+    ]
 
 
 def prompt_oa(names):
-    req = {"model": "hosohoso", "messages": [{"role": "system", "content": "be brief"}, {"role": "user", "content": "hi"}], "tools": oa(names)}
+    req = {
+        "model": "hosohoso",
+        "messages": [
+            {"role": "system", "content": "be brief"},
+            {"role": "user", "content": "hi"},
+        ],
+        "tools": oa(names),
+    }
     messages, tools, kw = openai_to_messages(req)
     return TEMPLATE.render(messages, tools, **kw)
 
@@ -60,13 +108,24 @@ class ToolOrder(unittest.TestCase):
 
     def test_first_sight_is_as_sent(self):
         names = self.shuffled(NAMES)
-        _, tools, _ = openai_to_messages({"messages": [{"role": "user", "content": "x"}], "tools": oa(names)})
+        _, tools, _ = openai_to_messages(
+            {"messages": [{"role": "user", "content": "x"}], "tools": oa(names)}
+        )
         self.assertEqual([t["name"] for t in tools], names)
 
     def test_anthropic_and_responses(self):
         def an_names(ns):
-            return [t["name"] for t in anthropic_to_messages(
-                {"model": "hosohoso", "messages": [{"role": "user", "content": "x"}], "tools": an(ns)})[1]]
+            return [
+                t["name"]
+                for t in anthropic_to_messages(
+                    {
+                        "model": "hosohoso",
+                        "messages": [{"role": "user", "content": "x"}],
+                        "tools": an(ns),
+                    }
+                )[1]
+            ]
+
         self.assertEqual(an_names(NAMES), NAMES)
         self.assertEqual(an_names(NAMES[::-1]), NAMES)
         frontend._TOOL_ORDERS.clear()
@@ -80,21 +139,31 @@ class ToolOrder(unittest.TestCase):
         more = prompt_oa(self.shuffled(NAMES) + ["extra"])
         # everything up to the new tool is shared, which is nearly the whole tool block
         self.assertGreater(common_prefix(base, more), base.index("does ctx7"))
-        _, tools, _ = openai_to_messages({"messages": [{"role": "user", "content": "x"}],
-                                          "tools": oa(NAMES[3:] + ["extra"] + NAMES[:3])})
+        _, tools, _ = openai_to_messages(
+            {
+                "messages": [{"role": "user", "content": "x"}],
+                "tools": oa(NAMES[3:] + ["extra"] + NAMES[:3]),
+            }
+        )
         self.assertEqual([t["name"] for t in tools], NAMES + ["extra"])
 
     def test_removed_tool_keeps_the_order(self):
         prompt_oa(NAMES)
-        _, tools, _ = openai_to_messages({"messages": [{"role": "user", "content": "x"}],
-                                          "tools": oa(self.shuffled(NAMES)[1:])})
+        _, tools, _ = openai_to_messages(
+            {
+                "messages": [{"role": "user", "content": "x"}],
+                "tools": oa(self.shuffled(NAMES)[1:]),
+            }
+        )
         got = [t["name"] for t in tools]
         self.assertEqual(got, [n for n in NAMES if n in got])
 
     def test_unrelated_set_and_odd_lists_are_left_alone(self):
         prompt_oa(NAMES)
         other = ["p1", "p2", "p3"]
-        _, tools, _ = openai_to_messages({"messages": [{"role": "user", "content": "x"}], "tools": oa(other[::-1])})
+        _, tools, _ = openai_to_messages(
+            {"messages": [{"role": "user", "content": "x"}], "tools": oa(other[::-1])}
+        )
         self.assertEqual([t["name"] for t in tools], other[::-1])
         dup = an(["d", "d"])
         self.assertEqual(frontend.stable_tool_order(dup, lambda t: t["name"]), dup)
@@ -103,10 +172,11 @@ class ToolOrder(unittest.TestCase):
 
     def test_call_parsing_maps_names(self):
         prompt_oa(NAMES)
-        _, tools, _ = openai_to_messages({"messages": [{"role": "user", "content": "x"}],
-                                          "tools": oa(NAMES[::-1])})
+        _, tools, _ = openai_to_messages(
+            {"messages": [{"role": "user", "content": "x"}], "tools": oa(NAMES[::-1])}
+        )
         parser = OutputParser(thinking=False, tools=tools)
-        text = ("<tool_call>\n<function=grep>\n<parameter=a>\nfoo\n</parameter>\n</function>\n</tool_call>")
+        text = "<tool_call>\n<function=grep>\n<parameter=a>\nfoo\n</parameter>\n</function>\n</tool_call>"
         events = parser.feed(text) + parser.finish()
         calls = [e for e in events if e.kind == "tool_call"]
         self.assertEqual(len(calls), 1)

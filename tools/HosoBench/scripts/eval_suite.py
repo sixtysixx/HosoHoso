@@ -18,8 +18,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 ROOT = Path(__file__).resolve().parents[3]
 THIRD = ROOT / "third_party"
@@ -66,7 +72,9 @@ def _git_revision() -> str | None:
 def load_ifeval() -> tuple[list[dict], object]:
     base = THIRD / "google-research" / "instruction_following_eval"
     sys.path.insert(0, str(base.parent))
-    evaluation_lib = importlib.import_module("instruction_following_eval.evaluation_lib")
+    evaluation_lib = importlib.import_module(
+        "instruction_following_eval.evaluation_lib"
+    )
     rows = evaluation_lib.read_prompt_list(base / "data" / "input_data.jsonl")
     return rows, evaluation_lib
 
@@ -88,15 +96,17 @@ def load_mmlu_pro(limit: int | None, seed: int) -> list[dict]:
         options = row["options"]
         letters = [chr(ord("A") + j) for j in range(len(options))]
         listing = "\n".join(f"{letter}. {opt}" for letter, opt in zip(letters, options))
-        rows.append({
-            "prompt": (
-                "Answer the following multiple-choice question. Reply with only the "
-                "single letter of the correct option.\n\n"
-                f"Question: {row['question']}\n\nOptions:\n{listing}"
-            ),
-            "answer": row["answer"].strip().upper(),
-            "category": row.get("category"),
-        })
+        rows.append(
+            {
+                "prompt": (
+                    "Answer the following multiple-choice question. Reply with only the "
+                    "single letter of the correct option.\n\n"
+                    f"Question: {row['question']}\n\nOptions:\n{listing}"
+                ),
+                "answer": row["answer"].strip().upper(),
+                "category": row.get("category"),
+            }
+        )
     return [rows[i] for i in sample_indices(len(rows), limit, seed)]
 
 
@@ -110,15 +120,17 @@ def load_arc(limit: int | None, seed: int) -> list[dict]:
             f"Example {i}:\ninput = {json.dumps(pair['input'])}\noutput = {json.dumps(pair['output'])}"
             for i, pair in enumerate(task["train"])
         )
-        rows.append({
-            "prompt": (
-                "Solve this ARC-AGI grid transformation. Grids are lists of lists of digits 0-9.\n\n"
-                f"{examples}\n\nTest input = {json.dumps(task['test'][0]['input'])}\n\n"
-                "Reply with only a fenced JSON code block containing the output grid."
-            ),
-            "expected": task["test"][0]["output"],
-            "task": path.stem,
-        })
+        rows.append(
+            {
+                "prompt": (
+                    "Solve this ARC-AGI grid transformation. Grids are lists of lists of digits 0-9.\n\n"
+                    f"{examples}\n\nTest input = {json.dumps(task['test'][0]['input'])}\n\n"
+                    "Reply with only a fenced JSON code block containing the output grid."
+                ),
+                "expected": task["test"][0]["output"],
+                "task": path.stem,
+            }
+        )
     return [rows[i] for i in sample_indices(len(rows), limit, seed)]
 
 
@@ -136,7 +148,11 @@ def parse_grid(text: str) -> list | None:
             value = json.loads(candidate.strip())
         except json.JSONDecodeError:
             continue
-        if isinstance(value, list) and value and all(isinstance(r, list) for r in value):
+        if (
+            isinstance(value, list)
+            and value
+            and all(isinstance(r, list) for r in value)
+        ):
             return value
     return None
 
@@ -148,16 +164,32 @@ def run_ifeval(args) -> dict:
     for i in sample_indices(len(rows), args.limit, args.seed):
         row = rows[i]
         reply = sampler_http.generate(
-            row.prompt, base_url=args.base_url, model=args.model,
-            max_tokens=args.max_tokens, seed=args.seed,
+            row.prompt,
+            base_url=args.base_url,
+            model=args.model,
+            max_tokens=args.max_tokens,
+            seed=args.seed,
         )
-        graded = lib.test_instruction_following_strict(row, {row.prompt: reply["content"]})
+        graded = lib.test_instruction_following_strict(
+            row, {row.prompt: reply["content"]}
+        )
         ok = bool(graded.follow_all_instructions)
         correct += ok
-        items.append({"index": i, "prompt": row.prompt, "response": reply["content"],
-                      "reasoning": reply["reasoning"], "correct": ok,
-                      "seconds": reply["seconds"], "usage": reply["usage"]})
-        print(f"[ifeval] {len(items)}/{args.limit or len(rows)} correct={correct}", flush=True)
+        items.append(
+            {
+                "index": i,
+                "prompt": row.prompt,
+                "response": reply["content"],
+                "reasoning": reply["reasoning"],
+                "correct": ok,
+                "seconds": reply["seconds"],
+                "usage": reply["usage"],
+            }
+        )
+        print(
+            f"[ifeval] {len(items)}/{args.limit or len(rows)} correct={correct}",
+            flush=True,
+        )
     return {"bench": "ifeval", "correct": correct, "total": len(items), "items": items}
 
 
@@ -168,22 +200,40 @@ def run_ifbench(args) -> dict:
     for i in sample_indices(len(rows), args.limit, args.seed):
         row = rows[i]
         reply = sampler_http.generate(
-            row.prompt, base_url=args.base_url, model=args.model,
-            max_tokens=args.max_tokens, seed=args.seed,
+            row.prompt,
+            base_url=args.base_url,
+            model=args.model,
+            max_tokens=args.max_tokens,
+            seed=args.seed,
         )
         responses = {row.prompt: reply["content"]}
         strict = lib.test_instruction_following_strict(row, responses)
         loose = lib.test_instruction_following_loose(row, responses)
         strict_hits += bool(strict.follow_all_instructions)
         loose_hits += bool(loose.follow_all_instructions)
-        items.append({"index": i, "prompt": row.prompt, "response": reply["content"],
-                      "reasoning": reply["reasoning"],
-                      "strict": bool(strict.follow_all_instructions),
-                      "loose": bool(loose.follow_all_instructions),
-                      "seconds": reply["seconds"], "usage": reply["usage"]})
-        print(f"[ifbench] {len(items)} strict={strict_hits} loose={loose_hits}", flush=True)
-    return {"bench": "ifbench", "strict_correct": strict_hits, "loose_correct": loose_hits,
-            "total": len(items), "items": items}
+        items.append(
+            {
+                "index": i,
+                "prompt": row.prompt,
+                "response": reply["content"],
+                "reasoning": reply["reasoning"],
+                "strict": bool(strict.follow_all_instructions),
+                "loose": bool(loose.follow_all_instructions),
+                "seconds": reply["seconds"],
+                "usage": reply["usage"],
+            }
+        )
+        print(
+            f"[ifbench] {len(items)} strict={strict_hits} loose={loose_hits}",
+            flush=True,
+        )
+    return {
+        "bench": "ifbench",
+        "strict_correct": strict_hits,
+        "loose_correct": loose_hits,
+        "total": len(items),
+        "items": items,
+    }
 
 
 def run_mmlu(args) -> dict:
@@ -192,17 +242,33 @@ def run_mmlu(args) -> dict:
     correct = 0
     for i, row in enumerate(rows):
         reply = sampler_http.generate(
-            row["prompt"], base_url=args.base_url, model=args.model,
-            max_tokens=args.max_tokens, seed=args.seed,
+            row["prompt"],
+            base_url=args.base_url,
+            model=args.model,
+            max_tokens=args.max_tokens,
+            seed=args.seed,
         )
         picked = parse_letter(reply["content"])
         ok = picked == row["answer"]
         correct += ok
-        items.append({"index": i, "answer": row["answer"], "picked": picked,
-                      "correct": ok, "response": reply["content"],
-                      "reasoning": reply["reasoning"], "seconds": reply["seconds"]})
+        items.append(
+            {
+                "index": i,
+                "answer": row["answer"],
+                "picked": picked,
+                "correct": ok,
+                "response": reply["content"],
+                "reasoning": reply["reasoning"],
+                "seconds": reply["seconds"],
+            }
+        )
         print(f"[mmlu-pro] {i + 1}/{len(rows)} correct={correct}", flush=True)
-    return {"bench": "mmlu_pro", "correct": correct, "total": len(items), "items": items}
+    return {
+        "bench": "mmlu_pro",
+        "correct": correct,
+        "total": len(items),
+        "items": items,
+    }
 
 
 def run_arc(args) -> dict:
@@ -214,22 +280,44 @@ def run_arc(args) -> dict:
         ok = False
         for attempt in range(2):
             reply = sampler_http.generate(
-                row["prompt"], base_url=args.base_url, model=args.model,
-                max_tokens=args.max_tokens, seed=args.seed + attempt,
+                row["prompt"],
+                base_url=args.base_url,
+                model=args.model,
+                max_tokens=args.max_tokens,
+                seed=args.seed + attempt,
             )
             grid = parse_grid(reply["content"])
             hit = grid == row["expected"]
             ok = ok or hit
-            attempts.append({"attempt": attempt, "grid": grid, "correct": hit,
-                             "response": reply["content"], "reasoning": reply["reasoning"],
-                             "seconds": reply["seconds"]})
+            attempts.append(
+                {
+                    "attempt": attempt,
+                    "grid": grid,
+                    "correct": hit,
+                    "response": reply["content"],
+                    "reasoning": reply["reasoning"],
+                    "seconds": reply["seconds"],
+                }
+            )
             if hit:
                 break
         correct += ok
-        items.append({"index": i, "task": row["task"], "expected": row["expected"],
-                      "correct": ok, "attempts": attempts})
+        items.append(
+            {
+                "index": i,
+                "task": row["task"],
+                "expected": row["expected"],
+                "correct": ok,
+                "attempts": attempts,
+            }
+        )
         print(f"[arc] {i + 1}/{len(rows)} correct={correct}", flush=True)
-    return {"bench": "arc_agi_2", "correct": correct, "total": len(items), "items": items}
+    return {
+        "bench": "arc_agi_2",
+        "correct": correct,
+        "total": len(items),
+        "items": items,
+    }
 
 
 def _read_jsonl(path: Path) -> list[dict]:
@@ -252,8 +340,11 @@ def run_ifeval_jsonl(args) -> dict:
     for i in sample_indices(len(rows), args.limit, args.seed):
         row = rows[i]
         reply = sampler_http.generate(
-            row["prompt"], base_url=args.base_url, model=args.model,
-            max_tokens=args.max_tokens, seed=args.seed,
+            row["prompt"],
+            base_url=args.base_url,
+            model=args.model,
+            max_tokens=args.max_tokens,
+            seed=args.seed,
         )
         inp = lib.InputExample(
             key=row.get("key"),
@@ -268,19 +359,21 @@ def run_ifeval_jsonl(args) -> dict:
         loose_ok = bool(loose.follow_all_instructions)
         strict_correct += strict_ok
         loose_correct += loose_ok
-        items.append({
-            "index": i,
-            "id": row.get("id"),
-            "prompt": inp.prompt,
-            "response": reply["content"],
-            "reasoning": reply["reasoning"],
-            "strict": strict_ok,
-            "loose": loose_ok,
-            "strict_instructions": list(strict.follow_instruction_list),
-            "loose_instructions": list(loose.follow_instruction_list),
-            "seconds": reply["seconds"],
-            "usage": reply["usage"],
-        })
+        items.append(
+            {
+                "index": i,
+                "id": row.get("id"),
+                "prompt": inp.prompt,
+                "response": reply["content"],
+                "reasoning": reply["reasoning"],
+                "strict": strict_ok,
+                "loose": loose_ok,
+                "strict_instructions": list(strict.follow_instruction_list),
+                "loose_instructions": list(loose.follow_instruction_list),
+                "seconds": reply["seconds"],
+                "usage": reply["usage"],
+            }
+        )
         print(
             f"[ifeval_jsonl] {len(items)} strict={strict_correct} loose={loose_correct}",
             flush=True,
@@ -301,7 +394,9 @@ def run_ifeval_jsonl(args) -> dict:
 
 def build_humaneval_program(example: dict, code: str) -> str:
     """Assemble the original prompt, generated code and the HumanEval test harness."""
-    metadata = example.get("metadata") if isinstance(example.get("metadata"), dict) else {}
+    metadata = (
+        example.get("metadata") if isinstance(example.get("metadata"), dict) else {}
+    )
     raw_prompt = metadata.get("raw_prompt")
     if not isinstance(raw_prompt, str) or not raw_prompt:
         raw_prompt = example.get("prompt") or ""
@@ -325,13 +420,21 @@ def run_humaneval(args) -> dict:
         row = rows[i]
         metadata = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
         reply = sampler_http.generate(
-            row["prompt"], base_url=args.base_url, model=args.model,
-            max_tokens=args.max_tokens, seed=args.seed,
+            row["prompt"],
+            base_url=args.base_url,
+            model=args.model,
+            max_tokens=args.max_tokens,
+            seed=args.seed,
         )
         code = eh.extract_python_code(reply["content"])
         if not code:
-            outcome = {"status": "error", "passed": False, "returncode": None,
-                       "stdout": "", "stderr": "no code extracted"}
+            outcome = {
+                "status": "error",
+                "passed": False,
+                "returncode": None,
+                "stdout": "",
+                "stderr": "no code extracted",
+            }
         else:
             program = build_humaneval_program(row, code)
             outcome = eh.run_python_subprocess(
@@ -345,22 +448,24 @@ def run_humaneval(args) -> dict:
             errors += 1
         ok = bool(outcome["passed"])
         correct += ok
-        items.append({
-            "index": i,
-            "id": row.get("id"),
-            "task_id": metadata.get("task_id"),
-            "entry_point": metadata.get("entry_point"),
-            "extracted_code": code,
-            "passed": ok,
-            "status": outcome["status"],
-            "returncode": outcome.get("returncode"),
-            "stdout": (outcome.get("stdout") or "")[:2000],
-            "stderr": (outcome.get("stderr") or "")[:2000],
-            "response": reply["content"],
-            "reasoning": reply["reasoning"],
-            "seconds": reply["seconds"],
-            "usage": reply["usage"],
-        })
+        items.append(
+            {
+                "index": i,
+                "id": row.get("id"),
+                "task_id": metadata.get("task_id"),
+                "entry_point": metadata.get("entry_point"),
+                "extracted_code": code,
+                "passed": ok,
+                "status": outcome["status"],
+                "returncode": outcome.get("returncode"),
+                "stdout": (outcome.get("stdout") or "")[:2000],
+                "stderr": (outcome.get("stderr") or "")[:2000],
+                "response": reply["content"],
+                "reasoning": reply["reasoning"],
+                "seconds": reply["seconds"],
+                "usage": reply["usage"],
+            }
+        )
         print(
             f"[humaneval] {len(items)} passed={correct} timeouts={timeouts} errors={errors}",
             flush=True,
@@ -396,20 +501,40 @@ def main() -> None:
     parser.add_argument("--tag", default="run")
     parser.add_argument("--model", default="inkling-abliterated-baseline")
     parser.add_argument("--base-url", default="http://127.0.0.1:8099")
-    parser.add_argument("--api-key", default=None,
-                        help="bearer token for the model server (falls back to HOSOHOSO_API_KEY)")
+    parser.add_argument(
+        "--api-key",
+        default=None,
+        help="bearer token for the model server (falls back to HOSOHOSO_API_KEY)",
+    )
     parser.add_argument("--max-tokens", type=int, default=1024)
     parser.add_argument("--out", default=None)
-    parser.add_argument("--judge-base-url", default=None,
-                        help="optional OpenAI-compatible judge endpoint for judge-capable benches")
-    parser.add_argument("--judge-model", default=None,
-                        help="optional judge model id (falls back to deterministic grading if unset)")
-    parser.add_argument("--judge-api-key", default=None,
-                        help="optional bearer token for the judge endpoint")
-    parser.add_argument("--code-timeout", type=float, default=15.0,
-                        help="per-execution subprocess timeout in seconds for code benchmarks")
-    parser.add_argument("--lcb-max-tests", type=int, default=20,
-                        help="maximum test cases executed per LiveCodeBench problem")
+    parser.add_argument(
+        "--judge-base-url",
+        default=None,
+        help="optional OpenAI-compatible judge endpoint for judge-capable benches",
+    )
+    parser.add_argument(
+        "--judge-model",
+        default=None,
+        help="optional judge model id (falls back to deterministic grading if unset)",
+    )
+    parser.add_argument(
+        "--judge-api-key",
+        default=None,
+        help="optional bearer token for the judge endpoint",
+    )
+    parser.add_argument(
+        "--code-timeout",
+        type=float,
+        default=15.0,
+        help="per-execution subprocess timeout in seconds for code benchmarks",
+    )
+    parser.add_argument(
+        "--lcb-max-tests",
+        type=int,
+        default=20,
+        help="maximum test cases executed per LiveCodeBench problem",
+    )
     args = parser.parse_args()
 
     if args.api_key:
@@ -444,7 +569,10 @@ def main() -> None:
     out.write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps({k: v for k, v in result.items() if k != "items"}, indent=2))
     if result.get("skipped"):
-        print(f"[{args.bench}] skipped: {result.get('skip_reason', 'unavailable')}", flush=True)
+        print(
+            f"[{args.bench}] skipped: {result.get('skip_reason', 'unavailable')}",
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

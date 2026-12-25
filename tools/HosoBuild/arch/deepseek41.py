@@ -6,6 +6,7 @@ MXFP4 or MXFP8 values) in a section of its own so it can be read by row with O_D
 `--mmproj` adds the vision projector GGUF as the `vision/mmproj` section, `--dspark` the DSpark drafter GGUF as
 `dspark/gguf` (meta.dspark).
 """
+
 from __future__ import annotations
 
 from . import Arch, gguf_stem, register
@@ -18,7 +19,13 @@ IQ4_NL, Q5_K, Q6_K, MXFP4, MXFP8 = 20, 13, 14, 39, 43
 # engram_block in engine/src/models/deepseek41/engram_rows.hpp. MXFP8 is type 43 as Unsloth's standalone table
 # stores it (one E8M0 scale, then 32 E4M3 codes), which is not what the type's GGUF block geometry says
 # (one byte per value).
-ENGRAM_BLOCKS = {IQ4_NL: (32, 18), Q5_K: (256, 176), Q6_K: (256, 210), MXFP4: (32, 17), MXFP8: (32, 33)}
+ENGRAM_BLOCKS = {
+    IQ4_NL: (32, 18),
+    Q5_K: (256, 176),
+    Q6_K: (256, 210),
+    MXFP4: (32, 17),
+    MXFP8: (32, 33),
+}
 ENGRAM_TYPES = "IQ4_NL, Q5_K, Q6_K, MXFP4 or MXFP8"
 
 # The LICENSE file of the official model repository, with LF line endings.
@@ -48,21 +55,53 @@ SOFTWARE.
 P = "deepseek41."
 # GGUF keys of the geometry, copied to meta.geometry under the key without the prefix
 GEOMETRY_KEYS = (
-    "block_count", "context_length", "embedding_length", "attention.head_count", "attention.head_count_kv",
-    "attention.key_length", "attention.value_length", "attention.q_lora_rank", "attention.sliding_window",
-    "attention.output_group_count", "attention.output_lora_rank", "rope.dimension_count", "rope.freq_base",
-    "attention.compress_rope_freq_base", "rope.scaling.factor", "rope.scaling.original_context_length",
+    "block_count",
+    "context_length",
+    "embedding_length",
+    "attention.head_count",
+    "attention.head_count_kv",
+    "attention.key_length",
+    "attention.value_length",
+    "attention.q_lora_rank",
+    "attention.sliding_window",
+    "attention.output_group_count",
+    "attention.output_lora_rank",
+    "rope.dimension_count",
+    "rope.freq_base",
+    "attention.compress_rope_freq_base",
+    "rope.scaling.factor",
+    "rope.scaling.original_context_length",
     "attention.layer_norm_rms_epsilon",
-    "expert_count", "expert_used_count", "expert_shared_count", "expert_feed_forward_length", "expert_gating_func",
-    "expert_weights_scale", "expert_weights_norm", "swiglu_clamp_exp", "swiglu_clamp_shexp",
-    "attention.indexer.head_count", "attention.indexer.key_length", "attention.indexer.top_k",
-    "attention.compress_ratios", "hyper_connection.count", "hyper_connection.sinkhorn_iterations",
-    "hyper_connection.epsilon", "embedding_length_out", "hash_layer_count",
+    "expert_count",
+    "expert_used_count",
+    "expert_shared_count",
+    "expert_feed_forward_length",
+    "expert_gating_func",
+    "expert_weights_scale",
+    "expert_weights_norm",
+    "swiglu_clamp_exp",
+    "swiglu_clamp_shexp",
+    "attention.indexer.head_count",
+    "attention.indexer.key_length",
+    "attention.indexer.top_k",
+    "attention.compress_ratios",
+    "hyper_connection.count",
+    "hyper_connection.sinkhorn_iterations",
+    "hyper_connection.epsilon",
+    "embedding_length_out",
+    "hash_layer_count",
 )
 # the hash and layout constants of the Engram row lookup, copied to meta.engram (the token map stays in gguf_kv)
 ENGRAM_KEYS = (
-    "ple.layers", "ple.ngram_size", "ple.heads_per_ngram", "ple.layer_multipliers", "ple.head_offsets",
-    "ple.head_vocab_sizes", "embedding_length_per_layer_input", "engram.vocab_size", "engram.pad_token_id",
+    "ple.layers",
+    "ple.ngram_size",
+    "ple.heads_per_ngram",
+    "ple.layer_multipliers",
+    "ple.head_offsets",
+    "ple.head_vocab_sizes",
+    "embedding_length_per_layer_input",
+    "engram.vocab_size",
+    "engram.pad_token_id",
     "engram.compressed_vocab_size",
 )
 
@@ -84,7 +123,11 @@ class DeepSeek41(Arch):
     mmproj_only = True
     dspark_ok = True
     projector_type = "deepseek41v"
-    sampling_kv = {"general.sampling.temp": 1.0, "general.sampling.top_p": 1.0, "general.sampling.top_k": 0}
+    sampling_kv = {
+        "general.sampling.temp": 1.0,
+        "general.sampling.top_p": 1.0,
+        "general.sampling.top_k": 0,
+    }
 
     def license(self, kv):
         lic = {"name": "MIT", "text": MIT}
@@ -95,25 +138,38 @@ class DeepSeek41(Arch):
     def default_name(self, first_gguf, kv, sections_from=False):
         base = kv.get("general.name") or "DeepSeek-V4.1-Flash"
         stem = gguf_stem(first_gguf)
-        rest = stem[len(base):] if stem.startswith(base) else ""
-        tail = rest.strip("-_. ") if not rest or rest[0] in "-_. " else ""   # the base must end at a boundary
+        rest = stem[len(base) :] if stem.startswith(base) else ""
+        tail = (
+            rest.strip("-_. ") if not rest or rest[0] in "-_. " else ""
+        )  # the base must end at a boundary
         return f"{base} {tail}" if tail else base
 
     def check(self, kv, own, tensors=None):
         from model_sections import ConvertError
+
         t = own.get(ENGRAM_TENSOR)
         if t is None:
             raise ConvertError(f"the model has no {ENGRAM_TENSOR} (the Engram table)")
-        if engram_row_bytes(t.type_id, ENGRAM_ROW_VALUES) == 0 or len(t.shape) != 2 \
-                or int(t.shape[0]) != ENGRAM_ROW_VALUES or self.own_section_bytes(ENGRAM_TENSOR, t) is None:
-            raise ConvertError(f"{ENGRAM_TENSOR} is {t.type_name} {list(t.shape)}; expected rows of "
-                               f"{ENGRAM_ROW_VALUES} {ENGRAM_TYPES} values")
+        if (
+            engram_row_bytes(t.type_id, ENGRAM_ROW_VALUES) == 0
+            or len(t.shape) != 2
+            or int(t.shape[0]) != ENGRAM_ROW_VALUES
+            or self.own_section_bytes(ENGRAM_TENSOR, t) is None
+        ):
+            raise ConvertError(
+                f"{ENGRAM_TENSOR} is {t.type_name} {list(t.shape)}; expected rows of "
+                f"{ENGRAM_ROW_VALUES} {ENGRAM_TYPES} values"
+            )
         want = kv.get(P + "embedding_length_per_layer_input")
         if want is not None and int(want) != ENGRAM_ROW_VALUES:
-            raise ConvertError(f"embedding_length_per_layer_input is {want}, the Engram rows hold {ENGRAM_ROW_VALUES}")
+            raise ConvertError(
+                f"embedding_length_per_layer_input is {want}, the Engram rows hold {ENGRAM_ROW_VALUES}"
+            )
         sizes = kv.get(P + "ple.head_vocab_sizes")
         if sizes and sum(int(x) for x in sizes) != int(t.shape[1]):
-            raise ConvertError(f"the Engram heads hold {sum(int(x) for x in sizes)} rows, the table {int(t.shape[1])}")
+            raise ConvertError(
+                f"the Engram heads hold {sum(int(x) for x in sizes)} rows, the table {int(t.shape[1])}"
+            )
 
     def meta_extra(self, kv, tensors, own):
         t = own[ENGRAM_TENSOR]
@@ -121,12 +177,19 @@ class DeepSeek41(Arch):
         return {
             "arch": self.name,
             "geometry": {k: kv[P + k] for k in GEOMETRY_KEYS if P + k in kv},
-            "engram": {"section": ENGRAM_SECTION, "tensor": ENGRAM_TENSOR, "type": t.type_name, "type_id": t.type_id,
-                       "rows": int(t.shape[1]), "row_values": ENGRAM_ROW_VALUES, "row_bytes": row_bytes,
-                       "bytes": int(t.shape[1]) * row_bytes,
-                       **{k: kv[P + k] for k in ENGRAM_KEYS if P + k in kv},
-                       "token_map": "gguf_kv:" + P + "engram.token_map"},
-            }
+            "engram": {
+                "section": ENGRAM_SECTION,
+                "tensor": ENGRAM_TENSOR,
+                "type": t.type_name,
+                "type_id": t.type_id,
+                "rows": int(t.shape[1]),
+                "row_values": ENGRAM_ROW_VALUES,
+                "row_bytes": row_bytes,
+                "bytes": int(t.shape[1]) * row_bytes,
+                **{k: kv[P + k] for k in ENGRAM_KEYS if P + k in kv},
+                "token_map": "gguf_kv:" + P + "engram.token_map",
+            },
+        }
 
     def own_section_bytes(self, name, tensor):
         if name == ENGRAM_TENSOR:

@@ -1,4 +1,5 @@
 """The replacement process handles Ctrl+C and returns its own exit status after cleanup."""
+
 import ctypes
 import os
 import signal
@@ -9,8 +10,11 @@ import sys
 def interrupt(pid):
     if os.name == "nt":
         # Attach only to the private console created for this test, away from the test runner.
-        sender = subprocess.run([sys.executable, __file__, "--signal", str(pid)],
-                                creationflags=subprocess.DETACHED_PROCESS, capture_output=True)
+        sender = subprocess.run(
+            [sys.executable, __file__, "--signal", str(pid)],
+            creationflags=subprocess.DETACHED_PROCESS,
+            capture_output=True,
+        )
         assert sender.returncode == 0, sender.stderr
     else:
         os.kill(pid, signal.SIGINT)
@@ -35,7 +39,11 @@ except KeyboardInterrupt:
     time.sleep(0.3)
     sys.exit(7)
 """
-    proc = subprocess.Popen([binary, "--exec", sys.executable, "-c", child], stdout=subprocess.PIPE, **options)
+    proc = subprocess.Popen(
+        [binary, "--exec", sys.executable, "-c", child],
+        stdout=subprocess.PIPE,
+        **options,
+    )
     try:
         assert proc.stdout.readline().strip() == b"ready"
         interrupt(proc.pid)
@@ -51,8 +59,11 @@ if __name__ == "__main__":
     if sys.argv[1] == "--signal":
         kernel = ctypes.windll.kernel32
         kernel.FreeConsole()  # a venv launcher may have given this helper its own console
-        if not (kernel.AttachConsole(int(sys.argv[2])) and kernel.SetConsoleCtrlHandler(None, True)
-                and kernel.GenerateConsoleCtrlEvent(0, 0)):
+        if not (
+            kernel.AttachConsole(int(sys.argv[2]))
+            and kernel.SetConsoleCtrlHandler(None, True)
+            and kernel.GenerateConsoleCtrlEvent(0, 0)
+        ):
             raise ctypes.WinError()
     else:
         main(sys.argv[1])

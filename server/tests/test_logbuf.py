@@ -1,4 +1,5 @@
 """server/util/logbuf.py: the line buffer behind GET /api/logs, the stream tee and the file tail."""
+
 import io
 import os
 import tempfile
@@ -8,7 +9,14 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from server.util.logbuf import CAPACITY, MAX_LINE, ColorStream, LogBuffer, TeeStream, tail_file
+from server.util.logbuf import (
+    CAPACITY,
+    MAX_LINE,
+    ColorStream,
+    LogBuffer,
+    TeeStream,
+    tail_file,
+)
 from server.util.loglevel import LevelReader, engine_line
 
 
@@ -20,65 +28,139 @@ class Levels(unittest.TestCase):
         return [r.read(x) for x in lines]
 
     def test_engine_markers(self):
-        self.assertEqual(self.read("hosohoso generate: ready", "hosohoso generate: warning: low", "hosohoso serve: error: x",
-                                   "hosohoso: error: CUDA out of memory", "hosohoso batch adapt: window 3: 2 swaps",
-                                   "hosohoso-bench: warning: NVML is unavailable"),
-                         ["info", "warn", "err", "err", "info", "warn"])
+        self.assertEqual(
+            self.read(
+                "hosohoso generate: ready",
+                "hosohoso generate: warning: low",
+                "hosohoso serve: error: x",
+                "hosohoso: error: CUDA out of memory",
+                "hosohoso batch adapt: window 3: 2 swaps",
+                "hosohoso-bench: warning: NVML is unavailable",
+            ),
+            ["info", "warn", "err", "err", "info", "warn"],
+        )
 
     def test_a_stamp_before_the_line_changes_nothing(self):
-        self.assertEqual(self.read("11-26 09:15:02 hosohoso serve: warning: low", "11-26 09:15:03 hosohoso serve: ready",
-                                   "11-26 09:15:04 Traceback (most recent call last):", "11-26 09:15:04   File x", "11-26 09:15:04 ValueError: x", "11-26 09:15:05 hosohoso serve: ready"),
-                         ["warn", "info", "err", "err", "err", "info"])
+        self.assertEqual(
+            self.read(
+                "11-26 09:15:02 hosohoso serve: warning: low",
+                "11-26 09:15:03 hosohoso serve: ready",
+                "11-26 09:15:04 Traceback (most recent call last):",
+                "11-26 09:15:04   File x",
+                "11-26 09:15:04 ValueError: x",
+                "11-26 09:15:05 hosohoso serve: ready",
+            ),
+            ["warn", "info", "err", "err", "err", "info"],
+        )
         e = engine_line("11-26 09:15:02 hosohoso serve: warning: low")
         self.assertEqual((e.tag, e.level, e.text), ("hosohoso serve", "warn", "low"))
 
     def test_older_engine_markers(self):
-        self.assertEqual(self.read("hosohoso error: boom", "hosohoso warning: slow disk"), ["err", "warn"])
+        self.assertEqual(
+            self.read("hosohoso error: boom", "hosohoso warning: slow disk"),
+            ["err", "warn"],
+        )
 
     def test_words_decide_nothing(self):
-        for text in ("hosohoso serve: no error, 0 failures", "hosohoso generate: failed over to the CPU path",
-                     "hosohoso load: cuda0 10 100", "hosohoso serve: prompt 5 tokens = 0 reused, error=0",
-                     "request failed with a timeout", "WARNING: low on RAM", "CUDA error: out of memory",
-                     "a fatal exception was aborted", "[server] stuck? no, retrying is not a marker"):
+        for text in (
+            "hosohoso serve: no error, 0 failures",
+            "hosohoso generate: failed over to the CPU path",
+            "hosohoso load: cuda0 10 100",
+            "hosohoso serve: prompt 5 tokens = 0 reused, error=0",
+            "request failed with a timeout",
+            "WARNING: low on RAM",
+            "CUDA error: out of memory",
+            "a fatal exception was aborted",
+            "[server] stuck? no, retrying is not a marker",
+        ):
             self.assertEqual(self.read(text), ["info"], text)
 
     def test_server_markers(self):
-        self.assertEqual(self.read("[server] ready", "[server] warning: no API key", "[server] error: boom",
-                                   "[server] error-free run"), ["info", "warn", "err", "info"])
+        self.assertEqual(
+            self.read(
+                "[server] ready",
+                "[server] warning: no API key",
+                "[server] error: boom",
+                "[server] error-free run",
+            ),
+            ["info", "warn", "err", "info"],
+        )
 
     def test_a_traceback_is_an_error_to_its_last_line(self):
-        self.assertEqual(self.read("ready", "Traceback (most recent call last):", '  File "x.py", line 3, in f',
-                                   "    g()", "ValueError: nope", "[server] ready"),
-                         ["info", "err", "err", "err", "err", "info"])
-        self.assertEqual(self.read("Traceback (most recent call last):", "  x", "KeyError: 1",
-                                   "During handling of the above exception, another exception occurred:",
-                                   "Traceback (most recent call last):", "  y", "OSError: 2", "ok"),
-                         ["err"] * 7 + ["info"])
+        self.assertEqual(
+            self.read(
+                "ready",
+                "Traceback (most recent call last):",
+                '  File "x.py", line 3, in f',
+                "    g()",
+                "ValueError: nope",
+                "[server] ready",
+            ),
+            ["info", "err", "err", "err", "err", "info"],
+        )
+        self.assertEqual(
+            self.read(
+                "Traceback (most recent call last):",
+                "  x",
+                "KeyError: 1",
+                "During handling of the above exception, another exception occurred:",
+                "Traceback (most recent call last):",
+                "  y",
+                "OSError: 2",
+                "ok",
+            ),
+            ["err"] * 7 + ["info"],
+        )
 
     def test_engine_line_parts(self):
         e = engine_line("hosohoso mtp: warning: the draft head over 5 tokens")
-        self.assertEqual((e.tag, e.level, e.text), ("hosohoso mtp", "warn", "the draft head over 5 tokens"))
+        self.assertEqual(
+            (e.tag, e.level, e.text),
+            ("hosohoso mtp", "warn", "the draft head over 5 tokens"),
+        )
         self.assertEqual(engine_line("hosohoso error: x"), ("hosohoso", "err", "x"))
         self.assertIsNone(engine_line("CUDA error: x"))
         self.assertIsNone(engine_line("  chunk share 0.50: 12 ms"))
 
     def test_the_buffer_reads_markers_and_keeps_traceback_state_per_source(self):
         b = LogBuffer()
-        b.add("eng", "hosohoso generate: error: no GPU\nhosohoso generate: no error here\nFATAL: not a marker")
+        b.add(
+            "eng",
+            "hosohoso generate: error: no GPU\nhosohoso generate: no error here\nFATAL: not a marker",
+        )
         b.add("srv", "Traceback (most recent call last):")
-        b.add("eng", "hosohoso load: cuda0 1 2")            # another source: not part of the server's traceback
+        b.add(
+            "eng", "hosohoso load: cuda0 1 2"
+        )  # another source: not part of the server's traceback
         b.add("srv", '  File "a.py", line 1\nOSError: x\n[server] warning: low RAM')
-        self.assertEqual([(x["lvl"], x["msg"]) for x in b.since(0)[0]],
-                         [("err", "hosohoso generate: error: no GPU"), ("info", "hosohoso generate: no error here"),
-                          ("info", "FATAL: not a marker"), ("err", "Traceback (most recent call last):"),
-                          ("info", "hosohoso load: cuda0 1 2"), ("err", '  File "a.py", line 1'), ("err", "OSError: x"),
-                          ("warn", "warning: low RAM")])
+        self.assertEqual(
+            [(x["lvl"], x["msg"]) for x in b.since(0)[0]],
+            [
+                ("err", "hosohoso generate: error: no GPU"),
+                ("info", "hosohoso generate: no error here"),
+                ("info", "FATAL: not a marker"),
+                ("err", "Traceback (most recent call last):"),
+                ("info", "hosohoso load: cuda0 1 2"),
+                ("err", '  File "a.py", line 1'),
+                ("err", "OSError: x"),
+                ("warn", "warning: low RAM"),
+            ],
+        )
 
     def test_a_startup_block_warning_reads_as_a_warning(self):
         b = LogBuffer()
-        b.add("srv", "[server] warning  no api key, open to the network\n[server] warnings=0 ok\n[server] error: x")
-        self.assertEqual([(x["lvl"], x["msg"]) for x in b.since(0)[0]],
-                         [("warn", "warning  no api key, open to the network"), ("info", "warnings=0 ok"), ("err", "error: x")])
+        b.add(
+            "srv",
+            "[server] warning  no api key, open to the network\n[server] warnings=0 ok\n[server] error: x",
+        )
+        self.assertEqual(
+            [(x["lvl"], x["msg"]) for x in b.since(0)[0]],
+            [
+                ("warn", "warning  no api key, open to the network"),
+                ("info", "warnings=0 ok"),
+                ("err", "error: x"),
+            ],
+        )
 
 
 class Buffer(unittest.TestCase):
@@ -125,7 +207,7 @@ class Buffer(unittest.TestCase):
         lines, last = b.since(7)
         self.assertEqual([x["id"] for x in lines], [8, 9, 10])
         self.assertEqual(b.since(10), ([], 10))
-        lines, last = b.since(0, limit=4)                                  # the newest four, oldest first
+        lines, last = b.since(0, limit=4)  # the newest four, oldest first
         self.assertEqual([x["id"] for x in lines], [7, 8, 9, 10])
         self.assertEqual(last, 10)
         self.assertEqual(LogBuffer().since(0), ([], 0))
@@ -148,7 +230,10 @@ class Buffer(unittest.TestCase):
 
     def test_threads_get_distinct_ids(self):
         b = LogBuffer()
-        threads = [threading.Thread(target=lambda: [b.add("srv", "x") for _ in range(100)]) for _ in range(8)]
+        threads = [
+            threading.Thread(target=lambda: [b.add("srv", "x") for _ in range(100)])
+            for _ in range(8)
+        ]
         for t in threads:
             t.start()
         for t in threads:
@@ -163,13 +248,19 @@ class Tee(unittest.TestCase):
         tee = TeeStream(out, b, "srv")
         print("[server] model unloaded", file=tee)
         tee.write("part")
-        self.assertEqual([x["msg"] for x in b.since(0)[0]], ["model unloaded"])     # prefix stripped, no partial line
+        self.assertEqual(
+            [x["msg"] for x in b.since(0)[0]], ["model unloaded"]
+        )  # prefix stripped, no partial line
         tee.write("ial\nnext: failed\n")
-        self.assertEqual([(x["msg"], x["lvl"], x["src"]) for x in b.since(0)[0]][1:],
-                         [("partial", "info", "srv"), ("next: failed", "info", "srv")])    # words decide nothing
-        self.assertEqual(out.getvalue(), "[server] model unloaded\npartial\nnext: failed\n")
+        self.assertEqual(
+            [(x["msg"], x["lvl"], x["src"]) for x in b.since(0)[0]][1:],
+            [("partial", "info", "srv"), ("next: failed", "info", "srv")],
+        )  # words decide nothing
+        self.assertEqual(
+            out.getvalue(), "[server] model unloaded\npartial\nnext: failed\n"
+        )
         tee.flush()
-        self.assertFalse(tee.closed)                                                  # the stream's own attributes
+        self.assertFalse(tee.closed)  # the stream's own attributes
 
 
 class Tail(unittest.TestCase):
@@ -183,7 +274,9 @@ class Tail(unittest.TestCase):
             log = Path(d) / "engine.log"
             log.write_text("an earlier run\n", encoding="utf-8")
             b = LogBuffer()
-            threading.Thread(target=tail_file, args=(b, str(log), "eng", 0.02), daemon=True).start()
+            threading.Thread(
+                target=tail_file, args=(b, str(log), "eng", 0.02), daemon=True
+            ).start()
             time.sleep(0.2)
             with open(log, "a", encoding="utf-8") as f:
                 f.write("hosohoso: ready\nhalf a li")
@@ -193,7 +286,7 @@ class Tail(unittest.TestCase):
                 f.write("ne\n")
             self.wait_for(b, 2)
             self.assertEqual(b.since(0)[0][1]["msg"], "half a line")
-            log.write_text("new run\n", encoding="utf-8")                              # emptied and written again
+            log.write_text("new run\n", encoding="utf-8")  # emptied and written again
             self.wait_for(b, 3)
             lines = b.since(0)[0]
             self.assertEqual((lines[2]["msg"], lines[2]["src"]), ("new run", "eng"))
@@ -202,7 +295,9 @@ class Tail(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             log = Path(d) / "later.log"
             b = LogBuffer()
-            threading.Thread(target=tail_file, args=(b, str(log), "eng", 0.02), daemon=True).start()
+            threading.Thread(
+                target=tail_file, args=(b, str(log), "eng", 0.02), daemon=True
+            ).start()
             time.sleep(0.1)
             log.write_text("hello\n", encoding="utf-8")
             self.wait_for(b, 1)
@@ -214,13 +309,19 @@ class Tail(unittest.TestCase):
             log.write_text("before\n", encoding="utf-8")
             b = LogBuffer()
             seen = []
-            threading.Thread(target=tail_file, args=(b, str(log), "eng", 0.02),
-                             kwargs={"on_line": lambda text, pos: seen.append((text, pos))}, daemon=True).start()
+            threading.Thread(
+                target=tail_file,
+                args=(b, str(log), "eng", 0.02),
+                kwargs={"on_line": lambda text, pos: seen.append((text, pos))},
+                daemon=True,
+            ).start()
             time.sleep(0.1)
             with open(log, "a", encoding="utf-8") as f:
                 f.write("hosohoso serve: warning: hot\n")
             self.wait_for(b, 1)
-            self.assertEqual(seen, [("hosohoso serve: warning: hot", log.stat().st_size)])
+            self.assertEqual(
+                seen, [("hosohoso serve: warning: hot", log.stat().st_size)]
+            )
 
     def test_crlf_lines_strip_cr_and_keep_byte_offsets(self):
         with tempfile.TemporaryDirectory() as d:
@@ -228,13 +329,25 @@ class Tail(unittest.TestCase):
             log.write_bytes(b"before\r\n")
             b = LogBuffer()
             seen = []
-            threading.Thread(target=tail_file, args=(b, str(log), "eng", 0.02),
-                             kwargs={"on_line": lambda text, pos: seen.append((text, pos))}, daemon=True).start()
+            threading.Thread(
+                target=tail_file,
+                args=(b, str(log), "eng", 0.02),
+                kwargs={"on_line": lambda text, pos: seen.append((text, pos))},
+                daemon=True,
+            ).start()
             time.sleep(0.1)
             with open(log, "ab") as f:
                 f.write(b"hosohoso serve: warning: hot\r\n")
             self.wait_for(b, 1)
-            self.assertEqual(seen, [("hosohoso serve: warning: hot", len(b"before\r\nhosohoso serve: warning: hot\r\n"))])
+            self.assertEqual(
+                seen,
+                [
+                    (
+                        "hosohoso serve: warning: hot",
+                        len(b"before\r\nhosohoso serve: warning: hot\r\n"),
+                    )
+                ],
+            )
             self.assertEqual(b.since(0)[0][0]["msg"], "hosohoso serve: warning: hot")
 
     def test_skip_omits_matching_lines_from_buffer(self):
@@ -242,13 +355,19 @@ class Tail(unittest.TestCase):
             log = Path(d) / "skip.log"
             log.write_text("", encoding="utf-8")
             b = LogBuffer()
-            threading.Thread(target=tail_file, args=(b, str(log), "eng", 0.02),
-                             kwargs={"skip": lambda line: line.startswith("hosohoso load: cuda0 ")}, daemon=True).start()
+            threading.Thread(
+                target=tail_file,
+                args=(b, str(log), "eng", 0.02),
+                kwargs={"skip": lambda line: line.startswith("hosohoso load: cuda0 ")},
+                daemon=True,
+            ).start()
             time.sleep(0.1)
             with open(log, "a", encoding="utf-8") as f:
                 f.write("hosohoso load: cuda0 100 200\nhosohoso: system: Linux\n")
             self.wait_for(b, 1)
-            self.assertEqual([x["msg"] for x in b.since(0)[0]], ["hosohoso: system: Linux"])
+            self.assertEqual(
+                [x["msg"] for x in b.since(0)[0]], ["hosohoso: system: Linux"]
+            )
 
 
 class Tty(io.StringIO):
@@ -256,8 +375,10 @@ class Tty(io.StringIO):
         return True
 
 
-LINES = ("[server] warning: model 76.9 GiB\nhosohoso generate: error: boom\n[server] error: refused Host 'x'\n"
-         "[server] listening\nhosohoso serve: warning: low\nhosohoso serve: no error here\n")
+LINES = (
+    "[server] warning: model 76.9 GiB\nhosohoso generate: error: boom\n[server] error: refused Host 'x'\n"
+    "[server] listening\nhosohoso serve: warning: low\nhosohoso serve: no error here\n"
+)
 
 
 class Color(unittest.TestCase):
@@ -277,13 +398,16 @@ class Color(unittest.TestCase):
     def test_terminal_colors_warning_error_refused(self):
         out = Tty()
         w = self.wrapped(out)
-        for ch in LINES:                                 # print() style: pieces, newline apart
+        for ch in LINES:  # print() style: pieces, newline apart
             w.write(ch)
         w.flush()
         y, r, z = "\x1b[33m", "\x1b[31m", "\x1b[0m"
-        self.assertEqual(out.getvalue(), f"{y}[server] warning: model 76.9 GiB{z}\n{r}hosohoso generate: error: boom{z}\n"
-                         f"{r}[server] error: refused Host 'x'{z}\n[server] listening\n{y}hosohoso serve: warning: low{z}\n"
-                         f"hosohoso serve: no error here\n")
+        self.assertEqual(
+            out.getvalue(),
+            f"{y}[server] warning: model 76.9 GiB{z}\n{r}hosohoso generate: error: boom{z}\n"
+            f"{r}[server] error: refused Host 'x'{z}\n[server] listening\n{y}hosohoso serve: warning: low{z}\n"
+            f"hosohoso serve: no error here\n",
+        )
 
     def test_no_color_disables(self):
         out = Tty()

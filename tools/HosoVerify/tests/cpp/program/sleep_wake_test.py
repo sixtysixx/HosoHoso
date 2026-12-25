@@ -13,6 +13,7 @@ log must name no failed GPU call. Needs a GPU, a model pack and a driver with th
 A card that does not hold every expert computes some on the CPU, which rounds differently, so the tokens follow the
 expert cache's contents: give such a model a cache that keeps them (`--expert-cache N --adapt-swaps 0`).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -28,9 +29,11 @@ sys.path.insert(0, str(ROOT))
 from server.engine import suspend  # noqa: E402  (the server's own lock, checkpoint, restore and unlock)
 
 TOKENS = 48
-ASLEEP_S = 3.0          # the engine's idle work starts a second after its last command
+ASLEEP_S = 3.0  # the engine's idle work starts a second after its last command
 SKIPPED = 77
-BAD_LOG = re.compile(r"launch failure|not written to disk|could not be registered again|could not be captured")
+BAD_LOG = re.compile(
+    r"launch failure|not written to disk|could not be registered again|could not be captured"
+)
 
 
 def default_fixtures(model: str) -> Path:
@@ -42,14 +45,24 @@ def default_fixtures(model: str) -> Path:
 
 
 def fixture(fixtures: Path, name: str) -> list[int]:
-    return [int(t) for t in (fixtures / f"{name}.ids").read_text().splitlines()[0].split(",") if t.strip()]
+    return [
+        int(t)
+        for t in (fixtures / f"{name}.ids").read_text().splitlines()[0].split(",")
+        if t.strip()
+    ]
 
 
 class Engine:
     def __init__(self, cmd: list[str], log_path: Path):
         self.log = open(log_path, "w")
-        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log, text=True,
-                                  bufsize=1)
+        self.p = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=self.log,
+            text=True,
+            bufsize=1,
+        )
         while True:
             line = self.p.stdout.readline()
             if not line:
@@ -113,7 +126,9 @@ def stored_bytes(folder: Path) -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("engine")
     ap.add_argument("model")
     ap.add_argument("--cycles", type=int, default=3)
@@ -133,17 +148,35 @@ def main() -> int:
         store, log_path = Path(tmp) / "conversations", Path(tmp) / "engine.log"
         store.mkdir()
         # the context is above the cells a slot backs at start: an expert cache is then in segments, as its SLEEP needs
-        eng = Engine([args.engine, "--model", args.model, "--serve", "--max-running", "2", "--prompt-cache", "4",
-                      "--max-context", "16384", "--conversation-cache-dir", str(store),
-                      "--conversation-cache-disk-mib", "4096", "--conversation-cache-disk-min-tokens", "0", *extra],
-                     log_path)
+        eng = Engine(
+            [
+                args.engine,
+                "--model",
+                args.model,
+                "--serve",
+                "--max-running",
+                "2",
+                "--prompt-cache",
+                "4",
+                "--max-context",
+                "16384",
+                "--conversation-cache-dir",
+                str(store),
+                "--conversation-cache-disk-mib",
+                "4096",
+                "--conversation-cache-disk-min-tokens",
+                "0",
+                *extra,
+            ],
+            log_path,
+        )
         status = None
         try:
             for cycle in range(args.cycles):
                 # a prompt of its own per cycle: a new conversation, so the disk tier wants it written at each sleep
                 name = names[cycle % len(names)]
                 a = fixture(fixtures, name)[:300]
-                a = a[:len(a) - cycle // len(names)]
+                a = a[: len(a) - cycle // len(names)]
                 reply, _ = turn(eng, a)
                 follow = a + reply + question
                 ref, _ = turn(eng, follow)
@@ -156,23 +189,34 @@ def main() -> int:
                 time.sleep(ASLEEP_S)
                 why = suspend.resume(eng.p.pid)
                 if why is not None:
-                    eng.p.kill()   # without its GPU state it cannot run a QUIT
+                    eng.p.kill()  # without its GPU state it cannot run a QUIT
                     raise RuntimeError(why)
                 eng.vram("WAKE")
                 got, reused = turn(eng, follow)
                 same = got == ref
-                print(f"cycle {cycle + 1} ({name}): {written} bytes written to disk before the sleep, next turn reused "
-                      f"{reused} of {len(follow)} tokens, tokens {'match' if same else 'DIFFER'}")
+                print(
+                    f"cycle {cycle + 1} ({name}): {written} bytes written to disk before the sleep, next turn reused "
+                    f"{reused} of {len(follow)} tokens, tokens {'match' if same else 'DIFFER'}"
+                )
                 if not same:
-                    n = next((i for i, (x, y) in enumerate(zip(got, ref)) if x != y), min(len(got), len(ref)))
-                    print(f"  first difference at token {n}: {got[n:n + 8]} against {ref[n:n + 8]}")
+                    n = next(
+                        (i for i, (x, y) in enumerate(zip(got, ref)) if x != y),
+                        min(len(got), len(ref)),
+                    )
+                    print(
+                        f"  first difference at token {n}: {got[n : n + 8]} against {ref[n : n + 8]}"
+                    )
                 ok = ok and same and written > 0
         except RuntimeError as e:
             print(f"sleep_wake_test: {e}")
             ok = False
         finally:
             status = eng.stop()
-        bad = [line.rstrip() for line in log_path.read_text(errors="replace").splitlines() if BAD_LOG.search(line)]
+        bad = [
+            line.rstrip()
+            for line in log_path.read_text(errors="replace").splitlines()
+            if BAD_LOG.search(line)
+        ]
         for line in bad:
             print(f"  engine log: {line}")
         if status != 0:

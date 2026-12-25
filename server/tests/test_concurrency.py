@@ -1,4 +1,5 @@
 """Requests served at once: the mock engine's batch slots, first-come admission, cancel and stop strings per slot."""
+
 import json
 import socket
 import threading
@@ -35,7 +36,9 @@ class CheckedThread(threading.Thread):
     def join(self, timeout=None):
         super().join(timeout)
         if self.is_alive():
-            raise TimeoutError(f"request worker {self.index} did not finish within {timeout}s")
+            raise TimeoutError(
+                f"request worker {self.index} did not finish within {timeout}s"
+            )
         if self.error is not None:
             error, self.error = self.error, None
             raise error
@@ -43,15 +46,28 @@ class CheckedThread(threading.Thread):
 
 class Slots(unittest.TestCase):
     """A server over MockEngine(batch=N); each script is chosen by the first word of the user's message."""
+
     N = 2
     Engine = MockEngine
 
     def start(self, scripts, n=None, delay=0.02, **kw):
         tok = ByteTokenizer()
         words = list(scripts)
-        self.engine = self.Engine(tok, ["t</think>\n\n" + scripts[w] for w in words], batch=n or self.N, delay_s=delay,
-                                 route=lambda ids: next((i for i, w in enumerate(words)
-                                                         if w.encode() in bytes(x & 255 for x in ids)), 0), **kw)
+        self.engine = self.Engine(
+            tok,
+            ["t</think>\n\n" + scripts[w] for w in words],
+            batch=n or self.N,
+            delay_s=delay,
+            route=lambda ids: next(
+                (
+                    i
+                    for i, w in enumerate(words)
+                    if w.encode() in bytes(x & 255 for x in ids)
+                ),
+                0,
+            ),
+            **kw,
+        )
         self.svc = Service(self.engine, tok, ChatTemplate.from_file(TEMPLATE))
         self.httpd = serve(self.svc, port=0)
         self.port = self.httpd.server_address[1]
@@ -59,18 +75,30 @@ class Slots(unittest.TestCase):
         self.addCleanup(self.httpd.shutdown)
 
     def post(self, path, body, headers=None):
-        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json", **(headers or {})})
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}{path}",
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json", **(headers or {})},
+        )
         with urllib.request.urlopen(req, timeout=15) as r:
             return json.loads(r.read())
 
     def get(self, path):
-        with urllib.request.urlopen(f"http://127.0.0.1:{self.port}{path}", timeout=10) as r:
+        with urllib.request.urlopen(
+            f"http://127.0.0.1:{self.port}{path}", timeout=10
+        ) as r:
             return json.loads(r.read())
 
     def chat(self, word, **extra):
-        out = self.post("/v1/chat/completions", {"model": "hosohoso", "messages": [{"role": "user", "content": word}],
-                                                 "max_tokens": 200, **extra})
+        out = self.post(
+            "/v1/chat/completions",
+            {
+                "model": "hosohoso",
+                "messages": [{"role": "user", "content": word}],
+                "max_tokens": 200,
+                **extra,
+            },
+        )
         return out["choices"][0]["message"]["content"]
 
     def run_all(self, jobs):
@@ -92,6 +120,7 @@ class WorkerReliability(unittest.TestCase):
     def test_worker_exception_reaches_join(self):
         def fail():
             raise ValueError("worker failed")
+
         worker = CheckedThread(fail, 0, [None])
         worker.start()
         with self.assertRaisesRegex(ValueError, "worker failed"):
@@ -112,10 +141,18 @@ class WorkerReliability(unittest.TestCase):
 class Concurrent(Slots):
     def test_openai_and_anthropic_run_together(self):
         self.start({"red": "Red answer.", "blue": "Blue answer."})
+
         def anth():
-            out = self.post("/v1/messages", {"model": "hosohoso", "max_tokens": 200,
-                                             "messages": [{"role": "user", "content": "blue"}]})
+            out = self.post(
+                "/v1/messages",
+                {
+                    "model": "hosohoso",
+                    "max_tokens": 200,
+                    "messages": [{"role": "user", "content": "blue"}],
+                },
+            )
             return "".join(b.get("text", "") for b in out["content"])
+
         ts, res = self.run_all([lambda: self.chat("red"), anth])
         for t in ts:
             t.join(10)
@@ -130,16 +167,29 @@ class Concurrent(Slots):
             t, r = self.run_all([lambda i=i: self.chat(f"go {i}")])
             ts += t
             res.append(r)
-            self.wait_for(lambda i=i: len(self.engine.requests) + len(self.engine.admission) > i, "arrival")
-        self.wait_for(lambda: self.get("/metrics")["live"]["slots"]["queue_depth"] == 3, "three wait")
+            self.wait_for(
+                lambda i=i: len(self.engine.requests) + len(self.engine.admission) > i,
+                "arrival",
+            )
+        self.wait_for(
+            lambda: self.get("/metrics")["live"]["slots"]["queue_depth"] == 3,
+            "three wait",
+        )
         live = self.get("/metrics")["live"]
-        self.assertEqual((live["slots"]["active"], live["slots"]["total"], live["queued"]), (2, 2, 3))
+        self.assertEqual(
+            (live["slots"]["active"], live["slots"]["total"], live["queued"]), (2, 2, 3)
+        )
         for t in ts:
             t.join(10)
         self.assertTrue(all(r[0] and "Done." in r[0] for r in res))
         self.assertEqual(self.engine.peak, 2)
-        order = [bytes(x & 255 for x in p).decode(errors="replace") for p, _ in self.engine.requests]
-        self.assertEqual([next(c for c in o if c.isdigit()) for o in order], list("01234"))
+        order = [
+            bytes(x & 255 for x in p).decode(errors="replace")
+            for p, _ in self.engine.requests
+        ]
+        self.assertEqual(
+            [next(c for c in o if c.isdigit()) for o in order], list("01234")
+        )
         live = self.get("/metrics")["live"]["slots"]
         self.assertEqual((live["active"], live["queue_depth"]), (0, 0))
 
@@ -150,17 +200,36 @@ class Concurrent(Slots):
 
     def test_sampling_stays_with_its_request(self):
         self.start({"a": "One.", "b": "Two."})
-        ts, _ = self.run_all([lambda: self.chat("a", temperature=0.0), lambda: self.chat("b", temperature=0.9, top_k=5)])
+        ts, _ = self.run_all(
+            [
+                lambda: self.chat("a", temperature=0.0),
+                lambda: self.chat("b", temperature=0.9, top_k=5),
+            ]
+        )
         for t in ts:
             t.join(10)
-        by = {bytes(x & 255 for x in p).decode(errors="replace"): s for p, s in self.engine.requests}
+        by = {
+            bytes(x & 255 for x in p).decode(errors="replace"): s
+            for p, s in self.engine.requests
+        }
         self.assertEqual(sorted(s.get("temperature") for s in by.values()), [0.0, 0.9])
-        self.assertEqual({k: s.get("top_k") for k, s in by.items() if s.get("top_k")}.__len__(), 1)
+        self.assertEqual(
+            {k: s.get("top_k") for k, s in by.items() if s.get("top_k")}.__len__(), 1
+        )
 
     def test_stop_strings_are_per_request(self):
-        self.start({"alpha": "keep going STOP and more text", "beta": "keep going STOP and more text"})
-        ts, res = self.run_all([lambda: self.chat("alpha", stop=["STOP"], max_tokens=400),
-                                lambda: self.chat("beta", max_tokens=400)])
+        self.start(
+            {
+                "alpha": "keep going STOP and more text",
+                "beta": "keep going STOP and more text",
+            }
+        )
+        ts, res = self.run_all(
+            [
+                lambda: self.chat("alpha", stop=["STOP"], max_tokens=400),
+                lambda: self.chat("beta", max_tokens=400),
+            ]
+        )
         for t in ts:
             t.join(10)
         self.assertEqual(res[0].strip(), "keep going")
@@ -174,29 +243,58 @@ class Drafting(MockEngine):
         try:
             yield from super().generate(ids, max_new, sampling, cancel, embeddings)
         finally:
-            self.last = {"generated": 3, "prompt_tokens": len(ids), "decode_ms": 30.0, "drafts_offered": 40,
-                         "drafts_accepted": 30}
+            self.last = {
+                "generated": 3,
+                "prompt_tokens": len(ids),
+                "decode_ms": 30.0,
+                "drafts_offered": 40,
+                "drafts_accepted": 30,
+            }
 
 
 class SlotRows(Slots):
     """/slots and /metrics live.queue: the request on each slot and the ones waiting."""
+
     N = 3
 
     def busy_rows(self, count, what):
-        self.wait_for(lambda: sum(r["is_processing"] for r in self.get("/slots")) == count, what)
+        self.wait_for(
+            lambda: sum(r["is_processing"] for r in self.get("/slots")) == count, what
+        )
         return [r for r in self.get("/slots") if r["is_processing"]]
 
     def test_each_slot_names_its_request(self):
         self.start({"go": "word " * 80}, delay=0.03)
-        ts, _ = self.run_all([lambda: self.chat("go a", model="hosohoso"),
-                              lambda: self.post("/v1/messages", {"model": "hosohoso", "max_tokens": 200,
-                                                                 "messages": [{"role": "user", "content": "go b"}]})])
-        self.wait_for(lambda: sum(r["state"] == "decoding" and r["generated"] > 0 for r in self.get("/slots")) == 2,
-                      "both decoding")
+        ts, _ = self.run_all(
+            [
+                lambda: self.chat("go a", model="hosohoso"),
+                lambda: self.post(
+                    "/v1/messages",
+                    {
+                        "model": "hosohoso",
+                        "max_tokens": 200,
+                        "messages": [{"role": "user", "content": "go b"}],
+                    },
+                ),
+            ]
+        )
+        self.wait_for(
+            lambda: sum(
+                r["state"] == "decoding" and r["generated"] > 0
+                for r in self.get("/slots")
+            )
+            == 2,
+            "both decoding",
+        )
         rows = self.get("/slots")
         busy = [r for r in rows if r["is_processing"]]
-        self.assertEqual(sorted(r["id"] for r in busy), sorted(set(r["id"] for r in busy)))
-        self.assertEqual(sorted((r["api"], r["model"]) for r in busy), [("anthropic", "hosohoso"), ("openai", "hosohoso")])
+        self.assertEqual(
+            sorted(r["id"] for r in busy), sorted(set(r["id"] for r in busy))
+        )
+        self.assertEqual(
+            sorted((r["api"], r["model"]) for r in busy),
+            [("anthropic", "hosohoso"), ("openai", "hosohoso")],
+        )
         for r in busy:
             self.assertEqual(r["state"], "decoding")
             self.assertEqual(r["max_tokens"], 200)
@@ -207,18 +305,39 @@ class SlotRows(Slots):
             self.assertGreaterEqual(r["ctx_used"], r["prompt_tokens"] + 1)
             self.assertEqual(r["n_ctx"], self.engine.max_context)
         idle = next(r for r in rows if not r["is_processing"])
-        self.assertEqual((idle["state"], idle["api"], idle["model"], idle["tok_s"], idle["generated"], idle["prompt_tokens"]),
-                         ("idle", None, None, 0.0, 0, 0))
-        self.assertEqual((idle["max_tokens"], idle["ttft_s"], idle["draft_len"], idle["reused"]), (None,) * 4)
+        self.assertEqual(
+            (
+                idle["state"],
+                idle["api"],
+                idle["model"],
+                idle["tok_s"],
+                idle["generated"],
+                idle["prompt_tokens"],
+            ),
+            ("idle", None, None, 0.0, 0, 0),
+        )
+        self.assertEqual(
+            (idle["max_tokens"], idle["ttft_s"], idle["draft_len"], idle["reused"]),
+            (None,) * 4,
+        )
         for t in ts:
             t.join(10)
         self.assertTrue(all(r["state"] == "idle" for r in self.get("/slots")))
 
     def test_generating_while_a_later_request_waits(self):
         self.start({"go": "word " * 80}, n=2, delay=0.03)
-        ts, _ = self.run_all([lambda: self.chat("go a"), lambda: self.chat("go b"), lambda: self.chat("go c")])
-        self.wait_for(lambda: self.get("/metrics")["live"]["queued"] >= 1 and
-                      sum(r["state"] == "decoding" for r in self.get("/slots")) == 2, "two decoding, one waiting")
+        ts, _ = self.run_all(
+            [
+                lambda: self.chat("go a"),
+                lambda: self.chat("go b"),
+                lambda: self.chat("go c"),
+            ]
+        )
+        self.wait_for(
+            lambda: self.get("/metrics")["live"]["queued"] >= 1
+            and sum(r["state"] == "decoding" for r in self.get("/slots")) == 2,
+            "two decoding, one waiting",
+        )
         self.assertEqual(self.get("/metrics")["live"]["state"], "generating")
         for t in ts:
             t.join(20)
@@ -230,7 +349,10 @@ class SlotRows(Slots):
         self.assertEqual((reading["state"], reading["generated"]), ("prefill", 0))
         self.assertGreater(reading["prompt_tokens"], 0)
         self.assertEqual(reading["ctx_used"], reading["prompt_tokens"])
-        self.wait_for(lambda: self.get("/slots")[reading["id"]]["state"] == "decoding", "first token")
+        self.wait_for(
+            lambda: self.get("/slots")[reading["id"]]["state"] == "decoding",
+            "first token",
+        )
         for t in ts:
             t.join(10)
 
@@ -241,7 +363,10 @@ class SlotRows(Slots):
         slot = self.busy_rows(1, "one slot busy")[0]["id"]
         ts[0].join(10)
         kept = self.get("/slots")[slot]
-        self.assertEqual((kept["state"], kept["drafts_offered"], kept["drafts_accepted"]), ("idle", 40, 30))
+        self.assertEqual(
+            (kept["state"], kept["drafts_offered"], kept["drafts_accepted"]),
+            ("idle", 40, 30),
+        )
         self.assertGreater(kept["ctx_used"], 20)
         self.assertEqual(self.get("/slots")[(slot + 1) % 3]["drafts_offered"], None)
 
@@ -250,18 +375,37 @@ class SlotRows(Slots):
         self.start({"go": "word " * 60}, n=2, delay=0.03)
         ts = []
         for i, kind in enumerate(("openai", "anthropic", "openai", "anthropic")):
-            job = (lambda i=i: self.chat(f"go {i}", model="hosohoso", max_tokens=80)) if kind == "openai" else \
-                  (lambda i=i: self.post("/v1/messages", {"model": "hosohoso", "max_tokens": 80,
-                                                          "messages": [{"role": "user", "content": f"go {i}"}]}))
+            job = (
+                (lambda i=i: self.chat(f"go {i}", model="hosohoso", max_tokens=80))
+                if kind == "openai"
+                else (
+                    lambda i=i: self.post(
+                        "/v1/messages",
+                        {
+                            "model": "hosohoso",
+                            "max_tokens": 80,
+                            "messages": [{"role": "user", "content": f"go {i}"}],
+                        },
+                    )
+                )
+            )
             t, _ = self.run_all([job])
             ts += t
-            self.wait_for(lambda i=i: len(self.engine.requests) + len(self.engine.admission) > i, "arrival")
+            self.wait_for(
+                lambda i=i: len(self.engine.requests) + len(self.engine.admission) > i,
+                "arrival",
+            )
             time.sleep(0.05)
-        self.wait_for(lambda: len(self.get("/metrics")["live"]["queue"]) == 2, "two wait")
+        self.wait_for(
+            lambda: len(self.get("/metrics")["live"]["queue"]) == 2, "two wait"
+        )
         live = self.get("/metrics")["live"]
         self.assertEqual(live["queued"], 2)
         q = live["queue"]
-        self.assertEqual([(w["api"], w["model"]) for w in q], [("openai", "hosohoso"), ("anthropic", "hosohoso")])
+        self.assertEqual(
+            [(w["api"], w["model"]) for w in q],
+            [("openai", "hosohoso"), ("anthropic", "hosohoso")],
+        )
         for w in q:
             self.assertEqual(set(w), {"api", "model", "prompt_tokens", "waited_s"})
             self.assertGreater(w["prompt_tokens"], 0)
@@ -276,9 +420,20 @@ class SlotRows(Slots):
 class Leaving(Slots):
     def stream(self, word):
         s = socket.create_connection(("127.0.0.1", self.port), timeout=10)
-        body = json.dumps({"model": "hosohoso", "messages": [{"role": "user", "content": word}], "max_tokens": 200, "stream": True})
-        s.sendall((f"POST /v1/chat/completions HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
-                   f"Content-Length: {len(body)}\r\n\r\n{body}").encode())
+        body = json.dumps(
+            {
+                "model": "hosohoso",
+                "messages": [{"role": "user", "content": word}],
+                "max_tokens": 200,
+                "stream": True,
+            }
+        )
+        s.sendall(
+            (
+                f"POST /v1/chat/completions HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
+                f"Content-Length: {len(body)}\r\n\r\n{body}"
+            ).encode()
+        )
         return s
 
     def test_a_client_that_leaves_frees_its_slot_for_the_next(self):
@@ -325,11 +480,16 @@ class Admission(unittest.TestCase):
 
         self.assertFalse(q.may_go(pinned, busy))
         self.assertTrue(q.may_go(ordinary, busy))
-        self.assertFalse(q.may_go(other_session, busy), "the oldest eligible request still goes first")
+        self.assertFalse(
+            q.may_go(other_session, busy),
+            "the oldest eligible request still goes first",
+        )
         q.leave(ordinary)
         self.assertTrue(q.may_go(other_session, busy))
         self.assertEqual(len(q), 3, "blocked requests stay in the line")
-        self.assertTrue(q.may_go(pinned, set()), "the freed pin retains its original position")
+        self.assertTrue(
+            q.may_go(pinned, set()), "the freed pin retains its original position"
+        )
         self.assertFalse(q.may_go(same_session, set()))
         self.assertFalse(q.may_go(other_session, set()))
         q.leave(pinned)
@@ -363,22 +523,32 @@ class MaxRunningOption(unittest.TestCase):
 
     def test_config_file_model_entry(self):
         import tempfile
+
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "c.json"
             p.write_text(json.dumps({"models": [{"model": "m", "max-running": 3}]}))
             a, _, file_engine, cli_engine = self.parse("--config", str(p))
-            self.assertEqual((a.max_running, file_engine[:2], "--max-running" in cli_engine), (3, ["--max-running", "3"], False))
-            _, _, file_engine, cli_engine = self.parse("--config", str(p), "--max-running", "2")
+            self.assertEqual(
+                (a.max_running, file_engine[:2], "--max-running" in cli_engine),
+                (3, ["--max-running", "3"], False),
+            )
+            _, _, file_engine, cli_engine = self.parse(
+                "--config", str(p), "--max-running", "2"
+            )
             self.assertEqual(cli_engine[:2], ["--max-running", "2"])
 
 
 class MaxQueuedLimit(Slots):
     """max_queued=3 with single-slot serialization: up to 4 streams queue and take turns; 5th gets 409."""
+
     N = 0
 
     def test_option_parse_and_config(self):
         import tempfile
-        a, _, _, _ = model_settings(build_parser(), ["--mock-engine", "--max-queued", "3"])[0]
+
+        a, _, _, _ = model_settings(
+            build_parser(), ["--mock-engine", "--max-queued", "3"]
+        )[0]
         self.assertEqual(a.max_queued, 3)
         for bad in ("-1", "abc"):
             with self.assertRaises(SystemExit):
@@ -391,6 +561,7 @@ class MaxQueuedLimit(Slots):
 
     def test_four_streams_queue_serially_fifth_rejected(self):
         import urllib.error
+
         tok = ByteTokenizer()
         active_now = [0]
         peak_active = [0]
@@ -415,10 +586,22 @@ class MaxQueuedLimit(Slots):
         self.addCleanup(self.httpd.server_close)
         self.addCleanup(self.httpd.shutdown)
 
-        body = {"model": "hosohoso", "messages": [{"role": "user", "content": "hi"}], "max_tokens": 64}
+        body = {
+            "model": "hosohoso",
+            "messages": [{"role": "user", "content": "hi"}],
+            "max_tokens": 64,
+        }
         results = {}
-        workers = [CheckedThread(lambda: self.post("/v1/chat/completions", body)["choices"][0]["message"]["content"],
-                                 i, results) for i in range(4)]
+        workers = [
+            CheckedThread(
+                lambda: self.post("/v1/chat/completions", body)["choices"][0][
+                    "message"
+                ]["content"],
+                i,
+                results,
+            )
+            for i in range(4)
+        ]
         for w in workers:
             w.start()
         deadline = time.monotonic() + 3.0
@@ -437,6 +620,7 @@ class MaxQueuedLimit(Slots):
         self.assertEqual(peak_active[0], 1, "requests must run one at a time")
         self.assertEqual(results, {0: "ok", 1: "ok", 2: "ok", 3: "ok"})
         self.assertEqual(self.svc.in_flight, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

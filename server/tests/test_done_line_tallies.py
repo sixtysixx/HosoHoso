@@ -1,4 +1,5 @@
 """The request's closing log line shows the expert hit, PCIe and SSD tallies when the engine sent each one; absent ones are left out."""
+
 import unittest
 
 from server.service import done_line
@@ -27,6 +28,8 @@ class DoneLineTallies(unittest.TestCase):
         self.assertNotIn("hit=", line)
 
     def test_ssd_without_hit_still_prints(self):
-        line = done_line(0, 10, 5, "stop", False, None, None, 0.0, None, None, None, 0.1)
+        line = done_line(
+            0, 10, 5, "stop", False, None, None, 0.0, None, None, None, 0.1
+        )
         self.assertIn("ssd=10.0%", line)
         self.assertNotIn("hit=", line)

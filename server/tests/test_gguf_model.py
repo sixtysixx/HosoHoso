@@ -10,8 +10,14 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -45,8 +51,10 @@ class LlamaServerBinaryTests(unittest.TestCase):
             expected.write_bytes(b"exe")
             env_exe = root / "env-llama-server"
             env_exe.write_bytes(b"env")
-            with mock.patch.object(gguf_model, "ROOT", root), \
-                 mock.patch.dict(os.environ, {"LLAMA_SERVER": str(env_exe)}):
+            with (
+                mock.patch.object(gguf_model, "ROOT", root),
+                mock.patch.dict(os.environ, {"LLAMA_SERVER": str(env_exe)}),
+            ):
                 got = gguf_model.llama_server_binary([])
             self.assertEqual(got, expected.resolve())
 
@@ -73,11 +81,32 @@ class GgufModelConfigTests(unittest.TestCase):
                 "nemochonk.context_length": 262144,
                 "tokenizer.ggml.eos_token_id": 2,
             }
-            spec = SimpleNamespace(model=str(model_path), alias="NemoChonk", vision="off", reasoning_effort="high")
-            with mock.patch.object(gguf_model, "_metadata", return_value=meta), \
-                 mock.patch.object(gguf_model, "_tokenizer_files", return_value=({"vocab.json": b"{}", "chat_template.jinja": b"{{messages}}"}, cache_dir)), \
-                 mock.patch.object(gguf_model, "llama_server_binary", return_value=root / "llama-server.exe"):
-                cfg = gguf_model.model_config(spec, ["--max-context", "131072", "--kv", "int8", "--n-gpu-layers", "12"])
+            spec = SimpleNamespace(
+                model=str(model_path),
+                alias="NemoChonk",
+                vision="off",
+                reasoning_effort="high",
+            )
+            with (
+                mock.patch.object(gguf_model, "_metadata", return_value=meta),
+                mock.patch.object(
+                    gguf_model,
+                    "_tokenizer_files",
+                    return_value=(
+                        {"vocab.json": b"{}", "chat_template.jinja": b"{{messages}}"},
+                        cache_dir,
+                    ),
+                ),
+                mock.patch.object(
+                    gguf_model,
+                    "llama_server_binary",
+                    return_value=root / "llama-server.exe",
+                ),
+            ):
+                cfg = gguf_model.model_config(
+                    spec,
+                    ["--max-context", "131072", "--kv", "int8", "--n-gpu-layers", "12"],
+                )
 
             args = cfg["llama"]["args"]
             self.assertIn("--moe-cache-fit", args)
@@ -102,11 +131,31 @@ class GgufModelConfigTests(unittest.TestCase):
                 "nemotron_h_moe.context_length": 1048576,
                 "tokenizer.ggml.eos_token_id": 11,
             }
-            spec = SimpleNamespace(model=str(model_path), alias="Cascade-3", vision="off", reasoning_effort=None)
-            with mock.patch.object(gguf_model, "_metadata", return_value=meta), \
-                 mock.patch.object(gguf_model, "_tokenizer_files", return_value=({"vocab.json": b"{}", "chat_template.jinja": b"{{messages}}"}, cache_dir)), \
-                 mock.patch.object(gguf_model, "llama_server_binary", return_value=root / "llama-server.exe"):
-                cfg = gguf_model.model_config(spec, ["--max-context", "131072", "--kv", "int8"])
+            spec = SimpleNamespace(
+                model=str(model_path),
+                alias="Cascade-3",
+                vision="off",
+                reasoning_effort=None,
+            )
+            with (
+                mock.patch.object(gguf_model, "_metadata", return_value=meta),
+                mock.patch.object(
+                    gguf_model,
+                    "_tokenizer_files",
+                    return_value=(
+                        {"vocab.json": b"{}", "chat_template.jinja": b"{{messages}}"},
+                        cache_dir,
+                    ),
+                ),
+                mock.patch.object(
+                    gguf_model,
+                    "llama_server_binary",
+                    return_value=root / "llama-server.exe",
+                ),
+            ):
+                cfg = gguf_model.model_config(
+                    spec, ["--max-context", "131072", "--kv", "int8"]
+                )
 
             self.assertEqual(cfg["arch"], "nemotron_h_moe")
             self.assertEqual(cfg["model_name"], "Cascade-3")
@@ -130,11 +179,31 @@ class GgufModelConfigTests(unittest.TestCase):
                 "gemma4.context_length": 65536,
                 "tokenizer.ggml.eos_token_id": 2,
             }
-            spec = SimpleNamespace(model=str(model_path), alias="Bolt-E4B", vision="off", reasoning_effort=None)
-            with mock.patch.object(gguf_model, "_metadata", return_value=meta), \
-                 mock.patch.object(gguf_model, "_tokenizer_files", return_value=({"vocab.json": b"{}", "chat_template.jinja": b"{{messages}}"}, cache_dir)), \
-                 mock.patch.object(gguf_model, "llama_server_binary", return_value=root / "llama-server.exe"):
-                cfg = gguf_model.model_config(spec, ["--max-context", "8192", "--kv", "int8"])
+            spec = SimpleNamespace(
+                model=str(model_path),
+                alias="Bolt-E4B",
+                vision="off",
+                reasoning_effort=None,
+            )
+            with (
+                mock.patch.object(gguf_model, "_metadata", return_value=meta),
+                mock.patch.object(
+                    gguf_model,
+                    "_tokenizer_files",
+                    return_value=(
+                        {"vocab.json": b"{}", "chat_template.jinja": b"{{messages}}"},
+                        cache_dir,
+                    ),
+                ),
+                mock.patch.object(
+                    gguf_model,
+                    "llama_server_binary",
+                    return_value=root / "llama-server.exe",
+                ),
+            ):
+                cfg = gguf_model.model_config(
+                    spec, ["--max-context", "8192", "--kv", "int8"]
+                )
 
             self.assertEqual(cfg["arch"], "gemma4")
             self.assertEqual(cfg["model_name"], "Bolt-E4B")
@@ -152,14 +221,35 @@ class GgufModelConfigTests(unittest.TestCase):
                 model_path = root / "model.gguf"
                 model_path.write_bytes(b"GGUF")
                 cache_dir = root / "cache"
-                meta = {"general.architecture": arch, "general.name": arch, f"{arch}.context_length": ctx}
-                spec = SimpleNamespace(model=str(model_path), alias=arch, vision="off", reasoning_effort=None)
-                with mock.patch.object(gguf_model, "_metadata", return_value=meta), \
-                     mock.patch.object(gguf_model, "_tokenizer_files", return_value=({"vocab.json": b"{}"}, cache_dir)), \
-                     mock.patch.object(gguf_model, "llama_server_binary", return_value=root / "llama-server.exe"):
+                meta = {
+                    "general.architecture": arch,
+                    "general.name": arch,
+                    f"{arch}.context_length": ctx,
+                }
+                spec = SimpleNamespace(
+                    model=str(model_path),
+                    alias=arch,
+                    vision="off",
+                    reasoning_effort=None,
+                )
+                with (
+                    mock.patch.object(gguf_model, "_metadata", return_value=meta),
+                    mock.patch.object(
+                        gguf_model,
+                        "_tokenizer_files",
+                        return_value=({"vocab.json": b"{}"}, cache_dir),
+                    ),
+                    mock.patch.object(
+                        gguf_model,
+                        "llama_server_binary",
+                        return_value=root / "llama-server.exe",
+                    ),
+                ):
                     cfg = gguf_model.model_config(spec, [])
                 self.assertEqual(cfg["arch"], arch)
-                self.assertEqual(cfg["llama"]["args"][cfg["llama"]["args"].index("-c") + 1], str(ctx))
+                self.assertEqual(
+                    cfg["llama"]["args"][cfg["llama"]["args"].index("-c") + 1], str(ctx)
+                )
 
 
 class LlamaVisionTests(unittest.TestCase):
@@ -170,12 +260,16 @@ class LlamaVisionTests(unittest.TestCase):
             def decode(self, ids):
                 return "".join(chr(i) for i in ids)
 
-        engine = LlamaServerEngine({"llama": {"model": "m", "alias": "a", "args": []}, "llama_bin": "x"},
-                                   tok=_Tok())
+        engine = LlamaServerEngine(
+            {"llama": {"model": "m", "alias": "a", "args": []}, "llama_bin": "x"},
+            tok=_Tok(),
+        )
         engine.media_marker = "<__media_deadbeef__>"
         with tempfile.TemporaryDirectory() as tmp:
             emb = Path(tmp) / "emb.json"
-            emb.write_text(json.dumps({"pad_id": 5, "images": ["aGVsbG8="]}), encoding="utf-8")
+            emb.write_text(
+                json.dumps({"pad_id": 5, "images": ["aGVsbG8="]}), encoding="utf-8"
+            )
             req = engine._multimodal_prompt([ord("a"), 5, ord("b")], str(emb))
         self.assertEqual(req["prompt_string"], "a<__media_deadbeef__>b")
         self.assertEqual(req["multimodal_data"], ["aGVsbG8="])
@@ -188,8 +282,11 @@ class LlamaVisionTests(unittest.TestCase):
             def encode(self, text, parse_special=False):
                 return [123] if text == "[IMG]" else [1, 2]
 
-        vision = LlamaVision({"mode": "dynamic", "mmproj": "x.gguf"},
-                             tok=Lazy(lambda: _Tok()), pad_token="[IMG]")
+        vision = LlamaVision(
+            {"mode": "dynamic", "mmproj": "x.gguf"},
+            tok=Lazy(lambda: _Tok()),
+            pad_token="[IMG]",
+        )
         path, counts = vision.encode([b"\x89PNG\r\n\x1a\n"])
         try:
             payload = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -224,7 +321,9 @@ class _FakeConn:
         self.responses: list[_FakeResp] = []
         _FakeConn.instances.append(self)
 
-    def request(self, method: str, path: str, body: str = "", headers: dict | None = None):
+    def request(
+        self, method: str, path: str, body: str = "", headers: dict | None = None
+    ):
         self.requests.append(path)
 
     def getresponse(self):
@@ -238,7 +337,13 @@ class LlamaServerEngineConnTests(unittest.TestCase):
     def _engine(self) -> LlamaServerEngine:
         cfg = {
             "llama_bin": "llama-server.exe",
-            "llama": {"model": "m.gguf", "alias": "a", "max_context": 4096, "eos_token_id": 2, "args": []},
+            "llama": {
+                "model": "m.gguf",
+                "alias": "a",
+                "max_context": 4096,
+                "eos_token_id": 2,
+                "args": [],
+            },
         }
         eng = LlamaServerEngine(cfg)
         eng.proc = SimpleNamespace(poll=lambda: None)
@@ -253,14 +358,20 @@ class LlamaServerEngineConnTests(unittest.TestCase):
             b'data: {"tokens": [], "stop": true}\n\n',
             b"data: [DONE]\n\n",
         ]
-        with mock.patch.object(http.client, "HTTPConnection", side_effect=lambda h, p, timeout=0: _FakeConn(h, p, timeout)):
+        with mock.patch.object(
+            http.client,
+            "HTTPConnection",
+            side_effect=lambda h, p, timeout=0: _FakeConn(h, p, timeout),
+        ):
             # Pre-seed two responses on the single connection that will be created.
             def make_conn(h, p, timeout=0):
                 c = _FakeConn(h, p, timeout)
                 c.responses = [_FakeResp(sse), _FakeResp(sse)]
                 return c
 
-            with mock.patch.object(http.client, "HTTPConnection", side_effect=make_conn):
+            with mock.patch.object(
+                http.client, "HTTPConnection", side_effect=make_conn
+            ):
                 out1 = list(eng.generate([1, 2, 3], 4, {}, threading.Event()))
                 out2 = list(eng.generate([1, 2, 3, 4], 4, {}, threading.Event()))
 

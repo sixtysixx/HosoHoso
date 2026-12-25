@@ -1,5 +1,6 @@
 """POST /v1/trim: between requests the engine is told to TRIM and its free-RAM figures come back; while a request
 decodes the reply is 409 busy and the engine is not told (it trims itself when RAM runs low)."""
+
 import http.client
 import json
 import unittest
@@ -17,12 +18,18 @@ class Trim(Slots):
         def trim():
             self.trims += 1
             return {"before_mib": 1900, "after_mib": 3100}
+
         self.engine.trim = trim
 
     def trim(self):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=15)
         try:
-            c.request("POST", "/v1/trim", body=b"{}", headers={"Content-Type": "application/json"})
+            c.request(
+                "POST",
+                "/v1/trim",
+                body=b"{}",
+                headers={"Content-Type": "application/json"},
+            )
             r = c.getresponse()
             return r.status, json.loads(r.read())
         finally:

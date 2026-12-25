@@ -1,4 +1,5 @@
 """The image and video encoder process, and the GPU helpers the engine and encoder environments are built from."""
+
 from __future__ import annotations
 
 import hashlib
@@ -17,24 +18,41 @@ from typing import NamedTuple
 from server.engine import lifeline
 from server.engine.image_source import VIDEO, ImageSources, load_image
 from server.engine.process import frame_pipes
-from server.util.console import tagged
 
 # Reads of the encoder's pipe have a timeout: a read that never returns would hold the request turn for good.
 # Generous: a cold model load or a slow encode is not a hang. A silent encoder is killed and the next request
 # starts a fresh one.
 VISION_READY_S = 300.0
 VISION_ENCODE_S = 300.0
-VISION_CACHE_BYTES = 1 << 30                    # room for about 64 images
-IMAGE_MAX_PIXELS = 64 << 20                     # matches the decoder's kMaxImagePixels
-IMAGE_REQUEST_BYTES = 1 << 30                   # one request's images, as the encoder will get them
-IMAGE_WAITING_BYTES = 2 << 30                   # all requests' read images waiting for their turn to encode
-VIDEO_REQUEST_BYTES = 1 << 30                   # one request's videos, as read
-VIDEO_MAX_TOKENS = 8192                         # one video's merged tokens over all its groups (--video-max-tokens)
+VISION_CACHE_BYTES = 1 << 30  # room for about 64 images
+IMAGE_MAX_PIXELS = 64 << 20  # matches the decoder's kMaxImagePixels
+IMAGE_REQUEST_BYTES = 1 << 30  # one request's images, as the encoder will get them
+IMAGE_WAITING_BYTES = (
+    2 << 30
+)  # all requests' read images waiting for their turn to encode
+VIDEO_REQUEST_BYTES = 1 << 30  # one request's videos, as read
+VIDEO_MAX_TOKENS = (
+    8192  # one video's merged tokens over all its groups (--video-max-tokens)
+)
 # what Pillow decodes for a client: formats whose header gives the size that decoding will produce, and whose cost is
 # in proportion. Out: EPS (runs Ghostscript), ICO (the size checked is not the size decoded), JPEG 2000 (seconds of
 # work that stall the server).
-PILLOW_FORMATS = ("JPEG", "PNG", "BMP", "GIF", "WEBP", "TIFF", "AVIF", "HEIF", "TGA", "PPM", "QOI")
-_decodes = threading.Semaphore(4)               # reads run outside the request turn: this bounds Pillow's memory
+PILLOW_FORMATS = (
+    "JPEG",
+    "PNG",
+    "BMP",
+    "GIF",
+    "WEBP",
+    "TIFF",
+    "AVIF",
+    "HEIF",
+    "TGA",
+    "PPM",
+    "QOI",
+)
+_decodes = threading.Semaphore(
+    4
+)  # reads run outside the request turn: this bounds Pillow's memory
 
 
 def _unlink_quietly(path: Path) -> None:
@@ -45,19 +63,36 @@ def _unlink_quietly(path: Path) -> None:
         pass
 
 
-def model_plan(engine_bin: str, path: str, value, words: list[str], mode=None, share=None) -> dict:
+def model_plan(
+    engine_bin: str, path: str, value, words: list[str], mode=None, share=None
+) -> dict:
     """The engine's choice for the gpu, gpu-mode and gpu-share settings (`hosohoso --gpu-plan`) for a model with its flags: the
     cards, main first, as "devices" (their CUDA_VISIBLE_DEVICES spelling) and "cards", the "mode" and the "shares", plus the
     lines to print once. The engine parses the flags by the model's own rules first and loads nothing. ValueError with the
     engine's reason."""
     text, mode_text, share_text = gpu_text(value), gpu_text(mode), gpu_text(share)
-    cmd = [engine_bin, "--model", path, *words, "--gpu-plan"] + (["--gpu", text] if text else []) + \
-        (["--gpu-mode", mode_text] if mode_text else []) + (["--gpu-share", share_text] if share_text else [])
+    cmd = (
+        [engine_bin, "--model", path, *words, "--gpu-plan"]
+        + (["--gpu", text] if text else [])
+        + (["--gpu-mode", mode_text] if mode_text else [])
+        + (["--gpu-share", share_text] if share_text else [])
+    )
     try:
-        run = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+        run = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+        )
     except (OSError, subprocess.SubprocessError):
         raise ValueError(f"{engine_bin} could not check this model's flags") from None
-    errors = [ln.split("error: ", 1)[1].strip() for ln in run.stderr.splitlines() if "error: " in ln]
+    errors = [
+        ln.split("error: ", 1)[1].strip()
+        for ln in run.stderr.splitlines()
+        if "error: " in ln
+    ]
     try:
         plan = json.loads(run.stdout.strip().splitlines()[-1])
     except (ValueError, IndexError):
@@ -65,15 +100,24 @@ def model_plan(engine_bin: str, path: str, value, words: list[str], mode=None, s
     if plan.get("error"):
         raise ValueError(plan["error"])
     if run.returncode != 0 or not plan:
-        raise ValueError("; ".join(errors) or f"{engine_bin} could not check this model's flags (exit code {run.returncode})")
+        raise ValueError(
+            "; ".join(errors)
+            or f"{engine_bin} could not check this model's flags (exit code {run.returncode})"
+        )
     return plan
 
 
 def flag_refused(engine_bin: str, path: str, group: list[str]) -> bool:
     """Whether the model in the file `path` has no such flag; `group` is the flag and its values."""
     try:
-        run = subprocess.run([engine_bin, "--model", path, *group, "--gpu-plan"], capture_output=True, text=True,
-                             encoding="utf-8", errors="replace", timeout=60)
+        run = subprocess.run(
+            [engine_bin, "--model", path, *group, "--gpu-plan"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+        )
     except (OSError, subprocess.SubprocessError):
         return False
     return f"unknown argument: {group[0]}" in run.stderr
@@ -88,23 +132,43 @@ def _labeled_dir() -> Path | None:
         from ctypes import wintypes
 
         class SecurityAttributes(ctypes.Structure):
-            _fields_ = [("nLength", wintypes.DWORD), ("lpSecurityDescriptor", ctypes.c_void_p),
-                        ("bInheritHandle", wintypes.BOOL)]
+            _fields_ = [
+                ("nLength", wintypes.DWORD),
+                ("lpSecurityDescriptor", ctypes.c_void_p),
+                ("bInheritHandle", wintypes.BOOL),
+            ]
 
         advapi32, kernel32 = ctypes.windll.advapi32, ctypes.windll.kernel32
-        advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = \
-            [wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(wintypes.DWORD)]
-        kernel32.CreateDirectoryW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(SecurityAttributes)]
+        advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+            wintypes.LPCWSTR,
+            wintypes.DWORD,
+            ctypes.POINTER(ctypes.c_void_p),
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        kernel32.CreateDirectoryW.argtypes = [
+            wintypes.LPCWSTR,
+            ctypes.POINTER(SecurityAttributes),
+        ]
         psd = ctypes.c_void_p()
         sddl = "D:P(A;OICI;FA;;;OW)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)S:(ML;OICI;NW;;;LW)"
-        if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, 1, ctypes.byref(psd), None):
+        if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl, 1, ctypes.byref(psd), None
+        ):
             return None
         try:
             for _ in range(10):
-                directory = Path(tempfile.gettempdir()) / f"hosohoso-vision-{uuid.uuid4().hex[:8]}"
-                if kernel32.CreateDirectoryW(str(directory),
-                                             ctypes.byref(SecurityAttributes(ctypes.sizeof(SecurityAttributes), psd,
-                                                                            False))):
+                directory = (
+                    Path(tempfile.gettempdir())
+                    / f"hosohoso-vision-{uuid.uuid4().hex[:8]}"
+                )
+                if kernel32.CreateDirectoryW(
+                    str(directory),
+                    ctypes.byref(
+                        SecurityAttributes(
+                            ctypes.sizeof(SecurityAttributes), psd, False
+                        )
+                    ),
+                ):
                     return directory
         finally:
             kernel32.LocalFree(psd)
@@ -127,24 +191,48 @@ def _runs_low(exe) -> bool:
 
         advapi32, kernel32 = ctypes.windll.advapi32, ctypes.windll.kernel32
         advapi32.GetNamedSecurityInfoW.restype = wintypes.DWORD
-        advapi32.GetNamedSecurityInfoW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
-                                                   ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
-                                                   ctypes.POINTER(ctypes.c_void_p)]
-        advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW.restype = wintypes.BOOL
-        advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW.argtypes = \
-            [ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p),
-             ctypes.POINTER(wintypes.DWORD)]
+        advapi32.GetNamedSecurityInfoW.argtypes = [
+            wintypes.LPCWSTR,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_void_p),
+        ]
+        advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW.restype = (
+            wintypes.BOOL
+        )
+        advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW.argtypes = [
+            ctypes.c_void_p,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            ctypes.POINTER(ctypes.c_void_p),
+            ctypes.POINTER(wintypes.DWORD),
+        ]
         psd = ctypes.c_void_p()
-        if advapi32.GetNamedSecurityInfoW(str(exe), 1, 0x00000010, None, None, None, None, ctypes.byref(psd)) != 0:
+        if (
+            advapi32.GetNamedSecurityInfoW(
+                str(exe), 1, 0x00000010, None, None, None, None, ctypes.byref(psd)
+            )
+            != 0
+        ):
             return False
         try:
             text, size = ctypes.c_void_p(), wintypes.DWORD()
-            if not advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW(psd, 1, 0x00000010,
-                                                                                 ctypes.byref(text), ctypes.byref(size)):
+            if not advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW(
+                psd, 1, 0x00000010, ctypes.byref(text), ctypes.byref(size)
+            ):
                 return False
             try:
                 # a Low mandatory label ACE; S-1-16-4096 in case the well-known-SID name is not resolved
-                return bool(re.search(r"\(ML;[^)]*;;;(?:LW|S-1-16-4096)\)", ctypes.wstring_at(text.value)))
+                return bool(
+                    re.search(
+                        r"\(ML;[^)]*;;;(?:LW|S-1-16-4096)\)",
+                        ctypes.wstring_at(text.value),
+                    )
+                )
             finally:
                 kernel32.LocalFree(text)
         finally:
@@ -166,6 +254,7 @@ def _vision_dir(exe=None) -> Path:
 
 class VideoRows(NamedTuple):
     """An encoded video: `groups` records of `rows` rows each, and each group's time in seconds."""
+
     groups: int
     rows: int
     times: list
@@ -174,7 +263,9 @@ class VideoRows(NamedTuple):
 def video_rows(line: str) -> VideoRows:
     """A video reply's `OK <groups> <nx> <ny> <ms> <time,...>` as VideoRows."""
     w = line.split()
-    return VideoRows(int(w[1]), int(w[2]) * int(w[3]), [float(t) for t in w[5].split(",")])
+    return VideoRows(
+        int(w[1]), int(w[2]) * int(w[3]), [float(t) for t in w[5].split(",")]
+    )
 
 
 class MediaManifest(os.PathLike):
@@ -204,9 +295,18 @@ class Vision:
 
     mode = "cpu"
 
-    def __init__(self, cfg: dict, log=None, env: dict | None = None, start: bool = True, owns_log: bool = False):
+    def __init__(
+        self,
+        cfg: dict,
+        log=None,
+        env: dict | None = None,
+        start: bool = True,
+        owns_log: bool = False,
+    ):
         """`start` false: down until the service restarts it, as an unloaded encoder is."""
-        args = [cfg["vision_bin"], "--model", cfg["model"]] + (["--gpu"] if cfg.get("gpu") else [])
+        args = [cfg["vision_bin"], "--model", cfg["model"]] + (
+            ["--gpu"] if cfg.get("gpu") else []
+        )
         self.mode = "gpu" if cfg.get("gpu") else "cpu"
         self._owns_log = owns_log
         if isinstance(log, (str, os.PathLike)):
@@ -214,19 +314,23 @@ class Vision:
             self._owns_log = True
         self._log = log
         self.dir = _vision_dir(cfg["vision_bin"])
-        self.spawn = (args, log, env)                   # to start again
+        self.spawn = (args, log, env)  # to start again
         self.stopped = False
-        self.ready_s = 0.0                              # last start's time to READY
+        self.ready_s = 0.0  # last start's time to READY
         self.proc = None
         self.lock = threading.Lock()
-        self.cache: dict[str, tuple[Path, int, int, str]] = {}  # LRU cache: file, image tokens, bytes, publish digest
+        self.cache: dict[
+            str, tuple[Path, int, int, str]
+        ] = {}  # LRU cache: file, image tokens, bytes, publish digest
         self.cache_bytes = 0
         self.media_cache = bool(cfg.get("media_cache", False))
         self._verified_blobs: dict[str, bytes] = {}
         self._media_handles: dict[str, str] = {}
-        self.pinned: dict[str, int] = {}                # image -> requests using it
-        self.videos: dict[str, VideoRows] = {}          # a cached video's groups, beside its cache entry
-        self.raw_keys: dict[str, str] = {}              # raw image sha256 -> normalized cache key
+        self.pinned: dict[str, int] = {}  # image -> requests using it
+        self.videos: dict[
+            str, VideoRows
+        ] = {}  # a cached video's groups, beside its cache entry
+        self.raw_keys: dict[str, str] = {}  # raw image sha256 -> normalized cache key
         if start:
             try:
                 self._start()
@@ -254,7 +358,11 @@ class Vision:
                 wait(timeout=5)
             except (OSError, subprocess.TimeoutExpired):
                 pass
-        for stream in (getattr(proc, "stdin", None), getattr(proc, "stdout", None), getattr(proc, "stderr", None)):
+        for stream in (
+            getattr(proc, "stdin", None),
+            getattr(proc, "stdout", None),
+            getattr(proc, "stderr", None),
+        ):
             if stream is not None and hasattr(stream, "close"):
                 try:
                     stream.close()
@@ -266,15 +374,25 @@ class Vision:
     def _start(self):
         args, log, env = self.spawn
         t0 = time.time()
-        proc = lifeline.popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log or subprocess.DEVNULL,
-                              text=True, encoding="utf-8", bufsize=1, env=env)
+        proc = lifeline.popen(
+            args,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=log or subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+            bufsize=1,
+            env=env,
+        )
         self.proc = proc
         try:
             frame_pipes(proc, False)
             line = self._readline(VISION_READY_S, "the vision encoder did not start")
-            if line.startswith("VIDEO "):                # whether it reads video, before READY
+            if line.startswith("VIDEO "):  # whether it reads video, before READY
                 self.video = line[6:].strip()
-                line = self._readline(VISION_READY_S, "the vision encoder did not start")
+                line = self._readline(
+                    VISION_READY_S, "the vision encoder did not start"
+                )
             if not line.startswith("READY"):
                 raise RuntimeError("the vision encoder did not start: " + line.strip())
         except BaseException:
@@ -293,7 +411,7 @@ class Vision:
         def read():
             try:
                 got.put(proc.stdout.readline())
-            except (OSError, ValueError):               # killed under the read
+            except (OSError, ValueError):  # killed under the read
                 got.put("")
 
         threading.Thread(target=read, daemon=True).start()
@@ -306,7 +424,7 @@ class Vision:
                 pass
             raise RuntimeError(f"{what}: it said nothing for {timeout:.0f} s") from None
 
-    video = None                                        # "on <release> ..." or "off <reason>", from the encoder
+    video = None  # "on <release> ..." or "off <reason>", from the encoder
 
     def alive(self) -> bool:
         return not self.stopped and self.proc is not None and self.proc.poll() is None
@@ -351,7 +469,12 @@ class Vision:
                     data = raw
                 else:
                     data = self.normalize(raw)
-                    if data is not raw and rkey is not None and lock is not None and raw_keys is not None:
+                    if (
+                        data is not raw
+                        and rkey is not None
+                        and lock is not None
+                        and raw_keys is not None
+                    ):
                         nkey = hashlib.sha256(data).hexdigest()[:32]
                         with lock:
                             raw_keys[rkey] = nkey
@@ -359,7 +482,9 @@ class Vision:
                                 raw_keys.pop(next(iter(raw_keys)))
                 total += len(data)
                 if total > IMAGE_REQUEST_BYTES:
-                    raise ValueError(f"the request's images are larger than {IMAGE_REQUEST_BYTES >> 20} MiB")
+                    raise ValueError(
+                        f"the request's images are larger than {IMAGE_REQUEST_BYTES >> 20} MiB"
+                    )
                 seen[source] = data
             out.append(seen[source])
         return out
@@ -371,6 +496,7 @@ class Vision:
         try:
             import io
             from PIL import Image
+
             with Image.open(io.BytesIO(data), formats=["JPEG"]) as im:
                 return im.getexif().get(0x0112, 1) not in (None, 0, 1)
         except Exception:  # noqa: BLE001 - any failure leaves the image as it was sent
@@ -382,8 +508,12 @@ class Vision:
         other than 1 is turned upright first (needs Pillow). An image past IMAGE_MAX_PIXELS is refused before its
         pixels are loaded; the decoder enforces the same budget for the formats it reads itself."""
         jpeg = data[:3] == b"\xff\xd8\xff"
-        if (jpeg and not Vision._exif_rotated(data)) or data[:8] == b"\x89PNG\r\n\x1a\n" or data[:2] == b"BM" or \
-                data[:6] in (b"GIF87a", b"GIF89a"):
+        if (
+            (jpeg and not Vision._exif_rotated(data))
+            or data[:8] == b"\x89PNG\r\n\x1a\n"
+            or data[:2] == b"BM"
+            or data[:6] in (b"GIF87a", b"GIF89a")
+        ):
             return data
         with _decodes:
             return Vision._converted(data)
@@ -395,29 +525,46 @@ class Vision:
             import io
             from PIL import Image, UnidentifiedImageError
         except ImportError:
-            raise ValueError("this image format needs Pillow (python -m pip install pillow); JPEG, PNG, BMP and "
-                             "GIF work without it") from None
+            raise ValueError(
+                "this image format needs Pillow (python -m pip install pillow); JPEG, PNG, BMP and "
+                "GIF work without it"
+            ) from None
         try:
-            Image.init()                                 # plugin sets differ between builds
-            im = Image.open(io.BytesIO(data), formats=[f for f in PILLOW_FORMATS if f in Image.OPEN])
+            Image.init()  # plugin sets differ between builds
+            im = Image.open(
+                io.BytesIO(data), formats=[f for f in PILLOW_FORMATS if f in Image.OPEN]
+            )
             width, height = im.size
             if width * height > IMAGE_MAX_PIXELS:
-                raise ValueError(f"the image is {width}x{height} pixels; the limit is "
-                                 f"{IMAGE_MAX_PIXELS >> 20} megapixels")
+                raise ValueError(
+                    f"the image is {width}x{height} pixels; the limit is "
+                    f"{IMAGE_MAX_PIXELS >> 20} megapixels"
+                )
             im.load()
             from PIL import ImageOps
-            im = ImageOps.exif_transpose(im)             # the camera's orientation tag, applied
+
+            im = ImageOps.exif_transpose(im)  # the camera's orientation tag, applied
         except ValueError:
-            raise                                        # the pixel budget's own message
+            raise  # the pixel budget's own message
         except Image.DecompressionBombError:
-            raise ValueError(f"the image is larger than {IMAGE_MAX_PIXELS >> 20} megapixels") from None
+            raise ValueError(
+                f"the image is larger than {IMAGE_MAX_PIXELS >> 20} megapixels"
+            ) from None
         except UnidentifiedImageError:
-            raise ValueError("the image could not be read: not a format this server decodes") from None
+            raise ValueError(
+                "the image could not be read: not a format this server decodes"
+            ) from None
         except Exception as e:
             raise ValueError(f"the image could not be read ({e})") from None
-        if im.mode in ("RGBA", "LA", "P") and "transparency" in im.info or im.mode in ("RGBA", "LA"):
+        if (
+            im.mode in ("RGBA", "LA", "P")
+            and "transparency" in im.info
+            or im.mode in ("RGBA", "LA")
+        ):
             im = im.convert("RGBA")
-            bg = Image.new("RGB", im.size, (255, 255, 255))   # transparency becomes white
+            bg = Image.new(
+                "RGB", im.size, (255, 255, 255)
+            )  # transparency becomes white
             bg.paste(im, mask=im.split()[-1])
             im = bg
         elif im.mode != "RGB":
@@ -445,14 +592,18 @@ class Vision:
         file; return it and per item an image's token count or a video's VideoRows."""
         pins = []
         try:
-            images = self._encode_pinned([data for kind, data, _ in jobs if kind == "image"], pins)
+            images = self._encode_pinned(
+                [data for kind, data, _ in jobs if kind == "image"], pins
+            )
             parts, k = [], 0
             for kind, data, opts in jobs:
                 if kind == "image":
-                    parts.append(images[k])             # (verified bytes, token count)
+                    parts.append(images[k])  # (verified bytes, token count)
                     k += 1
                 else:
-                    parts.append(self._encode_video(data, opts or {}, pins))   # (verified bytes, VideoRows)
+                    parts.append(
+                        self._encode_video(data, opts or {}, pins)
+                    )  # (verified bytes, VideoRows)
             return self._combine(parts), [r for _, r in parts]
         finally:
             with self.lock:
@@ -468,7 +619,10 @@ class Vision:
         handles = []
         if getattr(self, "media_cache", False) and getattr(self, "in_engine", False):
             with self.lock:
-                by_blob = {id(blob): self._media_handles.get(k) for k, blob in self._verified_blobs.items()}
+                by_blob = {
+                    id(blob): self._media_handles.get(k)
+                    for k, blob in self._verified_blobs.items()
+                }
                 handles = [by_blob.get(id(blob)) for blob in blobs]
         try:
             with open(combined, "wb") as f:
@@ -481,6 +635,7 @@ class Vision:
             _unlink_quietly(combined)
             raise
         if handles and all(handles):
+
             def invalidate():
                 # Other in-flight requests may still own manifests; each can retry independently.
                 with self.lock:
@@ -488,20 +643,30 @@ class Vision:
                     for key, handle in list(self._media_handles.items()):
                         if handle in stale:
                             del self._media_handles[key]
+
             return MediaManifest(combined, blobs, invalidate)
         return combined
 
-    def _encode_video(self, data: bytes, opts: dict, pins: list[str]) -> tuple[bytes, VideoRows]:
+    def _encode_video(
+        self, data: bytes, opts: dict, pins: list[str]
+    ) -> tuple[bytes, VideoRows]:
         """One video through ENCV, cached by its bytes and the sampling asked for."""
-        words = " ".join(f"{k}={opts[k]!r}" if isinstance(opts[k], float) else f"{k}={opts[k]}" for k in sorted(opts))
+        words = " ".join(
+            f"{k}={opts[k]!r}" if isinstance(opts[k], float) else f"{k}={opts[k]}"
+            for k in sorted(opts)
+        )
         key = hashlib.sha256(data + b"\0" + words.encode()).hexdigest()[:32]
         with self.lock:
             self._pin(key, pins)
             blob = self._read_verified(key)
             if blob is not None and key in self.videos:
                 return blob, self.videos[key]
-            tag = uuid.uuid4().hex[:8]                                 # per attempt, as for an image
-            vid, part, out = self.dir / f"{key}-{tag}.vid", self.dir / f"{key}-{tag}.part", self.dir / f"{key}.sve"
+            tag = uuid.uuid4().hex[:8]  # per attempt, as for an image
+            vid, part, out = (
+                self.dir / f"{key}-{tag}.vid",
+                self.dir / f"{key}-{tag}.part",
+                self.dir / f"{key}.sve",
+            )
             vid.write_bytes(data)
             try:
                 line = self._encv(vid, part, words)
@@ -509,9 +674,15 @@ class Vision:
                 _unlink_quietly(vid)
             if not line.startswith("OK"):
                 _unlink_quietly(part)
-                raise ValueError("the video could not be read: " + (line[4:] if line.startswith("ERR") else
-                                                                     "the vision encoder stopped"))
-            os.replace(part, out)                                      # published whole
+                raise ValueError(
+                    "the video could not be read: "
+                    + (
+                        line[4:]
+                        if line.startswith("ERR")
+                        else "the vision encoder stopped"
+                    )
+                )
+            os.replace(part, out)  # published whole
             rows = video_rows(line)
             self.videos[key] = rows
             blob, _ = self._remember(key, out, rows.groups * rows.rows)
@@ -525,12 +696,14 @@ class Vision:
         try:
             self.proc.stdin.write(f"ENCV {video} {out} {words}\n".rstrip() + "\n")
             self.proc.stdin.flush()
-        except (OSError, ValueError):                   # pipe broken: the sidecar stopped
+        except (OSError, ValueError):  # pipe broken: the sidecar stopped
             self.stopped = True
             self._cleanup_proc()
             return ""
         try:
-            line = self._readline(VISION_ENCODE_S, "the video could not be read").strip()
+            line = self._readline(
+                VISION_ENCODE_S, "the video could not be read"
+            ).strip()
         except RuntimeError as e:
             self.stopped = True
             self._cleanup_proc()
@@ -546,7 +719,9 @@ class Vision:
         if key in self.cache:
             self.cache[key] = self.cache.pop(key)
 
-    def _encode_pinned(self, images: list[bytes], pins: list[str]) -> list[tuple[bytes, int]]:
+    def _encode_pinned(
+        self, images: list[bytes], pins: list[str]
+    ) -> list[tuple[bytes, int]]:
         return [self._encode_one(data, pins) for data in images]
 
     def _encode_one(self, data: bytes, pins: list[str]) -> tuple[bytes, int]:
@@ -572,17 +747,27 @@ class Vision:
             # the image and the encoder's answer are written under names of this attempt: the encoder holds the image
             # while it reads it, so a second attempt at the same image must not write under that open handle
             tag = uuid.uuid4().hex[:8]
-            img, part, out = self.dir / f"{key}-{tag}.img", self.dir / f"{key}-{tag}.part", self.dir / f"{key}.sve"
+            img, part, out = (
+                self.dir / f"{key}-{tag}.img",
+                self.dir / f"{key}-{tag}.part",
+                self.dir / f"{key}.sve",
+            )
             img.write_bytes(data)
             try:
                 line = self._enc(img, part)
-            finally:                                                   # also when the pipe is gone
+            finally:  # also when the pipe is gone
                 _unlink_quietly(img)
             if not line.startswith("OK"):
                 _unlink_quietly(part)
-                raise ValueError("the image could not be read: " + (line[4:] if line.startswith("ERR") else
-                                                                     "the vision encoder stopped"))
-            os.replace(part, out)                                      # published whole: a reader never sees half of it
+                raise ValueError(
+                    "the image could not be read: "
+                    + (
+                        line[4:]
+                        if line.startswith("ERR")
+                        else "the vision encoder stopped"
+                    )
+                )
+            os.replace(part, out)  # published whole: a reader never sees half of it
             return self._remember(key, out, int(line.split()[1]))
 
     def _enc(self, img: Path, out: Path) -> str:
@@ -593,14 +778,16 @@ class Vision:
         try:
             self.proc.stdin.write(f"ENC {img} {out}\n")
             self.proc.stdin.flush()
-        except (OSError, ValueError):                   # pipe broken: the sidecar stopped
+        except (OSError, ValueError):  # pipe broken: the sidecar stopped
             self.stopped = True
             self._cleanup_proc()
             return ""
         try:
-            line = self._readline(VISION_ENCODE_S, "the image could not be read").strip()
-        except RuntimeError as e:                       # silent: the encoder was ended
-            self.stopped = True                         # alive() is False, so the next request starts it again
+            line = self._readline(
+                VISION_ENCODE_S, "the image could not be read"
+            ).strip()
+        except RuntimeError as e:  # silent: the encoder was ended
+            self.stopped = True  # alive() is False, so the next request starts it again
             self._cleanup_proc()
             raise ValueError(str(e)) from None
         if not line:
@@ -685,7 +872,10 @@ class Vision:
     def close(self):
         """Shutdown: the encoder quits, and its work folder goes with the embeddings cached in it."""
         self._quit()
-        if getattr(self, "_owns_log", False) and getattr(self, "_log", None) is not None:
+        if (
+            getattr(self, "_owns_log", False)
+            and getattr(self, "_log", None) is not None
+        ):
             try:
                 self._log.close()
             except OSError:
@@ -698,12 +888,15 @@ class Vision:
 class EngineVision(Vision):
     """The encoder inside the engine process (`--vision dynamic`): `ENC` lines go over the engine's own pipe, the engine
     borrows expert-cache slots for the encode and gives them back. Same cache, same files as the sidecar's."""
+
     in_engine = True
 
     def __init__(self, cfg: dict):
         self.mode = "dynamic"
-        self.dir = _vision_dir(cfg.get("engine_bin"))   # the engine process writes the .part: gate on its image label
-        self.engine = None                              # set by attach() once the engine exists
+        self.dir = _vision_dir(
+            cfg.get("engine_bin")
+        )  # the engine process writes the .part: gate on its image label
+        self.engine = None  # set by attach() once the engine exists
         self.stopped = False
         self.ready_s = 0.0
         self.lock = threading.Lock()
@@ -729,7 +922,7 @@ class EngineVision(Vision):
         """ENCV over the engine's own pipe: the engine borrows its slots once for the video's groups."""
         return self.engine.encode_video(video, out, words)
 
-    def alive(self) -> bool:                            # the engine's life is the engine's business
+    def alive(self) -> bool:  # the engine's life is the engine's business
         return True
 
     def unload(self):
@@ -743,7 +936,9 @@ class EngineVision(Vision):
         getattr(self, "_verified_blobs", {}).clear()
         shutil.rmtree(self.dir, ignore_errors=True)
 
-    def _encode_pinned(self, images: list[bytes], pins: list[str]) -> list[tuple[bytes, int]]:
+    def _encode_pinned(
+        self, images: list[bytes], pins: list[str]
+    ) -> list[tuple[bytes, int]]:
         """Every image not cached yet goes to the engine in one ENC, so it borrows its slots once."""
         keys, datas = [], {}
         raw_keys = getattr(self, "raw_keys", {})
@@ -770,7 +965,7 @@ class EngineVision(Vision):
                 datas[key] = data
             for k in keys:
                 self._pin(k, pins)
-            results = {}                                  # key -> (verified bytes, tokens): the same read the model gets
+            results = {}  # key -> (verified bytes, tokens): the same read the model gets
             todo = []
             for k in dict.fromkeys(keys):
                 blob = self._read_verified(k)
@@ -780,19 +975,36 @@ class EngineVision(Vision):
                     results[k] = (blob, self.cache[k][1])
             # per attempt, as on the sidecar path: the engine holds an image while it reads it
             tag = uuid.uuid4().hex[:8]
-            jobs = [(self.dir / f"{k}-{tag}.img", self.dir / f"{k}-{tag}.part") for k in todo]
+            jobs = [
+                (self.dir / f"{k}-{tag}.img", self.dir / f"{k}-{tag}.part")
+                for k in todo
+            ]
             try:
                 for (img, _), k in zip(jobs, todo):
                     img.write_bytes(datas[k])
                 if jobs:
-                    register = self.media_cache and getattr(self.engine, "info", {}).get("media_cache") == 1
-                    lines = self.engine.encode_images(jobs, register=True) if register else self.engine.encode_images(jobs)
+                    register = (
+                        self.media_cache
+                        and getattr(self.engine, "info", {}).get("media_cache") == 1
+                    )
+                    lines = (
+                        self.engine.encode_images(jobs, register=True)
+                        if register
+                        else self.engine.encode_images(jobs)
+                    )
                     for k, (_, part), line in zip(todo, jobs, lines):
-                        n = int(line.split()[1])              # an ERR line raises here, as it did before
+                        n = int(
+                            line.split()[1]
+                        )  # an ERR line raises here, as it did before
                         out = self.dir / f"{k}.sve"
-                        os.replace(part, out)                 # published whole: a reader never sees half of it
+                        os.replace(
+                            part, out
+                        )  # published whole: a reader never sees half of it
                         results[k] = self._remember(k, out, n)
-                        handle = next((w[6:] for w in line.split() if w.startswith("media=")), None)
+                        handle = next(
+                            (w[6:] for w in line.split() if w.startswith("media=")),
+                            None,
+                        )
                         if register and handle:
                             self._media_handles[k] = handle
             finally:
@@ -818,35 +1030,55 @@ def check_gpu(value, mode=None, share=None) -> None:
     """ValueError with the engine's text unless gpu, gpu-mode and gpu-share read as settings. What needs the cards (`all`)
     or the model is left to the engine's --gpu-plan."""
     text, mode_text, share_text = gpu_text(value), gpu_text(mode), gpu_text(share)
-    cards = None                                    # how many cards gpu names; None: not known without the engine
+    cards = None  # how many cards gpu names; None: not known without the engine
     if text == "":
         cards = 1
     elif text != "all":
         items = [x.strip() for x in text.split(",")]
-        if not all(x.isdigit() for x in items) or len(set(int(x) for x in items)) != len(items):
-            raise ValueError(f'gpu "{text}": expected a card number like 0, a list like 0,1 (the first is the main card), '
-                             "or all; see docs/configuration/gpus.md")
+        if not all(x.isdigit() for x in items) or len(
+            set(int(x) for x in items)
+        ) != len(items):
+            raise ValueError(
+                f'gpu "{text}": expected a card number like 0, a list like 0,1 (the first is the main card), '
+                "or all; see docs/configuration/gpus.md"
+            )
         cards = len(items)
     if mode_text and mode_text not in GPU_MODES:
-        raise ValueError(f'gpu-mode "{mode_text}": expected peer, split, tensor or pool; see docs/configuration/gpus.md')
+        raise ValueError(
+            f'gpu-mode "{mode_text}": expected peer, split, tensor or pool; see docs/configuration/gpus.md'
+        )
     shown = text or "0"
     if cards is not None and cards > 1 and not mode_text:
-        raise ValueError(f"gpu {text} names {cards} cards: set gpu-mode to peer, split or tensor; see docs/configuration/gpus.md")
+        raise ValueError(
+            f"gpu {text} names {cards} cards: set gpu-mode to peer, split or tensor; see docs/configuration/gpus.md"
+        )
     if cards == 1 and mode_text:
-        raise ValueError(f'gpu-mode {mode_text}: gpu names one card (gpu "{shown}"); a mode needs two or more')
+        raise ValueError(
+            f'gpu-mode {mode_text}: gpu names one card (gpu "{shown}"); a mode needs two or more'
+        )
     if cards == 1 and share_text:
-        raise ValueError(f'gpu-share: gpu names one card (gpu "{shown}"); shares need two or more')
+        raise ValueError(
+            f'gpu-share: gpu names one card (gpu "{shown}"); shares need two or more'
+        )
     if mode_text == "pool" and share_text:
-        raise ValueError("gpu-share is unavailable with gpu-mode pool: each GPU runs a full replica")
+        raise ValueError(
+            "gpu-share is unavailable with gpu-mode pool: each GPU runs a full replica"
+        )
     if share_text:
         items = [x.strip() for x in share_text.split(",")]
         try:
             numbers = [float(x) for x in items]
         except ValueError:
             numbers = []
-        if not numbers or not all(n > 0 and n != float("inf") for n in numbers) or (cards is not None and len(numbers) != cards):
+        if (
+            not numbers
+            or not all(n > 0 and n != float("inf") for n in numbers)
+            or (cards is not None and len(numbers) != cards)
+        ):
             n = f" ({cards} cards)" if cards is not None else ""
-            raise ValueError(f'gpu-share "{share_text}": expected one positive number per card of gpu{n}, like 3,1')
+            raise ValueError(
+                f'gpu-share "{share_text}": expected one positive number per card of gpu{n}, like 3,1'
+            )
 
 
 def gpu_list(cfg: dict) -> list:
@@ -855,7 +1087,9 @@ def gpu_list(cfg: dict) -> list:
     g = gpu_text(cfg.get("gpu"))
     if g in ("", "all"):
         return []
-    return [int(x) if x.isdigit() else x for x in (w.strip() for w in g.split(",")) if x]
+    return [
+        int(x) if x.isdigit() else x for x in (w.strip() for w in g.split(",")) if x
+    ]
 
 
 def gpus_in_play(cfg: dict, args: list[str] | None = None) -> list[int]:
@@ -874,14 +1108,18 @@ def engine_args(cfg: dict) -> list[str]:
 def child_env(cfg: dict) -> dict:
     """The engine environment: only the --gpu cards are visible."""
     env = dict(os.environ)
-    if gpu_list(cfg):                              # number cards as nvidia-smi does
-        env["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"      # CUDA's default order differs
+    if gpu_list(cfg):  # number cards as nvidia-smi does
+        env["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"  # CUDA's default order differs
         env["CUDA_VISIBLE_DEVICES"] = ",".join(str(i) for i in gpu_list(cfg))
     return env
 
 
 VISION_MODES = ("off", "dynamic", "cpu")
-VISION_USAGE = "vision: use one of " + ", ".join(VISION_MODES) + " or a GPU number, as nvidia-smi numbers them"
+VISION_USAGE = (
+    "vision: use one of "
+    + ", ".join(VISION_MODES)
+    + " or a GPU number, as nvidia-smi numbers them"
+)
 
 
 def vision_mode(value) -> str:
@@ -892,7 +1130,9 @@ def vision_mode(value) -> str:
     text = str(value).strip().lower()
     if text in VISION_MODES:
         return text
-    if text.isascii() and text.isdigit():                 # odd Unicode digits are the error, not int()'s guess
+    if (
+        text.isascii() and text.isdigit()
+    ):  # odd Unicode digits are the error, not int()'s guess
         return str(int(text))
     raise ValueError(f"{VISION_USAGE} (got {value!r})")
 
@@ -918,9 +1158,23 @@ def vision_env(env: dict, mode) -> dict:
 def gpu_card_name(index: int) -> str | None:
     """A card's name from one nvidia-smi query; None if unavailable."""
     try:
-        out = subprocess.run(["nvidia-smi", "-i", str(index), "--query-gpu=name", "--format=csv,noheader"],
-                             capture_output=True, text=True, timeout=5)
-        name = out.stdout.strip().splitlines()[0].strip() if out.returncode == 0 and out.stdout.strip() else ""
+        out = subprocess.run(
+            [
+                "nvidia-smi",
+                "-i",
+                str(index),
+                "--query-gpu=name",
+                "--format=csv,noheader",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        name = (
+            out.stdout.strip().splitlines()[0].strip()
+            if out.returncode == 0 and out.stdout.strip()
+            else ""
+        )
     except (OSError, subprocess.SubprocessError):
         return None
     return name.removeprefix("NVIDIA GeForce ").removeprefix("NVIDIA ") or None

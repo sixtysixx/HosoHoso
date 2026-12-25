@@ -1,32 +1,49 @@
 """Tool-call parameters are decoded by their declared schema: text stays text where a string is allowed."""
+
 import json
 import sys
 import unittest
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from server.frontend import OutputParser, parse_tool_call  # noqa: E402
 
-NULLABLE = {"anyOf": [{"type": "string", "minLength": 1, "maxLength": 1000}, {"type": "null"}]}
-TOOL = {"name": "write_note", "parameters": {"type": "object", "properties": {
-    "path": NULLABLE,
-    "one": {"oneOf": [{"type": "string"}, {"type": "null"}]},
-    "only": {"anyOf": [{"type": "string"}]},
-    "listed": {"type": ["string", "null"]},
-    "plain": {"type": "string"},
-    "mixed": {"anyOf": [{"type": "string"}, {"type": "integer"}]},
-    "count": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
-    "n": {"type": "integer"},
-    "free": {},
-}}}
+NULLABLE = {
+    "anyOf": [{"type": "string", "minLength": 1, "maxLength": 1000}, {"type": "null"}]
+}
+TOOL = {
+    "name": "write_note",
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "path": NULLABLE,
+            "one": {"oneOf": [{"type": "string"}, {"type": "null"}]},
+            "only": {"anyOf": [{"type": "string"}]},
+            "listed": {"type": ["string", "null"]},
+            "plain": {"type": "string"},
+            "mixed": {"anyOf": [{"type": "string"}, {"type": "integer"}]},
+            "count": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
+            "n": {"type": "integer"},
+            "free": {},
+        },
+    },
+}
 
 
 def call(name, value):
-    return f"<function=write_note>\n<parameter={name}>\n{value}\n</parameter>\n</function>"
+    return (
+        f"<function=write_note>\n<parameter={name}>\n{value}\n</parameter>\n</function>"
+    )
 
 
 class ParseToolCall(unittest.TestCase):
@@ -56,9 +73,13 @@ class ParseToolCall(unittest.TestCase):
         self.assertEqual(self.arg("free", "[1, 2]"), [1, 2])
 
     def test_two_parameters(self):
-        body = ("<function=write_note>\n<parameter=path>\nnotes/x.txt\n</parameter>\n"
-                "<parameter=one>\n42\n</parameter>\n</function>")
-        self.assertEqual(parse_tool_call(body, TOOL).arguments, {"path": "notes/x.txt", "one": "42"})
+        body = (
+            "<function=write_note>\n<parameter=path>\nnotes/x.txt\n</parameter>\n"
+            "<parameter=one>\n42\n</parameter>\n</function>"
+        )
+        self.assertEqual(
+            parse_tool_call(body, TOOL).arguments, {"path": "notes/x.txt", "one": "42"}
+        )
 
 
 class StreamedCall(unittest.TestCase):
@@ -67,7 +88,7 @@ class StreamedCall(unittest.TestCase):
         pieces, calls = [], []
         events = []
         for i in range(0, len(text), step):
-            events += p.feed(text[i:i + step])
+            events += p.feed(text[i : i + step])
         events += p.finish()
         for e in events:
             if e.kind == "tool_args":
@@ -92,37 +113,65 @@ class StreamedCall(unittest.TestCase):
         self.check("count", "null", None)
 
 
-UNION = {"name": "automation", "parameters": {"type": "object", "properties": {},
-    "oneOf": [{"$ref": "#/$defs/view"}, {"$ref": "#/$defs/write"}],
-    "$defs": {
-        "id": {"type": "string"},
-        "view": {"type": "object", "properties": {"mode": {"type": "string", "enum": ["view"]},
-                                                 "id": {"$ref": "#/$defs/id"}}},
-        "write": {"oneOf": [{"$ref": "#/$defs/create"}]},
-        "create": {"type": "object", "properties": {"mode": {"type": "string", "enum": ["create"]},
-                                                   "name": {"type": "string"}, "every": {"type": "integer"}}},
-    }}}
+UNION = {
+    "name": "automation",
+    "parameters": {
+        "type": "object",
+        "properties": {},
+        "oneOf": [{"$ref": "#/$defs/view"}, {"$ref": "#/$defs/write"}],
+        "$defs": {
+            "id": {"type": "string"},
+            "view": {
+                "type": "object",
+                "properties": {
+                    "mode": {"type": "string", "enum": ["view"]},
+                    "id": {"$ref": "#/$defs/id"},
+                },
+            },
+            "write": {"oneOf": [{"$ref": "#/$defs/create"}]},
+            "create": {
+                "type": "object",
+                "properties": {
+                    "mode": {"type": "string", "enum": ["create"]},
+                    "name": {"type": "string"},
+                    "every": {"type": "integer"},
+                },
+            },
+        },
+    },
+}
 
 
 class UnionParameters(unittest.TestCase):
     """Parameters sent as a oneOf union are typed by the variant that declares them."""
 
     def test_each_variant_types_its_parameters(self):
-        body = ("<function=automation>\n<parameter=mode>\ncreate\n</parameter>\n"
-                "<parameter=name>\n123\n</parameter>\n<parameter=every>\n8\n</parameter>\n</function>")
-        self.assertEqual(parse_tool_call(body, UNION).arguments, {"mode": "create", "name": "123", "every": 8})
-        body = ("<function=automation>\n<parameter=mode>\nview\n</parameter>\n"
-                "<parameter=id>\n42\n</parameter>\n</function>")
-        self.assertEqual(parse_tool_call(body, UNION).arguments, {"mode": "view", "id": "42"})
+        body = (
+            "<function=automation>\n<parameter=mode>\ncreate\n</parameter>\n"
+            "<parameter=name>\n123\n</parameter>\n<parameter=every>\n8\n</parameter>\n</function>"
+        )
+        self.assertEqual(
+            parse_tool_call(body, UNION).arguments,
+            {"mode": "create", "name": "123", "every": 8},
+        )
+        body = (
+            "<function=automation>\n<parameter=mode>\nview\n</parameter>\n"
+            "<parameter=id>\n42\n</parameter>\n</function>"
+        )
+        self.assertEqual(
+            parse_tool_call(body, UNION).arguments, {"mode": "view", "id": "42"}
+        )
 
     def test_streamed(self):
-        text = ("<tool_call>\n<function=automation>\n<parameter=name>\n123\n</parameter>\n"
-                "<parameter=every>\n8\n</parameter>\n</function>\n</tool_call>")
+        text = (
+            "<tool_call>\n<function=automation>\n<parameter=name>\n123\n</parameter>\n"
+            "<parameter=every>\n8\n</parameter>\n</function>\n</tool_call>"
+        )
         for step in (1, 7, len(text)):
             p = OutputParser(thinking=False, tools=[UNION], stream_tools=True)
             events = []
             for i in range(0, len(text), step):
-                events += p.feed(text[i:i + step])
+                events += p.feed(text[i : i + step])
             events += p.finish()
             streamed = "".join(e.text for e in events if e.kind == "tool_args")
             self.assertEqual(json.loads(streamed), {"name": "123", "every": 8}, step)
@@ -131,43 +180,70 @@ class UnionParameters(unittest.TestCase):
 class RepeatedNonStringParameters(unittest.TestCase):
     """A repeated non-string <parameter=X> closes at the first </parameter> instead of merging into a string (#523)."""
 
-    SCHEMA = {"name": "Edit", "parameters": {"type": "object", "properties": {
-        "file_path": {"type": "string"}, "old_string": {"type": "string"},
-        "new_string": {"type": "string"}, "replace_all": {"type": "boolean"},
-        "count": {"type": "integer"}}}}
+    SCHEMA = {
+        "name": "Edit",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "file_path": {"type": "string"},
+                "old_string": {"type": "string"},
+                "new_string": {"type": "string"},
+                "replace_all": {"type": "boolean"},
+                "count": {"type": "integer"},
+            },
+        },
+    }
 
     def test_repeated_boolean_and_integer(self):
-        body = ("<function=Edit>\n<parameter=file_path>\n/tmp/a.v\n</parameter>\n"
-                "<parameter=old_string>\nx\n</parameter>\n<parameter=new_string>\ny\n</parameter>\n"
-                "<parameter=replace_all>\nfalse\n</parameter>\n"
-                "<parameter=replace_all>\nfalse\n</parameter>\n"
-                "<parameter=count>\n3\n</parameter>\n"
-                "<parameter=count>\n3\n</parameter>\n</function>")
+        body = (
+            "<function=Edit>\n<parameter=file_path>\n/tmp/a.v\n</parameter>\n"
+            "<parameter=old_string>\nx\n</parameter>\n<parameter=new_string>\ny\n</parameter>\n"
+            "<parameter=replace_all>\nfalse\n</parameter>\n"
+            "<parameter=replace_all>\nfalse\n</parameter>\n"
+            "<parameter=count>\n3\n</parameter>\n"
+            "<parameter=count>\n3\n</parameter>\n</function>"
+        )
         args = parse_tool_call(body, self.SCHEMA).arguments
-        self.assertEqual(args, {"file_path": "/tmp/a.v", "old_string": "x", "new_string": "y",
-                                "replace_all": False, "count": 3})
+        self.assertEqual(
+            args,
+            {
+                "file_path": "/tmp/a.v",
+                "old_string": "x",
+                "new_string": "y",
+                "replace_all": False,
+                "count": 3,
+            },
+        )
         self.assertIs(args["replace_all"], False)
 
     def test_streamed_repeated_boolean(self):
-        text = ("<tool_call>\n<function=Edit>\n<parameter=file_path>\n/tmp/a.v\n</parameter>\n"
-                "<parameter=replace_all>\nfalse\n</parameter>\n"
-                "<parameter=replace_all>\nfalse\n</parameter>\n</function>\n</tool_call>")
+        text = (
+            "<tool_call>\n<function=Edit>\n<parameter=file_path>\n/tmp/a.v\n</parameter>\n"
+            "<parameter=replace_all>\nfalse\n</parameter>\n"
+            "<parameter=replace_all>\nfalse\n</parameter>\n</function>\n</tool_call>"
+        )
         for step in (1, 7, len(text)):
             p = OutputParser(thinking=False, tools=[self.SCHEMA], stream_tools=True)
             events = []
             for i in range(0, len(text), step):
-                events += p.feed(text[i:i + step])
+                events += p.feed(text[i : i + step])
             events += p.finish()
             streamed = "".join(e.text for e in events if e.kind == "tool_args")
             parsed = json.loads(streamed)
-            self.assertEqual(parsed, {"file_path": "/tmp/a.v", "replace_all": False}, step)
+            self.assertEqual(
+                parsed, {"file_path": "/tmp/a.v", "replace_all": False}, step
+            )
             self.assertIs(parsed["replace_all"], False, step)
 
     def test_string_param_still_keeps_reopened_tag(self):
-        body = ("<function=Edit>\n<parameter=new_string>\na\n</parameter>\n<parameter=new_string>\nb\n</parameter>\n"
-                "</function>")
+        body = (
+            "<function=Edit>\n<parameter=new_string>\na\n</parameter>\n<parameter=new_string>\nb\n</parameter>\n"
+            "</function>"
+        )
         args = parse_tool_call(body, self.SCHEMA).arguments
-        self.assertEqual(args["new_string"], "a\n</parameter>\n<parameter=new_string>\nb")
+        self.assertEqual(
+            args["new_string"], "a\n</parameter>\n<parameter=new_string>\nb"
+        )
 
 
 if __name__ == "__main__":

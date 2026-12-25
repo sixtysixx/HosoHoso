@@ -1,4 +1,5 @@
 """Shared helpers for the GGUF-source .hosohoso pack scripts."""
+
 from __future__ import annotations
 
 import hashlib

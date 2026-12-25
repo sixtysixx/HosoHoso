@@ -14,6 +14,7 @@ ends the run with 0 before any model or GPU is touched.
 `--trace-gap-ms=`, `--trace-gap-ms 0`, `--trace-gap-ms -1`, `--trace-gap-ms inf` and `--trace-gap-ms abc`
 name --trace-gap-ms on stderr and exit 2, while `--trace-gap-ms 200 --help` parses and ends the run with 0.
 """
+
 import os
 import subprocess
 import sys
@@ -41,8 +42,13 @@ GOOD = [
 
 
 def run(engine, words):
-    env = {**os.environ, "CUDA_VISIBLE_DEVICES": ""}   # behave as a box with no GPU: parsing must decide
-    return subprocess.run([engine, *words], capture_output=True, text=True, timeout=30, env=env)
+    env = {
+        **os.environ,
+        "CUDA_VISIBLE_DEVICES": "",
+    }  # behave as a box with no GPU: parsing must decide
+    return subprocess.run(
+        [engine, *words], capture_output=True, text=True, timeout=30, env=env
+    )
 
 
 def main():
@@ -54,14 +60,21 @@ def main():
     for words, flag in BAD:
         r = run(engine, words)
         if r.returncode != 2 or flag not in r.stderr:
-            fails.append(f"{' '.join(words)}: exit={r.returncode} stderr={r.stderr[:200]!r}")
+            fails.append(
+                f"{' '.join(words)}: exit={r.returncode} stderr={r.stderr[:200]!r}"
+            )
     for words in GOOD:
         r = run(engine, words)
         if r.returncode != 0:
-            fails.append(f"{' '.join(words)}: exit={r.returncode} stderr={r.stderr[:200]!r}")
+            fails.append(
+                f"{' '.join(words)}: exit={r.returncode} stderr={r.stderr[:200]!r}"
+            )
     for f in fails:
         print("FAIL:", f)
-    print("trace_ring_flag_test: " + ("FAILED: %d" % len(fails) if fails else "all passed"))
+    print(
+        "trace_ring_flag_test: "
+        + ("FAILED: %d" % len(fails) if fails else "all passed")
+    )
     return 1 if fails else 0
 
 

@@ -4,6 +4,7 @@ An architecture says how its source tensors are stored in the pack (the float fo
 a section of their own), which optional sections it carries, and the license, sampling defaults and extra `meta` keys.
 Everything else (tokenizer, dense/gguf, experts, container) is shared.
 """
+
 from __future__ import annotations
 
 import re
@@ -89,4 +90,5 @@ def register(arch: Arch, *names: str) -> None:
 def for_architecture(name) -> Arch:
     """The rules for `general.architecture`; an architecture without its own entry is converted as Flash-Next."""
     from . import qwen4exp, deepseek41, hy4flash, glm5next, nemochonk  # noqa: F401  (register themselves)
+
     return REGISTRY.get(name) or REGISTRY["qwen4exp"]

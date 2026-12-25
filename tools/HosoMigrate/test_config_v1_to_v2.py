@@ -1,4 +1,5 @@
 """The config migration: the shape it writes, what it refuses, and that it never touches its input."""
+
 import contextlib
 import io
 import json
@@ -7,8 +8,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -16,10 +23,25 @@ sys.path.insert(0, str(HERE.parents[1]))
 import config_v1_to_v2 as migrate  # noqa: E402
 from server.config import ENTRY_OPTIONS, MODEL_OPTIONS, build_parser, load_config_file  # noqa: E402
 
-OLD = {"server": {"model": "m.hosohoso", "alias": "Name", "gpu": "auto", "vision": "dynamic", "host": "0.0.0.0", "port": 8080,
-                  "slot-full-context": True, "idle-sleep": 300},
-       "engine": {"max-context": 262144, "kv": "int8", "vram-reserve-mib": 500, "pool-workers": 8,
-                  "conversation-cache-disk-mib": 32768}}
+OLD = {
+    "server": {
+        "model": "m.hosohoso",
+        "alias": "Name",
+        "gpu": "auto",
+        "vision": "dynamic",
+        "host": "0.0.0.0",
+        "port": 8080,
+        "slot-full-context": True,
+        "idle-sleep": 300,
+    },
+    "engine": {
+        "max-context": 262144,
+        "kv": "int8",
+        "vram-reserve-mib": 500,
+        "pool-workers": 8,
+        "conversation-cache-disk-mib": 32768,
+    },
+}
 
 
 class Migration(unittest.TestCase):
@@ -30,16 +52,43 @@ class Migration(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
     def test_the_shape(self):
-        self.assertEqual(migrate.migrated(OLD), {
-            "version": 2,
-            "engine": {"conversation-cache-disk-mib": 32768, "idle-sleep": 300, "pool-workers": 8, "vram-reserve-mib": 500},
-            "models": [{"alias": "Name", "gpu": "auto", "kv": "int8", "max-context": 262144, "model": "m.hosohoso",
-                        "slot-full-context": True, "vision": "dynamic"}],
-            "server": {"host": "0.0.0.0", "port": 8080}})
+        self.assertEqual(
+            migrate.migrated(OLD),
+            {
+                "version": 2,
+                "engine": {
+                    "conversation-cache-disk-mib": 32768,
+                    "idle-sleep": 300,
+                    "pool-workers": 8,
+                    "vram-reserve-mib": 500,
+                },
+                "models": [
+                    {
+                        "alias": "Name",
+                        "gpu": "auto",
+                        "kv": "int8",
+                        "max-context": 262144,
+                        "model": "m.hosohoso",
+                        "slot-full-context": True,
+                        "vision": "dynamic",
+                    }
+                ],
+                "server": {"host": "0.0.0.0", "port": 8080},
+            },
+        )
 
     def test_names_are_normalized(self):
-        new = migrate.migrated({"v": 1, "server": {"model": "m", "--slot_full_context": True}, "engine": {"--max_context": 8192}})
-        self.assertEqual(new["models"], [{"model": "m", "slot-full-context": True, "max-context": 8192}])
+        new = migrate.migrated(
+            {
+                "v": 1,
+                "server": {"model": "m", "--slot_full_context": True},
+                "engine": {"--max_context": 8192},
+            }
+        )
+        self.assertEqual(
+            new["models"],
+            [{"model": "m", "slot-full-context": True, "max-context": 8192}],
+        )
         self.assertNotIn("v", new)
 
     def test_a_single_model_file_marked_version_2(self):
@@ -53,8 +102,12 @@ class Migration(unittest.TestCase):
         self.assertEqual(migrate.migrated(marked), migrate.migrated(OLD))
 
     def test_refused(self):
-        for old, why in (({"models": []}, "already has"), ([], "JSON object"), ({"x": 1}, "unexpected key"),
-                         ({"engine": {"kv": "int8"}}, "names no model")):
+        for old, why in (
+            ({"models": []}, "already has"),
+            ([], "JSON object"),
+            ({"x": 1}, "unexpected key"),
+            ({"engine": {"kv": "int8"}}, "names no model"),
+        ):
             with self.assertRaisesRegex(ValueError, why):
                 migrate.migrated(old)
 
@@ -66,7 +119,9 @@ class Migration(unittest.TestCase):
             code, printed, _ = self.run_it(str(src))
             self.assertEqual(code, 0)
             self.assertEqual(src.read_bytes(), before)
-            self.assertEqual(sorted(p.name for p in Path(d).iterdir()), ["old.json"])     # no copies left behind
+            self.assertEqual(
+                sorted(p.name for p in Path(d).iterdir()), ["old.json"]
+            )  # no copies left behind
             new = Path(d) / "new.json"
             new.write_text(printed)
             cfg = load_config_file(str(new), build_parser())
@@ -125,7 +180,12 @@ class Migration(unittest.TestCase):
         new = migrate.migrated(old)
         self.assertEqual(new["server"], {"host": "127.0.0.1"})
         entry = new["models"][0]
-        for k, v in (("gpu-mode", "peer"), ("gpu-share", "3,1"), ("reasoning-effort", "high"), ("video-max-tokens", 4096)):
+        for k, v in (
+            ("gpu-mode", "peer"),
+            ("gpu-share", "3,1"),
+            ("reasoning-effort", "high"),
+            ("video-max-tokens", 4096),
+        ):
             self.assertEqual(entry[k], v)
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "v2.json"

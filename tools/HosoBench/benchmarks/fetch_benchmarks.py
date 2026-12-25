@@ -11,6 +11,7 @@ Usage:
     python tools/HosoBench/benchmarks/fetch_benchmarks.py --kaggle-leaderboards
     python tools/HosoBench/benchmarks/fetch_benchmarks.py --refresh-catalog
 """
+
 from __future__ import annotations
 
 import argparse
@@ -363,8 +364,7 @@ KAGGLE_ENTRIES = [
         "slug": "mls-bench-lite",
         "name": "MLS-Bench Lite",
         "description": (
-            "Lightweight benchmark of machine-learning systems and data-science "
-            "tasks."
+            "Lightweight benchmark of machine-learning systems and data-science tasks."
         ),
         "categories": ["ml_engineering", "data_science"],
         "task_type": "code",
@@ -376,8 +376,7 @@ KAGGLE_ENTRIES = [
         "slug": "argmin-bench",
         "name": "Argmin Bench",
         "description": (
-            "Benchmark of mathematical optimization and numerical reasoning "
-            "problems."
+            "Benchmark of mathematical optimization and numerical reasoning problems."
         ),
         "categories": ["math", "optimization"],
         "task_type": "math",
@@ -449,8 +448,7 @@ HUGGINGFACE_ENTRIES = [
         "source": "huggingface",
         "url": "https://huggingface.co/datasets/openai/gsm8k",
         "description": (
-            "Grade school math word problems requiring multi-step arithmetic "
-            "reasoning."
+            "Grade school math word problems requiring multi-step arithmetic reasoning."
         ),
         "categories": ["math", "reasoning"],
         "task_type": "math",
@@ -473,9 +471,7 @@ HUGGINGFACE_ENTRIES = [
         "categories": ["math", "reasoning"],
         "task_type": "math",
         "access": "open",
-        "linked_dataset": [
-            "https://huggingface.co/datasets/opencompass/AIME2025"
-        ],
+        "linked_dataset": ["https://huggingface.co/datasets/opencompass/AIME2025"],
         "linked_harness": None,
         "benchmark": "aime_2025",
         "supported": True,
@@ -513,9 +509,7 @@ HUGGINGFACE_ENTRIES = [
         "categories": ["tool_use", "function_calling", "agents"],
         "task_type": "tool_call",
         "access": "open",
-        "linked_dataset": [
-            "https://huggingface.co/datasets/teddyyyy123/bfcl_v3"
-        ],
+        "linked_dataset": ["https://huggingface.co/datasets/teddyyyy123/bfcl_v3"],
         "linked_harness": [
             "https://github.com/ShishirPatil/gorilla/tree/main/berkeley-function-call-leaderboard"
         ],
@@ -535,9 +529,7 @@ HUGGINGFACE_ENTRIES = [
         "categories": ["knowledge", "truthfulness", "safety"],
         "task_type": "multiple_choice",
         "access": "open",
-        "linked_dataset": [
-            "https://huggingface.co/datasets/truthfulqa/truthful_qa"
-        ],
+        "linked_dataset": ["https://huggingface.co/datasets/truthfulqa/truthful_qa"],
         "linked_harness": None,
         "benchmark": "truthfulqa",
         "supported": True,
@@ -555,9 +547,7 @@ HUGGINGFACE_ENTRIES = [
         "categories": ["coding"],
         "task_type": "code",
         "access": "open",
-        "linked_dataset": [
-            "https://huggingface.co/datasets/openai/openai_humaneval"
-        ],
+        "linked_dataset": ["https://huggingface.co/datasets/openai/openai_humaneval"],
         "linked_harness": ["https://github.com/openai/human-eval"],
         "benchmark": "humaneval",
         "supported": True,
@@ -574,9 +564,7 @@ HUGGINGFACE_ENTRIES = [
         "categories": ["knowledge", "science", "stem"],
         "task_type": "multiple_choice",
         "access": "gated",
-        "linked_dataset": [
-            "https://huggingface.co/datasets/Idavidrein/gpqa"
-        ],
+        "linked_dataset": ["https://huggingface.co/datasets/Idavidrein/gpqa"],
         "linked_harness": ["https://github.com/idavidrein/gpqa"],
         "notes": (
             "Gated on Hugging Face (requires authentication); catalog entry "
@@ -600,9 +588,7 @@ HUGGINGFACE_ENTRIES = [
         "linked_dataset": [
             "https://huggingface.co/datasets/livecodebench/code_generation"
         ],
-        "linked_harness": [
-            "https://github.com/LiveCodeBench/LiveCodeBench"
-        ],
+        "linked_harness": ["https://github.com/LiveCodeBench/LiveCodeBench"],
         "notes": (
             "Public tests exist but official harness/private tests required; "
             "catalog entry only."
@@ -616,8 +602,7 @@ HUGGINGFACE_ENTRIES = [
         "source": "huggingface",
         "url": "https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified",
         "description": (
-            "Real GitHub issue resolution tasks with executable repository "
-            "tests."
+            "Real GitHub issue resolution tasks with executable repository tests."
         ),
         "categories": ["coding", "software_engineering", "agents"],
         "task_type": "code",
@@ -625,12 +610,9 @@ HUGGINGFACE_ENTRIES = [
         "linked_dataset": [
             "https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified"
         ],
-        "linked_harness": [
-            "https://github.com/princeton-nlp/SWE-bench"
-        ],
+        "linked_harness": ["https://github.com/princeton-nlp/SWE-bench"],
         "notes": (
-            "Official repository execution harness required; catalog entry "
-            "only."
+            "Official repository execution harness required; catalog entry only."
         ),
         "supported": False,
     },
@@ -649,9 +631,7 @@ HUGGINGFACE_ENTRIES = [
         "access": "open",
         "linked_dataset": None,
         "linked_harness": ["https://github.com/sierra-research/tau2-bench"],
-        "notes": (
-            "Official GitHub harness required; catalog entry only."
-        ),
+        "notes": ("Official GitHub harness required; catalog entry only."),
         "supported": False,
     },
     {
@@ -668,12 +648,8 @@ HUGGINGFACE_ENTRIES = [
         "task_type": "code",
         "access": "open",
         "linked_dataset": None,
-        "linked_harness": [
-            "https://github.com/laude-institute/terminal-bench"
-        ],
-        "notes": (
-            "Official GitHub harness required; catalog entry only."
-        ),
+        "linked_harness": ["https://github.com/laude-institute/terminal-bench"],
+        "notes": ("Official GitHub harness required; catalog entry only."),
         "supported": False,
     },
 ]
@@ -786,13 +762,19 @@ AA_DATASET_OVERRIDES = {
     "global-mmlu-lite": ["https://huggingface.co/datasets/CohereLabs/Global-MMLU-Lite"],
     "ifbench": ["https://huggingface.co/datasets/allenai/IFBench_test"],
     "scicode": ["https://huggingface.co/datasets/SciCode1/SciCode"],
-    "omniscience": ["https://huggingface.co/datasets/ArtificialAnalysis/AA-Omniscience-Public-v1.1"],
+    "omniscience": [
+        "https://huggingface.co/datasets/ArtificialAnalysis/AA-Omniscience-Public-v1.1"
+    ],
     "artificial-analysis-long-context-reasoning": [
         "https://huggingface.co/datasets/ArtificialAnalysis/AA-LCR"
     ],
     "mlcr-aa": ["https://huggingface.co/datasets/Wisedocs/mlcr-dataset"],
-    "aa-briefcase": ["https://huggingface.co/datasets/ArtificialAnalysis/AA-Briefcase-Lite"],
-    "livecodebench": ["https://huggingface.co/datasets/livecodebench/code_generation_lite"],
+    "aa-briefcase": [
+        "https://huggingface.co/datasets/ArtificialAnalysis/AA-Briefcase-Lite"
+    ],
+    "livecodebench": [
+        "https://huggingface.co/datasets/livecodebench/code_generation_lite"
+    ],
     "aime-2025": ["https://huggingface.co/datasets/Maxwell-Jia/AIME_2025"],
     "healthbench": ["https://huggingface.co/datasets/openai/healthbench"],
     "gpqa-diamond": ["https://huggingface.co/datasets/Idavidrein/gpqa"],
@@ -814,7 +796,9 @@ AA_HARNESS_OVERRIDES = {
     "livecodebench": ["https://github.com/LiveCodeBench/LiveCodeBench"],
     "healthbench": ["https://github.com/openai/simple-evals"],
     "terminalbench-4-1": ["https://github.com/harbor-framework/terminal-bench"],
-    "terminal-bench-science": ["https://github.com/harbor-framework/terminal-bench-science"],
+    "terminal-bench-science": [
+        "https://github.com/harbor-framework/terminal-bench-science"
+    ],
     "terminalbench-2-1": ["https://github.com/laude-institute/terminal-bench"],
     "terminalbench-4-0": ["https://github.com/harbor-framework/terminal-bench"],
     "terminalbench-hard": ["https://github.com/laude-institute/terminal-bench"],
@@ -1051,8 +1035,7 @@ FETCHERS = {
         "access": "open",
         "supported": False,
         "notes": (
-            "Official repository execution harness required; catalog entry "
-            "only."
+            "Official repository execution harness required; catalog entry only."
         ),
     },
     "tau2_bench": {
@@ -1086,9 +1069,7 @@ def _clean_text(fragment: str) -> str:
     return unescape(re.sub(r"<[^>]+>", "", fragment)).strip()
 
 
-_CARD_RE = re.compile(
-    r'<a[^>]+href="/evaluations/([a-z0-9-]+)"[^>]*>(.*?)</a>', re.S
-)
+_CARD_RE = re.compile(r'<a[^>]+href="/evaluations/([a-z0-9-]+)"[^>]*>(.*?)</a>', re.S)
 
 
 def parse_aa_html(html: str) -> list[dict]:
@@ -1103,14 +1084,14 @@ def parse_aa_html(html: str) -> list[dict]:
         pm = re.search(r"<p[^>]*>(.*?)</p>", body, re.S)
         title = _clean_text(tm.group(1)) if tm else slug
         description = _clean_text(pm.group(1)) if pm else ""
-        tags = [_clean_text(s) for s in re.findall(r"<span[^>]*>(.*?)</span>", body, re.S)]
+        tags = [
+            _clean_text(s) for s in re.findall(r"<span[^>]*>(.*?)</span>", body, re.S)
+        ]
         tags = [t for t in tags if t]
         linked_dataset: list[str] = []
         linked_harness: list[str] = []
         papers: list[str] = []
-        for alt, src in re.findall(
-            r'<img[^>]*alt="([^"]*)"[^>]*src="([^"]*)"', body
-        ):
+        for alt, src in re.findall(r'<img[^>]*alt="([^"]*)"[^>]*src="([^"]*)"', body):
             alt = unescape(alt).strip()
             if "huggingface" in src:
                 name = re.sub(r"\s*\([^)]*\)\s*$", "", alt).strip()
@@ -1374,9 +1355,7 @@ def normalize_aa_omniscience(row: dict, index: int = 0, source_url: str = "") ->
     }
 
 
-def normalize_global_mmlu_lite(
-    row: dict, index: int = 0, source_url: str = ""
-) -> dict:
+def normalize_global_mmlu_lite(row: dict, index: int = 0, source_url: str = "") -> dict:
     choices = _option_choices(row, count=4)
     answer = row.get("answer")
     answer = str(answer).strip().upper() if answer not in (None, "") else None
@@ -1767,9 +1746,7 @@ def normalize_kaggle_leaderboard(raw: dict, entry: dict | None = None) -> dict:
         results: dict[str, dict] = {}
         for task in row.get("taskResults") or []:
             name = (
-                task.get("benchmarkTaskName")
-                or task.get("benchmarkTaskSlug")
-                or "task"
+                task.get("benchmarkTaskName") or task.get("benchmarkTaskSlug") or "task"
             )
             res = task.get("result") or {}
             num = res.get("numericResult") or res.get("numericResultNullable") or {}
@@ -1850,15 +1827,11 @@ def refresh_catalog(out_dir: Path) -> tuple[dict, Path]:
             existing = None
         if existing:
             existing_kaggle = [
-                e
-                for e in existing.get("benchmarks", [])
-                if e.get("source") == "kaggle"
+                e for e in existing.get("benchmarks", []) if e.get("source") == "kaggle"
             ]
             if existing_kaggle:
                 new_aa = [
-                    e
-                    for e in catalog["benchmarks"]
-                    if e.get("source") != "kaggle"
+                    e for e in catalog["benchmarks"] if e.get("source") != "kaggle"
                 ]
                 catalog["benchmarks"] = existing_kaggle + new_aa
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -2059,9 +2032,11 @@ def write_leaderboard_summary(catalog: dict, leaderboard_dir: Path) -> dict:
             entry = by_file.get(path.name)
             normalized = normalize_kaggle_leaderboard(raw, entry=entry)
             if entry:
-                normalized["fetched_at"] = datetime.fromtimestamp(
-                    path.stat().st_mtime, tz=timezone.utc
-                ).replace(microsecond=0).isoformat()
+                normalized["fetched_at"] = (
+                    datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
+                    .replace(microsecond=0)
+                    .isoformat()
+                )
                 benchmarks[entry["id"]] = normalized
         except Exception as exc:
             print(f"[warn] summary: {path.name}: {exc}", file=sys.stderr)
@@ -2197,7 +2172,9 @@ def main(argv: list[str] | None = None) -> int:
         help="filter --list by source",
     )
     parser.add_argument(
-        "--out", default=str(DEFAULT_OUT), help="output directory (default: data/benchmarks)"
+        "--out",
+        default=str(DEFAULT_OUT),
+        help="output directory (default: data/benchmarks)",
     )
     parser.add_argument(
         "--datasets",
@@ -2210,7 +2187,9 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument(
-        "--benchmarks", default="", help="comma-separated adapter or Kaggle benchmark subset"
+        "--benchmarks",
+        default="",
+        help="comma-separated adapter or Kaggle benchmark subset",
     )
     parser.add_argument(
         "--limit", type=int, default=5, help="sample rows per adapter via HF rows API"
@@ -2221,7 +2200,9 @@ def main(argv: list[str] | None = None) -> int:
         help="fetch full datasets (requires the datasets library)",
     )
     parser.add_argument("--split", default="", help="override dataset split")
-    parser.add_argument("--force", action="store_true", help="overwrite existing outputs")
+    parser.add_argument(
+        "--force", action="store_true", help="overwrite existing outputs"
+    )
     parser.add_argument(
         "--kaggle-leaderboards",
         action="store_true",

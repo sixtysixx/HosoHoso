@@ -24,10 +24,14 @@ def test_tokenize_calibration_and_file(tiny_dir: pathlib.Path) -> None:
     # Out-of-range ints fall back to byte hashing.
     hashed = tokenize_calibration("100", 64, max_tokens=4)
     assert len(hashed) == 3 and all(0 <= t < 64 for t in hashed)
-    text_tokens = read_calibration_tokens(tiny_dir / "calibration.txt", 64, max_tokens=128)
+    text_tokens = read_calibration_tokens(
+        tiny_dir / "calibration.txt", 64, max_tokens=128
+    )
     assert len(text_tokens) == 128
     assert all(0 <= t < 64 for t in text_tokens)
-    assert text_tokens == read_calibration_tokens(tiny_dir / "calibration.txt", 64, max_tokens=128)
+    assert text_tokens == read_calibration_tokens(
+        tiny_dir / "calibration.txt", 64, max_tokens=128
+    )
     with pytest.raises(FileNotFoundError):
         read_calibration_tokens(tiny_dir / "nope.txt", 64)
 
@@ -65,7 +69,9 @@ def test_calibration_forward_streaming_stats(tiny_gguf: pathlib.Path) -> None:
             np.testing.assert_array_equal(a.coact, b.coact)
 
 
-def test_calibration_forward_different_seed_and_empty_tokens(tiny_gguf: pathlib.Path) -> None:
+def test_calibration_forward_different_seed_and_empty_tokens(
+    tiny_gguf: pathlib.Path,
+) -> None:
     with GGUFReader(tiny_gguf) as r:
         info = detect_architecture(r)
         res = calibrate_forward(r, info, list(range(1, 17)), seed=1, sketch_dim=4)
@@ -74,8 +80,9 @@ def test_calibration_forward_different_seed_and_empty_tokens(tiny_gguf: pathlib.
     assert res.token_count == 16
 
 
-def test_calibration_stats_npz_json_roundtrip_and_usage(tiny_gguf: pathlib.Path,
-                                                        tmp_path: pathlib.Path) -> None:
+def test_calibration_stats_npz_json_roundtrip_and_usage(
+    tiny_gguf: pathlib.Path, tmp_path: pathlib.Path
+) -> None:
     tokens = list(range(1, 20))
     with GGUFReader(tiny_gguf) as r:
         info = detect_architecture(r)
@@ -88,7 +95,9 @@ def test_calibration_stats_npz_json_roundtrip_and_usage(tiny_gguf: pathlib.Path,
         loaded_js = load_calibration_stats(js, r, info)
         assert loaded_npz.token_count == 19
         assert loaded_npz.sketch_dim == 4
-        for orig, a, b in zip(res.layer_stats, loaded_npz.layer_stats, loaded_js.layer_stats):
+        for orig, a, b in zip(
+            res.layer_stats, loaded_npz.layer_stats, loaded_js.layer_stats
+        ):
             np.testing.assert_allclose(orig.freq, a.freq)
             np.testing.assert_allclose(orig.mean_abs, a.mean_abs)
             np.testing.assert_allclose(orig.max_abs, a.max_abs)
@@ -103,4 +112,6 @@ def json_raw_has_keys(path: pathlib.Path) -> bool:
     import json
 
     data = json.loads(path.read_text(encoding="utf-8"))
-    return all(k in data for k in ("freq_0", "mean_abs_0", "max_abs_0", "contribution_0"))
+    return all(
+        k in data for k in ("freq_0", "mean_abs_0", "max_abs_0", "contribution_0")
+    )

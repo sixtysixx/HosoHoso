@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """GPU regression: DeepSeek secondary-slot prefill yields, resumes beside a reply, and rewinds safely.
 
-    deepseek_prefill_admission_test.py ENGINE MODEL.hosohoso [ENGINE ARGS...]
+deepseek_prefill_admission_test.py ENGINE MODEL.hosohoso [ENGINE ARGS...]
 """
+
 import argparse
 from pathlib import Path
 import tempfile
@@ -54,7 +55,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("engine")
     ap.add_argument("model")
-    ap.add_argument("--grid", type=int, choices=(4096, 8192), default=8192, help="expected solo admission grid size")
+    ap.add_argument(
+        "--grid",
+        type=int,
+        choices=(4096, 8192),
+        default=8192,
+        help="expected solo admission grid size",
+    )
     args, extra = ap.parse_known_args()
     if extra and extra[0] == "--":
         extra = extra[1:]
@@ -62,9 +69,29 @@ def main():
     short = [10] * 200 + [9, 13, 5]
     with tempfile.TemporaryDirectory(prefix="deepseek_admission_") as tmp:
         log = Path(tmp) / "engine.log"
-        eng = Engine([args.engine, "--model", args.model, "--serve", "--max-running", "2",
-                      "--prompt-cache", "4", "--prompt-cache-root", "2048", "--turn-token", "9",
-                      "--max-context", "40000", "--spec", "0", "--no-prompt-skip", *extra], log)
+        eng = Engine(
+            [
+                args.engine,
+                "--model",
+                args.model,
+                "--serve",
+                "--max-running",
+                "2",
+                "--prompt-cache",
+                "4",
+                "--prompt-cache-root",
+                "2048",
+                "--turn-token",
+                "9",
+                "--max-context",
+                "40000",
+                "--spec",
+                "0",
+                "--no-prompt-skip",
+                *extra,
+            ],
+            log,
+        )
         try:
             solo(eng, 0, short)
             eng.send("BGEN 1 8 temperature=0 " + ",".join(map(str, prompt)))
@@ -80,7 +107,9 @@ def main():
                 elif f[0] in ("T", "BT"):
                     raise AssertionError("long admission answered before yielding")
                 elif f[0] == "BADM":
-                    assert f[1:] == ["1", "0"] and asked and 8192 <= at < len(prompt) - 1, (f, at)
+                    assert (
+                        f[1:] == ["1", "0"] and asked and 8192 <= at < len(prompt) - 1
+                    ), (f, at)
                     assert at % args.grid == 0, at
                     break
             print(f"secondary admission yielded at {at}", flush=True)
@@ -89,7 +118,10 @@ def main():
             assert reused >= 4096 and replay == tokens, (reused, tokens, replay)
             reused, _ = solo(eng, 0, short)
             assert reused >= 200, reused
-            print("concurrent short reply completed; long resume/replay preserved tokens and both slots", flush=True)
+            print(
+                "concurrent short reply completed; long resume/replay preserved tokens and both slots",
+                flush=True,
+            )
 
             # Same length and positions, different suffix: old lookahead must never supply the changed tokens' rows.
             changed = list(prompt)

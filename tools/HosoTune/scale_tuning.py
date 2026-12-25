@@ -28,6 +28,7 @@ Usage:
 
   python tools/HosoTune/scale_tuning.py --self-test
 """
+
 from __future__ import annotations
 
 import argparse
@@ -38,8 +39,14 @@ import sys
 
 import numpy as np
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 _HOSOHOSO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _HOSOHOSO_ROOT not in sys.path:
@@ -64,7 +71,9 @@ def _group_reshape(W: np.ndarray, group_size: int):
     return Wp.reshape(Wp.shape[:-1] + (ng, group_size)), ng, pad
 
 
-def _pad_importance(importance: np.ndarray, group_size: int, ng: int, pad: int) -> np.ndarray:
+def _pad_importance(
+    importance: np.ndarray, group_size: int, ng: int, pad: int
+) -> np.ndarray:
     imp = np.asarray(importance, dtype=np.float32)
     if pad:
         imp = np.pad(imp, [(0, 0)] * (imp.ndim - 1) + [(0, pad)], mode="constant")
@@ -78,16 +87,20 @@ def initial_scales(W: np.ndarray, group_size: int = 32, qmax: int = 127) -> np.n
     return np.maximum(s, 1e-8).astype(np.float32)
 
 
-def quantize_dequantize(W: np.ndarray, scales: np.ndarray, group_size: int = 32, qmax: int = 127) -> np.ndarray:
+def quantize_dequantize(
+    W: np.ndarray, scales: np.ndarray, group_size: int = 32, qmax: int = 127
+) -> np.ndarray:
     Wp, _, pad = _group_reshape(W, group_size)
     q = np.clip(np.round(Wp / scales), -qmax, qmax)
     Wq = (q * scales).reshape(Wp.shape[:-2] + (-1,))
     if pad:
-        Wq = Wq[..., :Wq.shape[-1] - pad]
+        Wq = Wq[..., : Wq.shape[-1] - pad]
     return Wq
 
 
-def weighted_mse(W: np.ndarray, W_hat: np.ndarray, importance: np.ndarray | None = None) -> float:
+def weighted_mse(
+    W: np.ndarray, W_hat: np.ndarray, importance: np.ndarray | None = None
+) -> float:
     err = (W_hat.astype(np.float64) - W.astype(np.float64)) ** 2
     if importance is not None:
         imp = np.asarray(importance, dtype=np.float64)
@@ -97,8 +110,13 @@ def weighted_mse(W: np.ndarray, W_hat: np.ndarray, importance: np.ndarray | None
     return float(np.mean(err))
 
 
-def tune_scales_numpy(W: np.ndarray, importance: np.ndarray | None = None,
-                      group_size: int = 32, qmax: int = 127, steps: int = 50) -> np.ndarray:
+def tune_scales_numpy(
+    W: np.ndarray,
+    importance: np.ndarray | None = None,
+    group_size: int = 32,
+    qmax: int = 127,
+    steps: int = 50,
+) -> np.ndarray:
     """Weighted least-squares scale refinement (closed form per group per step)."""
     Wp, ng, pad = _group_reshape(W, group_size)
     s = initial_scales(W, group_size, qmax)
@@ -119,9 +137,15 @@ def tune_scales_numpy(W: np.ndarray, importance: np.ndarray | None = None,
     return s
 
 
-def tune_scales_torch(W: np.ndarray, importance: np.ndarray | None = None,
-                      group_size: int = 32, qmax: int = 127, steps: int = 100,
-                      lr: float = 1e-2, device: str = "cpu") -> np.ndarray:
+def tune_scales_torch(
+    W: np.ndarray,
+    importance: np.ndarray | None = None,
+    group_size: int = 32,
+    qmax: int = 127,
+    steps: int = 100,
+    lr: float = 1e-2,
+    device: str = "cpu",
+) -> np.ndarray:
     import torch
 
     if device.startswith("cuda") and torch.cuda.is_available():
@@ -134,7 +158,9 @@ def tune_scales_torch(W: np.ndarray, importance: np.ndarray | None = None,
     imp_t = None
     if importance is not None:
         imp_g = _pad_importance(importance, group_size, ng, pad)
-        imp_t = torch.from_numpy(np.ascontiguousarray(imp_g, dtype=np.float32)).to(device)
+        imp_t = torch.from_numpy(np.ascontiguousarray(imp_g, dtype=np.float32)).to(
+            device
+        )
         imp_t = imp_t.expand_as(Wt)
 
     s0 = torch.clamp(Wt.abs().amax(dim=-1, keepdim=True) / float(qmax), min=1e-8)
@@ -154,9 +180,16 @@ def tune_scales_torch(W: np.ndarray, importance: np.ndarray | None = None,
     return torch.exp(log_s).detach().cpu().numpy().astype(np.float32)
 
 
-def tune_scales(W: np.ndarray, importance: np.ndarray | None = None,
-                group_size: int = 32, qmax: int = 127, steps: int = 100,
-                lr: float = 1e-2, device: str = "cpu", use_torch: bool = True) -> np.ndarray:
+def tune_scales(
+    W: np.ndarray,
+    importance: np.ndarray | None = None,
+    group_size: int = 32,
+    qmax: int = 127,
+    steps: int = 100,
+    lr: float = 1e-2,
+    device: str = "cpu",
+    use_torch: bool = True,
+) -> np.ndarray:
     if use_torch:
         try:
             return tune_scales_torch(W, importance, group_size, qmax, steps, lr, device)
@@ -192,8 +225,13 @@ def _tensor_importance(name: str, stats, hidden_in: int) -> np.ndarray | None:
     return diag
 
 
-def _select_tensors(tensors, patterns: list[str] | None, max_tensors: int | None,
-                    include_large: bool, max_bytes: int):
+def _select_tensors(
+    tensors,
+    patterns: list[str] | None,
+    max_tensors: int | None,
+    include_large: bool,
+    max_bytes: int,
+):
     selected = []
     for t in tensors:
         name = t["name"]
@@ -230,32 +268,63 @@ def _self_test() -> int:
     tuned_mse = weighted_mse(W, quantize_dequantize(W, s1, 32, 127), importance)
 
     ok = tuned_mse <= base_mse
-    print(json.dumps({
-        "self_test": True,
-        "baseline_weighted_mse": base_mse,
-        "tuned_weighted_mse": tuned_mse,
-        "improvement_pct": (1.0 - tuned_mse / base_mse) * 100.0 if base_mse > 0 else 0.0,
-        "ok": ok,
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "self_test": True,
+                "baseline_weighted_mse": base_mse,
+                "tuned_weighted_mse": tuned_mse,
+                "improvement_pct": (1.0 - tuned_mse / base_mse) * 100.0
+                if base_mse > 0
+                else 0.0,
+                "ok": ok,
+            },
+            indent=2,
+        )
+    )
     return 0 if ok else 1
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--model", help="BF16/F32/F16 reference GGUF")
-    ap.add_argument("--stats", default=None, help="STATS.npz from qwen4_expert_stats_gguf.py")
+    ap.add_argument(
+        "--stats", default=None, help="STATS.npz from qwen4_expert_stats_gguf.py"
+    )
     ap.add_argument("--out", default=None, help="output scales .npz")
     ap.add_argument("--group-size", type=int, default=32)
-    ap.add_argument("--qmax", type=int, default=127, help="symmetric quantization max (127 for int8)")
+    ap.add_argument(
+        "--qmax",
+        type=int,
+        default=127,
+        help="symmetric quantization max (127 for int8)",
+    )
     ap.add_argument("--steps", type=int, default=100)
     ap.add_argument("--lr", type=float, default=1e-2)
-    ap.add_argument("--device", default="auto", help="torch device: auto (cuda if available else cpu), cpu, or cuda[:idx]")
+    ap.add_argument(
+        "--device",
+        default="auto",
+        help="torch device: auto (cuda if available else cpu), cpu, or cuda[:idx]",
+    )
     ap.add_argument("--max-tensors", type=int, default=None)
-    ap.add_argument("--max-tensor-gb", type=float, default=2.0, help="skip tensors larger than this (default 2 GiB)")
+    ap.add_argument(
+        "--max-tensor-gb",
+        type=float,
+        default=2.0,
+        help="skip tensors larger than this (default 2 GiB)",
+    )
     ap.add_argument("--include-large", action="store_true")
     ap.add_argument("--no-torch", action="store_true", help="force NumPy LSQ path")
-    ap.add_argument("--apply-gguf", default=None, help="quantized GGUF with <tensor>.scale F32 tensors to update")
-    ap.add_argument("--out-gguf", default=None, help="destination GGUF for --apply-gguf")
+    ap.add_argument(
+        "--apply-gguf",
+        default=None,
+        help="quantized GGUF with <tensor>.scale F32 tensors to update",
+    )
+    ap.add_argument(
+        "--out-gguf", default=None, help="destination GGUF for --apply-gguf"
+    )
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
 
@@ -271,10 +340,17 @@ def main() -> None:
         print(f"loaded stats: {len(stats.files)} arrays from {args.stats}")
 
     tensors, data_start = parse_gguf(args.model)
-    patterns = [p.strip() for p in args.tensors.split(",") if p.strip()] if args.tensors else None
+    patterns = (
+        [p.strip() for p in args.tensors.split(",") if p.strip()]
+        if args.tensors
+        else None
+    )
     selected = _select_tensors(
-        tensors, patterns, args.max_tensors, args.include_large,
-        int(args.max_tensor_gb * (1024 ** 3)),
+        tensors,
+        patterns,
+        args.max_tensors,
+        args.include_large,
+        int(args.max_tensor_gb * (1024**3)),
     )
     print(f"selected {len(selected)} tensors for scale tuning")
 
@@ -282,6 +358,7 @@ def main() -> None:
     if args.device == "auto":
         try:
             import torch
+
             args.device = "cuda" if torch.cuda.is_available() else "cpu"
         except ImportError:
             args.device = "cpu"
@@ -294,12 +371,22 @@ def main() -> None:
             in_dim = W.shape[-1]
             imp = _tensor_importance(t["name"], stats, in_dim)
             s0 = initial_scales(W, args.group_size, args.qmax)
-            base_mse = weighted_mse(W, quantize_dequantize(W, s0, args.group_size, args.qmax), imp)
-            s1 = tune_scales(
-                W, imp, args.group_size, args.qmax, args.steps, args.lr,
-                args.device, use_torch=not args.no_torch,
+            base_mse = weighted_mse(
+                W, quantize_dequantize(W, s0, args.group_size, args.qmax), imp
             )
-            tuned_mse = weighted_mse(W, quantize_dequantize(W, s1, args.group_size, args.qmax), imp)
+            s1 = tune_scales(
+                W,
+                imp,
+                args.group_size,
+                args.qmax,
+                args.steps,
+                args.lr,
+                args.device,
+                use_torch=not args.no_torch,
+            )
+            tuned_mse = weighted_mse(
+                W, quantize_dequantize(W, s1, args.group_size, args.qmax), imp
+            )
             scales_out[t["name"]] = s1
             rec = {
                 "tensor": t["name"],
@@ -307,30 +394,39 @@ def main() -> None:
                 "groups": int(s1.shape[-2]),
                 "baseline_mse": base_mse,
                 "tuned_mse": tuned_mse,
-                "improvement_pct": (1.0 - tuned_mse / base_mse) * 100.0 if base_mse > 0 else 0.0,
+                "improvement_pct": (1.0 - tuned_mse / base_mse) * 100.0
+                if base_mse > 0
+                else 0.0,
                 "used_stats": imp is not None,
             }
             report.append(rec)
-            print(f"  {t['name']}: MSE {base_mse:.6g} -> {tuned_mse:.6g} ({rec['improvement_pct']:+.2f}%)")
+            print(
+                f"  {t['name']}: MSE {base_mse:.6g} -> {tuned_mse:.6g} ({rec['improvement_pct']:+.2f}%)"
+            )
 
     np.savez(args.out, **scales_out)
     print(f"wrote {args.out} ({len(scales_out)} tensors)")
     report_path = args.out + ".json"
     with open(report_path, "w") as rf:
-        json.dump({
-            "model": args.model,
-            "stats": args.stats,
-            "group_size": args.group_size,
-            "qmax": args.qmax,
-            "steps": args.steps,
-            "tensors": report,
-        }, rf, indent=2)
+        json.dump(
+            {
+                "model": args.model,
+                "stats": args.stats,
+                "group_size": args.group_size,
+                "qmax": args.qmax,
+                "steps": args.steps,
+                "tensors": report,
+            },
+            rf,
+            indent=2,
+        )
     print(f"wrote {report_path}")
 
     if args.apply_gguf:
         if not args.out_gguf:
             ap.error("--apply-gguf requires --out-gguf")
         import shutil
+
         shutil.copyfile(args.apply_gguf, args.out_gguf)
         qtensors, qdata_start = parse_gguf(args.out_gguf)
         qby = {t["name"]: t for t in qtensors}
@@ -346,7 +442,9 @@ def main() -> None:
                 applied += 1
         print(f"applied scales to {applied} <tensor>.scale tensors in {args.out_gguf}")
         if applied == 0:
-            print("note: K-quant GGUFs embed scales in blocks; use the .npz with the pack converter instead")
+            print(
+                "note: K-quant GGUFs embed scales in blocks; use the .npz with the pack converter instead"
+            )
 
 
 if __name__ == "__main__":

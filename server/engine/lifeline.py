@@ -10,6 +10,7 @@ none of that runs: SIGKILL, a crash, a closed console, also while the model is s
 * Everywhere: the child gets its own process group, so a terminal Ctrl+C reaches the server only, which then ends
   the engine the clean way.
 """
+
 from __future__ import annotations
 
 import concurrent.futures
@@ -29,8 +30,15 @@ _prctl = None
 if LINUX:
     try:
         import ctypes
+
         _prctl = ctypes.CDLL(None, use_errno=True).prctl
-        _prctl.argtypes = (ctypes.c_int, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong)
+        _prctl.argtypes = (
+            ctypes.c_int,
+            ctypes.c_ulong,
+            ctypes.c_ulong,
+            ctypes.c_ulong,
+            ctypes.c_ulong,
+        )
     except (OSError, AttributeError):
         _prctl = None
 
@@ -70,14 +78,16 @@ def _the_anchor() -> _Anchor:
 
 def _child_setup(parent: int, then=None):
     """The child's preexec function: its own process group, and (Linux) SIGKILL when the starting thread ends."""
+
     def run() -> None:
         os.setpgid(0, 0)
         if _prctl is not None:
             _prctl(PR_SET_PDEATHSIG, int(signal.SIGKILL), 0, 0, 0)
-            if os.getppid() != parent:                  # the parent died between fork and prctl
+            if os.getppid() != parent:  # the parent died between fork and prctl
                 os.kill(os.getpid(), signal.SIGKILL)
         if then is not None:
             then()
+
     return run
 
 
@@ -91,30 +101,48 @@ def _contain(child: subprocess.Popen) -> bool:
     import ctypes
     from ctypes import wintypes
 
-    class Limits(ctypes.Structure):             # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
-        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_longlong), ("PerJobUserTimeLimit", ctypes.c_longlong),
-                    ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
-                    ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
-                    ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
-                    ("SchedulingClass", wintypes.DWORD), ("IoCounters", ctypes.c_ulonglong * 6),
-                    ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
-                    ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+    class Limits(ctypes.Structure):  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        _fields_ = [
+            ("PerProcessUserTimeLimit", ctypes.c_longlong),
+            ("PerJobUserTimeLimit", ctypes.c_longlong),
+            ("LimitFlags", wintypes.DWORD),
+            ("MinimumWorkingSetSize", ctypes.c_size_t),
+            ("MaximumWorkingSetSize", ctypes.c_size_t),
+            ("ActiveProcessLimit", wintypes.DWORD),
+            ("Affinity", ctypes.c_size_t),
+            ("PriorityClass", wintypes.DWORD),
+            ("SchedulingClass", wintypes.DWORD),
+            ("IoCounters", ctypes.c_ulonglong * 6),
+            ("ProcessMemoryLimit", ctypes.c_size_t),
+            ("JobMemoryLimit", ctypes.c_size_t),
+            ("PeakProcessMemoryUsed", ctypes.c_size_t),
+            ("PeakJobMemoryUsed", ctypes.c_size_t),
+        ]
 
     try:
         k32 = ctypes.WinDLL("kernel32", use_last_error=True)
         k32.CreateJobObjectW.restype = wintypes.HANDLE
         k32.CreateJobObjectW.argtypes = (wintypes.LPVOID, wintypes.LPCWSTR)
-        k32.SetInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD)
+        k32.SetInformationJobObject.argtypes = (
+            wintypes.HANDLE,
+            ctypes.c_int,
+            wintypes.LPVOID,
+            wintypes.DWORD,
+        )
         k32.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
         k32.CloseHandle.argtypes = (wintypes.HANDLE,)
         with _job_lock:
             if _job is None:
-                job = k32.CreateJobObjectW(None, None)  # no security attributes: the handle is not inherited
+                job = k32.CreateJobObjectW(
+                    None, None
+                )  # no security attributes: the handle is not inherited
                 if not job:
                     return False
                 info = Limits()
-                info.LimitFlags = 0x2000                # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-                if not k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):
+                info.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+                if not k32.SetInformationJobObject(
+                    job, 9, ctypes.byref(info), ctypes.sizeof(info)
+                ):
                     k32.CloseHandle(job)
                     return False
                 _job = job

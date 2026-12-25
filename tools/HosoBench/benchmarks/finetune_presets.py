@@ -12,6 +12,7 @@ Examples:
   python tools/HosoBench/benchmarks/finetune_presets.py --mix coding:0.5,tool_usage:0.3,reasoning:0.2 \
       --out-dir data/benchmarks/finetune/coding_tools_reasoning
 """
+
 from __future__ import annotations
 
 import argparse
@@ -24,8 +25,14 @@ from pathlib import Path
 
 import yaml
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -63,14 +70,19 @@ def parse_selection(args, manifest: dict) -> list[tuple[str, float]]:
         weights = [w.strip() for w in (args.weights or "").split(",") if w.strip()]
         if weights and len(weights) != len(names):
             raise SystemExit("--weights must have one value per --presets entry")
-        pairs = [(name, float(weights[i]) if weights else 1.0) for i, name in enumerate(names)]
+        pairs = [
+            (name, float(weights[i]) if weights else 1.0)
+            for i, name in enumerate(names)
+        ]
     if not pairs:
         raise SystemExit("select at least one preset with --presets or --mix")
     seen = set()
     out = []
     for name, weight in pairs:
         if name not in presets:
-            raise SystemExit(f"unknown preset: {name} (choose from: {', '.join(sorted(presets))})")
+            raise SystemExit(
+                f"unknown preset: {name} (choose from: {', '.join(sorted(presets))})"
+            )
         if name in seen:
             raise SystemExit(f"duplicate preset in selection: {name}")
         if weight <= 0:
@@ -132,10 +144,14 @@ def resolve_source_path(spec: dict, in_dir: Path) -> Path:
 
 
 def source_label(spec: dict) -> str:
-    return str(spec.get("benchmark") or spec.get("path") or spec.get("dataset") or "source")
+    return str(
+        spec.get("benchmark") or spec.get("path") or spec.get("dataset") or "source"
+    )
 
 
-def weighted_interleave(groups: list[list], weights: list[float], seed: int = 0, limit: int = 0) -> list:
+def weighted_interleave(
+    groups: list[list], weights: list[float], seed: int = 0, limit: int = 0
+) -> list:
     """Smooth weighted round-robin over groups; preserves weights when limited."""
     if not groups:
         return []
@@ -218,7 +234,13 @@ def select_preset_items(
     for spec in preset.get("sources") or []:
         label = source_label(spec)
         path = resolve_source_path(spec, in_dir)
-        stat = {"source": label, "path": _portable_path(path), "weight": float(spec.get("weight", 1.0)), "matched": 0, "selected": 0}
+        stat = {
+            "source": label,
+            "path": _portable_path(path),
+            "weight": float(spec.get("weight", 1.0)),
+            "matched": 0,
+            "selected": 0,
+        }
         if not path.is_file():
             if spec.get("optional"):
                 skipped["missing_optional_source"] += 1
@@ -242,11 +264,20 @@ def select_preset_items(
             stat["matched"] += 1
             # External files may already contain rendered {"text": ...} rows.
             raw_text = rec.get("text")
-            if isinstance(raw_text, str) and raw_text.strip() and not rec.get("prompt") and rec.get("answer") is None:
+            if (
+                isinstance(raw_text, str)
+                and raw_text.strip()
+                and not rec.get("prompt")
+                and rec.get("answer") is None
+            ):
                 text = raw_text.strip()
             else:
                 if not include_eval_only and mfd.is_eval_only(rec):
-                    skipped["eval_only_task_type" if rec.get("task_type") in mfd.EVAL_ONLY_TYPES else "missing_answer"] += 1
+                    skipped[
+                        "eval_only_task_type"
+                        if rec.get("task_type") in mfd.EVAL_ONLY_TYPES
+                        else "missing_answer"
+                    ] += 1
                     continue
                 if balance_answers:
                     rec = balance_mc_record(rec, balance_position, label)
@@ -298,16 +329,24 @@ def merge_config(
     cfg = copy.deepcopy(manifest["defaults"])
     presets = manifest["presets"]
     selected = [(presets[n], w) for n, w in selection]
-    total_w = sum(w for _, w in selected)
 
     # Sequence length and LoRA capacity take the largest requested value;
     # dropout is weighted by preset weight.
-    cfg["sequence_length"] = max(int(p.get("sequence_length", cfg["sequence_length"])) for p, _ in selected)
+    cfg["sequence_length"] = max(
+        int(p.get("sequence_length", cfg["sequence_length"])) for p, _ in selected
+    )
     lora_values = [p.get("lora", {}) for p, _ in selected]
     cfg["lora"]["r"] = max(int(v.get("r", cfg["lora"]["r"])) for v in lora_values)
-    cfg["lora"]["alpha"] = max(int(v.get("alpha", cfg["lora"]["alpha"])) for v in lora_values)
+    cfg["lora"]["alpha"] = max(
+        int(v.get("alpha", cfg["lora"]["alpha"])) for v in lora_values
+    )
     cfg["lora"]["dropout"] = round(
-        _weighted_average([(float(v.get("dropout", cfg["lora"]["dropout"])), w) for (p, w), v in zip(selected, lora_values)]),
+        _weighted_average(
+            [
+                (float(v.get("dropout", cfg["lora"]["dropout"])), w)
+                for (p, w), v in zip(selected, lora_values)
+            ]
+        ),
         6,
     )
     for key in ("enabled", "target_modules"):
@@ -330,7 +369,9 @@ def merge_config(
             cfg["training_args"][key] = any(bool(x) for x, _ in vals)
         elif isinstance(base, (int, float)):
             if key in ("learning_rate", "warmup_ratio", "weight_decay"):
-                cfg["training_args"][key] = _weighted_average([(float(x), w) for x, w in vals])
+                cfg["training_args"][key] = _weighted_average(
+                    [(float(x), w) for x, w in vals]
+                )
             else:
                 cfg["training_args"][key] = max(x for x, _ in vals)
         else:
@@ -353,7 +394,9 @@ def merge_config(
     if learning_rate is not None:
         cfg["training_args"]["learning_rate"] = float(learning_rate)
     config_path.parent.mkdir(parents=True, exist_ok=True)
-    config_path.write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    config_path.write_text(
+        yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding="utf-8"
+    )
     return cfg
 
 
@@ -376,8 +419,14 @@ def build(args) -> dict:
     manifest = load_manifest(args.manifest)
     selection = parse_selection(args, manifest)
     name = _selection_name(selection)
-    out_dir = Path(args.out_dir).expanduser() if args.out_dir else DEFAULT_OUT_ROOT / name
-    config_path = Path(args.config_out).expanduser() if args.config_out else out_dir / "distillkit.yaml"
+    out_dir = (
+        Path(args.out_dir).expanduser() if args.out_dir else DEFAULT_OUT_ROOT / name
+    )
+    config_path = (
+        Path(args.config_out).expanduser()
+        if args.config_out
+        else out_dir / "distillkit.yaml"
+    )
     if not out_dir.is_absolute():
         out_dir = (Path.cwd() / out_dir).resolve()
     if not config_path.is_absolute():
@@ -398,8 +447,16 @@ def build(args) -> dict:
     )
     recipe = {
         "name": name,
-        "presets": [{"name": n, "weight": w, "description": manifest["presets"][n].get("description", "")} for n, w in selection],
-        "format": args.format or manifest["presets"][selection[0][0]].get("format", "qwen4"),
+        "presets": [
+            {
+                "name": n,
+                "weight": w,
+                "description": manifest["presets"][n].get("description", ""),
+            }
+            for n, w in selection
+        ],
+        "format": args.format
+        or manifest["presets"][selection[0][0]].get("format", "qwen4"),
         "seed": args.seed,
         "val_frac": args.val_frac,
         "out_dir": _portable_path(out_dir),
@@ -429,13 +486,25 @@ def build(args) -> dict:
             )
             for k, v in stats["skipped"].items():
                 all_skipped[k] += v
-            preset_stats.append({"name": preset_name, "weight": weight, "items": len(items), "sources": stats["sources"], "skipped": stats["skipped"]})
+            preset_stats.append(
+                {
+                    "name": preset_name,
+                    "weight": weight,
+                    "items": len(items),
+                    "sources": stats["sources"],
+                    "skipped": stats["skipped"],
+                }
+            )
             if items:
                 preset_groups.append(items)
                 preset_weights.append(weight)
         if not preset_groups:
-            raise SystemExit(f"no training records selected for {name}; check dataset files/filters or pass --config-only")
-        combined = weighted_interleave(preset_groups, preset_weights, seed=args.seed, limit=args.max_records)
+            raise SystemExit(
+                f"no training records selected for {name}; check dataset files/filters or pass --config-only"
+            )
+        combined = weighted_interleave(
+            preset_groups, preset_weights, seed=args.seed, limit=args.max_records
+        )
         seen = set()
         deduped = []
         for rec, text in combined:
@@ -455,7 +524,9 @@ def build(args) -> dict:
             for _rec, text in val:
                 fh.write(json.dumps({"text": text}, ensure_ascii=False) + "\n")
         by_preset = Counter(rec.get("_preset") for rec, _ in deduped)
-        by_source = Counter(f"{rec.get('_preset')}:{rec.get('_source')}" for rec, _ in deduped)
+        by_source = Counter(
+            f"{rec.get('_preset')}:{rec.get('_source')}" for rec, _ in deduped
+        )
         recipe.update(
             {
                 "train": len(train),
@@ -469,24 +540,38 @@ def build(args) -> dict:
                 "skipped": dict(all_skipped),
             }
         )
-        (out_dir / "recipe.json").write_text(json.dumps(recipe, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        (out_dir / "recipe.json").write_text(
+            json.dumps(recipe, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
     else:
         out_dir.mkdir(parents=True, exist_ok=True)
-        (out_dir / "recipe.json").write_text(json.dumps(recipe, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        (out_dir / "recipe.json").write_text(
+            json.dumps(recipe, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
     return recipe
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build Qwen4 fine-tuning data/configs from domain presets.")
+    parser = argparse.ArgumentParser(
+        description="Build Qwen4 fine-tuning data/configs from domain presets."
+    )
     parser.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
-    parser.add_argument("--list", action="store_true", help="List available presets and exit")
+    parser.add_argument(
+        "--list", action="store_true", help="List available presets and exit"
+    )
     parser.add_argument("--presets", help="comma-separated preset names")
     parser.add_argument("--weights", help="comma-separated weights matching --presets")
-    parser.add_argument("--mix", help="preset:weight,... mixture (alternative to --presets/--weights)")
+    parser.add_argument(
+        "--mix", help="preset:weight,... mixture (alternative to --presets/--weights)"
+    )
     parser.add_argument("--in-dir", default=str(DEFAULT_IN_DIR))
     parser.add_argument("--out-dir", default=None)
     parser.add_argument("--config-out", default=None)
-    parser.add_argument("--config-only", action="store_true", help="Write config/recipe without reading datasets")
+    parser.add_argument(
+        "--config-only",
+        action="store_true",
+        help="Write config/recipe without reading datasets",
+    )
     parser.add_argument("--model", default=None)
     parser.add_argument("--output-dir", default=None)
     parser.add_argument("--sequence-length", type=int, default=None)

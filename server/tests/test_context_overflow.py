@@ -1,4 +1,5 @@
 """A request over the context window is a 400 before any streaming, in the wording agent harnesses recognise."""
+
 import http.client
 import json
 import unittest
@@ -13,7 +14,11 @@ from server.util.text import ByteTokenizer
 
 ROOT = Path(__file__).resolve().parents[2]
 CTX = 131072
-APIS = (("/v1/chat/completions", "max_tokens"), ("/v1/messages", "max_tokens"), ("/v1/responses", "max_output_tokens"))
+APIS = (
+    ("/v1/chat/completions", "max_tokens"),
+    ("/v1/messages", "max_tokens"),
+    ("/v1/responses", "max_output_tokens"),
+)
 
 
 class ContextOverflow(unittest.TestCase):
@@ -21,7 +26,9 @@ class ContextOverflow(unittest.TestCase):
     def setUpClass(cls):
         tok = ByteTokenizer()
         cls.engine = MockEngine(tok, "ok", max_context=CTX)
-        cls.svc = Service(cls.engine, tok, ChatTemplate.from_file(ROOT / "server/chat_template.jinja"))
+        cls.svc = Service(
+            cls.engine, tok, ChatTemplate.from_file(ROOT / "server/chat_template.jinja")
+        )
         cls.httpd = serve(cls.svc, port=0)
         cls.port = cls.httpd.server_address[1]
 
@@ -34,29 +41,45 @@ class ContextOverflow(unittest.TestCase):
         self.svc.fit_max_tokens = False
 
     def post(self, path, key, prompt_tokens, max_tokens=None, stream=False):
-        body = {"model": "hosohoso", "input": "hi"} if path == "/v1/responses" else {"model": "hosohoso", "messages": [{"role": "user", "content": "hi"}]}
+        body = (
+            {"model": "hosohoso", "input": "hi"}
+            if path == "/v1/responses"
+            else {"model": "hosohoso", "messages": [{"role": "user", "content": "hi"}]}
+        )
         body["stream"] = stream
         if max_tokens is not None:
             body[key] = max_tokens
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         try:
-            with mock.patch.object(self.svc, "encode_prompt", return_value=[ord("x")] * prompt_tokens):
-                c.request("POST", path, json.dumps(body), {"Content-Type": "application/json"})
+            with mock.patch.object(
+                self.svc, "encode_prompt", return_value=[ord("x")] * prompt_tokens
+            ):
+                c.request(
+                    "POST", path, json.dumps(body), {"Content-Type": "application/json"}
+                )
                 r = c.getresponse()
                 return r.status, r.getheader("Content-Type"), json.loads(r.read())
         finally:
             c.close()
 
     def test_overflow_is_a_recognisable_400_before_streaming(self):
-        cases = ((150722, None, False, "no room to answer"), (150722, 16, True, "no room to answer"),
-                 (150722, 16, False, "+ max tokens (16)"), (1024, CTX, False, f"+ max tokens ({CTX})"))
+        cases = (
+            (150722, None, False, "no room to answer"),
+            (150722, 16, True, "no room to answer"),
+            (150722, 16, False, "+ max tokens (16)"),
+            (1024, CTX, False, f"+ max tokens ({CTX})"),
+        )
         for path, key in APIS:
             for stream in (False, True):
                 for prompt, budget, fit, detail in cases:
-                    with self.subTest(path=path, stream=stream, prompt=prompt, budget=budget, fit=fit):
+                    with self.subTest(
+                        path=path, stream=stream, prompt=prompt, budget=budget, fit=fit
+                    ):
                         self.svc.fit_max_tokens = fit
                         with mock.patch.object(self.engine, "generate") as generate:
-                            status, content_type, body = self.post(path, key, prompt, budget, stream)
+                            status, content_type, body = self.post(
+                                path, key, prompt, budget, stream
+                            )
                         generate.assert_not_called()
                         self.assertEqual(status, 400, body)
                         self.assertIn("application/json", content_type)
@@ -74,7 +97,9 @@ class ContextOverflow(unittest.TestCase):
                     self.assertEqual(status, 200, body)
                     status, _, body = self.post(path, key, CTX - CTX_SLACK, 1)
                     self.assertEqual(status, 400, body)
-                    self.assertIn("exceeds the context window", body["error"]["message"])
+                    self.assertIn(
+                        "exceeds the context window", body["error"]["message"]
+                    )
 
 
 if __name__ == "__main__":

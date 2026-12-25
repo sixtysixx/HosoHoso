@@ -5,6 +5,7 @@ The release ships a ChatML Jinja template with ``<|im_start|>`` / ``<|im_end|>``
 results.  That is the Qwen template/tool shape with Nemotron's own history switch:
 ``truncate_history_thinking`` (false keeps earlier assistant reasoning).
 """
+
 from __future__ import annotations
 
 from server.models.qwen import Qwen

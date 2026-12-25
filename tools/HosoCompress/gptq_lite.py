@@ -10,11 +10,20 @@ degenerates to per-channel weighted rounding. Prototype on blk.0.attn_q.weight:
       under diagonal H the sum is order-independent).
 Reports output MSE E||(W-What)x||^2 = sum_i H_ii * sum_rows err^2 for both.
 """
+
 from __future__ import annotations
-import argparse, os, sys
+import argparse
+import os
+import sys
 import numpy as np
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 _HOSOHOSO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _HOSOHOSO_ROOT not in sys.path:
@@ -27,7 +36,6 @@ def weighted_q8_0(W, hdiag, grid=np.arange(0.70, 1.001, 0.01)):
     """W: (out, in) float32. Q8_0 blocks of 32 along input dim."""
     out, inn = W.shape
     assert inn % 32 == 0
-    What = np.empty_like(W)
     Wb = W.reshape(out, inn // 32, 32)
     Hb = hdiag.reshape(inn // 32, 32)
     base_scale = np.max(np.abs(Wb), axis=2) / 127.0
@@ -48,10 +56,22 @@ def weighted_q8_0(W, hdiag, grid=np.arange(0.70, 1.001, 0.01)):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True, help="BF16/F32/F16 source GGUF")
-    ap.add_argument("--imatrix", required=True, help="imatrix GGUF with in_sum2/counts entries")
-    ap.add_argument("--types", required=True, help="tensor-type map from auto_compress.py (<out>.types.txt)")
-    ap.add_argument("--tensor", default="blk.0.attn_q.weight", help="tensor name to test (default: blk.0.attn_q.weight)")
-    ap.add_argument("--gguf-py", required=True, help="path to llama.cpp gguf-py directory")
+    ap.add_argument(
+        "--imatrix", required=True, help="imatrix GGUF with in_sum2/counts entries"
+    )
+    ap.add_argument(
+        "--types",
+        required=True,
+        help="tensor-type map from auto_compress.py (<out>.types.txt)",
+    )
+    ap.add_argument(
+        "--tensor",
+        default="blk.0.attn_q.weight",
+        help="tensor name to test (default: blk.0.attn_q.weight)",
+    )
+    ap.add_argument(
+        "--gguf-py", required=True, help="path to llama.cpp gguf-py directory"
+    )
     args = ap.parse_args()
 
     sys.path.insert(0, args.gguf_py)

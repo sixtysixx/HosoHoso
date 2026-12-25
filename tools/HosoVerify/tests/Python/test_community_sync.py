@@ -3,6 +3,7 @@ SQLite (the dialect D1 runs), and the workflow's structure.
 
     python3 tools/HosoVerify/tests/Python/test_community_sync.py
 """
+
 import io
 import json
 import os
@@ -16,7 +17,10 @@ from unittest import mock
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "checks" / "python"))
 import check_benchmarks as cb  # noqa: E402
 import community_sync as cs  # noqa: E402
@@ -26,7 +30,9 @@ TOKEN = "tok-SECRET-123"
 
 
 def rows(n, size=50):
-    return [(f"{i:012x}", "m", json.dumps({"i": i, "pad": "x" * size})) for i in range(n)]
+    return [
+        (f"{i:012x}", "m", json.dumps({"i": i, "pad": "x" * size})) for i in range(n)
+    ]
 
 
 class FakeDB:
@@ -41,7 +47,10 @@ class FakeDB:
         self.log.append(sql)
         cur = self.c.execute(sql, params)
         cols = [d[0] for d in cur.description or []]
-        return {"results": [dict(zip(cols, r)) for r in cur.fetchall()], "success": True}
+        return {
+            "results": [dict(zip(cols, r)) for r in cur.fetchall()],
+            "success": True,
+        }
 
     def query(self, sql, params=()):
         return [self.run(sql, params)]
@@ -66,7 +75,15 @@ class Statements(unittest.TestCase):
     def test_every_row_once_within_the_limits(self):
         data = rows(1000)
         stmts = cs.insert_statements(7, data)
-        self.assertEqual([p for _, ps in stmts for p in [ps[i:i + 3] for i in range(0, len(ps), 3)] for p in [tuple(p)]], data)
+        self.assertEqual(
+            [
+                p
+                for _, ps in stmts
+                for p in [ps[i : i + 3] for i in range(0, len(ps), 3)]
+                for p in [tuple(p)]
+            ],
+            data,
+        )
         for sql, params in stmts:
             self.assertLessEqual(len(params), cs.PARAMS_PER_QUERY)
             self.assertEqual(sql.count("?"), len(params))
@@ -92,10 +109,16 @@ class Statements(unittest.TestCase):
 
     def test_100k_rows_make_bounded_requests(self):
         groups = list(cs.batches(cs.insert_statements(1, rows(100_000, size=700))))
-        self.assertEqual(sum(len(g) for g in groups), len(cs.insert_statements(1, rows(100_000, size=700))))
+        self.assertEqual(
+            sum(len(g) for g in groups),
+            len(cs.insert_statements(1, rows(100_000, size=700))),
+        )
         for g in groups:
             self.assertLessEqual(len(g), cs.STATEMENTS_PER_REQUEST)
-            self.assertLessEqual(sum(len(s) + sum(len(p) for p in ps) for s, ps in g), cs.REQUEST_BYTES + 100_000)
+            self.assertLessEqual(
+                sum(len(s) + sum(len(p) for p in ps) for s, ps in g),
+                cs.REQUEST_BYTES + 100_000,
+            )
 
     def test_run_rows_are_the_files(self):
         problems, runs = cb.check_dir(str(ROOT / "docs" / "community"))
@@ -103,19 +126,38 @@ class Statements(unittest.TestCase):
         out = cs.run_rows(runs)
         self.assertEqual(len(out), len(runs))
         for (rel, row), (i, model, data) in zip(runs, out):
-            self.assertEqual((i, model, json.loads(data)), (cb.row_id(row), row["model"], cs.stored_row(row)))
+            self.assertEqual(
+                (i, model, json.loads(data)),
+                (cb.row_id(row), row["model"], cs.stored_row(row)),
+            )
             self.assertNotIn("\n", data)
 
     def test_unknown_quant_is_stored_capitalised(self):
-        self.assertEqual(cs.stored_row({"model": "m", "quant": "unknown"})["quant"], "Unknown")
+        self.assertEqual(
+            cs.stored_row({"model": "m", "quant": "unknown"})["quant"], "Unknown"
+        )
         row = {"model": "m", "quant": "NVFP4"}
         self.assertIs(cs.stored_row(row), row)
 
     def test_run_rows_rejects_nonfinite(self):
         with self.assertRaises(ValueError):
-            cs.run_rows([("runs/m/0123456789ab.json", {"model": "m", "decode_tps": float("inf")})])
+            cs.run_rows(
+                [
+                    (
+                        "runs/m/0123456789ab.json",
+                        {"model": "m", "decode_tps": float("inf")},
+                    )
+                ]
+            )
         with self.assertRaises(ValueError):
-            cs.run_rows([("runs/m/0123456789ab.json", {"model": "m", "decode_tps": float("nan")})])
+            cs.run_rows(
+                [
+                    (
+                        "runs/m/0123456789ab.json",
+                        {"model": "m", "decode_tps": float("nan")},
+                    )
+                ]
+            )
 
 
 class Client(unittest.TestCase):
@@ -128,34 +170,66 @@ class Client(unittest.TestCase):
             if isinstance(a, Exception):
                 raise a
             return io.BytesIO(json.dumps(a).encode())
+
         return cs.D1("acct", "db", TOKEN, opener=opener, sleep=lambda s: None), calls
 
     @staticmethod
     def http(code, body):
-        return urllib.error.HTTPError("https://api.cloudflare.com/x", code, "x", {}, io.BytesIO(json.dumps(body).encode()))
+        return urllib.error.HTTPError(
+            "https://api.cloudflare.com/x",
+            code,
+            "x",
+            {},
+            io.BytesIO(json.dumps(body).encode()),
+        )
 
     def test_request_shape(self):
-        d1, calls = self.client([{"success": True, "result": [{"results": [], "success": True}]}] * 2)
+        d1, calls = self.client(
+            [{"success": True, "result": [{"results": [], "success": True}]}] * 2
+        )
         d1.query("SELECT ?", ["a"])
         d1.batch([("INSERT 1", ["x"]), ("INSERT 2", [])])
-        self.assertEqual(calls[0].full_url, "https://api.cloudflare.com/client/v4/accounts/acct/d1/database/db/query")
+        self.assertEqual(
+            calls[0].full_url,
+            "https://api.cloudflare.com/client/v4/accounts/acct/d1/database/db/query",
+        )
         self.assertEqual(calls[0].get_method(), "POST")
         self.assertEqual(calls[0].get_header("Authorization"), "Bearer " + TOKEN)
-        self.assertEqual(json.loads(calls[0].data), {"sql": "SELECT ?", "params": ["a"]})
-        self.assertEqual(json.loads(calls[1].data), {"batch": [{"sql": "INSERT 1", "params": ["x"]}, {"sql": "INSERT 2", "params": []}]})
+        self.assertEqual(
+            json.loads(calls[0].data), {"sql": "SELECT ?", "params": ["a"]}
+        )
+        self.assertEqual(
+            json.loads(calls[1].data),
+            {
+                "batch": [
+                    {"sql": "INSERT 1", "params": ["x"]},
+                    {"sql": "INSERT 2", "params": []},
+                ]
+            },
+        )
 
     def test_retries_rate_limits_and_server_errors(self):
         ok = {"success": True, "result": []}
-        d1, calls = self.client([self.http(429, {}), self.http(503, {}), urllib.error.URLError("reset"), ok])
+        d1, calls = self.client(
+            [self.http(429, {}), self.http(503, {}), urllib.error.URLError("reset"), ok]
+        )
         self.assertEqual(d1.query("x"), [])
         self.assertEqual(len(calls), 4)
 
     def test_failures_are_loud_and_never_hold_the_token(self):
-        for answers in ([self.http(400, {"errors": [{"message": "bad sql"}]})],
-                        [self.http(403, {"errors": [{"code": 10000, "message": "Authentication error"}]})],
-                        [{"success": False, "errors": [{"message": "nope"}], "result": []}],
-                        [{"success": True, "result": [{"success": False}]}],
-                        [self.http(500, {})] * 5, [urllib.error.URLError("down")] * 5):
+        for answers in (
+            [self.http(400, {"errors": [{"message": "bad sql"}]})],
+            [
+                self.http(
+                    403,
+                    {"errors": [{"code": 10000, "message": "Authentication error"}]},
+                )
+            ],
+            [{"success": False, "errors": [{"message": "nope"}], "result": []}],
+            [{"success": True, "result": [{"success": False}]}],
+            [self.http(500, {})] * 5,
+            [urllib.error.URLError("down")] * 5,
+        ):
             d1, calls = self.client(list(answers))
             with self.assertRaises(RuntimeError) as cm:
                 d1.query("x")
@@ -184,19 +258,37 @@ class Rebuild(unittest.TestCase):
         second = rows(10, size=7)
         self.assertEqual(cs.sync(db, "p2", second, log=lambda m: None), 2)
         got, preset = db.read()
-        self.assertEqual(sorted(got), sorted(r[2] for r in second))   # the removed runs are gone, nothing is stale
+        self.assertEqual(
+            sorted(got), sorted(r[2] for r in second)
+        )  # the removed runs are gone, nothing is stale
         self.assertEqual(preset, ["p2"])
-        self.assertEqual(sorted(r[0] for r in db.c.execute("SELECT DISTINCT gen FROM runs")), [1, 2])
+        self.assertEqual(
+            sorted(r[0] for r in db.c.execute("SELECT DISTINCT gen FROM runs")), [1, 2]
+        )
         cs.sync(db, "p2", second, log=lambda m: None)
-        self.assertEqual(sorted(r[0] for r in db.c.execute("SELECT DISTINCT gen FROM runs")), [2, 3])
+        self.assertEqual(
+            sorted(r[0] for r in db.c.execute("SELECT DISTINCT gen FROM runs")), [2, 3]
+        )
 
     def test_the_flip_is_the_last_statement_and_one_update(self):
         db = FakeDB()
         cs.sync(db, self.PRESET, rows(70), log=lambda m: None)
         flips = [i for i, s in enumerate(db.log) if s == cs.UPSERT_META]
         self.assertEqual(flips[-1], len(db.log) - 1)
-        self.assertTrue(all(not s.startswith("INSERT OR REPLACE INTO runs") for s in db.log[flips[-1]:]))
-        self.assertTrue(all(s.startswith("INSERT OR REPLACE INTO runs") or not s.startswith("DELETE") or "gen <>" in s for s in db.log))
+        self.assertTrue(
+            all(
+                not s.startswith("INSERT OR REPLACE INTO runs")
+                for s in db.log[flips[-1] :]
+            )
+        )
+        self.assertTrue(
+            all(
+                s.startswith("INSERT OR REPLACE INTO runs")
+                or not s.startswith("DELETE")
+                or "gen <>" in s
+                for s in db.log
+            )
+        )
 
     def test_insert_retry_is_idempotent(self):
         db = FakeDB()
@@ -206,14 +298,16 @@ class Rebuild(unittest.TestCase):
         db.batch(stmts)
         # Simulates D1 executing a batch before a transient 502/timeout triggers a retry of the exact same statements.
         db.batch(stmts)
-        got = db.query("SELECT COUNT(*) AS n FROM runs WHERE gen = 1")[0]["results"][0]["n"]
+        got = db.query("SELECT COUNT(*) AS n FROM runs WHERE gen = 1")[0]["results"][0][
+            "n"
+        ]
         self.assertEqual(got, len(data))
 
     def test_a_failed_rebuild_leaves_the_live_table_untouched(self):
         db = FakeDB()
         cs.sync(db, self.PRESET, rows(40), log=lambda m: None)
         before = db.read()
-        db.fail_at = db.inserts + 2   # the second insert request of the next run
+        db.fail_at = db.inserts + 2  # the second insert request of the next run
         with self.assertRaises(RuntimeError):
             cs.sync(db, "other", rows(3000), log=lambda m: None)
         self.assertEqual(db.read(), before)
@@ -231,8 +325,11 @@ class Rebuild(unittest.TestCase):
         def lossy(statements):
             out = original(statements)
             if statements[0][0].startswith("INSERT OR REPLACE INTO runs"):
-                db.c.execute("DELETE FROM runs WHERE gen = 2 AND rowid = (SELECT MIN(rowid) FROM runs WHERE gen = 2)")
+                db.c.execute(
+                    "DELETE FROM runs WHERE gen = 2 AND rowid = (SELECT MIN(rowid) FROM runs WHERE gen = 2)"
+                )
             return out
+
         db.batch = lossy
         with self.assertRaises(RuntimeError):
             cs.sync(db, self.PRESET, rows(10), log=lambda m: None)
@@ -248,35 +345,67 @@ class Rebuild(unittest.TestCase):
         db = FakeDB()
         cs.sync(db, self.PRESET, cs.run_rows(runs), log=lambda m: None)
         got, _ = db.read()
-        self.assertEqual(sorted(json.loads(g)["commit"] + json.loads(g)["submitter"] for g in got),
-                         sorted(r["commit"] + r["submitter"] for _, r in runs))
+        self.assertEqual(
+            sorted(json.loads(g)["commit"] + json.loads(g)["submitter"] for g in got),
+            sorted(r["commit"] + r["submitter"] for _, r in runs),
+        )
 
 
 class Main(unittest.TestCase):
     def test_missing_settings_fail_by_name(self):
-        with mock.patch.dict(os.environ, {}, clear=True), mock.patch("builtins.print") as pr:
+        with (
+            mock.patch.dict(os.environ, {}, clear=True),
+            mock.patch("builtins.print") as pr,
+        ):
             self.assertEqual(cs.main(["x"]), 2)
         out = " ".join(str(c.args[0]) for c in pr.call_args_list)
         for name in cs.ENV:
             self.assertIn(name, out)
-        env = {"CLOUDFLARE_D1_TOKEN": TOKEN, "CLOUDFLARE_ACCOUNT_ID": "a", "COMMUNITY_D1_ID": ""}
-        with mock.patch.dict(os.environ, env, clear=True), mock.patch("builtins.print") as pr:
+        env = {
+            "CLOUDFLARE_D1_TOKEN": TOKEN,
+            "CLOUDFLARE_ACCOUNT_ID": "a",
+            "COMMUNITY_D1_ID": "",
+        }
+        with (
+            mock.patch.dict(os.environ, env, clear=True),
+            mock.patch("builtins.print") as pr,
+        ):
             self.assertEqual(cs.main(["x"]), 2)
         out = " ".join(str(c.args[0]) for c in pr.call_args_list)
         self.assertIn("COMMUNITY_D1_ID", out)
         self.assertNotIn(TOKEN, out)
 
     def test_invalid_run_files_stop_before_any_call(self):
-        env = {"CLOUDFLARE_D1_TOKEN": TOKEN, "CLOUDFLARE_ACCOUNT_ID": "a", "COMMUNITY_D1_ID": "d"}
-        with mock.patch.dict(os.environ, env, clear=True), mock.patch("builtins.print"), \
-                mock.patch.object(cs, "D1", side_effect=AssertionError("called")):
+        env = {
+            "CLOUDFLARE_D1_TOKEN": TOKEN,
+            "CLOUDFLARE_ACCOUNT_ID": "a",
+            "COMMUNITY_D1_ID": "d",
+        }
+        with (
+            mock.patch.dict(os.environ, env, clear=True),
+            mock.patch("builtins.print"),
+            mock.patch.object(cs, "D1", side_effect=AssertionError("called")),
+        ):
             self.assertEqual(cs.main(["x", str(ROOT / "docs" / "nonexistent")]), 1)
 
     def test_the_names_and_the_token_never_reach_the_output(self):
-        env = {"CLOUDFLARE_D1_TOKEN": TOKEN, "CLOUDFLARE_ACCOUNT_ID": "a", "COMMUNITY_D1_ID": "d"}
-        err = urllib.error.HTTPError("https://x", 401, "x", {"Authorization": "Bearer " + TOKEN}, io.BytesIO(b'{"errors":[{"message":"denied"}]}'))
-        with mock.patch.dict(os.environ, env, clear=True), mock.patch("builtins.print") as pr, \
-                mock.patch("urllib.request.urlopen", side_effect=err):
+        env = {
+            "CLOUDFLARE_D1_TOKEN": TOKEN,
+            "CLOUDFLARE_ACCOUNT_ID": "a",
+            "COMMUNITY_D1_ID": "d",
+        }
+        err = urllib.error.HTTPError(
+            "https://x",
+            401,
+            "x",
+            {"Authorization": "Bearer " + TOKEN},
+            io.BytesIO(b'{"errors":[{"message":"denied"}]}'),
+        )
+        with (
+            mock.patch.dict(os.environ, env, clear=True),
+            mock.patch("builtins.print") as pr,
+            mock.patch("urllib.request.urlopen", side_effect=err),
+        ):
             self.assertEqual(cs.main(["x", str(ROOT / "docs" / "community")]), 1)
         out = " ".join(str(c.args[0]) for c in pr.call_args_list)
         self.assertIn("denied", out)
@@ -287,24 +416,37 @@ class Workflow(unittest.TestCase):
     text = (ROOT / ".github/workflows/community-sync.yml").read_text()
 
     def test_triggers(self):
-        self.assertRegex(self.text, r"push:\s+branches: \[main\]\s+paths:\s+- \"docs/community/runs/\*\*\"\s+- \"docs/community/preset.json\"")
+        self.assertRegex(
+            self.text,
+            r"push:\s+branches: \[main\]\s+paths:\s+- \"docs/community/runs/\*\*\"\s+- \"docs/community/preset.json\"",
+        )
         self.assertIn("workflow_dispatch:", self.text)
         self.assertIn("github.ref == 'refs/heads/main'", self.text)
 
     def test_the_three_settings_by_their_names(self):
-        self.assertIn("CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN }}", self.text)
-        self.assertIn("CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}", self.text)
+        self.assertIn(
+            "CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN }}", self.text
+        )
+        self.assertIn(
+            "CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}", self.text
+        )
         self.assertIn("COMMUNITY_D1_ID: ${{ vars.COMMUNITY_D1_ID }}", self.text)
         self.assertEqual(self.text.count("secrets."), 1)
-        self.assertNotIn("||", self.text)   # no fallback for a missing value
+        self.assertNotIn("||", self.text)  # no fallback for a missing value
         self.assertNotIn("set -x", self.text)
 
     def test_runs_one_at_a_time_and_is_pinned(self):
-        self.assertRegex(self.text, r"concurrency:\s+group: community-sync\s+cancel-in-progress: false")
+        self.assertRegex(
+            self.text,
+            r"concurrency:\s+group: community-sync\s+cancel-in-progress: false",
+        )
         for m in re.finditer(r"uses: (\S+)", self.text):
             self.assertRegex(m.group(1), r"@[0-9a-f]{40}$")
         self.assertIn("contents: read", self.text)
-        self.assertIn("python3 tools/HosoVerify/checks/python/community_sync.py docs/community", self.text)
+        self.assertIn(
+            "python3 tools/HosoVerify/checks/python/community_sync.py docs/community",
+            self.text,
+        )
 
 
 if __name__ == "__main__":

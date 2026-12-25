@@ -10,6 +10,7 @@ The good cases are `--gap-warnings 10 --help`, `--gap-warnings all --help` and b
 `--gap-warnings --help`: the flags parse and --help ends the run with 0 before any model or GPU is
 touched (a bare --gap-warnings does not consume --help, it is not a number).
 """
+
 import os
 import subprocess
 import sys
@@ -34,8 +35,13 @@ GOOD = [
 
 
 def run(engine, words):
-    env = {**os.environ, "CUDA_VISIBLE_DEVICES": ""}   # behave as a box with no GPU: parsing must decide
-    return subprocess.run([engine, *words], capture_output=True, text=True, timeout=30, env=env)
+    env = {
+        **os.environ,
+        "CUDA_VISIBLE_DEVICES": "",
+    }  # behave as a box with no GPU: parsing must decide
+    return subprocess.run(
+        [engine, *words], capture_output=True, text=True, timeout=30, env=env
+    )
 
 
 def main():
@@ -47,14 +53,21 @@ def main():
     for words, named in BAD:
         r = run(engine, words)
         if r.returncode != 2 or (named and "--gap-warnings" not in r.stderr):
-            fails.append(f"{' '.join(words)}: exit={r.returncode} stderr={r.stderr[:200]!r}")
+            fails.append(
+                f"{' '.join(words)}: exit={r.returncode} stderr={r.stderr[:200]!r}"
+            )
     for words in GOOD:
         r = run(engine, words)
         if r.returncode != 0:
-            fails.append(f"{' '.join(words)}: exit={r.returncode} stderr={r.stderr[:200]!r}")
+            fails.append(
+                f"{' '.join(words)}: exit={r.returncode} stderr={r.stderr[:200]!r}"
+            )
     for f in fails:
         print("FAIL:", f)
-    print("gap_warnings_flag_test: " + ("FAILED: %d" % len(fails) if fails else "all passed"))
+    print(
+        "gap_warnings_flag_test: "
+        + ("FAILED: %d" % len(fails) if fails else "all passed")
+    )
     return 1 if fails else 0
 
 

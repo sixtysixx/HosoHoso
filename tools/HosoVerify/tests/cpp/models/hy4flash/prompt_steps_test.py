@@ -1,6 +1,7 @@
 """Hy4-flash: a prompt's last-row logits do not depend on how the prompt is cut. One chunk of 4,500 rows (three attention
 steps, the sparse layers selecting past 2,048 positions) against chunks of 1,024 rows (one step each); the two may round
 differently (KL well under 0.01), a row that reads another step's spans or cells does not (KL about 0.5)."""
+
 import argparse
 import math
 from pathlib import Path
@@ -26,7 +27,7 @@ def last_row(path: Path, vocab: int) -> list[float]:
     data = path.read_bytes()
     if len(data) < vocab * 4:
         raise AssertionError(f"{path}: {len(data)} bytes, not a logits row")
-    return list(struct.unpack(f"<{vocab}f", data[-vocab * 4:]))
+    return list(struct.unpack(f"<{vocab}f", data[-vocab * 4 :]))
 
 
 def log_softmax(x: list[float]) -> list[float]:
@@ -48,11 +49,29 @@ def main() -> int:
         ids = Path(temp) / "prompt.ids"
         ids.write_text(",".join(map(str, tokens(ROWS))) + "\n")
         rows = {}
-        for name, extra in (("one chunk", []), ("1,024-row chunks", ["--diag-rows", "1024"])):
+        for name, extra in (
+            ("one chunk", []),
+            ("1,024-row chunks", ["--diag-rows", "1024"]),
+        ):
             out = Path(temp) / (name.split()[0] + ".f32")
-            cmd = [str(Path(args.engine).resolve()), "--model", str(Path(args.model).resolve()), "--tokens-file", str(ids),
-                   "--max-new", "1", "--temperature", "0", "--max-context", "5120", "--spec", "0",
-                   "--diag-logits", str(out), *extra]
+            cmd = [
+                str(Path(args.engine).resolve()),
+                "--model",
+                str(Path(args.model).resolve()),
+                "--tokens-file",
+                str(ids),
+                "--max-new",
+                "1",
+                "--temperature",
+                "0",
+                "--max-context",
+                "5120",
+                "--spec",
+                "0",
+                "--diag-logits",
+                str(out),
+                *extra,
+            ]
             run = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
             if run.returncode != 0:
                 print(run.stderr[-3000:], file=sys.stderr)

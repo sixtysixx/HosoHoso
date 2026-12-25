@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Layering of the models, what grep cannot see: CMake targets and the names and token ids shared code may not hold."""
+
 import pathlib
 import re
 import subprocess
@@ -7,10 +8,23 @@ import sys
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 ROOT = pathlib.Path(__file__).resolve().parents[4]
-MODELS = ("qwen4exp", "deepseek41", "qwen35", "hy4flash", "inkling2", "ernie55", "glm5next")
-NAMES = re.compile(r"qwen4exp|deepseek41|hy4flash|inkling2|ernie55|glm5next|Inkling|Hy4-flash|Flash-Next|DeepSeek|Qwen3\.8|ERNIE-5\.5|\b(248044|248045|248046|248056|248058|248059|248320)\b")
+MODELS = (
+    "qwen4exp",
+    "deepseek41",
+    "qwen35",
+    "hy4flash",
+    "inkling2",
+    "ernie55",
+    "glm5next",
+)
+NAMES = re.compile(
+    r"qwen4exp|deepseek41|hy4flash|inkling2|ernie55|glm5next|Inkling|Hy4-flash|Flash-Next|DeepSeek|Qwen3\.8|ERNIE-5\.5|\b(248044|248045|248046|248056|248058|248059|248320)\b"
+)
 status = 0
 
 
@@ -30,7 +44,11 @@ def statements(text, verb):
             yield words[0], words[1:]
 
 
-files = [ROOT / "CMakeLists.txt"] + sorted(ROOT.glob("engine/src/models/*/**/*.cmake")) + sorted(ROOT.glob("engine/src/models/*/*.cmake"))
+files = (
+    [ROOT / "CMakeLists.txt"]
+    + sorted(ROOT.glob("engine/src/models/*/**/*.cmake"))
+    + sorted(ROOT.glob("engine/src/models/*/*.cmake"))
+)
 text = "\n".join(f.read_text(encoding="utf-8") for f in dict.fromkeys(files))
 
 
@@ -43,12 +61,20 @@ def owner(target):
 
 
 def is_test(target, sources):
-    return any("tests/" in s for s in sources) or target.endswith(("_test", "_parity", "_bench")) or "${" in target
+    return (
+        any("tests/" in s for s in sources)
+        or target.endswith(("_test", "_parity", "_bench"))
+        or "${" in target
+    )
 
 
 def own_tool(sources):
     """Every source in one model's folder: the target is that model's."""
-    return bool(sources) and all(s.startswith("engine/src/models/") for s in sources if s.startswith("engine/src/"))
+    return bool(sources) and all(
+        s.startswith("engine/src/models/")
+        for s in sources
+        if s.startswith("engine/src/")
+    )
 
 
 targets = {}
@@ -59,27 +85,43 @@ for verb in ("add_library", "add_executable"):
 for name, sources in targets.items():
     if name == "models" or owner(name) or is_test(name, sources) or own_tool(sources):
         continue
-    fail("shared target " + name + " builds a model's sources", [s for s in sources if s.startswith("engine/src/models/")])
+    fail(
+        "shared target " + name + " builds a model's sources",
+        [s for s in sources if s.startswith("engine/src/models/")],
+    )
 
 for name, words in statements(text, "target_link_libraries"):
     who = owner(name)
-    if name not in targets or is_test(name, targets[name]) or name == "models" or name.startswith("hosohoso"):
+    if (
+        name not in targets
+        or is_test(name, targets[name])
+        or name == "models"
+        or name.startswith("hosohoso")
+    ):
         continue
     bad = [w for w in words if owner(w) and owner(w) != who]
     fail("target " + name + " links another model's library", bad)
 
-tracked = subprocess.check_output(["git", "ls-files", "engine/src", "engine/include"], cwd=ROOT, text=True).split()
+tracked = subprocess.check_output(
+    ["git", "ls-files", "engine/src", "engine/include"], cwd=ROOT, text=True
+).split()
 hits = []
 for f in tracked:
-    if f.startswith(("engine/src/models/", "engine/include/hosohoso/models/")) or not f.endswith((".cpp", ".hpp", ".cu", ".cuh", ".h", ".inc")):
+    if f.startswith(
+        ("engine/src/models/", "engine/include/hosohoso/models/")
+    ) or not f.endswith((".cpp", ".hpp", ".cu", ".cuh", ".h", ".inc")):
         continue
-    for n, line in enumerate((ROOT / f).read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+    for n, line in enumerate(
+        (ROOT / f).read_text(encoding="utf-8", errors="replace").splitlines(), 1
+    ):
         if NAMES.search(line):
             hits.append(f"{f}:{n}: {line.strip()[:100]}")
 fail("shared code names a model or its token ids", hits)
 
 # A model's widths in shared code: what a name check cannot see. Each allowed file says why.
-WIDTHS = re.compile(r"\b(2560|10240|1382400|1,382,400)\b|\bFF = 640\b|\b48 ?[x*] ?512\b")
+WIDTHS = re.compile(
+    r"\b(2560|10240|1382400|1,382,400)\b|\bFF = 640\b|\b48 ?[x*] ?512\b"
+)
 WIDTH_OK = {
     "engine/include/hosohoso/program/options.hpp": "2560 MiB, a RAM floor",
     "engine/src/program/cli/help.cpp": "2560 MiB, a RAM floor",
@@ -94,11 +136,23 @@ WIDTH_OK = {
 }
 hits = []
 for f in tracked:
-    if f.startswith(("engine/src/models/", "engine/include/hosohoso/models/", "engine/include/hosohoso/ggml/", "engine/src/kernels/cpu/ggml/")) or f in WIDTH_OK:
+    if (
+        f.startswith(
+            (
+                "engine/src/models/",
+                "engine/include/hosohoso/models/",
+                "engine/include/hosohoso/ggml/",
+                "engine/src/kernels/cpu/ggml/",
+            )
+        )
+        or f in WIDTH_OK
+    ):
         continue
     if not f.endswith((".cpp", ".hpp", ".cu", ".cuh", ".h", ".inc")):
         continue
-    for n, line in enumerate((ROOT / f).read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+    for n, line in enumerate(
+        (ROOT / f).read_text(encoding="utf-8", errors="replace").splitlines(), 1
+    ):
         if WIDTHS.search(line):
             hits.append(f"{f}:{n}: {line.strip()[:100]}")
 fail("shared code holds a model's width", hits)
@@ -108,7 +162,9 @@ hits = []
 for f in py:
     if not f.endswith(".py") or f.startswith(("server/models/", "server/tests/")):
         continue
-    for n, line in enumerate((ROOT / f).read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+    for n, line in enumerate(
+        (ROOT / f).read_text(encoding="utf-8", errors="replace").splitlines(), 1
+    ):
         if re.search(r"qwen4exp|deepseek41|glm5next|\b24804[456]\b", line):
             hits.append(f"{f}:{n}: {line.strip()[:100]}")
 fail("the server names a model outside server/models", hits)

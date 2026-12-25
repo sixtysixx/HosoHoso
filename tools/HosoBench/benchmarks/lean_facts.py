@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Emit TAB-separated benchmark facts for tests/lean/BenchmarkInvariants.lean."""
+
 from __future__ import annotations
 
 import argparse
@@ -66,9 +67,7 @@ def _accuracy_rows(row: dict) -> list[tuple[str, int, int, int]]:
 
 
 def _floor_milli(tps: float) -> int:
-    return int(
-        (Decimal(str(tps)) * 1000).to_integral_value(rounding=ROUND_FLOOR)
-    )
+    return int((Decimal(str(tps)) * 1000).to_integral_value(rounding=ROUND_FLOOR))
 
 
 def _median_milli(vals: list[int]) -> int | None:
@@ -162,16 +161,12 @@ def _parse_report_value(cell: str) -> int | None:
     m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*%", s)
     if m:
         return int(
-            (Decimal(m.group(1)) * 10).quantize(
-                Decimal("1"), rounding=ROUND_HALF_UP
-            )
+            (Decimal(m.group(1)) * 10).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
         )
     m = re.fullmatch(r"(\d+(?:\.\d+)?)", s)
     if m:
         return int(
-            (Decimal(m.group(1)) * 1000).quantize(
-                Decimal("1"), rounding=ROUND_HALF_UP
-            )
+            (Decimal(m.group(1)) * 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
         )
     return None
 
@@ -210,9 +205,7 @@ def _report_lines(
                                     if _strip_cell(cell) not in _UNMEASURED_CELLS:
                                         saw_unparsed_cell = True
                                     continue
-                                out.append(
-                                    f"report_accuracy\t{tag}\t{bench}\t{value}"
-                                )
+                                out.append(f"report_accuracy\t{tag}\t{bench}\t{value}")
                     i += 1
                 continue
         i += 1
@@ -276,7 +269,10 @@ def generate(
         if vals:
             lines.append("speed_samples\t" + "\t".join([tag] + [str(v) for v in vals]))
             if median_milli is not None:
-                if summary_median is not None and abs(summary_median - median_milli) > 1:
+                if (
+                    summary_median is not None
+                    and abs(summary_median - median_milli) > 1
+                ):
                     raise ValueError(
                         f"speed median mismatch for {tag}: summary {summary_median} "
                         f"vs computed {median_milli}"
@@ -284,9 +280,7 @@ def generate(
                 lines.append(f"speed_median\t{tag}\t{median_milli}")
         vision_smoke = row.get("vision_smoke")
         smoke_ok = vision_smoke.get("ok") if isinstance(vision_smoke, dict) else None
-        lines.append(
-            f"vision\t{tag}\t{_flag(row.get('vision_ok'))}\t{_flag(smoke_ok)}"
-        )
+        lines.append(f"vision\t{tag}\t{_flag(row.get('vision_ok'))}\t{_flag(smoke_ok)}")
         not_measured = row.get("not_measured") or []
         if isinstance(not_measured, list):
             for item in not_measured:

@@ -8,6 +8,7 @@ Usage:
       --in-dir data/benchmarks/datasets --out-dir data/benchmarks/finetune \
       --benchmarks math500,mmlu_pro --format plain
 """
+
 from __future__ import annotations
 
 import argparse
@@ -17,8 +18,14 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 DEFAULT_IN_DIR = "data/benchmarks/datasets"
 DEFAULT_OUT_DIR = "data/benchmarks/finetune"
@@ -132,7 +139,14 @@ def normalize_tool_calls(answer):
     return calls
 
 
-_JSON_TYPES = {"dict": "object", "list": "array", "float": "number", "int": "integer", "str": "string", "bool": "boolean"}
+_JSON_TYPES = {
+    "dict": "object",
+    "list": "array",
+    "float": "number",
+    "int": "integer",
+    "str": "string",
+    "bool": "boolean",
+}
 
 
 def _normalize_schema_types(node):
@@ -197,7 +211,9 @@ def build_parts(rec):
         tools = normalize_tools((rec.get("metadata") or {}).get("tools") or [])
         user = prompt
         if tools:
-            user += "\n\nAvailable tools:\n" + json.dumps(tools, ensure_ascii=False, indent=2)
+            user += "\n\nAvailable tools:\n" + json.dumps(
+                tools, ensure_ascii=False, indent=2
+            )
         calls = normalize_tool_calls(answer)
         assistant = json.dumps(calls, ensure_ascii=False) if calls else answer
         return user, assistant
@@ -231,17 +247,25 @@ def render_qwen4(rec, reasoning_effort=None):
         assistant = {"role": "assistant", "content": None}
         if calls:
             assistant["tool_calls"] = [
-                {"type": "function", "function": {"name": call["name"], "arguments": call["arguments"]}}
+                {
+                    "type": "function",
+                    "function": {"name": call["name"], "arguments": call["arguments"]},
+                }
                 for call in calls
             ]
         else:
             assistant["content"] = str(rec.get("answer") or "")
         messages.append(assistant)
-        segments = encoder.encode(messages, tools=tools, reasoning_effort=reasoning_effort)
+        segments = encoder.encode(
+            messages, tools=tools, reasoning_effort=reasoning_effort
+        )
     else:
         user, assistant = build_parts(rec)
         segments = encoder.encode(
-            [{"role": "user", "content": user}, {"role": "assistant", "content": assistant}],
+            [
+                {"role": "user", "content": user},
+                {"role": "assistant", "content": assistant},
+            ],
             reasoning_effort=reasoning_effort,
         )
     return "".join(segment.text for segment in segments)
@@ -377,15 +401,21 @@ def run(args):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Build train/val fine-tune JSONL from benchmark JSONL.")
+    parser = argparse.ArgumentParser(
+        description="Build train/val fine-tune JSONL from benchmark JSONL."
+    )
     parser.add_argument("--in-dir", default=DEFAULT_IN_DIR)
     parser.add_argument("--out-dir", default=DEFAULT_OUT_DIR)
-    parser.add_argument("--benchmarks", default=None, help="comma-separated benchmark names or paths")
+    parser.add_argument(
+        "--benchmarks", default=None, help="comma-separated benchmark names or paths"
+    )
     parser.add_argument("--max-per-benchmark", type=int, default=0)
     parser.add_argument("--val-frac", type=float, default=0.05)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--include-eval-only", action="store_true")
-    parser.add_argument("--format", choices=["plain", "chatml", "qwen4"], default="plain")
+    parser.add_argument(
+        "--format", choices=["plain", "chatml", "qwen4"], default="plain"
+    )
     args = parser.parse_args(argv)
     summary = run(args)
     print("FINETUNE_DATA_DONE " + json.dumps(summary, ensure_ascii=False))

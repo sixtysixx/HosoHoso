@@ -1,5 +1,6 @@
 """A read of the engine's READY line or of the image encoder's pipe that never returns would hold the request turn
 for good. Each has a timeout; a process that stays silent is ended and the read raises."""
+
 from __future__ import annotations
 
 import io
@@ -47,44 +48,63 @@ class UntimedReads(unittest.TestCase):
             def popen(cmd, **kw):
                 procs.append(real([sys.executable, str(script), *cmd[1:]], **kw))
                 return procs[-1]
-            with mock.patch.object(process.subprocess, "Popen", popen), \
-                    mock.patch.object(process, "ENGINE_READY_S", 1.0):
+
+            with (
+                mock.patch.object(process.subprocess, "Popen", popen),
+                mock.patch.object(process, "ENGINE_READY_S", 1.0),
+            ):
                 t0 = time.monotonic()
                 with self.assertRaises(EngineStartError) as cm:
                     ProcessEngine("hosohoso", [])
             self.assertLess(time.monotonic() - t0, 30)
             self.assertIn("did not report READY within 1 s", str(cm.exception))
-            procs[0].wait(10)                                   # killed, not left running
+            procs[0].wait(10)  # killed, not left running
             self.assertIsNotNone(procs[0].poll())
 
     def test_vision_encode_read_times_out(self):
         silent = Silent()
         v = Vision.__new__(Vision)
-        v.dir, v.lock, v.cache, v.cache_bytes, v.pinned = Path(tempfile.mkdtemp(prefix="hosohoso-vision-test-")), threading.Lock(), {}, 0, {}
+        v.dir, v.lock, v.cache, v.cache_bytes, v.pinned = (
+            Path(tempfile.mkdtemp(prefix="hosohoso-vision-test-")),
+            threading.Lock(),
+            {},
+            0,
+            {},
+        )
         v.stopped = False
-        v.proc = SimpleNamespace(stdin=io.StringIO(), stdout=silent, kill=silent.kill,
-                                 poll=lambda: 1 if silent.killed else None)
+        v.proc = SimpleNamespace(
+            stdin=io.StringIO(),
+            stdout=silent,
+            kill=silent.kill,
+            poll=lambda: 1 if silent.killed else None,
+        )
         try:
             with mock.patch.object(vision, "VISION_ENCODE_S", 0.3):
                 with self.assertRaises(ValueError) as cm:
                     v.encode([b"png"])
             self.assertIn("said nothing for", str(cm.exception))
-            self.assertTrue(silent.killed)                      # ended: the next request starts a fresh one
+            self.assertTrue(silent.killed)  # ended: the next request starts a fresh one
             self.assertFalse(v.alive())
-            self.assertEqual(list(v.dir.glob("*.img")), [])     # the temporary image is removed
+            self.assertEqual(
+                list(v.dir.glob("*.img")), []
+            )  # the temporary image is removed
         finally:
             shutil.rmtree(v.dir)
 
     def test_vision_ready_read_times_out(self):
         silent = Silent()
-        proc = SimpleNamespace(stdin=io.StringIO(), stdout=silent, kill=silent.kill, poll=lambda: None)
+        proc = SimpleNamespace(
+            stdin=io.StringIO(), stdout=silent, kill=silent.kill, poll=lambda: None
+        )
         v = Vision.__new__(Vision)
         v.spawn = (["hosohoso-vision"], None, None)
         v.dir = Path(tempfile.mkdtemp(prefix="hosohoso-vision-test-"))
         try:
             # past lifeline.popen: the fake never ends, so in lifeline's list it would break the next reap()
-            with mock.patch.object(vision.lifeline, "popen", lambda *a, **k: proc), \
-                    mock.patch.object(vision, "VISION_READY_S", 0.3):
+            with (
+                mock.patch.object(vision.lifeline, "popen", lambda *a, **k: proc),
+                mock.patch.object(vision, "VISION_READY_S", 0.3),
+            ):
                 with self.assertRaises(RuntimeError) as cm:
                     v._start()
             self.assertIn("did not start", str(cm.exception))
@@ -95,7 +115,9 @@ class UntimedReads(unittest.TestCase):
 
     def test_a_vision_answer_in_time_is_unchanged(self):
         v = Vision.__new__(Vision)
-        v.proc = SimpleNamespace(stdout=SimpleNamespace(readline=lambda: "OK 7 1 1 1\n"))
+        v.proc = SimpleNamespace(
+            stdout=SimpleNamespace(readline=lambda: "OK 7 1 1 1\n")
+        )
         self.assertEqual(v._readline(5.0, "x"), "OK 7 1 1 1\n")
 
 

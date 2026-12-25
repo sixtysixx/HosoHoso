@@ -1,8 +1,10 @@
 """First-come admission to the batch slots among eligible requests."""
+
 from __future__ import annotations
 
 import itertools
 from collections.abc import Set
+
 
 class Waiter:
     __slots__ = ("ticket", "pinned_session")
@@ -14,6 +16,7 @@ class Waiter:
 
 class RoomWaiter:
     """A request's place in the line for KV room: `arrival` orders it, `ends` is the slot-end count when it last asked."""
+
     __slots__ = ("arrival", "ends")
 
     def __init__(self, arrival: int):
@@ -40,7 +43,14 @@ class AdmissionQueue:
         """Waiters pinned to a busy session keep their place without blocking free slots."""
         if not self.waiters:
             return True
-        first = next((waiter for waiter in self.waiters if waiter.pinned_session not in busy_sessions), None)
+        first = next(
+            (
+                waiter
+                for waiter in self.waiters
+                if waiter.pinned_session not in busy_sessions
+            ),
+            None,
+        )
         return first is w
 
     def arrive(self) -> RoomWaiter:

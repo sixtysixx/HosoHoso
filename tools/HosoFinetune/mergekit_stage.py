@@ -13,6 +13,7 @@ single tensor, preserves exact dtypes (including integer PLE metadata tensors),
 and copies base-only weights (such as vision towers missing from a text-only FT
 export). Use `--engine mergekit` to invoke `mergekit-yaml` directly.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -103,7 +104,9 @@ def _validate_args(
     epsilon: float | None,
 ) -> None:
     if method not in SUPPORTED_METHODS:
-        raise MergekitError(f"method must be one of {SUPPORTED_METHODS}, got {method!r}")
+        raise MergekitError(
+            f"method must be one of {SUPPORTED_METHODS}, got {method!r}"
+        )
     if not (0.0 <= weight <= 1.0):
         raise MergekitError(f"--weight must be between 0.0 and 1.0, got {weight}")
     if method in DENSITY_METHODS and not (0.0 < density <= 1.0):
@@ -120,7 +123,15 @@ def _parse_shard_size_bytes(spec: str | int) -> int:
     raw = str(spec).strip().upper()
     if not raw:
         return 5 * 1000 * 1000 * 1000
-    multipliers = {"K": 1000, "KB": 1000, "M": 1000**2, "MB": 1000**2, "G": 1000**3, "GB": 1000**3, "B": 1000**3}
+    multipliers = {
+        "K": 1000,
+        "KB": 1000,
+        "M": 1000**2,
+        "MB": 1000**2,
+        "G": 1000**3,
+        "GB": 1000**3,
+        "B": 1000**3,
+    }
     for suffix in ("KB", "MB", "GB", "K", "M", "G", "B"):
         if raw.endswith(suffix):
             num = raw[: -len(suffix)].strip()
@@ -156,43 +167,51 @@ def build_config(
 
     lines: list[str] = []
     if method == "slerp":
-        lines.extend([
-            "slices:",
-            "  - sources:",
-            f"      - model: {_yaml_scalar(base_model)}",
-            "      - model: " + _yaml_scalar(ft_model),
-            "merge_method: slerp",
-            f"base_model: {_yaml_scalar(base_model)}",
-            "parameters:",
-            f"  t: {weight:.6g}",
-        ])
+        lines.extend(
+            [
+                "slices:",
+                "  - sources:",
+                f"      - model: {_yaml_scalar(base_model)}",
+                "      - model: " + _yaml_scalar(ft_model),
+                "merge_method: slerp",
+                f"base_model: {_yaml_scalar(base_model)}",
+                "parameters:",
+                f"  t: {weight:.6g}",
+            ]
+        )
     elif method == "linear":
-        lines.extend([
-            "models:",
-            f"  - model: {_yaml_scalar(base_model)}",
-            "    parameters:",
-            f"      weight: {1.0 - weight:.6g}",
-            f"  - model: {_yaml_scalar(ft_model)}",
-            "    parameters:",
-            f"      weight: {weight:.6g}",
-            "merge_method: linear",
-        ])
+        lines.extend(
+            [
+                "models:",
+                f"  - model: {_yaml_scalar(base_model)}",
+                "    parameters:",
+                f"      weight: {1.0 - weight:.6g}",
+                f"  - model: {_yaml_scalar(ft_model)}",
+                "    parameters:",
+                f"      weight: {weight:.6g}",
+                "merge_method: linear",
+            ]
+        )
     else:
-        lines.extend([
-            "models:",
-            f"  - model: {_yaml_scalar(ft_model)}",
-            "    parameters:",
-            f"      weight: {weight:.6g}",
-        ])
+        lines.extend(
+            [
+                "models:",
+                f"  - model: {_yaml_scalar(ft_model)}",
+                "    parameters:",
+                f"      weight: {weight:.6g}",
+            ]
+        )
         if method in DENSITY_METHODS:
             lines.append(f"      density: {density:.6g}")
         if method in ("della", "della_linear") and epsilon is not None:
             lines.append(f"      epsilon: {epsilon:.6g}")
-        lines.extend([
-            f"merge_method: {method}",
-            f"base_model: {_yaml_scalar(base_model)}",
-            "parameters:",
-        ])
+        lines.extend(
+            [
+                f"merge_method: {method}",
+                f"base_model: {_yaml_scalar(base_model)}",
+                "parameters:",
+            ]
+        )
         if method in ("dare_ties", "ties", "della", "task_arithmetic"):
             lines.append(f"  normalize: {'true' if normalize else 'false'}")
         if method in ("dare_ties", "ties", "della"):
@@ -204,19 +223,25 @@ def build_config(
 
     lines.append(f"dtype: {_yaml_scalar(dtype)}")
     if tokenizer_source in ("base", "union"):
-        lines.extend([
-            "tokenizer:",
-            f"  source: {tokenizer_source}",
-        ])
+        lines.extend(
+            [
+                "tokenizer:",
+                f"  source: {tokenizer_source}",
+            ]
+        )
     elif tokenizer_source == "ft":
-        lines.extend([
-            "tokenizer:",
-            f"  source: {_yaml_scalar(ft_model)}",
-        ])
+        lines.extend(
+            [
+                "tokenizer:",
+                f"  source: {_yaml_scalar(ft_model)}",
+            ]
+        )
     return "\n".join(lines) + "\n"
 
 
-def _load_checkpoint_index(model_dir: Path) -> tuple[dict[str, str], dict[str, tuple[Path, int, dict]]]:
+def _load_checkpoint_index(
+    model_dir: Path,
+) -> tuple[dict[str, str], dict[str, tuple[Path, int, dict]]]:
     """Return (weight_map, shard_info) for a local safetensors directory."""
     index_path = model_dir / "model.safetensors.index.json"
     if index_path.is_file():
@@ -270,7 +295,9 @@ def _read_tensor_raw(
     return meta["dtype"], list(meta["shape"]), raw
 
 
-def _write_safetensors_shard(path: Path, tensors: list[tuple[str, str, list[int], bytes]]) -> int:
+def _write_safetensors_shard(
+    path: Path, tensors: list[tuple[str, str, list[int], bytes]]
+) -> int:
     header: dict[str, object] = {"__metadata__": {"format": "pt"}}
     offset = 0
     for name, dtype, shape, raw in tensors:
@@ -368,7 +395,9 @@ def _sparsify_delta_np(
     if method in ("della", "della_linear"):
         eps = 0.15 if epsilon is None else float(epsilon)
         if density + eps >= 1.0 or density - eps <= 0.0:
-            raise MergekitError("epsilon must satisfy 0 < density - epsilon and density + epsilon < 1")
+            raise MergekitError(
+                "epsilon must satisfy 0 < density - epsilon and density + epsilon < 1"
+            )
         abs_d = np.abs(delta)
         order = np.argsort(abs_d, kind="mergesort")
         ranks = np.empty_like(order, dtype=np.float32)
@@ -399,23 +428,31 @@ def _merge_tensor_chunk_np(
         return ft_arr
 
     if method == "linear":
-        return ((1.0 - weight) * base_arr + weight * ft_arr).astype(np.float32, copy=False)
+        return ((1.0 - weight) * base_arr + weight * ft_arr).astype(
+            np.float32, copy=False
+        )
 
     if method == "slerp":
         n0 = float(np.linalg.norm(base_arr))
         n1 = float(np.linalg.norm(ft_arr))
         if n0 < 1e-8 or n1 < 1e-8:
-            return ((1.0 - weight) * base_arr + weight * ft_arr).astype(np.float32, copy=False)
+            return ((1.0 - weight) * base_arr + weight * ft_arr).astype(
+                np.float32, copy=False
+            )
         dot = float(np.clip(np.dot(base_arr / n0, ft_arr / n1), -1.0, 1.0))
         if abs(dot) > 0.9995:
-            return ((1.0 - weight) * base_arr + weight * ft_arr).astype(np.float32, copy=False)
+            return ((1.0 - weight) * base_arr + weight * ft_arr).astype(
+                np.float32, copy=False
+            )
         theta_0 = math.acos(dot)
         sin_t0 = math.sin(theta_0)
         theta_t = theta_0 * weight
         s0 = math.sin(theta_0 - theta_t) / sin_t0
         s1 = math.sin(theta_t) / sin_t0
         unit = s0 * (base_arr / n0) + s1 * (ft_arr / n1)
-        return (unit * ((1.0 - weight) * n0 + weight * n1)).astype(np.float32, copy=False)
+        return (unit * ((1.0 - weight) * n0 + weight * n1)).astype(
+            np.float32, copy=False
+        )
 
     # Single-FT delta merge against base_model: delta = ft - base.
     # For both normalized and unnormalized single-model merges, MergeKit scales
@@ -423,12 +460,30 @@ def _merge_tensor_chunk_np(
     # We apply `weight` consistently so --merge-weight smoothly interpolates
     # between base (0.0) and sparsified FT (1.0).
     delta = ft_arr - base_arr
-    delta = _sparsify_delta_np(delta, method=method, density=density, epsilon=epsilon, seed=seed)
+    delta = _sparsify_delta_np(
+        delta, method=method, density=density, epsilon=epsilon, seed=seed
+    )
     return (base_arr + np.float32(weight) * delta).astype(np.float32, copy=False)
 
 
-def _copy_metadata_files(base_dir: Path, ft_dir: Path, out_dir: Path, *, tokenizer_source: str, copy_tokenizer: bool) -> None:
-    tok_prefixes = ("tokenizer", "vocab", "merges", "special_tokens", "added_tokens", "chat_template", "preprocessor", "video_preprocessor")
+def _copy_metadata_files(
+    base_dir: Path,
+    ft_dir: Path,
+    out_dir: Path,
+    *,
+    tokenizer_source: str,
+    copy_tokenizer: bool,
+) -> None:
+    tok_prefixes = (
+        "tokenizer",
+        "vocab",
+        "merges",
+        "special_tokens",
+        "added_tokens",
+        "chat_template",
+        "preprocessor",
+        "video_preprocessor",
+    )
     for src in base_dir.iterdir():
         if src.is_dir():
             if copy_tokenizer and src.name == "tokenizer-compat":
@@ -469,7 +524,6 @@ def _run_native_merge(
     log_fh=None,
 ) -> dict:
     """Stream-merge two local safetensors checkpoints tensor by tensor with bounded RAM."""
-    import numpy as np
 
     def _log(msg: str) -> None:
         print(msg, flush=True)
@@ -533,11 +587,16 @@ def _run_native_merge(
         else:
             f_dtype, f_shape, f_raw = _read_tensor_raw(ft_shards, ft_wm, key)
             if f_shape != b_shape:
-                raise MergekitError(f"shape mismatch for {key!r}: base={b_shape} ft={f_shape}")
+                raise MergekitError(
+                    f"shape mismatch for {key!r}: base={b_shape} ft={f_shape}"
+                )
             if b_raw == f_raw and b_dtype == f_dtype:
                 out_raw = b_raw
                 copied_identical += 1
-            elif b_dtype not in FLOAT_SAFETENSORS_DTYPES or f_dtype not in FLOAT_SAFETENSORS_DTYPES:
+            elif (
+                b_dtype not in FLOAT_SAFETENSORS_DTYPES
+                or f_dtype not in FLOAT_SAFETENSORS_DTYPES
+            ):
                 out_raw = b_raw
                 copied_nonfloat += 1
             else:
@@ -545,24 +604,40 @@ def _run_native_merge(
                     b_arr = _bytes_to_f32(b_raw, b_dtype)
                     f_arr = _bytes_to_f32(f_raw, f_dtype)
                     merged = _merge_tensor_chunk_np(
-                        b_arr, f_arr,
-                        method=method, weight=weight, density=density,
-                        epsilon=epsilon, seed=_tensor_seed(seed, key),
+                        b_arr,
+                        f_arr,
+                        method=method,
+                        weight=weight,
+                        density=density,
+                        epsilon=epsilon,
+                        seed=_tensor_seed(seed, key),
                     )
                     out_raw = _f32_to_bytes(merged, b_dtype)
                     del b_arr, f_arr, merged
                 else:
                     # Process large MoE/embedding tensors in bounded float32 chunks.
-                    elem_bytes_b = len(b_raw) // max(1, math.prod(b_shape)) if b_shape else len(b_raw)
-                    elem_bytes_f = len(f_raw) // max(1, math.prod(f_shape)) if f_shape else len(f_raw)
+                    elem_bytes_b = (
+                        len(b_raw) // max(1, math.prod(b_shape))
+                        if b_shape
+                        else len(b_raw)
+                    )
+                    elem_bytes_f = (
+                        len(f_raw) // max(1, math.prod(f_shape))
+                        if f_shape
+                        else len(f_raw)
+                    )
                     n_elems = math.prod(b_shape) if b_shape else 1
                     if n_elems <= chunk_elems or elem_bytes_b == 0 or elem_bytes_f == 0:
                         b_arr = _bytes_to_f32(b_raw, b_dtype)
                         f_arr = _bytes_to_f32(f_raw, f_dtype)
                         merged = _merge_tensor_chunk_np(
-                            b_arr, f_arr,
-                            method=method, weight=weight, density=density,
-                            epsilon=epsilon, seed=_tensor_seed(seed, key),
+                            b_arr,
+                            f_arr,
+                            method=method,
+                            weight=weight,
+                            density=density,
+                            epsilon=epsilon,
+                            seed=_tensor_seed(seed, key),
                         )
                         out_raw = _f32_to_bytes(merged, b_dtype)
                         del b_arr, f_arr, merged
@@ -576,9 +651,13 @@ def _run_native_merge(
                             b_arr = _bytes_to_f32(b_slice, b_dtype)
                             f_arr = _bytes_to_f32(f_slice, f_dtype)
                             merged = _merge_tensor_chunk_np(
-                                b_arr, f_arr,
-                                method=method, weight=weight, density=density,
-                                epsilon=epsilon, seed=t_seed + c_idx,
+                                b_arr,
+                                f_arr,
+                                method=method,
+                                weight=weight,
+                                density=density,
+                                epsilon=epsilon,
+                                seed=t_seed + c_idx,
                             )
                             chunks.extend(_f32_to_bytes(merged, b_dtype))
                             del b_arr, f_arr, merged
@@ -625,7 +704,13 @@ def _run_native_merge(
             encoding="utf-8",
         )
 
-    _copy_metadata_files(base_dir, ft_dir, out_dir, tokenizer_source=tokenizer_source, copy_tokenizer=copy_tokenizer)
+    _copy_metadata_files(
+        base_dir,
+        ft_dir,
+        out_dir,
+        tokenizer_source=tokenizer_source,
+        copy_tokenizer=copy_tokenizer,
+    )
     return {
         "tensors_total": total_keys,
         "tensors_merged": merged_count,
@@ -639,13 +724,20 @@ def _run_native_merge(
 
 def _select_engine(engine: str, base_model: str, ft_model: str, binary) -> str:
     if engine not in SUPPORTED_ENGINES:
-        raise MergekitError(f"--engine must be one of {SUPPORTED_ENGINES}, got {engine!r}")
+        raise MergekitError(
+            f"--engine must be one of {SUPPORTED_ENGINES}, got {engine!r}"
+        )
     if binary is not None and engine == "auto":
         return "mergekit"
     if engine == "auto":
         b_path = Path(base_model)
         f_path = Path(ft_model)
-        if b_path.is_dir() and f_path.is_dir() and checkpoint_is_ready(b_path) and checkpoint_is_ready(f_path):
+        if (
+            b_path.is_dir()
+            and f_path.is_dir()
+            and checkpoint_is_ready(b_path)
+            and checkpoint_is_ready(f_path)
+        ):
             return "native"
         return "mergekit"
     return engine
@@ -680,9 +772,17 @@ def run_mergekit(
 ) -> dict:
     """Write a MergeKit YAML config and execute either native streaming merge or mergekit-yaml."""
     out_dir = Path(out_dir).resolve()
-    base_val = str(Path(base_model).resolve()) if Path(base_model).exists() else str(base_model)
+    base_val = (
+        str(Path(base_model).resolve())
+        if Path(base_model).exists()
+        else str(base_model)
+    )
     ft_val = str(Path(ft_model).resolve()) if Path(ft_model).exists() else str(ft_model)
-    config_file = Path(config_path).resolve() if config_path else out_dir.parent / f"{out_dir.name}.mergekit.yaml"
+    config_file = (
+        Path(config_path).resolve()
+        if config_path
+        else out_dir.parent / f"{out_dir.name}.mergekit.yaml"
+    )
     params_file = out_dir / "mergekit-params.json"
     log_path = out_dir.parent / f"{out_dir.name}.mergekit.log"
 
@@ -782,9 +882,13 @@ def run_mergekit(
         config_file.write_text(config_text, encoding="utf-8")
         started = time.monotonic()
         with log_path.open("a", encoding="utf-8", errors="replace") as log_fh:
-            log_fh.write(f"\n=== mergekit stage (native-streaming) {time.strftime('%Y-%m-%d %H:%M:%S')} ===\n")
+            log_fh.write(
+                f"\n=== mergekit stage (native-streaming) {time.strftime('%Y-%m-%d %H:%M:%S')} ===\n"
+            )
             log_fh.write(f"base: {base_val}\nft: {ft_val}\nout: {out_dir}\n")
-            log_fh.write(f"method={method} weight={weight} density={density} seed={seed}\n")
+            log_fh.write(
+                f"method={method} weight={weight} density={density} seed={seed}\n"
+            )
             log_fh.flush()
             stats = _run_native_merge(
                 Path(base_val),
@@ -803,7 +907,9 @@ def run_mergekit(
         result["duration_s"] = round(time.monotonic() - started, 3)
         result["returncode"] = 0
         result["stats"] = stats
-        params_file.write_text(json.dumps(want_params, indent=2, sort_keys=True), encoding="utf-8")
+        params_file.write_text(
+            json.dumps(want_params, indent=2, sort_keys=True), encoding="utf-8"
+        )
         result["status"] = "ok"
         print(
             f"MergeKit checkpoint saved: {out_dir} "
@@ -843,16 +949,22 @@ def run_mergekit(
             )
             rc = proc.returncode
         except subprocess.TimeoutExpired:
-            result.update({
-                "status": "timeout",
-                "returncode": None,
-                "duration_s": round(time.monotonic() - started, 3),
-                "error": f"timeout after {timeout}s",
-            })
-            raise MergekitError(f"MergeKit timed out after {timeout}s; see {log_path}") from None
+            result.update(
+                {
+                    "status": "timeout",
+                    "returncode": None,
+                    "duration_s": round(time.monotonic() - started, 3),
+                    "error": f"timeout after {timeout}s",
+                }
+            )
+            raise MergekitError(
+                f"MergeKit timed out after {timeout}s; see {log_path}"
+            ) from None
         except OSError as exc:
             result.update({"status": "error", "returncode": None, "error": str(exc)})
-            raise MergekitError(f"cannot run MergeKit ({' '.join(command)}): {exc}") from exc
+            raise MergekitError(
+                f"cannot run MergeKit ({' '.join(command)}): {exc}"
+            ) from exc
 
     duration = round(time.monotonic() - started, 3)
     result["duration_s"] = duration
@@ -860,7 +972,9 @@ def run_mergekit(
     if rc != 0:
         tail = ""
         try:
-            tail = log_path.read_text(encoding="utf-8", errors="replace")[-1500:].strip()
+            tail = log_path.read_text(encoding="utf-8", errors="replace")[
+                -1500:
+            ].strip()
         except OSError:
             pass
         result["status"] = "error"
@@ -873,9 +987,14 @@ def run_mergekit(
             f"MergeKit finished but no saved Hugging Face checkpoint was found in {out_dir}"
         )
 
-    params_file.write_text(json.dumps(want_params, indent=2, sort_keys=True), encoding="utf-8")
+    params_file.write_text(
+        json.dumps(want_params, indent=2, sort_keys=True), encoding="utf-8"
+    )
     result.update({"status": "ok"})
-    print(f"MergeKit checkpoint saved: {out_dir} (method={method}, weight={weight}, density={density})", flush=True)
+    print(
+        f"MergeKit checkpoint saved: {out_dir} (method={method}, weight={weight}, density={density})",
+        flush=True,
+    )
     return result
 
 
@@ -886,34 +1005,80 @@ def main(argv: list[str] | None = None) -> int:
             "MergeKit (default: dare_ties) to recover base reasoning while keeping FT gains."
         )
     )
-    parser.add_argument("--base", required=True, help="Base Hugging Face model ID or local checkpoint dir")
-    parser.add_argument("--ft", required=True, help="Fine-tuned Hugging Face checkpoint dir")
-    parser.add_argument("--out-dir", required=True, help="Output directory for the merged HF checkpoint")
+    parser.add_argument(
+        "--base",
+        required=True,
+        help="Base Hugging Face model ID or local checkpoint dir",
+    )
+    parser.add_argument(
+        "--ft", required=True, help="Fine-tuned Hugging Face checkpoint dir"
+    )
+    parser.add_argument(
+        "--out-dir", required=True, help="Output directory for the merged HF checkpoint"
+    )
     parser.add_argument("--method", default=DEFAULT_METHOD, choices=SUPPORTED_METHODS)
-    parser.add_argument("--engine", default=DEFAULT_ENGINE, choices=SUPPORTED_ENGINES,
-                        help="auto (native streaming for local safetensors), native, or mergekit")
-    parser.add_argument("--weight", type=float, default=DEFAULT_WEIGHT,
-                        help="Fine-tune blend weight in [0, 1] (base gets 1 - weight; default: 0.5)")
-    parser.add_argument("--density", type=float, default=DEFAULT_DENSITY,
-                        help="Task-vector density for DARE/TIES/DELLA methods in (0, 1] (default: 0.5)")
-    parser.add_argument("--epsilon", type=float, default=None,
-                        help="Optional DELLA epsilon in (0, 1]")
-    parser.add_argument("--dtype", default=DEFAULT_DTYPE, help="Output dtype (default: bfloat16)")
-    parser.add_argument("--seed", type=int, default=0, help="Deterministic RNG seed for DARE/DELLA masks")
-    parser.add_argument("--no-normalize", action="store_true", help="Disable task-vector normalization")
-    parser.add_argument("--no-int8-mask", action="store_true", help="Disable int8_mask for TIES/DARE-TIES/DELLA")
-    parser.add_argument("--tokenizer-source", default="base", choices=("base", "union", "ft"))
+    parser.add_argument(
+        "--engine",
+        default=DEFAULT_ENGINE,
+        choices=SUPPORTED_ENGINES,
+        help="auto (native streaming for local safetensors), native, or mergekit",
+    )
+    parser.add_argument(
+        "--weight",
+        type=float,
+        default=DEFAULT_WEIGHT,
+        help="Fine-tune blend weight in [0, 1] (base gets 1 - weight; default: 0.5)",
+    )
+    parser.add_argument(
+        "--density",
+        type=float,
+        default=DEFAULT_DENSITY,
+        help="Task-vector density for DARE/TIES/DELLA methods in (0, 1] (default: 0.5)",
+    )
+    parser.add_argument(
+        "--epsilon", type=float, default=None, help="Optional DELLA epsilon in (0, 1]"
+    )
+    parser.add_argument(
+        "--dtype", default=DEFAULT_DTYPE, help="Output dtype (default: bfloat16)"
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=0,
+        help="Deterministic RNG seed for DARE/DELLA masks",
+    )
+    parser.add_argument(
+        "--no-normalize", action="store_true", help="Disable task-vector normalization"
+    )
+    parser.add_argument(
+        "--no-int8-mask",
+        action="store_true",
+        help="Disable int8_mask for TIES/DARE-TIES/DELLA",
+    )
+    parser.add_argument(
+        "--tokenizer-source", default="base", choices=("base", "union", "ft")
+    )
     parser.add_argument("--no-copy-tokenizer", action="store_true")
     parser.add_argument("--no-lazy-unpickle", action="store_true")
     parser.add_argument("--no-low-cpu-memory", action="store_true")
     parser.add_argument("--out-shard-size", default="5B")
     parser.add_argument("--allow-crimes", action="store_true")
     parser.add_argument("--config", default=None, help="Optional YAML output path")
-    parser.add_argument("--mergekit-bin", default=None, help="Explicit mergekit-yaml executable path")
+    parser.add_argument(
+        "--mergekit-bin", default=None, help="Explicit mergekit-yaml executable path"
+    )
     parser.add_argument("--timeout", type=float, default=None)
-    parser.add_argument("--force", action="store_true", help="Re-run even if matching output exists")
-    parser.add_argument("--dry-run", action="store_true", help="Print config path and command without running")
-    parser.add_argument("--json", action="store_true", help="Print structured JSON result")
+    parser.add_argument(
+        "--force", action="store_true", help="Re-run even if matching output exists"
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print config path and command without running",
+    )
+    parser.add_argument(
+        "--json", action="store_true", help="Print structured JSON result"
+    )
     args = parser.parse_args(argv)
 
     try:

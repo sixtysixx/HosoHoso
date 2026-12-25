@@ -3,6 +3,7 @@ run in the background, so the page and /v1/models are up at once.
 
 A slot is one configured model: `starting` until its checks finish, then `ready` (its Service is on the router) or
 `failed` (the reason is kept). A request for a model that is not registered yet waits for its slot, bounded."""
+
 from __future__ import annotations
 
 import threading
@@ -12,8 +13,10 @@ from dataclasses import dataclass, field
 from server.engine.image_source import ImageSources
 from server.security import LOOPBACK_NAMES
 
-REGISTER_WAIT_S = 60.0      # how long a request waits for its model's registration before a 503
-RETRY_AFTER_S = 5           # the Retry-After of that 503
+REGISTER_WAIT_S = (
+    60.0  # how long a request waits for its model's registration before a 503
+)
+RETRY_AFTER_S = 5  # the Retry-After of that 503
 STARTING, READY, FAILED = "starting", "ready", "failed"
 
 
@@ -30,15 +33,17 @@ class Shared:
         self.max_payload = 256 << 20
         self.trusted_origins: list[str] = []
         self.allowed_hosts: list[str] = []
-        self.health_loading_503 = False               # --health-loading 503: /health answers 503 while a model loads
+        self.health_loading_503 = (
+            False  # --health-loading 503: /health answers 503 while a model loads
+        )
         self.host_names: set[str] = set(LOOPBACK_NAMES)
         self.telemetry = None
 
 
 @dataclass
 class Slot:
-    name: str                                   # the id /v1/models lists: the alias, else the model file's name
-    file: str                                   # the model file's name, a request route too
+    name: str  # the id /v1/models lists: the alias, else the model file's name
+    file: str  # the model file's name, a request route too
     state: str = STARTING
     error: str | None = None
     svc: object | None = None
@@ -52,10 +57,15 @@ class Slot:
 class Registry:
     def __init__(self, entries: list[tuple[str, str] | tuple[str, str, int]]):
         """`entries`: (name, model file name[, configured max_context]) of each configured model, in order."""
-        self.slots = [Slot(e[0], e[1], max_context=int(e[2]) if len(e) > 2 else 0) for e in entries]
+        self.slots = [
+            Slot(e[0], e[1], max_context=int(e[2]) if len(e) > 2 else 0)
+            for e in entries
+        ]
         self.cv = threading.Condition()
-        self.done = False                       # every slot has left `starting`
-        self.fatal: str | None = None           # a failure of the whole start, not of one model: the server ends
+        self.done = False  # every slot has left `starting`
+        self.fatal: str | None = (
+            None  # a failure of the whole start, not of one model: the server ends
+        )
 
     def slot_for(self, name) -> Slot | None:
         if isinstance(name, str):
@@ -67,7 +77,12 @@ class Registry:
     def ready(self, index: int, svc) -> None:
         with self.cv:
             slot = self.slots[index]
-            slot.state, slot.svc, slot.names, slot.name = READY, svc, svc.served_names(), svc.model
+            slot.state, slot.svc, slot.names, slot.name = (
+                READY,
+                svc,
+                svc.served_names(),
+                svc.model,
+            )
             self.cv.notify_all()
 
     def failed(self, index: int, why: str) -> None:
@@ -107,15 +122,33 @@ class Registry:
         """Where the registration stands, for /v1/status and the page."""
         with self.cv:
             checked = sum(s.state != STARTING for s in self.slots)
-            return {"state": "ready" if self.done else "starting", "total": len(self.slots), "checked": checked,
-                    "failed": [{"model": s.name, "error": s.error} for s in self.slots if s.state == FAILED]}
+            return {
+                "state": "ready" if self.done else "starting",
+                "total": len(self.slots),
+                "checked": checked,
+                "failed": [
+                    {"model": s.name, "error": s.error}
+                    for s in self.slots
+                    if s.state == FAILED
+                ],
+            }
 
     def placeholder(self, slot: Slot, created: float) -> dict:
         """A model row of /v1/models for a slot with no Service: straight from the config, with its state. The
         model's own facts (its effort tiers, read from its file) wait for its registration."""
-        status = {"value": FAILED, "error": slot.error} if slot.state == FAILED else {"value": STARTING}
-        row = {"id": slot.name, "object": "model", "created": int(created), "owned_by": "hosohoso",
-               "status": status, "meta": {"n_ctx": slot.max_context}}
+        status = (
+            {"value": FAILED, "error": slot.error}
+            if slot.state == FAILED
+            else {"value": STARTING}
+        )
+        row = {
+            "id": slot.name,
+            "object": "model",
+            "created": int(created),
+            "owned_by": "hosohoso",
+            "status": status,
+            "meta": {"n_ctx": slot.max_context},
+        }
         if slot.max_context:
             row["context_length"] = slot.max_context
         return row

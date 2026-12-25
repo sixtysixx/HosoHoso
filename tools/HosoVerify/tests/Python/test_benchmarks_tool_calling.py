@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Deterministic tests for tools/HosoBench/benchmarks/tool_calling.py."""
+
 from __future__ import annotations
 
 import json
@@ -12,7 +13,10 @@ from pathlib import Path
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 ROOT = Path(__file__).resolve().parents[4]
 BENCH_DIR = ROOT / "tools" / "HosoBench" / "benchmarks"
 sys.path.insert(0, str(BENCH_DIR))
@@ -60,7 +64,9 @@ class CaseDefinitionTests(unittest.TestCase):
         records = {r["id"]: r for r in tc.build_records()}
         for case in tc.CASES:
             record = records[f"tool_calling:{case['name']}"]
-            tool_calls = [_openai_tool_call(c["name"], c["arguments"]) for c in case["expected"]]
+            tool_calls = [
+                _openai_tool_call(c["name"], c["arguments"]) for c in case["expected"]
+            ]
             score, detail = rb.score_example(
                 record, "", tool_calls=tool_calls if tool_calls else None
             )
@@ -69,13 +75,17 @@ class CaseDefinitionTests(unittest.TestCase):
     def test_malformed_arguments_rejected(self):
         record = {
             "task_type": "tool_call",
-            "answer": json.dumps([{"name": "get_weather", "arguments": {"city": "Paris", "days": 3}}]),
+            "answer": json.dumps(
+                [{"name": "get_weather", "arguments": {"city": "Paris", "days": 3}}]
+            ),
         }
-        bad = [{
-            "id": "call_1",
-            "type": "function",
-            "function": {"name": "get_weather", "arguments": "{not json"},
-        }]
+        bad = [
+            {
+                "id": "call_1",
+                "type": "function",
+                "function": {"name": "get_weather", "arguments": "{not json"},
+            }
+        ]
         score, detail = rb.score_example(record, "", tool_calls=bad)
         self.assertEqual(score, 0)
         self.assertEqual(detail["reason"], "unparseable_tool_calls")
@@ -83,21 +93,31 @@ class CaseDefinitionTests(unittest.TestCase):
     def test_bfcl_list_of_accepted_values(self):
         record = {
             "task_type": "tool_call",
-            "answer": json.dumps([{"get_user_info": {"user_id": [7890], "unit": ["fahrenheit", ""]}}]),
+            "answer": json.dumps(
+                [{"get_user_info": {"user_id": [7890], "unit": ["fahrenheit", ""]}}]
+            ),
         }
-        calls = [_openai_tool_call("get_user_info", {"user_id": 7890, "unit": "fahrenheit"})]
+        calls = [
+            _openai_tool_call("get_user_info", {"user_id": 7890, "unit": "fahrenheit"})
+        ]
         self.assertEqual(rb.score_example(record, "", tool_calls=calls)[0], 1)
         # Omitted optional arg when "" is accepted
         calls_omit = [_openai_tool_call("get_user_info", {"user_id": 7890})]
         self.assertEqual(rb.score_example(record, "", tool_calls=calls_omit)[0], 1)
         # Wrong value still rejected
-        calls_bad = [_openai_tool_call("get_user_info", {"user_id": 9999, "unit": "fahrenheit"})]
+        calls_bad = [
+            _openai_tool_call("get_user_info", {"user_id": 9999, "unit": "fahrenheit"})
+        ]
         self.assertEqual(rb.score_example(record, "", tool_calls=calls_bad)[0], 0)
 
     def test_write_dataset_schema(self):
         with tempfile.TemporaryDirectory() as td:
             dest = tc.write_dataset(Path(td) / "tool_calling.jsonl")
-            lines = [json.loads(l) for l in dest.read_text(encoding="utf-8").splitlines() if l.strip()]
+            lines = [
+                json.loads(l)
+                for l in dest.read_text(encoding="utf-8").splitlines()
+                if l.strip()
+            ]
         self.assertEqual(len(lines), len(tc.CASES))
         for record in lines:
             self.assertEqual(record["benchmark"], "tool_calling")
@@ -118,26 +138,38 @@ class _LiveHandler(BaseHTTPRequestHandler):
         prompt = body["messages"][0]["content"]
         tool_calls = None
         if "weather in Paris for the next 3 days" in prompt:
-            tool_calls = [_openai_tool_call("get_weather", {"city": "Paris", "days": 3})]
+            tool_calls = [
+                _openai_tool_call("get_weather", {"city": "Paris", "days": 3})
+            ]
         elif "Make both tool calls" in prompt:
             tool_calls = [
                 _openai_tool_call("get_weather", {"city": "Paris", "days": 1}),
                 _openai_tool_call("get_time", {"city": "Tokyo"}),
             ]
         elif "Design review" in prompt:
-            tool_calls = [_openai_tool_call("create_event", {
-                "title": "Design review",
-                "all_day": True,
-                "tags": ["work", "review"],
-                "metadata": {"priority": 1, "owner": "team"},
-            })]
-        message = {"role": "assistant", "content": None if tool_calls else "No tool needed."}
+            tool_calls = [
+                _openai_tool_call(
+                    "create_event",
+                    {
+                        "title": "Design review",
+                        "all_day": True,
+                        "tags": ["work", "review"],
+                        "metadata": {"priority": 1, "owner": "team"},
+                    },
+                )
+            ]
+        message = {
+            "role": "assistant",
+            "content": None if tool_calls else "No tool needed.",
+        }
         if tool_calls:
             message["tool_calls"] = tool_calls
-        payload = json.dumps({
-            "id": "chatcmpl-tool-test",
-            "choices": [{"index": 0, "message": message}],
-        }).encode("utf-8")
+        payload = json.dumps(
+            {
+                "id": "chatcmpl-tool-test",
+                "choices": [{"index": 0, "message": message}],
+            }
+        ).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(payload)))
@@ -163,7 +195,9 @@ class LiveToolCallingTests(unittest.TestCase):
 
     def test_live_run_sends_tools_and_passes_all_cases(self):
         _LiveHandler.requests = []
-        result = tc.run_live(f"http://127.0.0.1:{self.port}/v1", "test-model", timeout=10)
+        result = tc.run_live(
+            f"http://127.0.0.1:{self.port}/v1", "test-model", timeout=10
+        )
         self.assertEqual(result["total"], len(tc.CASES))
         self.assertEqual(result["passed"], len(tc.CASES))
         self.assertEqual(len(_LiveHandler.requests), len(tc.CASES))

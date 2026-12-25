@@ -3,6 +3,7 @@ parts become the text and image items every API's content is made of. A PDF give
 with little or no text gives its main embedded image (a scan, a slide's picture) to the vision encoder too. Plain-text documents
 give their text. Reading the same bytes again is a cache hit, so a document resent on every turn of a conversation
 renders the same prompt and costs no second parse."""
+
 from __future__ import annotations
 
 import base64
@@ -23,26 +24,45 @@ from xml.etree import ElementTree
 from server.engine.image_source import ImageRefused, ImageSources, load_image
 
 DOCUMENT_PARTS = ("document", "file", "input_file")
-MAX_DOCUMENT_BYTES = 64 << 20       # one document's bytes after base64
-MAX_PAGES = 600                     # pages read from one PDF
-MIN_SCAN_PIXELS = 64 * 64           # a smaller image on a page without text is decoration, not the page
-SPARSE_TEXT = 200                   # a page with less text is read with its main image too (a stamped scan, a slide)
-MIN_PICTURE_PIXELS = 512 * 512      # the main image of a page that has some text must be this large
+MAX_DOCUMENT_BYTES = 64 << 20  # one document's bytes after base64
+MAX_PAGES = 600  # pages read from one PDF
+MIN_SCAN_PIXELS = (
+    64 * 64
+)  # a smaller image on a page without text is decoration, not the page
+SPARSE_TEXT = 200  # a page with less text is read with its main image too (a stamped scan, a slide)
+MIN_PICTURE_PIXELS = (
+    512 * 512
+)  # the main image of a page that has some text must be this large
 _CACHE_ENTRIES = 32
 
 _cache: OrderedDict[str, tuple] = OrderedDict()
 _cache_lock = threading.Lock()
-_request = threading.local()                # the image-source policy of the request this thread serves
-_parses = threading.Semaphore(2)            # PDFs are parsed outside the request turn: this bounds the CPU and memory
-_OFFICE_TYPES = {"application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word (.docx)",
-                 "application/vnd.openxmlformats-officedocument.presentationml.presentation": "PowerPoint (.pptx)",
-                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "Excel (.xlsx)"}
-MAX_PART_BYTES = 64 << 20           # one XML part of an Office file, unpacked
-MAX_OFFICE_BYTES = 64 << 20         # all XML parts read from one Office file together, unpacked
-MAX_OFFICE_ENTRIES = 10000          # archive entries allowed in one Office zip file
-MAX_OFFICE_PARTS = 1000             # XML parts read from one Office file (guards repeated refs)
-_TEXT_TYPES = ("application/json", "application/xml", "application/x-yaml", "application/yaml", "application/csv",
-               "application/javascript", "application/x-sh")
+_request = (
+    threading.local()
+)  # the image-source policy of the request this thread serves
+_parses = threading.Semaphore(
+    2
+)  # PDFs are parsed outside the request turn: this bounds the CPU and memory
+_OFFICE_TYPES = {
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word (.docx)",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": "PowerPoint (.pptx)",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "Excel (.xlsx)",
+}
+MAX_PART_BYTES = 64 << 20  # one XML part of an Office file, unpacked
+MAX_OFFICE_BYTES = (
+    64 << 20
+)  # all XML parts read from one Office file together, unpacked
+MAX_OFFICE_ENTRIES = 10000  # archive entries allowed in one Office zip file
+MAX_OFFICE_PARTS = 1000  # XML parts read from one Office file (guards repeated refs)
+_TEXT_TYPES = (
+    "application/json",
+    "application/xml",
+    "application/x-yaml",
+    "application/yaml",
+    "application/csv",
+    "application/javascript",
+    "application/x-sh",
+)
 
 
 def is_document(part) -> bool:
@@ -101,7 +121,9 @@ def _url_name(source: str) -> str:
     if re.match(r"[a-zA-Z][a-zA-Z0-9+.-]+://", source):
         try:
             parts = urllib.parse.urlsplit(source)
-            path = urllib.parse.unquote(parts.path or (parts.netloc if parts.scheme.lower() == "file" else ""))
+            path = urllib.parse.unquote(
+                parts.path or (parts.netloc if parts.scheme.lower() == "file" else "")
+            )
         except ValueError:
             path = ""
     return re.split(r"[\\/]", path.rstrip("\\/"))[-1] or "document"
@@ -110,22 +132,28 @@ def _url_name(source: str) -> str:
 # ------------------------------------------------------------------------------------------------ the part shapes
 def _document_items(part: dict) -> tuple:
     kind = part["type"]
-    if kind == "document":                                   # Anthropic Messages
+    if kind == "document":  # Anthropic Messages
         return _anthropic(part)
-    spec = part.get("file") if kind == "file" else part      # Chat Completions nests the fields under "file"
+    spec = (
+        part.get("file") if kind == "file" else part
+    )  # Chat Completions nests the fields under "file"
     if not isinstance(spec, dict):
-        raise ValueError(f"a {kind} part needs a \"file\" object with file_data")
+        raise ValueError(f'a {kind} part needs a "file" object with file_data')
     name = _given(spec.get("filename")) or "document"
     if spec.get("file_data"):
         media, data = _data_url(spec["file_data"], kind)
         return _read(data, media, name, None, spec.get("pages"))
     if spec.get("file_id"):
-        raise ValueError(f"{kind}: this server keeps no files, so a file_id cannot be read; send the file's bytes "
-                         "as file_data (a data: URL)")
+        raise ValueError(
+            f"{kind}: this server keeps no files, so a file_id cannot be read; send the file's bytes "
+            "as file_data (a data: URL)"
+        )
     if isinstance(spec.get("file_url"), str) and spec["file_url"]:
         name = _given(spec.get("filename")) or _url_name(spec["file_url"])
         return _read(_fetch(spec["file_url"], name), "", name, None, spec.get("pages"))
-    raise ValueError(f"a {kind} part needs file_data (a data: URL with the file's bytes) or file_url")
+    raise ValueError(
+        f"a {kind} part needs file_data (a data: URL with the file's bytes) or file_url"
+    )
 
 
 def _anthropic(part: dict) -> tuple:
@@ -139,25 +167,34 @@ def _anthropic(part: dict) -> tuple:
         media = src.get("media_type")
         if media is not None and not isinstance(media, str):
             raise ValueError("a document's source.media_type must be a string")
-        return _read(_b64(src.get("data"), "document source.data"), media or "", name, context,
-                     part.get("pages"))
+        return _read(
+            _b64(src.get("data"), "document source.data"),
+            media or "",
+            name,
+            context,
+            part.get("pages"),
+        )
     if kind == "text":
         if not isinstance(src.get("data"), str):
             raise ValueError("a text document's source.data must be a string")
         return (_text_item(_wrap(name, None, context, _clean(src["data"]))),)
-    if kind == "content":                                   # the client's own text and image blocks
+    if kind == "content":  # the client's own text and image blocks
         body = src.get("content")
         if isinstance(body, str):
             return (_text_item(_wrap(name, None, context, body)),)
         if not isinstance(body, list):
-            raise ValueError("a content document's source.content must be a string or a list of blocks")
+            raise ValueError(
+                "a content document's source.content must be a string or a list of blocks"
+            )
         head, tail = _header(name, None, context), "\n</document>"
         items = [_text_item(head)]
         for block in body:
             if isinstance(block, dict) and block.get("type") == "text":
                 text = block.get("text")
                 if text is not None and not isinstance(text, str):
-                    raise ValueError("a content document's text block must have a string text")
+                    raise ValueError(
+                        "a content document's text block must have a string text"
+                    )
                 items.append(_text_item(text or ""))
             elif isinstance(block, dict) and block.get("type") == "image":
                 items.append(block)
@@ -166,14 +203,18 @@ def _anthropic(part: dict) -> tuple:
         items.append(_text_item(tail))
         return tuple(items)
     if kind == "file":
-        raise ValueError("document: this server keeps no files, so a file_id cannot be read; send the file's bytes "
-                         "as a base64 source")
+        raise ValueError(
+            "document: this server keeps no files, so a file_id cannot be read; send the file's bytes "
+            "as a base64 source"
+        )
     if kind == "url":
         if not isinstance(src.get("url"), str) or not src["url"]:
             raise ValueError("a url document needs source.url")
         name = _given(part.get("title")) or _url_name(src["url"])
         return _read(_fetch(src["url"], name), "", name, context, part.get("pages"))
-    raise ValueError(f"document source type {kind!r} is not supported (base64, text and content are)")
+    raise ValueError(
+        f"document source type {kind!r} is not supported (base64, text and content are)"
+    )
 
 
 def _data_url(value, kind: str) -> tuple[str, bytes]:
@@ -183,13 +224,16 @@ def _data_url(value, kind: str) -> tuple[str, bytes]:
     m = re.match(r"data:([^;,]*)(;[^,]*)?,", value, re.IGNORECASE)
     if not m:
         return "", _b64(value, f"{kind} file_data")
-    body = value[m.end():]
+    body = value[m.end() :]
     params = [p.strip().lower() for p in (m.group(2) or "").split(";") if p.strip()]
     if "base64" not in params:
         from urllib.parse import unquote_to_bytes
+
         raw = unquote_to_bytes(body)
         if len(raw) > MAX_DOCUMENT_BYTES:
-            raise ValueError(f"{kind} file_data: a document is limited to {MAX_DOCUMENT_BYTES >> 20} MiB")
+            raise ValueError(
+                f"{kind} file_data: a document is limited to {MAX_DOCUMENT_BYTES >> 20} MiB"
+            )
         return m.group(1), raw
     return m.group(1), _b64(body, f"{kind} file_data")
 
@@ -198,7 +242,9 @@ def _b64(value, what: str) -> bytes:
     if not isinstance(value, str):
         raise ValueError(f"{what} must be a base64 string")
     if len(value) > MAX_DOCUMENT_BYTES * 4 // 3 + 4:
-        raise ValueError(f"{what}: a document is limited to {MAX_DOCUMENT_BYTES >> 20} MiB")
+        raise ValueError(
+            f"{what}: a document is limited to {MAX_DOCUMENT_BYTES >> 20} MiB"
+        )
     try:
         return base64.b64decode(value, validate=True)
     except (binascii.Error, ValueError):
@@ -212,9 +258,13 @@ def _read(data: bytes, media: str, name: str, context: str | None, want=None) ->
         raise ValueError(f"document {name!r}: media_type must be a string")
     media = media.split(";")[0].strip().lower()
     pdf = data[:1024].lstrip().startswith(b"%PDF-")
-    if media == "application/pdf" or (pdf and media in ("", "application/octet-stream")):
+    if media == "application/pdf" or (
+        pdf and media in ("", "application/octet-stream")
+    ):
         if not pdf:
-            raise ValueError(f"document {name!r} is not a PDF (it does not start with %PDF-)")
+            raise ValueError(
+                f"document {name!r} is not a PDF (it does not start with %PDF-)"
+            )
         key = f"pdf:{hashlib.sha256(data).hexdigest()}:{want!r}"
         with _cache_lock:
             hit = _cache.get(key)
@@ -231,20 +281,30 @@ def _read(data: bytes, media: str, name: str, context: str | None, want=None) ->
         return _framed(name, pages, read, context, items)
     if want is not None:
         raise ValueError(f"document {name!r}: pages are named in PDF documents only")
-    office = _office_kind(data) if media in _OFFICE_TYPES or media in ("", "application/octet-stream") else None
+    office = (
+        _office_kind(data)
+        if media in _OFFICE_TYPES or media in ("", "application/octet-stream")
+        else None
+    )
     if office:
         body, count = _read_office(data, name, office)
         return (_text_item(_wrap(name, None, context, body, count)),)
     if media in _OFFICE_TYPES:
         raise ValueError(f"document {name!r} is not a {_OFFICE_TYPES[media]} file")
-    if media.startswith("text/") or media in _TEXT_TYPES or (media in ("", "application/octet-stream") and not pdf):
+    if (
+        media.startswith("text/")
+        or media in _TEXT_TYPES
+        or (media in ("", "application/octet-stream") and not pdf)
+    ):
         try:
             text = data.decode("utf-8-sig")
         except UnicodeDecodeError:
             raise ValueError(f"document {name!r} is not UTF-8 text") from None
         return (_text_item(_wrap(name, None, context, _clean(text))),)
-    raise ValueError(f"document {name!r}: media type {media!r} is not read (PDF, Word, PowerPoint, Excel and text "
-                     "documents are)")
+    raise ValueError(
+        f"document {name!r}: media type {media!r} is not read (PDF, Word, PowerPoint, Excel and text "
+        "documents are)"
+    )
 
 
 def _read_pdf(data: bytes, name: str, want) -> tuple[int, str | None, tuple]:
@@ -253,9 +313,12 @@ def _read_pdf(data: bytes, name: str, want) -> tuple[int, str | None, tuple]:
     try:
         from pypdf import PdfReader
     except ImportError:
-        raise ValueError("this server cannot read PDF documents: pypdf is missing (pip install -r requirements.txt)") \
-            from None
-    logging.getLogger("pypdf").setLevel(logging.ERROR)     # damaged-but-readable files warn on every object
+        raise ValueError(
+            "this server cannot read PDF documents: pypdf is missing (pip install -r requirements.txt)"
+        ) from None
+    logging.getLogger("pypdf").setLevel(
+        logging.ERROR
+    )  # damaged-but-readable files warn on every object
     t0 = time.monotonic()
     try:
         reader = PdfReader(io.BytesIO(data), strict=False)
@@ -268,29 +331,47 @@ def _read_pdf(data: bytes, name: str, want) -> tuple[int, str | None, tuple]:
         raise ValueError(f"document {name!r} could not be read as a PDF: {e}") from None
     chosen, read = _page_list(want, n, name)
     if len(chosen) > MAX_PAGES:
-        raise ValueError(f"document {name!r}: {len(chosen)} pages; at most {MAX_PAGES} are read per document "
-                         "(name the ones to read with \"pages\")")
+        raise ValueError(
+            f"document {name!r}: {len(chosen)} pages; at most {MAX_PAGES} are read per document "
+            '(name the ones to read with "pages")'
+        )
     items, text, scans, chars = [], [], 0, 0
     for k in chosen:
         try:
             page = reader.pages[k]
             body = _clean(page.extract_text() or "")
         except Exception as e:  # noqa: BLE001
-            raise ValueError(f"document {name!r}: page {k + 1} could not be read: {e}") from None
+            raise ValueError(
+                f"document {name!r}: page {k + 1} could not be read: {e}"
+            ) from None
         chars += len(body)
-        image = None if len(body) >= SPARSE_TEXT else _scan_of(page, MIN_PICTURE_PIXELS if body else MIN_SCAN_PIXELS)
+        image = (
+            None
+            if len(body) >= SPARSE_TEXT
+            else _scan_of(page, MIN_PICTURE_PIXELS if body else MIN_SCAN_PIXELS)
+        )
         if image is None:
-            text.append(f"[page {k + 1}]\n{body}\n" if body else f"[page {k + 1}: no text]\n")
+            text.append(
+                f"[page {k + 1}]\n{body}\n" if body else f"[page {k + 1}: no text]\n"
+            )
             continue
         scans += 1
-        text.append(f"[page {k + 1}, with its image]\n{body}\n" if body else f"[page {k + 1}: scanned, as an image]\n")
+        text.append(
+            f"[page {k + 1}, with its image]\n{body}\n"
+            if body
+            else f"[page {k + 1}: scanned, as an image]\n"
+        )
         items.append(_text_item("\n".join(text)))
         items.append({"type": "image_url", "image_url": image})
         text = []
     if text:
         items.append(_text_item("\n".join(text)))
-    print(f"[server] document: {_quoted(name)} {n} pages" + (f", read {read}" if read else "") +
-          f", {scans} as images, {chars} chars of text, {time.monotonic() - t0:.2f}s", flush=True)
+    print(
+        f"[server] document: {_quoted(name)} {n} pages"
+        + (f", read {read}" if read else "")
+        + f", {scans} as images, {chars} chars of text, {time.monotonic() - t0:.2f}s",
+        flush=True,
+    )
     return n, read, tuple(items)
 
 
@@ -301,7 +382,7 @@ def _page_list(want, n: int, name: str) -> tuple[list[int], str | None]:
         return list(range(n)), None
     if isinstance(want, int) and not isinstance(want, bool):
         want = str(want)
-    usage = f"document {name!r}: pages must name pages and ranges such as \"1-5,8\", not {want!r}"
+    usage = f'document {name!r}: pages must name pages and ranges such as "1-5,8", not {want!r}'
     if not isinstance(want, str) or not want.strip():
         raise ValueError(usage)
     chosen = set()
@@ -313,7 +394,9 @@ def _page_list(want, n: int, name: str) -> tuple[list[int], str | None]:
         if first < 1 or last < first:
             raise ValueError(usage)
         if last > n:
-            raise ValueError(f"document {name!r}: page {last} is past its end ({n} pages)")
+            raise ValueError(
+                f"document {name!r}: page {last} is past its end ({n} pages)"
+            )
         chosen.update(range(first - 1, last))
     pages = sorted(chosen)
     runs, start = [], pages[0]
@@ -345,7 +428,10 @@ def _scan_of(page, min_pixels: int) -> str | None:
         return None
     img, pil = best
     if (pil.format or "").upper() == "JPEG" and img.data[:2] == b"\xff\xd8":
-        raw, media = img.data, "image/jpeg"           # the scan's own bytes, not a second encoding
+        raw, media = (
+            img.data,
+            "image/jpeg",
+        )  # the scan's own bytes, not a second encoding
     else:
         out = io.BytesIO()
         if pil.mode not in ("RGB", "L", "RGBA", "LA"):
@@ -370,13 +456,19 @@ def _office_kind(data: bytes) -> str | None:
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             infos = z.infolist()
             if len(infos) > MAX_OFFICE_ENTRIES:
-                raise ValueError(f"an Office archive has too many entries (more than {MAX_OFFICE_ENTRIES})")
+                raise ValueError(
+                    f"an Office archive has too many entries (more than {MAX_OFFICE_ENTRIES})"
+                )
             names = {i.filename for i in infos}
     except (zipfile.BadZipFile, ValueError) as e:
         if isinstance(e, ValueError) and "too many entries" in str(e):
             raise
         return None
-    for part, kind in (("word/document.xml", "docx"), ("ppt/presentation.xml", "pptx"), ("xl/workbook.xml", "xlsx")):
+    for part, kind in (
+        ("word/document.xml", "docx"),
+        ("ppt/presentation.xml", "pptx"),
+        ("xl/workbook.xml", "xlsx"),
+    ):
         if part in names:
             return kind
     return None
@@ -388,48 +480,85 @@ def _read_office(data: bytes, name: str, kind: str) -> tuple[str, str]:
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             infos = z.infolist()
             if len(infos) > MAX_OFFICE_ENTRIES:
-                raise ValueError(f"document {name!r}: too many entries in the {kind} archive (limit {MAX_OFFICE_ENTRIES})")
+                raise ValueError(
+                    f"document {name!r}: too many entries in the {kind} archive (limit {MAX_OFFICE_ENTRIES})"
+                )
             names = {i.filename for i in infos}
-            state = [0, 0]   # [cumulative unpacked bytes read, XML parts read]
-            part = lambda path: _xml(z, path, state)   # noqa: E731
+            state = [0, 0]  # [cumulative unpacked bytes read, XML parts read]
+            part = lambda path: _xml(z, path, state)  # noqa: E731
             if kind == "docx":
                 return _docx(part("word/document.xml")), ""
             if kind == "pptx":
-                slides = _targets(part, "ppt/presentation.xml", "ppt/_rels/presentation.xml.rels", "ppt/",
-                                  f"{_PR}Relationship", "sldIdLst")
-                body = "\n\n".join(f"[slide {k}]\n" + _paragraphs(part(path), f"{_A}p", f"{_A}t")
-                                    for k, (_, path) in enumerate(slides, 1))
+                slides = _targets(
+                    part,
+                    "ppt/presentation.xml",
+                    "ppt/_rels/presentation.xml.rels",
+                    "ppt/",
+                    f"{_PR}Relationship",
+                    "sldIdLst",
+                )
+                body = "\n\n".join(
+                    f"[slide {k}]\n" + _paragraphs(part(path), f"{_A}p", f"{_A}t")
+                    for k, (_, path) in enumerate(slides, 1)
+                )
                 return body, f'slides="{len(slides)}"'
-            sheets = _targets(part, "xl/workbook.xml", "xl/_rels/workbook.xml.rels", "xl/", f"{_PR}Relationship",
-                              "sheets")
-            shared = [_text_of_node(si, f"{_S}t") for si in part("xl/sharedStrings.xml").iter(f"{_S}si")] \
-                if "xl/sharedStrings.xml" in names else []
-            body = "\n\n".join(f"[sheet {title}]\n" + _sheet(part(path), shared) for title, path in sheets)
+            sheets = _targets(
+                part,
+                "xl/workbook.xml",
+                "xl/_rels/workbook.xml.rels",
+                "xl/",
+                f"{_PR}Relationship",
+                "sheets",
+            )
+            shared = (
+                [
+                    _text_of_node(si, f"{_S}t")
+                    for si in part("xl/sharedStrings.xml").iter(f"{_S}si")
+                ]
+                if "xl/sharedStrings.xml" in names
+                else []
+            )
+            body = "\n\n".join(
+                f"[sheet {title}]\n" + _sheet(part(path), shared)
+                for title, path in sheets
+            )
             return body, f'sheets="{len(sheets)}"'
     except ValueError:
         raise
     except Exception as e:  # noqa: BLE001  a damaged archive or XML part
-        raise ValueError(f"document {name!r} could not be read as a {kind} file: {e}") from None
+        raise ValueError(
+            f"document {name!r} could not be read as a {kind} file: {e}"
+        ) from None
 
 
 def _xml(z: zipfile.ZipFile, path: str, state: list[int] | None = None):
     if state is not None:
         state[1] += 1
         if state[1] > MAX_OFFICE_PARTS:
-            raise ValueError(f"an Office file has more than {MAX_OFFICE_PARTS} XML parts")
+            raise ValueError(
+                f"an Office file has more than {MAX_OFFICE_PARTS} XML parts"
+            )
     info = z.getinfo(path)
     if info.file_size > MAX_PART_BYTES:
-        raise ValueError(f"an Office part is larger than {MAX_PART_BYTES >> 20} MiB unpacked")
+        raise ValueError(
+            f"an Office part is larger than {MAX_PART_BYTES >> 20} MiB unpacked"
+        )
     remaining = MAX_OFFICE_BYTES - state[0] if state is not None else MAX_PART_BYTES
     if info.file_size > remaining:
-        raise ValueError(f"an Office file is larger than {MAX_OFFICE_BYTES >> 20} MiB unpacked")
+        raise ValueError(
+            f"an Office file is larger than {MAX_OFFICE_BYTES >> 20} MiB unpacked"
+        )
     cap = min(MAX_PART_BYTES, remaining)
     with z.open(info) as f:
         raw = f.read(cap + 1)
     if len(raw) > MAX_PART_BYTES:
-        raise ValueError(f"an Office part is larger than {MAX_PART_BYTES >> 20} MiB unpacked")
+        raise ValueError(
+            f"an Office part is larger than {MAX_PART_BYTES >> 20} MiB unpacked"
+        )
     if len(raw) > remaining:
-        raise ValueError(f"an Office file is larger than {MAX_OFFICE_BYTES >> 20} MiB unpacked")
+        raise ValueError(
+            f"an Office file is larger than {MAX_OFFICE_BYTES >> 20} MiB unpacked"
+        )
     if state is not None:
         state[0] += len(raw)
     return ElementTree.fromstring(raw)
@@ -445,12 +574,20 @@ def _resolve_ooxml_target(base: str, target: str) -> str:
     return norm
 
 
-def _targets(part, main: str, rels: str, base: str, rel_tag: str, list_tag: str) -> list[tuple[str, str]]:
+def _targets(
+    part, main: str, rels: str, base: str, rel_tag: str, list_tag: str
+) -> list[tuple[str, str]]:
     """(name, part path) of the slides or sheets `main` lists, in its order, through its relationships."""
-    links = {r.get("Id"): r.get("Target", "") for r in part(rels).iter(rel_tag)
-             if (r.get("TargetMode") or "").lower() != "external"}
+    links = {
+        r.get("Id"): r.get("Target", "")
+        for r in part(rels).iter(rel_tag)
+        if (r.get("TargetMode") or "").lower() != "external"
+    }
     out = []
-    for node in next((n for n in part(main).iter() if n.tag.endswith("}" + list_tag)), ElementTree.Element("x")):
+    for node in next(
+        (n for n in part(main).iter() if n.tag.endswith("}" + list_tag)),
+        ElementTree.Element("x"),
+    ):
         target = links.get(node.get(f"{_R}id"), "")
         if target:
             resolved = _resolve_ooxml_target(base, target)
@@ -464,7 +601,11 @@ def _text_of_node(node, tag: str) -> str:
 
 
 def _paragraphs(root, p_tag: str, t_tag: str) -> str:
-    return "\n".join(line for line in (_text_of_node(p, t_tag) for p in root.iter(p_tag)) if line.strip())
+    return "\n".join(
+        line
+        for line in (_text_of_node(p, t_tag) for p in root.iter(p_tag))
+        if line.strip()
+    )
 
 
 def _docx(root) -> str:
@@ -481,13 +622,17 @@ def _docx(root) -> str:
 
     body = root.find(f"{_W}body")
     lines = []
-    for block in (body if body is not None else []):
+    for block in body if body is not None else []:
         if block.tag == f"{_W}p":
             lines.append(para(block))
         elif block.tag == f"{_W}tbl":
             for row in block.iter(f"{_W}tr"):
-                lines.append(" | ".join(" ".join(para(p) for p in cell.iter(f"{_W}p")).strip()
-                                        for cell in row.iter(f"{_W}tc")))
+                lines.append(
+                    " | ".join(
+                        " ".join(para(p) for p in cell.iter(f"{_W}p")).strip()
+                        for cell in row.iter(f"{_W}tc")
+                    )
+                )
     return _clean("\n".join(lines))
 
 
@@ -497,7 +642,12 @@ def _sheet(root, shared: list[str]) -> str:
         cells = []
         for c in row.iter(f"{_S}c"):
             kind, v = c.get("t"), c.find(f"{_S}v")
-            if kind == "s" and v is not None and (v.text or "").isdigit() and int(v.text) < len(shared):
+            if (
+                kind == "s"
+                and v is not None
+                and (v.text or "").isdigit()
+                and int(v.text) < len(shared)
+            ):
                 cells.append(shared[int(v.text)])
             elif kind == "inlineStr":
                 cells.append(_text_of_node(c, f"{_S}t"))
@@ -522,20 +672,30 @@ def _quoted(name: str) -> str:
     return '"' + re.sub(r"[\x00-\x1f\x7f]+", " ", name).replace('"', "'") + '"'
 
 
-def _header(name: str, pages: int | None, context: str | None, read: str | None = None) -> str:
-    head = (f"<document name={_quoted(name)}" + (f" pages=\"{pages}\"" if pages is not None else "") +
-            (f" read=\"{read}\"" if read else "") + ">\n")
+def _header(
+    name: str, pages: int | None, context: str | None, read: str | None = None
+) -> str:
+    head = (
+        f"<document name={_quoted(name)}"
+        + (f' pages="{pages}"' if pages is not None else "")
+        + (f' read="{read}"' if read else "")
+        + ">\n"
+    )
     return head + (f"<context>{context}</context>\n" if context else "")
 
 
-def _wrap(name: str, pages: int | None, context: str | None, body: str, count: str = "") -> str:
+def _wrap(
+    name: str, pages: int | None, context: str | None, body: str, count: str = ""
+) -> str:
     head = _header(name, pages, context)
     if count:
         head = head.replace(">\n", f" {count}>\n", 1)
     return f"{head}{body}\n</document>"
 
 
-def _framed(name: str, pages: int, read: str | None, context: str | None, items: tuple) -> tuple:
+def _framed(
+    name: str, pages: int, read: str | None, context: str | None, items: tuple
+) -> tuple:
     """A PDF's cached page items inside its document frame."""
     items = [dict(i) for i in items]
     head = _header(name, pages, context, read)

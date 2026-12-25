@@ -1,9 +1,12 @@
 """Runs protocol_test and checks every stdout line is a whole BT or PL line (CPU only)."""
+
 import re
 import subprocess
 import sys
 
-out = subprocess.run([sys.argv[1]], capture_output=True, text=True, check=True).stdout.split("\n")
+out = subprocess.run(
+    [sys.argv[1]], capture_output=True, text=True, check=True
+).stdout.split("\n")
 assert out.pop() == "", "output does not end with a newline"
 bt = re.compile(r"^BT [02]( \d+){8}$")
 pl = re.compile(r"^PL \d+ 2000 12 3\.5$")

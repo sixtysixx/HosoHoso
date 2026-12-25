@@ -1,4 +1,5 @@
 """Host and origin checks, the allowed names, and the exposure test for a server without an API key."""
+
 from __future__ import annotations
 
 import hmac
@@ -10,12 +11,36 @@ LOOPBACK_NAMES = ("localhost", "127.0.0.1", "::1")
 
 
 # proxies announce themselves with these; ordinary clients send none of them
-FORWARDING_HEADERS = frozenset((
-    "forwarded", "via", "x-real-ip", "x-client-ip", "client-ip", "true-client-ip", "x-cluster-client-ip",
-    "cf-connecting-ip", "fastly-client-ip", "x-originating-ip", "x-remote-ip", "x-remote-addr", "x-host",
-    "x-proxyuser-ip", "wl-proxy-client-ip", "proxy-connection"))
-FORWARDING_PREFIXES = ("x-forwarded-", "x-original-", "x-envoy-", "x-amzn-", "x-azure-", "x-appengine-", "cf-",
-                       "tailscale-")
+FORWARDING_HEADERS = frozenset(
+    (
+        "forwarded",
+        "via",
+        "x-real-ip",
+        "x-client-ip",
+        "client-ip",
+        "true-client-ip",
+        "x-cluster-client-ip",
+        "cf-connecting-ip",
+        "fastly-client-ip",
+        "x-originating-ip",
+        "x-remote-ip",
+        "x-remote-addr",
+        "x-host",
+        "x-proxyuser-ip",
+        "wl-proxy-client-ip",
+        "proxy-connection",
+    )
+)
+FORWARDING_PREFIXES = (
+    "x-forwarded-",
+    "x-original-",
+    "x-envoy-",
+    "x-amzn-",
+    "x-azure-",
+    "x-appengine-",
+    "cf-",
+    "tailscale-",
+)
 
 
 def exposed_without_key(host: str, api_key: str) -> bool:
@@ -61,8 +86,9 @@ def key_matches(given: str, key: str) -> bool:
 def lan_addresses() -> list[str]:
     """This PC's non-loopback, non-link-local IPv4 addresses."""
     import socket
+
     first, ips = None, set()
-    try:                                                # default-route address; UDP connect sends nothing
+    try:  # default-route address; UDP connect sends nothing
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
             s.connect(("10.255.255.255", 1))
             first = s.getsockname()[0]
@@ -74,7 +100,9 @@ def lan_addresses() -> list[str]:
     except OSError:
         pass
     ok = lambda ip: ip and not ip.startswith(("127.", "169.254.", "0."))
-    return ([first] if ok(first) else []) + sorted(ip for ip in ips if ok(ip) and ip != first)
+    return ([first] if ok(first) else []) + sorted(
+        ip for ip in ips if ok(ip) and ip != first
+    )
 
 
 def host_name(value) -> str:
@@ -82,12 +110,16 @@ def host_name(value) -> str:
     v = (value or "").strip().lower()
     if v.startswith("["):
         name, sep, rest = v[1:].partition("]")
-        return name if sep and (not rest or (rest[:1] == ":" and rest[1:].isdigit())) else ""
+        return (
+            name
+            if sep and (not rest or (rest[:1] == ":" and rest[1:].isdigit()))
+            else ""
+        )
     if v.count(":") == 1:
         v, port = v.split(":")
         if not port.isdigit():
             return ""
-    elif ":" in v:                                       # a bare IPv6 address
+    elif ":" in v:  # a bare IPv6 address
         return v
     v = v.rstrip(".")
     return v if v and all(c.isalnum() or c in "-._" for c in v) else ""
@@ -103,7 +135,9 @@ def is_ip(name: str) -> bool:
 
 def _name_in(name: str, names) -> bool:
     """`name` is one of `names`, or below an entry that starts with a dot (".example.com")."""
-    return name in names or any(n.startswith(".") and (name.endswith(n) or name == n[1:]) for n in names)
+    return name in names or any(
+        n.startswith(".") and (name.endswith(n) or name == n[1:]) for n in names
+    )
 
 
 def allowed_hosts_of(value) -> list[str]:
@@ -142,7 +176,9 @@ def host_names_for(bind_host: str, allowed_hosts=(), trusted_origins=()) -> set[
             pass
         names.update(("host.docker.internal", *lan_addresses()))
     names.update(x for x in allowed_hosts if x != "*")
-    names.update(filter(None, (host_name(o.split("://", 1)[-1]) for o in trusted_origins)))
+    names.update(
+        filter(None, (host_name(o.split("://", 1)[-1]) for o in trusted_origins))
+    )
     return names
 
 
@@ -152,8 +188,12 @@ def host_allowed(host, names, any_host=False) -> bool:
     if any_host or not (host or "").strip():
         return True
     name = host_name(host)
-    return bool(name) and (is_ip(name) or name == "localhost" or name.endswith(".localhost")
-                           or _name_in(name, names))
+    return bool(name) and (
+        is_ip(name)
+        or name == "localhost"
+        or name.endswith(".localhost")
+        or _name_in(name, names)
+    )
 
 
 def origin_allowed(origin: str, host, names, origins=()) -> bool:
@@ -162,7 +202,9 @@ def origin_allowed(origin: str, host, names, origins=()) -> bool:
     non-http(s) schemes pass since no web site can send them."""
     origin = (origin or "").strip().rstrip("/")
     origin_low = origin.lower()
-    if any(o == "*" or origin_low == o.strip().rstrip("/").lower() for o in origins):             # "*": every page
+    if any(
+        o == "*" or origin_low == o.strip().rstrip("/").lower() for o in origins
+    ):  # "*": every page
         return True
     scheme, sep, rest = origin_low.partition("://")
     if not sep or not scheme:
@@ -172,7 +214,9 @@ def origin_allowed(origin: str, host, names, origins=()) -> bool:
     if host and rest == host.strip().lower():
         return True
     name = host_name(rest)
-    return bool(name) and (name in LOOPBACK_NAMES or name.endswith(".localhost") or _name_in(name, names))
+    return bool(name) and (
+        name in LOOPBACK_NAMES or name.endswith(".localhost") or _name_in(name, names)
+    )
 
 
 def peer_of(client_address) -> str:
@@ -199,7 +243,7 @@ def _loopback_host(host) -> bool:
 
 
 def remote_reason(client_address, headers) -> str:
-    """"" when a request is provably from this machine, else why not. Only the socket peer can make a request local;
+    """ "" when a request is provably from this machine, else why not. Only the socket peer can make a request local;
     headers can only make it remote: a proxy's forwarding headers, a Host that is not a loopback name, any Origin or a
     Fetch Metadata value other than `none`, which a desktop app's main process sends. No web page counts as local, the
     server's own neither. Unparsable headers count too: the parser drops whatever follows a malformed line, which can
@@ -216,7 +260,9 @@ def remote_reason(client_address, headers) -> str:
     hosts = headers.get_all("Host") or []
     if len(hosts) != 1 or not _loopback_host(hosts[0]):
         return "host"
-    if headers.get_all("Origin") or any(v.strip().lower() != "none" for v in headers.get_all("Sec-Fetch-Site") or []):
+    if headers.get_all("Origin") or any(
+        v.strip().lower() != "none" for v in headers.get_all("Sec-Fetch-Site") or []
+    ):
         return "origin"
     return ""
 
@@ -227,7 +273,9 @@ def origins_of(value, key: str, wildcard: bool) -> list[str]:
         return []
     items = [value] if isinstance(value, str) else value
     if not isinstance(items, list) or not all(isinstance(x, str) for x in items):
-        raise SystemExit(f"[server] error: {key}: expected an origin or a list of origins")
+        raise SystemExit(
+            f"[server] error: {key}: expected an origin or a list of origins"
+        )
     out = []
     for x in items:
         x = x.strip().rstrip("/")
@@ -235,9 +283,17 @@ def origins_of(value, key: str, wildcard: bool) -> list[str]:
             out.append(x)
             continue
         scheme, sep, rest = x.partition("://")
-        if scheme.lower() not in ("http", "https") or not sep or not rest or "/" in rest or "*" in rest \
-                or any(ord(c) < 0x20 or ord(c) == 0x7f for c in x):
-            raise SystemExit(f"[server] error: {key}: {x!r} is not an origin like https://chat.example.com"
-                             + ("" if wildcard else " (no wildcards)"))
+        if (
+            scheme.lower() not in ("http", "https")
+            or not sep
+            or not rest
+            or "/" in rest
+            or "*" in rest
+            or any(ord(c) < 0x20 or ord(c) == 0x7F for c in x)
+        ):
+            raise SystemExit(
+                f"[server] error: {key}: {x!r} is not an origin like https://chat.example.com"
+                + ("" if wildcard else " (no wildcards)")
+            )
         out.append(x)
     return out

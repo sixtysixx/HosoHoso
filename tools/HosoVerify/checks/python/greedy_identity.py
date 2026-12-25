@@ -18,6 +18,7 @@ docs/precision/qwen38-flash-next.md#prefill).
 
 Prints "GREEDY IDENTICAL" (exit 0) or "GREEDY DIFFERS" with the first difference (exit 1); exit 2 when an engine fails.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -30,7 +31,10 @@ from pathlib import Path
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from model_file import ModelFile  # noqa: E402
@@ -41,8 +45,20 @@ BASE = ["--spec", "7", "--max-context", "8192"]
 PINNED = ["--adapt-swaps", "0", "--peer-adapt-swaps", "0"]
 # --slots: drafting and the prompt and conversation caches off, so every run starts from the prompt alone
 SLOTS = 4
-BASE_SLOTS = ["--max-running", str(SLOTS), "--spec", "0", "--max-context", "8192", "--prompt-cache", "0",
-              "--conversation-cache-mib", "0", "--short-read", "0"]
+BASE_SLOTS = [
+    "--max-running",
+    str(SLOTS),
+    "--spec",
+    "0",
+    "--max-context",
+    "8192",
+    "--prompt-cache",
+    "0",
+    "--conversation-cache-mib",
+    "0",
+    "--short-read",
+    "0",
+]
 
 
 def model_arch(model_path: str) -> str | None:
@@ -72,18 +88,31 @@ def set_args(args: list[str], extra: list[str]) -> list[str]:
         if flag in out:
             j = out.index(flag)
             old_has_value = j + 1 < len(out) and not out[j + 1].startswith("--")
-            out[j:j + 1 + old_has_value] = [flag, *value]
+            out[j : j + 1 + old_has_value] = [flag, *value]
         else:
             out += [flag, *value]
         i += 1 + has_value
     return out
 
 
-def run(label: str, engine_bin: str, args: list[str], prompts: list[str], tokens: int, logs: Path) -> list[list[int]] | None:
+def run(
+    label: str,
+    engine_bin: str,
+    args: list[str],
+    prompts: list[str],
+    tokens: int,
+    logs: Path,
+) -> list[list[int]] | None:
     """One engine session over the prompts: the generated ids of each, or None when the engine failed."""
     err = open(logs / f"{label}.err", "w")
-    proc = subprocess.Popen([engine_bin, "--serve", *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err,
-                            text=True, bufsize=1)
+    proc = subprocess.Popen(
+        [engine_bin, "--serve", *args],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=err,
+        text=True,
+        bufsize=1,
+    )
     out: list[list[int]] = []
     try:
         for line in proc.stdout:
@@ -134,8 +163,14 @@ class Engine:
 
     def __init__(self, label: str, engine_bin: str, args: list[str], logs: Path):
         self.err = open(logs / f"{label}.err", "w")
-        self.proc = subprocess.Popen([engine_bin, "--serve", *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                     stderr=self.err, text=True, bufsize=1)
+        self.proc = subprocess.Popen(
+            [engine_bin, "--serve", *args],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=self.err,
+            text=True,
+            bufsize=1,
+        )
 
     def line(self) -> str:
         line = self.proc.stdout.readline()
@@ -168,7 +203,9 @@ class Engine:
 
         def take(line: str, admitting: int) -> None:
             f = line.split()
-            if f[0] == "T":   # the admission's first token, when the slot's read samples it
+            if (
+                f[0] == "T"
+            ):  # the admission's first token, when the slot's read samples it
                 got[admitting].append(int(f[1]))
             elif f[0] == "BT":
                 got[int(f[1])] += [int(x) for x in f[2:]]
@@ -179,7 +216,7 @@ class Engine:
             self.send(f"BGEN {b} {tokens} temperature=0 {ids}")
             while not (line := self.line()).startswith("BADM"):
                 take(line, b)
-            if line.split()[2] == "0":   # finished in its read
+            if line.split()[2] == "0":  # finished in its read
                 done.add(b)
         while done != set(placement):
             take(self.line(), -1)
@@ -201,14 +238,22 @@ class Engine:
 def first_diff(ref: list[int], new: list[int]) -> int | None:
     if ref == new:
         return None
-    return next((k for k, (x, y) in enumerate(zip(ref, new)) if x != y), min(len(ref), len(new)))
+    return next(
+        (k for k, (x, y) in enumerate(zip(ref, new)) if x != y), min(len(ref), len(new))
+    )
 
 
-def slots_check(engine_bin: str, args: list[str], names: tuple[str, ...], prompts: list[str], tokens: int,
-                logs: Path) -> int:
+def slots_check(
+    engine_bin: str,
+    args: list[str],
+    names: tuple[str, ...],
+    prompts: list[str],
+    tokens: int,
+    logs: Path,
+) -> int:
     """--slots: every prompt solo, alone in each slot, and all together under each rotation of the slot order."""
     e = Engine("slots", engine_bin, args, logs)
-    runs: list[tuple[str, int, list[int]]] = []   # (run, prompt index, ids)
+    runs: list[tuple[str, int, list[int]]] = []  # (run, prompt index, ids)
     try:
         e.ready()
         solo = [e.gen(p, tokens) for p in prompts]
@@ -223,7 +268,12 @@ def slots_check(engine_bin: str, args: list[str], names: tuple[str, ...], prompt
                 runs.append((f"together ({order})", i, got[b]))
     except (EOFError, BrokenPipeError, OSError) as x:
         tail = (logs / "slots.err").read_text().strip().splitlines()[-5:]
-        print(f"greedy_identity: the engine failed: {x} (logs: {logs})", *tail, sep="\n  ", file=sys.stderr)
+        print(
+            f"greedy_identity: the engine failed: {x} (logs: {logs})",
+            *tail,
+            sep="\n  ",
+            file=sys.stderr,
+        )
         return 2
     finally:
         e.close()
@@ -233,7 +283,9 @@ def slots_check(engine_bin: str, args: list[str], names: tuple[str, ...], prompt
         k = first_diff(solo[i], ids)
         if k is not None:
             bad += 1
-            print(f"GREEDY DIFFERS: {names[i]} {run_name}, token {k}: solo {solo[i][k:k + 5]} batch {ids[k:k + 5]}")
+            print(
+                f"GREEDY DIFFERS: {names[i]} {run_name}, token {k}: solo {solo[i][k : k + 5]} batch {ids[k : k + 5]}"
+            )
     if bad:
         print(f"{bad} of {len(runs)} batch runs differ from solo (logs: {logs})")
         return 1
@@ -246,17 +298,29 @@ def main(argv: list[str] | None = None) -> int:
     extra: list[str] = []
     if "--" in argv:
         k = argv.index("--")
-        argv, extra = argv[:k], argv[k + 1:]
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+        argv, extra = argv[:k], argv[k + 1 :]
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("ref", nargs="?")
     ap.add_argument("new", nargs="?")
-    ap.add_argument("--slots", metavar="BIN", help="check one build's batch slots against its solo requests")
+    ap.add_argument(
+        "--slots",
+        metavar="BIN",
+        help="check one build's batch slots against its solo requests",
+    )
     ap.add_argument("--model", required=True)
-    ap.add_argument("--fixtures", default=str(HERE.parents[3] / "data" / "bench"),
-                    help="the fixtures folder; its subfolder named for the model's architecture when there is one")
+    ap.add_argument(
+        "--fixtures",
+        default=str(HERE.parents[3] / "data" / "bench"),
+        help="the fixtures folder; its subfolder named for the model's architecture when there is one",
+    )
     ap.add_argument("--tokens", type=int, default=300)
     a = ap.parse_args(argv)
-    if not ((a.slots is not None and a.ref is None) or (a.slots is None and a.ref is not None and a.new is not None)):
+    if not (
+        (a.slots is not None and a.ref is None)
+        or (a.slots is None and a.ref is not None and a.new is not None)
+    ):
         ap.error("give REF_BIN NEW_BIN, or --slots BIN")
 
     fixtures = Path(a.fixtures)
@@ -274,22 +338,38 @@ def main(argv: list[str] | None = None) -> int:
     logs = Path(tempfile.mkdtemp(prefix="greedy-identity-"))
     if a.slots is not None:
         pinned = PINNED if model_arch(a.model) == "qwen4exp" else []
-        return slots_check(a.slots, set_args(["--model", a.model, *BASE_SLOTS], pinned + extra), PROMPTS, prompts,
-                           a.tokens, logs)
+        return slots_check(
+            a.slots,
+            set_args(["--model", a.model, *BASE_SLOTS], pinned + extra),
+            PROMPTS,
+            prompts,
+            a.tokens,
+            logs,
+        )
     results = {}
     for label, engine_bin in (("ref", a.ref), ("new", a.new)):
         r = run(label, engine_bin, args, prompts, a.tokens, logs)
         if r is None:
             tail = (logs / f"{label}.err").read_text().strip().splitlines()[-5:]
-            print(f"greedy_identity: the {label} engine failed (logs: {logs})", *tail, sep="\n  ", file=sys.stderr)
+            print(
+                f"greedy_identity: the {label} engine failed (logs: {logs})",
+                *tail,
+                sep="\n  ",
+                file=sys.stderr,
+            )
             return 2
         print(f"{label}: {sum(map(len, r))} tokens, {len(r)} requests")
         results[label] = r
 
     for name, ref, new in zip(PROMPTS, results["ref"], results["new"]):
         if ref != new:
-            i = next((k for k, (x, y) in enumerate(zip(ref, new)) if x != y), min(len(ref), len(new)))
-            print(f"GREEDY DIFFERS: {name}, token {i}: ref {ref[i:i + 5]} new {new[i:i + 5]} (logs: {logs})")
+            i = next(
+                (k for k, (x, y) in enumerate(zip(ref, new)) if x != y),
+                min(len(ref), len(new)),
+            )
+            print(
+                f"GREEDY DIFFERS: {name}, token {i}: ref {ref[i : i + 5]} new {new[i : i + 5]} (logs: {logs})"
+            )
             return 1
     print("GREEDY IDENTICAL")
     return 0

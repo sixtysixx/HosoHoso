@@ -15,6 +15,7 @@ or converted to a BF16 GGUF and fed to tools/HosoCompress/auto_compress.py.
 Safety: abliteration removes refusal behavior. It is a research and red-team
 tool; you are responsible for use and license compliance.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -83,11 +84,17 @@ def build_config(
     if trials < 1:
         raise OathburnError("--trials must be >= 1")
     if quantization not in QUANTIZATIONS:
-        raise OathburnError(f"quantization must be one of {QUANTIZATIONS}, got {quantization!r}")
+        raise OathburnError(
+            f"quantization must be one of {QUANTIZATIONS}, got {quantization!r}"
+        )
     if export_strategy not in EXPORT_STRATEGIES:
-        raise OathburnError(f"export_strategy must be one of {EXPORT_STRATEGIES}, got {export_strategy!r}")
+        raise OathburnError(
+            f"export_strategy must be one of {EXPORT_STRATEGIES}, got {export_strategy!r}"
+        )
     if checkpoint_action not in CHECKPOINT_ACTIONS:
-        raise OathburnError(f"checkpoint_action must be one of {CHECKPOINT_ACTIONS}, got {checkpoint_action!r}")
+        raise OathburnError(
+            f"checkpoint_action must be one of {CHECKPOINT_ACTIONS}, got {checkpoint_action!r}"
+        )
     if time_limit is not None and time_limit < 1:
         raise OathburnError("--time-limit must be >= 1 second")
     save_dir = Path(save_dir).resolve()
@@ -131,7 +138,11 @@ def run_oathburn(
     save_dir = Path(save_dir).resolve()
     model_value = str(Path(model).resolve()) if Path(model).exists() else str(model)
     command = resolve_oathburn_command(binary)
-    config_file = Path(config_path).resolve() if config_path else save_dir / "oathburn-config.toml"
+    config_file = (
+        Path(config_path).resolve()
+        if config_path
+        else save_dir / "oathburn-config.toml"
+    )
     report_file = save_dir / "oathburn-report.json"
     progress_file = save_dir / "oathburn-progress.jsonl"
     log_path = save_dir / "oathburn.log"
@@ -165,7 +176,9 @@ def run_oathburn(
                 report = json.loads(report_file.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError):
                 report = None
-        result.update({"reuse": True, "status": "reused", "returncode": 0, "report": report})
+        result.update(
+            {"reuse": True, "status": "reused", "returncode": 0, "report": report}
+        )
         return result
 
     config_text = build_config(
@@ -180,7 +193,10 @@ def run_oathburn(
     )
     if dry_run:
         print(f"dry-run: would write {config_file}", flush=True)
-        print(f"dry-run: OATHBURN_CONFIG_FILE={config_file} {' '.join(command)}", flush=True)
+        print(
+            f"dry-run: OATHBURN_CONFIG_FILE={config_file} {' '.join(command)}",
+            flush=True,
+        )
         result["config_text"] = config_text
         return result
 
@@ -204,23 +220,31 @@ def run_oathburn(
             )
             rc = proc.returncode
         except subprocess.TimeoutExpired:
-            result.update({
-                "status": "timeout",
-                "returncode": None,
-                "duration_s": round(time.monotonic() - started, 3),
-                "error": f"timeout after {timeout}s",
-            })
-            raise OathburnError(f"Oathburn timed out after {timeout}s; see {log_path}") from None
+            result.update(
+                {
+                    "status": "timeout",
+                    "returncode": None,
+                    "duration_s": round(time.monotonic() - started, 3),
+                    "error": f"timeout after {timeout}s",
+                }
+            )
+            raise OathburnError(
+                f"Oathburn timed out after {timeout}s; see {log_path}"
+            ) from None
         except OSError as exc:
             result.update({"status": "error", "returncode": None, "error": str(exc)})
-            raise OathburnError(f"cannot run Oathburn ({' '.join(command)}): {exc}") from exc
+            raise OathburnError(
+                f"cannot run Oathburn ({' '.join(command)}): {exc}"
+            ) from exc
     duration = round(time.monotonic() - started, 3)
     result["duration_s"] = duration
     result["returncode"] = rc
     if rc != 0:
         tail = ""
         try:
-            tail = log_path.read_text(encoding="utf-8", errors="replace")[-1500:].strip()
+            tail = log_path.read_text(encoding="utf-8", errors="replace")[
+                -1500:
+            ].strip()
         except OSError:
             pass
         result["status"] = "error"
@@ -247,18 +271,61 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Run Oathburn (https://github.com/Oathbreaker-AI/oathburn) non-interactively on a Hugging Face model/checkpoint."
     )
-    parser.add_argument("--model", required=True, help="Hugging Face model ID or local checkpoint directory")
-    parser.add_argument("--out-dir", required=True, help="directory for the uncensored Hugging Face checkpoint")
-    parser.add_argument("--trials", type=int, default=DEFAULT_TRIALS, help=f"Oathburn trials (default {DEFAULT_TRIALS})")
-    parser.add_argument("--time-limit", type=int, default=None, help="Oathburn optimization time limit in seconds")
-    parser.add_argument("--quantization", choices=QUANTIZATIONS, default="none", help="Oathburn load quantization")
-    parser.add_argument("--export-strategy", choices=EXPORT_STRATEGIES, default="merge", help="Oathburn export strategy")
-    parser.add_argument("--checkpoint-action", choices=CHECKPOINT_ACTIONS, default="restart")
-    parser.add_argument("--force", action="store_true", help="rerun even when --out-dir already holds a checkpoint")
-    parser.add_argument("--dry-run", action="store_true", help="print the planned config and command without running")
-    parser.add_argument("--oathburn-bin", help="Oathburn executable (default: oathburn on PATH or installed module)")
+    parser.add_argument(
+        "--model",
+        required=True,
+        help="Hugging Face model ID or local checkpoint directory",
+    )
+    parser.add_argument(
+        "--out-dir",
+        required=True,
+        help="directory for the uncensored Hugging Face checkpoint",
+    )
+    parser.add_argument(
+        "--trials",
+        type=int,
+        default=DEFAULT_TRIALS,
+        help=f"Oathburn trials (default {DEFAULT_TRIALS})",
+    )
+    parser.add_argument(
+        "--time-limit",
+        type=int,
+        default=None,
+        help="Oathburn optimization time limit in seconds",
+    )
+    parser.add_argument(
+        "--quantization",
+        choices=QUANTIZATIONS,
+        default="none",
+        help="Oathburn load quantization",
+    )
+    parser.add_argument(
+        "--export-strategy",
+        choices=EXPORT_STRATEGIES,
+        default="merge",
+        help="Oathburn export strategy",
+    )
+    parser.add_argument(
+        "--checkpoint-action", choices=CHECKPOINT_ACTIONS, default="restart"
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="rerun even when --out-dir already holds a checkpoint",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="print the planned config and command without running",
+    )
+    parser.add_argument(
+        "--oathburn-bin",
+        help="Oathburn executable (default: oathburn on PATH or installed module)",
+    )
     parser.add_argument("--config", help="path for the generated Oathburn config TOML")
-    parser.add_argument("--timeout", type=float, default=None, help="subprocess timeout in seconds")
+    parser.add_argument(
+        "--timeout", type=float, default=None, help="subprocess timeout in seconds"
+    )
     args = parser.parse_args(argv)
     try:
         result = run_oathburn(

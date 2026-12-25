@@ -12,9 +12,9 @@ W_down[:, j] is neuron j's downstream column.  The row norm equals ``router_scal
 which acts as the router logit temperature/scale.  If c_e is zero, a deterministic
 unit vector is used.  No gradients are needed.
 """
+
 from __future__ import annotations
 
-import typing as t
 
 import numpy as np
 
@@ -47,7 +47,9 @@ def init_router(
 ) -> np.ndarray:
     """Return W_gate of shape [E, n_embd] with every row norm equal to router_scale."""
     if mode not in ROUTER_MODES:
-        raise RouterError(f"unknown router mode {mode!r}; choose from {', '.join(ROUTER_MODES)}")
+        raise RouterError(
+            f"unknown router mode {mode!r}; choose from {', '.join(ROUTER_MODES)}"
+        )
     if router_scale <= 0:
         raise RouterError(f"router-scale must be positive, got {router_scale}")
     down = np.asarray(down_matrix, dtype=np.float64)  # (n_embd, n_ff)
@@ -56,14 +58,21 @@ def init_router(
     if mode == "uniform":
         rows = np.ones((e_count, n_embd), dtype=np.float64)
     elif mode == "random":
-        rng = np.random.default_rng(np.random.SeedSequence([int(seed), int(part.layer), 0x7A07]))
+        rng = np.random.default_rng(
+            np.random.SeedSequence([int(seed), int(part.layer), 0x7A07])
+        )
         rows = rng.standard_normal((e_count, n_embd))
     else:
         rows = np.zeros((e_count, n_embd), dtype=np.float64)
         freq = np.asarray(stats.freq, dtype=np.float64)
         contrib = np.asarray(stats.contribution, dtype=np.float64)
         col_norms = np.linalg.norm(down, axis=0)
-        unit_down = np.divide(down, col_norms[None, :], out=np.zeros_like(down), where=col_norms[None, :] > 0)
+        unit_down = np.divide(
+            down,
+            col_norms[None, :],
+            out=np.zeros_like(down),
+            where=col_norms[None, :] > 0,
+        )
         for e, idx in enumerate(part.expert_indices):
             if idx.size == 0:
                 continue
@@ -79,7 +88,9 @@ def init_router(
 
 def router_logits(x: np.ndarray, router_weight: np.ndarray) -> np.ndarray:
     """x: [tokens, n_embd], router_weight: [E, n_embd] -> logits [tokens, E]."""
-    return np.asarray(x, dtype=np.float64) @ np.asarray(router_weight, dtype=np.float64).T
+    return (
+        np.asarray(x, dtype=np.float64) @ np.asarray(router_weight, dtype=np.float64).T
+    )
 
 
 def select_top_k(logits: np.ndarray, k: int) -> list[list[int]]:

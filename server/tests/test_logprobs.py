@@ -1,6 +1,7 @@
 """OpenAI `logprobs` / `top_logprobs`: the request check, the engine's P and BP lines, and the entries the API returns.
 
 The real ProcessEngine, Service and HTTP handler run over the fake engine of test_parallel, solo and in batch slots."""
+
 import json
 import threading
 import unittest
@@ -21,9 +22,15 @@ class Check(unittest.TestCase):
         self.assertIsNone(logprobs.checked({"logprobs": False}))
         self.assertEqual(logprobs.checked({"logprobs": True}), 0)
         self.assertEqual(logprobs.checked({"logprobs": True, "top_logprobs": 20}), 20)
-        for bad in ({"logprobs": "yes"}, {"logprobs": True, "top_logprobs": 21}, {"logprobs": True, "top_logprobs": -1},
-                    {"logprobs": True, "top_logprobs": 2.0}, {"logprobs": True, "top_logprobs": True},
-                    {"top_logprobs": 3}, {"logprobs": False, "top_logprobs": 3}):
+        for bad in (
+            {"logprobs": "yes"},
+            {"logprobs": True, "top_logprobs": 21},
+            {"logprobs": True, "top_logprobs": -1},
+            {"logprobs": True, "top_logprobs": 2.0},
+            {"logprobs": True, "top_logprobs": True},
+            {"top_logprobs": 3},
+            {"logprobs": False, "top_logprobs": 3},
+        ):
             with self.assertRaises(ValueError):
                 logprobs.checked(bad)
 
@@ -34,11 +41,19 @@ class Check(unittest.TestCase):
 
     def test_gen_line(self):
         from server.engine.process import ProcessEngine
+
         base = {"temperature": 0.7, "top_p": 0.9, "seed": 3}
-        self.assertNotIn("logprobs", ProcessEngine.sampling_keys(base))                       # unasked: the line as before
-        self.assertNotIn("logprobs", ProcessEngine.sampling_keys({**base, logprobs.REQUEST_KEY: None}))
-        self.assertEqual(ProcessEngine.sampling_keys({**base, logprobs.REQUEST_KEY: 4}),
-                         ProcessEngine.sampling_keys(base) + " logprobs=4")
+        self.assertNotIn(
+            "logprobs", ProcessEngine.sampling_keys(base)
+        )  # unasked: the line as before
+        self.assertNotIn(
+            "logprobs",
+            ProcessEngine.sampling_keys({**base, logprobs.REQUEST_KEY: None}),
+        )
+        self.assertEqual(
+            ProcessEngine.sampling_keys({**base, logprobs.REQUEST_KEY: 4}),
+            ProcessEngine.sampling_keys(base) + " logprobs=4",
+        )
 
     def test_line_and_token(self):
         parsed = logprobs.parse_line("7 -0.5 7:-0.5 9:-1.25".split())
@@ -47,15 +62,23 @@ class Check(unittest.TestCase):
         t = logprobs.token(7, parsed)
         self.assertEqual(t, 7)
         self.assertEqual(t.lp, (-0.5, [(7, -0.5), (9, -1.25)]))
-        self.assertIsNone(getattr(logprobs.token(8, parsed), "lp", None))   # a line for another id is not this pick's
+        self.assertIsNone(
+            getattr(logprobs.token(8, parsed), "lp", None)
+        )  # a line for another id is not this pick's
 
 
 def lp(token, value=-0.5):
-    return {"token": token, "logprob": value, "bytes": list(token.encode()), "top_logprobs": []}
+    return {
+        "token": token,
+        "logprob": value,
+        "bytes": list(token.encode()),
+        "top_logprobs": [],
+    }
 
 
 class FakeService:
     """Service.run's events for a reply that thinks, answers and makes two calls."""
+
     model = "m"
 
     def run(self, *a, **kw):
@@ -74,42 +97,98 @@ class FakeService:
 
 class Channels(unittest.TestCase):
     def test_reasoning_and_tool_calls(self):
-        r = openai_collect(openai_chunks(FakeService(), {logprobs.REQUEST_KEY: 0}, [1, 2], True, [], 64, None))
+        r = openai_collect(
+            openai_chunks(
+                FakeService(), {logprobs.REQUEST_KEY: 0}, [1, 2], True, [], 64, None
+            )
+        )
         part = r["choices"][0]["logprobs"]
         self.assertEqual([e["token"] for e in part["content"]], ["Hi"])
         self.assertEqual([e["token"] for e in part["reasoning_content"]], ["hm"])
-        self.assertEqual([(t["index"], [e["token"] for e in t["content"]]) for t in part["tool_calls"]],
-                         [(0, ["<call", ">"]), (1, ["<call"])])
+        self.assertEqual(
+            [
+                (t["index"], [e["token"] for e in t["content"]])
+                for t in part["tool_calls"]
+            ],
+            [(0, ["<call", ">"]), (1, ["<call"])],
+        )
         self.assertEqual(r["choices"][0]["finish_reason"], "tool_calls")
 
     def test_off(self):
         r = openai_collect(openai_chunks(FakeService(), {}, [1, 2], True, [], 64, None))
         self.assertNotIn("logprobs", r["choices"][0])
-        m = anthropic_collect(anthropic_events(FakeService(), {}, [1, 2], True, [], 64, None))
+        m = anthropic_collect(
+            anthropic_events(FakeService(), {}, [1, 2], True, [], 64, None)
+        )
         self.assertNotIn("logprobs", m)
-        self.assertTrue(all("logprobs" not in e for _, e in anthropic_events(FakeService(), {}, [1, 2], True, [], 64, None)))
+        self.assertTrue(
+            all(
+                "logprobs" not in e
+                for _, e in anthropic_events(
+                    FakeService(), {}, [1, 2], True, [], 64, None
+                )
+            )
+        )
 
     def test_anthropic(self):
-        events = list(anthropic_events(FakeService(), {logprobs.REQUEST_KEY: 0}, [1, 2], True, [], 64, None))
+        events = list(
+            anthropic_events(
+                FakeService(), {logprobs.REQUEST_KEY: 0}, [1, 2], True, [], 64, None
+            )
+        )
         deltas = [e for name, e in events if name == "content_block_delta"]
-        self.assertEqual([[x["token"] for x in e["logprobs"]] for e in deltas], [["hm"], ["Hi"], ["<call", ">"], ["<call"]])
+        self.assertEqual(
+            [[x["token"] for x in e["logprobs"]] for e in deltas],
+            [["hm"], ["Hi"], ["<call", ">"], ["<call"]],
+        )
         m = anthropic_collect(iter(events))
-        self.assertEqual([b["type"] for b in m["content"]], ["thinking", "text", "tool_use", "tool_use"])
+        self.assertEqual(
+            [b["type"] for b in m["content"]],
+            ["thinking", "text", "tool_use", "tool_use"],
+        )
         part = m["logprobs"]
         self.assertEqual([e["token"] for e in part["content"]], ["Hi"])
         self.assertEqual([e["token"] for e in part["reasoning_content"]], ["hm"])
-        self.assertEqual([(t["index"], [e["token"] for e in t["content"]]) for t in part["tool_calls"]],
-                         [(0, ["<call", ">"]), (1, ["<call"])])
+        self.assertEqual(
+            [
+                (t["index"], [e["token"] for e in t["content"]])
+                for t in part["tool_calls"]
+            ],
+            [(0, ["<call", ">"]), (1, ["<call"])],
+        )
 
     def test_openai_collect_logprobs_many_chunks(self):
         # verifies linear-time accumulation across thousands of chunks
         n = 4000
-        chunks = [{"id": "c", "created": 1, "model": "m",
-                   "choices": [{"index": 0, "delta": {"content": "a"}, "finish_reason": None,
-                                "logprobs": {"content": [lp("a")]}}]} for _ in range(n)]
-        chunks.append({"id": "c", "created": 1, "model": "m",
-                       "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
-                       "usage": {"prompt_tokens": 1, "completion_tokens": n, "total_tokens": n + 1}})
+        chunks = [
+            {
+                "id": "c",
+                "created": 1,
+                "model": "m",
+                "choices": [
+                    {
+                        "index": 0,
+                        "delta": {"content": "a"},
+                        "finish_reason": None,
+                        "logprobs": {"content": [lp("a")]},
+                    }
+                ],
+            }
+            for _ in range(n)
+        ]
+        chunks.append(
+            {
+                "id": "c",
+                "created": 1,
+                "model": "m",
+                "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+                "usage": {
+                    "prompt_tokens": 1,
+                    "completion_tokens": n,
+                    "total_tokens": n + 1,
+                },
+            }
+        )
         out = openai_collect(chunks)
         self.assertEqual(len(out["choices"][0]["logprobs"]["content"]), n)
         self.assertEqual(len(out["choices"][0]["message"]["content"]), n)
@@ -121,16 +200,25 @@ class ChannelRules(unittest.TestCase):
     def test_thinking_answer_and_held_tokens(self):
         c, out = logprobs.Channels(thinking=True), []
         out += c.token(lp("Let"), "reasoning", "reasoning", [Event("reasoning", "Let")])
-        out += c.token(lp("</th"), "reasoning", "reasoning", [])             # a held piece of the close
-        out += c.token(lp("ink>"), "reasoning", "content", [])               # the close: in neither text
-        out += c.token(lp("\n\n"), "content", "content", [])                # the blank after it: held
+        out += c.token(
+            lp("</th"), "reasoning", "reasoning", []
+        )  # a held piece of the close
+        out += c.token(
+            lp("ink>"), "reasoning", "content", []
+        )  # the close: in neither text
+        out += c.token(lp("\n\n"), "content", "content", [])  # the blank after it: held
         out += c.token(lp("Hi"), "content", "content", [Event("content", "Hi")])
-        self.assertEqual([(ch, e["token"]) for ch, e, _ in out], [("reasoning", "Let"), ("content", "Hi")])
+        self.assertEqual(
+            [(ch, e["token"]) for ch, e, _ in out],
+            [("reasoning", "Let"), ("content", "Hi")],
+        )
 
     def test_held_reasoning_text_goes_with_the_close(self):
         c = logprobs.Channels(thinking=True)
         self.assertEqual(c.token(lp("\n"), "reasoning", "reasoning", []), [])
-        out = c.token(lp("</think>"), "reasoning", "content", [Event("reasoning", "\n")])
+        out = c.token(
+            lp("</think>"), "reasoning", "content", [Event("reasoning", "\n")]
+        )
         self.assertEqual([(ch, e["token"]) for ch, e, _ in out], [("reasoning", "\n")])
 
     def test_calls_and_their_markup(self):
@@ -138,21 +226,33 @@ class ChannelRules(unittest.TestCase):
         c, out = logprobs.Channels(thinking=False), []
         out += c.token(lp("\n\n"), "content", "content", [])
         out += c.token(lp("<calls>"), "content", "call", [])
-        out += c.token(lp("<invoke read>"), "call", "call", [Event("tool_start", call=a)])
+        out += c.token(
+            lp("<invoke read>"), "call", "call", [Event("tool_start", call=a)]
+        )
         out += c.token(lp("</invoke>"), "call", "call", [Event("tool_call", call=a)])
         out += c.token(lp("<invoke bash>"), "call", "call", [])
         out += c.token(lp("</invoke>"), "call", "call", [Event("tool_call", call=b)])
         out += c.token(lp("</calls>"), "call", "content", [])
         out += c.finish([])
-        self.assertEqual([(ch, i, e["token"]) for ch, e, i in out],
-                         [("tool", 0, "\n\n"), ("tool", 0, "<calls>"), ("tool", 0, "<invoke read>"),
-                          ("tool", 0, "</invoke>"), ("tool", 1, "<invoke bash>"), ("tool", 1, "</invoke>"),
-                          ("tool", 1, "</calls>")])
+        self.assertEqual(
+            [(ch, i, e["token"]) for ch, e, i in out],
+            [
+                ("tool", 0, "\n\n"),
+                ("tool", 0, "<calls>"),
+                ("tool", 0, "<invoke read>"),
+                ("tool", 0, "</invoke>"),
+                ("tool", 1, "<invoke bash>"),
+                ("tool", 1, "</invoke>"),
+                ("tool", 1, "</calls>"),
+            ],
+        )
 
     def test_written_by_the_server(self):
         c = logprobs.Channels(thinking=True)
         out = c.token(lp("hm"), "reasoning", "reasoning", [])
-        out += c.token(None, "reasoning", "content", [Event("reasoning", "hm")])   # the budget's close
+        out += c.token(
+            None, "reasoning", "content", [Event("reasoning", "hm")]
+        )  # the budget's close
         self.assertEqual([(ch, e["token"]) for ch, e, _ in out], [("reasoning", "hm")])
 
     def test_finish_after_unclosed_tool_start_keeps_call_index(self):
@@ -162,7 +262,10 @@ class ChannelRules(unittest.TestCase):
         out = c.token(lp("<call"), "call", "call", [Event("tool_start", call=a)])
         out += c.token(lp("arg"), "call", "call", [])
         out += c.finish([])
-        self.assertEqual([(ch, i, e["token"]) for ch, e, i in out], [("tool", 0, "<call"), ("tool", 0, "arg")])
+        self.assertEqual(
+            [(ch, i, e["token"]) for ch, e, i in out],
+            [("tool", 0, "<call"), ("tool", 0, "arg")],
+        )
         # call 0 done, call 1 opened and cut off: pending tokens belong to call 1, not call 0
         c2 = logprobs.Channels(thinking=False)
         out2 = c2.token(lp("<a"), "call", "call", [Event("tool_start", call=a)])
@@ -170,17 +273,44 @@ class ChannelRules(unittest.TestCase):
         out2 += c2.token(lp("<b"), "call", "call", [Event("tool_start", call=b)])
         out2 += c2.token(lp("tail"), "call", "call", [])
         out2 += c2.finish([])
-        self.assertEqual([(ch, i, e["token"]) for ch, e, i in out2],
-                         [("tool", 0, "<a"), ("tool", 0, "/>"), ("tool", 1, "<b"), ("tool", 1, "tail")])
+        self.assertEqual(
+            [(ch, i, e["token"]) for ch, e, i in out2],
+            [
+                ("tool", 0, "<a"),
+                ("tool", 0, "/>"),
+                ("tool", 1, "<b"),
+                ("tool", 1, "tail"),
+            ],
+        )
 
     def test_inkling2_framing_tokens_stay_out_of_logprobs(self):
-        from server.models.inkling2 import END, END_TURN, HEADER, TEXT, THINK, TOOL_JSON, Inkling2Parser
+        from server.models.inkling2 import (
+            END,
+            END_TURN,
+            HEADER,
+            TEXT,
+            THINK,
+            TOOL_JSON,
+            Inkling2Parser,
+        )
 
         frame = {HEADER, THINK, TEXT, END, END_TURN}
-        tools = [{"name": "search", "parameters": {"type": "object", "properties": {"q": {"type": "string"}}}}]
+        tools = [
+            {
+                "name": "search",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"q": {"type": "string"}},
+                },
+            }
+        ]
 
         def drive(tokens, stream_tools=True):
-            p, c, out = Inkling2Parser(thinking=True, tools=tools, stream_tools=stream_tools), logprobs.Channels(True), []
+            p, c, out = (
+                Inkling2Parser(thinking=True, tools=tools, stream_tools=stream_tools),
+                logprobs.Channels(True),
+                [],
+            )
             for tok in tokens:
                 st0 = p.state
                 evs = p.feed(tok)
@@ -189,25 +319,66 @@ class ChannelRules(unittest.TestCase):
             return out
 
         # Single-token specials: thinking + content (with trailing space held by _XmlCalls) + tool call + trailing header
-        seq = [HEADER, THINK, "Let", " me", END,
-               HEADER, TEXT, "Hi", " ", END,
-               HEADER, TEXT, "there", END,
-               HEADER, "search", TOOL_JSON, '{"name":"search","args":{"q":"1"}}', END,
-               END, HEADER]
+        seq = [
+            HEADER,
+            THINK,
+            "Let",
+            " me",
+            END,
+            HEADER,
+            TEXT,
+            "Hi",
+            " ",
+            END,
+            HEADER,
+            TEXT,
+            "there",
+            END,
+            HEADER,
+            "search",
+            TOOL_JSON,
+            '{"name":"search","args":{"q":"1"}}',
+            END,
+            END,
+            HEADER,
+        ]
         for stream_tools in (True, False):
             out = drive(seq, stream_tools=stream_tools)
             leaked = [e["token"] for _, e, _ in out if e["token"] in frame]
             self.assertEqual(leaked, [], stream_tools)
-            self.assertEqual("".join(e["token"] for ch, e, _ in out if ch == "reasoning"), "Let me")
-            self.assertEqual("".join(e["token"] for ch, e, _ in out if ch == "content"), "Hi there")
-            self.assertEqual([e["token"] for ch, e, i in out if ch == "tool" and i == 0],
-                             ["search", TOOL_JSON, '{"name":"search","args":{"q":"1"}}'])
+            self.assertEqual(
+                "".join(e["token"] for ch, e, _ in out if ch == "reasoning"), "Let me"
+            )
+            self.assertEqual(
+                "".join(e["token"] for ch, e, _ in out if ch == "content"), "Hi there"
+            )
+            self.assertEqual(
+                [e["token"] for ch, e, i in out if ch == "tool" and i == 0],
+                ["search", TOOL_JSON, '{"name":"search","args":{"q":"1"}}'],
+            )
 
         # Split framing tokens across sub-tokens also never leak
-        split_seq = ["<|mess", "age_model|>", "<|content_", "thinking|>", "hm", "<|end_", "message|>",
-                     "<|mess", "age_model|>", "<|content_", "text|>", "ok", "<|end_", "message|>"]
+        split_seq = [
+            "<|mess",
+            "age_model|>",
+            "<|content_",
+            "thinking|>",
+            "hm",
+            "<|end_",
+            "message|>",
+            "<|mess",
+            "age_model|>",
+            "<|content_",
+            "text|>",
+            "ok",
+            "<|end_",
+            "message|>",
+        ]
         out2 = drive(split_seq)
-        self.assertEqual([(ch, e["token"]) for ch, e, _ in out2], [("reasoning", "hm"), ("content", "ok")])
+        self.assertEqual(
+            [(ch, e["token"]) for ch, e, _ in out2],
+            [("reasoning", "hm"), ("content", "ok")],
+        )
         # END_TURN fed in between stays out
         c = logprobs.Channels(thinking=True)
         self.assertEqual(c.token(lp(END_TURN), "between", "between", []), [])
@@ -217,9 +388,18 @@ class ChannelRules(unittest.TestCase):
 class Responses(unittest.TestCase):
     def test_request(self):
         self.assertIsNone(requested_logprobs({}))
-        self.assertIsNone(requested_logprobs({"top_logprobs": 3}))       # OpenAI sends them only when included
-        self.assertEqual(requested_logprobs({"include": ["message.output_text.logprobs"]}), 0)
-        self.assertEqual(requested_logprobs({"include": ["message.output_text.logprobs"], "top_logprobs": 4}), 4)
+        self.assertIsNone(
+            requested_logprobs({"top_logprobs": 3})
+        )  # OpenAI sends them only when included
+        self.assertEqual(
+            requested_logprobs({"include": ["message.output_text.logprobs"]}), 0
+        )
+        self.assertEqual(
+            requested_logprobs(
+                {"include": ["message.output_text.logprobs"], "top_logprobs": 4}
+            ),
+            4,
+        )
         with self.assertRaises(ResponsesError):
             requested_logprobs({"top_logprobs": 21})
 
@@ -235,14 +415,21 @@ class Responses(unittest.TestCase):
         events += asm.feed(Event("content", "!"))
         events += asm.finish({"finish": "stop", "completion_tokens": 4})
         deltas = [e for e in events if e["type"] == "response.output_text.delta"]
-        self.assertEqual([[x["token"] for x in e["logprobs"]] for e in deltas], [["He", "llo"], ["!"]])
+        self.assertEqual(
+            [[x["token"] for x in e["logprobs"]] for e in deltas],
+            [["He", "llo"], ["!"]],
+        )
         done = [e for e in events if e["type"] == "response.output_text.done"][0]
         self.assertEqual([x["token"] for x in done["logprobs"]], ["He", "llo", "!"])
         final = events[-1]["response"]
         self.assertEqual(final["top_logprobs"], 2)
         msg = [o for o in final["output"] if o["type"] == "message"][0]
-        self.assertEqual([x["token"] for x in msg["content"][0]["logprobs"]], ["He", "llo", "!"])
-        self.assertNotIn("logprobs", [o for o in final["output"] if o["type"] == "reasoning"][0])   # not asked
+        self.assertEqual(
+            [x["token"] for x in msg["content"][0]["logprobs"]], ["He", "llo", "!"]
+        )
+        self.assertNotIn(
+            "logprobs", [o for o in final["output"] if o["type"] == "reasoning"][0]
+        )  # not asked
 
     def test_reasoning_and_call_items(self):
         asm = Assembler({logprobs.REQUEST_KEY: 0}, "m", 3, {}, False)
@@ -255,14 +442,18 @@ class Responses(unittest.TestCase):
         asm.logprob("tool", lp("args"), 0)
         events += asm.feed(Event("tool_args", "{}", call=call))
         events += asm.feed(Event("tool_call", call=call))
-        asm.logprob("tool", lp("</calls>"), 0)                  # markup after the call's event
+        asm.logprob("tool", lp("</calls>"), 0)  # markup after the call's event
         events += asm.finish({"finish": "stop", "completion_tokens": 4})
         out = events[-1]["response"]["output"]
         self.assertEqual([x["token"] for x in out[0]["logprobs"]], ["hm"])
-        self.assertEqual([x["token"] for x in out[1]["logprobs"]], ["<call", "args", "</calls>"])
+        self.assertEqual(
+            [x["token"] for x in out[1]["logprobs"]], ["<call", "args", "</calls>"]
+        )
         rdelta = [e for e in events if e["type"] == "response.reasoning_text.delta"][0]
         self.assertEqual([x["token"] for x in rdelta["logprobs"]], ["hm"])
-        adelta = [e for e in events if e["type"] == "response.function_call_arguments.delta"][0]
+        adelta = [
+            e for e in events if e["type"] == "response.function_call_arguments.delta"
+        ][0]
         self.assertEqual([x["token"] for x in adelta["logprobs"]], ["<call", "args"])
 
     def test_responses_flushes_residual_content_and_reasoning_logprobs(self):
@@ -271,20 +462,30 @@ class Responses(unittest.TestCase):
         events = asm.start()
         asm.logprob("reasoning", lp("hm"))
         events += asm.feed(Event("reasoning", "hm"))
-        asm.logprob("reasoning", lp("..."))               # trailing reasoning token without another delta
+        asm.logprob(
+            "reasoning", lp("...")
+        )  # trailing reasoning token without another delta
         asm.logprob("content", lp("Hi"))
         events += asm.feed(Event("content", "Hi"))
-        asm.logprob("content", lp("!"))                   # trailing answer token held back at end-of-stream
+        asm.logprob(
+            "content", lp("!")
+        )  # trailing answer token held back at end-of-stream
         events += asm.finish({"finish": "stop", "completion_tokens": 4})
         r_deltas = [e for e in events if e["type"] == "response.reasoning_text.delta"]
         t_deltas = [e for e in events if e["type"] == "response.output_text.delta"]
-        self.assertEqual([x["token"] for e in r_deltas for x in e["logprobs"]], ["hm", "..."])
-        self.assertEqual([x["token"] for e in t_deltas for x in e["logprobs"]], ["Hi", "!"])
+        self.assertEqual(
+            [x["token"] for e in r_deltas for x in e["logprobs"]], ["hm", "..."]
+        )
+        self.assertEqual(
+            [x["token"] for e in t_deltas for x in e["logprobs"]], ["Hi", "!"]
+        )
         t_done = [e for e in events if e["type"] == "response.output_text.done"][0]
         self.assertEqual([x["token"] for x in t_done["logprobs"]], ["Hi", "!"])
         rs, msg = events[-1]["response"]["output"]
         self.assertEqual([x["token"] for x in rs["logprobs"]], ["hm", "..."])
-        self.assertEqual([x["token"] for x in msg["content"][0]["logprobs"]], ["Hi", "!"])
+        self.assertEqual(
+            [x["token"] for x in msg["content"][0]["logprobs"]], ["Hi", "!"]
+        )
 
         # Residual tokens arriving after items already closed (before finish()) attach to last matching item
         asm2 = Assembler({logprobs.REQUEST_KEY: 0}, "m", 3, {}, False)
@@ -300,7 +501,9 @@ class Responses(unittest.TestCase):
         events2 += asm2.finish({"finish": "stop", "completion_tokens": 4})
         out2 = events2[-1]["response"]["output"]
         self.assertEqual([x["token"] for x in out2[0]["logprobs"]], ["r1", "r2"])
-        self.assertEqual([x["token"] for x in out2[1]["content"][0]["logprobs"]], ["c1", "c2"])
+        self.assertEqual(
+            [x["token"] for x in out2[1]["content"][0]["logprobs"]], ["c1", "c2"]
+        )
         self.assertEqual((asm2.lps, asm2.lps_reasoning), ([], []))
 
 
@@ -309,10 +512,19 @@ class Api(unittest.TestCase):
     tearDown = test_parallel.ParallelService.tearDown
 
     def post(self, body, stream=False):
-        body = {"model": "hosohoso", "messages": [{"role": "user", "content": "hi"}], "max_tokens": 64,
-                "reasoning_effort": "none", "stream": stream, **body}
-        req = urllib.request.Request(self.base + "/v1/chat/completions", data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json"})
+        body = {
+            "model": "hosohoso",
+            "messages": [{"role": "user", "content": "hi"}],
+            "max_tokens": 64,
+            "reasoning_effort": "none",
+            "stream": stream,
+            **body,
+        }
+        req = urllib.request.Request(
+            self.base + "/v1/chat/completions",
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"},
+        )
         with urllib.request.urlopen(req, timeout=60) as r:
             raw = r.read().decode()
         if not stream:
@@ -327,7 +539,9 @@ class Api(unittest.TestCase):
             self.assertEqual(len(e["top_logprobs"]), top)
             if top:
                 self.assertEqual(e["top_logprobs"][0]["token"], e["token"])
-                self.assertEqual(e["top_logprobs"][-1]["logprob"], -0.25 - 2 * (top - 1))
+                self.assertEqual(
+                    e["top_logprobs"][-1]["logprob"], -0.25 - 2 * (top - 1)
+                )
 
     def test_solo(self):
         self.start(0)
@@ -350,7 +564,9 @@ class Api(unittest.TestCase):
             ch = c["choices"][0]
             text += ch["delta"].get("content") or ""
             if ch["delta"].get("content"):
-                self.assertIn("logprobs", ch)       # a content delta carries its tokens' entries
+                self.assertIn(
+                    "logprobs", ch
+                )  # a content delta carries its tokens' entries
             entries += (ch.get("logprobs") or {}).get("content") or []
         self.assertEqual(text, "ok, done.")
         self.check_entries(text, entries, 0)
@@ -360,7 +576,10 @@ class Api(unittest.TestCase):
         out = {}
 
         def go(i):
-            out[i] = self.post({"logprobs": True, "top_logprobs": 2 + i, "max_tokens": 64})
+            out[i] = self.post(
+                {"logprobs": True, "top_logprobs": 2 + i, "max_tokens": 64}
+            )
+
         threads = [threading.Thread(target=go, args=(i,)) for i in range(3)]
         for t in threads:
             t.start()
@@ -373,10 +592,19 @@ class Api(unittest.TestCase):
 
     def test_responses_endpoint(self):
         self.start(0)
-        body = {"model": "hosohoso", "input": "hi", "max_output_tokens": 64, "reasoning": {"effort": "none"},
-                "include": ["message.output_text.logprobs"], "top_logprobs": 2}
-        req = urllib.request.Request(self.base + "/v1/responses", data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json"})
+        body = {
+            "model": "hosohoso",
+            "input": "hi",
+            "max_output_tokens": 64,
+            "reasoning": {"effort": "none"},
+            "include": ["message.output_text.logprobs"],
+            "top_logprobs": 2,
+        }
+        req = urllib.request.Request(
+            self.base + "/v1/responses",
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"},
+        )
         with urllib.request.urlopen(req, timeout=60) as r:
             out = json.loads(r.read().decode())
         part = [o for o in out["output"] if o["type"] == "message"][0]["content"][0]
@@ -384,12 +612,25 @@ class Api(unittest.TestCase):
         self.check_entries("ok, done.", part["logprobs"], 2)
 
     def messages(self, body, stream=False):
-        body = {"model": "hosohoso", "max_tokens": 64, "messages": [{"role": "user", "content": "hi"}], "stream": stream, **body}
-        req = urllib.request.Request(self.base + "/v1/messages", data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json"})
+        body = {
+            "model": "hosohoso",
+            "max_tokens": 64,
+            "messages": [{"role": "user", "content": "hi"}],
+            "stream": stream,
+            **body,
+        }
+        req = urllib.request.Request(
+            self.base + "/v1/messages",
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"},
+        )
         with urllib.request.urlopen(req, timeout=60) as r:
             raw = r.read().decode()
-        return [json.loads(l[6:]) for l in raw.splitlines() if l.startswith("data: {")] if stream else json.loads(raw)
+        return (
+            [json.loads(l[6:]) for l in raw.splitlines() if l.startswith("data: {")]
+            if stream
+            else json.loads(raw)
+        )
 
     def test_anthropic_messages(self):
         self.start(0)
@@ -399,10 +640,32 @@ class Api(unittest.TestCase):
         self.check_entries(text, m["logprobs"]["content"], 2)
         events = self.messages({"logprobs": True}, stream=True)
         deltas = [e for e in events if e["type"] == "content_block_delta"]
-        self.check_entries(text, [x for e in deltas if e["delta"]["type"] == "text_delta" for x in e["logprobs"]], 0)
+        self.check_entries(
+            text,
+            [
+                x
+                for e in deltas
+                if e["delta"]["type"] == "text_delta"
+                for x in e["logprobs"]
+            ],
+            0,
+        )
         # the fake ends inside the thinking: the server closes it, and its own newline has no entry
-        thought = "".join(e["delta"]["thinking"] for e in deltas if e["delta"]["type"] == "thinking_delta").rstrip("\n")
-        self.check_entries(thought, [x for e in deltas if e["delta"]["type"] == "thinking_delta" for x in e["logprobs"]], 0)
+        thought = "".join(
+            e["delta"]["thinking"]
+            for e in deltas
+            if e["delta"]["type"] == "thinking_delta"
+        ).rstrip("\n")
+        self.check_entries(
+            thought,
+            [
+                x
+                for e in deltas
+                if e["delta"]["type"] == "thinking_delta"
+                for x in e["logprobs"]
+            ],
+            0,
+        )
         self.assertNotIn("logprobs", self.messages({}))
         with self.assertRaises(urllib.error.HTTPError) as e:
             self.messages({"top_logprobs": 2})
@@ -417,12 +680,26 @@ class Api(unittest.TestCase):
 
     def test_responses_streaming(self):
         self.start(0)
-        body = {"model": "hosohoso", "input": "hi", "max_output_tokens": 64, "reasoning": {"effort": "none"}, "stream": True,
-                "include": ["message.output_text.logprobs"], "top_logprobs": 1}
-        req = urllib.request.Request(self.base + "/v1/responses", data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json"})
+        body = {
+            "model": "hosohoso",
+            "input": "hi",
+            "max_output_tokens": 64,
+            "reasoning": {"effort": "none"},
+            "stream": True,
+            "include": ["message.output_text.logprobs"],
+            "top_logprobs": 1,
+        }
+        req = urllib.request.Request(
+            self.base + "/v1/responses",
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"},
+        )
         with urllib.request.urlopen(req, timeout=60) as r:
-            events = [json.loads(l[6:]) for l in r.read().decode().splitlines() if l.startswith("data: {")]
+            events = [
+                json.loads(l[6:])
+                for l in r.read().decode().splitlines()
+                if l.startswith("data: {")
+            ]
         deltas = [e for e in events if e["type"] == "response.output_text.delta"]
         text = "".join(e["delta"] for e in deltas)
         self.assertEqual(text, "ok, done.")
@@ -435,15 +712,26 @@ class Api(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as e:
             self.post({"top_logprobs": 2})
         self.assertEqual(e.exception.code, 400)
-        self.assertIn("top_logprobs", json.loads(e.exception.read().decode())["error"]["message"])
+        self.assertIn(
+            "top_logprobs", json.loads(e.exception.read().decode())["error"]["message"]
+        )
 
     def test_engine_refusal_is_a_400(self):
         self.start(0)
         with self.assertRaises(urllib.error.HTTPError) as e:
-            self.post({"logprobs": True, "messages": [{"role": "user", "content": "PIPELINED"}]})
+            self.post(
+                {
+                    "logprobs": True,
+                    "messages": [{"role": "user", "content": "PIPELINED"}],
+                }
+            )
         self.assertEqual(e.exception.code, 400)
-        self.assertIn("pipelined", json.loads(e.exception.read().decode())["error"]["message"])
-        self.assertEqual(self.post({})["choices"][0]["message"]["content"], "ok, done.")   # the engine serves on
+        self.assertIn(
+            "pipelined", json.loads(e.exception.read().decode())["error"]["message"]
+        )
+        self.assertEqual(
+            self.post({})["choices"][0]["message"]["content"], "ok, done."
+        )  # the engine serves on
 
 
 if __name__ == "__main__":

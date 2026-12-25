@@ -1,4 +1,5 @@
 """Reading engine flags from a list of command-line words."""
+
 from __future__ import annotations
 
 

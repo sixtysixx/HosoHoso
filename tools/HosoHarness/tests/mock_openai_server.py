@@ -9,6 +9,7 @@ Serves:
 Both completion endpoints emit a `write_file` tool call on the first request
 and a short final answer once a tool result is present.
 """
+
 import json
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -71,27 +72,77 @@ class Handler(BaseHTTPRequestHandler):
         usage = {"prompt_tokens": 42, "completion_tokens": 12, "total_tokens": 54}
         chunks = []
         wants_summary = any(
-            isinstance(m.get("content"), str) and "Summarize the conversation below" in m["content"]
+            isinstance(m.get("content"), str)
+            and "Summarize the conversation below" in m["content"]
             for m in messages
         )
         if wants_summary:
-            for word in "Summary: the user asked to create files and the assistant did. Files: hello.txt.".split(" "):
-                chunks.append({"choices": [{"index": 0, "delta": {"content": word + " "}}]})
-            chunks.append({"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]})
+            for word in "Summary: the user asked to create files and the assistant did. Files: hello.txt.".split(
+                " "
+            ):
+                chunks.append(
+                    {"choices": [{"index": 0, "delta": {"content": word + " "}}]}
+                )
+            chunks.append(
+                {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+            )
             chunks.append({"choices": [], "usage": usage})
             self._sse([(None, c) for c in chunks])
             return
         if not has_tool_result:
             args = json.dumps({"path": "hello.txt", "content": "hi from hoso\n"})
-            chunks.append({"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "call_1", "type": "function", "function": {"name": "write_file", "arguments": ""}}]}}]})
+            chunks.append(
+                {
+                    "choices": [
+                        {
+                            "index": 0,
+                            "delta": {
+                                "tool_calls": [
+                                    {
+                                        "index": 0,
+                                        "id": "call_1",
+                                        "type": "function",
+                                        "function": {
+                                            "name": "write_file",
+                                            "arguments": "",
+                                        },
+                                    }
+                                ]
+                            },
+                        }
+                    ]
+                }
+            )
             for i in range(0, len(args), 12):
-                chunks.append({"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": args[i:i + 12]}}]}}]})
-            chunks.append({"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]})
+                chunks.append(
+                    {
+                        "choices": [
+                            {
+                                "index": 0,
+                                "delta": {
+                                    "tool_calls": [
+                                        {
+                                            "index": 0,
+                                            "function": {"arguments": args[i : i + 12]},
+                                        }
+                                    ]
+                                },
+                            }
+                        ]
+                    }
+                )
+            chunks.append(
+                {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}
+            )
             chunks.append({"choices": [], "usage": usage})
         else:
             for word in "Done. I created hello.txt.".split(" "):
-                chunks.append({"choices": [{"index": 0, "delta": {"content": word + " "}}]})
-            chunks.append({"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]})
+                chunks.append(
+                    {"choices": [{"index": 0, "delta": {"content": word + " "}}]}
+                )
+            chunks.append(
+                {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+            )
             chunks.append({"choices": [], "usage": usage})
         self._sse([(None, c) for c in chunks])
 
@@ -105,23 +156,123 @@ class Handler(BaseHTTPRequestHandler):
             for b in m["content"]
         )
         events = []
-        events.append(("message_start", {"type": "message_start", "message": {"id": "msg_1", "role": "assistant", "usage": {"input_tokens": 42, "output_tokens": 0}}}))
+        events.append(
+            (
+                "message_start",
+                {
+                    "type": "message_start",
+                    "message": {
+                        "id": "msg_1",
+                        "role": "assistant",
+                        "usage": {"input_tokens": 42, "output_tokens": 0},
+                    },
+                },
+            )
+        )
         if not has_tool_result:
-            args = json.dumps({"path": "anthropic.txt", "content": "hi from anthropic mock\n"})
-            events.append(("content_block_start", {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}))
-            events.append(("content_block_delta", {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "Writing the file."}}))
-            events.append(("content_block_stop", {"type": "content_block_stop", "index": 0}))
-            events.append(("content_block_start", {"type": "content_block_start", "index": 1, "content_block": {"type": "tool_use", "id": "toolu_1", "name": "write_file", "input": {}}}))
+            args = json.dumps(
+                {"path": "anthropic.txt", "content": "hi from anthropic mock\n"}
+            )
+            events.append(
+                (
+                    "content_block_start",
+                    {
+                        "type": "content_block_start",
+                        "index": 0,
+                        "content_block": {"type": "text", "text": ""},
+                    },
+                )
+            )
+            events.append(
+                (
+                    "content_block_delta",
+                    {
+                        "type": "content_block_delta",
+                        "index": 0,
+                        "delta": {"type": "text_delta", "text": "Writing the file."},
+                    },
+                )
+            )
+            events.append(
+                ("content_block_stop", {"type": "content_block_stop", "index": 0})
+            )
+            events.append(
+                (
+                    "content_block_start",
+                    {
+                        "type": "content_block_start",
+                        "index": 1,
+                        "content_block": {
+                            "type": "tool_use",
+                            "id": "toolu_1",
+                            "name": "write_file",
+                            "input": {},
+                        },
+                    },
+                )
+            )
             for i in range(0, len(args), 14):
-                events.append(("content_block_delta", {"type": "content_block_delta", "index": 1, "delta": {"type": "input_json_delta", "partial_json": args[i:i + 14]}}))
-            events.append(("content_block_stop", {"type": "content_block_stop", "index": 1}))
-            events.append(("message_delta", {"type": "message_delta", "delta": {"stop_reason": "tool_use"}, "usage": {"output_tokens": 12}}))
+                events.append(
+                    (
+                        "content_block_delta",
+                        {
+                            "type": "content_block_delta",
+                            "index": 1,
+                            "delta": {
+                                "type": "input_json_delta",
+                                "partial_json": args[i : i + 14],
+                            },
+                        },
+                    )
+                )
+            events.append(
+                ("content_block_stop", {"type": "content_block_stop", "index": 1})
+            )
+            events.append(
+                (
+                    "message_delta",
+                    {
+                        "type": "message_delta",
+                        "delta": {"stop_reason": "tool_use"},
+                        "usage": {"output_tokens": 12},
+                    },
+                )
+            )
         else:
-            events.append(("content_block_start", {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}))
+            events.append(
+                (
+                    "content_block_start",
+                    {
+                        "type": "content_block_start",
+                        "index": 0,
+                        "content_block": {"type": "text", "text": ""},
+                    },
+                )
+            )
             for word in "Done. I created anthropic.txt.".split(" "):
-                events.append(("content_block_delta", {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": word + " "}}))
-            events.append(("content_block_stop", {"type": "content_block_stop", "index": 0}))
-            events.append(("message_delta", {"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {"output_tokens": 12}}))
+                events.append(
+                    (
+                        "content_block_delta",
+                        {
+                            "type": "content_block_delta",
+                            "index": 0,
+                            "delta": {"type": "text_delta", "text": word + " "},
+                        },
+                    )
+                )
+            events.append(
+                ("content_block_stop", {"type": "content_block_stop", "index": 0})
+            )
+            events.append(
+                (
+                    "message_delta",
+                    {
+                        "type": "message_delta",
+                        "delta": {"stop_reason": "end_turn"},
+                        "usage": {"output_tokens": 12},
+                    },
+                )
+            )
         events.append(("message_stop", {"type": "message_stop"}))
         self._sse(events, done_marker=False)
 

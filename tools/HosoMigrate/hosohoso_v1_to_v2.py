@@ -7,6 +7,7 @@ computed from the file's own hyper-connection matrices (tools/HosoBuild/hc8.py);
 `sampling` and the converter's git revision, and records version 2. Sampling defaults that only `meta.sampling` held
 move to `gguf_kv` as llama.cpp's general.sampling.* keys. Needs numpy.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -16,8 +17,14 @@ import sys
 import time
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
@@ -27,10 +34,14 @@ from model_file import ModelFile, ModelWriter  # noqa: E402
 
 DROPPED = ("profile", "hc8", "meta")
 # meta.sampling key -> GGUF key
-SAMPLING_KV = {"temperature": "general.sampling.temp", "top_p": "general.sampling.top_p",
-               "top_k": "general.sampling.top_k", "min_p": "general.sampling.min_p",
-               "repetition_penalty": "general.sampling.penalty_repeat",
-               "penalty_last_n": "general.sampling.penalty_last_n"}
+SAMPLING_KV = {
+    "temperature": "general.sampling.temp",
+    "top_p": "general.sampling.top_p",
+    "top_k": "general.sampling.top_k",
+    "min_p": "general.sampling.min_p",
+    "repetition_penalty": "general.sampling.penalty_repeat",
+    "penalty_last_n": "general.sampling.penalty_last_n",
+}
 
 
 def die(msg: str):
@@ -67,23 +78,31 @@ def migrate(src: Path, out: Path) -> None:
     ok = False
     try:
         with open(src, "rb") as f:
+
             def read(name, off, size):
                 if name not in old.sections:
                     raise H.Hc8Error(f"missing section {name}")
                 sec_off, sec_size = old.section(name)
                 if off < 0 or size < 0 or off + size > sec_size:
-                    raise H.Hc8Error(f"section {name}: range {off}+{size} exceeds {sec_size} bytes")
+                    raise H.Hc8Error(
+                        f"section {name}: range {off}+{size} exceeds {sec_size} bytes"
+                    )
                 f.seek(sec_off + off)
                 return f.read(size)
+
             for name in old.names():
                 if name in DROPPED:
                     continue
                 off, size = old.section(name)
                 w.add_file(name, str(src), off, size)
                 if w.entries[-1][3] != old.sections[name][2]:
-                    die(f"section {name}: its bytes do not match the SHA-256 in {src}'s table")
+                    die(
+                        f"section {name}: its bytes do not match the SHA-256 in {src}'s table"
+                    )
                 print(f"  {name:<44} {size / (1 << 30):9.3f} GiB", flush=True)
-            whole = lambda n: read(n, 0, old.section(n)[1]) if n in old.sections else None
+            whole = (
+                lambda n: read(n, 0, old.section(n)[1]) if n in old.sections else None
+            )
             dense_index = whole("dense.index")
             mtp_index = whole("mtp/dense.index")
             table = None
@@ -95,7 +114,12 @@ def migrate(src: Path, out: Path) -> None:
         if table is not None and H.HEADER.unpack_from(table, 0)[2] > 0:
             w.add_bytes("hc8", table)
             print(f"  {'hc8':<44} {len(table) / (1 << 30):9.3f} GiB", flush=True)
-        w.add_bytes("meta", json.dumps(new_meta(meta), ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        w.add_bytes(
+            "meta",
+            json.dumps(
+                new_meta(meta), ensure_ascii=False, separators=(",", ":")
+            ).encode("utf-8"),
+        )
         w.close()
         ok = True
     finally:
@@ -103,11 +127,15 @@ def migrate(src: Path, out: Path) -> None:
             w.f.close()
             partial.unlink(missing_ok=True)
     os.replace(partial, out)
-    print(f"done: {len(w.entries)} sections, {out.stat().st_size / (1 << 30):.3f} GiB, {time.time() - t0:.1f} s -> {out}")
+    print(
+        f"done: {len(w.entries)} sections, {out.stat().st_size / (1 << 30):.3f} GiB, {time.time() - t0:.1f} s -> {out}"
+    )
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("old", help="the version 1 .hosohoso file (read only)")
     ap.add_argument("new", help="the version 2 .hosohoso file to write")
     ap.add_argument("--force", action="store_true", help="overwrite NEW")

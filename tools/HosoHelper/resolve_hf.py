@@ -1,5 +1,5 @@
-"""Resolve and download GGUF models from Hugging Face URLs or repo IDs.
-"""
+"""Resolve and download GGUF models from Hugging Face URLs or repo IDs."""
+
 import os
 import re
 import sys
@@ -32,7 +32,11 @@ def resolve_and_download(target: str, dest_dir: str = "models") -> str:
             ggufs = [f for f in files if f.endswith(".gguf")]
             if ggufs:
                 # Prefer BF16, F16, FP16, Q8, or first
-                prio = [g for g in ggufs if any(k in g.lower() for k in ("bf16", "f16", "fp16", "q8"))]
+                prio = [
+                    g
+                    for g in ggufs
+                    if any(k in g.lower() for k in ("bf16", "f16", "fp16", "q8"))
+                ]
                 filename = prio[0] if prio else ggufs[0]
                 print(f"Selected '{filename}' from repo '{repo_id}'", flush=True)
         except Exception as e:
@@ -41,7 +45,10 @@ def resolve_and_download(target: str, dest_dir: str = "models") -> str:
         if not filename:
             # Check if there is a GGUF repo variant
             model_name = parts[1]
-            print(f"No GGUF in '{repo_id}'. Searching for '{model_name} GGUF'...", flush=True)
+            print(
+                f"No GGUF in '{repo_id}'. Searching for '{model_name} GGUF'...",
+                flush=True,
+            )
             try:
                 results = list(api.list_models(search=f"{model_name} GGUF", limit=5))
                 for res in results:
@@ -49,7 +56,13 @@ def resolve_and_download(target: str, dest_dir: str = "models") -> str:
                     ggufs = [f for f in files if f.endswith(".gguf")]
                     if ggufs:
                         repo_id = res.id
-                        prio = [g for g in ggufs if any(k in g.lower() for k in ("bf16", "f16", "fp16", "q8"))]
+                        prio = [
+                            g
+                            for g in ggufs
+                            if any(
+                                k in g.lower() for k in ("bf16", "f16", "fp16", "q8")
+                            )
+                        ]
                         filename = prio[0] if prio else ggufs[0]
                         print(f"Found GGUF in '{repo_id}': '{filename}'", flush=True)
                         break
@@ -66,7 +79,9 @@ def resolve_and_download(target: str, dest_dir: str = "models") -> str:
         return str(local_target.resolve())
 
     print(f"Downloading '{filename}' from '{repo_id}' to '{dest_dir}'...", flush=True)
-    downloaded_path = hf_hub_download(repo_id=repo_id, filename=filename, local_dir=dest_dir)
+    downloaded_path = hf_hub_download(
+        repo_id=repo_id, filename=filename, local_dir=dest_dir
+    )
     print(f"Download complete: {downloaded_path}", flush=True)
     return str(Path(downloaded_path).resolve())
 

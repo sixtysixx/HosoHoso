@@ -5,21 +5,38 @@ computed for the same configs.
 
     python3 tools/HosoBuild/test_qwen4moe_spec.py
 """
+
 import copy
 import json
 import sys
 import unittest
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import qwen4moe_spec as Q  # noqa: E402
 
-FIXTURE = json.loads((Path(__file__).resolve().parent / "testdata" / "qwen4moe_tiny.json").read_text())
-TEXT = {"model_type": "qwen4_moe_text", "eos_token_id": 1, "ple_layer_ids": [2],
-        "rope_parameters": {"rope_theta": 1e7, "partial_rotary_factor": 0.25, "mrope_section": [11, 11, 10]}}
+FIXTURE = json.loads(
+    (Path(__file__).resolve().parent / "testdata" / "qwen4moe_tiny.json").read_text()
+)
+TEXT = {
+    "model_type": "qwen4_moe_text",
+    "eos_token_id": 1,
+    "ple_layer_ids": [2],
+    "rope_parameters": {
+        "rope_theta": 1e7,
+        "partial_rotary_factor": 0.25,
+        "mrope_section": [11, 11, 10],
+    },
+}
 
 
 class DefaultsTest(unittest.TestCase):
@@ -30,17 +47,30 @@ class DefaultsTest(unittest.TestCase):
 
     def test_widths(self):
         s = self.s
-        self.assertEqual((s.hidden, s.layers, s.heads, s.kv_heads, s.head_dim), (2048, 40, 16, 2, 256))
-        self.assertEqual((s.hc_dim, s.gdn_conv_channels, s.gdn_value_width), (8192, 8192, 4096))
-        self.assertEqual((s.q_rows, s.kv_rows, s.idx_rows, s.rope_dim), (8192, 512, 1280, 64))
+        self.assertEqual(
+            (s.hidden, s.layers, s.heads, s.kv_heads, s.head_dim),
+            (2048, 40, 16, 2, 256),
+        )
+        self.assertEqual(
+            (s.hc_dim, s.gdn_conv_channels, s.gdn_value_width), (8192, 8192, 4096)
+        )
+        self.assertEqual(
+            (s.q_rows, s.kv_rows, s.idx_rows, s.rope_dim), (8192, 512, 1280, 64)
+        )
         self.assertEqual((s.ple_heads, s.ple_head_dim, s.idx_blocks), (16, 128, 512))
-        self.assertEqual((s.experts, s.used, s.norm_topk, s.gate_act), (512, 10, True, "silu"))
+        self.assertEqual(
+            (s.experts, s.used, s.norm_topk, s.gate_act), (512, 10, True, "silu")
+        )
 
     def test_layer_pattern_and_names(self):
         s = self.s
         self.assertEqual(sum(s.is_qsa(i) for i in range(s.layers)), 10)
         self.assertTrue(s.is_qsa(3) and not s.is_qsa(0))
-        tc = dict(TEXT, ple_layer_ids=[1], layer_types=["linear_attention", "full_attention"] * 20)
+        tc = dict(
+            TEXT,
+            ple_layer_ids=[1],
+            layer_types=["linear_attention", "full_attention"] * 20,
+        )
         self.assertEqual(Q.Spec.from_text_config(tc).kinds[1], Q.QSA)
 
     def test_ple_layers_are_zero_based(self):
@@ -78,40 +108,74 @@ class ReferenceTest(unittest.TestCase):
         for name, f in FIXTURE.items():
             with self.subTest(name):
                 s = Q.Spec.from_text_config(f["config"])
-                want = {k: list(v) for k, v in s.tensors().items() if ".mlp.experts." not in k}
+                want = {
+                    k: list(v)
+                    for k, v in s.tensors().items()
+                    if ".mlp.experts." not in k
+                }
                 self.assertEqual(want, f["tensors"])
                 # the experts: one gate, up and down matrix each, per layer
-                self.assertEqual(sum(".mlp.experts." in k for k in s.tensors()), 3 * s.experts * s.layers)
+                self.assertEqual(
+                    sum(".mlp.experts." in k for k in s.tensors()),
+                    3 * s.experts * s.layers,
+                )
 
     def test_ple_hashing_matches_the_reference(self):
         s = Q.Spec.from_text_config(FIXTURE["deep"]["config"])
         self.assertEqual(s.ple_layers, (0, 1, 4))
-        self.assertEqual(s.ple_multipliers(0), [4295158889763781, 17440218147737327, 1270917961434445])
-        self.assertEqual(s.ple_multipliers(2), [13443899041138143, 16031870186515441, 5745773040689033])
-        self.assertEqual(s.ple_head_vocab(0), ([1009, 1013, 1019, 1021], [0, 1009, 2022, 3041]))
+        self.assertEqual(
+            s.ple_multipliers(0),
+            [4295158889763781, 17440218147737327, 1270917961434445],
+        )
+        self.assertEqual(
+            s.ple_multipliers(2),
+            [13443899041138143, 16031870186515441, 5745773040689033],
+        )
+        self.assertEqual(
+            s.ple_head_vocab(0), ([1009, 1013, 1019, 1021], [0, 1009, 2022, 3041])
+        )
         self.assertEqual(s.ple_head_vocab(1)[0], [1031, 1033, 1039, 1049])
         self.assertEqual((s.ple_rows(0), s.ple_rows(2)), (4096, 4352))
 
     def test_geometry_follows_the_config(self):
         base = Q.Spec.from_text_config(FIXTURE["base"]["config"])
         self.assertEqual(base.kinds, (Q.LINEAR,) * 3 + (Q.QSA,))
-        self.assertEqual((base.gdn_conv_channels, base.hc_dim, base.q_rows, base.idx_rows), (256, 1024, 512, 192))
+        self.assertEqual(
+            (base.gdn_conv_channels, base.hc_dim, base.q_rows, base.idx_rows),
+            (256, 1024, 512, 192),
+        )
         sig = Q.Spec.from_text_config(FIXTURE["sigmoid"]["config"])
         self.assertEqual((sig.gate_act, sig.norm_topk), ("sigmoid", False))
         changed = copy.deepcopy(FIXTURE["base"]["config"])
         changed["num_hidden_layers"] = 8
         changed["layer_types"] = None
-        self.assertEqual(sum(Q.Spec.from_text_config(changed).kinds[i] == Q.QSA for i in range(8)), 2)
+        self.assertEqual(
+            sum(Q.Spec.from_text_config(changed).kinds[i] == Q.QSA for i in range(8)), 2
+        )
 
 
 class DenseTest(unittest.TestCase):
     """transformers' dense `qwen4`: Qwen4-Exp's layers with a gated MLP, no experts and no PLE; its pack is a qwen4exp one with no experts (llama.cpp converts it the same way)."""
 
     def test_defaults(self):
-        s = Q.Spec.from_text_config({"model_type": "qwen4_text", "rope_parameters": {"rope_theta": 1e7, "partial_rotary_factor": 0.25}})
-        self.assertEqual((s.dense, s.arch, s.dense_ff, s.idx_heads, s.experts, s.ple_layers), (True, "qwen4exp", 12288, 16, 0, ()))
-        self.assertEqual(s.tensors()["model.language_model.layers.0.mlp.gate_proj.weight"], (12288, 2048))
-        self.assertEqual(s.tensors()["model.language_model.layers.0.mlp.down_proj.weight"], (2048, 12288))
+        s = Q.Spec.from_text_config(
+            {
+                "model_type": "qwen4_text",
+                "rope_parameters": {"rope_theta": 1e7, "partial_rotary_factor": 0.25},
+            }
+        )
+        self.assertEqual(
+            (s.dense, s.arch, s.dense_ff, s.idx_heads, s.experts, s.ple_layers),
+            (True, "qwen4exp", 12288, 16, 0, ()),
+        )
+        self.assertEqual(
+            s.tensors()["model.language_model.layers.0.mlp.gate_proj.weight"],
+            (12288, 2048),
+        )
+        self.assertEqual(
+            s.tensors()["model.language_model.layers.0.mlp.down_proj.weight"],
+            (2048, 12288),
+        )
 
     def test_tensors_match_the_reference_checkpoint(self):
         f = FIXTURE["dense"]
@@ -123,7 +187,9 @@ class DenseTest(unittest.TestCase):
         m = s.meta()
         self.assertTrue(all(k.startswith("qwen4exp.") for k in m))
         self.assertEqual(m["qwen4exp.feed_forward_length"], 384)
-        self.assertFalse([k for k in m if "expert" in k or ".ple." in k or "per_layer" in k])
+        self.assertFalse(
+            [k for k in m if "expert" in k or ".ple." in k or "per_layer" in k]
+        )
 
     def test_the_routed_spec_is_unchanged(self):
         s = Q.Spec.from_text_config(FIXTURE["base"]["config"])

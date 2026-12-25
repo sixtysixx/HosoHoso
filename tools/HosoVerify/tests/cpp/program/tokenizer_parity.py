@@ -6,8 +6,8 @@ usage: tokenizer_parity.py <tokenizer_test binary> <tokenizer dir of a pack> [--
 The golden ids are made here, with the reference tokenizer, from the pack's vocab.json, merges.txt and token_type.json.
 Needs the `regex` package; without it the test is skipped (exit 77).
 """
+
 import json
-import os
 import pathlib
 import random
 import subprocess
@@ -20,13 +20,16 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 def load_reference(tdir: pathlib.Path):
     import tokenizer as ST
+
     vocab = json.loads((tdir / "vocab.json").read_text(encoding="utf-8"))
     tokens = [None] * len(vocab)
     for k, i in vocab.items():
         tokens[i] = k
     merges = (tdir / "merges.txt").read_text(encoding="utf-8").split("\n")
     types = json.loads((tdir / "token_type.json").read_text())
-    pre = json.loads((tdir / "tokenizer.json").read_text(encoding="utf-8")).get("pre", "qwen35")
+    pre = json.loads((tdir / "tokenizer.json").read_text(encoding="utf-8")).get(
+        "pre", "qwen35"
+    )
     return ST.Tokenizer(tokens, merges, types, pre=pre)
 
 
@@ -36,15 +39,49 @@ def corpus(tk, big):
     def add(name, text, special=False, plain=(), cuts=()):
         cases.append((name, text, special, list(plain), list(cuts)))
 
-    base = ["", "Hello, world!", "  leading and trailing  ", "a\n\n\nb", "def f(x):\n\treturn x  # comment\n",
-            "你好，世界", "مرحبا", "\U0001f600\U0001f680\U0001f1fa\U0001f1f8",
-            "é́ combining", "\x00\x01\x7f control", " non-breaking space", "1234567890",
-            "MixedCASE_and-dashes", "\r\n\r\n", "  ", "x" * 5000, "it's I'M YOU'RE we'VE they'LL he'd 'S 'x",
-            "กินข้าว", "हिन्दी कार", "á!́b",
-            "!́?", "\n \n  \n   x", "x   \n", "x   ", "   ", "\t\t\t", "\r\r\n\n\r", " 　 x", "\u001c\u001d\u001e\u001f x",
-            "​‌‍⁠ zero width", "﻿bom", "퟿￿".replace("￿", "�"),
-            "\U0010ffff\U0001fffe", "1²Ⅰ٣ numbers", "a" * 63 + "b", "ab" * 40, "ab" * 100, "abc " * 300,
-            "word" * 1500, "你" * 400, "The quick brown fox " * 200]
+    base = [
+        "",
+        "Hello, world!",
+        "  leading and trailing  ",
+        "a\n\n\nb",
+        "def f(x):\n\treturn x  # comment\n",
+        "你好，世界",
+        "مرحبا",
+        "\U0001f600\U0001f680\U0001f1fa\U0001f1f8",
+        "é́ combining",
+        "\x00\x01\x7f control",
+        " non-breaking space",
+        "1234567890",
+        "MixedCASE_and-dashes",
+        "\r\n\r\n",
+        "  ",
+        "x" * 5000,
+        "it's I'M YOU'RE we'VE they'LL he'd 'S 'x",
+        "กินข้าว",
+        "हिन्दी कार",
+        "á!́b",
+        "!́?",
+        "\n \n  \n   x",
+        "x   \n",
+        "x   ",
+        "   ",
+        "\t\t\t",
+        "\r\r\n\n\r",
+        " 　 x",
+        "\u001c\u001d\u001e\u001f x",
+        "​‌‍⁠ zero width",
+        "﻿bom",
+        "퟿￿".replace("￿", "�"),
+        "\U0010ffff\U0001fffe",
+        "1²Ⅰ٣ numbers",
+        "a" * 63 + "b",
+        "ab" * 40,
+        "ab" * 100,
+        "abc " * 300,
+        "word" * 1500,
+        "你" * 400,
+        "The quick brown fox " * 200,
+    ]
     for i, s in enumerate(base):
         add("base%d" % i, s)
         add("base%d_sp" % i, s, True)
@@ -65,13 +102,30 @@ def corpus(tk, big):
     add("chat_cuts", segmented, True, [(17, 29), (58, 76)], [26, 29, 58, 64, 71, 76])
     rng = random.Random(1)
     pools = [
-        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", "0123456789٣²Ⅰ", " \t\n\r  　\u0085\u001c",
-        "'.,;:!?-_/\\()[]{}<>|@#$%^&*+=~`\"", "éñüßőαβджאام",
-        "̀́̂ःिัิ‍‌", "你好世界あア가", "\U0001f600\U0001f680❤️✅",
-        "  ​﻿­", "힣\U000e0001\U0001d7ce", "<|im_start|>", "<think>", "</think>", "'s", "'re"]
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ",
+        "0123456789٣²Ⅰ",
+        " \t\n\r  　\u0085\u001c",
+        "'.,;:!?-_/\\()[]{}<>|@#$%^&*+=~`\"",
+        "éñüßőαβджאام",
+        "̀́̂ःिัิ‍‌",
+        "你好世界あア가",
+        "\U0001f600\U0001f680❤️✅",
+        "  ​﻿­",
+        "힣\U000e0001\U0001d7ce",
+        "<|im_start|>",
+        "<think>",
+        "</think>",
+        "'s",
+        "'re",
+    ]
     for n in range(400):
         k = rng.choice([3, 8, 20, 60, 200])
-        parts = [rng.choice(rng.choice(pools)) if rng.random() < 0.8 else rng.choice(pools[-4:]) for _ in range(k)]
+        parts = [
+            rng.choice(rng.choice(pools))
+            if rng.random() < 0.8
+            else rng.choice(pools[-4:])
+            for _ in range(k)
+        ]
         s = "".join(parts)
         add("fuzz%d" % n, s)
         add("fuzz%d_sp" % n, s, True)
@@ -80,7 +134,11 @@ def corpus(tk, big):
     for p in sorted((ROOT / "server").rglob("*.py"))[:20]:
         add("py_" + p.name, p.read_text(encoding="utf-8", errors="replace"))
     for f in big:
-        add("big_" + pathlib.Path(f).name, pathlib.Path(f).read_text(encoding="utf-8"), True)
+        add(
+            "big_" + pathlib.Path(f).name,
+            pathlib.Path(f).read_text(encoding="utf-8"),
+            True,
+        )
     return cases
 
 
@@ -100,11 +158,29 @@ def main():
             for name, text, special, plain, cuts in cases:
                 ids = tk.encode(text, parse_special=special, plain=plain, cuts=cuts)
                 raw = text.encode("utf-8")
-                spans = ",".join("%d:%d" % (len(text[:a].encode()), len(text[:b].encode())) for a, b in plain)
-                f.write(("CASE %s %d %d %d %d\n" % (name.replace(" ", "_"), int(special), len(raw), len(ids), len(plain))).encode())
+                spans = ",".join(
+                    "%d:%d" % (len(text[:a].encode()), len(text[:b].encode()))
+                    for a, b in plain
+                )
+                f.write(
+                    (
+                        "CASE %s %d %d %d %d\n"
+                        % (
+                            name.replace(" ", "_"),
+                            int(special),
+                            len(raw),
+                            len(ids),
+                            len(plain),
+                        )
+                    ).encode()
+                )
                 f.write(raw + b"\n")
                 f.write((spans + "\n").encode())
-                f.write((",".join(str(len(text[:c].encode())) for c in cuts) + "\n").encode())
+                f.write(
+                    (
+                        ",".join(str(len(text[:c].encode())) for c in cuts) + "\n"
+                    ).encode()
+                )
                 f.write((",".join(map(str, ids)) + "\n").encode())
         r = subprocess.run([exe, str(tdir), str(g)])
     print("%d cases" % len(cases))

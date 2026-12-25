@@ -1,4 +1,5 @@
 """The image pixel budget: a header over 64 MP is refused before its pixels are loaded."""
+
 import struct
 import unittest
 
@@ -11,15 +12,15 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"body"
 def tiff(w: int, h: int) -> bytes:
     """A TIFF header with the given size and no pixel data: Pillow reads the size without loading pixels."""
     entries = [
-        (256, 4, 1, w),      # ImageWidth
-        (257, 4, 1, h),      # ImageLength
-        (258, 3, 3, None),   # BitsPerSample (three shorts, at an offset)
-        (259, 3, 1, 1),      # Compression: none
-        (262, 3, 1, 2),      # Photometric: RGB
-        (273, 4, 1, None),   # StripOffsets
-        (277, 3, 1, 3),      # SamplesPerPixel
-        (278, 4, 1, h),      # RowsPerStrip
-        (279, 4, 1, 0),      # StripByteCounts: no rows follow
+        (256, 4, 1, w),  # ImageWidth
+        (257, 4, 1, h),  # ImageLength
+        (258, 3, 3, None),  # BitsPerSample (three shorts, at an offset)
+        (259, 3, 1, 1),  # Compression: none
+        (262, 3, 1, 2),  # Photometric: RGB
+        (273, 4, 1, None),  # StripOffsets
+        (277, 3, 1, 3),  # SamplesPerPixel
+        (278, 4, 1, h),  # RowsPerStrip
+        (279, 4, 1, 0),  # StripByteCounts: no rows follow
     ]
     ifd_offset = 8
     data_offset = ifd_offset + 2 + 12 * len(entries) + 4
@@ -31,7 +32,11 @@ def tiff(w: int, h: int) -> bytes:
             value = bps_offset
         if tag == 273:
             value = strip_offset
-        raw = struct.pack("<HH", value, 0) if kind == 3 and count == 1 else struct.pack("<I", value)
+        raw = (
+            struct.pack("<HH", value, 0)
+            if kind == 3 and count == 1
+            else struct.pack("<I", value)
+        )
         out += struct.pack("<HHI", tag, kind, count) + raw
     out += struct.pack("<I", 0)
     out += struct.pack("<HHH", 8, 8, 8) + b"\x00" * 16

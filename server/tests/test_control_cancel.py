@@ -1,4 +1,5 @@
 """A Stop that arrives while the engine reads the prompt is sent at once, not after the first token."""
+
 import io
 import os
 import queue
@@ -7,10 +8,18 @@ import threading
 import unittest
 from unittest import mock
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.path.insert(
+    0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+)
 
 from server.engine.errors import EngineSilent  # noqa: E402
 from server.engine.process import ProcessEngine, WakeEvent, time  # noqa: E402
@@ -34,15 +43,22 @@ class ControlCancelTest(unittest.TestCase):
 
     def test_stop_during_prompt_read(self):
         cancel = threading.Event()
-        eng = self._engine(["PP 256 4096 1 100.0", "PP 512 4096 2 100.0", "PP 768 4096 3 100.0", "DONE 0"])
+        eng = self._engine(
+            [
+                "PP 256 4096 1 100.0",
+                "PP 512 4096 2 100.0",
+                "PP 768 4096 3 100.0",
+                "DONE 0",
+            ]
+        )
         gen = eng._control(cancel, lambda t: None)
-        self.assertIsNone(next(gen))               # first PP line, nothing cancelled yet
+        self.assertIsNone(next(gen))  # first PP line, nothing cancelled yet
         self.assertEqual(eng.sent, [])
         cancel.set()
-        self.assertIsNone(next(gen))               # the next PP line: STOP goes out now
+        self.assertIsNone(next(gen))  # the next PP line: STOP goes out now
         self.assertEqual(eng.sent, ["STOP"])
         self.assertIsNone(next(gen))
-        self.assertEqual(eng.sent, ["STOP"])       # once
+        self.assertEqual(eng.sent, ["STOP"])  # once
 
     def test_no_stop_without_cancel(self):
         eng = self._engine(["PP 256 4096 1 100.0", "DONE 0"])
@@ -105,7 +121,9 @@ class ControlCancelTest(unittest.TestCase):
                 else:
                     eng.slot_q, eng.slot_busy = [queue.Queue()], [True]
                     eng.slot_held, eng.slot_epoch = [0], [0]
-                    self.assertIsNone(eng._release_slot_when_done(0, cancel=threading.Event()))
+                    self.assertIsNone(
+                        eng._release_slot_when_done(0, cancel=threading.Event())
+                    )
                     self.assertEqual(eng.slot_busy, [False])
                 eng.proc.kill.assert_called_once()
 

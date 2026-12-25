@@ -3,6 +3,7 @@
 A parked model is an engine process asleep (see server/engine/suspend.py): its VRAM is free, its RAM stays. The cache
 holds no memory itself; it decides what the budget allows. Pure bookkeeping, so it is tested without an engine.
 """
+
 from __future__ import annotations
 
 import collections

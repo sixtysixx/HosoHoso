@@ -1,12 +1,27 @@
 """String arguments preserve quoted calls, heredocs and repeated parameter markers."""
+
 import json
 import unittest
 
-from server.frontend import (CALL_END, CALL_START, FUNC_END, FUNC_START, PARAM_END, PARAM_START, OutputParser,
-                            hold_back, parse_tool_call)
+from server.frontend import (
+    CALL_END,
+    CALL_START,
+    FUNC_END,
+    FUNC_START,
+    PARAM_END,
+    PARAM_START,
+    OutputParser,
+    hold_back,
+    parse_tool_call,
+)
 
-SCHEMA = {"name": "write", "parameters": {"properties": {"path": {"type": "string"}, "content": {"type": "string"}}}}
-QUOTED = (f"{CALL_START}\n{FUNC_START}write>\n{PARAM_START}path>\nx.txt\n{PARAM_END}\n{FUNC_END}\n{CALL_END}")
+SCHEMA = {
+    "name": "write",
+    "parameters": {
+        "properties": {"path": {"type": "string"}, "content": {"type": "string"}}
+    },
+}
+QUOTED = f"{CALL_START}\n{FUNC_START}write>\n{PARAM_START}path>\nx.txt\n{PARAM_END}\n{FUNC_END}\n{CALL_END}"
 VALUES = {
     "quoted call": f"example transcript:\n{QUOTED}\nafter block",
     "quoted call at the end": f"example transcript:\n{QUOTED}",
@@ -16,16 +31,20 @@ VALUES = {
     "unclosed opener in code": f'opener = "{FUNC_START}"\n',
     "unclosed function with parameter": f"example:\n{FUNC_START}foo>\n{PARAM_START}x>\nunfinished",
     # the three closing tags on their own lines inside a string, with no call opened before them
-    "whole close inside": (f"line 1\n{PARAM_END}\n{FUNC_END}\n{CALL_END}\n"
-                           "line 5 with \"quotes\" and <tags>\nlast line END"),
+    "whole close inside": (
+        f"line 1\n{PARAM_END}\n{FUNC_END}\n{CALL_END}\n"
+        'line 5 with "quotes" and <tags>\nlast line END'
+    ),
     "whole close twice": f"a\n{PARAM_END}\n{FUNC_END}\n{CALL_END}\nb\n{PARAM_END}\n{FUNC_END}\n{CALL_END}\nc",
     "whole close at the end": f"the parser stops at:\n{PARAM_END}\n{FUNC_END}\n{CALL_END}",
 }
 
 
 def call_text(value):
-    return (f"{CALL_START}\n{FUNC_START}write>\n{PARAM_START}path>\nprobe.txt\n{PARAM_END}\n"
-            f"{PARAM_START}content>\n{value}\n{PARAM_END}\n{FUNC_END}\n{CALL_END}")
+    return (
+        f"{CALL_START}\n{FUNC_START}write>\n{PARAM_START}path>\nprobe.txt\n{PARAM_END}\n"
+        f"{PARAM_START}content>\n{value}\n{PARAM_END}\n{FUNC_END}\n{CALL_END}"
+    )
 
 
 class QuotedCallValues(unittest.TestCase):
@@ -33,27 +52,48 @@ class QuotedCallValues(unittest.TestCase):
         for label, value in VALUES.items():
             text = call_text(value)
             expected = {"path": "probe.txt", "content": value}
-            self.assertEqual(parse_tool_call(text[len(CALL_START):-len(CALL_END)], SCHEMA).arguments, expected)
+            self.assertEqual(
+                parse_tool_call(
+                    text[len(CALL_START) : -len(CALL_END)], SCHEMA
+                ).arguments,
+                expected,
+            )
             for stream in (False, True):
                 for size in (1, 7, len(text)):
                     with self.subTest(label=label, stream=stream, size=size):
-                        parser = OutputParser(thinking=False, tools=[SCHEMA], stream_tools=stream)
+                        parser = OutputParser(
+                            thinking=False, tools=[SCHEMA], stream_tools=stream
+                        )
                         events = []
                         for i in range(0, len(text), size):
-                            events.extend(parser.feed(text[i:i + size]))
+                            events.extend(parser.feed(text[i : i + size]))
                         events.extend(parser.finish())
                         calls = [e.call for e in events if e.kind == "tool_call"]
                         self.assertEqual([c.arguments for c in calls], [expected])
-                        self.assertEqual("".join(e.text for e in events if e.kind == "content").strip(), "")
+                        self.assertEqual(
+                            "".join(
+                                e.text for e in events if e.kind == "content"
+                            ).strip(),
+                            "",
+                        )
                         if stream:
-                            self.assertEqual(json.loads("".join(e.text for e in events if e.kind == "tool_args")),
-                                             expected)
+                            self.assertEqual(
+                                json.loads(
+                                    "".join(
+                                        e.text for e in events if e.kind == "tool_args"
+                                    )
+                                ),
+                                expected,
+                            )
 
     def test_prose_between_two_calls_still_ends_the_first(self):
         first, second = call_text("one"), call_text("two")
         parser = OutputParser(thinking=False, tools=[SCHEMA], stream_tools=True)
         events = parser.feed(first + "\nnow the second:\n" + second) + parser.finish()
-        self.assertEqual([e.call.arguments["content"] for e in events if e.kind == "tool_call"], ["one", "two"])
+        self.assertEqual(
+            [e.call.arguments["content"] for e in events if e.kind == "tool_call"],
+            ["one", "two"],
+        )
 
     def test_whole_close_inside_a_value_then_a_second_call(self):
         value = VALUES["whole close inside"]
@@ -61,17 +101,28 @@ class QuotedCallValues(unittest.TestCase):
         for stream in (False, True):
             for size in (1, 7, len(text)):
                 with self.subTest(stream=stream, size=size):
-                    parser = OutputParser(thinking=False, tools=[SCHEMA], stream_tools=stream)
+                    parser = OutputParser(
+                        thinking=False, tools=[SCHEMA], stream_tools=stream
+                    )
                     events = []
                     for i in range(0, len(text), size):
-                        events.extend(parser.feed(text[i:i + size]))
+                        events.extend(parser.feed(text[i : i + size]))
                     events.extend(parser.finish())
                     calls = [e.call for e in events if e.kind == "tool_call"]
-                    self.assertEqual([c.arguments["content"] for c in calls], [value, "two"])
-                    self.assertEqual("".join(e.text for e in events if e.kind == "content").strip(), "")
+                    self.assertEqual(
+                        [c.arguments["content"] for c in calls], [value, "two"]
+                    )
+                    self.assertEqual(
+                        "".join(e.text for e in events if e.kind == "content").strip(),
+                        "",
+                    )
                     if stream:
                         for call in calls:
-                            pieces = "".join(e.text for e in events if e.kind == "tool_args" and e.call.id == call.id)
+                            pieces = "".join(
+                                e.text
+                                for e in events
+                                if e.kind == "tool_args" and e.call.id == call.id
+                            )
                             self.assertEqual(json.loads(pieces), call.arguments)
 
     def test_prose_after_a_call_that_never_closes_again_is_content(self):
@@ -79,14 +130,25 @@ class QuotedCallValues(unittest.TestCase):
         for stream in (False, True):
             for size in (1, 7, len(text)):
                 with self.subTest(stream=stream, size=size):
-                    parser = OutputParser(thinking=False, tools=[SCHEMA], stream_tools=stream)
+                    parser = OutputParser(
+                        thinking=False, tools=[SCHEMA], stream_tools=stream
+                    )
                     events = []
                     for i in range(0, len(text), size):
-                        events.extend(parser.feed(text[i:i + size]))
+                        events.extend(parser.feed(text[i : i + size]))
                     events.extend(parser.finish())
-                    self.assertEqual([e.call.arguments["content"] for e in events if e.kind == "tool_call"], ["one"])
-                    self.assertEqual("".join(e.text for e in events if e.kind == "content"),
-                                     "done, the file is written.")
+                    self.assertEqual(
+                        [
+                            e.call.arguments["content"]
+                            for e in events
+                            if e.kind == "tool_call"
+                        ],
+                        ["one"],
+                    )
+                    self.assertEqual(
+                        "".join(e.text for e in events if e.kind == "content"),
+                        "done, the file is written.",
+                    )
 
     def test_unclosed_quoted_function_preserves_following_text_and_calls(self):
         value = VALUES["unclosed function with parameter"]
@@ -96,27 +158,41 @@ class QuotedCallValues(unittest.TestCase):
             for stream, tools in ((False, [SCHEMA]), (True, [SCHEMA]), (True, None)):
                 for size in (1, 7, len(text)):
                     with self.subTest(tail=tail, stream=stream, tools=tools, size=size):
-                        parser = OutputParser(thinking=False, tools=tools, stream_tools=stream)
+                        parser = OutputParser(
+                            thinking=False, tools=tools, stream_tools=stream
+                        )
                         events = []
                         for i in range(0, len(text), size):
-                            events.extend(parser.feed(text[i:i + size]))
+                            events.extend(parser.feed(text[i : i + size]))
                         self.assertFalse(any(e.kind == "tool_call" for e in events))
                         events.extend(parser.finish())
                         calls = [e.call for e in events if e.kind == "tool_call"]
                         expected = [value, "two"] if tail.endswith(second) else [value]
-                        self.assertEqual([c.arguments["content"] for c in calls], expected)
-                        self.assertEqual("".join(e.text for e in events if e.kind == "content"),
-                                         "now the second:" if len(expected) == 2 else "after the call")
+                        self.assertEqual(
+                            [c.arguments["content"] for c in calls], expected
+                        )
+                        self.assertEqual(
+                            "".join(e.text for e in events if e.kind == "content"),
+                            "now the second:"
+                            if len(expected) == 2
+                            else "after the call",
+                        )
                         if stream:
                             for call in calls:
-                                pieces = "".join(e.text for e in events
-                                                 if e.kind == "tool_args" and e.call.id == call.id)
+                                pieces = "".join(
+                                    e.text
+                                    for e in events
+                                    if e.kind == "tool_args" and e.call.id == call.id
+                                )
                                 self.assertEqual(json.loads(pieces), call.arguments)
 
     def test_malformed_tool_call_falls_back_to_content(self):
         for stream in (False, True):
             parser = OutputParser(thinking=False, tools=[SCHEMA], stream_tools=stream)
-            events = parser.feed(f"{CALL_START}\nnot a function call\n{CALL_END} after") + parser.finish()
+            events = (
+                parser.feed(f"{CALL_START}\nnot a function call\n{CALL_END} after")
+                + parser.finish()
+            )
             self.assertFalse(any(e.kind == "tool_call" for e in events))
             content = "".join(e.text for e in events if e.kind == "content")
             self.assertIn("not a function call", content)
@@ -150,9 +226,22 @@ class QuotedCallValues(unittest.TestCase):
             ["</parameter>", "</function>"],
         ]
         texts = [
-            "", "hello world", "<", "</", "</t", "</think", "</think>",
-            "abc\n", "abc\n\n", "abc\n\n<tool_cal", "abc\n\n<tool_call>",
-            "zzabab", "zzaba", "zzb", "zz</param", "zz</func",
+            "",
+            "hello world",
+            "<",
+            "</",
+            "</t",
+            "</think",
+            "</think>",
+            "abc\n",
+            "abc\n\n",
+            "abc\n\n<tool_cal",
+            "abc\n\n<tool_call>",
+            "zzabab",
+            "zzaba",
+            "zzb",
+            "zz</param",
+            "zz</func",
         ]
         for tags in tag_sets:
             for text in texts:
@@ -169,7 +258,7 @@ class QuotedCallValues(unittest.TestCase):
                 }
             },
         }
-        big = ("line with some code and text 0123456789\n" * 1000)
+        big = "line with some code and text 0123456789\n" * 1000
         meta = {"items": list(range(200)), "ok": True}
         text = (
             f"before\n{CALL_START}\n{FUNC_START}write>\n"
@@ -179,11 +268,13 @@ class QuotedCallValues(unittest.TestCase):
         )
         for stream in (False, True):
             with self.subTest(stream=stream):
-                parser = OutputParser(thinking=False, tools=[schema], stream_tools=stream)
+                parser = OutputParser(
+                    thinking=False, tools=[schema], stream_tools=stream
+                )
                 events = []
                 checked_buf = False
                 for i in range(0, len(text), 7):
-                    events.extend(parser.feed(text[i:i + 7]))
+                    events.extend(parser.feed(text[i : i + 7]))
                     if not checked_buf and parser.state == "call" and i > 500:
                         # Reading parser.buf mid-call must materialize buffered chunks accurately.
                         self.assertIn("line with some code", parser.buf)
@@ -193,14 +284,21 @@ class QuotedCallValues(unittest.TestCase):
                 calls = [e.call for e in events if e.kind == "tool_call"]
                 self.assertEqual(len(calls), 1)
                 self.assertEqual(calls[0].arguments, {"content": big, "meta": meta})
-                self.assertEqual("".join(e.text for e in events if e.kind == "content"), "beforeafter")
+                self.assertEqual(
+                    "".join(e.text for e in events if e.kind == "content"),
+                    "beforeafter",
+                )
                 if stream:
                     streamed = "".join(e.text for e in events if e.kind == "tool_args")
-                    self.assertEqual(json.loads(streamed), {"content": big, "meta": meta})
+                    self.assertEqual(
+                        json.loads(streamed), {"content": big, "meta": meta}
+                    )
 
         # External buf mutation while in call state keeps CALL_END tracking consistent.
         p = OutputParser(thinking=False, tools=[SCHEMA], stream_tools=False)
-        p.feed(f"{CALL_START}\n{FUNC_START}write>\n{PARAM_START}path>\na.txt\n{PARAM_END}\n")
+        p.feed(
+            f"{CALL_START}\n{FUNC_START}write>\n{PARAM_START}path>\na.txt\n{PARAM_END}\n"
+        )
         self.assertEqual(p.state, "call")
         p.buf = p.buf + f"{FUNC_END}\n{CALL_END}"
         events = p.feed("") + p.finish()
@@ -214,12 +312,21 @@ class QuotedCallValues(unittest.TestCase):
         for _ in range(5):
             self.assertEqual(p2.feed("chunk "), [])
         ev = p2.finish()
-        self.assertEqual([(e.kind, e.text) for e in ev],
-                         [("content", f"{CALL_START}\n{FUNC_START}write>\n" + "chunk " * 5)])
+        self.assertEqual(
+            [(e.kind, e.text) for e in ev],
+            [("content", f"{CALL_START}\n{FUNC_START}write>\n" + "chunk " * 5)],
+        )
 
     def test_stream_tools_event_by_event_parity_and_linear_scaling(self):
         import time
-        from server.frontend import Event, ToolCall, _text_kinds, _tool_properties, call_end, param_end
+        from server.frontend import (
+            Event,
+            ToolCall,
+            _text_kinds,
+            _tool_properties,
+            call_end,
+            param_end,
+        )
 
         class ReferenceOutputParser(OutputParser):
             """Pre-optimization reference using flat _buf and direct call_end/param_end on every feed()."""
@@ -232,13 +339,13 @@ class QuotedCallValues(unittest.TestCase):
                         out.append(Event("tool_args", s, call=self.scall))
 
                 while True:
-                    rest = self._buf[self.sp:]
+                    rest = self._buf[self.sp :]
                     if self.ss == "name":
                         a = rest.find("<function=")
                         b = rest.find(">", a + 10) if a >= 0 else -1
                         if b < 0:
                             return out
-                        name = rest[a + 10:b]
+                        name = rest[a + 10 : b]
                         self.scall = ToolCall(name=name, arguments={})
                         self.sdeclared = _tool_properties(self.schemas.get(name))
                         out.append(Event("tool_start", call=self.scall))
@@ -278,7 +385,13 @@ class QuotedCallValues(unittest.TestCase):
                                 rest = rest[1:]
                             self.sval_started = True
                             self.svstart = self.sp
-                        end = param_end(self._buf[self.svstart:], final=final, name=self.spname) if PARAM_END in rest else -1
+                        end = (
+                            param_end(
+                                self._buf[self.svstart :], final=final, name=self.spname
+                            )
+                            if PARAM_END in rest
+                            else -1
+                        )
                         end = end - (self.sp - self.svstart) if end >= 0 else end
                         if end >= 0:
                             value = rest[:end]
@@ -288,7 +401,11 @@ class QuotedCallValues(unittest.TestCase):
                             self.sp += end + len(PARAM_END)
                             self.ss = "between"
                             continue
-                        safe = rest.find(PARAM_END) if end == -2 else len(rest) - self._hold(rest, (PARAM_END,))
+                        safe = (
+                            rest.find(PARAM_END)
+                            if end == -2
+                            else len(rest) - self._hold(rest, (PARAM_END,))
+                        )
                         if safe > 0 and rest[safe - 1] == "\n":
                             safe -= 1
                         if safe > 0:
@@ -298,7 +415,15 @@ class QuotedCallValues(unittest.TestCase):
                     elif self.ss == "raw":
                         prop = self.sdeclared.get(self.spname)
                         keep_reopen = prop is None or _text_kinds(prop)[0]
-                        end = param_end(rest, final=final, name=self.spname if keep_reopen else None) if PARAM_END in rest else -1
+                        end = (
+                            param_end(
+                                rest,
+                                final=final,
+                                name=self.spname if keep_reopen else None,
+                            )
+                            if PARAM_END in rest
+                            else -1
+                        )
                         if end < 0:
                             return out
                         value = rest[:end]
@@ -307,7 +432,13 @@ class QuotedCallValues(unittest.TestCase):
                         if value.endswith("\n"):
                             value = value[:-1]
                         from server.frontend import _decode_param
-                        args(json.dumps(_decode_param(value, self.sdeclared.get(self.spname)), ensure_ascii=False))
+
+                        args(
+                            json.dumps(
+                                _decode_param(value, self.sdeclared.get(self.spname)),
+                                ensure_ascii=False,
+                            )
+                        )
                         self.sp += end + len(PARAM_END)
                         self.ss = "between"
                     else:
@@ -320,10 +451,14 @@ class QuotedCallValues(unittest.TestCase):
                     if self.state != "call":
                         self._call_parts.clear()
                         return out + super().feed("", final=final)
-                    i = call_end(self._buf, final=final) if CALL_END in self._buf else -1
+                    i = (
+                        call_end(self._buf, final=final)
+                        if CALL_END in self._buf
+                        else -1
+                    )
                     if self.stream_tools:
                         if i >= 0:
-                            whole, self._buf = self._buf, self._buf[:i + len(CALL_END)]
+                            whole, self._buf = self._buf, self._buf[: i + len(CALL_END)]
                             out += self._scan(final=True)
                             out += self._close_scan()
                             self._buf = whole
@@ -332,8 +467,8 @@ class QuotedCallValues(unittest.TestCase):
                     if i < 0:
                         return out
                     body = self._buf[:i]
-                    self._buf = self._buf[i + len(CALL_END):]
-                    name = body.strip()[len("<function="):].split(">", 1)[0]
+                    self._buf = self._buf[i + len(CALL_END) :]
+                    name = body.strip()[len("<function=") :].split(">", 1)[0]
                     try:
                         call = parse_tool_call(body, self.schemas.get(name))
                     except ValueError:
@@ -348,16 +483,33 @@ class QuotedCallValues(unittest.TestCase):
                     self.state, self.lead = "content", True
 
         def sig(evts):
-            return [(e.kind, e.text, e.call.name if e.call else None, e.call.arguments if e.call else None)
-                    for e in evts]
+            return [
+                (
+                    e.kind,
+                    e.text,
+                    e.call.name if e.call else None,
+                    e.call.arguments if e.call else None,
+                )
+                for e in evts
+            ]
 
-        raw_schema = {"name": "write", "parameters": {"properties": {
-            "path": {"type": "string"}, "content": {"type": "string"}, "meta": {"type": "object"},
-            "replace_all": {"type": "boolean"}}}}
+        raw_schema = {
+            "name": "write",
+            "parameters": {
+                "properties": {
+                    "path": {"type": "string"},
+                    "content": {"type": "string"},
+                    "meta": {"type": "object"},
+                    "replace_all": {"type": "boolean"},
+                }
+            },
+        }
         samples = [
             *[call_text(v) for v in VALUES.values()],
             call_text(VALUES["whole close inside"]) + "\n" + call_text("two"),
-            call_text(VALUES["unclosed function with parameter"]) + "\nnow the second:\n" + call_text("two"),
+            call_text(VALUES["unclosed function with parameter"])
+            + "\nnow the second:\n"
+            + call_text("two"),
             call_text("one") + "\nprose between\n" + call_text("two") + "\ndone.",
             f"plan\n</think>\n\n{CALL_START}\n{FUNC_START}write>\n{PARAM_START}meta>\n"
             f'{{"note": "a {PARAM_END} b {CALL_END} c", "nums": [1, 2, 3]}}\n{PARAM_END}\n'
@@ -373,24 +525,41 @@ class QuotedCallValues(unittest.TestCase):
             for tools in ([raw_schema], None):
                 for stream in (False, True):
                     for step in (1, 3, 7, 19, len(text)):
-                        with self.subTest(idx=idx, tools=bool(tools), stream=stream, step=step):
-                            fast = OutputParser(thinking=thinking, tools=tools, stream_tools=stream)
-                            ref = ReferenceOutputParser(thinking=thinking, tools=tools, stream_tools=stream)
+                        with self.subTest(
+                            idx=idx, tools=bool(tools), stream=stream, step=step
+                        ):
+                            fast = OutputParser(
+                                thinking=thinking, tools=tools, stream_tools=stream
+                            )
+                            ref = ReferenceOutputParser(
+                                thinking=thinking, tools=tools, stream_tools=stream
+                            )
                             for pos in range(0, len(text), step):
-                                chunk = text[pos:pos + step]
-                                self.assertEqual(sig(fast.feed(chunk)), sig(ref.feed(chunk)))
+                                chunk = text[pos : pos + step]
+                                self.assertEqual(
+                                    sig(fast.feed(chunk)), sig(ref.feed(chunk))
+                                )
                             self.assertEqual(sig(fast.finish()), sig(ref.finish()))
 
         # O(N) performance verification under stream_tools=True for 64 KiB raw JSON, quoted </tool_call>, and quoted whole-close.
         big_json = json.dumps({"items": ["x" * 16 for _ in range(3000)]})
         big_str = "abcd" * 16000
         cases = [
-            (f"{CALL_START}\n{FUNC_START}write>\n{PARAM_START}meta>\n{big_json}\n{PARAM_END}\n{FUNC_END}\n{CALL_END}",
-             [raw_schema], "raw_json"),
-            (f"{CALL_START}\n{FUNC_START}write>\n{PARAM_START}content>\nquoted {CALL_END}\n{big_str}\n{PARAM_END}\n{FUNC_END}\n{CALL_END}",
-             [raw_schema], "quoted_call_end"),
-            (f"{CALL_START}\n{FUNC_START}write>\n{PARAM_START}content>\n{PARAM_END}\n{FUNC_END}\n{CALL_END}\n{big_str}\n{PARAM_END}\n{FUNC_END}\n{CALL_END}",
-             [raw_schema], "quoted_whole_close"),
+            (
+                f"{CALL_START}\n{FUNC_START}write>\n{PARAM_START}meta>\n{big_json}\n{PARAM_END}\n{FUNC_END}\n{CALL_END}",
+                [raw_schema],
+                "raw_json",
+            ),
+            (
+                f"{CALL_START}\n{FUNC_START}write>\n{PARAM_START}content>\nquoted {CALL_END}\n{big_str}\n{PARAM_END}\n{FUNC_END}\n{CALL_END}",
+                [raw_schema],
+                "quoted_call_end",
+            ),
+            (
+                f"{CALL_START}\n{FUNC_START}write>\n{PARAM_START}content>\n{PARAM_END}\n{FUNC_END}\n{CALL_END}\n{big_str}\n{PARAM_END}\n{FUNC_END}\n{CALL_END}",
+                [raw_schema],
+                "quoted_whole_close",
+            ),
         ]
         for payload, tools, label in cases:
             with self.subTest(perf=label):
@@ -398,7 +567,7 @@ class QuotedCallValues(unittest.TestCase):
                 t0 = time.monotonic()
                 evts = []
                 for pos in range(0, len(payload), 4):
-                    evts.extend(p.feed(payload[pos:pos + 4]))
+                    evts.extend(p.feed(payload[pos : pos + 4]))
                 evts.extend(p.finish())
                 dt = time.monotonic() - t0
                 calls = [e.call for e in evts if e.kind == "tool_call"]

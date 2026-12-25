@@ -5,6 +5,7 @@ them back at the same addresses (cuCheckpointProcessLock / Checkpoint / Restore 
 process, its RAM copy of the experts, its conversations and its learned placement, and holds no VRAM. The driver offers
 this on Linux only; elsewhere `available()` is false and the server unloads instead.
 """
+
 from __future__ import annotations
 
 import ctypes
@@ -27,8 +28,12 @@ def _driver():
             return None
         try:
             cu = ctypes.CDLL("libcuda.so.1")
-            for name in ("cuCheckpointProcessLock", "cuCheckpointProcessCheckpoint", "cuCheckpointProcessRestore",
-                         "cuCheckpointProcessUnlock"):
+            for name in (
+                "cuCheckpointProcessLock",
+                "cuCheckpointProcessCheckpoint",
+                "cuCheckpointProcessRestore",
+                "cuCheckpointProcessUnlock",
+            ):
                 fn = getattr(cu, name)
                 fn.argtypes = [ctypes.c_int, ctypes.c_void_p]
                 fn.restype = ctypes.c_int

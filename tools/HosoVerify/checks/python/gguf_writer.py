@@ -6,6 +6,7 @@ Enough to build the tiny synthetic model; the only quantizer is Q2_0:
 
 `python tools/HosoVerify/checks/python/gguf_writer.py` writes a synthetic file, reads it back with `gguf_reader.py` and checks it byte-exactly.
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -18,18 +19,52 @@ import numpy as np
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from gguf_reader import GGUF_MAGIC, GGUFFile  # noqa: E402
 
 # writable ggml_type ids, matching GGML_TYPES in gguf_reader.py
-TYPE_IDS = {"F32": 0, "F16": 1, "Q5_K": 13, "Q6_K": 14, "Q8_0": 8, "Q2_0": 42, "IQ2_XXS": 16, "IQ1_S": 19, "IQ4_NL": 20,
-            "MXFP4": 39, "BF16": 30, "Q4_K": 12, "F8_E4M3_RAW": 43,
-            "IQ2_XS": 17, "IQ3_XXS": 18, "IQ3_S": 21, "IQ2_S": 22, "IQ4_XS": 23, "IQ1_M": 29}
+TYPE_IDS = {
+    "F32": 0,
+    "F16": 1,
+    "Q5_K": 13,
+    "Q6_K": 14,
+    "Q8_0": 8,
+    "Q2_0": 42,
+    "IQ2_XXS": 16,
+    "IQ1_S": 19,
+    "IQ4_NL": 20,
+    "MXFP4": 39,
+    "BF16": 30,
+    "Q4_K": 12,
+    "F8_E4M3_RAW": 43,
+    "IQ2_XS": 17,
+    "IQ3_XXS": 18,
+    "IQ3_S": 21,
+    "IQ2_S": 22,
+    "IQ4_XS": 23,
+    "IQ1_M": 29,
+}
 DEFAULT_ALIGNMENT = 32
 
-_META_IDS = {"u8": 0, "i8": 1, "u16": 2, "i16": 3, "u32": 4, "i32": 5, "f32": 6,
-             "bool": 7, "string": 8, "array": 9, "u64": 10, "i64": 11, "f64": 12}
+_META_IDS = {
+    "u8": 0,
+    "i8": 1,
+    "u16": 2,
+    "i16": 3,
+    "u32": 4,
+    "i32": 5,
+    "f32": 6,
+    "bool": 7,
+    "string": 8,
+    "array": 9,
+    "u64": 10,
+    "i64": 11,
+    "f64": 12,
+}
 
 
 # ------------------------------------------------------------------ Q2_0, per the Q2_0 contract
@@ -44,13 +79,16 @@ def quantize_q2_0(w: np.ndarray) -> bytes:
         amax = float(np.max(np.abs(b)))
         d = amax
         # d = amax (not amax/2): the grid is asymmetric, symbols are {-1,0,+1,+2}
-        code = np.zeros(64, dtype=np.uint8) if d == 0 else \
-            np.clip(np.rint(b / d).astype(np.int32) + 1, 0, 3).astype(np.uint8)
+        code = (
+            np.zeros(64, dtype=np.uint8)
+            if d == 0
+            else np.clip(np.rint(b / d).astype(np.int32) + 1, 0, 3).astype(np.uint8)
+        )
         packed = np.zeros(16, dtype=np.uint8)
         # code j -> byte j//4, bit (j%4)*2
         for j in range(64):
             packed[j // 4] |= np.uint8(code[j] << ((j % 4) * 2))
-        out += struct.pack("<e", d)      # fp16 scale
+        out += struct.pack("<e", d)  # fp16 scale
         out += packed.tobytes()
     return bytes(out)
 
@@ -61,7 +99,7 @@ def dequantize_q2_0(raw: bytes) -> np.ndarray:
     out = np.empty(nblocks * 64, dtype=np.float32)
     for i in range(nblocks):
         d = struct.unpack_from("<e", raw, i * 18)[0]
-        qs = raw[i * 18 + 2: i * 18 + 18]
+        qs = raw[i * 18 + 2 : i * 18 + 18]
         for j in range(64):
             c = (qs[j // 4] >> ((j % 4) * 2)) & 0x03
             out[i * 64 + j] = (c - 1) * d
@@ -72,7 +110,7 @@ def dequantize_q2_0(raw: bytes) -> np.ndarray:
 @dataclasses.dataclass
 class _Tensor:
     name: str
-    shape: list[int]          # GGUF order: dim 0 varies fastest
+    shape: list[int]  # GGUF order: dim 0 varies fastest
     type_name: str
     data: bytes
 
@@ -86,12 +124,18 @@ class GGUFWriter:
     # ---- metadata
     def add(self, key: str, value, type_name: str | None = None) -> None:
         if type_name is None:
-            type_name = {bool: "bool", int: "i64", float: "f64", str: "string"}.get(type(value))
+            type_name = {bool: "bool", int: "i64", float: "f64", str: "string"}.get(
+                type(value)
+            )
         if type_name is None:
             if isinstance(value, list) and value:
-                elem = {bool: "bool", int: "i32", float: "f32", str: "string"}.get(type(value[0]))
+                elem = {bool: "bool", int: "i32", float: "f32", str: "string"}.get(
+                    type(value[0])
+                )
                 if elem is None:
-                    raise TypeError(f"unsupported array element {type(value[0])} for {key}")
+                    raise TypeError(
+                        f"unsupported array element {type(value[0])} for {key}"
+                    )
                 type_name = "array:" + elem
             else:
                 raise TypeError(f"cannot infer a GGUF type for {key}")
@@ -116,7 +160,7 @@ class GGUFWriter:
             raise ValueError(f"{name}: expected (rows, {in_features}), got {a.shape}")
         if a.shape[0] * in_features != int(np.prod(shape)):
             raise ValueError(f"{name}: {a.shape} does not cover shape {shape}")
-        per_row = quantize_q2_0(a.reshape(-1))          # row-major: row 0 first
+        per_row = quantize_q2_0(a.reshape(-1))  # row-major: row 0 first
         self.tensors.append(_Tensor(name, list(shape), "Q2_0", per_row))
 
     # ---- serialisation
@@ -141,15 +185,26 @@ class GGUFWriter:
         if type_name == "string":
             b = v.encode("utf-8")
             return struct.pack("<Q", len(b)) + b
-        fmt = {"u8": "<B", "i8": "<b", "u16": "<H", "i16": "<h", "u32": "<I", "i32": "<i",
-               "f32": "<f", "bool": "<?", "u64": "<Q", "i64": "<q", "f64": "<d"}[type_name]
+        fmt = {
+            "u8": "<B",
+            "i8": "<b",
+            "u16": "<H",
+            "i16": "<h",
+            "u32": "<I",
+            "i32": "<i",
+            "f32": "<f",
+            "bool": "<?",
+            "u64": "<Q",
+            "i64": "<q",
+            "f64": "<d",
+        }[type_name]
         return struct.pack(fmt, v)
 
     def write(self, path) -> pathlib.Path:
         path = pathlib.Path(path)
         body = bytearray()
         body += struct.pack("<I", GGUF_MAGIC)
-        body += struct.pack("<I", 3)                       # GGUF v3
+        body += struct.pack("<I", 3)  # GGUF v3
         body += struct.pack("<Q", len(self.tensors))
         body += struct.pack("<Q", len(self.metadata))
         for k, (t, v) in self.metadata.items():
@@ -200,15 +255,24 @@ def _selfcheck() -> int:
 
     g = GGUFFile(p)
     ok = True
-    print(f"  version {g.version}  tensors {len(g.tensors)}  metadata {len(g.metadata)}")
-    if g.metadata.get("general.architecture") != "qwen4exp": print("  FAIL arch"); ok = False
-    if g.metadata.get("qwen4exp.block_count") != 8:         print("  FAIL u32"); ok = False
-    if g.metadata.get("qwen4exp.test.array") != [1, 2, 3, 4]: print("  FAIL array"); ok = False
+    print(
+        f"  version {g.version}  tensors {len(g.tensors)}  metadata {len(g.metadata)}"
+    )
+    if g.metadata.get("general.architecture") != "qwen4exp":
+        print("  FAIL arch")
+        ok = False
+    if g.metadata.get("qwen4exp.block_count") != 8:
+        print("  FAIL u32")
+        ok = False
+    if g.metadata.get("qwen4exp.test.array") != [1, 2, 3, 4]:
+        print("  FAIL array")
+        ok = False
 
     by = {t.name: t for t in g.tensors}
     t = by.get("blk.0.ffn_gate_exps.weight")
     if t is None or t.type_name != "Q2_0" or t.shape != [64, 16]:
-        print(f"  FAIL tensor dir: {t}"); ok = False
+        print(f"  FAIL tensor dir: {t}")
+        ok = False
     else:
         with p.open("rb") as fh:
             fh.seek(g.data_start + t.offset)
@@ -216,14 +280,19 @@ def _selfcheck() -> int:
         back = dequantize_q2_0(raw)
         err = np.abs(back - A.reshape(-1)).max()
         rel = float(np.abs(back - A.reshape(-1)).mean() / np.abs(A).mean())
-        print(f"  Q2_0 round trip: max abs {err:.4f}  mean rel {rel*100:.2f}%  "
-              f"(quantization error, not a write bug)")
+        print(
+            f"  Q2_0 round trip: max abs {err:.4f}  mean rel {rel * 100:.2f}%  "
+            f"(quantization error, not a write bug)"
+        )
         # re-quantizing the dequantized values must be a fixed point
         again = dequantize_q2_0(quantize_q2_0(back))
         if not np.array_equal(again, back):
-            print("  FAIL Q2_0 is not a fixed point under requantization"); ok = False
+            print("  FAIL Q2_0 is not a fixed point under requantization")
+            ok = False
         else:
-            print("  Q2_0 fixed point: PASS (requantizing the dequantized values is exact)")
+            print(
+                "  Q2_0 fixed point: PASS (requantizing the dequantized values is exact)"
+            )
     print("SELF-CHECK " + ("PASS" if ok else "FAIL"))
     return 0 if ok else 1
 

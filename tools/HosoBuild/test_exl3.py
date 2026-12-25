@@ -1,20 +1,36 @@
 """Tests for exl3.py on synthetic tiles.
 
-    python3 -m unittest discover -s tools/HosoBuild -p 'test_exl3.py'"""
+python3 -m unittest discover -s tools/HosoBuild -p 'test_exl3.py'"""
+
 import sys
 import unittest
 from pathlib import Path
 
 import numpy as np
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import exl3 as X  # noqa: E402
 
 
-NGRAM_SUMS = (0x65c72248, 0xe38af004, 0xc013affc, 0x01541584, 0x116b08d8, 0xbc7c6740, 0xe1eb33f8, 0xeb39dcc8)
+NGRAM_SUMS = (
+    0x65C72248,
+    0xE38AF004,
+    0xC013AFFC,
+    0x01541584,
+    0x116B08D8,
+    0xBC7C6740,
+    0xE1EB33F8,
+    0xEB39DCC8,
+)
 
 
 def slow_states(tile: np.ndarray, k2: int) -> list:
@@ -57,7 +73,7 @@ class Exl3Test(unittest.TestCase):
         self.assertEqual(int(bs[1]), 0x83 + 0xDC + 0xD1 + 0x2D)
         v = X.mul1_table().astype(np.float64)
         affine = (bs - 510) * X.K_INV + (1534 * X.K_INV + X.K_BIAS)
-        self.assertLessEqual(np.abs(v - affine).max(), 2.0 ** -10)
+        self.assertLessEqual(np.abs(v - affine).max(), 2.0**-10)
         self.assertEqual(X.K_INV, 0.00676727294921875)
         self.assertEqual(X.K_BIAS, -10.3828125)
 
@@ -74,7 +90,9 @@ class Exl3Test(unittest.TestCase):
         one = X.reconstruct(tr[3:4, 5:6])
         self.assertTrue(np.array_equal(inner[48:64, 80:96], one))
         st = X.tile_states(tr[3, 5][None])[0]
-        self.assertEqual(float(one[1, 8]), float(X.mul1_table()[st[5]]))   # step 5: input 1, output 8
+        self.assertEqual(
+            float(one[1, 8]), float(X.mul1_table()[st[5]])
+        )  # step 5: input 1, output 8
 
     def test_weight_is_the_two_sided_transform(self):
         rng = np.random.default_rng(2)
@@ -95,13 +113,19 @@ class Exl3Test(unittest.TestCase):
             groups, n = 3, 4
             sym = rng.integers(0, 1 << k, size=(n * groups, X.RING))
             scale = (rng.random(n * groups) * 0.05 + 0.01).astype(np.float16)
-            signs = np.where(rng.random((groups, X.RING)) < 0.5, -1, 1).astype(np.float16)
+            signs = np.where(rng.random((groups, X.RING)) < 0.5, -1, 1).astype(
+                np.float16
+            )
             rows = np.zeros((n * groups, 1 + 16 * k), np.uint16)
             rows[:, 0] = scale.view(np.uint16)
-            for i in range(X.RING):          # step i's symbol at stream bits [i k, (i + 1) k), least significant first
+            for i in range(
+                X.RING
+            ):  # step i's symbol at stream bits [i k, (i + 1) k), least significant first
                 for b in range(k):
                     bit = i * k + b
-                    rows[:, 1 + bit // 16] |= (((sym[:, i] >> b) & 1) << (bit % 16)).astype(np.uint16)
+                    rows[:, 1 + bit // 16] |= (
+                        ((sym[:, i] >> b) & 1) << (bit % 16)
+                    ).astype(np.uint16)
             got = X.embedding_rows(rows.reshape(n, -1), signs)
             self.assertEqual(got.shape, (n, groups * X.RING))
             # by hand: state i = symbols i, i - 1, ... from bit 0 up
@@ -110,8 +134,12 @@ class Exl3Test(unittest.TestCase):
                 st = np.zeros(n * groups, np.int64)
                 for j in range((15 + k) // k):
                     st |= sym[:, (i - j) % X.RING] << (j * k)
-                want[:, i] = X.mul1_table()[st & 0xFFFF].astype(np.float32) * scale.astype(np.float32)
-            want = (want @ X.hadamard(X.RING)).reshape(n, groups, X.RING) * signs[None].astype(np.float64)
+                want[:, i] = X.mul1_table()[st & 0xFFFF].astype(
+                    np.float32
+                ) * scale.astype(np.float32)
+            want = (want @ X.hadamard(X.RING)).reshape(n, groups, X.RING) * signs[
+                None
+            ].astype(np.float64)
             self.assertLess(np.abs(got - want.reshape(n, -1)).max(), 1e-6, f"K {k}")
         with self.assertRaises(X.Exl3Error):
             X.ring_bits(650, 9)
@@ -128,15 +156,24 @@ class Exl3Test(unittest.TestCase):
             for i in range(X.NGRAM_DIM):
                 for b in range(k):
                     bit = i * k + b
-                    rows[:, 1 + bit // 16] |= (((sym[:, i] >> b) & 1) << (bit % 16)).astype(np.uint16)
+                    rows[:, 1 + bit // 16] |= (
+                        ((sym[:, i] >> b) & 1) << (bit % 16)
+                    ).astype(np.uint16)
             want = np.empty((n, X.NGRAM_DIM), np.float32)
             for i in range(X.NGRAM_DIM):
                 st = np.zeros(n, np.int64)
                 for j in range((15 + k) // k):
                     st |= sym[:, (i - j) % X.NGRAM_DIM] << (j * k)
-                want[:, i] = X.mul1_table()[st & 0xFFFF].astype(np.float32) * scale.astype(np.float32)
+                want[:, i] = X.mul1_table()[st & 0xFFFF].astype(
+                    np.float32
+                ) * scale.astype(np.float32)
             self.assertTrue(np.array_equal(X.ngram_rows(rows), want), f"K {k}")
-            self.assertTrue(np.array_equal(X.ngram_rows(rows, bias), want + bias.astype(np.float32)), f"K {k}")
+            self.assertTrue(
+                np.array_equal(
+                    X.ngram_rows(rows, bias), want + bias.astype(np.float32)
+                ),
+                f"K {k}",
+            )
         with self.assertRaises(X.Exl3Error):
             X.ngram_rows(np.zeros((1, 92), np.uint16))
 
@@ -147,7 +184,9 @@ class Exl3Test(unittest.TestCase):
             i = np.arange(2 + 20 * k)
             row = (((i * 37 + 11) & 0xFF) ^ (((i * i) >> 3) & 0xFF)).astype(np.uint8)
             v = X.ngram_rows(row.view("<u2")[None])[0]
-            weights = np.arange(1, X.NGRAM_DIM + 1, dtype=np.uint64) * v.view(np.uint32).astype(np.uint64)
+            weights = np.arange(1, X.NGRAM_DIM + 1, dtype=np.uint64) * v.view(
+                np.uint32
+            ).astype(np.uint64)
             s = int(weights.sum()) & 0xFFFFFFFF
             self.assertEqual(s, want[k - 1], f"K {k}: {s:#010x}")
 

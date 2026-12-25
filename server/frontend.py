@@ -1,10 +1,11 @@
 """Text-only layer between API clients and the engine (no model, no GPU).
 
-  * Normalizes OpenAI and Anthropic requests into the chat template's message form.
-  * Renders the model's Jinja chat template as Hugging Face does.
-  * Parses streamed output into reasoning, content and `<tool_call><function=NAME><parameter=P>...` tool calls,
-    never emitting a partial tag.
+* Normalizes OpenAI and Anthropic requests into the chat template's message form.
+* Renders the model's Jinja chat template as Hugging Face does.
+* Parses streamed output into reasoning, content and `<tool_call><function=NAME><parameter=P>...` tool calls,
+  never emitting a partial tag.
 """
+
 from __future__ import annotations
 
 import functools
@@ -38,7 +39,9 @@ class _Generation(Extension):
     def parse(self, parser):
         lineno = next(parser.stream).lineno
         body = parser.parse_statements(("name:endgeneration",), drop_needle=True)
-        return nodes.CallBlock(self.call_method("_body"), [], [], body).set_lineno(lineno)
+        return nodes.CallBlock(self.call_method("_body"), [], [], body).set_lineno(
+            lineno
+        )
 
     def _body(self, caller):
         return caller()
@@ -55,26 +58,47 @@ class ChatTemplate:
         def raise_exception(message):
             raise TemplateRequestError(message)
 
-        def tojson(x, ensure_ascii=False, indent=None, separators=None, sort_keys=False):
-            return json.dumps(x, ensure_ascii=ensure_ascii, indent=indent, separators=separators, sort_keys=sort_keys)
+        def tojson(
+            x, ensure_ascii=False, indent=None, separators=None, sort_keys=False
+        ):
+            return json.dumps(
+                x,
+                ensure_ascii=ensure_ascii,
+                indent=indent,
+                separators=separators,
+                sort_keys=sort_keys,
+            )
 
-        env = ImmutableSandboxedEnvironment(trim_blocks=True, lstrip_blocks=True,
-                                            extensions=["jinja2.ext.loopcontrols", _Generation])
+        env = ImmutableSandboxedEnvironment(
+            trim_blocks=True,
+            lstrip_blocks=True,
+            extensions=["jinja2.ext.loopcontrols", _Generation],
+        )
         env.filters["tojson"] = tojson
         env.globals["raise_exception"] = raise_exception
         self.source = source
         self.template = env.from_string(self.source)
 
-    def render(self, messages: list[dict], tools: list[dict] | None = None, add_generation_prompt: bool = True,
-               **kwargs) -> str:
-        return self.template.render(messages=messages, tools=tools, add_generation_prompt=add_generation_prompt,
-                                    **kwargs)
+    def render(
+        self,
+        messages: list[dict],
+        tools: list[dict] | None = None,
+        add_generation_prompt: bool = True,
+        **kwargs,
+    ) -> str:
+        return self.template.render(
+            messages=messages,
+            tools=tools,
+            add_generation_prompt=add_generation_prompt,
+            **kwargs,
+        )
 
 
 # ------------------------------------------------------------------------------------------------ requests
 class TextParts(str):
     """Message text joined from several text parts, as every template reads it; `parts` keeps them for an encoder that
     tokenizes each part on its own (Qwen4's)."""
+
     parts: tuple[str, ...] = ()
 
     def __new__(cls, parts: list[str]):
@@ -104,12 +128,24 @@ def _text_of(content) -> str:
 
 IMAGE_PARTS = ("image_url", "input_image", "image")
 VIDEO_PARTS = ("video_url", "input_video", "video")
-VIDEO_OPTIONS = ("fps", "max_frames")         # a video part's own sampling, as vLLM takes them
+VIDEO_OPTIONS = ("fps", "max_frames")  # a video part's own sampling, as vLLM takes them
 
 # client spellings of a thinking level -> minimal, low, medium, high, max or none; a dialect says what its template takes
 # for each (minimal is thinking off for a template with no such level: Service.thinking_kwargs)
-EFFORT = {"none": None, "off": None, "minimal": "minimal", "disabled": None, "false": None, "no_think": None,
-          "low": "low", "medium": "medium", "high": "high", "xhigh": "max", "max": "max", "maximum": "max"}
+EFFORT = {
+    "none": None,
+    "off": None,
+    "minimal": "minimal",
+    "disabled": None,
+    "false": None,
+    "no_think": None,
+    "low": "low",
+    "medium": "medium",
+    "high": "high",
+    "xhigh": "max",
+    "max": "max",
+    "maximum": "max",
+}
 
 
 def effort_kwargs(value) -> dict:
@@ -119,10 +155,14 @@ def effort_kwargs(value) -> dict:
     if value is False:
         return {"enable_thinking": False}
     key = str(value).strip().lower()
-    if key.isdigit() and 1 <= int(key) <= 100:   # the dialect takes a number or refuses it
+    if (
+        key.isdigit() and 1 <= int(key) <= 100
+    ):  # the dialect takes a number or refuses it
         return {"reasoning_effort": int(key)}
     if key not in EFFORT:
-        raise ValueError(f"unknown reasoning effort {value!r}: use none, low, medium, high or max")
+        raise ValueError(
+            f"unknown reasoning effort {value!r}: use none, low, medium, high or max"
+        )
     level = EFFORT[key]
     return {"enable_thinking": False} if level is None else {"reasoning_effort": level}
 
@@ -134,7 +174,9 @@ def budget_effort(tokens) -> dict:
         n = int(tokens)
     except (TypeError, ValueError):
         return {}
-    return {"reasoning_effort": "low" if n <= 2048 else "medium" if n <= 8192 else "high"}
+    return {
+        "reasoning_effort": "low" if n <= 2048 else "medium" if n <= 8192 else "high"
+    }
 
 
 def llama_budget(value) -> dict:
@@ -146,7 +188,9 @@ def llama_budget(value) -> dict:
     if isinstance(value, float) and value.is_integer():
         value = int(value)
     if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"reasoning_budget: expected a whole number (0 = off, -1 = unbounded), not {value!r}")
+        raise ValueError(
+            f"reasoning_budget: expected a whole number (0 = off, -1 = unbounded), not {value!r}"
+        )
     if value == 0:
         return {"enable_thinking": False}
     return {"reasoning_effort": "max"} if value < 0 else budget_effort(value)
@@ -162,8 +206,10 @@ def preserve_kwargs(value) -> dict:
 
 
 def _has_image(content) -> bool:
-    return isinstance(content, list) and any(isinstance(p, dict) and p.get("type") in IMAGE_PARTS + VIDEO_PARTS
-                                             for p in content)
+    return isinstance(content, list) and any(
+        isinstance(p, dict) and p.get("type") in IMAGE_PARTS + VIDEO_PARTS
+        for p in content
+    )
 
 
 def _image_source(part: dict) -> str:
@@ -205,7 +251,9 @@ def _video_source(part: dict) -> str:
 def _video_item(part: dict) -> dict:
     """The template's video item: its source and the sampling the part asks for (on the part or in video_url)."""
     item = {"type": "video", "source": _video_source(part)}
-    holders = [part] + [part[k] for k in ("video_url", "input_video") if isinstance(part.get(k), dict)]
+    holders = [part] + [
+        part[k] for k in ("video_url", "input_video") if isinstance(part.get(k), dict)
+    ]
     for key in VIDEO_OPTIONS:
         for h in holders:
             if h.get(key) is not None:
@@ -243,35 +291,58 @@ def _parts_of(content):
 
 def images_of(messages: list[dict]) -> list[str]:
     """The image sources of the conversation in prompt order."""
-    return [item["source"] for m in messages if isinstance(m.get("content"), list)
-            for item in m["content"] if item.get("type") == "image"]
+    return [
+        item["source"]
+        for m in messages
+        if isinstance(m.get("content"), list)
+        for item in m["content"]
+        if item.get("type") == "image"
+    ]
 
 
 def media_of(messages) -> list[dict]:
     """The image and video items of the conversation in prompt order, each with the role of its message."""
-    return [dict(item, role=m.get("role")) for m in messages if isinstance(m.get("content"), list)
-            for item in m["content"] if item.get("type") in ("image", "video")]
+    return [
+        dict(item, role=m.get("role"))
+        for m in messages
+        if isinstance(m.get("content"), list)
+        for item in m["content"]
+        if item.get("type") in ("image", "video")
+    ]
 
 
 # Literal think and vision tags in message text must stay plain text, but the tokenizer would turn them into
 # special tokens. Before rendering they are swapped for these private-use marks and encoded as ordinary text.
-THINK_TAGS = {"<think>": "\U000F0E01", "</think>": "\U000F0E02"}
+THINK_TAGS = {"<think>": "\U000f0e01", "</think>": "\U000f0e02"}
 # vision markers are special only where the template writes them for an image item
-VISION_TAGS = {"<|vision_start|>": "\U000F0E03", "<|image_pad|>": "\U000F0E04", "<|vision_end|>": "\U000F0E05",
-               "<|video_pad|>": "\U000F0E06"}
+VISION_TAGS = {
+    "<|vision_start|>": "\U000f0e03",
+    "<|image_pad|>": "\U000f0e04",
+    "<|vision_end|>": "\U000f0e05",
+    "<|video_pad|>": "\U000f0e06",
+}
 # The tool-call tags are special tokens the tokenizer matches in any text; a quoted one would hand the model the real
 # marker. An assistant message keeps its own, since a client replaying raw call text sends the tokens the model wrote.
-TOOL_LITERAL_TAGS = {"</tool_call>": "\U000F0E07", "<tool_call>": "\U000F0E08", "<tool_response>": "\U000F0E09",
-                     "</tool_response>": "\U000F0E0A"}
+TOOL_LITERAL_TAGS = {
+    "</tool_call>": "\U000f0e07",
+    "<tool_call>": "\U000f0e08",
+    "<tool_response>": "\U000f0e09",
+    "</tool_response>": "\U000f0e0a",
+}
 LITERAL_TAGS = {**THINK_TAGS, **VISION_TAGS, **TOOL_LITERAL_TAGS}
 THINK_MARKS = {v: k for k, v in LITERAL_TAGS.items()}
-CONTROL_MARK0 = 0xF0E10      # control-token marks start here
+CONTROL_MARK0 = 0xF0E10  # control-token marks start here
 
 
 def literal_tags(controls) -> dict[str, str]:
     """LITERAL_TAGS plus a mark for each control token's text in `controls`, longest first like the tokenizer."""
-    tags = {**LITERAL_TAGS, **{c: chr(CONTROL_MARK0 + k) for k, c in enumerate(c for c in controls
-                                                                                if c not in LITERAL_TAGS)}}
+    tags = {
+        **LITERAL_TAGS,
+        **{
+            c: chr(CONTROL_MARK0 + k)
+            for k, c in enumerate(c for c in controls if c not in LITERAL_TAGS)
+        },
+    }
     return dict(sorted(tags.items(), key=lambda t: -len(t[0])))
 
 
@@ -331,7 +402,7 @@ def _can_single_pass(items: tuple[tuple[str, str], ...]) -> bool:
             if l >= lt:
                 break
             for p in range(lt - l + 1):
-                if t[p:p + l] in tag_set:
+                if t[p : p + l] in tag_set:
                     return False
     # Check whether a non-empty proper suffix of one tag equals a proper prefix of a different tag.
     prefixes: dict[str, int] = {}
@@ -387,7 +458,11 @@ def _unmark_matcher(items: tuple[tuple[str, str], ...]):
     keys = list(marks)
     if all(len(m) == 1 for m in keys):
         return marks, _chars_regex(keys), all(ord(m) > 127 for m in keys)
-    return marks, re.compile("|".join(map(re.escape, keys))), all(not m.isascii() for m in keys)
+    return (
+        marks,
+        re.compile("|".join(map(re.escape, keys))),
+        all(not m.isascii() for m in keys),
+    )
 
 
 _LITERAL_MATCHER = _tag_matcher(tuple(LITERAL_TAGS.items()))
@@ -395,10 +470,14 @@ _LITERAL_UNMARK = _unmark_matcher(tuple(LITERAL_TAGS.items()))
 
 
 def _matcher_for(tags: dict[str, str]):
-    return _LITERAL_MATCHER if tags is LITERAL_TAGS else _tag_matcher(tuple(tags.items()))
+    return (
+        _LITERAL_MATCHER if tags is LITERAL_TAGS else _tag_matcher(tuple(tags.items()))
+    )
 
 
-def _mark_with(text: str, tags: dict[str, str], pat, prefix: str, single_pass: bool) -> str:
+def _mark_with(
+    text: str, tags: dict[str, str], pat, prefix: str, single_pass: bool
+) -> str:
     if pat is None or (prefix and prefix not in text):
         return text
     if single_pass:
@@ -420,7 +499,12 @@ def _mark_deep_with(v, tags: dict[str, str], pat, prefix: str, single_pass: bool
     if isinstance(v, str):
         return _mark_with(v, tags, pat, prefix, single_pass)
     if isinstance(v, dict):
-        return {k: x if _is_source(v, k) else _mark_deep_with(x, tags, pat, prefix, single_pass) for k, x in v.items()}
+        return {
+            k: x
+            if _is_source(v, k)
+            else _mark_deep_with(x, tags, pat, prefix, single_pass)
+            for k, x in v.items()
+        }
     if isinstance(v, list):
         return [_mark_deep_with(x, tags, pat, prefix, single_pass) for x in v]
     return v
@@ -441,7 +525,9 @@ def _has_tag_with(v, pat, prefix: str) -> bool:
     if isinstance(v, str):
         return (not prefix or prefix in v) and pat.search(v) is not None
     if isinstance(v, dict):
-        return any(_has_tag_with(x, pat, prefix) for k, x in v.items() if not _is_source(v, k))
+        return any(
+            _has_tag_with(x, pat, prefix) for k, x in v.items() if not _is_source(v, k)
+        )
     if isinstance(v, list):
         return any(_has_tag_with(x, pat, prefix) for x in v)
     return False
@@ -471,35 +557,61 @@ def _keep_tool_result_wrap(content, tags: dict[str, str], matcher=None):
     def wrap(text: str, first: bool, last: bool) -> str:
         i = text.index(o) + len(o) if first else 0
         j = text.rindex(c) if last else len(text)
-        head = _mark_with(text[:i - len(o)], tags, pat, prefix, single_pass) + o if first else ""
-        tail = c + _mark_with(text[j + len(c):], tags, pat, prefix, single_pass) if last else ""
+        head = (
+            _mark_with(text[: i - len(o)], tags, pat, prefix, single_pass) + o
+            if first
+            else ""
+        )
+        tail = (
+            c + _mark_with(text[j + len(c) :], tags, pat, prefix, single_pass)
+            if last
+            else ""
+        )
         return head + _mark_with(text[i:j], tags, pat, prefix, single_pass) + tail
 
     if isinstance(content, str):
         return wrap(content, True, True) if wrapped(content) else None
-    if not (isinstance(content, list) and content and all(
-            isinstance(x, dict) and (isinstance(x.get("text"), str) or x.get("type") == "image") for x in content)):
+    if not (
+        isinstance(content, list)
+        and content
+        and all(
+            isinstance(x, dict)
+            and (isinstance(x.get("text"), str) or x.get("type") == "image")
+            for x in content
+        )
+    ):
         return None
     texts = [x.get("text", "") for x in content]
-    if not wrapped("".join(texts)) or not (texts[0].lstrip().startswith(o) and texts[-1].rstrip().endswith(c)):
-        return None          # the pair is split inside a part: mark it all
+    if not wrapped("".join(texts)) or not (
+        texts[0].lstrip().startswith(o) and texts[-1].rstrip().endswith(c)
+    ):
+        return None  # the pair is split inside a part: mark it all
     if len(content) == 1:
         return [{**content[0], "text": wrap(texts[0], True, True)}]
-    return ([{**content[0], "text": wrap(texts[0], True, False)}] +
-            [_mark_deep_with(x, tags, pat, prefix, single_pass) for x in content[1:-1]] +
-            [{**content[-1], "text": wrap(texts[-1], False, True)}])
+    return (
+        [{**content[0], "text": wrap(texts[0], True, False)}]
+        + [_mark_deep_with(x, tags, pat, prefix, single_pass) for x in content[1:-1]]
+        + [{**content[-1], "text": wrap(texts[-1], False, True)}]
+    )
 
 
-def mark_think_literals(messages: list[dict], tools: list[dict] | None, tags: dict[str, str] = LITERAL_TAGS):
+def mark_think_literals(
+    messages: list[dict], tools: list[dict] | None, tags: dict[str, str] = LITERAL_TAGS
+):
     """(messages, tools, changed) with literal tags in their text swapped for `tags`' marks; unchanged objects come
     back when there are none. An assistant message opening with a whole <think>...</think> block keeps it, and its
     answer keeps the tool tags of a call a client replays; its thinking keeps every tag as text."""
     tags_m = _matcher_for(tags)
     pat, prefix, single_pass = tags_m
-    if pat is None or (not _has_tag_with(messages, pat, prefix) and not _has_tag_with(tools, pat, prefix)):
+    if pat is None or (
+        not _has_tag_with(messages, pat, prefix)
+        and not _has_tag_with(tools, pat, prefix)
+    ):
         return messages, tools, False
     out = []
-    own = {t: v for t, v in tags.items() if t not in TOOL_LITERAL_TAGS}     # what an assistant message keeps as written
+    own = {
+        t: v for t, v in tags.items() if t not in TOOL_LITERAL_TAGS
+    }  # what an assistant message keeps as written
     own_m = None
     for m in messages:
         m = dict(m)
@@ -514,7 +626,9 @@ def mark_think_literals(messages: list[dict], tools: list[dict] | None, tags: di
         for k, v in m.items():
             if k == "role":
                 continue
-            if assistant and k == "reasoning_content":      # its thinking is private text, never markup
+            if (
+                assistant and k == "reasoning_content"
+            ):  # its thinking is private text, never markup
                 m[k] = _mark_deep_with(v, tags, pat, prefix, single_pass)
             else:
                 m[k] = _mark_deep_with(v, mine, m_pat, m_pref, m_sp)
@@ -522,11 +636,19 @@ def mark_think_literals(messages: list[dict], tools: list[dict] | None, tags: di
             kept = _keep_tool_result_wrap(content, tags, tags_m)
             if kept is not None:
                 m["content"] = kept
-        if assistant and isinstance(content, str) and content.lstrip().startswith("<think>") \
-                and "</think>" in content:
+        if (
+            assistant
+            and isinstance(content, str)
+            and content.lstrip().startswith("<think>")
+            and "</think>" in content
+        ):
             i, j = content.index("<think>") + len("<think>"), content.index("</think>")
-            m["content"] = (content[:i] + _mark_with(content[i:j], own, m_pat, m_pref, m_sp) + "</think>" +
-                            _mark_with(content[j + len("</think>"):], own, m_pat, m_pref, m_sp))
+            m["content"] = (
+                content[:i]
+                + _mark_with(content[i:j], own, m_pat, m_pref, m_sp)
+                + "</think>"
+                + _mark_with(content[j + len("</think>") :], own, m_pat, m_pref, m_sp)
+            )
         out.append(m)
     return out, _mark_deep_with(tools, tags, pat, prefix, single_pass), True
 
@@ -534,14 +656,20 @@ def mark_think_literals(messages: list[dict], tools: list[dict] | None, tags: di
 _THINK_MARK_RE = _LITERAL_UNMARK[1]
 
 
-def unmark_think_literals(prompt: str, tags: dict[str, str] = LITERAL_TAGS) -> tuple[str, list[tuple[int, int]]]:
+def unmark_think_literals(
+    prompt: str, tags: dict[str, str] = LITERAL_TAGS
+) -> tuple[str, list[tuple[int, int]]]:
     """The prompt with marks restored to tag text, and those tags' (start, end) spans to encode as plain text."""
-    marks, mark_re, all_non_ascii = _LITERAL_UNMARK if tags is LITERAL_TAGS else _unmark_matcher(tuple(tags.items()))
+    marks, mark_re, all_non_ascii = (
+        _LITERAL_UNMARK
+        if tags is LITERAL_TAGS
+        else _unmark_matcher(tuple(tags.items()))
+    )
     if mark_re is None or (all_non_ascii and prompt.isascii()):
         return prompt, []
     out, spans, pos, n = [], [], 0, 0
     for m in mark_re.finditer(prompt):
-        out.append(prompt[pos:m.start()])
+        out.append(prompt[pos : m.start()])
         n += m.start() - pos
         tag = marks[m.group(0)]
         out.append(tag)
@@ -557,7 +685,10 @@ def unmark_think_literals(prompt: str, tags: dict[str, str] = LITERAL_TAGS) -> t
 def _late_system_to_user(messages: list[dict]) -> list[dict]:
     """Turn system messages after the first into user messages in place; the template allows system only first,
     and merging would change the prompt start and lose the cache."""
-    return [dict(m, role="user") if m.get("role") == "system" and i > 0 else m for i, m in enumerate(messages)]
+    return [
+        dict(m, role="user") if m.get("role") == "system" and i > 0 else m
+        for i, m in enumerate(messages)
+    ]
 
 
 def _object_list(value, name: str) -> list[dict]:
@@ -569,13 +700,17 @@ def _object_list(value, name: str) -> list[dict]:
         try:
             value = json.loads(value)
         except ValueError:
-            raise ValueError(f"{name} must be a list of objects (a string was sent that is not JSON)") from None
+            raise ValueError(
+                f"{name} must be a list of objects (a string was sent that is not JSON)"
+            ) from None
     if not isinstance(value, list) or not all(isinstance(m, dict) for m in value):
         raise ValueError(f"{name} must be a list of objects")
     return value
 
 
-_TOOL_ORDERS: "OrderedDict[tuple, None]" = OrderedDict()   # orders of tool names seen, least recently used first
+_TOOL_ORDERS: "OrderedDict[tuple, None]" = (
+    OrderedDict()
+)  # orders of tool names seen, least recently used first
 _TOOL_ORDERS_LOCK = threading.Lock()
 _TOOL_ORDERS_MAX = 64
 
@@ -594,7 +729,9 @@ def stable_tool_order(tools: list[dict], name_of) -> list[dict]:
         return tools
     with _TOOL_ORDERS_LOCK:
         best, shared = None, 0
-        for order in reversed(_TOOL_ORDERS):         # most recent first, so ties go to the newest
+        for order in reversed(
+            _TOOL_ORDERS
+        ):  # most recent first, so ties go to the newest
             n = len(have.intersection(order))
             if n > shared:
                 best, shared = order, n
@@ -602,7 +739,9 @@ def stable_tool_order(tools: list[dict], name_of) -> list[dict]:
             result = tuple(names)
         else:
             known = set(best)
-            result = tuple([n for n in best if n in have] + [n for n in names if n not in known])
+            result = tuple(
+                [n for n in best if n in have] + [n for n in names if n not in known]
+            )
         _TOOL_ORDERS.pop(result, None)
         _TOOL_ORDERS[result] = None
         while len(_TOOL_ORDERS) > _TOOL_ORDERS_MAX:
@@ -619,22 +758,38 @@ def _tool_list(value, wrapper: str | None) -> list[dict]:
     when it is there: a string or a list would otherwise fail on the model's first call of that tool."""
     if not value:
         return []
-    shape = ('{"type": "function", "function": {"name": ..., "parameters": {...}}}' if wrapper else
-             '{"name": ..., "input_schema": {...}}')
+    shape = (
+        '{"type": "function", "function": {"name": ..., "parameters": {...}}}'
+        if wrapper
+        else '{"name": ..., "input_schema": {...}}'
+    )
     try:
         tools = _object_list(value, "tools")
     except ValueError:
-        raise ValueError(f"tools must be a list of tool objects, each {shape}") from None
+        raise ValueError(
+            f"tools must be a list of tool objects, each {shape}"
+        ) from None
     key = "parameters" if wrapper else "input_schema"
     for i, t in enumerate(tools):
         fn = t.get(wrapper, t) if wrapper and t.get("type") == wrapper else t
-        if not isinstance(fn, dict) or not isinstance(fn.get("name"), str) or not fn["name"]:
+        if (
+            not isinstance(fn, dict)
+            or not isinstance(fn.get("name"), str)
+            or not fn["name"]
+        ):
             raise ValueError(f"tools[{i}] has no name: each tool must be {shape}")
         schema = fn.get(key)
         if schema is not None and not isinstance(schema, dict):
-            raise ValueError(f'tools[{i}] ({fn["name"]}): "{key}" must be an object (the JSON schema of its '
-                             f"parameters), not {type(schema).__name__}")
-    return stable_tool_order(tools, lambda t: (t.get(wrapper, t) if wrapper and t.get("type") == wrapper else t)["name"])
+            raise ValueError(
+                f'tools[{i}] ({fn["name"]}): "{key}" must be an object (the JSON schema of its '
+                f"parameters), not {type(schema).__name__}"
+            )
+    return stable_tool_order(
+        tools,
+        lambda t: (t.get(wrapper, t) if wrapper and t.get("type") == wrapper else t)[
+            "name"
+        ],
+    )
 
 
 def _order_chat_tool_results(messages: list[dict]) -> None:
@@ -648,10 +803,20 @@ def _order_chat_tool_results(messages: list[dict]) -> None:
         while j < len(messages) and messages[j]["role"] == "tool":
             j += 1
         prev = messages[i - 1] if i else {}
-        calls = [c.get("_call_id") for c in prev.get("tool_calls") or []] if prev.get("role") == "assistant" else []
+        calls = (
+            [c.get("_call_id") for c in prev.get("tool_calls") or []]
+            if prev.get("role") == "assistant"
+            else []
+        )
         results = [m.get("_call_id") for m in messages[i:j]]
-        if len(calls) == len(results) and all(isinstance(cid, str) and cid for cid in calls + results):
-            if len(set(calls)) == len(calls) and len(set(results)) == len(results) and set(calls) == set(results):
+        if len(calls) == len(results) and all(
+            isinstance(cid, str) and cid for cid in calls + results
+        ):
+            if (
+                len(set(calls)) == len(calls)
+                and len(set(results)) == len(results)
+                and set(calls) == set(results)
+            ):
                 rank = {cid: n for n, cid in enumerate(calls)}
                 messages[i:j] = sorted(messages[i:j], key=lambda m: rank[m["_call_id"]])
         i = j
@@ -698,23 +863,33 @@ def openai_to_messages(req: dict) -> tuple[list[dict], list[dict] | None, dict]:
             for c in _object_list(m["tool_calls"], "tool_calls"):
                 fn = c.get("function", c)
                 if not isinstance(fn, dict):
-                    raise ValueError("tool_calls must be a list of objects (each with a \"function\" object)")
+                    raise ValueError(
+                        'tool_calls must be a list of objects (each with a "function" object)'
+                    )
                 args = fn.get("arguments")
-                if isinstance(args, str):               # the template needs a mapping
+                if isinstance(args, str):  # the template needs a mapping
                     # a call the model left unparsable (cut off, unescaped) is history like any other: it goes to
                     # the template as written, beside the client's error result, so the model sees what it sent
                     try:
                         args = json.loads(args) if args.strip() else {}
                     except json.JSONDecodeError:
                         pass
-                calls.append(_checked_tool_call(
-                    {"function": {"name": fn.get("name"), "arguments": args}, "_call_id": c.get("id")},
-                    "each tool call"))
+                calls.append(
+                    _checked_tool_call(
+                        {
+                            "function": {"name": fn.get("name"), "arguments": args},
+                            "_call_id": c.get("id"),
+                        },
+                        "each tool call",
+                    )
+                )
             out["tool_calls"] = calls
         messages.append(out)
     _order_chat_tool_results(messages)
-    tools = [t.get("function", t) if t.get("type") == "function" else t
-             for t in _tool_list(req.get("tools"), "function")] or None
+    tools = [
+        t.get("function", t) if t.get("type") == "function" else t
+        for t in _tool_list(req.get("tools"), "function")
+    ] or None
     # Thinking, strongest first: off from any field (enable_thinking false, an effort of none, reasoning_budget 0,
     # a "reasoning": {"enabled": false}), then chat_template_kwargs.reasoning_effort, "reasoning_effort" or
     # Responses-style "reasoning": {"effort": ...}, and last the level a reasoning_budget implies
@@ -725,16 +900,26 @@ def openai_to_messages(req: dict) -> tuple[list[dict], list[dict] | None, dict]:
         template_kw = {}
     elif not isinstance(template_kw, dict):
         raise ValueError("chat_template_kwargs must be an object")
-    kwargs = {**llama_budget(req.get("reasoning_budget")),
-              **effort_kwargs(req.get("reasoning_effort") or reasoning.get("effort"))}
-    if reasoning.get("enabled") is False:                 # the generic off switch; true is the route's default
+    kwargs = {
+        **llama_budget(req.get("reasoning_budget")),
+        **effort_kwargs(req.get("reasoning_effort") or reasoning.get("effort")),
+    }
+    if (
+        reasoning.get("enabled") is False
+    ):  # the generic off switch; true is the route's default
         kwargs["enable_thinking"] = False
-    if req.get("enable_thinking") is False:               # the top-level switch (vLLM, DashScope); true is the default
+    if (
+        req.get("enable_thinking") is False
+    ):  # the top-level switch (vLLM, DashScope); true is the default
         kwargs["enable_thinking"] = False
     if "reasoning_effort" in template_kw:
         kwargs.update(effort_kwargs(template_kw["reasoning_effort"]))
     # chat_template_kwargs.thinking is Qwen4's own name for enable_thinking and wins over it
-    if "enable_thinking" in template_kw and "thinking" not in template_kw and not template_kw["enable_thinking"]:
+    if (
+        "enable_thinking" in template_kw
+        and "thinking" not in template_kw
+        and not template_kw["enable_thinking"]
+    ):
         kwargs["enable_thinking"] = False
     elif "thinking" in template_kw and not template_kw["thinking"]:
         kwargs["enable_thinking"] = False
@@ -771,14 +956,23 @@ def pin_billing_stamp(system: str) -> str:
     return "".join(s)
 
 
-def anthropic_to_messages(req: dict, think_unasked: bool = True) -> tuple[list[dict], list[dict] | None, dict]:
+def anthropic_to_messages(
+    req: dict, think_unasked: bool = True
+) -> tuple[list[dict], list[dict] | None, dict]:
     """Anthropic Messages -> (template messages, tools, kwargs). `think_unasked`: a request that asks nothing about
     thinking gets the template default; False renders it without thinking."""
     messages = []
     system = req.get("system")
     if system:
         system = _parts_of(system)
-        messages.append({"role": "system", "content": pin_billing_stamp(system) if isinstance(system, str) else system})
+        messages.append(
+            {
+                "role": "system",
+                "content": pin_billing_stamp(system)
+                if isinstance(system, str)
+                else system,
+            }
+        )
     for m in _object_list(req.get("messages"), "messages"):
         role = m.get("role")
         if not isinstance(role, str) or not role:
@@ -798,7 +992,12 @@ def anthropic_to_messages(req: dict, think_unasked: bool = True) -> tuple[list[d
             if not isinstance(block, dict):
                 raise ValueError("message content blocks must be objects")
             kind = block.get("type")
-            if kind in ("text", "input_text", None) or kind in IMAGE_PARTS or kind in VIDEO_PARTS or kind == "document":
+            if (
+                kind in ("text", "input_text", None)
+                or kind in IMAGE_PARTS
+                or kind in VIDEO_PARTS
+                or kind == "document"
+            ):
                 parts.append(block)
             elif kind == "thinking":
                 thought = block.get("thinking")
@@ -806,31 +1005,61 @@ def anthropic_to_messages(req: dict, think_unasked: bool = True) -> tuple[list[d
                     raise ValueError("thinking block must have a string thinking field")
                 reasoning.append(thought or "")
             elif kind == "tool_use":
-                calls.append({"function": {"name": block.get("name"), "arguments": block.get("input") or {}},
-                              "_call_id": block.get("id")})
+                calls.append(
+                    {
+                        "function": {
+                            "name": block.get("name"),
+                            "arguments": block.get("input") or {},
+                        },
+                        "_call_id": block.get("id"),
+                    }
+                )
             elif kind == "tool_result":
-                messages.append({"role": "tool", "content": _parts_of(block.get("content")),
-                                 "_call_id": block.get("tool_use_id")})
+                messages.append(
+                    {
+                        "role": "tool",
+                        "content": _parts_of(block.get("content")),
+                        "_call_id": block.get("tool_use_id"),
+                    }
+                )
         if parts or calls or reasoning:
             out = {"role": role, "content": _parts_of(parts)}
             if reasoning:
                 out["reasoning_content"] = "".join(reasoning)
             if calls:
-                out["tool_calls"] = [_checked_tool_call(c, "tool_use block") for c in calls]
+                out["tool_calls"] = [
+                    _checked_tool_call(c, "tool_use block") for c in calls
+                ]
             messages.append(out)
-    tools = [{"name": t["name"], "description": t.get("description") or "", "parameters": t.get("input_schema") or {}}
-             for t in _tool_list(req.get("tools"), None)] or None
+    tools = [
+        {
+            "name": t["name"],
+            "description": t.get("description") or "",
+            "parameters": t.get("input_schema") or {},
+        }
+        for t in _tool_list(req.get("tools"), None)
+    ] or None
     kwargs = {}
     # "thinking": {"type": "disabled" | "enabled", "budget_tokens"} and "output_config": {"effort"}
     thinking = req.get("thinking")
-    effort = (req.get("output_config") or {}).get("effort") if isinstance(req.get("output_config"), dict) else None
+    effort = (
+        (req.get("output_config") or {}).get("effort")
+        if isinstance(req.get("output_config"), dict)
+        else None
+    )
     if isinstance(thinking, dict) and thinking.get("type") == "disabled":
         kwargs["enable_thinking"] = False
     elif effort:
         kwargs.update(effort_kwargs(effort))
     elif isinstance(thinking, dict) and thinking.get("budget_tokens"):
         kwargs.update(budget_effort(thinking["budget_tokens"]))
-    elif thinking is None and not (req.get("reasoning_budget_tokens") or req.get("thinking_budget_tokens")) and not think_unasked:
+    elif (
+        thinking is None
+        and not (
+            req.get("reasoning_budget_tokens") or req.get("thinking_budget_tokens")
+        )
+        and not think_unasked
+    ):
         # opt-in thinking: short helper calls that ask for none would otherwise spend their tokens thinking
         kwargs["enable_thinking"] = False
     _order_chat_tool_results(messages)
@@ -847,7 +1076,7 @@ class ToolCall:
 
 @dataclass
 class Event:
-    kind: str                     # "reasoning" | "content" | "tool_call"
+    kind: str  # "reasoning" | "content" | "tool_call"
     text: str = ""
     call: ToolCall | None = None
 
@@ -864,26 +1093,37 @@ FUNC_END = "</function>"
 PARAM_START = "<parameter="
 FUNC_START = "<function="
 _QUOTED_OPEN = re.compile(r"<function=[^<>\s]+>\s*(?:<parameter=|</function>)")
-_DQUOTE = re.compile(r'(?<!\\)(?:\\\\)*"')        # a double quote behind an even run of backslashes
-_QUOTE_OPENERS = (" ", "\t", "(", "[", "{", ":")      # a quote right after one of these opens a quotation
+_DQUOTE = re.compile(
+    r'(?<!\\)(?:\\\\)*"'
+)  # a double quote behind an even run of backslashes
+_QUOTE_OPENERS = (
+    " ",
+    "\t",
+    "(",
+    "[",
+    "{",
+    ":",
+)  # a quote right after one of these opens a quotation
 
 
 def _tail(text: str, tag: str) -> str:
     """The end of `text` that may still be the start of `tag`: its last len(tag) - 1 characters."""
-    return text[len(text) - len(tag) + 1:] if len(tag) > 1 else ""
+    return text[len(text) - len(tag) + 1 :] if len(tag) > 1 else ""
 
 
 def _full_close_end(text: str, at: int, close: str = CALL_END) -> int:
     """For the `</parameter>` at `at`: the index just past the `</function>` and `</tool_call>` (`close`) that follow
     it (whitespace between), or -1 when the three are not all there."""
-    s = text[at + len(PARAM_END):].lstrip()
+    s = text[at + len(PARAM_END) :].lstrip()
     if not s.startswith(FUNC_END):
         return -1
-    s = s[len(FUNC_END):].lstrip()
+    s = s[len(FUNC_END) :].lstrip()
     return len(text) - len(s) + len(close) if s.startswith(close) else -1
 
 
-def _closes_again(rest: str, final: bool, close: str = CALL_END, opener: str = CALL_START) -> bool | None:
+def _closes_again(
+    rest: str, final: bool, close: str = CALL_END, opener: str = CALL_START
+) -> bool | None:
     """The output after a whole `</parameter></function></tool_call>`: True when it reaches another whole close
     before any `<tool_call>` opens. The first close was then text inside the value: a string that holds the three
     tags on their own lines, whose real end comes later. False for a real end (output that ends, prose that never
@@ -899,21 +1139,26 @@ def _closes_again(rest: str, final: bool, close: str = CALL_END, opener: str = C
     return False if final or opens >= 0 else None
 
 
-def _param_end_info(text: str, final: bool = False, name: str | None = None, close: str = CALL_END,
-                    opener: str = CALL_START) -> tuple[int, bool]:
+def _param_end_info(
+    text: str,
+    final: bool = False,
+    name: str | None = None,
+    close: str = CALL_END,
+    opener: str = CALL_START,
+) -> tuple[int, bool]:
     """Like param_end, also returning whether a -2 result can only resolve on a future tag (<tool_call>,
     </tool_call>, or </parameter>; `opener` and `close` as the text spells the call's tags) or final=True."""
     at = text.find(PARAM_END)
     fallback = -1
     while at >= 0:
-        after = text[at + len(PARAM_END):].lstrip()
+        after = text[at + len(PARAM_END) :].lstrip()
         candidate = -1
         wait_tags = False
         if after.startswith(PARAM_START):
             gt = after.find(">")
             if gt < 0:
                 candidate = at if final else -2
-            elif name is None or after[len(PARAM_START):gt].strip() != name:
+            elif name is None or after[len(PARAM_START) : gt].strip() != name:
                 candidate = at
         elif after.startswith(FUNC_END):
             end = _full_close_end(text, at, close)
@@ -925,9 +1170,11 @@ def _param_end_info(text: str, final: bool = False, name: str | None = None, clo
                 else:
                     candidate = -1 if again else at
             else:
-                tail = after[len(FUNC_END):].lstrip()
+                tail = after[len(FUNC_END) :].lstrip()
                 # the </tool_call> may still be arriving: what follows it decides
-                candidate = -2 if not final and (not tail or close.startswith(tail)) else at
+                candidate = (
+                    -2 if not final and (not tail or close.startswith(tail)) else at
+                )
         elif not after or PARAM_START.startswith(after) or FUNC_END.startswith(after):
             candidate = at if final else -2
         if candidate != -1:
@@ -968,12 +1215,14 @@ def call_end(text: str, final: bool = False) -> int:
             gt = text.find(">", pos)
             if gt < 0:
                 return -1
-            end = param_end(text[gt + 1:], final=final, name=text[pos:gt].split("=", 1)[1].strip())
+            end = param_end(
+                text[gt + 1 :], final=final, name=text[pos:gt].split("=", 1)[1].strip()
+            )
             if end < 0:
                 return -1
             pos = gt + 1 + end + len(PARAM_END)
         elif s.startswith(FUNC_END):
-            rest = text[pos + len(FUNC_END):]
+            rest = text[pos + len(FUNC_END) :]
             s = rest.lstrip()
             if s.startswith(CALL_END):
                 return pos + len(FUNC_END) + len(rest) - len(s)
@@ -1002,16 +1251,24 @@ def tool_choice_of(tool_choice) -> tuple[str, str | None]:
             return "required", None
         if kind in ("function", "tool", "custom"):
             fn = tool_choice.get("function")
-            name = (fn.get("name") if isinstance(fn, dict) else None) or tool_choice.get("name")
+            name = (
+                fn.get("name") if isinstance(fn, dict) else None
+            ) or tool_choice.get("name")
             if isinstance(name, str) and name:
                 space = tool_choice.get("namespace")
-                return "named", f"{space}.{name}" if isinstance(space, str) and space else name
+                return "named", f"{space}.{name}" if isinstance(
+                    space, str
+                ) and space else name
             raise ValueError("tool_choice: a named choice needs the tool's name")
-    raise ValueError(f"tool_choice: unsupported value {json.dumps(tool_choice)[:120]}; use auto, none, required "
-                     "(Anthropic: any) or a named tool")
+    raise ValueError(
+        f"tool_choice: unsupported value {json.dumps(tool_choice)[:120]}; use auto, none, required "
+        "(Anthropic: any) or a named tool"
+    )
 
 
-def forced_call(tool_choice, tools: list[dict] | None, opening=None) -> tuple[list[dict] | None, str | None]:
+def forced_call(
+    tool_choice, tools: list[dict] | None, opening=None
+) -> tuple[list[dict] | None, str | None]:
     """`tool_choice` -> (the tools to offer, the text that opens the call the reply must make or None).
     "none" offers no tools.  There is no grammar: the server writes the opening itself, so the model can only go on
     with a call.  "required" / Anthropic "any": any tool (the only one is named); a named tool: that one.  A forced
@@ -1024,7 +1281,9 @@ def forced_call(tool_choice, tools: list[dict] | None, opening=None) -> tuple[li
     names = [t.get("name") for t in tools or []]
     if kind == "required":
         if not names:
-            raise ValueError("tool_choice: required needs at least one tool in the request")
+            raise ValueError(
+                "tool_choice: required needs at least one tool in the request"
+            )
         if len(names) == 1:
             name = names[0]
     elif name not in names:
@@ -1048,17 +1307,38 @@ def _text_kinds(schema) -> tuple[bool, bool]:
         return t == "string", t == "null"
     if isinstance(t, list):
         return "string" in t, "null" in t
-    if t is not None or any(k in schema for k in ("enum", "const", "properties", "items")):
+    if t is not None or any(
+        k in schema for k in ("enum", "const", "properties", "items")
+    ):
         return False, False
-    union = [schema[k] for k in ("anyOf", "oneOf", "allOf") if isinstance(schema.get(k), list)]
+    union = [
+        schema[k]
+        for k in ("anyOf", "oneOf", "allOf")
+        if isinstance(schema.get(k), list)
+    ]
     if len(union) != 1 or not union[0] or ("allOf" in schema and len(union[0]) != 1):
         return False, False
     text = null = False
     for b in union[0]:
         bt = b.get("type") if isinstance(b, dict) else None
         types = bt if isinstance(bt, list) else [bt]
-        if (not types or any(x not in ("string", "null") for x in types)
-                or any(k in b for k in ("enum", "const", "anyOf", "oneOf", "allOf", "properties", "items", "$ref"))):
+        if (
+            not types
+            or any(x not in ("string", "null") for x in types)
+            or any(
+                k in b
+                for k in (
+                    "enum",
+                    "const",
+                    "anyOf",
+                    "oneOf",
+                    "allOf",
+                    "properties",
+                    "items",
+                    "$ref",
+                )
+            )
+        ):
             return False, False
         text = text or "string" in types
         null = null or "null" in types
@@ -1131,11 +1411,22 @@ def _tool_properties(tool: dict | None) -> dict:
                 merged[name] = value
             elif cur == value:
                 continue
-            elif all(isinstance(s, dict) and isinstance(s.get("enum"), list)
-                     and all(isinstance(e, str) for e in s["enum"]) for s in (cur, value)):
-                merged[name] = dict(cur, enum=cur["enum"] + [e for e in value["enum"] if e not in cur["enum"]])
+            elif all(
+                isinstance(s, dict)
+                and isinstance(s.get("enum"), list)
+                and all(isinstance(e, str) for e in s["enum"])
+                for s in (cur, value)
+            ):
+                merged[name] = dict(
+                    cur,
+                    enum=cur["enum"]
+                    + [e for e in value["enum"] if e not in cur["enum"]],
+                )
             elif isinstance(cur, dict) and list(cur) == ["anyOf"]:
-                merged[name] = {"anyOf": cur["anyOf"] + ([value] if value not in cur["anyOf"] else [])}
+                merged[name] = {
+                    "anyOf": cur["anyOf"]
+                    + ([value] if value not in cur["anyOf"] else [])
+                }
             else:
                 merged[name] = {"anyOf": [cur, value]}
     return merged
@@ -1147,23 +1438,27 @@ def parse_tool_call(body: str, schema: dict | None = None) -> ToolCall:
     body = body.strip()
     if not body.startswith("<function=") or ">" not in body:
         raise ValueError("malformed tool call: " + body[:80])
-    name = body[len("<function="):body.index(">")]
-    rest = body[body.index(">") + 1:]
+    name = body[len("<function=") : body.index(">")]
+    rest = body[body.index(">") + 1 :]
     props = _tool_properties(schema)
     args = {}
     while "<parameter=" in rest:
-        rest = rest[rest.index("<parameter=") + len("<parameter="):]
-        pname = rest[:rest.index(">")]
-        rest = rest[rest.index(">") + 1:]
+        rest = rest[rest.index("<parameter=") + len("<parameter=") :]
+        pname = rest[: rest.index(">")]
+        rest = rest[rest.index(">") + 1 :]
         prop = props.get(pname)
         keep_reopen = prop is None or _text_kinds(prop)[0]
         # the body stops before its </tool_call>: put it back, so a quoted whole close inside a value is told from
         # the real one the same way as in the output; non-string schema types cannot contain a reopened tag, so a
         # repeated <parameter=X> ends the first one instead of merging them into a string (#523)
-        end = param_end(rest + "\n" + CALL_END, final=True, name=pname.strip() if keep_reopen else None)
+        end = param_end(
+            rest + "\n" + CALL_END,
+            final=True,
+            name=pname.strip() if keep_reopen else None,
+        )
         end = end if end < len(rest) else -1
         value = rest[:end] if end >= 0 else rest
-        rest = rest[end + len(PARAM_END):] if end >= 0 else ""
+        rest = rest[end + len(PARAM_END) :] if end >= 0 else ""
         if value.startswith("\n"):
             value = value[1:]
         if value.endswith("\n"):
@@ -1210,18 +1505,20 @@ class JsonPrefix:
     _WORD = re.compile(r"[0-9A-Za-z.+-]*")
 
     def __init__(self):
-        self.stack: list[str] = []      # the open containers, "{" or "["
-        self.state = "value"            # value, first_key, first_value, key, colon, after, string, escape, unicode, end, bad
-        self.key = False                # the string read is a key
-        self.word = ""                  # a number or literal read so far
-        self.hex = 0                    # digits of a \u escape read
-        self.pos = 0                    # characters read
+        self.stack: list[str] = []  # the open containers, "{" or "["
+        self.state = "value"  # value, first_key, first_value, key, colon, after, string, escape, unicode, end, bad
+        self.key = False  # the string read is a key
+        self.word = ""  # a number or literal read so far
+        self.hex = 0  # digits of a \u escape read
+        self.pos = 0  # characters read
         self.safe = 0
         self.closer = ""
 
     def _mark(self, at: int, open_string: bool = False) -> None:
         self.safe = at
-        self.closer = ('"' if open_string else "") + "".join("}" if c == "{" else "]" for c in reversed(self.stack))
+        self.closer = ('"' if open_string else "") + "".join(
+            "}" if c == "{" else "]" for c in reversed(self.stack)
+        )
 
     def _after_value(self, at: int) -> None:
         self.state = "after" if self.stack else "end"
@@ -1274,7 +1571,7 @@ class JsonPrefix:
                 j = self._WORD.match(text, i).end()
                 self.word += text[i:j]
                 i = j
-                if i < n:               # the word ended: a whole number or literal is a value
+                if i < n:  # the word ended: a whole number or literal is a value
                     try:
                         json.loads(self.word)
                         self._after_value(base + i)
@@ -1313,7 +1610,7 @@ class JsonPrefix:
             elif st == "colon":
                 self.state = "value" if c == ":" else "bad"
                 i += 1
-            else:                       # after a value
+            else:  # after a value
                 top = self.stack[-1]
                 if c == ",":
                     self.state = "key" if top == "{" else "value"
@@ -1332,9 +1629,11 @@ class CodeTracker:
 
     fence, line, par_runs, par_open = "", "", 0, False
     _prev_blank, _indented = False, False
-    fence_inherited = False       # the fence is the thinking's, still open where the answer began
-    block_cont = False            # the answer wrote a line of that block (an indented one) since the thinking ended
-    dquotes = 0                   # unescaped double quotes on the lines the text has finished
+    fence_inherited = (
+        False  # the fence is the thinking's, still open where the answer began
+    )
+    block_cont = False  # the answer wrote a line of that block (an indented one) since the thinking ended
+    dquotes = 0  # unescaped double quotes on the lines the text has finished
 
     def _reset_track(self, keep_fence: bool = False) -> None:
         """Forget the current line and the open spans; `keep_fence`: the fence the text is inside still holds, so the
@@ -1347,12 +1646,30 @@ class CodeTracker:
         self.dquotes = 0
 
     def _snap(self) -> tuple:
-        return (self.fence, self.line, self.par_runs, self.par_open, self._prev_blank, self._indented,
-                self.fence_inherited, self.block_cont, self.dquotes)
+        return (
+            self.fence,
+            self.line,
+            self.par_runs,
+            self.par_open,
+            self._prev_blank,
+            self._indented,
+            self.fence_inherited,
+            self.block_cont,
+            self.dquotes,
+        )
 
     def _restore(self, snap: tuple) -> None:
-        self.fence, self.line, self.par_runs, self.par_open, self._prev_blank, self._indented, \
-            self.fence_inherited, self.block_cont, self.dquotes = snap
+        (
+            self.fence,
+            self.line,
+            self.par_runs,
+            self.par_open,
+            self._prev_blank,
+            self._indented,
+            self.fence_inherited,
+            self.block_cont,
+            self.dquotes,
+        ) = snap
 
     def _track(self, text: str) -> str:
         """Follow the answer text that has gone out: the open code fence (``` or ~~~), the current line, the runs of
@@ -1385,14 +1702,14 @@ class CodeTracker:
                     if (s[0] * 3) not in s[run:]:
                         self.fence, self.fence_inherited = s[0] * run, False
                 elif not s:
-                    self.par_runs, self.par_open = 0, False   # a paragraph ends here
+                    self.par_runs, self.par_open = 0, False  # a paragraph ends here
                 else:
                     # The runs of backticks pair up across the paragraph, and a span stays open only while the run that
                     # opened it ENDED its line ("wrapped `example"). A run with text after it is a stray character:
                     # counting every backtick of the paragraph read each later line as inline code and hid a real call.
                     runs = self._backtick_runs(line)
                     self.par_runs += runs
-                    if runs:                                  # a line without backticks does not move the last run
+                    if runs:  # a line without backticks does not move the last run
                         self.par_open = line.endswith("`")
                 if self.fence_inherited and s:
                     # a line of the block the answer picked up, or a line of the answer's own prose: only the first
@@ -1428,18 +1745,23 @@ class CodeTracker:
 
     def _in_indented_block(self) -> bool:
         """The current line is part of an indented code block: four spaces or a tab, after a blank line or another such line."""
-        return (self._prev_blank or self._indented) and self.line.startswith(("    ", "\t"))
+        return (self._prev_blank or self._indented) and self.line.startswith(
+            ("    ", "\t")
+        )
 
     def _in_code(self, fences: bool = True) -> bool:
         """The text so far leaves the next character inside a code fence, an indented code block, or inline code. A
         fence the thinking left open does not count: that one is for pairing the answer's fence lines, and a call after
         it is the model's own."""
-        if (fences and self.fence and not self.fence_inherited) or self._in_indented_block():
+        if (
+            fences and self.fence and not self.fence_inherited
+        ) or self._in_indented_block():
             return True
         line_runs = self._backtick_runs(self.line)
         if self.par_runs % 2 == 1 and self.par_open:
             return line_runs % 2 == 0
         return line_runs % 2 == 1
+
 
 def ends_in_a_quote(parser) -> bool:
     """The answer so far ends just inside a quote the model opened: one quote character whose count on its line is
@@ -1453,36 +1775,50 @@ def ends_in_a_quote(parser) -> bool:
         return False
     quote = line[-1]
     if len(line) - len(line.rstrip(quote)) != 1:
-        return False                                          # ``` or "" is no opening quote
+        return False  # ``` or "" is no opening quote
     before = line[-2:-1]
     if quote != "`" and before in (".", "!", "?"):
-        return False                                          # it closes the sentence's quote
-    if (quote == '"' and before not in (*_QUOTE_OPENERS, "=", ",")
-            and (getattr(parser, "dquotes", 0) + len(_DQUOTE.findall(line))) % 2 == 0):
-        return False                                          # it closes a quote an earlier line opened
+        return False  # it closes the sentence's quote
+    if (
+        quote == '"'
+        and before not in (*_QUOTE_OPENERS, "=", ",")
+        and (getattr(parser, "dquotes", 0) + len(_DQUOTE.findall(line))) % 2 == 0
+    ):
+        return False  # it closes a quote an earlier line opened
     return line.count(quote) % 2 == 1
 
 
 class OutputParser(CodeTracker):
     """Incremental parser of model text: feed deltas, get events; a split tag is held until complete."""
 
-    def __init__(self, thinking: bool = True, tools: list[dict] | None = None, stream_tools: bool = False):
+    def __init__(
+        self,
+        thinking: bool = True,
+        tools: list[dict] | None = None,
+        stream_tools: bool = False,
+    ):
         self.state = "reasoning" if thinking else "content"
         self.buf = ""
         self.lead = False
         # A call written inside the thinking ends it (Qwen's own parsers take one). Text the model goes on to write
         # before its `</think>` is still its thinking, and that tag is not the answer's; the reply is past the thinking
         # all the same (the state is "content"), so a turn that ends on its call is not closed and written again.
-        self.think_open = False      # a call ended the thinking before its `</think>`
-        self.rtail = ""              # the last reasoning characters sent (the mention check's context)
+        self.think_open = False  # a call ended the thinking before its `</think>`
+        self.rtail = (
+            ""  # the last reasoning characters sent (the mention check's context)
+        )
         self.schemas = {t.get("name"): t for t in tools or []}
         # stream_tools: also report a call while it is written ("tool_start", "tool_args" pieces) before "tool_call"
         self.stream_tools = stream_tools
-        self._reset_track()          # code fence, current line, backtick runs, indented-block state, double quotes
+        self._reset_track()  # code fence, current line, backtick runs, indented-block state, double quotes
         self._reset_scan()
 
-    trim_newlines = True        # newlines after </think> and before a call are not the answer's text (those after a call never are)
-    think_close, call_open, call_close = THINK_END, CALL_START, CALL_END   # the tags as the fed text spells them
+    trim_newlines = True  # newlines after </think> and before a call are not the answer's text (those after a call never are)
+    think_close, call_open, call_close = (
+        THINK_END,
+        CALL_START,
+        CALL_END,
+    )  # the tags as the fed text spells them
     # by_id: the tags are the Detokenizer's marks of control tokens, so each one is the model's token and text that
     # spells a tag is text: no tag is a mention (quoted or in code), a call opens on its tag and ends on the next close
     by_id = False
@@ -1498,9 +1834,9 @@ class OutputParser(CodeTracker):
     _param_tail: str = ""
 
     def _reset_scan(self):
-        self.sp = 0                  # consumed part of self.buf (the call body)
-        self.ss = "name"             # name -> between -> str|raw -> ... -> done
-        self.scall = None            # the ToolCall being streamed
+        self.sp = 0  # consumed part of self.buf (the call body)
+        self.ss = "name"  # name -> between -> str|raw -> ... -> done
+        self.scall = None  # the ToolCall being streamed
         self.sfirst = True
         self.sval_started = False
         self.sdeclared = {}
@@ -1534,10 +1870,10 @@ class OutputParser(CodeTracker):
             self._call_tail = _tail(value, self.call_close)
             self._call_open_tail = _tail(value, self.call_open)
             self._scan_tail = None
-            rem = value[self.sp:]
+            rem = value[self.sp :]
             self._param_has_end = PARAM_END in rem
             self._param_wait_tags = False
-            self._param_tail = rem[-(len(PARAM_END) - 1):]
+            self._param_tail = rem[-(len(PARAM_END) - 1) :]
 
     def _scan(self, final: bool = False) -> list[Event]:
         """Advance the streaming view of the call body."""
@@ -1548,16 +1884,21 @@ class OutputParser(CodeTracker):
         def args(s):
             if s:
                 out.append(Event("tool_args", s, call=self.scall))
+
         while True:
             if self.ss == "done":
                 return out
             if self.ss == "name":
-                rest = self._scan_tail if self._scan_tail is not None else self.buf[self.sp:]
+                rest = (
+                    self._scan_tail
+                    if self._scan_tail is not None
+                    else self.buf[self.sp :]
+                )
                 a = rest.find("<function=")
                 b = rest.find(">", a + 10) if a >= 0 else -1
                 if b < 0:
                     return out
-                name = rest[a + 10:b]
+                name = rest[a + 10 : b]
                 self.scall = ToolCall(name=name, arguments={})
                 self.sdeclared = _tool_properties(self.schemas.get(name))
                 out.append(Event("tool_start", call=self.scall))
@@ -1565,9 +1906,13 @@ class OutputParser(CodeTracker):
                 self.sp += b + 1
                 self.ss = "between"
                 if self._scan_tail is not None:
-                    self._scan_tail = rest[b + 1:]
+                    self._scan_tail = rest[b + 1 :]
             elif self.ss == "between":
-                rest = self._scan_tail if self._scan_tail is not None else self.buf[self.sp:]
+                rest = (
+                    self._scan_tail
+                    if self._scan_tail is not None
+                    else self.buf[self.sp :]
+                )
                 stripped = rest.lstrip()
                 self.sp += len(rest) - len(stripped)
                 if self._scan_tail is not None:
@@ -1581,7 +1926,7 @@ class OutputParser(CodeTracker):
                     self.sfirst = False
                     self.sp += b + 1
                     self.spname = pname
-                    after_hdr = stripped[b + 1:]
+                    after_hdr = stripped[b + 1 :]
                     text, null = _text_kinds(self.sdeclared.get(pname))
                     if text and not null:
                         args('"')
@@ -1594,7 +1939,7 @@ class OutputParser(CodeTracker):
                         self._scan_tail = None
                         self._param_has_end = PARAM_END in after_hdr
                         self._param_wait_tags = False
-                        self._param_tail = after_hdr[-(len(PARAM_END) - 1):]
+                        self._param_tail = after_hdr[-(len(PARAM_END) - 1) :]
                 elif stripped.startswith("</function>"):
                     args("}")
                     self.sp += len("</function>")
@@ -1604,21 +1949,29 @@ class OutputParser(CodeTracker):
                     self._param_wait_tags = False
                     self._param_tail = ""
                 else:
-                    return out          # a tag still arriving: wait
+                    return out  # a tag still arriving: wait
             elif self.ss == "str":
-                if not final and self._scan_tail is not None and not self._param_has_end:
+                if (
+                    not final
+                    and self._scan_tail is not None
+                    and not self._param_has_end
+                ):
                     rest = self._scan_tail
                     if not self.sval_started:
                         if not rest:
                             return out
-                        if rest[0] == "\n":          # the leading newline is not part of the value
+                        if (
+                            rest[0] == "\n"
+                        ):  # the leading newline is not part of the value
                             self.sp += 1
                             rest = rest[1:]
                         self.sval_started = True
                         self.svstart = self.sp
                     if PARAM_END not in rest:
                         safe = len(rest) - self._hold(rest, (PARAM_END,))
-                        if safe > 0 and rest[safe - 1] == "\n":   # maybe the newline before </parameter>
+                        if (
+                            safe > 0 and rest[safe - 1] == "\n"
+                        ):  # maybe the newline before </parameter>
                             safe -= 1
                         if safe > 0:
                             args(json.dumps(rest[:safe])[1:-1])
@@ -1627,18 +1980,26 @@ class OutputParser(CodeTracker):
                         self._scan_tail = rest
                         return out
                 buf = self.buf
-                rest = buf[self.sp:]
+                rest = buf[self.sp :]
                 if not self.sval_started:
                     if not rest:
                         return out
-                    if rest[0] == "\n":          # the leading newline is not part of the value
+                    if rest[0] == "\n":  # the leading newline is not part of the value
                         self.sp += 1
                         rest = rest[1:]
                     self.sval_started = True
                     self.svstart = self.sp
-                end, wait_tags = (_param_end_info(buf[self.svstart:], final=final, name=self.spname,
-                                                  close=self.call_close, opener=self.call_open)
-                                  if PARAM_END in rest else (-1, False))
+                end, wait_tags = (
+                    _param_end_info(
+                        buf[self.svstart :],
+                        final=final,
+                        name=self.spname,
+                        close=self.call_close,
+                        opener=self.call_open,
+                    )
+                    if PARAM_END in rest
+                    else (-1, False)
+                )
                 end = end - (self.sp - self.svstart) if end >= 0 else end
                 if end >= 0:
                     value = rest[:end]
@@ -1649,52 +2010,71 @@ class OutputParser(CodeTracker):
                     self.ss = "between"
                     self._param_has_end = False
                     self._param_wait_tags = False
-                    self._scan_tail = buf[self.sp:]
+                    self._scan_tail = buf[self.sp :]
                     continue
                 # an undecided </parameter> is held from its start
-                safe = rest.find(PARAM_END) if end == -2 else len(rest) - self._hold(rest, (PARAM_END,))
-                if safe > 0 and rest[safe - 1] == "\n":   # maybe the newline before </parameter>
+                safe = (
+                    rest.find(PARAM_END)
+                    if end == -2
+                    else len(rest) - self._hold(rest, (PARAM_END,))
+                )
+                if (
+                    safe > 0 and rest[safe - 1] == "\n"
+                ):  # maybe the newline before </parameter>
                     safe -= 1
                 if safe > 0:
                     args(json.dumps(rest[:safe])[1:-1])
                     self.sp += safe
-                rem = buf[self.sp:]
+                rem = buf[self.sp :]
                 self._param_has_end = PARAM_END in rem
                 self._param_wait_tags = bool(not final and end == -2 and wait_tags)
-                self._param_tail = rem[-(len(PARAM_END) - 1):]
+                self._param_tail = rem[-(len(PARAM_END) - 1) :]
                 self._scan_tail = None if self._param_has_end else rem
                 return out
             elif self.ss == "raw":
                 if not final and not self._param_has_end:
                     return out
                 buf = self.buf
-                rest = buf[self.sp:]
+                rest = buf[self.sp :]
                 prop = self.sdeclared.get(self.spname)
                 keep_reopen = prop is None or _text_kinds(prop)[0]
-                end, wait_tags = (_param_end_info(rest, final=final, name=self.spname if keep_reopen else None,
-                                                  close=self.call_close, opener=self.call_open)
-                                  if PARAM_END in rest else (-1, False))
+                end, wait_tags = (
+                    _param_end_info(
+                        rest,
+                        final=final,
+                        name=self.spname if keep_reopen else None,
+                        close=self.call_close,
+                        opener=self.call_open,
+                    )
+                    if PARAM_END in rest
+                    else (-1, False)
+                )
                 if end < 0:
                     if not final:
                         if end == -1:
                             self._param_has_end = False
                             self._param_wait_tags = False
-                            self._param_tail = rest[-(len(PARAM_END) - 1):]
+                            self._param_tail = rest[-(len(PARAM_END) - 1) :]
                         elif wait_tags:
                             self._param_wait_tags = True
-                            self._param_tail = rest[-(len(PARAM_END) - 1):]
+                            self._param_tail = rest[-(len(PARAM_END) - 1) :]
                     return out
                 value = rest[:end]
                 if value.startswith("\n"):
                     value = value[1:]
                 if value.endswith("\n"):
                     value = value[:-1]
-                args(json.dumps(_decode_param(value, self.sdeclared.get(self.spname)), ensure_ascii=False))
+                args(
+                    json.dumps(
+                        _decode_param(value, self.sdeclared.get(self.spname)),
+                        ensure_ascii=False,
+                    )
+                )
                 self.sp += end + len(PARAM_END)
                 self.ss = "between"
                 self._param_has_end = False
                 self._param_wait_tags = False
-                self._scan_tail = buf[self.sp:]
+                self._scan_tail = buf[self.sp :]
             else:
                 return out
 
@@ -1707,7 +2087,7 @@ class OutputParser(CodeTracker):
         if self.ss == "str":
             tail += '"'
         elif self.ss == "raw":
-            tail += json.dumps(self.buf[self.sp:].strip("\n"))
+            tail += json.dumps(self.buf[self.sp :].strip("\n"))
         tail += "}"
         out.append(Event("tool_args", tail, call=self.scall))
         self.ss = "done"
@@ -1730,26 +2110,31 @@ class OutputParser(CodeTracker):
         # A tag inside a quoted string the thinking opened on its line, as in a quoted test string, can sit far from
         # its opening quote. A backtick is no such sign: a real close often follows a stray one.
         line = (self.line + self.buf[:i]).split("\n")[-1]
-        if line.strip(" \t") and not self.fence and any(line.count(q) % 2 == 1 for q in ('"', "'")):
-            after_here = self.buf[i + len(self.think_close):]
+        if (
+            line.strip(" \t")
+            and not self.fence
+            and any(line.count(q) % 2 == 1 for q in ('"', "'"))
+        ):
+            after_here = self.buf[i + len(self.think_close) :]
             if not after_here or "\\n".startswith(after_here):
-                return None                      # the typed escape, or the character behind it, has not arrived
+                return None  # the typed escape, or the character behind it, has not arrived
             if after_here.startswith("\\n"):
-                return True                      # a typed escape inside the string: the tag is the model writing about it
+                return True  # a typed escape inside the string: the tag is the model writing about it
         before = context[-1:]
         if before not in ('"', "'", "`"):
             # a real end is followed by a line break, never by a typed escape
-            if context[-2:] == "\\n" and any(c in ('"', "'", "`")
-                                             for c in context[-THINK_QUOTE_WINDOW:]):
-                after = self.buf[i + len(self.think_close):]
+            if context[-2:] == "\\n" and any(
+                c in ('"', "'", "`") for c in context[-THINK_QUOTE_WINDOW:]
+            ):
+                after = self.buf[i + len(self.think_close) :]
                 if not after:
                     return None
                 return after[0] not in "\r\n"
             return False
-        after = self.buf[i + len(self.think_close):]
+        after = self.buf[i + len(self.think_close) :]
         if not after:
             return None
-        if after[0] == before:                    # the tag inside a pair of quotes
+        if after[0] == before:  # the tag inside a pair of quotes
             if before == "`":
                 # a fence opening right behind the tag is the answer starting a code block, not a quotation:
                 # "`30 2 * * 0 job`" + tag + "```" and "```" + tag + "```\n". While the run behind the tag is
@@ -1775,7 +2160,7 @@ class OutputParser(CodeTracker):
 
     def _open_call(self, i: int) -> None:
         """Enter the call whose opening tag is at self.buf[i]."""
-        self.buf = self.buf[i + len(self.call_open):]
+        self.buf = self.buf[i + len(self.call_open) :]
         self.state = "call"
         self._call_has_end = self.call_close in self._buf
         self._call_check = self._call_has_end
@@ -1802,7 +2187,7 @@ class OutputParser(CodeTracker):
                     if self._param_wait_tags:
                         pchunk = self._param_tail + delta
                         got_param_end = PARAM_END in pchunk
-                        self._param_tail = pchunk[-(len(PARAM_END) - 1):]
+                        self._param_tail = pchunk[-(len(PARAM_END) - 1) :]
                         if got_param_end or got_call_end or got_call_start:
                             self._param_wait_tags = False
                     elif self.ss == "raw":
@@ -1810,7 +2195,7 @@ class OutputParser(CodeTracker):
                             pchunk = self._param_tail + delta
                             if PARAM_END in pchunk:
                                 self._param_has_end = True
-                            self._param_tail = pchunk[-(len(PARAM_END) - 1):]
+                            self._param_tail = pchunk[-(len(PARAM_END) - 1) :]
                     elif self._scan_tail is not None:
                         self._scan_tail += delta
                 if not self.stream_tools and not final and not self._call_check:
@@ -1824,8 +2209,10 @@ class OutputParser(CodeTracker):
             self._buf += delta
         out: list[Event] = []
         while True:
-            if self.state == "reasoning" or (self.state == "content" and self.think_open):
-                if self.lead:                                   # newlines after the call
+            if self.state == "reasoning" or (
+                self.state == "content" and self.think_open
+            ):
+                if self.lead:  # newlines after the call
                     stripped = self.buf.lstrip("\n")
                     if not stripped:
                         self.buf = ""
@@ -1841,12 +2228,16 @@ class OutputParser(CodeTracker):
                     self._track(self.buf[:c])
                     opens = not self._in_code() and not self.line.strip()
                     self._restore(snap)
-                    rest = self.buf[c + len(self.call_open):].lstrip() if opens else ""
-                    if opens and len(rest) < len(FUNC_START) and FUNC_START.startswith(rest):
-                        return out                  # the name has not arrived: hold until it does
+                    rest = self.buf[c + len(self.call_open) :].lstrip() if opens else ""
+                    if (
+                        opens
+                        and len(rest) < len(FUNC_START)
+                        and FUNC_START.startswith(rest)
+                    ):
+                        return out  # the name has not arrived: hold until it does
                     if not (opens and rest.startswith(FUNC_START)):
-                        out.append(self._reasoning(self.buf[:c + len(self.call_open)]))
-                        self.buf = self.buf[c + len(self.call_open):]
+                        out.append(self._reasoning(self.buf[: c + len(self.call_open)]))
+                        self.buf = self.buf[c + len(self.call_open) :]
                         continue
                     if c:
                         out.append(self._reasoning(self.buf[:c]))
@@ -1857,30 +2248,36 @@ class OutputParser(CodeTracker):
                 if i < 0:
                     keep = self._hold(self.buf, (self.think_close, self.call_open))
                     if len(self.buf) > keep:
-                        out.append(self._reasoning(self.buf[:len(self.buf) - keep]))
-                        self.buf = self.buf[len(self.buf) - keep:]
+                        out.append(self._reasoning(self.buf[: len(self.buf) - keep]))
+                        self.buf = self.buf[len(self.buf) - keep :]
                     return out
                 quoted = False if self.by_id else self._quoted_think_end(i)
-                if quoted is None:                   # held like a partial tag until the character after it is here
+                if (
+                    quoted is None
+                ):  # held like a partial tag until the character after it is here
                     if i:
                         out.append(self._reasoning(self.buf[:i]))
                         self.buf = self.buf[i:]
                     return out
-                if quoted:                           # a quoted tag is reasoning text
-                    out.append(self._reasoning(self.buf[:i + len(self.think_close)]))
-                    self.buf = self.buf[i + len(self.think_close):]
+                if quoted:  # a quoted tag is reasoning text
+                    out.append(self._reasoning(self.buf[: i + len(self.think_close)]))
+                    self.buf = self.buf[i + len(self.think_close) :]
                     continue
                 if i:
                     out.append(self._reasoning(self.buf[:i]))
-                self.buf = self.buf[i + len(self.think_close):]
-                self.state, self.lead, self.think_open = "content", self.trim_newlines, False
+                self.buf = self.buf[i + len(self.think_close) :]
+                self.state, self.lead, self.think_open = (
+                    "content",
+                    self.trim_newlines,
+                    False,
+                )
                 # The answer's own text starts here; a fence the thinking ended inside still holds it, so the
                 # answer's fence lines pair up as the model wrote them. `</think>` ends the thinking's last line: a
                 # closing fence written right before it ("```</think>") closes.
                 self._track("\n")
                 self._reset_track(keep_fence=True)
             elif self.state == "content":
-                if self.lead:                                   # newlines after </think> or a call
+                if self.lead:  # newlines after </think> or a call
                     stripped = self.buf.lstrip("\n")
                     if not stripped:
                         self.buf = ""
@@ -1907,29 +2304,52 @@ class OutputParser(CodeTracker):
                     in_code = self._in_code()
                     self._restore(snap)
                     if in_code:
-                        out.append(Event("content", self._track(self.buf[:i + len(self.call_open)])))
-                        self.buf = self.buf[i + len(self.call_open):]
+                        out.append(
+                            Event(
+                                "content",
+                                self._track(self.buf[: i + len(self.call_open)]),
+                            )
+                        )
+                        self.buf = self.buf[i + len(self.call_open) :]
                         continue
-                    rest = self.buf[i + len(self.call_open):].lstrip()
+                    rest = self.buf[i + len(self.call_open) :].lstrip()
                     if len(rest) < len(FUNC_START) and FUNC_START.startswith(rest):
-                        return out                  # the name has not arrived: hold until it does
+                        return out  # the name has not arrived: hold until it does
                     if not rest.startswith(FUNC_START):
                         # a tag the answer names but no call follows: the text it writes, like a quoted one
-                        out.append(Event("content", self._track(self.buf[:i + len(self.call_open)])))
-                        self.buf = self.buf[i + len(self.call_open):]
+                        out.append(
+                            Event(
+                                "content",
+                                self._track(self.buf[: i + len(self.call_open)]),
+                            )
+                        )
+                        self.buf = self.buf[i + len(self.call_open) :]
                         continue
                 if i and (self.buf[:i].strip() or not self.trim_newlines):
-                    out.append(Event("content", self._track(self.buf[:i].rstrip("\n") if self.trim_newlines else self.buf[:i])))
+                    out.append(
+                        Event(
+                            "content",
+                            self._track(
+                                self.buf[:i].rstrip("\n")
+                                if self.trim_newlines
+                                else self.buf[:i]
+                            ),
+                        )
+                    )
                 self._open_call(i)
             else:
-                i = self._call_end(final) if self._call_has_end and (final or self._call_check) else -1
+                i = (
+                    self._call_end(final)
+                    if self._call_has_end and (final or self._call_check)
+                    else -1
+                )
                 if i < 0 and not final:
                     self._call_check = False
                 if self.stream_tools:
                     if i >= 0:
                         # scan only the call, closed: its </tool_call> tells a quoted close inside a value
                         whole = self.buf
-                        self._buf = whole[:i + len(self.call_close)]
+                        self._buf = whole[: i + len(self.call_close)]
                         self._scan_tail = None
                         self._param_has_end = True
                         self._param_wait_tags = False
@@ -1941,12 +2361,17 @@ class OutputParser(CodeTracker):
                 if i < 0:
                     return out
                 body = self.buf[:i]
-                self._buf = self._buf[i + len(self.call_close):]
-                name = body.strip()[len("<function="):].split(">", 1)[0]
+                self._buf = self._buf[i + len(self.call_close) :]
+                name = body.strip()[len("<function=") :].split(">", 1)[0]
                 try:
                     call = parse_tool_call(body, self.schemas.get(name))
                 except ValueError:
-                    out.append(Event("reasoning" if self.think_open else "content", self.call_open + body + self.call_close))
+                    out.append(
+                        Event(
+                            "reasoning" if self.think_open else "content",
+                            self.call_open + body + self.call_close,
+                        )
+                    )
                     self._reset_scan()
                     self.state, self.lead = "content", True
                     continue
@@ -1961,7 +2386,7 @@ class OutputParser(CodeTracker):
         unfinished with no "tool_call")."""
         out = self.feed("", final=True)
         if self.state == "call" and self.stream_tools and self.scall is not None:
-            if self.ss == "done":               # only </tool_call> is missing
+            if self.ss == "done":  # only </tool_call> is missing
                 try:
                     call = parse_tool_call(self.buf, self.schemas.get(self.scall.name))
                     call.id = self.scall.id
@@ -1971,8 +2396,12 @@ class OutputParser(CodeTracker):
             self.buf = ""
             self._reset_scan()
             return out
-        thinks = self.state == "reasoning" or (self.state == "content" and self.think_open)
-        if thinks and self.buf == self.think_close:     # the output ends on a held tag: the thinking's end
+        thinks = self.state == "reasoning" or (
+            self.state == "content" and self.think_open
+        )
+        if (
+            thinks and self.buf == self.think_close
+        ):  # the output ends on a held tag: the thinking's end
             self.buf, self.state, self.think_open = "", "content", False
         if self.buf:
             kind = "reasoning" if thinks else "content"

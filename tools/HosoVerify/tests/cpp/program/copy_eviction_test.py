@@ -15,6 +15,7 @@ of N tokens whose cache grow sends copies back to RAM, and reads each engine's d
   3. once lookups go to the CPU (copies the request routes to were evicted) the tokens are not guaranteed: the test says
      whether they changed and where, and passes.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -27,7 +28,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[5]
 # each session's line at the engine's end: its decode windows' lookups (a batch window's on its leader) and the CPU's share
-LOOKUPS = re.compile(r"experts: (\d+) decode lookups, [0-9.]+% on the card, (\d+) on the CPU")
+LOOKUPS = re.compile(
+    r"experts: (\d+) decode lookups, [0-9.]+% on the card, (\d+) on the CPU"
+)
 
 
 def fixture_ids(name: str) -> list[int]:
@@ -40,7 +43,14 @@ class Engine:
     def __init__(self, cmd: list[str], log_path: Path):
         self.log_path = log_path
         self.log = open(log_path, "w")
-        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log, text=True, bufsize=1)
+        self.p = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=self.log,
+            text=True,
+            bufsize=1,
+        )
         while True:
             line = self.p.stdout.readline()
             if not line:
@@ -78,7 +88,9 @@ class Engine:
             self.log.close()
 
 
-def run_slots(eng: Engine, jobs: list[tuple[int, int, list[int]]]) -> dict[int, list[int]]:
+def run_slots(
+    eng: Engine, jobs: list[tuple[int, int, list[int]]]
+) -> dict[int, list[int]]:
     """Each (slot, max_new, ids) admitted in turn, then all run to their end; each slot's tokens."""
     toks: dict[int, list[int]] = {b: [] for b, _, _ in jobs}
     live: set[int] = set()
@@ -112,11 +124,20 @@ def run_slots(eng: Engine, jobs: list[tuple[int, int, list[int]]]) -> dict[int, 
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("engine")
     ap.add_argument("model")
-    ap.add_argument("--long", type=int, default=900000, help="tokens of the conversation whose cache grow evicts copies")
-    ap.add_argument("--tokens", type=int, default=256, help="tokens the short request generates")
+    ap.add_argument(
+        "--long",
+        type=int,
+        default=900000,
+        help="tokens of the conversation whose cache grow evicts copies",
+    )
+    ap.add_argument(
+        "--tokens", type=int, default=256, help="tokens the short request generates"
+    )
     args, extra = ap.parse_known_args()
     if extra and extra[0] == "--":
         extra = extra[1:]
@@ -128,10 +149,23 @@ def main() -> int:
         long_ids.extend(prose)
     long_ids = long_ids[: args.long]
 
-    def run(tag: str, jobs: list[tuple[int, int, list[int]]], tmp: Path) -> tuple[list[int], int, int]:
-        eng = Engine([args.engine, "--model", args.model, "--serve", "--max-running", "2",
-                      "--prompt-cache", "0", *extra],
-                     tmp / f"{tag}.log")
+    def run(
+        tag: str, jobs: list[tuple[int, int, list[int]]], tmp: Path
+    ) -> tuple[list[int], int, int]:
+        eng = Engine(
+            [
+                args.engine,
+                "--model",
+                args.model,
+                "--serve",
+                "--max-running",
+                "2",
+                "--prompt-cache",
+                "0",
+                *extra,
+            ],
+            tmp / f"{tag}.log",
+        )
         try:
             toks = run_slots(eng, jobs)[0]
         except Exception:
@@ -143,26 +177,41 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory(prefix="hosohoso_copy_eviction_") as tmp:
         alone, lookups0, cpu0 = run("alone", [(0, args.tokens, short)], Path(tmp))
-        beside, lookups1, cpu1 = run("beside", [(1, 8, long_ids), (0, args.tokens, short)], Path(tmp))
+        beside, lookups1, cpu1 = run(
+            "beside", [(1, 8, long_ids), (0, args.tokens, short)], Path(tmp)
+        )
 
     if lookups0 == 0:
-        print("copy_eviction_test: the engine reported no decode lookups (no experts in RAM?): nothing to show")
+        print(
+            "copy_eviction_test: the engine reported no decode lookups (no experts in RAM?): nothing to show"
+        )
         return 77
     if cpu0 > 0:
-        print(f"copy_eviction_test: alone, {cpu0} of {lookups0} decode lookups already went to the CPU: lower the reserve")
+        print(
+            f"copy_eviction_test: alone, {cpu0} of {lookups0} decode lookups already went to the CPU: lower the reserve"
+        )
         return 77
     same = alone == beside
-    first = next((i for i, (a, b) in enumerate(zip(alone, beside)) if a != b), min(len(alone), len(beside)))
+    first = next(
+        (i for i, (a, b) in enumerate(zip(alone, beside)) if a != b),
+        min(len(alone), len(beside)),
+    )
     cpu = cpu1
     if cpu == 0:
         if not same:
-            print(f"FAIL: every decode lookup hit the card, yet the tokens beside the long conversation differ at {first}")
+            print(
+                f"FAIL: every decode lookup hit the card, yet the tokens beside the long conversation differ at {first}"
+            )
             return 1
-        print(f"copy_eviction_test: no copy the request routes to was evicted ({args.long} tokens); tokens identical: PASS")
+        print(
+            f"copy_eviction_test: no copy the request routes to was evicted ({args.long} tokens); tokens identical: PASS"
+        )
         return 0
-    print(f"copy_eviction_test: beside the {args.long}-token conversation {cpu} of {lookups1} decode lookups went to "
-          f"the CPU (copies evicted by its cache grow); tokens {'identical' if same else f'differ from token {first}'}: "
-          "invariance is not guaranteed past this point. PASS")
+    print(
+        f"copy_eviction_test: beside the {args.long}-token conversation {cpu} of {lookups1} decode lookups went to "
+        f"the CPU (copies evicted by its cache grow); tokens {'identical' if same else f'differ from token {first}'}: "
+        "invariance is not guaranteed past this point. PASS"
+    )
     return 0
 
 

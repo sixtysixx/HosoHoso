@@ -3,6 +3,7 @@
 convert.py --checkpoint, and checks every section, tensor shape/type, bit-exact MXFP4 repacking, blockwise FP8 -> Q8_0
 (including partial 128-row blocks), mHC transpose + alpha stacking, VHA fold, and split-feature router concat.
 """
+
 from __future__ import annotations
 
 import json
@@ -15,8 +16,14 @@ import unittest
 
 import numpy as np
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -28,7 +35,9 @@ from model_file import ModelFile  # noqa: E402
 from test_checkpoint import needs_regex  # noqa: E402
 
 
-def write_safetensors(path: pathlib.Path, tensors: dict[str, tuple[str, np.ndarray]]) -> None:
+def write_safetensors(
+    path: pathlib.Path, tensors: dict[str, tuple[str, np.ndarray]]
+) -> None:
     """Write a safetensors file from {name: (safetensors_dtype, raw_ndarray)}."""
     header = {}
     body = bytearray()
@@ -36,7 +45,11 @@ def write_safetensors(path: pathlib.Path, tensors: dict[str, tuple[str, np.ndarr
         raw = np.ascontiguousarray(arr).tobytes()
         off = len(body)
         body.extend(raw)
-        header[name] = {"dtype": dt, "shape": list(arr.shape), "data_offsets": [off, off + len(raw)]}
+        header[name] = {
+            "dtype": dt,
+            "shape": list(arr.shape),
+            "data_offsets": [off, off + len(raw)],
+        }
     hbytes = json.dumps(header, separators=(",", ":")).encode("utf-8")
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "wb") as f:
@@ -46,12 +59,18 @@ def write_safetensors(path: pathlib.Path, tensors: dict[str, tuple[str, np.ndarr
 
 
 def f32_to_bf16(x: np.ndarray) -> np.ndarray:
-    return (np.ascontiguousarray(x, dtype=np.float32).view(np.uint32) >> 16).astype("<u2")
+    return (np.ascontiguousarray(x, dtype=np.float32).view(np.uint32) >> 16).astype(
+        "<u2"
+    )
 
 
 def dequant_q8_0(raw: bytes, cols: int) -> np.ndarray:
     b = np.frombuffer(raw, dtype=np.uint8).reshape(-1, cols // 32, 34)
-    d = np.frombuffer(b[..., :2].tobytes(), dtype="<f2").astype(np.float32).reshape(b.shape[0], b.shape[1], 1)
+    d = (
+        np.frombuffer(b[..., :2].tobytes(), dtype="<f2")
+        .astype(np.float32)
+        .reshape(b.shape[0], b.shape[1], 1)
+    )
     q = b[..., 2:].view(np.int8).astype(np.float32)
     return (q * d).reshape(-1, cols)
 
@@ -111,7 +130,13 @@ def make_mini_checkpoint(root: pathlib.Path, rng: np.random.Generator):
         "qk_rope_head_dim": 32,
         "rope_theta": 8000000.0,
         "compress_rope_theta": 160000.0,
-        "rope_scaling": {"factor": 16, "original_max_position_embeddings": 65536, "beta_fast": 32, "beta_slow": 1, "type": "yarn"},
+        "rope_scaling": {
+            "factor": 16,
+            "original_max_position_embeddings": 65536,
+            "beta_fast": 32,
+            "beta_slow": 1,
+            "type": "yarn",
+        },
         "hybrid_mla_num_attention_heads": NH,
         "hybrid_mla_q_lora_rank": Q_LORA,
         "hybrid_mla_kv_lora_rank": KV_LORA,
@@ -149,8 +174,13 @@ def make_mini_checkpoint(root: pathlib.Path, rng: np.random.Generator):
         },
     }
     (root / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
-    (root / "generation_config.json").write_text(json.dumps({"temperature": 1.0, "top_p": 0.95, "eos_token_id": [2, 8]}), encoding="utf-8")
-    (root / "README.md").write_text("---\nlicense: apache-2.0\n---\n# mini ernie55\n", encoding="utf-8")
+    (root / "generation_config.json").write_text(
+        json.dumps({"temperature": 1.0, "top_p": 0.95, "eos_token_id": [2, 8]}),
+        encoding="utf-8",
+    )
+    (root / "README.md").write_text(
+        "---\nlicense: apache-2.0\n---\n# mini ernie55\n", encoding="utf-8"
+    )
     vocab = {f"tok{i}": i for i in range(VOCAB)}
     added = [
         {"id": 0, "content": "<|ERNIE_PAD|>", "special": True},
@@ -160,14 +190,26 @@ def make_mini_checkpoint(root: pathlib.Path, rng: np.random.Generator):
     ]
     for a in added:
         vocab[a["content"]] = a["id"]
-    (root / "tokenizer.json").write_text(json.dumps({
-        "version": "1.0",
-        "added_tokens": added,
-        "model": {"type": "BPE", "vocab": vocab, "merges": ["tok10 tok11"]},
-    }), encoding="utf-8")
-    (root / "tokenizer_config.json").write_text(json.dumps({
-        "bos_token": "<|ERNIE_BEGIN|>", "eos_token": "<|ernie:im_end|>", "pad_token": "<|ERNIE_PAD|>",
-    }), encoding="utf-8")
+    (root / "tokenizer.json").write_text(
+        json.dumps(
+            {
+                "version": "1.0",
+                "added_tokens": added,
+                "model": {"type": "BPE", "vocab": vocab, "merges": ["tok10 tok11"]},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (root / "tokenizer_config.json").write_text(
+        json.dumps(
+            {
+                "bos_token": "<|ERNIE_BEGIN|>",
+                "eos_token": "<|ernie:im_end|>",
+                "pad_token": "<|ERNIE_PAD|>",
+            }
+        ),
+        encoding="utf-8",
+    )
 
     ref = {}
     t: dict[str, tuple[str, np.ndarray]] = {}
@@ -219,13 +261,23 @@ def make_mini_checkpoint(root: pathlib.Path, rng: np.random.Generator):
             add_fp8(p + "self_attn.linear_q_up_proj.weight", NH * HD, Q_LORA)
             add_fp8(p + "self_attn.linear_kv_proj.weight", KV_LORA, H)
             add_bf16(p + "self_attn.kv_layernorm.weight", (KV_LORA,))
-            add_fp8(p + "self_attn.linear_o_group_proj", O_GROUPS * O_LORA, NH * HD // O_GROUPS)
+            add_fp8(
+                p + "self_attn.linear_o_group_proj",
+                O_GROUPS * O_LORA,
+                NH * HD // O_GROUPS,
+            )
             add_fp8(p + "self_attn.gate_proj.weight", O_GROUPS * O_LORA, Q_LORA)
             add_fp8(p + "self_attn.o_proj.weight", H, O_GROUPS * O_LORA)
             add_f32(p + "self_attn.core_attention.attn_sink", (NH,))
             add_f32(p + "self_attn.core_attention.compressor.ape", (WIN, KV_LORA))
-            add_bf16(p + "self_attn.core_attention.compressor.linear_wkv.weight", (KV_LORA, H))
-            add_bf16(p + "self_attn.core_attention.compressor.linear_wgate.weight", (KV_LORA, H))
+            add_bf16(
+                p + "self_attn.core_attention.compressor.linear_wkv.weight",
+                (KV_LORA, H),
+            )
+            add_bf16(
+                p + "self_attn.core_attention.compressor.linear_wgate.weight",
+                (KV_LORA, H),
+            )
             add_bf16(p + "self_attn.core_attention.compressor.norm.weight", (KV_LORA,))
         else:
             add_fp8(p + "self_attn.q_a_proj.weight", Q_LORA, H)
@@ -238,11 +290,17 @@ def make_mini_checkpoint(root: pathlib.Path, rng: np.random.Generator):
             add_fp8(p + "self_attn.gate_proj.weight", NH * MLA_V, Q_LORA)
             add_fp8(p + "self_attn.o_proj.weight", H, NH * MLA_V)
             add_bf16(p + "self_attn.core_attention.softmax_offset", (NH,))
-            add_fp8(p + "self_attn.core_attention.indexer.wq_b.weight", IDX_H * IDX_D, Q_LORA)
+            add_fp8(
+                p + "self_attn.core_attention.indexer.wq_b.weight",
+                IDX_H * IDX_D,
+                Q_LORA,
+            )
             add_bf16(p + "self_attn.core_attention.indexer.wk.weight", (IDX_D, H))
             add_bf16(p + "self_attn.core_attention.indexer.k_norm.weight", (IDX_D,))
             add_bf16(p + "self_attn.core_attention.indexer.k_norm.bias", (IDX_D,))
-            add_bf16(p + "self_attn.core_attention.indexer.weights_proj.weight", (IDX_H, H))
+            add_bf16(
+                p + "self_attn.core_attention.indexer.weights_proj.weight", (IDX_H, H)
+            )
 
         if l < 1:
             add_fp8(p + "mlp.gate_proj.weight", FF_DENSE, H)
@@ -261,7 +319,11 @@ def make_mini_checkpoint(root: pathlib.Path, rng: np.random.Generator):
             add_fp8(p + "block_sparse_moe.shared_experts.w2.weight", H, FF_EXP)
             for e in range(N_EXP):
                 ep = p + f"block_sparse_moe.experts.{e}."
-                for role, rows, cols in (("w1", FF_EXP, LATENT), ("w3", FF_EXP, LATENT), ("w2", LATENT, FF_EXP)):
+                for role, rows, cols in (
+                    ("w1", FF_EXP, LATENT),
+                    ("w3", FF_EXP, LATENT),
+                    ("w2", LATENT, FF_EXP),
+                ):
                     c = rng.integers(0, 256, size=(rows, cols // 2), dtype=np.uint8)
                     sc = rng.integers(118, 126, size=(rows, cols // 32), dtype=np.uint8)
                     t[ep + f"{role}.weight"] = ("I8", c.view(np.int8))
@@ -273,8 +335,14 @@ def make_mini_checkpoint(root: pathlib.Path, rng: np.random.Generator):
     fi_t = {}
     fg = f32_to_bf16(rng.normal(0, 0.25, size=(IDX_H, H)).astype(np.float32))
     fb = f32_to_bf16(rng.normal(0, 0.25, size=(IDX_H,)).astype(np.float32))
-    fi_t["model.layers.2.self_attn.core_attention.indexer.linear_gate.weight"] = ("BF16", fg)
-    fi_t["model.layers.2.self_attn.core_attention.indexer.flashindexer_bias"] = ("BF16", fb)
+    fi_t["model.layers.2.self_attn.core_attention.indexer.linear_gate.weight"] = (
+        "BF16",
+        fg,
+    )
+    fi_t["model.layers.2.self_attn.core_attention.indexer.flashindexer_bias"] = (
+        "BF16",
+        fb,
+    )
     write_safetensors(root / "flashindexer" / "flashindexer.safetensors", fi_t)
     return cfg, ref
 
@@ -291,7 +359,9 @@ class TestCheckpointErnie55(unittest.TestCase):
         nib = np.empty((rows, cols), dtype=np.uint8)
         nib[:, 0::2] = codes & 0x0F
         nib[:, 1::2] = codes >> 4
-        sc = np.repeat(np.ldexp(np.float32(1.0), scales.astype(np.int32) - 127), 32, axis=1)
+        sc = np.repeat(
+            np.ldexp(np.float32(1.0), scales.astype(np.int32) - 127), 32, axis=1
+        )
         want = E.MXFP4_VALUES[nib] * sc
         np.testing.assert_array_equal(got, want)
 
@@ -305,10 +375,23 @@ class TestCheckpointErnie55(unittest.TestCase):
             _, ref = make_mini_checkpoint(root, rng)
 
             proc = subprocess.run(
-                [sys.executable, str(HERE / "convert.py"), "--checkpoint", str(root), "--out", str(out), "--workers", "2"],
-                capture_output=True, text=True, check=False,
+                [
+                    sys.executable,
+                    str(HERE / "convert.py"),
+                    "--checkpoint",
+                    str(root),
+                    "--out",
+                    str(out),
+                    "--workers",
+                    "2",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
             )
-            self.assertEqual(proc.returncode, 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
+            self.assertEqual(
+                proc.returncode, 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
+            )
 
             mf = ModelFile(str(out))
             meta = json.loads(mf.read("meta").decode("utf-8"))
@@ -324,8 +407,12 @@ class TestCheckpointErnie55(unittest.TestCase):
             self.assertEqual(kv["tokenizer.ggml.eos_token_id"], 8)
 
             # Check experts.layout
-            layout_lines = [ln for ln in mf.read("experts.layout").decode().splitlines() if not ln.startswith("#")]
-            self.assertEqual(len(layout_lines), 2)   # layers 1 and 2
+            layout_lines = [
+                ln
+                for ln in mf.read("experts.layout").decode().splitlines()
+                if not ln.startswith("#")
+            ]
+            self.assertEqual(len(layout_lines), 2)  # layers 1 and 2
             blob_bytes = (2 * 128 + 128) * (128 // 32 * 17)
             self.assertEqual(layout_lines[0], f"1 39 39 0 {blob_bytes}")
             self.assertEqual(layout_lines[1], f"2 39 39 {4 * blob_bytes} {blob_bytes}")
@@ -333,7 +420,9 @@ class TestCheckpointErnie55(unittest.TestCase):
             # Verify bit-exact MXFP4 expert payload in pack
             exp_raw = mf.read("experts")
             c_w1, s_w1 = ref["model.layers.1.block_sparse_moe.experts.0.w1"]
-            got_w1 = E.mxfp4_dequant(np.frombuffer(exp_raw[:128 * 4 * 17], dtype=np.uint8), 128)
+            got_w1 = E.mxfp4_dequant(
+                np.frombuffer(exp_raw[: 128 * 4 * 17], dtype=np.uint8), 128
+            )
             want_w1 = E.mxfp4_dequant(E.mxfp4_rows(c_w1, s_w1), 128)
             np.testing.assert_array_equal(got_w1, want_w1)
 
@@ -354,30 +443,50 @@ class TestCheckpointErnie55(unittest.TestCase):
             self.assertLess(rel, 1e-2)
 
             # 2. mHC transpose: [4*H, 24] -> [24, 4*H]
-            hc_got = np.frombuffer(read_tensor("blk.0.hc_attn_fn.weight"), dtype="<f4").reshape(24, 4 * 256)
-            np.testing.assert_array_equal(hc_got, ref["model.layers.0.self_attention_hyper_connection.mapping_proj.weight"].T)
+            hc_got = np.frombuffer(
+                read_tensor("blk.0.hc_attn_fn.weight"), dtype="<f4"
+            ).reshape(24, 4 * 256)
+            np.testing.assert_array_equal(
+                hc_got,
+                ref[
+                    "model.layers.0.self_attention_hyper_connection.mapping_proj.weight"
+                ].T,
+            )
 
             # 3. mHC alpha stack: [pre, post, res]
-            al_got = np.frombuffer(read_tensor("blk.0.hc_attn_scale.weight"), dtype="<f4")
-            al_ref = np.concatenate([
-                ref["model.layers.0.self_attention_hyper_connection.alpha_pre"],
-                ref["model.layers.0.self_attention_hyper_connection.alpha_post"],
-                ref["model.layers.0.self_attention_hyper_connection.alpha_res"],
-            ])
+            al_got = np.frombuffer(
+                read_tensor("blk.0.hc_attn_scale.weight"), dtype="<f4"
+            )
+            al_ref = np.concatenate(
+                [
+                    ref["model.layers.0.self_attention_hyper_connection.alpha_pre"],
+                    ref["model.layers.0.self_attention_hyper_connection.alpha_post"],
+                    ref["model.layers.0.self_attention_hyper_connection.alpha_res"],
+                ]
+            )
             np.testing.assert_array_equal(al_got, al_ref)
 
             # 4. VHA fold: I + V @ U^T
-            vha_got = np.frombuffer(read_tensor("blk.1.attn_vha_mix.weight"), dtype="<f4").reshape(4, 4)
+            vha_got = np.frombuffer(
+                read_tensor("blk.1.attn_vha_mix.weight"), dtype="<f4"
+            ).reshape(4, 4)
             u = ref["model.layers.1.self_attn.vha_postmix_U"]
             v = ref["model.layers.1.self_attn.vha_postmix_V"]
-            np.testing.assert_allclose(vha_got, np.eye(4, dtype=np.float32) + v @ u.T, rtol=1e-6, atol=1e-6)
+            np.testing.assert_allclose(
+                vha_got, np.eye(4, dtype=np.float32) + v @ u.T, rtol=1e-6, atol=1e-6
+            )
 
             # 5. Split-feature router concat: [gate.weight; gate.weight_1]
-            r_got = np.frombuffer(read_tensor("blk.1.ffn_gate_inp.weight"), dtype="<f4").reshape(8, 256)
-            r_ref = np.concatenate([
-                ref["model.layers.1.block_sparse_moe.gate.weight"],
-                ref["model.layers.1.block_sparse_moe.gate.weight_1"],
-            ], axis=0)
+            r_got = np.frombuffer(
+                read_tensor("blk.1.ffn_gate_inp.weight"), dtype="<f4"
+            ).reshape(8, 256)
+            r_ref = np.concatenate(
+                [
+                    ref["model.layers.1.block_sparse_moe.gate.weight"],
+                    ref["model.layers.1.block_sparse_moe.gate.weight_1"],
+                ],
+                axis=0,
+            )
             np.testing.assert_array_equal(r_got, r_ref)
 
             # 6. FlashIndexer tensors present on DSA layer 2
@@ -393,7 +502,11 @@ class TestCheckpointErnie55(unittest.TestCase):
             ckpt.mkdir()
             make_mini_checkpoint(ckpt, rng)
             orig_cfg = json.loads((ckpt / "config.json").read_text(encoding="utf-8"))
-            for key in ("first_k_dense_replace", "activation_situ_beta", "rope_scaling"):
+            for key in (
+                "first_k_dense_replace",
+                "activation_situ_beta",
+                "rope_scaling",
+            ):
                 bad = dict(orig_cfg)
                 del bad[key]
                 (ckpt / "config.json").write_text(json.dumps(bad), encoding="utf-8")

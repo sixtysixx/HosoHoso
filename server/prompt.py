@@ -4,53 +4,77 @@
 an estimate, good for a status line only), `ids()` tokenizes in Python for the paths that need the ids (a second
 reply segment, engines that take ids), and `+` gives the id list those paths extend.
 """
+
 from __future__ import annotations
 
 from server.engine.errors import split_err
 
 
-CTX_SLACK = 8               # the engine rejects prompt + max_new + 8 > context
-REPLY_KEY = "_reply"        # sampling key: the prompt's token count where the reply this request continues begins
+CTX_SLACK = 8  # the engine rejects prompt + max_new + 8 > context
+REPLY_KEY = "_reply"  # sampling key: the prompt's token count where the reply this request continues begins
 
 
 def room_error(n: int, ctx: int) -> ValueError:
-    return ValueError("request exceeds the context window: "
-                      f"prompt ({n} tokens) leaves no room to answer in the context "
-                      f"({ctx}); requests are never truncated")
+    return ValueError(
+        "request exceeds the context window: "
+        f"prompt ({n} tokens) leaves no room to answer in the context "
+        f"({ctx}); requests are never truncated"
+    )
 
 
 def overflow_error(n: int, max_new: int, ctx: int) -> ValueError:
     room = ctx - CTX_SLACK - n
-    return ValueError("request exceeds the context window: "
-                      f"prompt ({n} tokens) + max tokens ({max_new}) exceeds the context "
-                      f"({ctx}); requests are never truncated. Send a smaller "
-                      f"max_tokens (at most {max(0, room)} here), or start the server with "
-                      "--fit-max-tokens (or set \"fit-max-tokens\": true in the \"engine\" section or a "
-                      "model entry of the --config file) to shorten it to the room left")
+    return ValueError(
+        "request exceeds the context window: "
+        f"prompt ({n} tokens) + max tokens ({max_new}) exceeds the context "
+        f"({ctx}); requests are never truncated. Send a smaller "
+        f"max_tokens (at most {max(0, room)} here), or start the server with "
+        '--fit-max-tokens (or set "fit-max-tokens": true in the "engine" section or a '
+        "model entry of the --config file) to shorten it to the room left"
+    )
 
 
 def kv_room_error(message: str) -> ValueError:
     """`message` is the engine's: the prompt's tokens and the KV pool's reason."""
-    return ValueError(f"request exceeds the context window: {message}; requests are never truncated")
+    return ValueError(
+        f"request exceeds the context window: {message}; requests are never truncated"
+    )
 
 
 class PromptText:
-    def __init__(self, tokenizer, text: str, plain=(), tail: str = "", clip: bool = False, cuts=()):
+    def __init__(
+        self,
+        tokenizer,
+        text: str,
+        plain=(),
+        tail: str = "",
+        clip: bool = False,
+        cuts=(),
+    ):
         self.tok = tokenizer
-        self.text = text            # what the engine tokenizes: the rendered prompt, then `tail`
-        self.body = text[:len(text) - len(tail)] if tail else text
-        self.tail = tail            # the forced opening of a call, encoded on its own like the engine does
-        self.plain = list(plain)    # character spans of `body` where special-token text stays text
-        self.cuts = list(cuts)      # character offsets of `body` where tokenizing starts afresh (an encoder's segments)
-        self.clip = clip            # max_new is a cap: cut to the room the context leaves
-        self.n: int | None = None   # prompt tokens, from the engine's PT line
-        self.max_new: int | None = None   # the answer cap the engine settled on
+        self.text = text  # what the engine tokenizes: the rendered prompt, then `tail`
+        self.body = text[: len(text) - len(tail)] if tail else text
+        self.tail = tail  # the forced opening of a call, encoded on its own like the engine does
+        self.plain = list(
+            plain
+        )  # character spans of `body` where special-token text stays text
+        self.cuts = list(
+            cuts
+        )  # character offsets of `body` where tokenizing starts afresh (an encoder's segments)
+        self.clip = clip  # max_new is a cap: cut to the room the context leaves
+        self.n: int | None = None  # prompt tokens, from the engine's PT line
+        self.max_new: int | None = None  # the answer cap the engine settled on
         self._ids: list[int] | None = None
 
     def ids(self) -> list[int]:
         if self._ids is None:
-            ids = self.tok.encode(self.body, parse_special=True, plain=self.plain, cuts=self.cuts) \
-                if self.plain or self.cuts else self.tok.encode(self.body, parse_special=True)
+            ids = (
+                self.tok.encode(
+                    self.body, parse_special=True, plain=self.plain, cuts=self.cuts
+                )
+                if self.plain or self.cuts
+                else self.tok.encode(self.body, parse_special=True)
+            )
             if self.tail:
                 ids = ids + self.tok.encode(self.tail, parse_special=True)
             self._ids = ids
@@ -60,7 +84,7 @@ class PromptText:
     def __len__(self) -> int:
         if self.n is not None:
             return self.n
-        return max(1, len(self.text) // 4)     # not yet counted: a display estimate
+        return max(1, len(self.text) // 4)  # not yet counted: a display estimate
 
     def __add__(self, other):
         return self.ids() + list(other)
@@ -69,7 +93,9 @@ class PromptText:
         """Character offsets of the body (normalized like slice bounds) -> their byte offsets in the UTF-8 text."""
         body = self.body
         n = len(body)
-        norm = {p: p if 0 <= p <= n else (n if p > n else max(n + p, 0)) for p in points}
+        norm = {
+            p: p if 0 <= p <= n else (n if p > n else max(n + p, 0)) for p in points
+        }
         if body.isascii():
             return norm
         offsets: dict[int, int] = {}
@@ -96,8 +122,9 @@ class PromptText:
     def header_words(self) -> str:
         """The ` plain=a:b,...` and ` cut=c,...` words of the engine's PROMPT and GENT lines (empty when none)."""
         spans, cuts = self.byte_spans(), self.byte_cuts()
-        return ((" plain=" + ",".join(f"{a}:{b}" for a, b in spans) if spans else "") +
-                (" cut=" + ",".join(map(str, cuts)) if cuts else ""))
+        return (" plain=" + ",".join(f"{a}:{b}" for a, b in spans) if spans else "") + (
+            " cut=" + ",".join(map(str, cuts)) if cuts else ""
+        )
 
     def set_counted(self, n: int, max_new: int) -> None:
         self.n, self.max_new = n, max_new
@@ -124,7 +151,11 @@ class PromptText:
         """The engine's ERR text in the server's words, as the id path would have raised it: a coded context error
         (the engine's own fields) becomes the API's message, any other error is shown as the engine worded it."""
         code, f, message = split_err(err)
-        if code == "context_overflow" and "slot" not in f and {"prompt", "max_new", "context"} <= f.keys():
+        if (
+            code == "context_overflow"
+            and "slot" not in f
+            and {"prompt", "max_new", "context"} <= f.keys()
+        ):
             self.n = f["prompt"]
             return str(overflow_error(f["prompt"], f["max_new"], f["context"]))
         if code == "context_no_room" and {"prompt", "context"} <= f.keys():
@@ -156,7 +187,9 @@ def primed(events, prompt):
     except ValueError:
         events.close()
         raise
-    except BaseException as e:      # a dead engine and the like reach the stream as they always did
+    except (
+        BaseException
+    ) as e:  # a dead engine and the like reach the stream as they always did
         later = e
 
     def replay():
@@ -167,4 +200,5 @@ def primed(events, prompt):
             yield from events
         finally:
             events.close()
+
     return replay()

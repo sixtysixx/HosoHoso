@@ -24,10 +24,10 @@ Layout of the `dspark` section:
 
 No existing section moves or changes; `--roll-back` restores the pack bit for bit.
 """
+
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import multiprocessing
 import os
@@ -39,8 +39,14 @@ import time
 
 import numpy as np
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -72,7 +78,10 @@ MTP_GLOBAL = {
 MTP_STAGE = {
     "input_layernorm.weight": ("attn_norm.weight", "F32"),
     "post_attention_layernorm.weight": ("ffn_norm.weight", "F32"),
-    "self_attention_hyper_connection.mapping_proj.weight": ("hc_attn_fn.weight", "F32_T"),
+    "self_attention_hyper_connection.mapping_proj.weight": (
+        "hc_attn_fn.weight",
+        "F32_T",
+    ),
     "self_attention_hyper_connection.bias": ("hc_attn_base.weight", "F32"),
     "mlp_hyper_connection.mapping_proj.weight": ("hc_ffn_fn.weight", "F32_T"),
     "mlp_hyper_connection.bias": ("hc_ffn_base.weight", "F32"),
@@ -86,7 +95,10 @@ MTP_STAGE = {
     "self_attn.o_proj.weight": ("attn_output_b.weight", "FP8_Q8"),
     "self_attn.core_attention.attn_sink": ("attn_sinks.weight", "F32"),
     "block_sparse_moe.e_score_correction_bias": ("exp_probs_b.bias", "F32"),
-    "block_sparse_moe.gate.routed_scaling_factor_param": ("exp_probs_scale.weight", "F32"),
+    "block_sparse_moe.gate.routed_scaling_factor_param": (
+        "exp_probs_scale.weight",
+        "F32",
+    ),
     "block_sparse_moe.fc1_latent_proj.weight": ("ffn_routed_down.weight", "FP8_Q8"),
     "block_sparse_moe.latent_norm.weight": ("ffn_latent_norm.weight", "F32"),
     "block_sparse_moe.fc2_latent_proj.weight": ("ffn_routed_up.weight", "FP8_Q8"),
@@ -105,12 +117,16 @@ def _worker(job):
     try:
         if kind == "fp8_q8":
             _, wp, woff, rows, cols, sp, soff, sdt, ssh, sn, block, r0, nr = job
-            codes = np.frombuffer(E._pread_bytes(wp, woff + r0 * cols, nr * cols), dtype=np.uint8).reshape(nr, cols)
+            codes = np.frombuffer(
+                E._pread_bytes(wp, woff + r0 * cols, nr * cols), dtype=np.uint8
+            ).reshape(nr, cols)
             sraw = E._pread_bytes(sp, soff, sn)
             if sdt == "F32":
                 scales = np.frombuffer(sraw, dtype="<f4").reshape(ssh)
             else:
-                scales = S._bf16_to_f32(np.ascontiguousarray(np.frombuffer(sraw, dtype="<u2").reshape(ssh)))
+                scales = S._bf16_to_f32(
+                    np.ascontiguousarray(np.frombuffer(sraw, dtype="<u2").reshape(ssh))
+                )
             x = E.fp8_block_dequant(codes, scales, block, row0=r0)
             return S.q8_0(x)
         if kind == "bf16_q8":
@@ -126,8 +142,12 @@ def _worker(job):
             out = bytearray()
             for items in batch:
                 for cp, coff, cn, csh, sp, soff, sn, ssh in items:
-                    codes = np.frombuffer(E._pread_bytes(cp, coff, cn), dtype=np.uint8).reshape(csh)
-                    scales = np.frombuffer(E._pread_bytes(sp, soff, sn), dtype=np.uint8).reshape(ssh)
+                    codes = np.frombuffer(
+                        E._pread_bytes(cp, coff, cn), dtype=np.uint8
+                    ).reshape(csh)
+                    scales = np.frombuffer(
+                        E._pread_bytes(sp, soff, sn), dtype=np.uint8
+                    ).reshape(ssh)
                     out += E.mxfp4_rows(codes, scales).tobytes()
             return bytes(out)
         return f"unknown job kind {kind}"
@@ -166,21 +186,29 @@ class DsparkPlan:
     def __init__(self, ck: E.ErnieCheckpoint):
         c = ck.config
         self.ck = ck
-        stage_ids = sorted({
-            int(m.group(1))
-            for k in ck.order
-            if (m := re.match(r"^model\.mtp\.(\d+)\.", k)) is not None
-        })
-        self.n_stages = int(c.get("num_dspark_layers") or (max(stage_ids) + 1 if stage_ids else 0))
+        stage_ids = sorted(
+            {
+                int(m.group(1))
+                for k in ck.order
+                if (m := re.match(r"^model\.mtp\.(\d+)\.", k)) is not None
+            }
+        )
+        self.n_stages = int(
+            c.get("num_dspark_layers") or (max(stage_ids) + 1 if stage_ids else 0)
+        )
         if self.n_stages <= 0 or stage_ids != list(range(self.n_stages)):
-            raise S.ConvertError(f"cannot determine contiguous model.mtp stages (found {stage_ids})")
+            raise S.ConvertError(
+                f"cannot determine contiguous model.mtp stages (found {stage_ids})"
+            )
         self.block_size = int(c.get("dspark_block_size") or 7)
         self.noise_token_id = int(c.get("dspark_noise_token_id") or 1024)
         self.markov_rank = int(c.get("dspark_markov_rank") or 256)
         self.target_layers = [int(x) for x in (c.get("dspark_target_layer_ids") or [])]
         if not self.target_layers:
             raise S.ConvertError("config.json: dspark_target_layer_ids missing")
-        self.window = int(c.get("sliding_window") or c.get("sliding_window_size") or 128)
+        self.window = int(
+            c.get("sliding_window") or c.get("sliding_window_size") or 128
+        )
         self.rope_theta = float(c.get("rope_theta") or 8000000.0)
         self.n_embd = int(c["hidden_size"])
         self.n_vocab = int(c["vocab_size"])
@@ -213,7 +241,9 @@ class DsparkPlan:
                 continue
             s, sub = int(m.group(1)), m.group(2)
             if s < 0 or s >= self.n_stages:
-                raise S.ConvertError(f"stage {s} out of range 0..{self.n_stages - 1} in {k}")
+                raise S.ConvertError(
+                    f"stage {s} out of range 0..{self.n_stages - 1} in {k}"
+                )
             if sub in E.CONSUMED_SUFFIXES:
                 continue
             rule = MTP_STAGE.get(sub)
@@ -223,16 +253,24 @@ class DsparkPlan:
             self._add(f"blk.{s}.{rule[0]}", rule[1], k)
 
         if unknown:
-            raise S.ConvertError("unexpected model.mtp tensors: " + ", ".join(unknown[:8]))
+            raise S.ConvertError(
+                "unexpected model.mtp tensors: " + ", ".join(unknown[:8])
+            )
 
         # Composite per-stage tensors (mHC alpha scales, VHA folded mix, split-feature router)
         for s in range(self.n_stages):
             for src_pref, dst_name in E.HC_ALPHAS:
-                srcs = tuple(f"model.mtp.{s}.{src_pref}.alpha_{a}" for a in ("pre", "post", "res"))
+                srcs = tuple(
+                    f"model.mtp.{s}.{src_pref}.alpha_{a}"
+                    for a in ("pre", "post", "res")
+                )
                 for sk in srcs:
                     ck.need(sk, ("F32", "BF16"), (1,))
                 self.tensors[f"blk.{s}.{dst_name}"] = {
-                    "form": "hc_scale", "type_id": E.TYPE_ID["F32"], "ne": [3], "src": srcs,
+                    "form": "hc_scale",
+                    "type_id": E.TYPE_ID["F32"],
+                    "ne": [3],
+                    "src": srcs,
                 }
             u_k = f"model.mtp.{s}.self_attn.vha_postmix_U"
             v_k = f"model.mtp.{s}.self_attn.vha_postmix_V"
@@ -241,33 +279,50 @@ class DsparkPlan:
             if ush[0] != self.n_heads or vsh != ush:
                 raise S.ConvertError(f"mtp stage {s}: vha_postmix shapes {ush} / {vsh}")
             self.tensors[f"blk.{s}.attn_vha_mix.weight"] = {
-                "form": "vha_fold", "type_id": E.TYPE_ID["F32"], "ne": [self.n_heads, self.n_heads], "src": (u_k, v_k),
+                "form": "vha_fold",
+                "type_id": E.TYPE_ID["F32"],
+                "ne": [self.n_heads, self.n_heads],
+                "src": (u_k, v_k),
             }
             g0 = f"model.mtp.{s}.block_sparse_moe.gate.weight"
             g1 = f"model.mtp.{s}.block_sparse_moe.gate.weight_1"
             ck.need(g0, ("BF16", "F32"), (self.n_expert, self.n_embd))
             ck.need(g1, ("BF16", "F32"), (self.n_expert, self.n_embd))
             self.tensors[f"blk.{s}.ffn_gate_inp.weight"] = {
-                "form": "gate_concat", "type_id": E.TYPE_ID["F32"], "ne": [self.n_embd, 2 * self.n_expert], "src": (g0, g1),
+                "form": "gate_concat",
+                "type_id": E.TYPE_ID["F32"],
+                "ne": [self.n_embd, 2 * self.n_expert],
+                "src": (g0, g1),
             }
 
-        used_scales = {t["scale_src"] for t in self.tensors.values() if t.get("scale_src")}
+        used_scales = {
+            t["scale_src"] for t in self.tensors.values() if t.get("scale_src")
+        }
         stray = sorted(scale_keys - used_scales)
         if stray:
-            raise S.ConvertError("unpaired model.mtp FP8 scale tensors: " + ", ".join(stray[:6]))
+            raise S.ConvertError(
+                "unpaired model.mtp FP8 scale tensors: " + ", ".join(stray[:6])
+            )
 
         # Verify completeness
         need = [r[0] for r in MTP_GLOBAL.values()]
         for s in range(self.n_stages):
             for r in MTP_STAGE.values():
                 need.append(f"blk.{s}.{r[0]}")
-            need.extend([
-                f"blk.{s}.hc_attn_scale.weight", f"blk.{s}.hc_ffn_scale.weight",
-                f"blk.{s}.attn_vha_mix.weight", f"blk.{s}.ffn_gate_inp.weight",
-            ])
+            need.extend(
+                [
+                    f"blk.{s}.hc_attn_scale.weight",
+                    f"blk.{s}.hc_ffn_scale.weight",
+                    f"blk.{s}.attn_vha_mix.weight",
+                    f"blk.{s}.ffn_gate_inp.weight",
+                ]
+            )
         missing = [n for n in need if n not in self.tensors]
         if missing:
-            raise S.ConvertError(f"model.mtp lacks {len(missing)} required tensors: " + ", ".join(missing[:8]))
+            raise S.ConvertError(
+                f"model.mtp lacks {len(missing)} required tensors: "
+                + ", ".join(missing[:8])
+            )
 
         # Verify all stage MXFP4 experts
         self.shapes = {
@@ -283,7 +338,11 @@ class DsparkPlan:
                     rows, cols = self.shapes[role]
                     base = f"model.mtp.{s}.block_sparse_moe.experts.{e}.{role}"
                     ck.need(f"{base}.weight", ("I8", "U8"), (rows, cols // 2))
-                    ck.need(f"{base}.weight_scale_inv", ("F8_E8M0", "U8"), (rows, cols // 32))
+                    ck.need(
+                        f"{base}.weight_scale_inv",
+                        ("F8_E8M0", "U8"),
+                        (rows, cols // 32),
+                    )
 
     def _add(self, gname: str, form: str, src: str):
         _, _, dt, shape, _ = self.ck.t[src]
@@ -291,45 +350,71 @@ class DsparkPlan:
             raise S.ConvertError(f"duplicate mtp target {gname}")
         if form == "FP8_Q8":
             if dt != "F8_E4M3" or len(shape) != 2 or shape[1] % 32 != 0:
-                raise S.ConvertError(f"{src}: expected 2-D F8_E4M3 with cols%32==0, got {dt} {shape}")
+                raise S.ConvertError(
+                    f"{src}: expected 2-D F8_E4M3 with cols%32==0, got {dt} {shape}"
+                )
             sk = E.scale_name_for(src)
             bn, bk = self.fp8_block
-            self.ck.need(sk, ("F32", "BF16"), ((shape[0] + bn - 1) // bn, (shape[1] + bk - 1) // bk))
+            self.ck.need(
+                sk,
+                ("F32", "BF16"),
+                ((shape[0] + bn - 1) // bn, (shape[1] + bk - 1) // bk),
+            )
             self.tensors[gname] = {
-                "form": "fp8_q8", "type_id": E.TYPE_ID["Q8_0"], "ne": [shape[1], shape[0]],
-                "src": src, "scale_src": sk,
+                "form": "fp8_q8",
+                "type_id": E.TYPE_ID["Q8_0"],
+                "ne": [shape[1], shape[0]],
+                "src": src,
+                "scale_src": sk,
             }
         elif form == "BF16_Q8":
             if dt != "BF16" or len(shape) != 2 or shape[1] % 32 != 0:
-                raise S.ConvertError(f"{src}: expected 2-D BF16 with cols%32==0, got {dt} {shape}")
+                raise S.ConvertError(
+                    f"{src}: expected 2-D BF16 with cols%32==0, got {dt} {shape}"
+                )
             self.tensors[gname] = {
-                "form": "bf16_q8", "type_id": E.TYPE_ID["Q8_0"], "ne": [shape[1], shape[0]], "src": src,
+                "form": "bf16_q8",
+                "type_id": E.TYPE_ID["Q8_0"],
+                "ne": [shape[1], shape[0]],
+                "src": src,
             }
         elif form == "BF16_T":
             if dt != "BF16" or len(shape) != 2:
                 raise S.ConvertError(f"{src}: expected 2-D BF16, got {dt} {shape}")
             # Checkpoint [rank, vocab] -> transposed row-major [vocab, rank] -> GGUF ne = [rank, vocab]
             self.tensors[gname] = {
-                "form": "bf16_t", "type_id": E.TYPE_ID["BF16"], "ne": [shape[0], shape[1]], "src": src,
+                "form": "bf16_t",
+                "type_id": E.TYPE_ID["BF16"],
+                "ne": [shape[0], shape[1]],
+                "src": src,
             }
         elif form == "F32_T":
             if dt not in ("F32", "BF16") or len(shape) != 2:
                 raise S.ConvertError(f"{src}: expected 2-D F32/BF16, got {dt} {shape}")
             self.tensors[gname] = {
-                "form": "f32_t", "type_id": E.TYPE_ID["F32"], "ne": [shape[0], shape[1]], "src": src,
+                "form": "f32_t",
+                "type_id": E.TYPE_ID["F32"],
+                "ne": [shape[0], shape[1]],
+                "src": src,
             }
         elif form == "F32_1D":
             if dt not in ("F32", "BF16"):
                 raise S.ConvertError(f"{src}: expected F32/BF16, got {dt}")
             n = int(np.prod(shape))
             self.tensors[gname] = {
-                "form": "f32_1d", "type_id": E.TYPE_ID["F32"], "ne": [n], "src": src,
+                "form": "f32_1d",
+                "type_id": E.TYPE_ID["F32"],
+                "ne": [n],
+                "src": src,
             }
         elif form == "F32":
             if dt not in ("F32", "BF16"):
                 raise S.ConvertError(f"{src}: expected F32/BF16, got {dt}")
             self.tensors[gname] = {
-                "form": "f32", "type_id": E.TYPE_ID["F32"], "ne": list(reversed(shape)), "src": src,
+                "form": "f32",
+                "type_id": E.TYPE_ID["F32"],
+                "ne": list(reversed(shape)),
+                "src": src,
             }
         else:
             raise S.ConvertError(f"unknown form {form}")
@@ -351,7 +436,9 @@ class DsparkPlan:
         elif form == "f32_t":
             x = np.ascontiguousarray(self.ck.values(t["src"]).T, dtype=np.float32)
         elif form == "hc_scale":
-            x = np.concatenate([self.ck.values(s).reshape(1) for s in t["src"]]).astype(np.float32)
+            x = np.concatenate([self.ck.values(s).reshape(1) for s in t["src"]]).astype(
+                np.float32
+            )
         elif form == "vha_fold":
             u = self.ck.values(t["src"][0]).astype(np.float32)
             v = self.ck.values(t["src"][1]).astype(np.float32)
@@ -392,10 +479,27 @@ class DsparkPlan:
                         wp, woff, _, wsh, _ = self.ck.t[t["src"]]
                         sp, soff, sdt, ssh, sn = self.ck.t[t["scale_src"]]
                         rows, cols = wsh
-                        step = max(self.fp8_block[0], (ROWS_PER_JOB // cols // self.fp8_block[0]) * self.fp8_block[0])
+                        step = max(
+                            self.fp8_block[0],
+                            (ROWS_PER_JOB // cols // self.fp8_block[0])
+                            * self.fp8_block[0],
+                        )
                         jobs = (
-                            ("fp8_q8", str(wp), woff, rows, cols, str(sp), soff, sdt, ssh, sn,
-                             self.fp8_block, r0, min(step, rows - r0))
+                            (
+                                "fp8_q8",
+                                str(wp),
+                                woff,
+                                rows,
+                                cols,
+                                str(sp),
+                                soff,
+                                sdt,
+                                ssh,
+                                sn,
+                                self.fp8_block,
+                                r0,
+                                min(step, rows - r0),
+                            )
                             for r0 in range(0, rows, step)
                         )
                         for b in _run_jobs(pool, jobs):
@@ -432,13 +536,19 @@ class DsparkPlan:
                     for s in range(self.n_stages):
                         for e0 in range(0, self.n_expert, EXPERTS_PER_JOB):
                             batch = []
-                            for e in range(e0, min(self.n_expert, e0 + EXPERTS_PER_JOB)):
+                            for e in range(
+                                e0, min(self.n_expert, e0 + EXPERTS_PER_JOB)
+                            ):
                                 items = []
                                 for role in E.ROLES:
                                     base = f"model.mtp.{s}.block_sparse_moe.experts.{e}.{role}"
                                     cp, coff, _, csh, cn = self.ck.t[f"{base}.weight"]
-                                    sp, soff, _, ssh, sn = self.ck.t[f"{base}.weight_scale_inv"]
-                                    items.append((str(cp), coff, cn, csh, str(sp), soff, sn, ssh))
+                                    sp, soff, _, ssh, sn = self.ck.t[
+                                        f"{base}.weight_scale_inv"
+                                    ]
+                                    items.append(
+                                        (str(cp), coff, cn, csh, str(sp), soff, sn, ssh)
+                                    )
                                 batch.append(items)
                             yield ("mxfp4", batch)
 
@@ -448,7 +558,9 @@ class DsparkPlan:
                 exp_bytes = pos - exp_off
                 expected_exp = self.n_stages * self.stage_stride
                 if exp_bytes != expected_exp:
-                    raise S.ConvertError(f"expert bytes {exp_bytes} != expected {expected_exp}")
+                    raise S.ConvertError(
+                        f"expert bytes {exp_bytes} != expected {expected_exp}"
+                    )
         finally:
             if pool is not None:
                 pool.close()
@@ -484,8 +596,12 @@ class DsparkPlan:
         }
 
 
-def attach_dspark(checkpoint_dir: str | pathlib.Path, pack_path: str | pathlib.Path,
-                  undo_dir: str | pathlib.Path | None = None, workers: int = 8) -> dict:
+def attach_dspark(
+    checkpoint_dir: str | pathlib.Path,
+    pack_path: str | pathlib.Path,
+    undo_dir: str | pathlib.Path | None = None,
+    workers: int = 8,
+) -> dict:
     pack = pathlib.Path(pack_path)
     if not pack.is_file():
         die(f"missing pack: {pack}")
@@ -512,7 +628,9 @@ def attach_dspark(checkpoint_dir: str | pathlib.Path, pack_path: str | pathlib.P
     try:
         dspark_meta = plan.write_blob(tmp_blob, max(1, workers))
         meta["dspark"] = dspark_meta
-        new_meta = json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        new_meta = json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode(
+            "utf-8"
+        )
         append_section(str(pack), SECTION, str(tmp_blob), new_meta, actual_undo)
     finally:
         if tmp_blob.exists():
@@ -525,7 +643,9 @@ def attach_dspark(checkpoint_dir: str | pathlib.Path, pack_path: str | pathlib.P
 
     m2 = ModelFile(str(pack))
     if not m2.verify(SECTION) or not m2.verify("meta"):
-        die(f"{pack}: verification failed after append; restore with --roll-back --undo-dir {actual_undo}")
+        die(
+            f"{pack}: verification failed after append; restore with --roll-back --undo-dir {actual_undo}"
+        )
     if owned_undo:
         if os.path.isdir(actual_undo):
             for fn in os.listdir(actual_undo):
@@ -533,17 +653,37 @@ def attach_dspark(checkpoint_dir: str | pathlib.Path, pack_path: str | pathlib.P
             os.rmdir(actual_undo)
         if work_dir.exists():
             work_dir.rmdir()
-    print(f"done: {pack} is {pack.stat().st_size / (1 << 30):.3f} GiB, sections={m2.names()}", flush=True)
+    print(
+        f"done: {pack} is {pack.stat().st_size / (1 << 30):.3f} GiB, sections={m2.names()}",
+        flush=True,
+    )
     return dspark_meta
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Attach ERNIE-5.5 DSpark drafter (`model.mtp.*`) to an ernie55 .hosohoso pack")
-    ap.add_argument("--checkpoint", help="HF snapshot directory containing config.json and model-*.safetensors")
+    ap = argparse.ArgumentParser(
+        description="Attach ERNIE-5.5 DSpark drafter (`model.mtp.*`) to an ernie55 .hosohoso pack"
+    )
+    ap.add_argument(
+        "--checkpoint",
+        help="HF snapshot directory containing config.json and model-*.safetensors",
+    )
     ap.add_argument("--into", required=True, help="Existing ernie55 .hosohoso pack")
-    ap.add_argument("--undo-dir", help="Directory to store rollback state (created new); optional for attach, required for --roll-back")
-    ap.add_argument("--roll-back", action="store_true", help="Restore the pack bit-for-bit using --undo-dir")
-    ap.add_argument("--workers", type=int, default=min(16, os.cpu_count() or 4), help="Worker processes (default: min(16, cpu_count))")
+    ap.add_argument(
+        "--undo-dir",
+        help="Directory to store rollback state (created new); optional for attach, required for --roll-back",
+    )
+    ap.add_argument(
+        "--roll-back",
+        action="store_true",
+        help="Restore the pack bit-for-bit using --undo-dir",
+    )
+    ap.add_argument(
+        "--workers",
+        type=int,
+        default=min(16, os.cpu_count() or 4),
+        help="Worker processes (default: min(16, cpu_count))",
+    )
     a = ap.parse_args(argv)
     if a.roll_back:
         if not a.undo_dir:

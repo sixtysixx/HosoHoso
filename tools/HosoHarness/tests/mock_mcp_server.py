@@ -4,6 +4,7 @@
 Speaks newline-delimited JSON-RPC 2.0 on stdin/stdout and exposes two tools:
 `echo` and `add`.
 """
+
 import json
 import sys
 
@@ -11,7 +12,11 @@ TOOLS = [
     {
         "name": "echo",
         "description": "Echo the given text back",
-        "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]},
+        "inputSchema": {
+            "type": "object",
+            "properties": {"text": {"type": "string"}},
+            "required": ["text"],
+        },
     },
     {
         "name": "add",
@@ -48,21 +53,39 @@ def handle(msg):
         args = params.get("arguments") or {}
         if name == "echo":
             text = str(args.get("text", ""))
-            return {"jsonrpc": "2.0", "id": mid, "result": {"content": [{"type": "text", "text": text}]}}
+            return {
+                "jsonrpc": "2.0",
+                "id": mid,
+                "result": {"content": [{"type": "text", "text": text}]},
+            }
         if name == "add":
             total = float(args.get("a", 0)) + float(args.get("b", 0))
             return {
                 "jsonrpc": "2.0",
                 "id": mid,
-                "result": {"content": [{"type": "text", "text": str(int(total) if total.is_integer() else total)}]},
+                "result": {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": str(int(total) if total.is_integer() else total),
+                        }
+                    ]
+                },
             }
         return {
             "jsonrpc": "2.0",
             "id": mid,
-            "result": {"isError": True, "content": [{"type": "text", "text": f"unknown tool {name}"}]},
+            "result": {
+                "isError": True,
+                "content": [{"type": "text", "text": f"unknown tool {name}"}],
+            },
         }
     if mid is not None:
-        return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"method not found: {method}"}}
+        return {
+            "jsonrpc": "2.0",
+            "id": mid,
+            "error": {"code": -32601, "message": f"method not found: {method}"},
+        }
     return None
 
 

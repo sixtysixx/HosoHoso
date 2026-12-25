@@ -13,6 +13,7 @@
         decode_busy_s and decode_tokens cover the decode windows only (not prompt reads, not a solo request's
         first window): both count the very same windows.
 """
+
 from __future__ import annotations
 
 import collections
@@ -21,11 +22,11 @@ import threading
 import time
 
 LINES = ("XSLOT ", "XMAP ", "XGAP ")
-HISTORY = 60            # seconds of tokens per window kept per slot
-RATE_SPAN_S = 2.0       # the lookup rates are over the lines of the last seconds
-STALE_S = 2.5           # no line for this long: no window runs (a prompt read, or idle), the rates are 0
-RATE_MAP_S = 1.0        # the expert map's lookups a second are over about this many seconds of XMAP lines
-DECAY = 0.85            # a sampled expert's recent lookups fade by this much a second
+HISTORY = 60  # seconds of tokens per window kept per slot
+RATE_SPAN_S = 2.0  # the lookup rates are over the lines of the last seconds
+STALE_S = 2.5  # no line for this long: no window runs (a prompt read, or idle), the rates are 0
+RATE_MAP_S = 1.0  # the expert map's lookups a second are over about this many seconds of XMAP lines
+DECAY = 0.85  # a sampled expert's recent lookups fade by this much a second
 
 COUNTS = ("windows", "tokens", "hits", "lookups", "offloaded", "files")
 
@@ -39,7 +40,11 @@ def parse_xslot(line: str) -> tuple[int, dict] | None:
         return None
     try:
         counts = dict(zip(COUNTS, (int(x) for x in f[2:8])))
-        accept = [] if f[8] == "-" else [tuple(int(v) for v in p.split("/")) for p in f[8].split(",")]
+        accept = (
+            []
+            if f[8] == "-"
+            else [tuple(int(v) for v in p.split("/")) for p in f[8].split(",")]
+        )
         return int(f[1]), {**counts, "accept": accept}
     except ValueError:
         return None
@@ -72,29 +77,56 @@ def parse_xgap(line: str) -> dict | None:
             return None
         w[key] = value
     try:
-        if int(w["v"]) != 1:                      # not this format: a later version is parsed differently
+        if int(w["v"]) != 1:  # not this format: a later version is parsed differently
             return None
         cp = {}
         for p in w["counts"].split(","):
             name, sep, value = p.partition(":")
             if not sep:
                 return None
-            if name not in GAP_COUNTS:            # an unknown cause: a newer engine's addition, ignored
+            if (
+                name not in GAP_COUNTS
+            ):  # an unknown cause: a newer engine's addition, ignored
                 continue
-            if name in cp:                        # a known cause repeated: reject the line
+            if name in cp:  # a known cause repeated: reject the line
                 return None
             cp[name] = int(value)
-        if len(cp) != len(GAP_COUNTS):            # a known cause missing: reject the line
+        if len(cp) != len(GAP_COUNTS):  # a known cause missing: reject the line
             return None
-        last = [] if w["last"] == "-" else [
-            {"slot": int(p[0]), "t_ms": int(p[1]), "gap_ms": float(p[2]), "cause": p[3], "site": p[4]}
-            for p in (e.split(":", 4) for e in w["last"].split(";"))]
-        slots = {} if w["slots"] == "-" else {p[0]: float(p[1]) for p in (e.split(":") for e in w["slots"].split(","))}
-        return {"v": int(w["v"]), "enabled": w["enabled"] == "1", "bar_ms": float(w["bar_ms"]),
-                "now_ms": int(w["now_ms"]), "start_ms": int(w["start_ms"]),
-                "counts": cp, "gap_max_ms": float(w["gap_max_ms"]),
-                "decode_busy_s": float(w["decode_busy_s"]), "decode_tokens": int(w["decode_tokens"]),
-                "last": last, "slots": slots}
+        last = (
+            []
+            if w["last"] == "-"
+            else [
+                {
+                    "slot": int(p[0]),
+                    "t_ms": int(p[1]),
+                    "gap_ms": float(p[2]),
+                    "cause": p[3],
+                    "site": p[4],
+                }
+                for p in (e.split(":", 4) for e in w["last"].split(";"))
+            ]
+        )
+        slots = (
+            {}
+            if w["slots"] == "-"
+            else {
+                p[0]: float(p[1]) for p in (e.split(":") for e in w["slots"].split(","))
+            }
+        )
+        return {
+            "v": int(w["v"]),
+            "enabled": w["enabled"] == "1",
+            "bar_ms": float(w["bar_ms"]),
+            "now_ms": int(w["now_ms"]),
+            "start_ms": int(w["start_ms"]),
+            "counts": cp,
+            "gap_max_ms": float(w["gap_max_ms"]),
+            "decode_busy_s": float(w["decode_busy_s"]),
+            "decode_tokens": int(w["decode_tokens"]),
+            "last": last,
+            "slots": slots,
+        }
     except (IndexError, KeyError, ValueError):
         return None
 
@@ -107,14 +139,22 @@ class ConsoleLines:
         self.clock = clock
         self.lock = threading.Lock()
         self.slots: dict[int, dict] = {}
-        self.runs: dict[int, collections.deque] = {}        # slot -> (start time, its latest counts) per engine run
-        self.deltas: dict[int, collections.deque] = {}      # slot -> (time, d counts)
-        self.per_s: dict[int, collections.deque] = {}       # slot -> (second, d tokens, d windows)
+        self.runs: dict[
+            int, collections.deque
+        ] = {}  # slot -> (start time, its latest counts) per engine run
+        self.deltas: dict[int, collections.deque] = {}  # slot -> (time, d counts)
+        self.per_s: dict[
+            int, collections.deque
+        ] = {}  # slot -> (second, d tokens, d windows)
         self.map: dict | None = None
-        self.gap: tuple[dict, float] | None = None       # the latest XGAP and the time it was received
+        self.gap: tuple[dict, float] | None = (
+            None  # the latest XGAP and the time it was received
+        )
         self._expert_totals = {"vram": 0, "peer": 0, "ram": 0, "ssd": 0}
         self._has_expert_lookups = False
-        self._accept_pos: list[list[int]] = []           # [accepted, offered] per 0-based draft position
+        self._accept_pos: list[
+            list[int]
+        ] = []  # [accepted, offered] per 0-based draft position
 
     def feed(self, line: str) -> bool:
         """Take an XSLOT, XMAP or XGAP line; False for any other line."""
@@ -141,7 +181,11 @@ class ConsoleLines:
             prev = self.slots.get(b)
             # an engine run starts from zero: its first line counts from there
             runs = self.runs.setdefault(b, collections.deque(maxlen=16))
-            new_run = prev is None or c["windows"] < prev["windows"] or any(c[k] < prev[k] for k in COUNTS)
+            new_run = (
+                prev is None
+                or c["windows"] < prev["windows"]
+                or any(c[k] < prev[k] for k in COUNTS)
+            )
             prev_acc = [] if new_run else (prev.get("accept") or [])
             if new_run:
                 prev = dict.fromkeys(COUNTS, 0)
@@ -159,7 +203,9 @@ class ConsoleLines:
                 self._expert_totals["ram"] += max(0, miss - ssd)
             acc = c.get("accept") or ()
             if len(acc) > len(self._accept_pos):
-                self._accept_pos.extend([0, 0] for _ in range(len(acc) - len(self._accept_pos)))
+                self._accept_pos.extend(
+                    [0, 0] for _ in range(len(acc) - len(self._accept_pos))
+                )
             for j, (a, o) in enumerate(acc):
                 pa, po = prev_acc[j] if j < len(prev_acc) else (0, 0)
                 self._accept_pos[j][0] += max(0, a - pa)
@@ -181,12 +227,21 @@ class ConsoleLines:
                 dt, recent = 1.0, [0.0] * len(routed)
             else:
                 dt = min(5.0, max(0.05, now - m["t"]))
-                k = DECAY ** dt
+                k = DECAY**dt
                 recent = [r * k for r in m["recent"]]
-            lines = m["lines"] if m is not None and len(m["recent"]) == len(routed) else collections.deque(maxlen=16)
+            lines = (
+                m["lines"]
+                if m is not None and len(m["recent"]) == len(routed)
+                else collections.deque(maxlen=16)
+            )
             lines.append((now, dt, routed))
-            self.map = {"t": now, "total": total, "homes": homes, "lines": lines,
-                        "recent": [r + n for r, n in zip(recent, routed)]}
+            self.map = {
+                "t": now,
+                "total": total,
+                "homes": homes,
+                "lines": lines,
+                "recent": [r + n for r, n in zip(recent, routed)],
+            }
 
     def slot(self, b: int, since: float | None = None) -> dict:
         """Slot `b`'s console fields: acceptance by draft position and its own expert split over the request that
@@ -198,19 +253,37 @@ class ConsoleLines:
             deltas = list(self.deltas.get(b) or [])
             per_s = list(self.per_s.get(b) or [])
         # a request with no run of its own yet (still waiting or reading) has no figures: not the slot's last request's
-        mine = [r for t, r in runs if t >= since] if since is not None else [r for _, r in runs[-1:]]
+        mine = (
+            [r for t, r in runs if t >= since]
+            if since is not None
+            else [r for _, r in runs[-1:]]
+        )
         if not mine:
             return {"accept_pos": None, "accept_hist": None, "hit": None}
         c = {k: sum(r[k] for r in mine) for k in COUNTS}
         n = max(len(r["accept"]) for r in mine)
-        c["accept"] = [tuple(sum(r["accept"][j][i] for r in mine if j < len(r["accept"])) for i in (0, 1)) for j in range(n)]
+        c["accept"] = [
+            tuple(
+                sum(r["accept"][j][i] for r in mine if j < len(r["accept"]))
+                for i in (0, 1)
+            )
+            for j in range(n)
+        ]
         accept = [round(a / o, 3) for a, o in c["accept"] if o > 0] or None
         by_sec = {s: t / w for s, t, w in per_s if w > 0}
         last = int(now)
-        hist = [round(by_sec[s], 2) if s in by_sec else None for s in range(last - HISTORY + 1, last + 1)]
-        out = {"accept_pos": accept, "accept_hist": hist if any(v is not None for v in hist) else None,
-               "hit": self._hit(c, deltas, now)}
-        if c["accept"]:     # the drafts a window offers count at each position they reach: their sum is all of them
+        hist = [
+            round(by_sec[s], 2) if s in by_sec else None
+            for s in range(last - HISTORY + 1, last + 1)
+        ]
+        out = {
+            "accept_pos": accept,
+            "accept_hist": hist if any(v is not None for v in hist) else None,
+            "hit": self._hit(c, deltas, now),
+        }
+        if c[
+            "accept"
+        ]:  # the drafts a window offers count at each position they reach: their sum is all of them
             out["drafts_accepted"] = sum(a for a, _ in c["accept"])
             out["drafts_offered"] = sum(o for _, o in c["accept"])
         return out
@@ -219,19 +292,31 @@ class ConsoleLines:
     def _hit(c: dict, deltas: list, now: float) -> dict | None:
         routed = c["lookups"] + c["offloaded"]
         if routed <= 0:
-            return None                         # a dense model, or no window yet
+            return None  # a dense model, or no window yet
         cpu = c["lookups"] - c["hits"]
-        out = {"vram": round(c["hits"] / routed, 3), "peer": round(c["offloaded"] / routed, 3),
-               "cpu": round(cpu / routed, 3), "lookups_s": None, "peer_s": None, "ram_s": None}
+        out = {
+            "vram": round(c["hits"] / routed, 3),
+            "peer": round(c["offloaded"] / routed, 3),
+            "cpu": round(cpu / routed, 3),
+            "lookups_s": None,
+            "peer_s": None,
+            "ram_s": None,
+        }
         recent = [(t, d) for t, d in deltas if now - t <= RATE_SPAN_S]
         if deltas and now - deltas[-1][0] > STALE_S:
-            out.update(lookups_s=0, peer_s=0, ram_s=0)          # the slot's windows stopped
+            out.update(lookups_s=0, peer_s=0, ram_s=0)  # the slot's windows stopped
         elif len(recent) >= 2:
             span = recent[-1][0] - recent[0][0]
             if span > 0:
-                d = {k: sum(x[1][k] for x in recent[1:]) for k in ("hits", "lookups", "offloaded")}
-                out.update(lookups_s=round((d["lookups"] + d["offloaded"]) / span),
-                           peer_s=round(d["offloaded"] / span), ram_s=round((d["lookups"] - d["hits"]) / span))
+                d = {
+                    k: sum(x[1][k] for x in recent[1:])
+                    for k in ("hits", "lookups", "offloaded")
+                }
+                out.update(
+                    lookups_s=round((d["lookups"] + d["offloaded"]) / span),
+                    peer_s=round(d["offloaded"] / span),
+                    ram_s=round((d["lookups"] - d["hits"]) / span),
+                )
         return out
 
     def expert_map(self) -> dict | None:
@@ -242,10 +327,15 @@ class ConsoleLines:
             m = self.map
             if m is None:
                 return None
-            t_map, total, homes, recent = m["t"], m["total"], list(m["homes"]), list(m["recent"])
+            t_map, total, homes, recent = (
+                m["t"],
+                m["total"],
+                list(m["homes"]),
+                list(m["recent"]),
+            )
             lines = list(m["lines"])
         age = max(0.0, now - t_map)
-        k = DECAY ** age
+        k = DECAY**age
         # lookups a second over the lines of about the last second: a line sent early (a request's start or end) covers
         # only a moment, and alone would read as no lookups for most experts
         span, sums = 0.0, [0] * len(recent)
@@ -255,16 +345,24 @@ class ConsoleLines:
                     break
                 span += dt
                 sums = [a + n for a, n in zip(sums, routed)]
-        return {"total": total, "window_s": 1, "tier": homes,
-                "routed": [round(n / span, 2) if span > 0 else 0 for n in sums],
-                "recent": [round(r * k, 2) for r in recent]}
+        return {
+            "total": total,
+            "window_s": 1,
+            "tier": homes,
+            "routed": [round(n / span, 2) if span > 0 else 0 for n in sums],
+            "recent": [round(r * k, 2) for r in recent],
+        }
 
     def prom_totals(self) -> dict:
         """Cumulative expert lookup tiers and per-position draft acceptance since the engine started."""
         with self.lock:
             return {
-                "expert_lookups": dict(self._expert_totals) if self._has_expert_lookups else None,
-                "accept_pos": [(a, o) for a, o in self._accept_pos] if self._accept_pos else None,
+                "expert_lookups": dict(self._expert_totals)
+                if self._has_expert_lookups
+                else None,
+                "accept_pos": [(a, o) for a, o in self._accept_pos]
+                if self._accept_pos
+                else None,
             }
 
     def gaps(self) -> dict | None:
@@ -279,18 +377,40 @@ class ConsoleLines:
         def epoch(t_ms: int) -> float:
             return r - (h["now_ms"] - t_ms) / 1000
 
-        return {"v": h["v"], "enabled": h["enabled"], "bar_ms": h["bar_ms"], "counts": dict(h["counts"]),
-                "gap_max_ms": h["gap_max_ms"],
-                "last": [{"slot": g["slot"], "card": None, "t": round(epoch(g["t_ms"]), 3), "gap_ms": g["gap_ms"],
-                          "cause": g["cause"], "site": g["site"]} for g in h["last"]],
-                "slots": dict(h["slots"]), "decode_busy_s": h["decode_busy_s"], "decode_tokens": h["decode_tokens"],
-                "engine_start": epoch(h["start_ms"])}
+        return {
+            "v": h["v"],
+            "enabled": h["enabled"],
+            "bar_ms": h["bar_ms"],
+            "counts": dict(h["counts"]),
+            "gap_max_ms": h["gap_max_ms"],
+            "last": [
+                {
+                    "slot": g["slot"],
+                    "card": None,
+                    "t": round(epoch(g["t_ms"]), 3),
+                    "gap_ms": g["gap_ms"],
+                    "cause": g["cause"],
+                    "site": g["site"],
+                }
+                for g in h["last"]
+            ],
+            "slots": dict(h["slots"]),
+            "decode_busy_s": h["decode_busy_s"],
+            "decode_tokens": h["decode_tokens"],
+            "engine_start": epoch(h["start_ms"]),
+        }
 
 
 def norm_bus(bus) -> str:
     """A PCI address as domain:bus:device.function in plain hex, so NVML's and CUDA's spellings compare equal."""
-    m = re.fullmatch(r"([0-9a-fA-F]+):([0-9a-fA-F]+):([0-9a-fA-F]+)\.([0-7])", str(bus or "").strip())
-    return ":".join(f"{int(x, 16):x}" for x in m.groups()[:3]) + "." + m.group(4) if m else ""
+    m = re.fullmatch(
+        r"([0-9a-fA-F]+):([0-9a-fA-F]+):([0-9a-fA-F]+)\.([0-7])", str(bus or "").strip()
+    )
+    return (
+        ":".join(f"{int(x, 16):x}" for x in m.groups()[:3]) + "." + m.group(4)
+        if m
+        else ""
+    )
 
 
 def parse_cards(words) -> dict[str, dict]:
@@ -302,8 +422,12 @@ def parse_cards(words) -> dict[str, dict]:
         if len(f) != 5:
             continue
         try:
-            out[norm_bus(f[0])] = {"expert_slots": int(f[1]), "h2d_gbps": None if f[2] == "-" else float(f[2]),
-                                   "experts": int(f[3]) << 20, "kv": None if f[4] == "-" else int(f[4]) << 20}
+            out[norm_bus(f[0])] = {
+                "expert_slots": int(f[1]),
+                "h2d_gbps": None if f[2] == "-" else float(f[2]),
+                "experts": int(f[3]) << 20,
+                "kv": None if f[4] == "-" else int(f[4]) << 20,
+            }
         except ValueError:
             continue
     return out
@@ -312,16 +436,29 @@ def parse_cards(words) -> dict[str, dict]:
 def parse_peer_slots(words) -> dict[str, dict]:
     """The peer tiers' slot state and cumulative promotion-refill skips at the request boundary."""
     counts = ("allocated", "mapped", "in_flight", "loaned")
-    reasons = ("no_source_mapping", "source_in_flight", "destination_mapped", "missing_host_copy", "destination_in_flight")
+    reasons = (
+        "no_source_mapping",
+        "source_in_flight",
+        "destination_mapped",
+        "missing_host_copy",
+        "destination_in_flight",
+    )
     out = {}
     for part in str(words or "").split(";"):
         bus, *fields = part.split("/")
-        if (not bus or len(fields) != len(counts) + len(reasons) + 1 or not all(v.isdecimal() for v in fields[:-1])
-                or not fields[-1].removeprefix("-").isdecimal()):
+        if (
+            not bus
+            or len(fields) != len(counts) + len(reasons) + 1
+            or not all(v.isdecimal() for v in fields[:-1])
+            or not fields[-1].removeprefix("-").isdecimal()
+        ):
             continue
         values = list(map(int, fields))
-        out[norm_bus(bus)] = {**dict(zip(counts, values)), "unaccounted": values[-1],
-                              "skipped_refills": dict(zip(reasons, values[len(counts):-1]))}
+        out[norm_bus(bus)] = {
+            **dict(zip(counts, values)),
+            "unaccounted": values[-1],
+            "skipped_refills": dict(zip(reasons, values[len(counts) : -1])),
+        }
     return out
 
 
@@ -352,7 +489,9 @@ def engine_facts(info: dict) -> tuple[dict, list[list[int]]]:
     return cards, l3
 
 
-def hardware_view(now: dict, static: dict, info: dict, cards: dict, l3: list[list[int]]) -> dict:
+def hardware_view(
+    now: dict, static: dict, info: dict, cards: dict, l3: list[list[int]]
+) -> dict:
     """The sampler's reading with what needs the engine: each card's experts, measured link and VRAM split (the expert
     slots, the KV cache when the engine says, and the rest of what is in use: weights, workspaces, other processes), the
     load of each L3 group of processors (a CCD), and used RAM split into the engine's expert tier and the rest."""
@@ -364,8 +503,17 @@ def hardware_view(now: dict, static: dict, info: dict, cards: dict, l3: list[lis
         used, parts = g.get("mem_used"), None
         if c and isinstance(used, int):
             kv = c["kv"] or 0
-            parts = {"experts": c["experts"], "kv": c["kv"], "other": max(0, used - c["experts"] - kv)}
-        gpu = {**g, "expert_slots": c.get("expert_slots"), "h2d_gbps": c.get("h2d_gbps"), "vram_parts": parts}
+            parts = {
+                "experts": c["experts"],
+                "kv": c["kv"],
+                "other": max(0, used - c["experts"] - kv),
+            }
+        gpu = {
+            **g,
+            "expert_slots": c.get("expert_slots"),
+            "h2d_gbps": c.get("h2d_gbps"),
+            "vram_parts": parts,
+        }
         if "peer_slots" in c:
             gpu["peer_slots"] = c["peer_slots"]
         gpus.append(gpu)
@@ -379,5 +527,9 @@ def hardware_view(now: dict, static: dict, info: dict, cards: dict, l3: list[lis
     hw["ram_parts"] = None
     if isinstance(cached, int) and isinstance(used, int):
         experts = min(used, int(info.get("ram_experts_mib") or 0) << 20)
-        hw["ram_parts"] = {"experts": experts, "page_cache": cached, "other": used - experts}
+        hw["ram_parts"] = {
+            "experts": experts,
+            "page_cache": cached,
+            "other": used - experts,
+        }
     return hw

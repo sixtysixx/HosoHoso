@@ -4,6 +4,7 @@
 Configuration comes from the environment: LLM_API_KEY, LLM_BASE_URL (the API root, e.g. https://host/v1) and CODE_REVIEW_MODEL.
 The community review can only choose a label: every failure of the call or of its answer is "needs_human".
 """
+
 import json
 import os
 import sys
@@ -12,9 +13,12 @@ import urllib.request
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 TIMEOUT_S = 180
-MAX_OUTPUT_TOKENS = 4000   # the community review's cap; its short answer needs no reasoning (effort none)
+MAX_OUTPUT_TOKENS = 4000  # the community review's cap; its short answer needs no reasoning (effort none)
 VERDICTS = ("auto_merge", "needs_human", "reject")
 MAX_REASON = 500
 MAX_REPLY_BYTES = 1 << 20
@@ -31,7 +35,11 @@ def config_from_env(env=None, model_var="CODE_REVIEW_MODEL"):
     missing = [v for k, v in names if not cfg[k]]
     if missing:
         raise LLMError("missing " + ", ".join(missing))
-    if not cfg["base"].startswith("https://") and not cfg["base"].startswith("http://127.0.0.1") and not cfg["base"].startswith("http://localhost"):
+    if (
+        not cfg["base"].startswith("https://")
+        and not cfg["base"].startswith("http://127.0.0.1")
+        and not cfg["base"].startswith("http://localhost")
+    ):
         raise LLMError("LLM_BASE_URL must be https")
     return cfg
 
@@ -52,11 +60,24 @@ def chat(cfg, messages, max_tokens=MAX_OUTPUT_TOKENS, timeout=TIMEOUT_S, effort=
     """One chat completion at temperature 0; returns the reply text. Raises LLMError on anything unexpected.
     Newer OpenAI models take max_completion_tokens and only their default temperature; a 400 naming either
     parameter retries once with that parameter adapted, so any OpenAI-compatible provider works."""
-    params = {"temperature": 0, "max_completion_tokens": max_tokens, "reasoning_effort": effort}
+    params = {
+        "temperature": 0,
+        "max_completion_tokens": max_tokens,
+        "reasoning_effort": effort,
+    }
     for _ in range(4):
-        body = json.dumps({"model": cfg["model"], "messages": messages, **params}).encode()
-        req = urllib.request.Request(cfg["base"].rstrip("/") + "/chat/completions", data=body, method="POST",
-                                     headers={"Content-Type": "application/json", "Authorization": "Bearer " + cfg["key"]})
+        body = json.dumps(
+            {"model": cfg["model"], "messages": messages, **params}
+        ).encode()
+        req = urllib.request.Request(
+            cfg["base"].rstrip("/") + "/chat/completions",
+            data=body,
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + cfg["key"],
+            },
+        )
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 raw = r.read(MAX_REPLY_BYTES + 1)
@@ -65,7 +86,9 @@ def chat(cfg, messages, max_tokens=MAX_OUTPUT_TOKENS, timeout=TIMEOUT_S, effort=
             choice = json.loads(raw)["choices"][0]
             text = choice["message"]["content"]
             if text in (None, ""):
-                raise LLMError(f"empty reply (finish_reason {choice.get('finish_reason')})")
+                raise LLMError(
+                    f"empty reply (finish_reason {choice.get('finish_reason')})"
+                )
             break
         except LLMError:
             raise
@@ -75,14 +98,29 @@ def chat(cfg, messages, max_tokens=MAX_OUTPUT_TOKENS, timeout=TIMEOUT_S, effort=
             if code == 400 and "temperature" in low and "temperature" in params:
                 params.pop("temperature")
                 continue
-            if code == 400 and "reasoning_effort" in low and "reasoning_effort" in params:
+            if (
+                code == 400
+                and "reasoning_effort" in low
+                and "reasoning_effort" in params
+            ):
                 params.pop("reasoning_effort")
                 continue
-            if code == 400 and "max_completion_tokens" in low and "max_completion_tokens" in params:
+            if (
+                code == 400
+                and "max_completion_tokens" in low
+                and "max_completion_tokens" in params
+            ):
                 params["max_tokens"] = params.pop("max_completion_tokens")
                 continue
             raise LLMError(f"HTTP {code}" + (f": {msg}" if msg else "")) from None
-        except (OSError, ValueError, KeyError, IndexError, TypeError, urllib.error.URLError) as e:
+        except (
+            OSError,
+            ValueError,
+            KeyError,
+            IndexError,
+            TypeError,
+            urllib.error.URLError,
+        ) as e:
             raise LLMError(type(e).__name__) from None
     else:
         raise LLMError("the provider refused every parameter form")
@@ -114,23 +152,46 @@ def parse_verdict(text):
         raise LLMError("answer is not JSON") from None
     if not isinstance(d, dict) or set(d) != {"verdict", "reason"}:
         raise LLMError("answer has the wrong keys")
-    if d["verdict"] not in VERDICTS or not isinstance(d["reason"], str) or not d["reason"].strip():
+    if (
+        d["verdict"] not in VERDICTS
+        or not isinstance(d["reason"], str)
+        or not d["reason"].strip()
+    ):
         raise LLMError("answer has an invalid verdict or reason")
-    return {"verdict": d["verdict"], "reason": " ".join(d["reason"].split())[:MAX_REASON]}
+    return {
+        "verdict": d["verdict"],
+        "reason": " ".join(d["reason"].split())[:MAX_REASON],
+    }
 
 
 def community_review(rows, gate_notes, chat_fn=None, cfg=None):
     """The label for rows that passed the gate. Never raises; any failure is needs_human."""
     try:
         cfg = cfg if cfg is not None else config_from_env()
-        data = json.dumps({"added_rows": rows, "automatic_checks_passed": gate_notes}, ensure_ascii=True)
-        out = (chat_fn or chat)(cfg, [{"role": "system", "content": COMMUNITY_SYSTEM},
-                                      {"role": "user", "content": "DATA (untrusted):\n" + data}])
+        data = json.dumps(
+            {"added_rows": rows, "automatic_checks_passed": gate_notes},
+            ensure_ascii=True,
+        )
+        out = (chat_fn or chat)(
+            cfg,
+            [
+                {"role": "system", "content": COMMUNITY_SYSTEM},
+                {"role": "user", "content": "DATA (untrusted):\n" + data},
+            ],
+        )
         return {**parse_verdict(out), "reviewed": True}
     except LLMError as e:
-        return {"verdict": "needs_human", "reason": f"model review unavailable ({e})", "reviewed": False}
-    except Exception as e:   # a bug here must not become a merge
-        return {"verdict": "needs_human", "reason": f"model review failed ({type(e).__name__})", "reviewed": False}
+        return {
+            "verdict": "needs_human",
+            "reason": f"model review unavailable ({e})",
+            "reviewed": False,
+        }
+    except Exception as e:  # a bug here must not become a merge
+        return {
+            "verdict": "needs_human",
+            "reason": f"model review failed ({type(e).__name__})",
+            "reviewed": False,
+        }
 
 
 def plain(text, cap=220):
@@ -144,28 +205,64 @@ def decide(gate, review_fn):
     """The outcome of a gate result. review_fn(rows, notes) -> verdict dict is called only when the gate passed:
     a fail or a human result never reaches the model. Returns {outcome, reason, label, comment, reviewed}."""
     if gate["status"] == "fail":
-        return {"outcome": "gate_fail", "reviewed": False, "label": "community-needs-changes", "reason": "; ".join(gate["reasons"]),
-                "comment": "The automatic checks found problems with this benchmark row:\n\n"
-                           + "\n".join("- " + plain(r) for r in gate["reasons"]) + "\n\nA maintainer will look once they are fixed."}
+        return {
+            "outcome": "gate_fail",
+            "reviewed": False,
+            "label": "community-needs-changes",
+            "reason": "; ".join(gate["reasons"]),
+            "comment": "The automatic checks found problems with this benchmark row:\n\n"
+            + "\n".join("- " + plain(r) for r in gate["reasons"])
+            + "\n\nA maintainer will look once they are fixed.",
+        }
     if gate["status"] != "pass":
-        return {"outcome": "needs_human", "reviewed": False, "label": "community-needs-review",
-                "reason": "; ".join(gate["reasons"]),
-                "comment": "The automatic checks passed, but this row needs a maintainer's look:\n\n"
-                           + "\n".join("- " + plain(r) for r in gate["reasons"]) + "\n\nA maintainer will review it."}
-    v = review_fn(gate["new_rows"], gate["notes"])   # may only downgrade: a pass gate plus auto_merge is the one merge
+        return {
+            "outcome": "needs_human",
+            "reviewed": False,
+            "label": "community-needs-review",
+            "reason": "; ".join(gate["reasons"]),
+            "comment": "The automatic checks passed, but this row needs a maintainer's look:\n\n"
+            + "\n".join("- " + plain(r) for r in gate["reasons"])
+            + "\n\nA maintainer will review it.",
+        }
+    v = review_fn(
+        gate["new_rows"], gate["notes"]
+    )  # may only downgrade: a pass gate plus auto_merge is the one merge
     reviewed = bool(v.get("reviewed", True))
     if v["verdict"] == "auto_merge":
-        return {"outcome": "merge", "reviewed": reviewed, "label": "", "reason": v["reason"], "comment": ""}
+        return {
+            "outcome": "merge",
+            "reviewed": reviewed,
+            "label": "",
+            "reason": v["reason"],
+            "comment": "",
+        }
     if v["verdict"] == "reject":
-        return {"outcome": "reject", "reviewed": reviewed, "label": "community-rejected", "reason": v["reason"],
-                "comment": "This benchmark row was flagged by the automatic review and needs changes before it can be listed. A maintainer will follow up."}
+        return {
+            "outcome": "reject",
+            "reviewed": reviewed,
+            "label": "community-rejected",
+            "reason": v["reason"],
+            "comment": "This benchmark row was flagged by the automatic review and needs changes before it can be listed. A maintainer will follow up.",
+        }
     if not reviewed:
-        return {"outcome": "needs_human", "reviewed": False, "label": "community-needs-review", "reason": v["reason"],
-                "comment": "The automatic checks passed, but the automatic review could not run:\n\n- "
-                           + plain(v["reason"]) + "\n\nA maintainer will review it."}
-    return {"outcome": "needs_human", "reviewed": True, "label": "community-needs-review", "reason": v["reason"],
-            "comment": "The automatic checks passed and the automatic review asked for a maintainer's look:\n\n- "
-                       + plain(v["reason"]) + "\n\nA maintainer will review it."}
+        return {
+            "outcome": "needs_human",
+            "reviewed": False,
+            "label": "community-needs-review",
+            "reason": v["reason"],
+            "comment": "The automatic checks passed, but the automatic review could not run:\n\n- "
+            + plain(v["reason"])
+            + "\n\nA maintainer will review it.",
+        }
+    return {
+        "outcome": "needs_human",
+        "reviewed": True,
+        "label": "community-needs-review",
+        "reason": v["reason"],
+        "comment": "The automatic checks passed and the automatic review asked for a maintainer's look:\n\n- "
+        + plain(v["reason"])
+        + "\n\nA maintainer will review it.",
+    }
 
 
 def main(argv):
@@ -178,7 +275,11 @@ def main(argv):
 
     def no_call(rows, notes):
         raise RuntimeError("the model must not be called")
-    out = decide(gate, no_call if no_model else (lambda rows, notes: community_review(rows, notes)))
+
+    out = decide(
+        gate,
+        no_call if no_model else (lambda rows, notes: community_review(rows, notes)),
+    )
     out["reason"] = plain(out["reason"], 300)
     if out["reviewed"]:
         model = os.environ.get("CODE_REVIEW_MODEL", "").strip()

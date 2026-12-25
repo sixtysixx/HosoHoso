@@ -1,9 +1,8 @@
 """POST /v1/vram while requests decode: queued (202), applied at the first gap, the newest one wins, new requests wait.
 While the model sleeps (its process suspended) the engine is not told: the reserve applies at the wake."""
+
 import http.client
 import json
-import threading
-import unittest
 from unittest import mock
 
 from server.engine.errors import EngineDied
@@ -14,7 +13,7 @@ class VramQueue(Slots):
     N = 2
 
     def setUp(self):
-        self.seen = []                                   # the requests decoding when the engine was told to resize
+        self.seen = []  # the requests decoding when the engine was told to resize
         self.start({"slow": "x" * 60}, delay=0.02)
 
         def vram(reserve_mib):
@@ -22,13 +21,23 @@ class VramQueue(Slots):
                 raise ValueError("VRAM: not while batch slots are decoding")
             self.seen.append(reserve_mib)
             self.runs_at_apply = len(self.engine.requests)
-            return {"reserve_mib": reserve_mib, "vram_free_mib": 1000, "expert_slots": 1}
+            return {
+                "reserve_mib": reserve_mib,
+                "vram_free_mib": 1000,
+                "expert_slots": 1,
+            }
+
         self.engine.vram = vram
 
     def vram(self, body):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=15)
         try:
-            c.request("POST", "/v1/vram", body=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+            c.request(
+                "POST",
+                "/v1/vram",
+                body=json.dumps(body).encode(),
+                headers={"Content-Type": "application/json"},
+            )
             r = c.getresponse()
             return r.status, json.loads(r.read())
         finally:
@@ -48,9 +57,13 @@ class VramQueue(Slots):
     def test_busy_is_queued_then_applied_at_the_gap(self):
         t = self.decoding()
         status, body = self.vram({"reserve_mib": 4096})
-        self.assertEqual((status, body["status"], body["reserve_mib"]), (202, "pending", 4096))
+        self.assertEqual(
+            (status, body["status"], body["reserve_mib"]), (202, "pending", 4096)
+        )
         self.assertEqual(self.seen, [])
-        self.assertEqual(self.get("/v1/status")["vram"]["pending"], {"reserve_mib": 4096})
+        self.assertEqual(
+            self.get("/v1/status")["vram"]["pending"], {"reserve_mib": 4096}
+        )
         t.join(15)
         self.wait_for(lambda: self.seen == [4096], "applied once the request ended")
         state = self.get("/v1/status")["vram"]
@@ -62,7 +75,9 @@ class VramQueue(Slots):
         self.assertEqual(self.vram({"reserve_mib": 1000})[0], 202)
         status, body = self.vram({"reserve_mib": None})
         self.assertEqual((status, body["replaced"]), (202, True))
-        self.assertEqual(self.get("/v1/status")["vram"]["pending"], {"reserve_mib": None})
+        self.assertEqual(
+            self.get("/v1/status")["vram"]["pending"], {"reserve_mib": None}
+        )
         t.join(15)
         self.wait_for(lambda: self.seen == [None], "only the newest applied")
 
@@ -78,7 +93,9 @@ class VramQueue(Slots):
         self.assertEqual(self.vram({"reserve_mib": 2048})[0], 202)
         order = []
         ts, res = self.run_all([lambda: (self.chat("slow"), order.append("second"))])
-        self.wait_for(lambda: self.seen == [2048], "applied once the first request ended")
+        self.wait_for(
+            lambda: self.seen == [2048], "applied once the first request ended"
+        )
         first.join(15)
         ts[0].join(20)
         self.assertEqual(order, ["second"])
@@ -91,18 +108,24 @@ class VramQueue(Slots):
 
         def wake(timeout=120.0, vram_check=None):
             self.engine.asleep = False
+
         self.engine.wake = wake
         status, body = self.vram({"reserve_mib": 3000})
-        self.assertEqual((status, body["status"], body["reserve_mib"]), (200, "asleep", 3000))
-        self.assertEqual(self.seen, [])                  # a suspended engine is never sent a command
+        self.assertEqual(
+            (status, body["status"], body["reserve_mib"]), (200, "asleep", 3000)
+        )
+        self.assertEqual(self.seen, [])  # a suspended engine is never sent a command
         self.assertIsNone(self.get("/v1/status")["vram"]["pending"])
-        self.chat("slow")                                # the request wakes it
+        self.chat("slow")  # the request wakes it
         self.assertEqual(self.seen, [3000])
 
     def test_worker_failure_re_raises_instead_of_returning_ok(self):
         # If the background worker grabs and fails our queued resize before vram() re-checks vram_queued,
         # vram() must re-raise that failure (400/503), never return HTTP 200 "ok".
-        for exc, code in ((ValueError("VRAM: --vram-elastic is off"), 400), (EngineDied("engine died"), 503)):
+        for exc, code in (
+            (ValueError("VRAM: --vram-elastic is off"), 400),
+            (EngineDied("engine died"), 503),
+        ):
             with self.subTest(code=code):
                 self.svc.vram_applied = {"reserve_mib": 1024, "at": 1}
                 real_apply = self.svc._apply_vram
@@ -120,8 +143,10 @@ class VramQueue(Slots):
                         return None
                     return real_apply(wait)
 
-                with mock.patch.object(self.engine, "vram", fail_vram), \
-                        mock.patch.object(self.svc, "_apply_vram", raced_apply):
+                with (
+                    mock.patch.object(self.engine, "vram", fail_vram),
+                    mock.patch.object(self.svc, "_apply_vram", raced_apply),
+                ):
                     status, body = self.vram({"reserve_mib": 2048})
                 self.assertEqual(status, code, body)
                 self.assertIn(str(exc), body["error"]["message"])
@@ -139,7 +164,9 @@ class VramQueue(Slots):
 
         with mock.patch.object(self.svc, "_apply_vram", raced_apply):
             status, body = self.vram({"reserve_mib": 3333})
-        self.assertEqual((status, body["status"], body["reserve_mib"]), (200, "asleep", 3333))
+        self.assertEqual(
+            (status, body["status"], body["reserve_mib"]), (200, "asleep", 3333)
+        )
 
     def test_apply_vram_defers_while_service_status_is_busy(self):
         with self.svc.status_lock:

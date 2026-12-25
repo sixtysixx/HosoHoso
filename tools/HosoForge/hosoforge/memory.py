@@ -1,4 +1,5 @@
 """Peak memory tracking for streaming conversion runs."""
+
 from __future__ import annotations
 
 import contextlib
@@ -40,7 +41,9 @@ class MemoryTracker:
     @contextlib.contextmanager
     def layer_ffn(self, layer: int, live_bytes: int) -> t.Iterator[None]:
         self.live_layers.append(layer)
-        self.max_concurrent_layers = max(self.max_concurrent_layers, len(self.live_layers))
+        self.max_concurrent_layers = max(
+            self.max_concurrent_layers, len(self.live_layers)
+        )
         self._live_ffn += max(0, int(live_bytes))
         if self._live_ffn > self.peak_live_ffn_bytes:
             self.peak_live_ffn_bytes = self._live_ffn

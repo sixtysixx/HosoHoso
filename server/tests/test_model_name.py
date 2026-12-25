@@ -1,5 +1,6 @@
 """A request names the model it wants. With one model configured, a request with no name or any non-blank name gets that
 model (#456), while an empty/blank name is a 404; with several, a missing or unknown name is a 404 (mock engines)."""
+
 from __future__ import annotations
 
 import http.client
@@ -8,8 +9,14 @@ import sys
 import unittest
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from server.frontend import ChatTemplate  # noqa: E402
@@ -22,14 +29,17 @@ from server.util.text import ByteTokenizer  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 ALIAS, FILE = "Qwen 3.8 FN", "Qwen3.8-FN-NVFP4.hosohoso"
 MSGS = [{"role": "user", "content": "hi"}]
-PATHS = {"/v1/chat/completions": {"messages": MSGS, "max_tokens": 8},
-         "/v1/messages": {"messages": MSGS, "max_tokens": 8},
-         "/v1/messages/count_tokens": {"messages": MSGS},
-         "/v1/responses": {"input": "hi", "max_output_tokens": 8}}
+PATHS = {
+    "/v1/chat/completions": {"messages": MSGS, "max_tokens": 8},
+    "/v1/messages": {"messages": MSGS, "max_tokens": 8},
+    "/v1/messages/count_tokens": {"messages": MSGS},
+    "/v1/responses": {"input": "hi", "max_output_tokens": 8},
+}
 
 
 class Base(unittest.TestCase):
     """One server per subclass: the models it serves are `MODELS`, one entry per model file."""
+
     MODELS = ((ALIAS, FILE),)
 
     def setUp(self):
@@ -38,7 +48,14 @@ class Base(unittest.TestCase):
         for alias, file in self.MODELS:
             engine = MockEngine(tok, ["Hello."], max_context=4096)
             engine.model_path = "/packs/" + file
-            svcs.append(Service(engine, tok, ChatTemplate.from_file(ROOT / "server/chat_template.jinja"), model_name=alias))
+            svcs.append(
+                Service(
+                    engine,
+                    tok,
+                    ChatTemplate.from_file(ROOT / "server/chat_template.jinja"),
+                    model_name=alias,
+                )
+            )
         self.httpd = serve(svcs[0] if len(svcs) == 1 else Router(svcs), port=0)
         self.port = self.httpd.server_address[1]
 
@@ -49,8 +66,15 @@ class Base(unittest.TestCase):
     def post(self, path, body):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
         try:
-            c.request("POST", path, body=json.dumps(body).encode(),
-                      headers={"Content-Type": "application/json", "anthropic-version": "2023-06-01"})
+            c.request(
+                "POST",
+                path,
+                body=json.dumps(body).encode(),
+                headers={
+                    "Content-Type": "application/json",
+                    "anthropic-version": "2023-06-01",
+                },
+            )
             r = c.getresponse()
             return r.status, r.read().decode()
         finally:
@@ -60,13 +84,32 @@ class Base(unittest.TestCase):
         """A name of its own that serves nothing: the 404 in the shape of the API called."""
         status, raw = self.post(path, {"model": name, **PATHS[path]})
         self.assertEqual(status, 404, raw)
-        want = f"model: {name}" if path.startswith("/v1/messages") else f"The model '{name}' does not exist"
+        want = (
+            f"model: {name}"
+            if path.startswith("/v1/messages")
+            else f"The model '{name}' does not exist"
+        )
         err = json.loads(raw)
         if path.startswith("/v1/messages"):
-            self.assertEqual(err, {"type": "error", "error": {"type": "not_found_error", "message": want}})
+            self.assertEqual(
+                err,
+                {
+                    "type": "error",
+                    "error": {"type": "not_found_error", "message": want},
+                },
+            )
         else:
-            self.assertEqual(err, {"error": {"message": want, "type": "invalid_request_error",
-                                             "param": "model", "code": "model_not_found"}})
+            self.assertEqual(
+                err,
+                {
+                    "error": {
+                        "message": want,
+                        "type": "invalid_request_error",
+                        "param": "model",
+                        "code": "model_not_found",
+                    }
+                },
+            )
 
     def assert_no_name_404(self, path, body):
         """No name of any kind: the request says which model it wants, and here it does not."""
@@ -74,7 +117,9 @@ class Base(unittest.TestCase):
         self.assertEqual(status, 404, raw)
         err = json.loads(raw)
         if path.startswith("/v1/messages"):
-            self.assertEqual(err["error"], {"type": "not_found_error", "message": "model: required"})
+            self.assertEqual(
+                err["error"], {"type": "not_found_error", "message": "model: required"}
+            )
         else:
             self.assertEqual(err["error"]["message"], "model is required")
             self.assertEqual(err["error"]["param"], "model")
@@ -96,7 +141,9 @@ class ModelName(Base):
                 self.assertEqual(status, 200, raw)
 
     def test_the_fallback_reply_names_the_served_model_not_the_requested(self):
-        _, raw = self.post("/v1/chat/completions", {"model": "gpt-x", **PATHS["/v1/chat/completions"]})
+        _, raw = self.post(
+            "/v1/chat/completions", {"model": "gpt-x", **PATHS["/v1/chat/completions"]}
+        )
         self.assertIn(f'"model": "{ALIAS}"', raw)
         self.assertNotIn("gpt-x", raw)
         _, raw = self.post("/v1/messages", {"model": "gpt-x", **PATHS["/v1/messages"]})
@@ -119,18 +166,29 @@ class ModelName(Base):
                 with self.subTest(path=path, extra=extra):
                     status, raw = self.post(path, {**extra, **body})
                     self.assertEqual(status, 200, raw)
-                    if path != "/v1/messages/count_tokens":     # it answers a count, not a message
+                    if (
+                        path != "/v1/messages/count_tokens"
+                    ):  # it answers a count, not a message
                         self.assertIn(f'"model": "{ALIAS}"', raw)
 
     def test_the_response_names_the_served_model(self):
         for stream in (False, True):
-            _, raw = self.post("/v1/chat/completions", {"model": FILE, "stream": stream, **PATHS["/v1/chat/completions"]})
+            _, raw = self.post(
+                "/v1/chat/completions",
+                {"model": FILE, "stream": stream, **PATHS["/v1/chat/completions"]},
+            )
             self.assertIn(f'"model": "{ALIAS}"', raw)
             self.assertNotIn(FILE, raw)
-            _, raw = self.post("/v1/messages", {"model": FILE, "stream": stream, **PATHS["/v1/messages"]})
+            _, raw = self.post(
+                "/v1/messages",
+                {"model": FILE, "stream": stream, **PATHS["/v1/messages"]},
+            )
             self.assertIn(f'"model": "{ALIAS}"', raw)
             self.assertNotIn(FILE, raw)
-            _, raw = self.post("/v1/responses", {"model": FILE, "stream": stream, **PATHS["/v1/responses"]})
+            _, raw = self.post(
+                "/v1/responses",
+                {"model": FILE, "stream": stream, **PATHS["/v1/responses"]},
+            )
             self.assertIn(f'"model": "{ALIAS}"', raw)
             self.assertNotIn(FILE, raw)
 

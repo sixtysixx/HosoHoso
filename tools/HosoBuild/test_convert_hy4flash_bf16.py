@@ -1,6 +1,7 @@
 """A tiny synthetic BF16 hy_v4_flash GGUF converted by `--nvfp4`: the experts' NVFP4 blobs decoded against the source, the Q8_0 and
 Q6_K projections, the head, the E4M3 Engram table and its error figures, the float tensors as stored, the sections and meta,
 the tokenizer check, and `--verify` on the result (it must catch a flipped byte in every rounded section)."""
+
 import json
 import sys
 import tempfile
@@ -9,8 +10,14 @@ from pathlib import Path
 
 import numpy as np
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -26,7 +33,9 @@ N_EXPERT, ROWS, COLS, WIDTH, TABLE_ROWS = 4, 8, 128, 96, 40
 P = "hy_v4_flash."
 TOKENS = ["a", "b", "c", "d"]
 TEMPLATE = "{{ messages }}"
-E2M1 = np.array([0, .5, 1, 1.5, 2, 3, 4, 6, -0., -.5, -1, -1.5, -2, -3, -4, -6], np.float64)
+E2M1 = np.array(
+    [0, 0.5, 1, 1.5, 2, 3, 4, 6, -0.0, -0.5, -1, -1.5, -2, -3, -4, -6], np.float64
+)
 
 
 def bf16_bytes(x: np.ndarray) -> bytes:
@@ -103,9 +112,11 @@ class Hy4FlashBf16Test(unittest.TestCase):
         f32("output_norm.weight", (64,))
         for l in range(3):
             f32(f"blk.{l}.attn_norm.weight", (64,))
-            bf16(f"blk.{l}.attn_q_a.weight", (4, 64))             # 64 values a row: Q8_0 even with --dense-q6k
-            bf16(f"blk.{l}.attn_output.weight", (2, 256))          # whole Q6_K blocks
-            bf16(f"blk.{l}.attn_k_b.weight", (2, 2, 64))           # 3-D, not a Q6_K target
+            bf16(
+                f"blk.{l}.attn_q_a.weight", (4, 64)
+            )  # 64 values a row: Q8_0 even with --dense-q6k
+            bf16(f"blk.{l}.attn_output.weight", (2, 256))  # whole Q6_K blocks
+            bf16(f"blk.{l}.attn_k_b.weight", (2, 2, 64))  # 3-D, not a Q6_K target
             if l == 0:
                 bf16("blk.0.ffn_gate.weight", (3, 256))
             else:
@@ -123,42 +134,92 @@ class Hy4FlashBf16Test(unittest.TestCase):
         self.hf = self.t / "hf"
         self.hf.mkdir()
         (self.hf / "LICENSE").write_text("Tencent Hy License, Version 1.0\n")
-        rp = {"mrope_interleaved": True, "mrope_section": [12, 10, 10], "rope_type": "default"}
-        (self.hf / "config.json").write_text(json.dumps({"model_type": "hy_v4_flash", "text_config": {
-            "rope_parameters": {"sliding_attention": rp, "deepseek_sparse_attention": rp}}, "dfly_num_hidden_layers": 2,
-            "dfly_mask_token_id": 7, "dfly_target_kv_layers": [3, 5], "dfly_target_index_layer": [3, 5]}))
-        (self.hf / "tokenizer.json").write_text(json.dumps({"model": {"type": "BPE", "vocab": {t: i for i, t in enumerate(TOKENS)},
-                                                                      "merges": []}, "added_tokens": []}))
-        (self.hf / "tokenizer_config.json").write_text(json.dumps({"bos_token": "a", "eos_token": "b", "pad_token": "c"}))
+        rp = {
+            "mrope_interleaved": True,
+            "mrope_section": [12, 10, 10],
+            "rope_type": "default",
+        }
+        (self.hf / "config.json").write_text(
+            json.dumps(
+                {
+                    "model_type": "hy_v4_flash",
+                    "text_config": {
+                        "rope_parameters": {
+                            "sliding_attention": rp,
+                            "deepseek_sparse_attention": rp,
+                        }
+                    },
+                    "dfly_num_hidden_layers": 2,
+                    "dfly_mask_token_id": 7,
+                    "dfly_target_kv_layers": [3, 5],
+                    "dfly_target_index_layer": [3, 5],
+                }
+            )
+        )
+        (self.hf / "tokenizer.json").write_text(
+            json.dumps(
+                {
+                    "model": {
+                        "type": "BPE",
+                        "vocab": {t: i for i, t in enumerate(TOKENS)},
+                        "merges": [],
+                    },
+                    "added_tokens": [],
+                }
+            )
+        )
+        (self.hf / "tokenizer_config.json").write_text(
+            json.dumps({"bos_token": "a", "eos_token": "b", "pad_token": "c"})
+        )
         (self.hf / "chat_template.jinja").write_text(TEMPLATE)
         self._orig = convert.export_tokenizer
 
         def tokenizer_files(first, out_dir):
             d = Path(out_dir) / "tokenizer"
             d.mkdir(parents=True, exist_ok=True)
-            (d / "vocab.json").write_text(json.dumps({t: i for i, t in enumerate(TOKENS)}))
+            (d / "vocab.json").write_text(
+                json.dumps({t: i for i, t in enumerate(TOKENS)})
+            )
             (d / "merges.txt").write_text("")
             (d / "token_type.json").write_text("[1,1,1,1]")
             (d / "tokenizer.json").write_text("{}")
             (d / "chat_template.jinja").write_text(TEMPLATE)
             return sorted(d.iterdir())
+
         convert.export_tokenizer = tokenizer_files
         self.mmproj = self.t / "mmproj.gguf"
         self.mmproj.write_bytes(b"GGUF" + b"\0" * 20 + b"hy_v4_flash" + b"\0" * 100)
         self.dfly = self.t / "dfly.safetensors"
         import dfly_attach
+
         names = [dfly_attach.PREFIX + n for n in sorted(dfly_attach.wanted(2))]
-        head = {n: {"dtype": "BF16", "shape": [2], "data_offsets": [4 * i, 4 * i + 4]} for i, n in enumerate(names)}
+        head = {
+            n: {"dtype": "BF16", "shape": [2], "data_offsets": [4 * i, 4 * i + 4]}
+            for i, n in enumerate(names)
+        }
         hj = json.dumps(head).encode()
-        self.dfly.write_bytes(len(hj).to_bytes(8, "little") + hj + b"\1\2\3\4" * len(names))
+        self.dfly.write_bytes(
+            len(hj).to_bytes(8, "little") + hj + b"\1\2\3\4" * len(names)
+        )
 
     def tearDown(self):
         convert.export_tokenizer = self._orig
         self.tmp.cleanup()
 
     def args(self, **kw):
-        d = dict(gguf=[str(self.gguf)], mmproj=str(self.mmproj), out=str(self.t / "out.hosohoso"), name=None, no_vision=False,
-                 force=False, hf_dir=str(self.hf), dfly=str(self.dfly), dense_q6k=False, workers=2, dry_run=False)
+        d = dict(
+            gguf=[str(self.gguf)],
+            mmproj=str(self.mmproj),
+            out=str(self.t / "out.hosohoso"),
+            name=None,
+            no_vision=False,
+            force=False,
+            hf_dir=str(self.hf),
+            dfly=str(self.dfly),
+            dense_q6k=False,
+            workers=2,
+            dry_run=False,
+        )
         d.update(kw)
         return type("A", (), d)()
 
@@ -168,28 +229,51 @@ class Hy4FlashBf16Test(unittest.TestCase):
 
     def tensor(self, m, meta, name):
         e = meta["tensors"][name]
-        return m.read("gguf")[e["offset"]:e["offset"] + e["bytes"]], e
+        return m.read("gguf")[e["offset"] : e["offset"] + e["bytes"]], e
 
     def test_sections_and_meta(self):
         m = self.build()
-        self.assertEqual(set(m.names()), {
-            "tokenizer/vocab.json", "tokenizer/merges.txt", "tokenizer/token_type.json", "tokenizer/tokenizer.json",
-            "tokenizer/chat_template.jinja", "dense", "dense.index", "experts", "experts.layout", "gguf", "engram",
-            "vision/mmproj", "dfly", "meta"})
+        self.assertEqual(
+            set(m.names()),
+            {
+                "tokenizer/vocab.json",
+                "tokenizer/merges.txt",
+                "tokenizer/token_type.json",
+                "tokenizer/tokenizer.json",
+                "tokenizer/chat_template.jinja",
+                "dense",
+                "dense.index",
+                "experts",
+                "experts.layout",
+                "gguf",
+                "engram",
+                "vision/mmproj",
+                "dfly",
+                "meta",
+            },
+        )
         for n in m.names():
             self.assertTrue(m.verify(n), n)
             self.assertEqual(m.section(n)[0] % SECTION_ALIGN, 0, n)
         meta = json.loads(m.read("meta"))
-        self.assertEqual((meta["arch"], meta["gguf_kv"]["general.architecture"], meta["name"]), ("hy4flash",) * 2 + ("Hy4-flash NVFP4",))
+        self.assertEqual(
+            (meta["arch"], meta["gguf_kv"]["general.architecture"], meta["name"]),
+            ("hy4flash",) * 2 + ("Hy4-flash NVFP4",),
+        )
         self.assertNotIn("general.file_type", meta["gguf_kv"])
         self.assertEqual(meta["vision"]["mmproj"], "vision/mmproj")
         self.assertEqual(meta["dfly2"]["layers"], 2)
         self.assertEqual(m.read("dfly"), self.dfly.read_bytes())
         self.assertIsNone(meta["mtp"])
         self.assertEqual(meta["geometry"]["expert_count"], N_EXPERT)
-        self.assertEqual(meta["rope"], {"mrope_section": [12, 10, 10], "interleaved": True})
+        self.assertEqual(
+            meta["rope"], {"mrope_section": [12, 10, 10], "interleaved": True}
+        )
         e = meta["engram"]
-        self.assertEqual((e["type"], e["type_id"], e["rows"], e["row_bytes"], e["bytes"]), ("F8_E4M3_RAW", 43, TABLE_ROWS, WIDTH, TABLE_ROWS * WIDTH))
+        self.assertEqual(
+            (e["type"], e["type_id"], e["rows"], e["row_bytes"], e["bytes"]),
+            ("F8_E4M3_RAW", 43, TABLE_ROWS, WIDTH, TABLE_ROWS * WIDTH),
+        )
         self.assertEqual(e["token_map"], "gguf_kv:hy_v4_flash.engram.token_map")
         self.assertEqual(meta["quantized_from"]["dense_variant"], "Q8_0")
 
@@ -197,49 +281,88 @@ class Hy4FlashBf16Test(unittest.TestCase):
         m = self.build()
         lines = m.read("experts.layout").decode().splitlines()
         blob = 3 * ROWS * (COLS // 64 * 36) + 16
-        self.assertEqual(lines[1:], [f"1 40 40 0 {blob}", f"2 40 40 {N_EXPERT * blob} {blob}"])
+        self.assertEqual(
+            lines[1:], [f"1 40 40 0 {blob}", f"2 40 40 {N_EXPERT * blob} {blob}"]
+        )
         self.assertIn(f"(n_expert {N_EXPERT}, total {2 * N_EXPERT * blob})", lines[0])
         out = m.read("experts")
         self.assertEqual(len(out), 2 * N_EXPERT * blob)
         worst = 0.0
         for i, l in enumerate((1, 2)):
             for e in range(N_EXPERT):
-                b = out[(i * N_EXPERT + e) * blob:(i * N_EXPERT + e + 1) * blob]
+                b = out[(i * N_EXPERT + e) * blob : (i * N_EXPERT + e + 1) * blob]
                 tail = np.frombuffer(b[-16:], "<f4")
                 self.assertEqual(tail[3], 0)
                 for k, r in enumerate(H.ROLES):
-                    x = bf16_to_f32(self.src[f"blk.{l}.ffn_{r}_exps.weight"])[e * ROWS * COLS:(e + 1) * ROWS * COLS].reshape(ROWS, COLS)
+                    x = bf16_to_f32(self.src[f"blk.{l}.ffn_{r}_exps.weight"])[
+                        e * ROWS * COLS : (e + 1) * ROWS * COLS
+                    ].reshape(ROWS, COLS)
                     # the tensor scale is the matrix's amax / (6 x 448), in float32
-                    self.assertEqual(tail[k], np.float32(np.abs(x).max()) / np.float32(6 * 448))
-                    mat = decode_nvfp4(b[k * ROWS * 72:(k + 1) * ROWS * 72], ROWS, COLS, float(tail[k]))
-                    worst = max(worst, np.sqrt(((mat - x) ** 2).sum() / (x ** 2).sum()))
-        self.assertLess(worst, 0.15)          # NVFP4 of a Gaussian by RTN: about 0.09 relative RMS
+                    self.assertEqual(
+                        tail[k], np.float32(np.abs(x).max()) / np.float32(6 * 448)
+                    )
+                    mat = decode_nvfp4(
+                        b[k * ROWS * 72 : (k + 1) * ROWS * 72],
+                        ROWS,
+                        COLS,
+                        float(tail[k]),
+                    )
+                    worst = max(worst, np.sqrt(((mat - x) ** 2).sum() / (x**2).sum()))
+        self.assertLess(
+            worst, 0.15
+        )  # NVFP4 of a Gaussian by RTN: about 0.09 relative RMS
         self.assertGreater(worst, 0.02)
 
     def test_projections_head_and_floats(self):
         m = self.build()
         meta = json.loads(m.read("meta"))
-        for name, shape in (("token_embd.weight", [64, 4]), ("blk.1.attn_k_b.weight", [64, 2, 2]), ("blk.0.ffn_gate.weight", [256, 3])):
+        for name, shape in (
+            ("token_embd.weight", [64, 4]),
+            ("blk.1.attn_k_b.weight", [64, 2, 2]),
+            ("blk.0.ffn_gate.weight", [256, 3]),
+        ):
             raw, e = self.tensor(m, meta, name)
-            self.assertEqual((e["type"], e["shape"], e["offset"] % 4096), ("Q8_0", shape, 0), name)
+            self.assertEqual(
+                (e["type"], e["shape"], e["offset"] % 4096), ("Q8_0", shape, 0), name
+            )
             x = bf16_to_f32(self.src[name])
             blocks = np.frombuffer(raw, np.uint8).reshape(-1, 34)
             d = blocks[:, :2].copy().view(np.float16).astype(np.float32)
             got = d * blocks[:, 2:].view(np.int8)
-            self.assertTrue((np.abs(got - x.reshape(-1, 32)) <= d * 0.6 + 1e-7).all(), name)
+            self.assertTrue(
+                (np.abs(got - x.reshape(-1, 32)) <= d * 0.6 + 1e-7).all(), name
+            )
         raw, e = self.tensor(m, meta, "output.weight")
-        self.assertEqual((e["type"], e["type_id"], e["bytes"]), ("BF16", 30, 4 * 64 * 2))
-        self.assertTrue(np.array_equal(bf16_to_f32(raw), np.frombuffer(self.src["output.weight"], "<f4")))
+        self.assertEqual(
+            (e["type"], e["type_id"], e["bytes"]), ("BF16", 30, 4 * 64 * 2)
+        )
+        self.assertTrue(
+            np.array_equal(
+                bf16_to_f32(raw), np.frombuffer(self.src["output.weight"], "<f4")
+            )
+        )
         for name in ("output_norm.weight", "blk.1.ffn_gate_inp.weight"):
             raw, e = self.tensor(m, meta, name)
             self.assertEqual((e["type"], raw), ("F32", self.src[name]))
-        index = {x.split()[0]: x.split() for x in m.read("dense.index").decode().splitlines() if not x.startswith("#")}
-        row = index["blk.1.attn_k_b.weight"]      # a native row: no bytes in the pool, the type's code bits and group
-        self.assertEqual(row[1:5] + row[6:], ["0", "0", "0", "0", "0", "64", "4", "8", "0", "32"] + ["0"] * 7)
-        self.assertEqual(index["output.weight"][2], "4")      # BF16 in the pool
+        index = {
+            x.split()[0]: x.split()
+            for x in m.read("dense.index").decode().splitlines()
+            if not x.startswith("#")
+        }
+        row = index[
+            "blk.1.attn_k_b.weight"
+        ]  # a native row: no bytes in the pool, the type's code bits and group
+        self.assertEqual(
+            row[1:5] + row[6:],
+            ["0", "0", "0", "0", "0", "64", "4", "8", "0", "32"] + ["0"] * 7,
+        )
+        self.assertEqual(index["output.weight"][2], "4")  # BF16 in the pool
         self.assertEqual(index["blk.1.ffn_gate_inp.weight"][2], "2")
         pool, off = m.read("dense"), int(index["output.weight"][5])
-        self.assertEqual(pool[off:off + 512], bf16_bytes(np.frombuffer(self.src["output.weight"], "<f4")))
+        self.assertEqual(
+            pool[off : off + 512],
+            bf16_bytes(np.frombuffer(self.src["output.weight"], "<f4")),
+        )
         self.assertNotIn("blk.1.ffn_gate_exps.weight", meta["tensors"])
         self.assertEqual(set(meta["tensors"]) - {H.ENGRAM_TENSOR}, set(index))
 
@@ -251,14 +374,22 @@ class Hy4FlashBf16Test(unittest.TestCase):
         types = {n: e["type"] for n, e in meta["tensors"].items()}
         self.assertEqual(types["blk.1.attn_output.weight"], "Q6_K")
         self.assertEqual(types["blk.0.ffn_gate.weight"], "Q6_K")
-        for n in ("blk.1.attn_q_a.weight", "blk.1.attn_k_b.weight", "token_embd.weight"):
+        for n in (
+            "blk.1.attn_q_a.weight",
+            "blk.1.attn_k_b.weight",
+            "token_embd.weight",
+        ):
             self.assertEqual(types[n], "Q8_0", n)
         raw, e = self.tensor(m, meta, "blk.1.attn_output.weight")
         self.assertEqual(e["bytes"], 2 * 210)
-        got = ggufq.dequantize(np.frombuffer(raw, np.uint8), ggufq.GGMLQuantizationType.Q6_K).astype(np.float32)
+        got = ggufq.dequantize(
+            np.frombuffer(raw, np.uint8), ggufq.GGMLQuantizationType.Q6_K
+        ).astype(np.float32)
         x = bf16_to_f32(self.src["blk.1.attn_output.weight"])
-        self.assertLess(np.sqrt(((got - x) ** 2).sum() / (x ** 2).sum()), 0.03)
-        self.assertTrue(verify_pack.verify(str(self.t / "out.hosohoso"), str(self.gguf), 2))
+        self.assertLess(np.sqrt(((got - x) ** 2).sum() / (x**2).sum()), 0.03)
+        self.assertTrue(
+            verify_pack.verify(str(self.t / "out.hosohoso"), str(self.gguf), 2)
+        )
 
     def test_engram_table_is_e4m3_rounded_once_and_the_error_is_reported(self):
         m = self.build()
@@ -267,37 +398,57 @@ class Hy4FlashBf16Test(unittest.TestCase):
         self.assertEqual(len(codes), TABLE_ROWS * WIDTH)
         x = bf16_to_f32(self.table).astype(np.float64)
         dec = S.fp8_e4m3_table().astype(np.float64)[codes]
-        self.assertEqual(list(dec[:4]), [0.5, -1.75, 0.0, 448.0])         # E4M3 numbers stay as they are
-        self.assertEqual(dec[WIDTH], 0.0)                                  # 1e-4 is below half the least subnormal
-        big = np.abs(x) >= 2.0 ** -6
-        self.assertLessEqual((np.abs(dec - x)[big] / np.abs(x)[big]).max(), 2.0 ** -4 + 1e-9)
+        self.assertEqual(
+            list(dec[:4]), [0.5, -1.75, 0.0, 448.0]
+        )  # E4M3 numbers stay as they are
+        self.assertEqual(dec[WIDTH], 0.0)  # 1e-4 is below half the least subnormal
+        big = np.abs(x) >= 2.0**-6
+        self.assertLessEqual(
+            (np.abs(dec - x)[big] / np.abs(x)[big]).max(), 2.0**-4 + 1e-9
+        )
         q = meta["quantized_from"]["engram"]
         self.assertEqual(q["values"], TABLE_ROWS * WIDTH)
-        self.assertAlmostEqual(q["rms_relative_error"], float(np.sqrt(((dec - x) ** 2).sum() / (x ** 2).sum())), places=12)
+        self.assertAlmostEqual(
+            q["rms_relative_error"],
+            float(np.sqrt(((dec - x) ** 2).sum() / (x**2).sum())),
+            places=12,
+        )
         self.assertAlmostEqual(q["exact_fraction"], float((dec == x).mean()), places=12)
-        self.assertEqual(q["nonzero_rounded_to_zero"], int(((dec == 0) & (x != 0)).sum()))
+        self.assertEqual(
+            q["nonzero_rounded_to_zero"], int(((dec == 0) & (x != 0)).sum())
+        )
         self.assertLess(q["exact_fraction"], 0.2)
 
     def test_a_table_that_is_exactly_e4m3_has_no_error(self):
         v = S.fp8_e4m3_table()[:127].astype(np.float32)
         data = bf16_bytes(np.resize(v, TABLE_ROWS * WIDTH))
         e = H.engram_error(np.bincount(np.frombuffer(data, "<u2"), minlength=65536))
-        self.assertEqual((e["exact_fraction"], e["rms_relative_error"], e["max_abs_error"]), (1.0, 0.0, 0.0))
+        self.assertEqual(
+            (e["exact_fraction"], e["rms_relative_error"], e["max_abs_error"]),
+            (1.0, 0.0, 0.0),
+        )
 
     def test_verify_agrees_and_catches_a_flipped_byte_in_each_rounded_section(self):
         m = self.build()
         pack = self.t / "out.hosohoso"
         self.assertTrue(verify_pack.verify(str(pack), str(self.gguf), 2))
         meta = json.loads(m.read("meta"))
-        for section, at in (("experts", 5), ("engram", 7), ("dense", 3), ("gguf", meta["tensors"]["blk.1.attn_q_a.weight"]["offset"] + 9),
-                            ("gguf", meta["tensors"]["blk.1.attn_norm.weight"]["offset"] + 2)):
+        for section, at in (
+            ("experts", 5),
+            ("engram", 7),
+            ("dense", 3),
+            ("gguf", meta["tensors"]["blk.1.attn_q_a.weight"]["offset"] + 9),
+            ("gguf", meta["tensors"]["blk.1.attn_norm.weight"]["offset"] + 2),
+        ):
             off, _ = m.section(section)
             with open(pack, "r+b") as f:
                 f.seek(off + at)
                 b = f.read(1)
                 f.seek(off + at)
                 f.write(bytes([b[0] ^ 1]))
-            self.assertFalse(verify_pack.verify(str(pack), str(self.gguf), 2), (section, at))
+            self.assertFalse(
+                verify_pack.verify(str(pack), str(self.gguf), 2), (section, at)
+            )
             with open(pack, "r+b") as f:
                 f.seek(off + at)
                 f.write(b)
@@ -310,7 +461,14 @@ class Hy4FlashBf16Test(unittest.TestCase):
         with self.assertRaises(SystemExit):
             convert.convert_bf16(self.args())
         (self.hf / "chat_template.jinja").write_text(TEMPLATE)
-        (self.hf / "tokenizer.json").write_text(json.dumps({"model": {"vocab": {"a": 0, "b": 1, "c": 3, "d": 2}, "merges": []}, "added_tokens": []}))
+        (self.hf / "tokenizer.json").write_text(
+            json.dumps(
+                {
+                    "model": {"vocab": {"a": 0, "b": 1, "c": 3, "d": 2}, "merges": []},
+                    "added_tokens": [],
+                }
+            )
+        )
         with self.assertRaises(SystemExit):
             convert.convert_bf16(self.args())
         self.assertFalse((self.t / "out.hosohoso").exists())
@@ -326,6 +484,7 @@ class Hy4FlashBf16Test(unittest.TestCase):
     def test_added_token_dict_and_license_quantized_by(self):
         # HF tokenizer_config.json may store AddedToken dicts; GGUF general.quantized_by must survive hf_meta merge.
         from gguf_reader import GGUFFile
+
         g0 = GGUFFile(self.gguf)
         gw = GGUFWriter()
         for k, v in g0.metadata.items():
@@ -334,7 +493,11 @@ class Hy4FlashBf16Test(unittest.TestCase):
             elif isinstance(v, int) and not isinstance(v, bool):
                 gw.add(k, v, "u32")
             elif isinstance(v, list) and isinstance(v[0], int):
-                ty = "array:u64" if any(k.endswith(s) for s in ("multipliers", "offsets", "sizes")) else "array:u32"
+                ty = (
+                    "array:u64"
+                    if any(k.endswith(s) for s in ("multipliers", "offsets", "sizes"))
+                    else "array:u32"
+                )
                 gw.add(k, v, ty)
             else:
                 gw.add(k, v)
@@ -342,13 +505,22 @@ class Hy4FlashBf16Test(unittest.TestCase):
         raw_gguf = self.gguf.read_bytes()
         for t in g0.tensors:
             nb = t.expected_bytes()
-            gw.add_raw(t.name, t.shape, t.type_name, raw_gguf[g0.data_start + t.offset:g0.data_start + t.offset + nb])
+            gw.add_raw(
+                t.name,
+                t.shape,
+                t.type_name,
+                raw_gguf[g0.data_start + t.offset : g0.data_start + t.offset + nb],
+            )
         q_gguf = gw.write(self.t / "hy-qby.gguf")
-        (self.hf / "tokenizer_config.json").write_text(json.dumps({
-            "bos_token": {"__type": "AddedToken", "content": "a"},
-            "eos_token": {"__type": "AddedToken", "content": "b"},
-            "pad_token": {"__type": "AddedToken", "content": "c"},
-        }))
+        (self.hf / "tokenizer_config.json").write_text(
+            json.dumps(
+                {
+                    "bos_token": {"__type": "AddedToken", "content": "a"},
+                    "eos_token": {"__type": "AddedToken", "content": "b"},
+                    "pad_token": {"__type": "AddedToken", "content": "c"},
+                }
+            )
+        )
         m = self.build(gguf=[str(q_gguf)])
         meta = json.loads(m.read("meta"))
         self.assertEqual(meta["license"]["quantized_by"], "Someone")
@@ -357,6 +529,7 @@ class Hy4FlashBf16Test(unittest.TestCase):
     def test_cross_shard_experts_and_early_dfly_validation(self):
         from unittest import mock
         from gguf_reader import GGUFFile
+
         # Split tensors across two shards so layer 1's gate expert is in shard 1 and up/down experts are in shard 2.
         g0 = GGUFFile(self.gguf)
         raw_gguf = self.gguf.read_bytes()
@@ -367,7 +540,11 @@ class Hy4FlashBf16Test(unittest.TestCase):
             elif isinstance(v, int) and not isinstance(v, bool):
                 g1.add(k, v, "u32")
             elif isinstance(v, list) and isinstance(v[0], int):
-                ty = "array:u64" if any(k.endswith(s) for s in ("multipliers", "offsets", "sizes")) else "array:u32"
+                ty = (
+                    "array:u64"
+                    if any(k.endswith(s) for s in ("multipliers", "offsets", "sizes"))
+                    else "array:u32"
+                )
                 g1.add(k, v, ty)
             else:
                 g1.add(k, v)
@@ -377,8 +554,12 @@ class Hy4FlashBf16Test(unittest.TestCase):
             gw.add("split.tensors.count", len(g0.tensors), "u32")
         for t in g0.tensors:
             nb = t.expected_bytes()
-            blob = raw_gguf[g0.data_start + t.offset:g0.data_start + t.offset + nb]
-            dst = g2 if t.name in ("blk.1.ffn_up_exps.weight", "blk.1.ffn_down_exps.weight") else g1
+            blob = raw_gguf[g0.data_start + t.offset : g0.data_start + t.offset + nb]
+            dst = (
+                g2
+                if t.name in ("blk.1.ffn_up_exps.weight", "blk.1.ffn_down_exps.weight")
+                else g1
+            )
             dst.add_raw(t.name, t.shape, t.type_name, blob)
         s1 = g1.write(self.t / "sharded-00001-of-00002.gguf")
         s2 = g2.write(self.t / "sharded-00002-of-00002.gguf")
@@ -389,9 +570,14 @@ class Hy4FlashBf16Test(unittest.TestCase):
         # Invalid --dfly must be rejected before Pool creation / heavy conversion work starts.
         bad_dfly = self.t / "bad_dfly.safetensors"
         bad_dfly.write_bytes(self.dfly.read_bytes()[:-1])
-        with mock.patch("hy4flash_bf16.multiprocessing.Pool", side_effect=AssertionError("pool must not start")):
+        with mock.patch(
+            "hy4flash_bf16.multiprocessing.Pool",
+            side_effect=AssertionError("pool must not start"),
+        ):
             with self.assertRaises(SystemExit):
-                convert.convert_bf16(self.args(dfly=str(bad_dfly), out=str(self.t / "never.hosohoso")))
+                convert.convert_bf16(
+                    self.args(dfly=str(bad_dfly), out=str(self.t / "never.hosohoso"))
+                )
         self.assertFalse((self.t / "never.hosohoso").exists())
         self.assertFalse((self.t / "never.hosohoso.partial").exists())
 

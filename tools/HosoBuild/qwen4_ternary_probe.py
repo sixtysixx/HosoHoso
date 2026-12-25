@@ -8,17 +8,20 @@ and compared with the NVFP4 baseline (checkpoint.nvfp4_quantize without calibrat
 reported number is relative squared error sum((Wq - W)^2) / sum(W^2) accumulated per role; M6 proceeds only when
 ternary / NVFP4 <= 2.
 """
+
 from __future__ import annotations
 
 import argparse
 import multiprocessing
-import re
 import sys
 from pathlib import Path
 
 import numpy as np
 
-sys.path[:0] = [str(Path(__file__).resolve().parents[2]), str(Path(__file__).resolve().parent)]
+sys.path[:0] = [
+    str(Path(__file__).resolve().parents[2]),
+    str(Path(__file__).resolve().parent),
+]
 import checkpoint as C
 
 ROLES = ("gate_proj", "up_proj", "down_proj")
@@ -43,8 +46,12 @@ def _entries(ck: C.Checkpoint, layer: int):
 
 def _dequant(ent):
     wp, wo, wdt, (rows, cols), sp, so, sdt, ssh = ent
-    codes = np.fromfile(wp, dtype=np.uint8, count=rows * cols, offset=wo).reshape(rows, cols)
-    sc = np.fromfile(sp, dtype="<f4" if sdt == "F32" else "<u2", count=ssh[0] * ssh[1], offset=so)
+    codes = np.fromfile(wp, dtype=np.uint8, count=rows * cols, offset=wo).reshape(
+        rows, cols
+    )
+    sc = np.fromfile(
+        sp, dtype="<f4" if sdt == "F32" else "<u2", count=ssh[0] * ssh[1], offset=so
+    )
     if sdt == "BF16":
         sc = C.S._bf16_to_f32(sc.view("<u2"))
     return C.fp8_block_dequant(codes, sc.reshape(ssh), np.arange(rows), cols)
@@ -63,14 +70,20 @@ def _nvfp4_dequant(x: np.ndarray) -> np.ndarray:
 
 def _layer_job(args):
     layer, entries, threshold = args
-    acc = {r: [0.0, 0.0, 0.0] for r in ROLES}   # [ternary sq err, nvfp4 sq err, w sq sum]
+    acc = {
+        r: [0.0, 0.0, 0.0] for r in ROLES
+    }  # [ternary sq err, nvfp4 sq err, w sq sum]
     for ex in entries:
         for r, ent in zip(ROLES, ex):
             x = _dequant(ent)
             if not np.isfinite(x).all():
                 return f"layer {layer} {r}: non-finite weight"
             scale = np.abs(x).mean(axis=1, keepdims=True)
-            q = np.where(x > threshold * scale, scale, np.where(x < -threshold * scale, -scale, 0.0)).astype(np.float32)
+            q = np.where(
+                x > threshold * scale,
+                scale,
+                np.where(x < -threshold * scale, -scale, 0.0),
+            ).astype(np.float32)
             b = _nvfp4_dequant(x)
             w2 = float(np.sum(x.astype(np.float64) ** 2))
             acc[r][0] += float(np.sum((q.astype(np.float64) - x) ** 2))
@@ -87,7 +100,9 @@ def _parse_layers(s: str) -> list[int]:
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--checkpoint", required=True)
     ap.add_argument("--layers", default="0-39")
     ap.add_argument("--workers", type=int, default=min(24, multiprocessing.cpu_count()))
@@ -103,9 +118,14 @@ def main():
             if isinstance(res, str):
                 raise SystemExit(res)
             l, acc = res
-            print(f"layer {l:2d}: " + "  ".join(
-                f"{r} relmse tern {acc[r][0] / acc[r][2]:.5f} nvfp4 {acc[r][1] / acc[r][2]:.5f} ratio {acc[r][0] / acc[r][1]:.2f}"
-                for r in ROLES), flush=True)
+            print(
+                f"layer {l:2d}: "
+                + "  ".join(
+                    f"{r} relmse tern {acc[r][0] / acc[r][2]:.5f} nvfp4 {acc[r][1] / acc[r][2]:.5f} ratio {acc[r][0] / acc[r][1]:.2f}"
+                    for r in ROLES
+                ),
+                flush=True,
+            )
             for r in ROLES:
                 for i in range(3):
                     tot[r][i] += acc[r][i]
@@ -115,10 +135,19 @@ def main():
         t, n, w = tot[r]
         ratio = t / n
         ratios.append(ratio)
-        print(f"{r:10s}: relative MSE ternary {t / w:.5f}, NVFP4 {n / w:.5f}, ratio ternary/NVFP4 {ratio:.2f}")
+        print(
+            f"{r:10s}: relative MSE ternary {t / w:.5f}, NVFP4 {n / w:.5f}, ratio ternary/NVFP4 {ratio:.2f}"
+        )
     overall = sum(tot[r][0] for r in ROLES) / sum(tot[r][1] for r in ROLES)
     print(f"overall ternary/NVFP4 MSE ratio: {overall:.2f}")
-    print("M6.1 verdict: " + ("PROCEED (ratio <= 2)" if overall <= 2.0 else "STOP (ternary PTQ not viable without QAT)"))
+    print(
+        "M6.1 verdict: "
+        + (
+            "PROCEED (ratio <= 2)"
+            if overall <= 2.0
+            else "STOP (ternary PTQ not viable without QAT)"
+        )
+    )
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ DIR holds preset.json and runs/<model slug>/<id>.json, one row per file. Every f
 by its content (the id of row_id) and in the folder of its model's slug, and no two files may hold the same setup.
 --fix rewrites the files that are valid JSON in the house format, then validates.
 """
+
 import hashlib
 import json
 import math
@@ -16,24 +17,74 @@ import sys
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
-REQUIRED = {"submitter", "date", "commit", "preset", "model", "gpus", "ram_gib", "os",
-            "quant", "kv", "prefill_16k_tps", "prefill_64k_tps", "decode_tps"}
-TESTS = ("conv", "struct", "prose")   # the decode fixtures of the preset
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
+REQUIRED = {
+    "submitter",
+    "date",
+    "commit",
+    "preset",
+    "model",
+    "gpus",
+    "ram_gib",
+    "os",
+    "quant",
+    "kv",
+    "prefill_16k_tps",
+    "prefill_64k_tps",
+    "decode_tps",
+}
+TESTS = ("conv", "struct", "prose")  # the decode fixtures of the preset
 TEST_TPS = tuple(f"decode_{t}_tps" for t in TESTS)
 TEST_ACCEPT = tuple(f"accept_{t}_pct" for t in TESTS)
 TEST_DRAFT = tuple(f"draft_len_{t}" for t in TESTS)
-OPTIONAL = {"notes", "cpu", "ram_gbps", "engine_args", "engine_version", *TEST_TPS, *TEST_ACCEPT, *TEST_DRAFT}
+OPTIONAL = {
+    "notes",
+    "cpu",
+    "ram_gbps",
+    "engine_args",
+    "engine_version",
+    *TEST_TPS,
+    *TEST_ACCEPT,
+    *TEST_DRAFT,
+}
 GPU_KEYS = {"name", "vram_gib", "power_w", "pcie", "h2d_gbps"}
 PCIE = re.compile(r"[1-9](\.0)? x(1|2|4|8|16|32)")
 PLACEHOLDER = "YOUR_NAME"
 CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 SYSTEMS = ("Linux", "Windows", "WSL2")
-MODELS = ("Qwen3.8-Flash-Next", "Qwen3.8-27B", "Qwen3.6-35B-A3B", "Qwen4-35B-A3B", "DeepSeek-V4.1-Flash", "Hy4-flash", "Inkling-2-Mini", "ERNIE-5.5-Flash",
-          "Gemma-4-26B-A4B", "Gemma-4-31B", "Gemma-4-12B", "GLM-5.3-Flash", "NemoChonk-Nano-95B-A7B-Preview",
-          "Nemotron-Labs-Cascade-3-30B-A3B", "Nemotron-3.5-Bolt-E2B", "Nemotron-3.5-Bolt-E4B",
-          "Muse-Glimmer-1.5-30B", "Nemotron-3.5-Bolt-74B-A9B")   # the model names of engine/src/program/model_registry.cpp (tools/HosoVerify/tests/Python/test_model_registry.py compares)
-KV_FORMATS = ("fp16", "int8", "nvfp4", "q4_0", "k8v4", "k8v5", "fp8+fp4", "fp8")  # the cache formats the engine reports (DeepSeek --kv fp8 is fp8+fp4)
+MODELS = (
+    "Qwen3.8-Flash-Next",
+    "Qwen3.8-27B",
+    "Qwen3.6-35B-A3B",
+    "Qwen4-35B-A3B",
+    "DeepSeek-V4.1-Flash",
+    "Hy4-flash",
+    "Inkling-2-Mini",
+    "ERNIE-5.5-Flash",
+    "Gemma-4-26B-A4B",
+    "Gemma-4-31B",
+    "Gemma-4-12B",
+    "GLM-5.3-Flash",
+    "NemoChonk-Nano-95B-A7B-Preview",
+    "Nemotron-Labs-Cascade-3-30B-A3B",
+    "Nemotron-3.5-Bolt-E2B",
+    "Nemotron-3.5-Bolt-E4B",
+    "Muse-Glimmer-1.5-30B",
+    "Nemotron-3.5-Bolt-74B-A9B",
+)  # the model names of engine/src/program/model_registry.cpp (tools/HosoVerify/tests/Python/test_model_registry.py compares)
+KV_FORMATS = (
+    "fp16",
+    "int8",
+    "nvfp4",
+    "q4_0",
+    "k8v4",
+    "k8v5",
+    "fp8+fp4",
+    "fp8",
+)  # the cache formats the engine reports (DeepSeek --kv fp8 is fp8+fp4)
 
 
 def _reject_constant(token):
@@ -92,7 +143,9 @@ def check_row(r, err):
         if not is_text(r["submitter"]):
             err("submitter must be a non-empty string")
         elif r["submitter"].strip().upper() == PLACEHOLDER:
-            err(f"submitter is still the placeholder {PLACEHOLDER}; use the name you want shown")
+            err(
+                f"submitter is still the placeholder {PLACEHOLDER}; use the name you want shown"
+            )
         elif len(r["submitter"]) > 40:
             err("submitter must be at most 40 characters")
         elif CONTROL.search(r["submitter"]):
@@ -105,17 +158,26 @@ def check_row(r, err):
         if ok:
             try:
                 import datetime
+
                 datetime.date.fromisoformat(d)
             except ValueError:
                 ok = False
         if not ok:
             err("date must be a real date as YYYY-MM-DD")
-    if "commit" in r and not (isinstance(r["commit"], str) and re.fullmatch(r"[0-9a-fA-F]{7,40}", r["commit"])):
+    if "commit" in r and not (
+        isinstance(r["commit"], str) and re.fullmatch(r"[0-9a-fA-F]{7,40}", r["commit"])
+    ):
         err("commit must be 7-40 hex characters")
     if "preset" in r and not is_text(r["preset"]):
         err("preset must be a non-empty string")
-    if "engine_version" in r and not (is_text(r["engine_version"]) and len(r["engine_version"]) <= 64 and not CONTROL.search(r["engine_version"])):
-        err("engine_version must be a non-empty version string of at most 64 characters, without control characters")
+    if "engine_version" in r and not (
+        is_text(r["engine_version"])
+        and len(r["engine_version"]) <= 64
+        and not CONTROL.search(r["engine_version"])
+    ):
+        err(
+            "engine_version must be a non-empty version string of at most 64 characters, without control characters"
+        )
     if "gpus" in r:
         g = r["gpus"]
         if not isinstance(g, list) or not g:
@@ -123,18 +185,35 @@ def check_row(r, err):
         else:
             for k, x in enumerate(g):
                 check_gpu(x, k, err)
-    for key in ("ram_gib", "prefill_16k_tps", "prefill_64k_tps", "decode_tps", *TEST_TPS, *TEST_DRAFT):
+    for key in (
+        "ram_gib",
+        "prefill_16k_tps",
+        "prefill_64k_tps",
+        "decode_tps",
+        *TEST_TPS,
+        *TEST_DRAFT,
+    ):
         if key in r and not is_pos(r[key]):
             err(f"{key} must be a number > 0")
     for key in TEST_ACCEPT:
         if key in r and not (is_num(r[key]) and 0 <= r[key] <= 100):
             err(f"{key} must be a number from 0 to 100")
-    if "engine_args" in r and not (is_text(r["engine_args"]) and len(r["engine_args"]) <= 300 and not CONTROL.search(r["engine_args"])):
-        err("engine_args must be a non-empty string of at most 300 characters, without control characters")
+    if "engine_args" in r and not (
+        is_text(r["engine_args"])
+        and len(r["engine_args"]) <= 300
+        and not CONTROL.search(r["engine_args"])
+    ):
+        err(
+            "engine_args must be a non-empty string of at most 300 characters, without control characters"
+        )
     if "ram_gbps" in r and not is_pos(r["ram_gbps"]):
         err("ram_gbps must be a number > 0")
-    if "cpu" in r and not (is_text(r["cpu"]) and len(r["cpu"]) <= 80 and not CONTROL.search(r["cpu"])):
-        err("cpu must be a non-empty string of at most 80 characters, without control characters")
+    if "cpu" in r and not (
+        is_text(r["cpu"]) and len(r["cpu"]) <= 80 and not CONTROL.search(r["cpu"])
+    ):
+        err(
+            "cpu must be a non-empty string of at most 80 characters, without control characters"
+        )
     if "os" in r and r["os"] not in SYSTEMS:
         err("os must be one of " + ", ".join(SYSTEMS))
     if "quant" in r and not is_text(r["quant"]):
@@ -147,9 +226,29 @@ def check_row(r, err):
         err("notes must be a string of at most 200 characters")
 
 
-ROW_ORDER = ("submitter", "date", "commit", "engine_version", "preset", "model", "gpus", "ram_gib", "cpu", "ram_gbps", "os",
-             "quant", "kv", "prefill_16k_tps", "prefill_64k_tps", "decode_tps", *TEST_TPS, *TEST_ACCEPT, *TEST_DRAFT,
-             "engine_args", "notes")
+ROW_ORDER = (
+    "submitter",
+    "date",
+    "commit",
+    "engine_version",
+    "preset",
+    "model",
+    "gpus",
+    "ram_gib",
+    "cpu",
+    "ram_gbps",
+    "os",
+    "quant",
+    "kv",
+    "prefill_16k_tps",
+    "prefill_64k_tps",
+    "decode_tps",
+    *TEST_TPS,
+    *TEST_ACCEPT,
+    *TEST_DRAFT,
+    "engine_args",
+    "notes",
+)
 GPU_ORDER = ("name", "vram_gib", "power_w", "pcie", "h2d_gbps")
 RUNS_DIR = "runs"
 PRESET_FILE = "preset.json"
@@ -162,7 +261,10 @@ def ordered(d, order):
     """Known keys in the fixed order, unknown keys after them in file order."""
     if not isinstance(d, dict):
         return d
-    return {**{k: d[k] for k in order if k in d}, **{k: v for k, v in d.items() if k not in order}}
+    return {
+        **{k: d[k] for k in order if k in d},
+        **{k: v for k, v in d.items() if k not in order},
+    }
 
 
 def canonical_row(row):
@@ -192,17 +294,30 @@ def row_id(row):
     rule compares, taken as exact values: the submitter in ASCII lower case, model, quant, cpu, ram_gib, os and every
     GPU's name, vram_gib and power_w. A field the row lacks is empty. The text hashed is a compact JSON array, numbers
     as "%.0f" and strings quoted as json_quote in community_row.cpp does, so the bench computes the same id."""
+
     def q(v):
         return json.dumps(v if isinstance(v, str) else "", ensure_ascii=False)
 
     def n(v):
         return "%.0f" % v if is_num(v) else ""
+
     gpus = row.get("gpus")
     gpus = [g for g in gpus if isinstance(g, dict)] if isinstance(gpus, list) else []
     sub = row.get("submitter")
-    parts = [q(lower_ascii(sub) if isinstance(sub, str) else ""), q(row.get("model")), q(row.get("quant")), q(row.get("cpu")),
-             n(row.get("ram_gib")), q(row.get("os")),
-             "[" + ",".join(f"[{q(g.get('name'))},{n(g.get('vram_gib'))},{n(g.get('power_w'))}]" for g in gpus) + "]"]
+    parts = [
+        q(lower_ascii(sub) if isinstance(sub, str) else ""),
+        q(row.get("model")),
+        q(row.get("quant")),
+        q(row.get("cpu")),
+        n(row.get("ram_gib")),
+        q(row.get("os")),
+        "["
+        + ",".join(
+            f"[{q(g.get('name'))},{n(g.get('vram_gib'))},{n(g.get('power_w'))}]"
+            for g in gpus
+        )
+        + "]",
+    ]
     text = "[" + ",".join(parts) + "]"
     return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()[:ID_LEN]
 
@@ -216,23 +331,33 @@ def same_setup(a, b):
     """True when two rows are one setup: submitter (ASCII case-insensitive), model, quant, every GPU (name, vram_gib,
     power_w, in order), cpu, ram_gib and os all match. A field missing from either row matches; kv is not compared (the
     preset fixes it and only the engine version changes it)."""
+
     def eq(x, y):
         if x is None or y is None:
             return True
         if isinstance(x, str) and isinstance(y, str):
             return x == y
         return is_num(x) and is_num(y) and x == y
+
     sa, sb = a.get("submitter"), b.get("submitter")
     if isinstance(sa, str) and isinstance(sb, str):
         sa, sb = lower_ascii(sa), lower_ascii(sb)
-    if not all(eq(x, y) for x, y in ((sa, sb), *((a.get(k), b.get(k)) for k in ("model", "quant", "cpu", "ram_gib", "os")))):
+    if not all(
+        eq(x, y)
+        for x, y in (
+            (sa, sb),
+            *((a.get(k), b.get(k)) for k in ("model", "quant", "cpu", "ram_gib", "os")),
+        )
+    ):
         return False
     ga, gb = a.get("gpus"), b.get("gpus")
     if isinstance(ga, list) and isinstance(gb, list):
         if len(ga) != len(gb):
             return False
         for x, y in zip(ga, gb):
-            if not (isinstance(x, dict) and isinstance(y, dict)) or not all(eq(x.get(k), y.get(k)) for k in ("name", "vram_gib", "power_w")):
+            if not (isinstance(x, dict) and isinstance(y, dict)) or not all(
+                eq(x.get(k), y.get(k)) for k in ("name", "vram_gib", "power_w")
+            ):
                 return False
     return True
 
@@ -261,10 +386,14 @@ def list_runs(root):
             continue
         for name in sorted(os.listdir(d)):
             full = os.path.join(d, name)
-            if os.path.isfile(full) and re.fullmatch(r"[0-9a-f]{%d}\.json" % ID_LEN, name):
+            if os.path.isfile(full) and re.fullmatch(
+                r"[0-9a-f]{%d}\.json" % ID_LEN, name
+            ):
                 found.append((f"{rel}/{name}", full))
             else:
-                problems.append(f"{rel}/{name}: not a run file (<{ID_LEN} hex digits>.json)")
+                problems.append(
+                    f"{rel}/{name}: not a run file (<{ID_LEN} hex digits>.json)"
+                )
     return found, problems
 
 
@@ -285,7 +414,9 @@ def check_file(rel, text, err):
     if not problems:
         want = run_path(row)
         if rel.split("/", 1)[1] != want:
-            err(f"the file belongs at {RUNS_DIR}/{want} (the model's folder and the id of its setup)")
+            err(
+                f"the file belongs at {RUNS_DIR}/{want} (the model's folder and the id of its setup)"
+            )
     if text != canonical_row(row):
         err(f"not in the house format; run: {FIX_HINT}")
     return row
@@ -315,14 +446,22 @@ def check_dir(root, fix=False):
     try:
         text = read_text(pp)
         data = loads_strict(text)
-        if not isinstance(data, dict) or set(data) != {"preset"} or not is_text(data["preset"]):
-            problems.append(f"{PRESET_FILE}: must be an object with one key, 'preset', a non-empty string")
+        if (
+            not isinstance(data, dict)
+            or set(data) != {"preset"}
+            or not is_text(data["preset"])
+        ):
+            problems.append(
+                f"{PRESET_FILE}: must be an object with one key, 'preset', a non-empty string"
+            )
         elif text != canonical_preset(data["preset"]):
             if fix:
                 write_text(pp, canonical_preset(data["preset"]))
                 rewritten += 1
             else:
-                problems.append(f"{PRESET_FILE}: not in the house format; run: {FIX_HINT}")
+                problems.append(
+                    f"{PRESET_FILE}: not in the house format; run: {FIX_HINT}"
+                )
     except (OSError, ValueError) as e:
         problems.append(f"{PRESET_FILE}: {e}")
     # one run per setup: the same submitter, model, quant and hardware (a missing field matches, so a row from before
@@ -330,12 +469,16 @@ def check_dir(root, fix=False):
     buckets = {}
     for rel, row in rows:
         if isinstance(row.get("submitter"), str):
-            buckets.setdefault((row.get("model"), lower_ascii(row["submitter"])), []).append((rel, row))
+            buckets.setdefault(
+                (row.get("model"), lower_ascii(row["submitter"])), []
+            ).append((rel, row))
     for group in buckets.values():
         for i, (rel, row) in enumerate(group):
             first = next((o for o, orow in group[:i] if same_setup(orow, row)), None)
             if first is not None:
-                problems.append(f"{rel}: same submitter, model, quant and hardware as {first}: update that run (the same file) instead")
+                problems.append(
+                    f"{rel}: same submitter, model, quant and hardware as {first}: update that run (the same file) instead"
+                )
     if fix and rewritten:
         print(f"{rewritten} file(s) rewritten in the house format")
     return problems, rows

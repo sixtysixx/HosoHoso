@@ -13,6 +13,7 @@ rows go through the split prompt path, and checks the reply decodes to text.
 The engine is driven over its stdin protocol; it needs two sm_120 cards. Exits 77 when the pack is missing or fewer
 than two GPUs are present.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -41,17 +42,32 @@ def png_solid(w: int, h: int, rgb: tuple[int, int, int]) -> bytes:
     raw = row * h
 
     def chunk(tag: bytes, data: bytes) -> bytes:
-        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+        return (
+            struct.pack(">I", len(data))
+            + tag
+            + data
+            + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+        )
 
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) +
-            chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(raw, 9))
+        + chunk(b"IEND", b"")
+    )
 
 
 class Engine:
     def __init__(self, cmd: list[str], log_path: Path, model: str):
         self.log = open(log_path, "w")
-        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log,
-                                  text=True, bufsize=1)
+        self.p = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=self.log,
+            text=True,
+            bufsize=1,
+        )
         while True:
             line = self.p.stdout.readline()
             if not line:
@@ -130,17 +146,40 @@ class Engine:
 
 def gpu_count() -> int:
     try:
-        out = subprocess.run(["nvidia-smi", "--query-gpu=index", "--format=csv,noheader"],
-                             capture_output=True, text=True, timeout=30)
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=index", "--format=csv,noheader"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         return len([l for l in out.stdout.splitlines() if l.strip()])
     except Exception:
         return 0
 
 
 def cmd(args, extra: list[str]) -> list[str]:
-    return [args.engine, "--model", args.model, "--serve", "--gpu", "0,1", "--gpu-mode", "split",
-            "--gpu-share", "1,1", "--kv", "int8", "--max-context", "8192", "--max-running", "1",
-            "--prompt-cache", "1", "--vision", *extra]
+    return [
+        args.engine,
+        "--model",
+        args.model,
+        "--serve",
+        "--gpu",
+        "0,1",
+        "--gpu-mode",
+        "split",
+        "--gpu-share",
+        "1,1",
+        "--kv",
+        "int8",
+        "--max-context",
+        "8192",
+        "--max-running",
+        "1",
+        "--prompt-cache",
+        "1",
+        "--vision",
+        *extra,
+    ]
 
 
 def self_pad(eng: Engine) -> int:
@@ -149,7 +188,9 @@ def self_pad(eng: Engine) -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("engine")
     ap.add_argument("model")
     args, extra = ap.parse_known_args()
@@ -186,7 +227,9 @@ def main() -> int:
             # the picture's rows through the split prompt path: the pads at the vision markers get its rows
             pad = self_pad(eng)
             pads = ",".join([str(pad)] * n)
-            prompt = f"{VISION_START}{pads}{VISION_END}\nDescribe the colour in one word."
+            prompt = (
+                f"{VISION_START}{pads}{VISION_END}\nDescribe the colour in one word."
+            )
             media = eng.geni(prompt, emb, 24)
             caption = eng.text(media)
             if not caption:

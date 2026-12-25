@@ -6,6 +6,7 @@ arithmetic, as the engine's quantizer (hc8_quant_kernel) computes them.
 
     blob = hc8.section(read, dense_index_text, mtp_index_text)   # read(section, offset, size) -> bytes
 """
+
 from __future__ import annotations
 
 import re
@@ -14,8 +15,8 @@ import struct
 import numpy as np
 
 G8 = 32
-HEADER = struct.Struct("<8sII")                 # magic, version, n_entries
-ENTRY = struct.Struct("<128sIIIIQQ")             # name, rows, cols, srow, reserved, offset, bytes
+HEADER = struct.Struct("<8sII")  # magic, version, n_entries
+ENTRY = struct.Struct("<128sIIIIQQ")  # name, rows, cols, srow, reserved, offset, bytes
 MAGIC = b"SWAGGIF8"
 LEGACY_MAGIC = bytes.fromhex("424153414c544838")
 VERSION = 1
@@ -52,7 +53,11 @@ def quantize(w: np.ndarray) -> bytes:
 
 def table(copies: list[tuple[str, int, int, bytes]]) -> bytes:
     """The section from (name, rows, cols, copy) in order."""
-    at = (HEADER.size + len(copies) * ENTRY.size + DATA_ALIGN - 1) // DATA_ALIGN * DATA_ALIGN
+    at = (
+        (HEADER.size + len(copies) * ENTRY.size + DATA_ALIGN - 1)
+        // DATA_ALIGN
+        * DATA_ALIGN
+    )
     entries, data = [], []
     for name, rows, cols, blob in copies:
         nb = name.encode()
@@ -78,8 +83,10 @@ def read_table(blob: bytes) -> dict[str, tuple[int, int, int, bytes]]:
         raise Hc8Error("bad magic or version")
     out = {}
     for i in range(n):
-        name, rows, cols, srow, _, off, nb = ENTRY.unpack_from(blob, HEADER.size + i * ENTRY.size)
-        out[name.rstrip(b"\0").decode()] = (rows, cols, srow, blob[off:off + nb])
+        name, rows, cols, srow, _, off, nb = ENTRY.unpack_from(
+            blob, HEADER.size + i * ENTRY.size
+        )
+        out[name.rstrip(b"\0").decode()] = (rows, cols, srow, blob[off : off + nb])
     return out
 
 
@@ -95,16 +102,23 @@ def _dense_rows(index_text: str) -> dict[str, list[str]]:
 def _main_names(rows: dict) -> list[str]:
     """The model's hyper-connection matrices in the engine's order: per layer attn then ffn (down, up, inject), then the
     output head's down and up."""
-    layers = sorted({int(m.group(1)) for n in rows for m in [re.match(r"blk\.(\d+)\.hc_", n)] if m})
-    names = [f"blk.{l}.hc_{p}_{w}.weight" for l in layers for p in ("attn", "ffn") for w in ("down", "up", "inject")]
+    layers = sorted(
+        {int(m.group(1)) for n in rows for m in [re.match(r"blk\.(\d+)\.hc_", n)] if m}
+    )
+    names = [
+        f"blk.{l}.hc_{p}_{w}.weight"
+        for l in layers
+        for p in ("attn", "ffn")
+        for w in ("down", "up", "inject")
+    ]
     names += ["output_hc_down.weight", "output_hc_up.weight"]
     return [n for n in names if n in rows]
 
 
 def _bf16(raw: bytes, kind: int, rows: int, cols: int, name: str) -> np.ndarray:
-    if kind == 4:                                 # bf16 as stored
+    if kind == 4:  # bf16 as stored
         a = np.frombuffer(raw, dtype="<u2")
-    elif kind == 1:                               # bf16 promoted to f32: the high 16 bits
+    elif kind == 1:  # bf16 promoted to f32: the high 16 bits
         a = (np.frombuffer(raw, dtype="<u4") >> 16).astype(np.uint16)
     else:
         raise Hc8Error(f"{name} is dense index kind {kind}, not bf16")
@@ -132,14 +146,22 @@ def _matrices(dense_index: bytes, mtp_index: bytes | None):
 
 def section(read, dense_index: bytes, mtp_index: bytes | None) -> bytes:
     """The `hc8` section of a pack: `read(section, offset, size)` reads the pack's `dense` and `mtp/dense` bytes."""
-    return table([(name, r, c, quantize(_bf16(read(sec, off, nb), kind, r, c, name)))
-                  for name, sec, off, nb, kind, r, c in _matrices(dense_index, mtp_index)])
+    return table(
+        [
+            (name, r, c, quantize(_bf16(read(sec, off, nb), kind, r, c, name)))
+            for name, sec, off, nb, kind, r, c in _matrices(dense_index, mtp_index)
+        ]
+    )
 
 
 def size(dense_index: bytes, mtp_index: bytes | None) -> int:
     """The byte count `section` returns for these indexes, without reading a matrix."""
     shapes = [(r, c) for _, _, _, _, _, r, c in _matrices(dense_index, mtp_index)]
-    end = at = (HEADER.size + len(shapes) * ENTRY.size + DATA_ALIGN - 1) // DATA_ALIGN * DATA_ALIGN
+    end = at = (
+        (HEADER.size + len(shapes) * ENTRY.size + DATA_ALIGN - 1)
+        // DATA_ALIGN
+        * DATA_ALIGN
+    )
     for r, c in shapes:
         if c % G8:
             raise Hc8Error(f"{c} columns are not whole groups of {G8}")

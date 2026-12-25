@@ -1,4 +1,5 @@
 """Tokenizer helpers: the byte tokenizer used without a model, streaming detokenizing and stop strings."""
+
 from __future__ import annotations
 
 import codecs
@@ -9,10 +10,18 @@ IM_END = "<|im_end|>"
 
 class ByteTokenizer:
     """Tiny stand-in tokenizer for tests without the pack: one id per UTF-8 byte, specials as ids >= 256."""
-    SPECIALS = ["<|im_start|>", "<|im_end|>", "<|endoftext|>", "<|vision_start|>", "<|image_pad|>", "<|vision_end|>",
-                "<|video_pad|>"]
 
-    ALWAYS = ()                                     # specials matched without parse_special
+    SPECIALS = [
+        "<|im_start|>",
+        "<|im_end|>",
+        "<|endoftext|>",
+        "<|vision_start|>",
+        "<|image_pad|>",
+        "<|vision_end|>",
+        "<|video_pad|>",
+    ]
+
+    ALWAYS = ()  # specials matched without parse_special
 
     @property
     def control_tokens(self):
@@ -23,8 +32,11 @@ class ByteTokenizer:
         out, i = [], 0
         while i < len(text):
             for k, s in enumerate(self.SPECIALS):
-                if (parse_special or s in self.ALWAYS) and text.startswith(s, i) and not any(
-                        a <= i < b for a, b in plain):
+                if (
+                    (parse_special or s in self.ALWAYS)
+                    and text.startswith(s, i)
+                    and not any(a <= i < b for a, b in plain)
+                ):
                     out.append(256 + k)
                     i += len(s)
                     break
@@ -45,8 +57,11 @@ def control_literals(tok) -> list[str]:
     named = getattr(tok, "control_tokens", None)
     if named is not None:
         return list(named)
-    return [s for s in getattr(tok, "special_tokens", ()) if s and
-            tok.encode(s, parse_special=False) != tok.encode(s, parse_special=True)]
+    return [
+        s
+        for s in getattr(tok, "special_tokens", ())
+        if s and tok.encode(s, parse_special=False) != tok.encode(s, parse_special=True)
+    ]
 
 
 class Detokenizer:
@@ -57,7 +72,11 @@ class Detokenizer:
     def __init__(self, tok, marks=None):
         self.tok, self.ids, self.sent = tok, [], 0
         self.marks = marks or {}
-        self.inc = codecs.getincrementaldecoder("utf-8")(errors="replace") if hasattr(tok, "token_bytes") else None
+        self.inc = (
+            codecs.getincrementaldecoder("utf-8")(errors="replace")
+            if hasattr(tok, "token_bytes")
+            else None
+        )
 
     def pending(self) -> bool:
         """A character is split across the tokens so far: its first bytes are held."""
@@ -67,10 +86,10 @@ class Detokenizer:
 
     def push(self, t: int) -> str:
         mark = self.marks.get(t)
-        if mark is not None:                # a split character before it is cut there
+        if mark is not None:  # a split character before it is cut there
             if self.inc is not None:
                 return self.inc.decode(b"", final=True) + mark
-            held = self.tok.decode(self.ids)[self.sent:]
+            held = self.tok.decode(self.ids)[self.sent :]
             self.ids, self.sent = [], 0
             return held + mark
         if self.inc is not None:
@@ -79,11 +98,11 @@ class Detokenizer:
         text = self.tok.decode(self.ids)
         if text.endswith("�"):
             return ""
-        delta, self.sent = text[self.sent:], len(text)
+        delta, self.sent = text[self.sent :], len(text)
         return delta
 
 
-OPENAI_MAX_STOP = 4                                  # OpenAI's `stop` limit
+OPENAI_MAX_STOP = 4  # OpenAI's `stop` limit
 
 
 def stop_strings(req: dict) -> list[str]:
@@ -123,15 +142,15 @@ class StopMatcher:
                 first = (i, s)
         if first is not None:
             self.held, self.hit = "", first[1]
-            return buf[:first[0]]
-        keep = 0                                      # longest end of buf that starts a stop string
+            return buf[: first[0]]
+        keep = 0  # longest end of buf that starts a stop string
         for s in self.stops:
             for k in range(min(len(s) - 1, len(buf)), keep, -1):
                 if buf.endswith(s[:k]):
                     keep = k
                     break
-        self.held = buf[len(buf) - keep:] if keep else ""
-        return buf[:len(buf) - keep]
+        self.held = buf[len(buf) - keep :] if keep else ""
+        return buf[: len(buf) - keep]
 
     def flush(self) -> str:
         held, self.held = self.held, ""

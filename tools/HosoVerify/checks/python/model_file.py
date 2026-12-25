@@ -1,17 +1,18 @@
 """Read and write the .hosohoso model file (the layout in engine/include/hosohoso/core/model_format.hpp).
 
-    w = ModelWriter(path)
-    w.add_bytes("meta", json_bytes)
-    w.add_file("experts", "/path/experts.bin")        # streamed and hashed while copied
-    w.add_chunks("dense", chunk_iterator)             # streamed
-    w.close()
+w = ModelWriter(path)
+w.add_bytes("meta", json_bytes)
+w.add_file("experts", "/path/experts.bin")        # streamed and hashed while copied
+w.add_chunks("dense", chunk_iterator)             # streamed
+w.close()
 
-    m = ModelFile(path)                               # version 2 only; versions=(1,) for the migration's input
-    m.names(); m.section("meta") -> (offset, bytes); m.read("meta") -> bytes; m.verify("dense") -> bool
+m = ModelFile(path)                               # version 2 only; versions=(1,) for the migration's input
+m.names(); m.section("meta") -> (offset, bytes); m.read("meta") -> bytes; m.verify("dense") -> bool
 
-    append_section(path, "name", "/path/source", new_meta, undo_dir)   # no other section moves or changes
-    undo_append(path, undo_dir)
+append_section(path, "name", "/path/source", new_meta, undo_dir)   # no other section moves or changes
+undo_append(path, undo_dir)
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -20,16 +21,19 @@ import struct
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 MAGIC = b"SWAGGIF8"
 LEGACY_MAGIC = bytes.fromhex("424153414c544d46")
 VERSION = 2
 MIGRATION = "tools/HosoMigrate/hosohoso_v1_to_v2.py"
 SECTION_ALIGN = 2 << 20
 HEADER_BYTES = 64 << 10
-TENSOR_ALIGN = 4096                            # inside the `gguf` section
-HEADER = struct.Struct("<8sIIQ40s")           # 64 bytes
-ENTRY = struct.Struct("<64sQQ32s16s")         # 128 bytes
+TENSOR_ALIGN = 4096  # inside the `gguf` section
+HEADER = struct.Struct("<8sIIQ40s")  # 64 bytes
+ENTRY = struct.Struct("<64sQQ32s16s")  # 128 bytes
 MAX_SECTIONS = (HEADER_BYTES - HEADER.size) // ENTRY.size
 COPY_CHUNK = 64 << 20
 
@@ -74,7 +78,9 @@ class ModelWriter:
         self.f.write(data)
         self.entries.append((name, off, len(data), hashlib.sha256(data).digest()))
 
-    def add_file(self, name: str, src: str, offset: int = 0, size: int | None = None) -> None:
+    def add_file(
+        self, name: str, src: str, offset: int = 0, size: int | None = None
+    ) -> None:
         """Copy `size` bytes of `src` from `offset` (the whole rest of the file by default)."""
         off = self._start(name)
         h = hashlib.sha256()
@@ -130,7 +136,9 @@ class ModelWriter:
                 for b in part.chunks:
                     put(b)
                 if pos - n0 != part.size:
-                    raise IOError(f"stream part: {pos - n0} bytes, expected {part.size}")
+                    raise IOError(
+                        f"stream part: {pos - n0} bytes, expected {part.size}"
+                    )
                 continue
             src, o, size = part
             left = size
@@ -166,7 +174,9 @@ def _write_zeros(f, n: int) -> None:
         n -= k
 
 
-def append_section(path: str, name: str, src: str, new_meta: bytes, undo_dir: str) -> None:
+def append_section(
+    path: str, name: str, src: str, new_meta: bytes, undo_dir: str
+) -> None:
     """Adds a section to a file without moving or changing any other: the section and `new_meta` go past the file's end,
     then one write replaces the header and table, then the old meta's bytes, now a gap, are zeroed. Until that one write the
     file reads as it did. `undo_dir` (new) keeps what undo_append restores."""
@@ -181,7 +191,9 @@ def append_section(path: str, name: str, src: str, new_meta: bytes, undo_dir: st
         if n + 1 > MAX_SECTIONS:
             raise ValueError(f"{path}: the section table is full")
         if os.path.getsize(path) != file_bytes:
-            raise ValueError(f"{path}: {os.path.getsize(path)} bytes, its table says {file_bytes}")
+            raise ValueError(
+                f"{path}: {os.path.getsize(path)} bytes, its table says {file_bytes}"
+            )
         if not m.verify("meta"):
             raise ValueError(f"{path}: its meta section does not match its hash")
         old_off, old_size = m.section("meta")
@@ -212,10 +224,17 @@ def append_section(path: str, name: str, src: str, new_meta: bytes, undo_dir: st
             end = meta_off + len(new_meta)
             _sync(f)
 
-            table = [(k, v[0], v[1], v[2]) for k, v in m.sections.items() if k != "meta"]
-            table += [(name, off, size, h.digest()), ("meta", meta_off, len(new_meta), hashlib.sha256(new_meta).digest())]
+            table = [
+                (k, v[0], v[1], v[2]) for k, v in m.sections.items() if k != "meta"
+            ]
+            table += [
+                (name, off, size, h.digest()),
+                ("meta", meta_off, len(new_meta), hashlib.sha256(new_meta).digest()),
+            ]
             new_head = HEADER.pack(magic, version, len(table), end, reserved)
-            new_head += b"".join(ENTRY.pack(k.encode(), o, b, d, b"\0" * 16) for k, o, b, d in table)
+            new_head += b"".join(
+                ENTRY.pack(k.encode(), o, b, d, b"\0" * 16) for k, o, b, d in table
+            )
             header_touched = True
             f.seek(0)
             f.write(new_head + b"\0" * (HEADER_BYTES - len(new_head)))
@@ -251,22 +270,34 @@ def undo_append(path: str, undo_dir: str) -> None:
         raise ValueError(f"{undo_dir}: not what append_section kept")
     old_sections: dict[str, tuple[int, int, bytes]] = {}
     for i in range(n):
-        raw_name, off, size, digest, _ = ENTRY.unpack_from(head, HEADER.size + i * ENTRY.size)
+        raw_name, off, size, digest, _ = ENTRY.unpack_from(
+            head, HEADER.size + i * ENTRY.size
+        )
         old_sections[raw_name.rstrip(b"\0").decode()] = (off, size, digest)
     if "meta" not in old_sections:
         raise ValueError(f"{undo_dir}: not what append_section kept")
     old_off, old_size, old_digest = old_sections["meta"]
-    if old_off + old_size > file_bytes or len(old_meta) != old_size or hashlib.sha256(old_meta).digest() != old_digest:
+    if (
+        old_off + old_size > file_bytes
+        or len(old_meta) != old_size
+        or hashlib.sha256(old_meta).digest() != old_digest
+    ):
         raise ValueError(f"{undo_dir}: meta.bin does not match header.bin")
     cur = ModelFile(path)
     for k, v in old_sections.items():
         if k != "meta" and cur.sections.get(k) != v:
             raise ValueError(f"{path}: does not match {undo_dir} (section {k})")
     if cur.sections != old_sections:
-        if len(cur.sections) != len(old_sections) + 1 or "meta" not in cur.sections or cur.section("meta")[0] < file_bytes:
+        if (
+            len(cur.sections) != len(old_sections) + 1
+            or "meta" not in cur.sections
+            or cur.section("meta")[0] < file_bytes
+        ):
             raise ValueError(f"{path}: does not match {undo_dir}")
     if os.path.getsize(path) < file_bytes:
-        raise ValueError(f"{path}: shorter than {undo_dir}'s recorded size ({file_bytes})")
+        raise ValueError(
+            f"{path}: shorter than {undo_dir}'s recorded size ({file_bytes})"
+        )
     with open(path, "r+b") as f:
         f.seek(old_off)
         f.write(old_meta)
@@ -288,13 +319,19 @@ class ModelFile:
             raise ValueError(f"{path}: not a .hosohoso model file")
         if version not in versions:
             hint = f"; upgrade it with {MIGRATION}" if version < VERSION else ""
-            raise ValueError(f"{path}: .hosohoso version {version}, this build reads version {VERSION}{hint}")
+            raise ValueError(
+                f"{path}: .hosohoso version {version}, this build reads version {VERSION}{hint}"
+            )
         self.version = version
         if os.path.getsize(path) < file_bytes:
-            raise ValueError(f"{path}: truncated ({os.path.getsize(path)} of {file_bytes} bytes)")
+            raise ValueError(
+                f"{path}: truncated ({os.path.getsize(path)} of {file_bytes} bytes)"
+            )
         self.sections: dict[str, tuple[int, int, bytes]] = {}
         for i in range(n):
-            name, off, size, digest, _ = ENTRY.unpack_from(head, HEADER.size + i * ENTRY.size)
+            name, off, size, digest, _ = ENTRY.unpack_from(
+                head, HEADER.size + i * ENTRY.size
+            )
             self.sections[name.rstrip(b"\0").decode()] = (off, size, digest)
 
     def names(self) -> list[str]:

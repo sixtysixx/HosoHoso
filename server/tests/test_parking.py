@@ -1,4 +1,5 @@
 """The model cache: the budget and LRU books, and the router parking a model it switches away from instead of ending it."""
+
 from __future__ import annotations
 
 import contextlib
@@ -6,7 +7,6 @@ import io
 import json
 import time
 import unittest
-from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
@@ -70,12 +70,12 @@ class Books(unittest.TestCase):
 
     def test_low_ram_names_the_oldest_only_when_it_is_low_and_known(self):
         c = ModelCache(1000)
-        self.assertIsNone(c.short_of_ram(10, 100))            # nothing parked
+        self.assertIsNone(c.short_of_ram(10, 100))  # nothing parked
         c.add("a", 300)
         c.add("b", 300)
         self.assertEqual(c.short_of_ram(99, 100), "a")
         self.assertIsNone(c.short_of_ram(100, 100))
-        self.assertIsNone(c.short_of_ram(None, 100))          # unreadable: nothing is guessed
+        self.assertIsNone(c.short_of_ram(None, 100))  # unreadable: nothing is guessed
 
 
 class ParkEngine(SwapEngine):
@@ -119,7 +119,10 @@ class Parking(Base):
         tok = ByteTokenizer()
         self.events = []
         self.engines = {n: ParkEngine(tok, n, self.events) for n in self.NAMES}
-        self.svcs = {n: Service(e, tok, ChatTemplate.from_file(TEMPLATE), model_name=n) for n, e in self.engines.items()}
+        self.svcs = {
+            n: Service(e, tok, ChatTemplate.from_file(TEMPLATE), model_name=n)
+            for n, e in self.engines.items()
+        }
         for n, svc in self.svcs.items():
             self.engines[n].model_path = f"/packs/{n}.hosohoso"
             svc.park_need_mib = lambda n=n: self.HELD[n]
@@ -127,9 +130,13 @@ class Parking(Base):
             svc.park_refusal = lambda floor, n=n: self.REFUSE.get(n)
         self.router = Router(list(self.svcs.values()), self.BUDGET, self.FLOOR)
         self.out = io.StringIO()
-        self.printing = mock.patch("builtins.print", lambda *a, **k: self.out.write(" ".join(map(str, a)) + "\n"))
+        self.printing = mock.patch(
+            "builtins.print",
+            lambda *a, **k: self.out.write(" ".join(map(str, a)) + "\n"),
+        )
         self.printing.start()
         from server.handler import serve
+
         self.httpd = serve(self.router, port=0)
         self.port = self.httpd.server_address[1]
 
@@ -143,16 +150,33 @@ class Parking(Base):
     def test_a_model_swapped_away_from_sleeps_and_wakes_for_its_next_turn(self):
         for name in ("A", "B", "A"):
             self.assertEqual(self.chat(name)[0], 200)
-        self.assertEqual([e for e in self.events if e[0] in ("start", "end", "sleep", "wake", "evict")],
-                         [("start", "A"), ("sleep", "A"), ("start", "B"), ("sleep", "B"), ("wake", "A")])
+        self.assertEqual(
+            [
+                e
+                for e in self.events
+                if e[0] in ("start", "end", "sleep", "wake", "evict")
+            ],
+            [
+                ("start", "A"),
+                ("sleep", "A"),
+                ("start", "B"),
+                ("sleep", "B"),
+                ("wake", "A"),
+            ],
+        )
         self.assertEqual(self.parked(), ["B"])
-        self.assertIn("parked A: 2.9 GiB in RAM, 2.9 GiB of 9.8 GiB parked", self.out.getvalue())
+        self.assertIn(
+            "parked A: 2.9 GiB in RAM, 2.9 GiB of 9.8 GiB parked", self.out.getvalue()
+        )
 
     def test_models_report_what_they_hold_parked(self):
         self.chat("A")
         self.chat("B")
         rows = {m["id"]: m for m in self.get("/v1/models")[1]["data"]}
-        self.assertEqual((rows["A"]["parked_mib"], rows["B"]["parked_mib"], rows["C"]["parked_mib"]), (3000, None, None))
+        self.assertEqual(
+            (rows["A"]["parked_mib"], rows["B"]["parked_mib"], rows["C"]["parked_mib"]),
+            (3000, None, None),
+        )
 
     def test_the_least_recently_used_is_ended_when_the_budget_is_full(self):
         self.router.cache.budget_mib = 5000
@@ -168,7 +192,10 @@ class Parking(Base):
         self.chat("B")
         self.assertEqual(self.parked(), [])
         self.assertIn(("end", "A"), self.events)
-        self.assertIn("not parked: A: it holds 2.9 GiB, over the 2.0 GiB budget, ended", self.out.getvalue())
+        self.assertIn(
+            "not parked: A: it holds 2.9 GiB, over the 2.0 GiB budget, ended",
+            self.out.getvalue(),
+        )
 
     def test_a_ram_refusal_ends_the_model_and_says_why(self):
         self.REFUSE = {"A": "RAM: 100 MiB free"}
@@ -182,8 +209,10 @@ class Parking(Base):
         self.REFUSE = {"A": RamShort(100, 3000, self.FLOOR, floor=True)}
         self.chat("A")
         self.chat("B")
-        self.assertIn("not parked: A: RAM: 100 MiB free, 3000 MiB of GPU state to hold and the 3072 MiB floor to keep, ended",
-                      self.out.getvalue())
+        self.assertIn(
+            "not parked: A: RAM: 100 MiB free, 3000 MiB of GPU state to hold and the 3072 MiB floor to keep, ended",
+            self.out.getvalue(),
+        )
 
     def test_low_ram_ends_the_least_recently_used_parked_model(self):
         for name in ("A", "B", "C"):
@@ -201,7 +230,7 @@ class Parking(Base):
     def test_a_parked_engine_that_ended_by_itself_leaves_the_books(self):
         self.chat("A")
         self.chat("B")
-        self.engines["A"].up = False                           # an idle unload
+        self.engines["A"].up = False  # an idle unload
         self.chat("C")
         self.assertEqual(self.parked(), ["B"])
         self.chat("A")
@@ -276,8 +305,12 @@ class Parking(Base):
             self.assertEqual(self.chat("B")[0], 200)
             self.assertEqual(self.parked(), [name])
             eng = self.engines[name]
-            eng.unload = mock.Mock(side_effect=AssertionError("unload must not resume a parked model"))
-            eng.close = mock.Mock(side_effect=AssertionError("close must not resume a parked model"))
+            eng.unload = mock.Mock(
+                side_effect=AssertionError("unload must not resume a parked model")
+            )
+            eng.close = mock.Mock(
+                side_effect=AssertionError("close must not resume a parked model")
+            )
             status, body = self.post(path, {"model": name})
             self.assertEqual(status, 200, body)
             self.assertEqual(json.loads(body)["status"], "unloaded")
@@ -316,8 +349,12 @@ class Parking(Base):
     def test_idle_unload_on_a_parked_model_respects_idle_for_and_evicts(self):
         self.assertEqual(self.chat("A")[0], 200)
         self.assertEqual(self.chat("B")[0], 200)
-        self.engines["A"].unload = mock.Mock(side_effect=AssertionError("unload must not resume a parked model"))
-        self.engines["A"].close = mock.Mock(side_effect=AssertionError("close must not resume a parked model"))
+        self.engines["A"].unload = mock.Mock(
+            side_effect=AssertionError("unload must not resume a parked model")
+        )
+        self.engines["A"].close = mock.Mock(
+            side_effect=AssertionError("close must not resume a parked model")
+        )
         self.svcs["A"].last_request_at = time.time()
         self.assertEqual(self.router.unload(self.svcs["A"], idle_for=60), "busy")
         self.assertEqual(self.parked(), ["A"])
@@ -333,11 +370,19 @@ class Parking(Base):
         # Service.start_idle_unload with router.unload as unloader evicts a parked model in the background.
         self.assertEqual(self.chat("C")[0], 200)
         self.assertEqual(self.chat("B")[0], 200)
-        self.engines["C"].unload = mock.Mock(side_effect=AssertionError("unload must not resume a parked model"))
-        self.engines["C"].close = mock.Mock(side_effect=AssertionError("close must not resume a parked model"))
+        self.engines["C"].unload = mock.Mock(
+            side_effect=AssertionError("unload must not resume a parked model")
+        )
+        self.engines["C"].close = mock.Mock(
+            side_effect=AssertionError("close must not resume a parked model")
+        )
         self.svcs["C"].idle_unload_s = 1
         self.svcs["C"].last_request_at = time.time() - 10
-        self.svcs["C"].start_idle_unload(unloader=lambda idle_for=None: self.router.unload(self.svcs["C"], idle_for=idle_for))
+        self.svcs["C"].start_idle_unload(
+            unloader=lambda idle_for=None: self.router.unload(
+                self.svcs["C"], idle_for=idle_for
+            )
+        )
         self.wait_until(lambda: ("evict", "C") in self.events)
         self.engines["C"].unload.assert_not_called()
         self.engines["C"].close.assert_not_called()
@@ -350,17 +395,23 @@ class FloorRefusal(unittest.TestCase):
 
     def test_a_refusal_below_the_floor_names_the_floor(self):
         svc = Service.__new__(Service)
-        with mock.patch.object(Service, "_sleep_fits", return_value=None), \
-                mock.patch.object(Service, "_gpu_state_mib", return_value=3000), \
-                mock.patch("server.service.available_ram_mib", return_value=100):
+        with (
+            mock.patch.object(Service, "_sleep_fits", return_value=None),
+            mock.patch.object(Service, "_gpu_state_mib", return_value=3000),
+            mock.patch("server.service.available_ram_mib", return_value=100),
+        ):
             why = svc.park_refusal(3072)
         self.assertIsInstance(why, RamShort)
-        self.assertEqual(why.fields, {"ram_free_mib": 100, "state_mib": 3000, "keep_mib": 3072})
+        self.assertEqual(
+            why.fields, {"ram_free_mib": 100, "state_mib": 3000, "keep_mib": 3072}
+        )
         self.assertIn("MiB floor", str(why))
 
 
 class Off(Base):
-    def test_without_a_cache_a_swap_ends_the_engine_and_the_rows_say_nothing_of_parking(self):
+    def test_without_a_cache_a_swap_ends_the_engine_and_the_rows_say_nothing_of_parking(
+        self,
+    ):
         self.chat("A")
         self.chat("B")
         self.assertIn(("end", "A"), self.events)
@@ -371,18 +422,30 @@ class Off(Base):
 
 class Setting(unittest.TestCase):
     def services(self, n=2, reserve=None):
-        return [SimpleNamespace(engine=SimpleNamespace(spawn=(None, ["--ram-reserve-mib", str(reserve)] if reserve else [])))
-                for _ in range(n)]
+        return [
+            SimpleNamespace(
+                engine=SimpleNamespace(
+                    spawn=(None, ["--ram-reserve-mib", str(reserve)] if reserve else [])
+                )
+            )
+            for _ in range(n)
+        ]
 
     def plan(self, mib, services, mock_engine=False, linux=True, total=65536):
         a = SimpleNamespace(model_cache_mib=mib, mock_engine=mock_engine)
         out = io.StringIO()
-        with contextlib.redirect_stdout(out), mock.patch("server.server.suspend.available", return_value=linux), \
-                mock.patch("server.server.meminfo_mib", return_value=total):
+        with (
+            contextlib.redirect_stdout(out),
+            mock.patch("server.server.suspend.available", return_value=linux),
+            mock.patch("server.server.meminfo_mib", return_value=total),
+        ):
             return server.model_cache_plan(a, services), out.getvalue()
 
     def refused(self, *args, **kw):
-        with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+        with (
+            contextlib.redirect_stderr(io.StringIO()) as err,
+            self.assertRaises(SystemExit),
+        ):
             self.plan(*args, **kw)
         return err.getvalue()
 
@@ -390,19 +453,27 @@ class Setting(unittest.TestCase):
         self.assertEqual(self.plan(0, self.services()), ((0, 0), ""))
         self.assertEqual(self.plan(0, self.services(1)), ((0, 0), ""))
 
-    def test_the_floor_is_the_highest_reserve_and_a_margin_and_the_start_line_says_so(self):
+    def test_the_floor_is_the_highest_reserve_and_a_margin_and_the_start_line_says_so(
+        self,
+    ):
         (budget, floor), line = self.plan(20000, self.services())
         self.assertEqual((budget, floor), (20000, 3072))
         self.assertIn("up to 20000 MiB", line)
         self.assertIn("under 3072 MiB", line)
-        self.assertEqual(self.plan(20000, self.services(reserve=8192))[0], (20000, 9216))
+        self.assertEqual(
+            self.plan(20000, self.services(reserve=8192))[0], (20000, 9216)
+        )
 
     def test_a_setting_that_cannot_work_stops_the_start(self):
         self.assertIn("0 (off) or more", self.refused(-1, self.services()))
         self.assertIn("two or more models", self.refused(100, self.services(1)))
-        self.assertIn("not --mock-engine", self.refused(100, self.services(), mock_engine=True))
+        self.assertIn(
+            "not --mock-engine", self.refused(100, self.services(), mock_engine=True)
+        )
         self.assertIn("Linux only", self.refused(100, self.services(), linux=False))
-        self.assertIn("more than this machine can park", self.refused(63000, self.services()))
+        self.assertIn(
+            "more than this machine can park", self.refused(63000, self.services())
+        )
 
 
 if __name__ == "__main__":

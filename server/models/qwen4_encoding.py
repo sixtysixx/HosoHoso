@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import copy
 import json
-import re
 from dataclasses import dataclass
 from typing import Any, ClassVar, Literal, TypeAlias
 
@@ -339,7 +338,9 @@ class Qwen4ChatEncoder:
             trainable=True,
         )
         self._sp(
-            segs, THINK_C, "asst/think",
+            segs,
+            THINK_C,
+            "asst/think",
             trainable=not (thinking_off and not reasoning_text),
         )
 

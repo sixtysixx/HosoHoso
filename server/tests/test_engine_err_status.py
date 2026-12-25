@@ -1,4 +1,5 @@
 """The engine's ERR reaches the client by cause: 400 when the request caused it, 500 when the engine failed."""
+
 from __future__ import annotations
 
 import json
@@ -8,8 +9,14 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from server.engine.errors import EngineError  # noqa: E402
@@ -24,12 +31,22 @@ ROOT = Path(__file__).resolve().parents[2]
 CTX = 4096
 FAILED = "verify: a device wait timed out (mid chain: kind 2, line 69, block 3); the window is discarded; restart the engine"
 REFUSED = "prompt (5000 tokens) + max_new (20) exceeds the context (4096)"
-KV_WHY = ("elastic KV: 700416 cells of KV (+8017 MiB) would take the expert cache below the 452 slots the next prompt "
-          "chunk needs (9734 now, 112 MiB free above the reserve)")
+KV_WHY = (
+    "elastic KV: 700416 cells of KV (+8017 MiB) would take the expert cache below the 452 slots the next prompt "
+    "chunk needs (9734 now, 112 MiB free above the reserve)"
+)
 KV_ROOM = f"context_kv_room prompt=700000: prompt (700000 tokens) exceeds the context the KV pool has room for ({KV_WHY})"
-BODIES = [("/v1/chat/completions", {"messages": [{"role": "user", "content": "hi"}], "max_tokens": 20}),
-          ("/v1/messages", {"messages": [{"role": "user", "content": "hi"}], "max_tokens": 20}),
-          ("/v1/responses", {"input": "hi", "max_output_tokens": 20})]
+BODIES = [
+    (
+        "/v1/chat/completions",
+        {"messages": [{"role": "user", "content": "hi"}], "max_tokens": 20},
+    ),
+    (
+        "/v1/messages",
+        {"messages": [{"role": "user", "content": "hi"}], "max_tokens": 20},
+    ),
+    ("/v1/responses", {"input": "hi", "max_output_tokens": 20}),
+]
 
 
 class ErrEngine(MockEngine):
@@ -42,18 +59,33 @@ class ErrEngine(MockEngine):
 
 class GrammarEndEngine(MockEngine):
     """A reply the engine ends itself: tokens, then a DONE whose finish is "error" (the grammar allowed no token)."""
+
     last = None
 
     def generate(self, ids, max_new, sampling, cancel, embeddings=None, session=None):
-        yield from self.tok.encode("{\"a\":")
-        self.last = {"generated": 3, "prompt_tokens": len(ids), "prompt_ms": 1.0, "decode_ms": 1.0, "finish": "error"}
+        yield from self.tok.encode('{"a":')
+        self.last = {
+            "generated": 3,
+            "prompt_tokens": len(ids),
+            "prompt_ms": 1.0,
+            "decode_ms": 1.0,
+            "finish": "error",
+        }
 
 
 class EngineErrStatus(unittest.TestCase):
     def test_request_err_classifies_the_text(self):
         self.assertIsInstance(request_err(FAILED), EngineError)
-        self.assertIsInstance(request_err("verify: launch: an illegal instruction was encountered"), EngineError)
-        for text in (REFUSED, "grammar: bad rule", "logit_bias: id out of range", "bad request: max_new"):
+        self.assertIsInstance(
+            request_err("verify: launch: an illegal instruction was encountered"),
+            EngineError,
+        )
+        for text in (
+            REFUSED,
+            "grammar: bad rule",
+            "logit_bias: id out of range",
+            "bad request: max_new",
+        ):
             e = request_err(text)
             self.assertIs(type(e), ValueError, text)
 
@@ -64,14 +96,19 @@ class EngineErrStatus(unittest.TestCase):
         return self.serve_statuses(tok, eng)
 
     def serve_statuses(self, tok, eng):
-        svc = Service(eng, tok, ChatTemplate.from_file(ROOT / "server/chat_template.jinja"))
+        svc = Service(
+            eng, tok, ChatTemplate.from_file(ROOT / "server/chat_template.jinja")
+        )
         httpd = serve(svc, port=0)
         base = f"http://127.0.0.1:{httpd.server_address[1]}"
         out = []
         try:
             for path, body in BODIES:
-                req = urllib.request.Request(base + path, data=json.dumps({"model": "hosohoso", **body}).encode(),
-                                             headers={"Content-Type": "application/json"})
+                req = urllib.request.Request(
+                    base + path,
+                    data=json.dumps({"model": "hosohoso", **body}).encode(),
+                    headers={"Content-Type": "application/json"},
+                )
                 try:
                     with urllib.request.urlopen(req, timeout=30) as r:
                         out.append((path, r.status, r.read().decode()))
@@ -90,7 +127,9 @@ class EngineErrStatus(unittest.TestCase):
 
     def test_a_reply_the_engine_ends_as_an_error_is_a_500(self):
         tok = ByteTokenizer()
-        for path, code, text in self.serve_statuses(tok, GrammarEndEngine(tok, "xy", max_context=CTX)):
+        for path, code, text in self.serve_statuses(
+            tok, GrammarEndEngine(tok, "xy", max_context=CTX)
+        ):
             self.assertEqual(code, 500, (path, text))
             self.assertIn("grammar allowed no token", text, path)
 
@@ -104,7 +143,11 @@ class EngineErrStatus(unittest.TestCase):
             self.assertEqual(code, 400, (path, text))
             error = json.loads(text)["error"]
             self.assertEqual(error["type"], "invalid_request_error", path)
-            self.assertIn("request exceeds the context window: prompt (700000 tokens)", error["message"], path)
+            self.assertIn(
+                "request exceeds the context window: prompt (700000 tokens)",
+                error["message"],
+                path,
+            )
             self.assertIn(KV_WHY, error["message"], path)
             if path == "/v1/responses":
                 self.assertEqual(error["code"], "context_length_exceeded")

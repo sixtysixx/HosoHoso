@@ -12,6 +12,7 @@ NemoChonk uses Mistral's Tekken tokenizer and the Mistral 5 / Ministral 3 chat p
 The GGUF's embedded template is a minimal text-only template; this module supplies the complete protocol so tools,
 reasoning and tool results work the same way the model was trained.
 """
+
 from __future__ import annotations
 
 import json
@@ -40,9 +41,26 @@ THINK_CLOSE = "[/THINK]"
 IMG = "[IMG]"
 
 OWN_TOKENS = (
-    BOS, EOS, SYSTEM_OPEN, SYSTEM_CLOSE, SETTINGS_OPEN, SETTINGS_CLOSE, INST_OPEN, INST_CLOSE,
-    AVAILABLE_TOOLS_OPEN, AVAILABLE_TOOLS_CLOSE, TOOL_CALLS, TOOL_ARGS, TOOL_RESULTS_OPEN, TOOL_RESULTS_CLOSE,
-    TOOL_CONTENT, THINK_OPEN, THINK_CLOSE, IMG, "[IMG_BREAK]", "[IMG_END]",
+    BOS,
+    EOS,
+    SYSTEM_OPEN,
+    SYSTEM_CLOSE,
+    SETTINGS_OPEN,
+    SETTINGS_CLOSE,
+    INST_OPEN,
+    INST_CLOSE,
+    AVAILABLE_TOOLS_OPEN,
+    AVAILABLE_TOOLS_CLOSE,
+    TOOL_CALLS,
+    TOOL_ARGS,
+    TOOL_RESULTS_OPEN,
+    TOOL_RESULTS_CLOSE,
+    TOOL_CONTENT,
+    THINK_OPEN,
+    THINK_CLOSE,
+    IMG,
+    "[IMG_BREAK]",
+    "[IMG_END]",
 )
 MARK0 = 0xF3000
 
@@ -79,7 +97,11 @@ def _block_text(content) -> str:
             parts.append(str(block.get("text") or ""))
         elif kind == "thinking":
             thought = str(block.get("thinking") or "")
-            parts.append(THINK_OPEN + thought + (THINK_CLOSE if block.get("closed", True) else ""))
+            parts.append(
+                THINK_OPEN
+                + thought
+                + (THINK_CLOSE if block.get("closed", True) else "")
+            )
         elif kind in ("image", "image_url", "input_image"):
             parts.append(IMG)
     return "".join(parts)
@@ -92,14 +114,18 @@ def _tool_list(tools) -> list[dict]:
         if not isinstance(t, dict):
             continue
         fn = t.get("function") if isinstance(t.get("function"), dict) else t
-        out.append({
-            "type": t.get("type") or "function",
-            "function": {
-                "name": fn.get("name") or "",
-                "description": fn.get("description") or "",
-                "parameters": fn.get("parameters") if isinstance(fn.get("parameters"), dict) else {},
-            },
-        })
+        out.append(
+            {
+                "type": t.get("type") or "function",
+                "function": {
+                    "name": fn.get("name") or "",
+                    "description": fn.get("description") or "",
+                    "parameters": fn.get("parameters")
+                    if isinstance(fn.get("parameters"), dict)
+                    else {},
+                },
+            }
+        )
     return out
 
 
@@ -114,7 +140,9 @@ class _NemoTemplate:
         messages = list(messages or [])
         start = 0
         if messages and messages[0].get("role") in ("system", "developer"):
-            out.append(SYSTEM_OPEN + _block_text(messages[0].get("content")) + SYSTEM_CLOSE)
+            out.append(
+                SYSTEM_OPEN + _block_text(messages[0].get("content")) + SYSTEM_CLOSE
+            )
             start = 1
         elif DEFAULT_SYSTEM:
             out.append(SYSTEM_OPEN + DEFAULT_SYSTEM + SYSTEM_CLOSE)
@@ -129,12 +157,18 @@ class _NemoTemplate:
             effort = "max"
         elif effort in ("minimal", "low", "none"):
             effort = "low"
-        out.append(SETTINGS_OPEN + json.dumps({"reasoning_effort": effort}) + SETTINGS_CLOSE)
+        out.append(
+            SETTINGS_OPEN + json.dumps({"reasoning_effort": effort}) + SETTINGS_CLOSE
+        )
 
         wrapped_tools = _tool_list(tools)
         tools_text = ""
         if wrapped_tools:
-            tools_text = AVAILABLE_TOOLS_OPEN + json.dumps(wrapped_tools, ensure_ascii=False) + AVAILABLE_TOOLS_CLOSE
+            tools_text = (
+                AVAILABLE_TOOLS_OPEN
+                + json.dumps(wrapped_tools, ensure_ascii=False)
+                + AVAILABLE_TOOLS_CLOSE
+            )
         tools_emitted = False
 
         preserve_thinking = kwargs.get("preserve_thinking", True)
@@ -162,20 +196,28 @@ class _NemoTemplate:
                 if body:
                     pieces.append(body)
                 for call in m.get("tool_calls") or []:
-                    fn = call.get("function") if isinstance(call.get("function"), dict) else call
+                    fn = (
+                        call.get("function")
+                        if isinstance(call.get("function"), dict)
+                        else call
+                    )
                     name = str(fn.get("name") or "")
                     args = fn.get("arguments")
                     if isinstance(args, str):
                         args_text = args if args.strip() else "{}"
                     else:
-                        args_text = json.dumps(args if args is not None else {}, ensure_ascii=False)
+                        args_text = json.dumps(
+                            args if args is not None else {}, ensure_ascii=False
+                        )
                     pieces.append(TOOL_CALLS + name + TOOL_ARGS + args_text)
                 out.append("".join(pieces) + EOS)
             elif role == "tool":
                 if tools_text and not tools_emitted:
                     out.append(tools_text)
                     tools_emitted = True
-                out.append(TOOL_RESULTS_OPEN + _block_text(content) + TOOL_RESULTS_CLOSE)
+                out.append(
+                    TOOL_RESULTS_OPEN + _block_text(content) + TOOL_RESULTS_CLOSE
+                )
             else:
                 raise frontend.TemplateRequestError(f"unsupported role {role!r}")
 
@@ -187,7 +229,12 @@ class _NemoTemplate:
 class NemoParser:
     """Incremental parser for Mistral 5 reasoning, content and ``[TOOL_CALLS]NAME[ARGS]{...}`` calls."""
 
-    def __init__(self, thinking: bool = True, tools: list[dict] | None = None, stream_tools: bool = True):
+    def __init__(
+        self,
+        thinking: bool = True,
+        tools: list[dict] | None = None,
+        stream_tools: bool = True,
+    ):
         self.state = "content"
         self.buf = ""
         self.thinking = thinking
@@ -203,7 +250,9 @@ class NemoParser:
         self._seen_think = False
         self._lead = False
 
-    def _emit_content(self, text: str, out: list[Event], *, before_call: bool = False) -> None:
+    def _emit_content(
+        self, text: str, out: list[Event], *, before_call: bool = False
+    ) -> None:
         if not text:
             return
         if before_call:
@@ -236,7 +285,7 @@ class NemoParser:
                 self.state = "content"
                 return True
             return False
-        rest = buf[idx + len(TOOL_ARGS):].lstrip()
+        rest = buf[idx + len(TOOL_ARGS) :].lstrip()
         if not rest:
             if final:
                 self.buf = ""
@@ -289,7 +338,7 @@ class NemoParser:
                 if hits:
                     i, tag = min(hits, key=lambda x: x[0])
                     self._emit_reasoning(self.buf[:i], out)
-                    self.buf = self.buf[i + len(tag):]
+                    self.buf = self.buf[i + len(tag) :]
                     if tag == TOOL_CALLS:
                         self.state = "call"
                     else:
@@ -297,8 +346,8 @@ class NemoParser:
                     continue
                 keep = frontend.hold_back(self.buf, tags)
                 if len(self.buf) > keep:
-                    self._emit_reasoning(self.buf[:len(self.buf) - keep], out)
-                    self.buf = self.buf[len(self.buf) - keep:]
+                    self._emit_reasoning(self.buf[: len(self.buf) - keep], out)
+                    self.buf = self.buf[len(self.buf) - keep :]
                 if final and self.buf:
                     self._emit_reasoning(self.buf, out)
                     self.buf = ""
@@ -310,7 +359,7 @@ class NemoParser:
             if hits:
                 i, tag = min(hits, key=lambda x: x[0])
                 self._emit_content(self.buf[:i], out, before_call=(tag == TOOL_CALLS))
-                self.buf = self.buf[i + len(tag):]
+                self.buf = self.buf[i + len(tag) :]
                 if tag == THINK_OPEN:
                     self.state = "reasoning"
                     self._seen_think = True
@@ -319,8 +368,8 @@ class NemoParser:
                 continue
             keep = frontend.hold_back(self.buf, tags)
             if len(self.buf) > keep:
-                self._emit_content(self.buf[:len(self.buf) - keep], out)
-                self.buf = self.buf[len(self.buf) - keep:]
+                self._emit_content(self.buf[: len(self.buf) - keep], out)
+                self.buf = self.buf[len(self.buf) - keep :]
             if final and self.buf:
                 self._emit_content(self.buf, out)
                 self.buf = ""
@@ -354,8 +403,15 @@ class NemoChonk(Dialect):
     def effort_level(self, level):
         if isinstance(level, int):
             return "low" if level <= 2048 else "high" if level <= 8192 else "max"
-        return {"minimal": "low", "low": "low", "medium": "high", "high": "high", "max": "max",
-                "xhigh": "max", "maximum": "max"}.get(level, level)
+        return {
+            "minimal": "low",
+            "low": "low",
+            "medium": "high",
+            "high": "high",
+            "max": "max",
+            "xhigh": "max",
+            "maximum": "max",
+        }.get(level, level)
 
     def supported_efforts(self):
         return ["max", "high", "low", "none"]

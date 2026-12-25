@@ -11,6 +11,7 @@ Prints per slot count the aggregate tokens per second of the together run (every
 first request to the last one's end), the experts the engine put in RAM, and IDENTICAL or DIFFERS per slot; `--out` keeps
 every token, so two builds' runs can be compared. Exit 1 when any slot differs, 2 when the engine fails.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -23,7 +24,10 @@ from pathlib import Path
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 HERE = Path(__file__).resolve().parent
 PROMPTS = ("conv", "struct", "prose")
 
@@ -35,7 +39,14 @@ def fixture_ids(fixtures: Path, name: str) -> str:
 
 class Engine:
     def __init__(self, cmd: list[str], log: Path):
-        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(log, "w"), text=True, bufsize=1)
+        self.p = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=open(log, "w"),
+            text=True,
+            bufsize=1,
+        )
         while True:
             line = self.p.stdout.readline()
             if not line:
@@ -72,7 +83,9 @@ def ram_experts(log: Path) -> int:
     return int(m.group(1)) if m else 0
 
 
-def run_slots(eng: Engine, jobs: list[tuple[int, str]], max_new: int) -> tuple[dict[int, list[int]], float]:
+def run_slots(
+    eng: Engine, jobs: list[tuple[int, str]], max_new: int
+) -> tuple[dict[int, list[int]], float]:
     """Starts every (slot, ids) request, one BGEN after the other as each is admitted, and reads until all are done: each
     slot's tokens and the wall time. A request the KV pool has no room for (BWAIT) asks again after the next BDONE, as the
     server does."""
@@ -120,7 +133,9 @@ def run_slots(eng: Engine, jobs: list[tuple[int, str]], max_new: int) -> tuple[d
         admit(b, ids)
     while live or waiting:
         if not live:
-            raise RuntimeError(f"slot {waiting[0][0]} waits for room with nothing running")
+            raise RuntimeError(
+                f"slot {waiting[0][0]} waits for room with nothing running"
+            )
         ends = 1 if handle(eng.read(), -1) == "done" else 0
         while ends and waiting:
             ends -= 1
@@ -129,33 +144,49 @@ def run_slots(eng: Engine, jobs: list[tuple[int, str]], max_new: int) -> tuple[d
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("engine")
     ap.add_argument("--model", required=True)
     ap.add_argument("--slots", default="2,4,8")
     ap.add_argument("--tokens", type=int, default=256)
     ap.add_argument("--fixtures", default="")
-    ap.add_argument("--prompt-tokens", type=int, default=0,
-                    help="each fixture's first N tokens only (0: all of it): a short prompt takes the windowed read")
+    ap.add_argument(
+        "--prompt-tokens",
+        type=int,
+        default=0,
+        help="each fixture's first N tokens only (0: all of it): a short prompt takes the windowed read",
+    )
     ap.add_argument("--out", default="")
     ap.add_argument("--log-dir", default=".")
     argv = sys.argv[1:]
     cut = argv.index("--") if "--" in argv else len(argv)
     a = ap.parse_args(argv[:cut])
-    extra = argv[cut + 1:]
+    extra = argv[cut + 1 :]
     fixtures = Path(a.fixtures) if a.fixtures else HERE.parents[3] / "data" / "bench"
 
     def prompt_ids(name: str) -> str:
         ids = fixture_ids(fixtures, name)
-        return ",".join(ids.split(",")[:a.prompt_tokens]) if a.prompt_tokens > 0 else ids
+        return (
+            ",".join(ids.split(",")[: a.prompt_tokens]) if a.prompt_tokens > 0 else ids
+        )
+
     flag = "--max-running"
     report: dict = {"slots": {}}
     differs = False
     # the reference: each prompt in an engine of one slot
     log = Path(a.log_dir) / "batch_identity.ref.log"
     try:
-        eng = Engine([a.engine, "--model", a.model, "--serve", flag, "1", "--prompt-cache", "0"] + extra, log)
-        ref = {name: run_slots(eng, [(0, prompt_ids(name))], a.tokens)[0][0] for name in PROMPTS}
+        eng = Engine(
+            [a.engine, "--model", a.model, "--serve", flag, "1", "--prompt-cache", "0"]
+            + extra,
+            log,
+        )
+        ref = {
+            name: run_slots(eng, [(0, prompt_ids(name))], a.tokens)[0][0]
+            for name in PROMPTS
+        }
         eng.stop()
     except RuntimeError as e:
         print(f"one slot: {e} (see {log})")
@@ -164,7 +195,16 @@ def main() -> int:
     for n in [int(s) for s in a.slots.split(",")]:
         ids = [prompt_ids(PROMPTS[j % len(PROMPTS)]) for j in range(n)]
         log = Path(a.log_dir) / f"batch_identity.{n}.log"
-        cmd = [a.engine, "--model", a.model, "--serve", flag, str(max(n, 2)), "--prompt-cache", "0"] + extra
+        cmd = [
+            a.engine,
+            "--model",
+            a.model,
+            "--serve",
+            flag,
+            str(max(n, 2)),
+            "--prompt-cache",
+            "0",
+        ] + extra
         try:
             eng = Engine(cmd, log)
         except RuntimeError as e:
@@ -182,14 +222,27 @@ def main() -> int:
             return 2
         eng.stop()
         total = sum(len(t) for t in together.values())
-        same = [together[b] == alone[b] == ref[PROMPTS[b % len(PROMPTS)]] for b in range(n)]
+        same = [
+            together[b] == alone[b] == ref[PROMPTS[b % len(PROMPTS)]] for b in range(n)
+        ]
         differs |= not all(same)
         rate = total / wall if wall > 0 else 0.0
         ram = ram_experts(log)
-        print(f"{n} slots: {total} tokens in {wall:.2f} s = {rate:.1f} tok/s together, {ram} experts in RAM; " +
-              ", ".join(f"slot {b} {PROMPTS[b % len(PROMPTS)]} {'IDENTICAL' if s else 'DIFFERS'}" for b, s in enumerate(same)))
-        report["slots"][str(n)] = {"tok_s": rate, "tokens": total, "wall_s": wall, "ram_experts": ram,
-                                   "alone": alone, "together": [together[b] for b in range(n)]}
+        print(
+            f"{n} slots: {total} tokens in {wall:.2f} s = {rate:.1f} tok/s together, {ram} experts in RAM; "
+            + ", ".join(
+                f"slot {b} {PROMPTS[b % len(PROMPTS)]} {'IDENTICAL' if s else 'DIFFERS'}"
+                for b, s in enumerate(same)
+            )
+        )
+        report["slots"][str(n)] = {
+            "tok_s": rate,
+            "tokens": total,
+            "wall_s": wall,
+            "ram_experts": ram,
+            "alone": alone,
+            "together": [together[b] for b in range(n)],
+        }
     if a.out:
         Path(a.out).write_text(json.dumps(report))
     print("BATCH IDENTICAL" if not differs else "BATCH DIFFERS")

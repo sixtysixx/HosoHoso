@@ -1,4 +1,5 @@
 """The encoded-image cache on the sidecar and `--vision dynamic` paths."""
+
 import builtins
 import hashlib
 import shutil
@@ -40,6 +41,7 @@ def sidecar():
     def enc(img, out):
         out.write_bytes(SVE)
         return "OK 7 2 2 5"
+
     v._enc = enc
     return v
 
@@ -107,21 +109,25 @@ class VisionCache(unittest.TestCase):
                 if isinstance(v, EngineVision):
                     v.engine = RecordingEng(seen)
                 else:
+
                     def enc(img, out, seen=seen):
                         seen.append(img.name)
                         out.write_bytes(SVE)
                         return "OK 7 2 2 5"
+
                     v._enc = enc
                 try:
                     self.assertTrue(self.readable(v, ["a"]))
                     v.cache.clear()
-                    v.cache_bytes = 0                    # the same image encoded again: a second attempt
+                    v.cache_bytes = 0  # the same image encoded again: a second attempt
                     self.assertTrue(self.readable(v, ["a"]))
                     self.assertEqual(len(set(seen)), 2, seen)
                 finally:
                     shutil.rmtree(v.dir, ignore_errors=True)
 
-    def test_a_video_scratch_file_the_encoder_still_holds_does_not_fail_the_request(self):
+    def test_a_video_scratch_file_the_encoder_still_holds_does_not_fail_the_request(
+        self,
+    ):
         # the same on the video path, which also encodes into a name of its own and publishes the result whole
         seen = []
 
@@ -145,7 +151,10 @@ class VisionCache(unittest.TestCase):
                     with mock.patch.object(Path, "unlink", held):
                         combined, rows = v.encode_media([("video", b"clip", {})])
                     self.assertEqual(combined.read_bytes(), SVE)
-                    self.assertTrue(seen[-1][0].endswith(".vid") and seen[-1][1].endswith(".part"), seen)
+                    self.assertTrue(
+                        seen[-1][0].endswith(".vid") and seen[-1][1].endswith(".part"),
+                        seen,
+                    )
                     self.assertFalse(list(v.dir.glob("*.part")))
                 finally:
                     shutil.rmtree(v.dir, ignore_errors=True)
@@ -188,9 +197,21 @@ class VisionCache(unittest.TestCase):
             with mock.patch.object(vision, "VISION_CACHE_BYTES", 10 * len(SVE)):
                 v.encode(blobs(f"i{n}" for n in range(30)))
                 self.assertEqual(len(v.cache), 10)
-                self.assertEqual(sum(path.stat().st_size for path, _, _, _ in v.cache.values()), 10 * len(SVE))
+                self.assertEqual(
+                    sum(path.stat().st_size for path, _, _, _ in v.cache.values()),
+                    10 * len(SVE),
+                )
                 self.assertEqual(v.cache_bytes, 10 * len(SVE))
-                self.assertEqual(len([p for p in v.dir.glob("*.sve") if not p.name.startswith("req-")]), 10)
+                self.assertEqual(
+                    len(
+                        [
+                            p
+                            for p in v.dir.glob("*.sve")
+                            if not p.name.startswith("req-")
+                        ]
+                    ),
+                    10,
+                )
 
     def test_concurrent_requests_with_overlapping_images(self):
         # A pauses between encoding its images and copying them while B, sharing some, fills the cache twice over
@@ -203,10 +224,11 @@ class VisionCache(unittest.TestCase):
 
             def pausing(sources, pins):
                 encoded = encode_pinned(sources, pins)
-                if sources[0] == b"a0":                 # request A's images
+                if sources[0] == b"a0":  # request A's images
                     holding.set()
                     b_done.wait(30)
                 return encoded
+
             v._encode_pinned = pausing
 
             def request_a():
@@ -217,7 +239,10 @@ class VisionCache(unittest.TestCase):
                 done["b"] = self.readable(v, b_images)
                 b_done.set()
 
-            threads = [threading.Thread(target=request_a), threading.Thread(target=request_b)]
+            threads = [
+                threading.Thread(target=request_a),
+                threading.Thread(target=request_b),
+            ]
             for t in threads:
                 t.start()
             for t in threads:
@@ -226,31 +251,47 @@ class VisionCache(unittest.TestCase):
             self.assertEqual(v.pinned, {})
             self.assertLessEqual(len(v.cache), 64)
 
-
     def test_a_failed_combined_write_leaves_no_partial_file(self):
         # the combined write fails midway (second image): the partial req-*.sve must be cleaned up and the pins released
         real_open = builtins.open
 
         def failing_open(file, mode="r", *args, **kwargs):
             f = real_open(file, mode, *args, **kwargs)
-            if "w" in mode and str(file).endswith(".sve") and Path(file).name.startswith("req-"):
-                class HalfWriter:                           # real file, so a partial one exists for the cleanup to remove
-                    def __init__(self, handle): self.handle, self.writes = handle, 0
+            if (
+                "w" in mode
+                and str(file).endswith(".sve")
+                and Path(file).name.startswith("req-")
+            ):
+
+                class HalfWriter:  # real file, so a partial one exists for the cleanup to remove
+                    def __init__(self, handle):
+                        self.handle, self.writes = handle, 0
+
                     def write(self, data):
                         self.writes += 1
                         if self.writes > 1:
                             raise OSError(28, "no space left on device", str(file))
                         return self.handle.write(data)
-                    def __enter__(self): self.handle.__enter__(); return self
-                    def __exit__(self, *exc): return self.handle.__exit__(*exc)
+
+                    def __enter__(self):
+                        self.handle.__enter__()
+                        return self
+
+                    def __exit__(self, *exc):
+                        return self.handle.__exit__(*exc)
+
                 return HalfWriter(f)
             return f
 
         for v in self.each_path():
             with mock.patch.object(builtins, "open", failing_open):
                 with self.assertRaises(OSError):
-                    v.encode(blobs(["a", "b"]))             # two images: the second write to the combined fails
-            self.assertEqual(list(v.dir.glob("req-*.sve")), [])   # the partial file was unlinked, not left behind
+                    v.encode(
+                        blobs(["a", "b"])
+                    )  # two images: the second write to the combined fails
+            self.assertEqual(
+                list(v.dir.glob("req-*.sve")), []
+            )  # the partial file was unlinked, not left behind
             self.assertEqual(v.pinned, {})
 
     def test_engine_manifest_has_opaque_handles_and_lazy_verified_fallback(self):
@@ -259,7 +300,10 @@ class VisionCache(unittest.TestCase):
 
             def encode_images(self, jobs, *, register=False):
                 self.assert_registered = register
-                return [line + f" media=epoch:{i}" for i, line in enumerate(super().encode_images(jobs))]
+                return [
+                    line + f" media=epoch:{i}"
+                    for i, line in enumerate(super().encode_images(jobs))
+                ]
 
         v = EngineVision({"media_cache": True})
         self.addCleanup(shutil.rmtree, v.dir, ignore_errors=True)
@@ -306,7 +350,9 @@ class VisionCache(unittest.TestCase):
             v.media_cache, v._verified_blobs = True, {}
             v.encode(blobs(["a"]))
             (v.dir / f"{key('a')}.sve").write_bytes(b"evil")
-            with mock.patch.object(Path, "read_bytes", side_effect=AssertionError("cache hit read disk")):
+            with mock.patch.object(
+                Path, "read_bytes", side_effect=AssertionError("cache hit read disk")
+            ):
                 combined, counts = v.encode(blobs(["a"]))
             self.assertEqual(combined.read_bytes(), SVE)
             self.assertEqual(counts, [7])
@@ -317,7 +363,9 @@ class VisionCache(unittest.TestCase):
             with mock.patch.object(vision, "VISION_CACHE_BYTES", 4 * len(SVE)):
                 v.encode(blobs([str(n) for n in range(10)]))
             self.assertEqual(set(v._verified_blobs), set(v.cache))
-            self.assertLessEqual(sum(map(len, v._verified_blobs.values())), 4 * len(SVE))
+            self.assertLessEqual(
+                sum(map(len, v._verified_blobs.values())), 4 * len(SVE)
+            )
             for k in list(v.cache):
                 v._forget(k)
             self.assertEqual(v._verified_blobs, {})
@@ -327,18 +375,23 @@ class VisionCache(unittest.TestCase):
         # same-user process that swaps the cached .sve AFTER the verified read cannot change what the model receives.
         # Fail-before: with a second read at the copy (the pre-fix shape) the swapped-in bytes would reach the model.
         for v in self.each_path():
-            v.encode(blobs(["a"]))                                  # cache "a" as SVE
+            v.encode(blobs(["a"]))  # cache "a" as SVE
             sve = v.dir / f"{key('a')}.sve"
             read_verified = v._read_verified
 
             def swapping(k, _s=sve, _rv=read_verified):
                 blob = _rv(k)
                 if blob is not None:
-                    _s.write_bytes(b"evil")                         # swap after the verified read, before the copy
+                    _s.write_bytes(
+                        b"evil"
+                    )  # swap after the verified read, before the copy
                 return blob
+
             v._read_verified = swapping
             combined, counts = v.encode(blobs(["a"]))
-            self.assertEqual(combined.read_bytes(), SVE)            # the verified bytes, not the swapped-in evil
+            self.assertEqual(
+                combined.read_bytes(), SVE
+            )  # the verified bytes, not the swapped-in evil
             self.assertEqual(counts, [7])
 
     def test_a_tampered_cached_sve_is_detected_on_the_raw_hash_fast_path(self):
@@ -348,14 +401,29 @@ class VisionCache(unittest.TestCase):
         for v in self.each_path():
             v.raw_keys = {}
             v.normalize = lambda raw: b"norm:" + raw
-            with mock.patch.object(vision, "load_image", side_effect=lambda src, allowed: src.encode()):
-                v.encode(v.read(["img"], allowed=True))             # normalize once, cache under the normalized key
-                rkey, nkey = hashlib.sha256(b"img").hexdigest()[:32], hashlib.sha256(b"norm:img").hexdigest()[:32]
-                self.assertEqual(v.raw_keys.get(rkey), nkey)        # the fast path is live, keyed by the raw bytes
+            with mock.patch.object(
+                vision, "load_image", side_effect=lambda src, allowed: src.encode()
+            ):
+                v.encode(
+                    v.read(["img"], allowed=True)
+                )  # normalize once, cache under the normalized key
+                rkey, nkey = (
+                    hashlib.sha256(b"img").hexdigest()[:32],
+                    hashlib.sha256(b"norm:img").hexdigest()[:32],
+                )
+                self.assertEqual(
+                    v.raw_keys.get(rkey), nkey
+                )  # the fast path is live, keyed by the raw bytes
                 self.assertEqual(list(v.cache), [nkey])
-                (v.dir / f"{nkey}.sve").write_bytes(b"evil")        # tamper the cached answer on disk
-                combined, counts = v.encode(v.read(["img"], allowed=True))   # the raw source takes the fast path
-                self.assertEqual(combined.read_bytes(), SVE)       # verified / re-encoded, never the tampered evil
+                (v.dir / f"{nkey}.sve").write_bytes(
+                    b"evil"
+                )  # tamper the cached answer on disk
+                combined, counts = v.encode(
+                    v.read(["img"], allowed=True)
+                )  # the raw source takes the fast path
+                self.assertEqual(
+                    combined.read_bytes(), SVE
+                )  # verified / re-encoded, never the tampered evil
                 self.assertEqual(counts, [7])
 
     def test_evict_survives_permission_error_on_locked_sve(self):
@@ -367,8 +435,10 @@ class VisionCache(unittest.TestCase):
             return real_unlink(self, missing_ok=missing_ok)
 
         for v in self.each_path():
-            with mock.patch.object(vision, "VISION_CACHE_BYTES", 4 * len(SVE)), \
-                    mock.patch.object(Path, "unlink", locked_sve):
+            with (
+                mock.patch.object(vision, "VISION_CACHE_BYTES", 4 * len(SVE)),
+                mock.patch.object(Path, "unlink", locked_sve),
+            ):
                 self.assertTrue(self.readable(v, [f"i{n}" for n in range(10)]))
                 self.assertLessEqual(len(v.cache), 4)
                 self.assertLessEqual(v.cache_bytes, 4 * len(SVE))
@@ -383,7 +453,9 @@ class VisionCache(unittest.TestCase):
                 return b"norm:" + raw
 
             v.normalize = fake_norm
-            with mock.patch.object(vision, "load_image", side_effect=lambda src, allowed: src.encode()):
+            with mock.patch.object(
+                vision, "load_image", side_effect=lambda src, allowed: src.encode()
+            ):
                 imgs1 = v.read(["img1"], allowed=True)
                 self.assertEqual(len(norm_calls), 1)
                 self.assertEqual(imgs1, [b"norm:img1"])
@@ -406,7 +478,9 @@ class VisionCache(unittest.TestCase):
         try:
             v.raw_keys = {}
             v.normalize = lambda raw: b"norm:" + raw
-            with mock.patch.object(vision, "load_image", side_effect=lambda src, allowed: src.encode()):
+            with mock.patch.object(
+                vision, "load_image", side_effect=lambda src, allowed: src.encode()
+            ):
                 for i in range(300):
                     v.read([f"img-{i}"], allowed=True)
             self.assertLessEqual(len(v.raw_keys), 256)

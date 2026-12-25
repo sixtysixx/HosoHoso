@@ -1,5 +1,6 @@
 """Engine settings, tokenizer and vision inputs for a .hosohoso model file. Nothing is unpacked: the tokenizer is read from
 its sections into memory, and the vision programs open the projector inside the file themselves."""
+
 from __future__ import annotations
 
 import json
@@ -9,8 +10,14 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -20,10 +27,14 @@ from server.engine.flags import flag_value  # noqa: E402
 
 VISION_EXE = "hosohoso-vision"
 # llama.cpp's sampling keys in the GGUF metadata -> the request field each one defaults
-GGUF_SAMPLING = {"general.sampling.temp": "temperature", "general.sampling.top_p": "top_p",
-                 "general.sampling.top_k": "top_k", "general.sampling.min_p": "min_p",
-                 "general.sampling.penalty_repeat": "repetition_penalty",
-                 "general.sampling.penalty_last_n": "penalty_last_n"}
+GGUF_SAMPLING = {
+    "general.sampling.temp": "temperature",
+    "general.sampling.top_p": "top_p",
+    "general.sampling.top_k": "top_k",
+    "general.sampling.min_p": "min_p",
+    "general.sampling.penalty_repeat": "repetition_penalty",
+    "general.sampling.penalty_last_n": "penalty_last_n",
+}
 
 
 def cache_root() -> Path:
@@ -39,7 +50,12 @@ def with_conversation_dir(words: list[str], cdir: Path) -> list[str]:
     """`words` plus the default conversation directory (inside the model cache folder `cdir`) when the disk budget
     is above zero and no directory is named."""
     budget = flag_value(words, "--conversation-cache-disk-mib")
-    if budget and budget.isdigit() and int(budget) > 0 and not flag_value(words, "--conversation-cache-dir"):
+    if (
+        budget
+        and budget.isdigit()
+        and int(budget) > 0
+        and not flag_value(words, "--conversation-cache-dir")
+    ):
         return words + ["--conversation-cache-dir", str(cdir / "conversations")]
     return words
 
@@ -59,31 +75,53 @@ def _short(v):
 def sampling_defaults(meta: dict) -> dict:
     """The model's sampling defaults: the general.sampling.* keys of meta.gguf_kv, by request field."""
     kv = meta.get("gguf_kv") or {}
-    return {field: _short(kv[key]) for key, field in GGUF_SAMPLING.items() if kv.get(key) is not None}
+    return {
+        field: _short(kv[key])
+        for key, field in GGUF_SAMPLING.items()
+        if kv.get(key) is not None
+    }
 
 
-TOKENIZER_SECTIONS = ("vocab.json", "merges.txt", "token_type.json", "tokenizer.json", "chat_template.jinja")
+TOKENIZER_SECTIONS = (
+    "vocab.json",
+    "merges.txt",
+    "token_type.json",
+    "tokenizer.json",
+    "chat_template.jinja",
+)
 
 
 def tokenizer_files(mf: ModelFile) -> dict[str, bytes]:
     """The `tokenizer/*` sections the server reads, by file name (those a pack lacks are absent)."""
     if "tokenizer/vocab.json" not in mf.sections:
         raise ValueError(f"{mf.path}: no tokenizer sections")
-    return {n: mf.read("tokenizer/" + n) for n in TOKENIZER_SECTIONS if "tokenizer/" + n in mf.sections}
+    return {
+        n: mf.read("tokenizer/" + n)
+        for n in TOKENIZER_SECTIONS
+        if "tokenizer/" + n in mf.sections
+    }
 
 
-def vision_config(mf: ModelFile, engine_bin: str, sidecar: bool = True, vision_exe: str | None = None) -> dict:
+def vision_config(
+    mf: ModelFile, engine_bin: str, sidecar: bool = True, vision_exe: str | None = None
+) -> dict:
     """The vision sidecar's config, which names the model file (the sidecar opens `vision/mmproj` inside it);
     ValueError names what is missing."""
     engine = Path(engine_bin).resolve()
     if vision_exe:
         side = Path(vision_exe).resolve()
     else:
-        side = engine.parent / (VISION_EXE + engine.suffix)   # with the engine's suffix: hosohoso-vision.exe on Windows
+        side = engine.parent / (
+            VISION_EXE + engine.suffix
+        )  # with the engine's suffix: hosohoso-vision.exe on Windows
     if "vision/mmproj" not in mf.sections:
-        raise ValueError("this model file has no vision projector (vision/mmproj); drop --vision")
+        raise ValueError(
+            "this model file has no vision projector (vision/mmproj); drop --vision"
+        )
     if sidecar and not side.is_file():
-        raise ValueError(f"{side} not found (build the vision sidecar), or drop --vision")
+        raise ValueError(
+            f"{side} not found (build the vision sidecar), or drop --vision"
+        )
     return {"vision_bin": str(side), "model": os.path.abspath(mf.path)}
 
 
@@ -91,6 +129,7 @@ def vision_config(mf: ModelFile, engine_bin: str, sidecar: bool = True, vision_e
 class ModelSpec:
     """One model the server runs. `engine_words` are its engine flags as given. `vision`: a GPU number as a string, "cpu"
     or "dynamic". `gpu`: as --gpu. `vision_exe`: optional custom path to the vision executable (for --vision cpu)."""
+
     path: str
     alias: str | None = None
     gpu: object = None
@@ -109,30 +148,57 @@ def model_config(spec: ModelSpec, engine_bin: str) -> dict:
     path = os.path.abspath(path)
     cdir = cache_dir(mf)
     words = with_conversation_dir(list(spec.engine_words), cdir)
-    args = ["--model", path]   # settings come from the engine defaults and the server
+    args = ["--model", path]  # settings come from the engine defaults and the server
     args += words
     cdir.mkdir(parents=True, exist_ok=True)
-    cfg = {"engine_bin": os.path.abspath(engine_bin), "args": args, "model_name": spec.alias or meta.get("name") or "hosohoso",
-           "sampling": sampling_defaults(meta),
-           "arch": (meta.get("gguf_kv") or {}).get("general.architecture"),
-           "chat_protocol": chat_protocol(meta.get("gguf_kv") or {}), "log": str(cdir / "engine.log"),
-           "tokenizer": tokenizer_files(mf)}
+    cfg = {
+        "engine_bin": os.path.abspath(engine_bin),
+        "args": args,
+        "model_name": spec.alias or meta.get("name") or "hosohoso",
+        "sampling": sampling_defaults(meta),
+        "arch": (meta.get("gguf_kv") or {}).get("general.architecture"),
+        "chat_protocol": chat_protocol(meta.get("gguf_kv") or {}),
+        "log": str(cdir / "engine.log"),
+        "tokenizer": tokenizer_files(mf),
+    }
     template = cfg["tokenizer"].get("chat_template.jinja")
-    if vision and dialect_for(cfg["arch"], template.decode("utf-8") if template else None,
-                              cfg["chat_protocol"]).in_engine_vision:
+    if (
+        vision
+        and dialect_for(
+            cfg["arch"],
+            template.decode("utf-8") if template else None,
+            cfg["chat_protocol"],
+        ).in_engine_vision
+    ):
         if vision != "dynamic":
-            raise ValueError(f"this model's images are encoded in the engine: --vision dynamic, not {vision}")
+            raise ValueError(
+                f"this model's images are encoded in the engine: --vision dynamic, not {vision}"
+            )
         if "vision/mmproj" not in mf.sections:
-            raise ValueError("this model file has no vision projector (vision/mmproj); drop --vision")
+            raise ValueError(
+                "this model file has no vision projector (vision/mmproj); drop --vision"
+            )
         args.append("--vision")
-        cfg["vision"] = {"mode": "dynamic", "gpu": True, "engine_bin": cfg["engine_bin"]}
+        cfg["vision"] = {
+            "mode": "dynamic",
+            "gpu": True,
+            "engine_bin": cfg["engine_bin"],
+        }
         return cfg
-    v = vision_config(mf, engine_bin, sidecar=vision != "dynamic", vision_exe=spec.vision_exe) if vision else None
+    v = (
+        vision_config(
+            mf, engine_bin, sidecar=vision != "dynamic", vision_exe=spec.vision_exe
+        )
+        if vision
+        else None
+    )
     if v:
         v["mode"] = vision
         v["gpu"] = vision != "cpu"
         if vision == "dynamic":
-            v["engine_bin"] = cfg["engine_bin"]         # the in-engine encoder is the engine process: name its image
+            v["engine_bin"] = cfg[
+                "engine_bin"
+            ]  # the in-engine encoder is the engine process: name its image
         cfg["vision"] = v
         # dynamic: the engine encodes, opening the projector inside the model file itself; else the sidecar's
         # embeddings come in with each image

@@ -1,4 +1,5 @@
 """Unit tests for tools/HosoBench/benchmarks/render_qwen4_messages.py (stdlib-only env)."""
+
 from __future__ import annotations
 
 import argparse
@@ -10,8 +11,13 @@ import unittest
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
-_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
+_ROOT = os.path.abspath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..")
+)
 _BENCH = os.path.join(_ROOT, "tools", "HosoBench", "benchmarks")
 if _BENCH not in sys.path:
     sys.path.insert(0, _BENCH)
@@ -25,7 +31,11 @@ TOOLS = [
         "function": {
             "name": "get_weather",
             "description": "Get current weather for a city.",
-            "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+            "parameters": {
+                "type": "object",
+                "properties": {"city": {"type": "string"}},
+                "required": ["city"],
+            },
         },
     },
     {
@@ -33,7 +43,12 @@ TOOLS = [
         "function": {
             "name": "get_stocks",
             "description": "Get stock prices.",
-            "parameters": {"type": "object", "properties": {"symbols": {"type": "array", "items": {"type": "string"}}}},
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "symbols": {"type": "array", "items": {"type": "string"}}
+                },
+            },
         },
     },
 ]
@@ -43,7 +58,8 @@ _QWEN_CALLS = (
     "Let me check both.\n"
     "<tool_call>\n<function=get_weather>\n<parameter=city>\nParis\n</parameter" + ">\n"
     "</function>\n</tool_call>\n"
-    "<tool_call>\n<function=get_stocks>\n<parameter=symbols>\n[\"AAPL\", \"MSFT\"]\n</parameter" + ">\n"
+    '<tool_call>\n<function=get_stocks>\n<parameter=symbols>\n["AAPL", "MSFT"]\n</parameter'
+    + ">\n"
     "</function>\n</tool_call>"
 )
 
@@ -54,7 +70,9 @@ def convert(records, out_path, **kw):
         in_path = os.path.join(tmp, "in.jsonl")
         with open(in_path, "w", encoding="utf-8") as fh:
             for rec in records:
-                fh.write(rec if isinstance(rec, str) else json.dumps(rec, ensure_ascii=False))
+                fh.write(
+                    rec if isinstance(rec, str) else json.dumps(rec, ensure_ascii=False)
+                )
                 fh.write("\n")
         args = argparse.Namespace(
             in_files=[in_path],
@@ -83,7 +101,13 @@ class TestRenderQwen4Messages(unittest.TestCase):
                 {
                     "role": "assistant",
                     "tool_calls": [
-                        {"type": "function", "function": {"name": "get_weather", "arguments": '{"city": "Paris"}'}}
+                        {
+                            "type": "function",
+                            "function": {
+                                "name": "get_weather",
+                                "arguments": '{"city": "Paris"}',
+                            },
+                        }
                     ],
                 },
             ],
@@ -105,11 +129,37 @@ class TestRenderQwen4Messages(unittest.TestCase):
         encoder = rtm.Qwen4ChatEncoder()
         base = {"role": "user", "content": "q"}
         str_rec = {
-            "messages": [base, {"role": "assistant", "tool_calls": [{"function": {"name": "get_weather", "arguments": '{"city": "Paris"}'}}]}],
+            "messages": [
+                base,
+                {
+                    "role": "assistant",
+                    "tool_calls": [
+                        {
+                            "function": {
+                                "name": "get_weather",
+                                "arguments": '{"city": "Paris"}',
+                            }
+                        }
+                    ],
+                },
+            ],
             "tools": TOOLS,
         }
         dict_rec = {
-            "messages": [base, {"role": "assistant", "tool_calls": [{"function": {"name": "get_weather", "arguments": {"city": "Paris"}}}]}],
+            "messages": [
+                base,
+                {
+                    "role": "assistant",
+                    "tool_calls": [
+                        {
+                            "function": {
+                                "name": "get_weather",
+                                "arguments": {"city": "Paris"},
+                            }
+                        }
+                    ],
+                },
+            ],
             "tools": TOOLS,
         }
         text_a, _ = rtm.record_to_text(encoder, str_rec, "high")
@@ -118,7 +168,10 @@ class TestRenderQwen4Messages(unittest.TestCase):
 
     def test_qwen_style_embedded_parallel_calls(self):
         rec = {
-            "messages": [{"role": "user", "content": "compare"}, {"role": "assistant", "content": _QWEN_CALLS}],
+            "messages": [
+                {"role": "user", "content": "compare"},
+                {"role": "assistant", "content": _QWEN_CALLS},
+            ],
             "tools": TOOLS,
         }
         encoder = rtm.Qwen4ChatEncoder()
@@ -156,7 +209,10 @@ class TestRenderQwen4Messages(unittest.TestCase):
         rec = {
             "conversations": [
                 {"from": "user", "value": "Get trends"},
-                {"from": "assistant", "value": '[Market Trends API(trend_type="MARKET_INDEXES", country="us")]'},
+                {
+                    "from": "assistant",
+                    "value": '[Market Trends API(trend_type="MARKET_INDEXES", country="us")]',
+                },
             ]
         }
         with tempfile.TemporaryDirectory() as tmp:
@@ -165,13 +221,25 @@ class TestRenderQwen4Messages(unittest.TestCase):
         self.assertEqual(summary["skipped"].get("pseudo_call_dialect"), 1)
 
     def test_dedup_and_max_records(self):
-        rec = {"messages": [{"role": "user", "content": "hi there friend"}, {"role": "assistant", "content": "hello"}]}
+        rec = {
+            "messages": [
+                {"role": "user", "content": "hi there friend"},
+                {"role": "assistant", "content": "hello"},
+            ]
+        }
         with tempfile.TemporaryDirectory() as tmp:
             summary = convert([rec, dict(rec)], os.path.join(tmp, "out.jsonl"))
             self.assertEqual(summary["written"], 1)
             self.assertEqual(summary["skipped"].get("duplicate"), 1)
-            other = {"messages": [{"role": "user", "content": "another question"}, {"role": "assistant", "content": "ans"}]}
-            summary = convert([rec, other], os.path.join(tmp, "out2.jsonl"), max_records=1)
+            other = {
+                "messages": [
+                    {"role": "user", "content": "another question"},
+                    {"role": "assistant", "content": "ans"},
+                ]
+            }
+            summary = convert(
+                [rec, other], os.path.join(tmp, "out2.jsonl"), max_records=1
+            )
             self.assertEqual(summary["written"], 1)
             self.assertEqual(summary["skipped"].get("max_records"), 1)
 
@@ -179,7 +247,9 @@ class TestRenderQwen4Messages(unittest.TestCase):
         bad_role = {"conversations": [{"from": "manager", "value": "hi"}]}
         no_shape = {"prompt": "x", "answer": "y"}
         with tempfile.TemporaryDirectory() as tmp:
-            summary = convert([bad_role, "{not json", no_shape], os.path.join(tmp, "out.jsonl"))
+            summary = convert(
+                [bad_role, "{not json", no_shape], os.path.join(tmp, "out.jsonl")
+            )
             self.assertEqual(summary["written"], 0)
             # bad_role (unknown role) and no_shape (neither messages nor conversations)
             self.assertEqual(summary["skipped"].get("malformed"), 2)
@@ -192,7 +262,12 @@ class TestRenderQwen4Messages(unittest.TestCase):
     def test_rows_pass_preset_prerendered_branch(self):
         # finetune_presets.py takes {"text": ...} rows verbatim when the loader
         # defaults leave prompt falsy and answer None.
-        rec = {"messages": [{"role": "user", "content": "q"}, {"role": "assistant", "content": "a"}]}
+        rec = {
+            "messages": [
+                {"role": "user", "content": "q"},
+                {"role": "assistant", "content": "a"},
+            ]
+        }
         with tempfile.TemporaryDirectory() as tmp:
             out = os.path.join(tmp, "dropin.jsonl")
             convert([rec], out)

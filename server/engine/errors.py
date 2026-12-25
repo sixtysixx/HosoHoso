@@ -1,4 +1,5 @@
 """Errors raised for a request by the engine process and the server."""
+
 from __future__ import annotations
 
 # The ERR codes the engine gives a machine-readable form: `ERR <code> key=N ...: <message>`

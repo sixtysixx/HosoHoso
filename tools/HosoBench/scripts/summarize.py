@@ -1,6 +1,6 @@
 """Summarize benchmark results into the report's table and verdict.
 
-    python tools/HosoBench/scripts/summarize.py --baseline baseline --candidate iq4xs
+python tools/HosoBench/scripts/summarize.py --baseline baseline --candidate iq4xs
 """
 
 from __future__ import annotations
@@ -11,8 +11,14 @@ import random
 import sys
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 ROOT = Path(__file__).resolve().parents[3]
 RESULTS = ROOT / "results"
@@ -41,7 +47,9 @@ def hits(result: dict, bench: str) -> list[bool]:
     return [bool(i["correct"]) for i in result["items"]]
 
 
-def paired_delta(base: list[bool], cand: list[bool], draws: int = 5000, seed: int = 0) -> dict:
+def paired_delta(
+    base: list[bool], cand: list[bool], draws: int = 5000, seed: int = 0
+) -> dict:
     n = min(len(base), len(cand))
     if n == 0:
         return {"n": 0}
@@ -52,8 +60,11 @@ def paired_delta(base: list[bool], cand: list[bool], draws: int = 5000, seed: in
         diffs.append(sum(cand[i] - base[i] for i in idx) / n)
     diffs.sort()
     point = sum(cand[i] - base[i] for i in range(n)) / n
-    return {"n": n, "delta": point,
-            "ci95": [diffs[int(0.025 * draws)], diffs[int(0.975 * draws)]]}
+    return {
+        "n": n,
+        "delta": point,
+        "ci95": [diffs[int(0.025 * draws)], diffs[int(0.975 * draws)]],
+    }
 
 
 def main() -> None:
@@ -71,13 +82,21 @@ def main() -> None:
         row: dict = {"bench": bench}
         if b:
             k = sum(hits(b, bench))
-            row["baseline"] = {"k": k, "n": b["total"], "acc": k / b["total"],
-                               "wilson": wilson(k, b["total"])}
+            row["baseline"] = {
+                "k": k,
+                "n": b["total"],
+                "acc": k / b["total"],
+                "wilson": wilson(k, b["total"]),
+            }
             base_acc.append(k / b["total"])
         if c:
             k = sum(hits(c, bench))
-            row["candidate"] = {"k": k, "n": c["total"], "acc": k / c["total"],
-                                "wilson": wilson(k, c["total"])}
+            row["candidate"] = {
+                "k": k,
+                "n": c["total"],
+                "acc": k / c["total"],
+                "wilson": wilson(k, c["total"]),
+            }
             cand_acc.append(k / c["total"])
         if b and c:
             row["paired"] = paired_delta(hits(b, bench), hits(c, bench))
@@ -93,8 +112,16 @@ def main() -> None:
     if "baseline_aggregate" in summary and "candidate_aggregate" in summary:
         agg = summary["candidate_aggregate"] - summary["baseline_aggregate"]
         summary["aggregate_delta_points"] = agg * 100
-        mmlu = rows["mmlu_pro"]["paired"]["delta"] * 100 if "paired" in rows["mmlu_pro"] else 0.0
-        arc = rows["arc_agi_2"]["paired"]["delta"] * 100 if "paired" in rows["arc_agi_2"] else 0.0
+        mmlu = (
+            rows["mmlu_pro"]["paired"]["delta"] * 100
+            if "paired" in rows["mmlu_pro"]
+            else 0.0
+        )
+        arc = (
+            rows["arc_agi_2"]["paired"]["delta"] * 100
+            if "paired" in rows["arc_agi_2"]
+            else 0.0
+        )
         summary["mmlu_delta_points"] = mmlu
         summary["arc_delta_points"] = arc
         if agg * 100 >= 1.0 and mmlu > -2.0 and arc > -2.0:

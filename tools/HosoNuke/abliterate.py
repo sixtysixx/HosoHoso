@@ -6,6 +6,7 @@ norm, and projects it out of the residual-writing weight matrices in place in
 a copy of the source GGUF. The GGUF header, metadata and all non-target tensor
 bytes are preserved exactly.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -60,7 +61,9 @@ def decode_tensor(raw: bytes, type_id: int) -> np.ndarray:
         return np.frombuffer(raw, dtype="<f2").astype(np.float32)
     if type_id == F32:
         return np.frombuffer(raw, dtype="<f4").astype(np.float32, copy=True)
-    raise ValueError(f"unsupported tensor type {type_name(type_id)} ({type_id}); only BF16, F16 and F32 are supported")
+    raise ValueError(
+        f"unsupported tensor type {type_name(type_id)} ({type_id}); only BF16, F16 and F32 are supported"
+    )
 
 
 def encode_tensor(arr: np.ndarray, type_id: int) -> bytes:
@@ -75,7 +78,9 @@ def encode_tensor(arr: np.ndarray, type_id: int) -> bytes:
         return a.astype("<f2").tobytes()
     if type_id == F32:
         return a.astype("<f4", copy=False).tobytes()
-    raise ValueError(f"unsupported tensor type {type_name(type_id)} ({type_id}); only BF16, F16 and F32 are supported")
+    raise ValueError(
+        f"unsupported tensor type {type_name(type_id)} ({type_id}); only BF16, F16 and F32 are supported"
+    )
 
 
 def load_direction(path: str, layer: int) -> tuple[np.ndarray, float]:
@@ -106,10 +111,14 @@ def load_direction(path: str, layer: int) -> tuple[np.ndarray, float]:
         vec = arr
     elif arr.ndim == 2:
         if layer < 0 or layer >= arr.shape[0]:
-            raise ValueError(f"layer {layer} out of range for direction file with {arr.shape[0]} layers (shape {arr.shape})")
+            raise ValueError(
+                f"layer {layer} out of range for direction file with {arr.shape[0]} layers (shape {arr.shape})"
+            )
         vec = arr[layer]
     else:
-        raise ValueError(f"direction array must be 1D (n_embd,) or 2D (n_layers, n_embd), got shape {arr.shape}")
+        raise ValueError(
+            f"direction array must be 1D (n_embd,) or 2D (n_layers, n_embd), got shape {arr.shape}"
+        )
 
     if vec.size == 0:
         raise ValueError("direction vector is empty")
@@ -123,12 +132,14 @@ def load_direction(path: str, layer: int) -> tuple[np.ndarray, float]:
 
 def read_gguf_info(path: str, arch_override: str | None) -> dict:
     """Parse GGUF metadata and tensor table with gguf-py, then release the mmap."""
+    reader = None
     try:
         reader = gguf.GGUFReader(path, "r")
     except Exception as exc:
         raise ValueError(f"failed to read GGUF {path}: {exc}") from exc
 
     try:
+
         def field(key: str):
             f = reader.get_field(key)
             if f is None:
@@ -158,7 +169,13 @@ def read_gguf_info(path: str, arch_override: str | None) -> dict:
             nextn = as_int(f"{arch}.nextn_predict_layers")
             embedding_length = as_int(f"{arch}.embedding_length")
         if arch is None:
-            prefixes = sorted({k[: -len(".block_count")] for k in reader.fields if k.endswith(".block_count")})
+            prefixes = sorted(
+                {
+                    k[: -len(".block_count")]
+                    for k in reader.fields
+                    if k.endswith(".block_count")
+                }
+            )
             if len(prefixes) == 1:
                 arch = prefixes[0]
                 block_count = as_int(f"{arch}.block_count")
@@ -169,13 +186,15 @@ def read_gguf_info(path: str, arch_override: str | None) -> dict:
         for t in reader.tensors:
             # gguf-py exposes raw GGUF dims (ne[0] first); reverse to numpy (out, in) order.
             raw_shape = [int(x) for x in np.asarray(t.shape).tolist()]
-            tensors.append({
-                "name": str(t.name),
-                "type_id": int(t.tensor_type),
-                "shape": tuple(reversed(raw_shape)),
-                "n_bytes": int(t.n_bytes),
-                "data_offset": int(t.data_offset),
-            })
+            tensors.append(
+                {
+                    "name": str(t.name),
+                    "type_id": int(t.tensor_type),
+                    "shape": tuple(reversed(raw_shape)),
+                    "n_bytes": int(t.n_bytes),
+                    "data_offset": int(t.data_offset),
+                }
+            )
 
         return {
             "arch": arch,
@@ -185,7 +204,7 @@ def read_gguf_info(path: str, arch_override: str | None) -> dict:
             "tensors": tensors,
         }
     finally:
-        del reader
+        reader = None
         gc.collect()
 
 
@@ -237,7 +256,9 @@ def select_targets(tensors: list[dict], n_embd: int, n_main: int | None):
                 reason = f"shape {shape} is not a 2D or 3D writer"
         else:
             ok = len(shape) == 2 and shape[1] == n_embd
-            reason = f"shape {shape} does not match embedding (expected shape[1]=={n_embd})"
+            reason = (
+                f"shape {shape} does not match embedding (expected shape[1]=={n_embd})"
+            )
         if not ok:
             skipped.append((name, reason))
             continue
@@ -284,7 +305,9 @@ def copy_range(fin, fout, start: int, length: int) -> None:
     while left > 0:
         chunk = fin.read(min(left, COPY_CHUNK))
         if not chunk:
-            raise ValueError(f"short read at offset {start + length - left} (wanted {length} bytes)")
+            raise ValueError(
+                f"short read at offset {start + length - left} (wanted {length} bytes)"
+            )
         fout.write(chunk)
         left -= len(chunk)
 
@@ -308,7 +331,9 @@ def edit_tensor(fin, fout, t: dict, kind: str, r: np.ndarray, strength: float) -
             fin.seek(pos)
             raw = fin.read(size)
             if len(raw) != size:
-                raise ValueError(f"short read for {name} at offset {pos} (wanted {size} bytes, got {len(raw)})")
+                raise ValueError(
+                    f"short read for {name} at offset {pos} (wanted {size} bytes, got {len(raw)})"
+                )
             chunk = decode_tensor(raw, tid).reshape(n, cols)
             enc = encode_tensor(project_embedding(chunk, r, strength), tid)
             fout.write(enc)
@@ -318,7 +343,9 @@ def edit_tensor(fin, fout, t: dict, kind: str, r: np.ndarray, strength: float) -
     if len(shape) == 3:
         n_exp, out_dim, in_dim = shape
         if n_exp <= 0 or t["n_bytes"] % n_exp:
-            raise ValueError(f"tensor {name} shape {shape} cannot be split into {n_exp} experts over {t['n_bytes']} bytes")
+            raise ValueError(
+                f"tensor {name} shape {shape} cannot be split into {n_exp} experts over {t['n_bytes']} bytes"
+            )
         expert_bytes = t["n_bytes"] // n_exp
         for e in range(n_exp):
             pos = off + e * expert_bytes
@@ -336,7 +363,9 @@ def edit_tensor(fin, fout, t: dict, kind: str, r: np.ndarray, strength: float) -
     fin.seek(off)
     raw = fin.read(t["n_bytes"])
     if len(raw) != t["n_bytes"]:
-        raise ValueError(f"short read for {name} at offset {off} (wanted {t['n_bytes']} bytes, got {len(raw)})")
+        raise ValueError(
+            f"short read for {name} at offset {off} (wanted {t['n_bytes']} bytes, got {len(raw)})"
+        )
     w = decode_tensor(raw, tid).reshape(out_dim, in_dim)
     enc = encode_tensor(project_writer(w, r, strength), tid)
     fout.write(enc)
@@ -366,7 +395,9 @@ def run(args) -> int:
     nextn = info["nextn"]
     n_main = None if block_count is None else max(0, block_count - nextn)
 
-    targets, skipped, nextn_skipped, excluded = select_targets(info["tensors"], n_embd, n_main)
+    targets, skipped, nextn_skipped, excluded = select_targets(
+        info["tensors"], n_embd, n_main
+    )
     total_bytes = sum(t["n_bytes"] for t, _ in targets)
 
     print(f"model: {args.model}", flush=True)
@@ -395,7 +426,10 @@ def run(args) -> int:
         print(f"  skip {name}: {reason}", flush=True)
 
     if args.dry_run:
-        print(f"dry-run: would edit {len(targets)} tensors, {total_bytes} bytes; nothing written", flush=True)
+        print(
+            f"dry-run: would edit {len(targets)} tensors, {total_bytes} bytes; nothing written",
+            flush=True,
+        )
         marker = {
             "out": args.out,
             "layer": args.layer,
@@ -408,18 +442,26 @@ def run(args) -> int:
         return 0
 
     if not targets:
-        raise ValueError("no editable target tensors found (check --arch and the model's tensor names)")
-    if os.path.normcase(os.path.abspath(args.model)) == os.path.normcase(os.path.abspath(args.out)):
+        raise ValueError(
+            "no editable target tensors found (check --arch and the model's tensor names)"
+        )
+    if os.path.normcase(os.path.abspath(args.model)) == os.path.normcase(
+        os.path.abspath(args.out)
+    ):
         raise ValueError("--out must differ from --model")
     if os.path.exists(args.out) and not args.force:
-        raise ValueError(f"output already exists: {args.out} (use --force to overwrite)")
+        raise ValueError(
+            f"output already exists: {args.out} (use --force to overwrite)"
+        )
 
     targets.sort(key=lambda item: item[0]["data_offset"])
     total_size = os.path.getsize(args.model)
     for i in range(1, len(targets)):
         prev = targets[i - 1][0]
         if prev["data_offset"] + prev["n_bytes"] > targets[i][0]["data_offset"]:
-            raise ValueError(f"target tensors {prev['name']} and {targets[i][0]['name']} overlap")
+            raise ValueError(
+                f"target tensors {prev['name']} and {targets[i][0]['name']} overlap"
+            )
 
     print(f"writing {args.model} -> {args.out} in one pass", flush=True)
     bytes_written = 0
@@ -430,7 +472,10 @@ def run(args) -> int:
             for idx, (t, kind) in enumerate(targets, 1):
                 off = t["data_offset"]
                 copy_range(fin, fout, pos, off - pos)
-                print(f"editing [{idx}/{len(targets)}] {t['name']} shape={list(t['shape'])} type={type_name(t['type_id'])}", flush=True)
+                print(
+                    f"editing [{idx}/{len(targets)}] {t['name']} shape={list(t['shape'])} type={type_name(t['type_id'])}",
+                    flush=True,
+                )
                 bytes_written += edit_tensor(fin, fout, t, kind, r, args.strength)
                 edited += 1
                 pos = off + t["n_bytes"]
@@ -443,7 +488,10 @@ def run(args) -> int:
             pass
         raise
 
-    print(f"edited {edited} tensors, wrote {bytes_written} bytes to {args.out}", flush=True)
+    print(
+        f"edited {edited} tensors, wrote {bytes_written} bytes to {args.out}",
+        flush=True,
+    )
     marker = {
         "out": args.out,
         "layer": args.layer,
@@ -457,15 +505,37 @@ def run(args) -> int:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="HosoNuke: remove a refusal direction from a GGUF model's residual writers")
-    ap.add_argument("--model", required=True, help="source GGUF (BF16/F16/F32 target tensors)")
+    ap = argparse.ArgumentParser(
+        description="HosoNuke: remove a refusal direction from a GGUF model's residual writers"
+    )
+    ap.add_argument(
+        "--model", required=True, help="source GGUF (BF16/F16/F32 target tensors)"
+    )
     ap.add_argument("--out", required=True, help="output GGUF path")
     ap.add_argument("--direction", required=True, help="direction .npy/.npz file")
-    ap.add_argument("--layer", type=int, default=16, help="residual layer for the refusal direction (default 16)")
-    ap.add_argument("--strength", type=float, default=1.5, help="abliteration strength multiplier (default 1.5)")
-    ap.add_argument("--arch", default=None, help="architecture metadata key (default: general.architecture)")
-    ap.add_argument("--dry-run", action="store_true", help="list targets and counts without writing")
-    ap.add_argument("--force", action="store_true", help="overwrite an existing --out file")
+    ap.add_argument(
+        "--layer",
+        type=int,
+        default=16,
+        help="residual layer for the refusal direction (default 16)",
+    )
+    ap.add_argument(
+        "--strength",
+        type=float,
+        default=1.5,
+        help="abliteration strength multiplier (default 1.5)",
+    )
+    ap.add_argument(
+        "--arch",
+        default=None,
+        help="architecture metadata key (default: general.architecture)",
+    )
+    ap.add_argument(
+        "--dry-run", action="store_true", help="list targets and counts without writing"
+    )
+    ap.add_argument(
+        "--force", action="store_true", help="overwrite an existing --out file"
+    )
     args = ap.parse_args(argv)
     try:
         return run(args)

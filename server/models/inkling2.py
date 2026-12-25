@@ -5,6 +5,7 @@ A reply is a list of blocks, every one opened by `<|message_model|>`: `<|content
 last; `<|content_model_end_sampling|>` ends the turn. The template takes `reasoning_effort` as a level name or a number
 from 0 to 0.99 and writes it in a system message; it adds no generation prompt, the model opens its own blocks.
 """
+
 from __future__ import annotations
 
 import json
@@ -24,11 +25,29 @@ END = "<|end_message|>"
 END_TURN = "<|content_model_end_sampling|>"
 IMAGE = "<|content_image|>"
 IMAGE_PAD = "<|unused_200054|>"
-OWN_TOKENS = ("<|endoftext|>", "<|message_user|>", HEADER, "<|message_system|>", "<|message_tool|>", TEXT, IMAGE,
-              END_TURN, THINK, END, TOOL_ERROR, "<|content_xml|>", "<|begin_of_text|>", TOOL_JSON, TOOL_TEXT, IMAGE_PAD)
-MARK0 = 0xF2400                         # the marks of the dialect's own tokens while a message is rendered
+OWN_TOKENS = (
+    "<|endoftext|>",
+    "<|message_user|>",
+    HEADER,
+    "<|message_system|>",
+    "<|message_tool|>",
+    TEXT,
+    IMAGE,
+    END_TURN,
+    THINK,
+    END,
+    TOOL_ERROR,
+    "<|content_xml|>",
+    "<|begin_of_text|>",
+    TOOL_JSON,
+    TOOL_TEXT,
+    IMAGE_PAD,
+)
+MARK0 = 0xF2400  # the marks of the dialect's own tokens while a message is rendered
 MAX_EFFORT = 0.99
-_NAME = re.compile(r'\s*\{\s*"name"\s*:\s*("(?:[^"\\]|\\.)*")')   # a call object's own name, first key
+_NAME = re.compile(
+    r'\s*\{\s*"name"\s*:\s*("(?:[^"\\]|\\.)*")'
+)  # a call object's own name, first key
 _ARGS = re.compile(r'"args"\s*:')
 
 
@@ -37,24 +56,36 @@ class _Blocks:
     "name" (a tool call's name), "call" (its JSON) or "literal_call" (the JSON of a call the request cannot make, passed
     on as text); text is held back while it may still be the start of a marker."""
 
-    def __init__(self, thinking: bool = True, tools: list[dict] | None = None, stream_tools: bool = True):
+    def __init__(
+        self,
+        thinking: bool = True,
+        tools: list[dict] | None = None,
+        stream_tools: bool = True,
+    ):
         self.state = "between"
         self.buf = ""
         self.stream_tools = stream_tools
-        self.calls = bool(tools)        # no tools offered (none in the request, or tool_choice "none"): no calls
+        self.calls = bool(
+            tools
+        )  # no tools offered (none in the request, or tool_choice "none"): no calls
         self.call: ToolCall | None = None
-        self.head = ""                  # the call's `{"name":...,"args":` prefix, once read
-        self.raw = ""                   # the call's JSON so far
-        self.streamed = 0               # characters of its arguments already streamed
-        self.json = frontend.JsonPrefix()   # the arguments read: up to where they can be closed
-        self.fed = 0                    # characters of the arguments fed to it
-        self.started = False            # its "tool_start" sent (a call with no name in its header waits for its JSON's)
+        self.head = ""  # the call's `{"name":...,"args":` prefix, once read
+        self.raw = ""  # the call's JSON so far
+        self.streamed = 0  # characters of its arguments already streamed
+        self.json = (
+            frontend.JsonPrefix()
+        )  # the arguments read: up to where they can be closed
+        self.fed = 0  # characters of the arguments fed to it
+        self.started = False  # its "tool_start" sent (a call with no name in its header waits for its JSON's)
 
     # ------------------------------------------------------------------ a block's text
     def _text(self, out: list, kind: str) -> bool:
         end = self.buf.find(END)
         # a header or a call marker before the block's end: the model opened the next block without closing this one
-        cut = min((i for i in (self.buf.find(HEADER), self.buf.find(TOOL_JSON)) if i >= 0), default=-1)
+        cut = min(
+            (i for i in (self.buf.find(HEADER), self.buf.find(TOOL_JSON)) if i >= 0),
+            default=-1,
+        )
         if cut >= 0 and (end < 0 or cut < end):
             if cut:
                 out.append(Event(kind, self.buf[:cut]))
@@ -63,47 +94,60 @@ class _Blocks:
         if end >= 0:
             if end:
                 out.append(Event(kind, self.buf[:end]))
-            self.buf, self.state = self.buf[end + len(END):], "between"
+            self.buf, self.state = self.buf[end + len(END) :], "between"
             return True
         keep = frontend.hold_back(self.buf, (END, HEADER, TOOL_JSON))
         if len(self.buf) > keep:
-            out.append(Event(kind, self.buf[:len(self.buf) - keep]))
-            self.buf = self.buf[len(self.buf) - keep:]
+            out.append(Event(kind, self.buf[: len(self.buf) - keep]))
+            self.buf = self.buf[len(self.buf) - keep :]
         return False
 
     def _between(self, out: list) -> bool:
         if not self.buf:
             return False
-        if self.buf.startswith(END):    # the end of a block already closed
-            self.buf = self.buf[len(END):]
+        if self.buf.startswith(END):  # the end of a block already closed
+            self.buf = self.buf[len(END) :]
             return True
-        if self.buf.startswith(TOOL_JSON):      # a call with no header: its name is in its JSON
+        if self.buf.startswith(
+            TOOL_JSON
+        ):  # a call with no header: its name is in its JSON
             self._open_call(out, "")
-            self.buf = self.buf[len(TOOL_JSON):]
+            self.buf = self.buf[len(TOOL_JSON) :]
             return True
         if not self.buf.startswith(HEADER):
             if any(m.startswith(self.buf) for m in (HEADER, TOOL_JSON, END)):
-                return False            # a header, a call marker or an end still arriving
-            starts = [i for m in (HEADER, TOOL_JSON, END) if (i := self.buf.find(m)) >= 0]
+                return False  # a header, a call marker or an end still arriving
+            starts = [
+                i for m in (HEADER, TOOL_JSON, END) if (i := self.buf.find(m)) >= 0
+            ]
             stray = min(starts, default=-1)
             text = self.buf if stray < 0 else self.buf[:stray]
-            keep = 0 if stray >= 0 else frontend.hold_back(text, (HEADER, TOOL_JSON, END))
-            if len(text) > keep:        # text outside a block: shown as it is
-                out.append(Event("content", text[:len(text) - keep]))
-            self.buf = self.buf[len(text) - keep:]
+            keep = (
+                0 if stray >= 0 else frontend.hold_back(text, (HEADER, TOOL_JSON, END))
+            )
+            if len(text) > keep:  # text outside a block: shown as it is
+                out.append(Event("content", text[: len(text) - keep]))
+            self.buf = self.buf[len(text) - keep :]
             return stray >= 0
-        rest = self.buf[len(HEADER):]
-        if rest.startswith(TOOL_JSON):          # a header with no name: the name is in the call's JSON
+        rest = self.buf[len(HEADER) :]
+        if rest.startswith(
+            TOOL_JSON
+        ):  # a header with no name: the name is in the call's JSON
             self._open_call(out, "")
-            self.buf = rest[len(TOOL_JSON):]
+            self.buf = rest[len(TOOL_JSON) :]
             return True
-        for tag, state in ((THINK, "reasoning"), (TEXT, "content"), (TOOL_ERROR, "content"), (TOOL_TEXT, "content")):
+        for tag, state in (
+            (THINK, "reasoning"),
+            (TEXT, "content"),
+            (TOOL_ERROR, "content"),
+            (TOOL_TEXT, "content"),
+        ):
             if rest.startswith(tag):
-                self.buf, self.state = rest[len(tag):], state
+                self.buf, self.state = rest[len(tag) :], state
                 return True
             if tag.startswith(rest):
                 return False
-        if rest.startswith("<|"):       # another block's marker: not a call
+        if rest.startswith("<|"):  # another block's marker: not a call
             if any(t.startswith(rest) for t in (TOOL_JSON, END)):
                 return False
             self.buf, self.state = rest, "content"
@@ -116,25 +160,33 @@ class _Blocks:
         at = self.buf.find(TOOL_JSON)
         end, hdr = self.buf.find(END), self.buf.find(HEADER)
         cut = min((i for i in (end, hdr) if i >= 0), default=-1)
-        if cut >= 0 and (at < 0 or cut < at):   # this block ended (or a new one opened) with no call: text
+        if cut >= 0 and (
+            at < 0 or cut < at
+        ):  # this block ended (or a new one opened) with no call: text
             if cut:
                 out.append(Event("content", self.buf[:cut]))
-            self.buf = self.buf[cut + (len(END) if cut == end else 0):]
+            self.buf = self.buf[cut + (len(END) if cut == end else 0) :]
             self.state = "between"
             return True
         if at < 0:
             return False
         self._open_call(out, self.buf[:at].strip())
-        self.buf = self.buf[at + len(TOOL_JSON):]
+        self.buf = self.buf[at + len(TOOL_JSON) :]
         return True
 
     def _open_call(self, out: list, name: str) -> None:
-        if not self.calls:              # the request offers no tools: the call is text, its marker and JSON as written
+        if not self.calls:  # the request offers no tools: the call is text, its marker and JSON as written
             out.append(Event("content", TOOL_JSON))
             self.state = "literal_call"
             return
         self.call = ToolCall(name=name, arguments={})
-        self.state, self.head, self.raw, self.streamed, self.started = "call", "", "", 0, False
+        self.state, self.head, self.raw, self.streamed, self.started = (
+            "call",
+            "",
+            "",
+            0,
+            False,
+        )
         self.json, self.fed = frontend.JsonPrefix(), 0
         self._start(out)
 
@@ -161,8 +213,8 @@ class _Blocks:
             m = _ARGS.search(self.raw)
             if not m:
                 return None
-            self.head = self.raw[:m.end()]
-        return self.raw[len(self.head):]
+            self.head = self.raw[: m.end()]
+        return self.raw[len(self.head) :]
 
     def _stream_args(self, out: list) -> None:
         """Streams the arguments up to where they can be closed into valid JSON (the call object's own closing brace
@@ -170,17 +222,21 @@ class _Blocks:
         args = self._args_text()
         if args is None:
             return
-        self.json.feed(args[self.fed:])
+        self.json.feed(args[self.fed :])
         self.fed = len(args)
         if self.started and self.json.safe > self.streamed:
-            out.append(Event("tool_args", args[self.streamed:self.json.safe], call=self.call))
+            out.append(
+                Event("tool_args", args[self.streamed : self.json.safe], call=self.call)
+            )
             self.streamed = self.json.safe
 
     def _call(self, out: list) -> bool:
         end = self.buf.find(END)
         keep = 0 if end >= 0 else frontend.hold_back(self.buf, (END,))
-        take = self.buf[:end] if end >= 0 else self.buf[:len(self.buf) - keep]
-        self.buf = self.buf[end + len(END):] if end >= 0 else self.buf[len(self.buf) - keep:]
+        take = self.buf[:end] if end >= 0 else self.buf[: len(self.buf) - keep]
+        self.buf = (
+            self.buf[end + len(END) :] if end >= 0 else self.buf[len(self.buf) - keep :]
+        )
         if self.state == "literal_call":
             if take:
                 out.append(Event("content", take))
@@ -201,23 +257,41 @@ class _Blocks:
             obj = json.loads(self.raw)
         except ValueError:
             obj = None
-        name = obj.get("name") if isinstance(obj, dict) and isinstance(obj.get("name"), str) else ""
+        name = (
+            obj.get("name")
+            if isinstance(obj, dict) and isinstance(obj.get("name"), str)
+            else ""
+        )
         name = name or self.call.name
         args = obj.get("args", {}) if isinstance(obj, dict) else {}
         if not isinstance(args, dict):
             args = {}
         if not name or (not self.call.name and not isinstance(obj, dict)):
-            out.append(Event("content", TOOL_JSON + self.raw))      # a marker whose JSON names no function: text
+            out.append(
+                Event("content", TOOL_JSON + self.raw)
+            )  # a marker whose JSON names no function: text
             self.call = None
             return
         self.call.name = name
         if self.stream_tools:
-            if not self.started:      # the name came with the end: the call is told whole
+            if not self.started:  # the name came with the end: the call is told whole
                 self.started = True
                 out.append(Event("tool_start", call=self.call))
-            if self.streamed == 0:    # zero-arg call (no "args" key) or args never reached a safe prefix before end
-                out.append(Event("tool_args", json.dumps(args, ensure_ascii=False, separators=(",", ":")), call=self.call))
-        out.append(Event("tool_call", call=ToolCall(name=name, arguments=args, id=self.call.id)))
+            if (
+                self.streamed == 0
+            ):  # zero-arg call (no "args" key) or args never reached a safe prefix before end
+                out.append(
+                    Event(
+                        "tool_args",
+                        json.dumps(args, ensure_ascii=False, separators=(",", ":")),
+                        call=self.call,
+                    )
+                )
+        out.append(
+            Event(
+                "tool_call", call=ToolCall(name=name, arguments=args, id=self.call.id)
+            )
+        )
         self.call = None
 
     def _whole(self) -> bool:
@@ -226,8 +300,13 @@ class _Blocks:
             obj = json.loads(self.raw)
         except ValueError:
             return False
-        return isinstance(obj, dict) and isinstance(obj.get("args"), dict) \
-            and bool(obj.get("name") if isinstance(obj.get("name"), str) else self.call.name)
+        return (
+            isinstance(obj, dict)
+            and isinstance(obj.get("args"), dict)
+            and bool(
+                obj.get("name") if isinstance(obj.get("name"), str) else self.call.name
+            )
+        )
 
     # ------------------------------------------------------------------ interface
     def feed(self, delta: str) -> list[Event]:
@@ -251,8 +330,13 @@ class _Blocks:
         the start of a marker is text."""
         out: list[Event] = []
         if self.state == "call":
-            pending, self.buf = self.buf, ""    # at most the start of an end marker: not the call's
-            if self._whole():           # the JSON is whole, only the block's end is missing: still a call
+            pending, self.buf = (
+                self.buf,
+                "",
+            )  # at most the start of an end marker: not the call's
+            if (
+                self._whole()
+            ):  # the JSON is whole, only the block's end is missing: still a call
                 self._start(out)
                 self._stream_args(out)
                 self._end_call(out)
@@ -269,7 +353,14 @@ class _Blocks:
                 out.append(Event("content", self.buf))
         elif self.buf and self.buf != HEADER:
             kind = "reasoning" if self.state == "reasoning" else "content"
-            out.append(Event(kind, self.buf[len(HEADER):] if self.buf.startswith(HEADER) else self.buf))
+            out.append(
+                Event(
+                    kind,
+                    self.buf[len(HEADER) :]
+                    if self.buf.startswith(HEADER)
+                    else self.buf,
+                )
+            )
         self.buf = ""
         return out
 
@@ -283,9 +374,13 @@ class _Blocks:
 # about these tags is not a call.
 XML_OPENERS = ("<tool_call>", "<function_calls>", "<invoke name=", "<functions.", "{")
 _INVOKE = re.compile(r'<invoke\s+name=(["\'])([^"\'<>]*)\1\s*>')
-_PARAM = re.compile(r'<parameter\s+name=(["\'])([^"\'<>]*)\1(?:\s+string=(["\'])(true|false)\3)?\s*>')
-_FUNCTION = re.compile(r'<functions\.([^"\'<>\s]+)>')   # <functions.edit_file>: the XML form with the tool in the tag
-MORE, NO = "more", "no"                 # parse_xml: the text may still become a call; it cannot
+_PARAM = re.compile(
+    r'<parameter\s+name=(["\'])([^"\'<>]*)\1(?:\s+string=(["\'])(true|false)\3)?\s*>'
+)
+_FUNCTION = re.compile(
+    r'<functions\.([^"\'<>\s]+)>'
+)  # <functions.edit_file>: the XML form with the tool in the tag
+MORE, NO = "more", "no"  # parse_xml: the text may still become a call; it cannot
 
 
 def _open_tag(rest: str, pattern, head: str):
@@ -293,7 +388,9 @@ def _open_tag(rest: str, pattern, head: str):
     m = pattern.match(rest)
     if m:
         return m, None
-    if head.startswith(rest) or (rest.startswith(head) and ">" not in rest and len(rest) < 400):
+    if head.startswith(rest) or (
+        rest.startswith(head) and ">" not in rest and len(rest) < 400
+    ):
         return None, MORE
     return None, NO
 
@@ -371,18 +468,20 @@ def _params(s: str, pos: int, close: str, final: bool):
         if m is None:
             return (NO,) if final or wait == NO else (MORE,)
         start = at = pos + m.end()
-        while True:         # a close counts when a parameter or the close of the call follows it
+        while (
+            True
+        ):  # a close counts when a parameter or the close of the call follows it
             i = s.find("</parameter>", at)
             if i < 0:
                 return (NO,) if final else (MORE, ">")
-            tail = s[_skip(s, i + len("</parameter>")):]
+            tail = s[_skip(s, i + len("</parameter>")) :]
             if tail.startswith(("<parameter ", close)):
                 break
             if not tail:
                 return (NO,) if final else (MORE,)
             if "<parameter ".startswith(tail) or close.startswith(tail):
                 return (NO,) if final else (MORE,)
-            at = i + 1      # quoted inside the value
+            at = i + 1  # quoted inside the value
         params.append((m.group(2), s[start:i], m.group(4)))
         pos = i + len("</parameter>")
 
@@ -393,14 +492,14 @@ def parse_xml(s: str, tools: dict, final: bool):
     object a JSON call carries. `final`: no more text follows, so calls that are whole are calls even where more could
     have followed."""
     pos, wrap, calls = 0, [], []
-    for tag in ("<tool_call>", "<function_calls>"):     # the wrappers, in this order
+    for tag in ("<tool_call>", "<function_calls>"):  # the wrappers, in this order
         if s.startswith(tag, pos):
             wrap.append(tag)
             pos = _skip(s, pos + len(tag))
         elif tag.startswith(s[pos:]):
             return (NO,) if final else (MORE,)
     while True:
-        if s.startswith("{", pos):                      # a call written as JSON
+        if s.startswith("{", pos):  # a call written as JSON
             r = _json_call(s[pos:], tools, final)
             if r[0] == "call":
                 calls.append(r[1][0])
@@ -429,12 +528,14 @@ def parse_xml(s: str, tools: dict, final: bool):
                 if calls:
                     if wait == MORE and not final:
                         return (MORE,)
-                    break               # the calls are over: what follows is not one
+                    break  # the calls are over: what follows is not one
                 return (NO,) if final else (wait,)
         if name not in tools:
             return (NO,)
         r = _params(s, at, close, final)
-        if r[0] == MORE or r[0] == NO:  # the values are not whole yet, or are not values
+        if (
+            r[0] == MORE or r[0] == NO
+        ):  # the values are not whole yet, or are not values
             return r
         params, pos = r
         calls.append((name, params))
@@ -461,13 +562,13 @@ class _XmlCalls(frontend.CodeTracker):
         self.tools = tools
         self.stream_tools = stream_tools
         self.buf = ""
-        self.pend = False               # buf starts (after whitespace) with an opener that begins a call's text
-        self.wait_gt = False            # inside a parameter value: nothing can change until a closing '>' arrives
-        self.lead = False               # a call just ended: the whitespace after it is dropped
+        self.pend = False  # buf starts (after whitespace) with an opener that begins a call's text
+        self.wait_gt = False  # inside a parameter value: nothing can change until a closing '>' arrives
+        self.lead = False  # a call just ended: the whitespace after it is dropped
         self._reset_track()
 
     def _call(self, name: str, params) -> list:
-        if isinstance(params, dict):    # the JSON form already carries its values
+        if isinstance(params, dict):  # the JSON form already carries its values
             args = params
         else:
             props = frontend._tool_properties(self.tools.get(name))
@@ -483,13 +584,24 @@ class _XmlCalls(frontend.CodeTracker):
                 else:
                     args[key] = frontend._decode_param(text, props.get(key))
         call = ToolCall(name=name, arguments=args)
-        out = [Event("tool_start", call=call),
-               Event("tool_args", json.dumps(args, ensure_ascii=False, separators=(",", ":")), call=call)] \
-            if self.stream_tools else []
+        out = (
+            [
+                Event("tool_start", call=call),
+                Event(
+                    "tool_args",
+                    json.dumps(args, ensure_ascii=False, separators=(",", ":")),
+                    call=call,
+                ),
+            ]
+            if self.stream_tools
+            else []
+        )
         return out + [Event("tool_call", call=call)]
 
     def push(self, text: str, final: bool = False) -> list:
-        if self.pend and self.wait_gt and not final and ">" not in text:     # inside a parameter value: wait for '>'
+        if (
+            self.pend and self.wait_gt and not final and ">" not in text
+        ):  # inside a parameter value: wait for '>'
             self.buf += text
             return []
         self.buf += text
@@ -498,6 +610,7 @@ class _XmlCalls(frontend.CodeTracker):
         def content(t):
             if t:
                 out.append(Event("content", self._track(t)))
+
         while self.buf:
             if self.lead and not self.pend:
                 self.buf = self.buf.lstrip()
@@ -507,7 +620,11 @@ class _XmlCalls(frontend.CodeTracker):
             if not self.pend:
                 found = [(i, op) for op in XML_OPENERS if (i := self.buf.find(op)) >= 0]
                 if not found:
-                    keep = len(self.buf[:len(self.buf) - frontend.hold_back(self.buf, XML_OPENERS)].rstrip())   # a call drops the whitespace before it
+                    keep = len(
+                        self.buf[
+                            : len(self.buf) - frontend.hold_back(self.buf, XML_OPENERS)
+                        ].rstrip()
+                    )  # a call drops the whitespace before it
                     content(self.buf[:keep])
                     self.buf = self.buf[keep:]
                     break
@@ -516,9 +633,9 @@ class _XmlCalls(frontend.CodeTracker):
                 self._track(self.buf[:i])
                 quoted = self._in_code()
                 self._restore(snap)
-                if quoted:                      # an example in code (a fence or backticks) is text
-                    content(self.buf[:i + len(op)])
-                    self.buf = self.buf[i + len(op):]
+                if quoted:  # an example in code (a fence or backticks) is text
+                    content(self.buf[: i + len(op)])
+                    self.buf = self.buf[i + len(op) :]
                     continue
                 cut = len(self.buf[:i].rstrip())
                 content(self.buf[:cut])
@@ -530,14 +647,14 @@ class _XmlCalls(frontend.CodeTracker):
                 self.wait_gt = len(r) > 1
                 break
             self.pend = self.wait_gt = False
-            if r[0] == NO:              # text after all: the whitespace and the opener
+            if r[0] == NO:  # text after all: the whitespace and the opener
                 op = next(o for o in XML_OPENERS if body.startswith(o))
-                content(self.buf[:ws + len(op)])
-                self.buf = self.buf[ws + len(op):]
+                content(self.buf[: ws + len(op)])
+                self.buf = self.buf[ws + len(op) :]
                 continue
             for name, params in r[1]:
                 out += self._call(name, params)
-            self.buf, self.lead = body[r[2]:], True
+            self.buf, self.lead = body[r[2] :], True
             self._reset_track()
         if final and self.buf:
             content(self.buf)
@@ -550,9 +667,18 @@ class Inkling2Parser(_Blocks):
     offers tools. A request that offers none (tool_choice "none" offers none) gets no calls in either notation: what
     the model writes as one is text."""
 
-    def __init__(self, thinking: bool = True, tools: list[dict] | None = None, stream_tools: bool = True):
+    def __init__(
+        self,
+        thinking: bool = True,
+        tools: list[dict] | None = None,
+        stream_tools: bool = True,
+    ):
         super().__init__(thinking=thinking, tools=tools, stream_tools=stream_tools)
-        names = {t.get("name"): t for t in tools or [] if isinstance(t, dict) and t.get("name")}
+        names = {
+            t.get("name"): t
+            for t in tools or []
+            if isinstance(t, dict) and t.get("name")
+        }
         self.xml = _XmlCalls(names, stream_tools) if names else None
 
     def _through(self, events: list[Event], final: bool = False) -> list[Event]:
@@ -562,7 +688,7 @@ class Inkling2Parser(_Blocks):
         for e in events:
             if e.kind == "content":
                 out += self.xml.push(e.text)
-            else:                       # another kind of event ends the text before it
+            else:  # another kind of event ends the text before it
                 out += self.xml.push("", final=True)
                 out.append(e)
         if final:
@@ -595,28 +721,42 @@ class _Renderer:
                         m = dict(m, name=name)
                 n += 1
             else:
-                calls, n = (m.get("tool_calls") or []) if m.get("role") == "assistant" else [], 0
+                calls, n = (
+                    (m.get("tool_calls") or []) if m.get("role") == "assistant" else [],
+                    0,
+                )
             out.append(m)
-        return self.inner.render(out, tools=tools, add_generation_prompt=add_generation_prompt, **kwargs)
+        return self.inner.render(
+            out, tools=tools, add_generation_prompt=add_generation_prompt, **kwargs
+        )
 
 
 class Inkling2(Dialect):
     name = "inkling2"
     stop_texts = (END_TURN,)
-    reasoning_close = END               # a thinking block closes with its own end; the model opens the next block
-    answer_lead = HEADER                # after a forced close, open the model turn; model picks text or tool call (#588)
-    reasoning_ban = THINK               # ban <|content_thinking|> for the rest of the request so it cannot reopen thinking
+    reasoning_close = (
+        END  # a thinking block closes with its own end; the model opens the next block
+    )
+    answer_lead = HEADER  # after a forced close, open the model turn; model picks text or tool call (#588)
+    reasoning_ban = THINK  # ban <|content_thinking|> for the rest of the request so it cannot reopen thinking
     call_newlines = 0
     image_pad = IMAGE_PAD
     image_start = IMAGE
-    in_engine_vision = True             # the engine's encoder reads the picture at its own size: no sidecar
-    thinks_in_blocks = True             # the grammar guard lets its thinking blocks through, unless thinking is off
-    minimal_effort = True               # the template's effort map has minimal (0.1)
-    none_effort = True                  # its none level (0.0) still opens a short thinking block: the level, not a ban
+    in_engine_vision = (
+        True  # the engine's encoder reads the picture at its own size: no sidecar
+    )
+    thinks_in_blocks = True  # the grammar guard lets its thinking blocks through, unless thinking is off
+    minimal_effort = True  # the template's effort map has minimal (0.1)
+    none_effort = True  # its none level (0.0) still opens a short thinking block: the level, not a ban
     # chat_template.jinja: tools and several calls per turn, an effort level or number, system messages, and every
     # assistant message's reasoning_content kept in the prompt
-    caps = {"supports_tool_calls": True, "supports_parallel_tool_calls": True, "supports_reasoning_effort": True,
-            "supports_system_role": True, "supports_preserve_reasoning": True}
+    caps = {
+        "supports_tool_calls": True,
+        "supports_parallel_tool_calls": True,
+        "supports_reasoning_effort": True,
+        "supports_system_role": True,
+        "supports_preserve_reasoning": True,
+    }
 
     def effort_level(self, level):
         """The frontend's level as the template takes it: the level names are the template's own; a number from 1
@@ -629,7 +769,9 @@ class Inkling2(Dialect):
         out = dict(kwargs)
         if out.pop("enable_thinking", True) is False:
             out["reasoning_effort"] = "none"
-        out.pop("preserve_reasoning", None)    # the template keeps every message's reasoning_content
+        out.pop(
+            "preserve_reasoning", None
+        )  # the template keeps every message's reasoning_content
         return out
 
     def template(self, source):
@@ -646,4 +788,11 @@ class Inkling2(Dialect):
     def forced_opening(self, name):
         if name is None:
             return HEADER
-        return HEADER + name + TOOL_JSON + '{"name":' + json.dumps(name, ensure_ascii=False) + ',"args":'
+        return (
+            HEADER
+            + name
+            + TOOL_JSON
+            + '{"name":'
+            + json.dumps(name, ensure_ascii=False)
+            + ',"args":'
+        )

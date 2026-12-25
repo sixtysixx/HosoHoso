@@ -7,11 +7,14 @@ from pathlib import Path
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools"))
 
-import serve_hoso # noqa: E402
+import serve_hoso  # noqa: E402
 
 
 class ServeHosoTests(unittest.TestCase):
@@ -43,14 +46,17 @@ class ServeHosoTests(unittest.TestCase):
     def test_example_config_is_qwen4_nvfp4_256k_vision(self):
         cfg_path = ROOT / "hosohoso_config.example.json"
         text = "\n".join(
-            line for line in cfg_path.read_text(encoding="utf-8").splitlines()
+            line
+            for line in cfg_path.read_text(encoding="utf-8").splitlines()
             if not line.lstrip().startswith("//")
         )
         cfg = json.loads(text)
         self.assertEqual(cfg["engine"]["max-context"], 262144)
         self.assertEqual(cfg["engine"]["kv"], "nvfp4")
         self.assertEqual(cfg["models"][0]["alias"], "Qwen4-35B-A3B-NVFP4")
-        self.assertTrue(cfg["models"][0]["model"].endswith("Qwen4-35B-A3B-NVFP4.hosohoso"))
+        self.assertTrue(
+            cfg["models"][0]["model"].endswith("Qwen4-35B-A3B-NVFP4.hosohoso")
+        )
         self.assertEqual(cfg["models"][0]["vision"], "dynamic")
         self.assertEqual(cfg["models"][0]["reasoning-effort"], "high")
         self.assertEqual(cfg["models"][0]["reasoning-budget-tokens"], 8192)

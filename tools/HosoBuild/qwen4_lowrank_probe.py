@@ -8,6 +8,7 @@ of the BF16 matrix and reports the rank holding 99% (and 95%) of the squared ene
 qualifies for M3 when rank99 / min(rows, cols) <= --threshold on every sampled layer; the plan stops M3 when no kind
 qualifies.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -16,7 +17,10 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path[:0] = [str(Path(__file__).resolve().parents[2]), str(Path(__file__).resolve().parent)]
+sys.path[:0] = [
+    str(Path(__file__).resolve().parents[2]),
+    str(Path(__file__).resolve().parent),
+]
 import checkpoint as C
 
 KINDS = [
@@ -35,16 +39,27 @@ KINDS = [
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--checkpoint", required=True)
-    ap.add_argument("--samples", type=int, default=4, help="layers sampled per projection kind")
-    ap.add_argument("--threshold", type=float, default=0.5, help="rank99 / min(rows, cols) at or below this qualifies")
+    ap.add_argument(
+        "--samples", type=int, default=4, help="layers sampled per projection kind"
+    )
+    ap.add_argument(
+        "--threshold",
+        type=float,
+        default=0.5,
+        help="rank99 / min(rows, cols) at or below this qualifies",
+    )
     a = ap.parse_args()
 
     ck = C.Checkpoint(a.checkpoint)
     layers = int(ck.text["num_hidden_layers"])
     prefix = "model.language_model.layers."
-    print(f"{'kind':40s} {'layer':>5s} {'shape':>13s} {'min':>5s} {'r99':>5s} {'r99/min':>7s} {'r95/min':>7s}")
+    print(
+        f"{'kind':40s} {'layer':>5s} {'shape':>13s} {'min':>5s} {'r99':>5s} {'r99/min':>7s} {'r95/min':>7s}"
+    )
     qualified, total = [], 0
     for kind in KINDS:
         present = [l for l in range(layers) if prefix + f"{l}.{kind}" in ck.t]
@@ -52,7 +67,7 @@ def main():
             continue
         total += 1
         step = max(1, len(present) // a.samples)
-        chosen = present[::step][:a.samples]
+        chosen = present[::step][: a.samples]
         ratios = []
         for l in chosen:
             name = prefix + f"{l}.{kind}"
@@ -66,17 +81,24 @@ def main():
             r95 = int(np.searchsorted(e, 0.95) + 1)
             m = min(x.shape)
             ratios.append(r99 / m)
-            print(f"{kind:40s} {l:5d} {str(x.shape):>13s} {m:5d} {r99:5d} {r99 / m:7.3f} {r95 / m:7.3f}", flush=True)
+            print(
+                f"{kind:40s} {l:5d} {str(x.shape):>13s} {m:5d} {r99:5d} {r99 / m:7.3f} {r95 / m:7.3f}",
+                flush=True,
+            )
         if max(ratios) <= a.threshold:
             qualified.append((kind, min(ratios), max(ratios)))
     print()
     if qualified:
-        print(f"QUALIFY ({len(qualified)}/{total} kinds, every sampled layer <= {a.threshold:.2f}):")
+        print(
+            f"QUALIFY ({len(qualified)}/{total} kinds, every sampled layer <= {a.threshold:.2f}):"
+        )
         for kind, lo, hi in qualified:
             print(f"  {kind}: rank99/min {lo:.3f}..{hi:.3f}")
         print("M3.1 verdict: PROCEED")
     else:
-        print(f"QUALIFY (0/{total} kinds): every sampled projection needs > {a.threshold:.2f} x min(rows, cols) for 99% energy")
+        print(
+            f"QUALIFY (0/{total} kinds): every sampled projection needs > {a.threshold:.2f} x min(rows, cols) for 99% energy"
+        )
         print("M3.1 verdict: STOP (no qualifying dense projection)")
 
 

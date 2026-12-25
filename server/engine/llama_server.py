@@ -5,6 +5,7 @@ private loopback port and speaks its token-level /completion API, so HosoHoso's 
 chat template and samplers keep working unchanged. One request runs at a time (batch = 0), matching the server's
 default single-slot mode.
 """
+
 from __future__ import annotations
 
 import base64
@@ -85,7 +86,9 @@ class LlamaVision:
             tok = tok.get()
         elif callable(tok):
             tok = tok()
-        pad_ids = tok.encode(self._pad_token, parse_special=True) if tok is not None else []
+        pad_ids = (
+            tok.encode(self._pad_token, parse_special=True) if tok is not None else []
+        )
         pad_id = int(pad_ids[0]) if len(pad_ids) == 1 else None
         payload = {
             "pad_id": pad_id,
@@ -100,11 +103,13 @@ class LlamaVision:
 class LlamaServerEngine:
     """Engine protocol over llama-server's /completion endpoint."""
 
-    takes_text = False          # the server tokenizes with HosoHoso's tokenizer and sends ids
-    batch = 0                   # one request at a time
+    takes_text = False  # the server tokenizes with HosoHoso's tokenizer and sends ids
+    batch = 0  # one request at a time
     asleep = False
 
-    def __init__(self, cfg: dict, log: str | None = None, env: dict | None = None, tok=None):
+    def __init__(
+        self, cfg: dict, log: str | None = None, env: dict | None = None, tok=None
+    ):
         self.cfg = cfg
         self.llama = cfg["llama"]
         self.model_path = self.llama["model"]
@@ -191,10 +196,14 @@ class LlamaServerEngine:
         self._port = port
         args = [
             self.cfg["llama_bin"],
-            "-m", self.llama["model"],
-            "--host", "127.0.0.1",
-            "--port", str(port),
-            "--alias", self.llama["alias"],
+            "-m",
+            self.llama["model"],
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+            "--alias",
+            self.llama["alias"],
             *self.llama.get("args", []),
         ]
         self._spawn_args = list(args)
@@ -205,26 +214,44 @@ class LlamaServerEngine:
         else:
             out = subprocess.DEVNULL
         try:
-            self.proc = lifeline.popen(args, cwd=str(ROOT), env=self._env, stdin=subprocess.DEVNULL,
-                                       stdout=out, stderr=subprocess.STDOUT)
+            self.proc = lifeline.popen(
+                args,
+                cwd=str(ROOT),
+                env=self._env,
+                stdin=subprocess.DEVNULL,
+                stdout=out,
+                stderr=subprocess.STDOUT,
+            )
         except OSError as exc:
-            raise EngineStartError(f"cannot start llama-server: {exc}", self.log_path) from exc
+            raise EngineStartError(
+                f"cannot start llama-server: {exc}", self.log_path
+            ) from exc
         deadline = time.monotonic() + LOAD_TIMEOUT_S
         last_err = None
         while time.monotonic() < deadline:
             if self.proc.poll() is not None:
-                raise EngineStartError(f"llama-server exited with code {self.proc.returncode}",
-                                       self.log_path)
+                raise EngineStartError(
+                    f"llama-server exited with code {self.proc.returncode}",
+                    self.log_path,
+                )
             try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2) as r:
+                with urllib.request.urlopen(
+                    f"http://127.0.0.1:{port}/health", timeout=2
+                ) as r:
                     if r.status == 200:
                         self.max_context = int(self.llama["max_context"])
                         self.known_ctx = self.max_context
                         self.gen += 1
-                        self.info = {"engine": "llama.cpp", "version": "nemochonk", "eos_ids": str(self._eos)}
+                        self.info = {
+                            "engine": "llama.cpp",
+                            "version": "nemochonk",
+                            "eos_ids": str(self._eos),
+                        }
                         self.last = {}
                         try:
-                            with urllib.request.urlopen(f"http://127.0.0.1:{port}/props", timeout=2) as pr:
+                            with urllib.request.urlopen(
+                                f"http://127.0.0.1:{port}/props", timeout=2
+                            ) as pr:
                                 props = json.loads(pr.read().decode("utf-8"))
                             marker = props.get("media_marker")
                             if isinstance(marker, str) and marker:
@@ -236,7 +263,9 @@ class LlamaServerEngine:
                 last_err = exc
             time.sleep(0.5)
         self._stop()
-        raise EngineStartError(f"llama-server did not become ready ({last_err})", self.log_path)
+        raise EngineStartError(
+            f"llama-server did not become ready ({last_err})", self.log_path
+        )
 
     def restart(self, tries: int = 3):
         last = None
@@ -267,8 +296,12 @@ class LlamaServerEngine:
         if not sampling:
             return out
         mapping = {
-            "temperature": "temperature", "top_p": "top_p", "top_k": "top_k", "min_p": "min_p",
-            "presence_penalty": "presence_penalty", "frequency_penalty": "frequency_penalty",
+            "temperature": "temperature",
+            "top_p": "top_p",
+            "top_k": "top_k",
+            "min_p": "min_p",
+            "presence_penalty": "presence_penalty",
+            "frequency_penalty": "frequency_penalty",
             "seed": "seed",
         }
         for src, dst in mapping.items():
@@ -290,7 +323,9 @@ class LlamaServerEngine:
         elif callable(tok):
             tok = tok()
         if tok is None or pad_id is None:
-            raise ValueError("multimodal llama-server request requires a tokenizer and image pad token")
+            raise ValueError(
+                "multimodal llama-server request requires a tokenizer and image pad token"
+            )
         tokens = prompt[1:] if prompt and prompt[0] == self._bos else prompt
         parts: list[str] = []
         cur: list[int] = []
@@ -302,11 +337,24 @@ class LlamaServerEngine:
                 cur.append(tid)
         parts.append(tok.decode(cur) if cur else "")
         if len(parts) - 1 != len(images):
-            raise ValueError(f"multimodal prompt has {len(parts) - 1} image markers for {len(images)} images")
-        return {"prompt_string": self.media_marker.join(parts), "multimodal_data": images}
+            raise ValueError(
+                f"multimodal prompt has {len(parts) - 1} image markers for {len(images)} images"
+            )
+        return {
+            "prompt_string": self.media_marker.join(parts),
+            "multimodal_data": images,
+        }
 
-    def generate(self, ids, max_new: int, sampling: dict, cancel: threading.Event, embeddings=None,
-                 session: str | None = None, **kwargs):
+    def generate(
+        self,
+        ids,
+        max_new: int,
+        sampling: dict,
+        cancel: threading.Event,
+        embeddings=None,
+        session: str | None = None,
+        **kwargs,
+    ):
         if isinstance(ids, PromptText):
             ids = ids.ids()
         prompt = list(ids)
@@ -314,7 +362,9 @@ class LlamaServerEngine:
             raise EngineDied("the llama.cpp backend is not running")
         if self._port is None:
             raise EngineDied("the llama.cpp backend has no port")
-        req_prompt = self._multimodal_prompt(prompt, embeddings) if embeddings else prompt
+        req_prompt = (
+            self._multimodal_prompt(prompt, embeddings) if embeddings else prompt
+        )
         payload = {
             "prompt": req_prompt,
             "n_predict": int(max_new),
@@ -333,23 +383,41 @@ class LlamaServerEngine:
         finish = "length"
         conn = self._conn
         if conn is None:
-            conn = http.client.HTTPConnection("127.0.0.1", self._port, timeout=REQUEST_TIMEOUT_S)
+            conn = http.client.HTTPConnection(
+                "127.0.0.1", self._port, timeout=REQUEST_TIMEOUT_S
+            )
         stream_clean = False
         try:
             try:
-                conn.request("POST", "/completion", body=body,
-                             headers={"Content-Type": "application/json", "Accept": "text/event-stream",
-                                      "Connection": "keep-alive"})
+                conn.request(
+                    "POST",
+                    "/completion",
+                    body=body,
+                    headers={
+                        "Content-Type": "application/json",
+                        "Accept": "text/event-stream",
+                        "Connection": "keep-alive",
+                    },
+                )
                 resp = conn.getresponse()
             except (OSError, http.client.HTTPException):
                 # Reconnect once if a pooled keep-alive connection was closed by the server.
                 if conn is not self._conn:
                     raise
                 self._close_conn()
-                conn = http.client.HTTPConnection("127.0.0.1", self._port, timeout=REQUEST_TIMEOUT_S)
-                conn.request("POST", "/completion", body=body,
-                             headers={"Content-Type": "application/json", "Accept": "text/event-stream",
-                                      "Connection": "keep-alive"})
+                conn = http.client.HTTPConnection(
+                    "127.0.0.1", self._port, timeout=REQUEST_TIMEOUT_S
+                )
+                conn.request(
+                    "POST",
+                    "/completion",
+                    body=body,
+                    headers={
+                        "Content-Type": "application/json",
+                        "Accept": "text/event-stream",
+                        "Connection": "keep-alive",
+                    },
+                )
                 resp = conn.getresponse()
             if resp.status != 200:
                 err = resp.read().decode("utf-8", "replace")[:1000]
@@ -408,8 +476,12 @@ class LlamaServerEngine:
                 except Exception:  # noqa: BLE001
                     pass
         end = time.monotonic()
-        prompt_ms = ((first_token_at if first_token_at is not None else end) - start) * 1000.0
-        decode_ms = ((end - first_token_at) * 1000.0) if first_token_at is not None else 0.0
+        prompt_ms = (
+            (first_token_at if first_token_at is not None else end) - start
+        ) * 1000.0
+        decode_ms = (
+            ((end - first_token_at) * 1000.0) if first_token_at is not None else 0.0
+        )
         self.last = {
             "generated": generated,
             "prompt_tokens": prompt_tokens,

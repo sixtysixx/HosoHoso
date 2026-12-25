@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Unit tests for tools/HosoBuild/stq.py and tools/HosoBuild/stq_pack.py (synthetic round-trip, no GPU)."""
+
 from __future__ import annotations
 
 import json
@@ -10,8 +11,14 @@ from pathlib import Path
 
 import numpy as np
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 _CONV = Path(__file__).resolve().parent
 _TOOLS = _CONV.parent
@@ -24,7 +31,9 @@ import stq  # noqa: E402
 import stq_pack as sp  # noqa: E402
 
 
-def write_safetensors(path: Path, tensors: dict[str, np.ndarray], metadata: dict[str, str] | None = None) -> None:
+def write_safetensors(
+    path: Path, tensors: dict[str, np.ndarray], metadata: dict[str, str] | None = None
+) -> None:
     hdr: dict = {}
     if metadata:
         hdr["__metadata__"] = metadata
@@ -41,7 +50,11 @@ def write_safetensors(path: Path, tensors: dict[str, np.ndarray], metadata: dict
         else:
             raise ValueError(arr.dtype)
         raw = arr.tobytes()
-        hdr[name] = {"dtype": dt, "shape": list(arr.shape), "data_offsets": [off, off + len(raw)]}
+        hdr[name] = {
+            "dtype": dt,
+            "shape": list(arr.shape),
+            "data_offsets": [off, off + len(raw)],
+        }
         chunks.append(raw)
         off += len(raw)
     hdr_bytes = json.dumps(hdr).encode("utf-8")
@@ -61,7 +74,9 @@ def test_stq_weight_uses_f16_view() -> None:
     w = stq.weight(trellis, suh, svh, n)
     assert w.shape == (128, 128) and np.all(np.isfinite(w))
     # Without .view('<f2'), raw uint16 bits would blow norm up by ~10^4
-    assert float(np.max(np.abs(w))) < 20.0, f"unexpected huge weight {np.max(np.abs(w))}"
+    assert float(np.max(np.abs(w))) < 20.0, (
+        f"unexpected huge weight {np.max(np.abs(w))}"
+    )
 
 
 def test_stq_pack_roundtrip() -> None:
@@ -133,7 +148,12 @@ def test_stq_pack_roundtrip() -> None:
             [(1, 32, 26), (3, 24, 24)],
         ]
         expected_blobs: dict[tuple[int, int], bytes] = {}
-        sf_meta = {"format": "stq", "codebook": "pair1", "window": "16", "tile_order": "pair_major"}
+        sf_meta = {
+            "format": "stq",
+            "codebook": "pair1",
+            "window": "16",
+            "tile_order": "pair_major",
+        }
         for l in range(n_layers):
             inv = np.argsort(perms_lo[l])
             write_safetensors(
@@ -148,9 +168,15 @@ def test_stq_pack_roundtrip() -> None:
             prefix = f"model.layers.{l}.mlp.switch_mlp"
             cursor = 0
             for gi, (cnt, ng, nd) in enumerate(groups_cfg[l]):
-                g_pm = rng.integers(0, 65536, size=(cnt, n_ff // 32, n_embd // 16, 2, ng), dtype="<u2")
-                u_pm = rng.integers(0, 65536, size=(cnt, n_ff // 32, n_embd // 16, 2, ng), dtype="<u2")
-                d_pm = rng.integers(0, 65536, size=(cnt, n_embd // 32, n_ff // 16, 2, nd), dtype="<u2")
+                g_pm = rng.integers(
+                    0, 65536, size=(cnt, n_ff // 32, n_embd // 16, 2, ng), dtype="<u2"
+                )
+                u_pm = rng.integers(
+                    0, 65536, size=(cnt, n_ff // 32, n_embd // 16, 2, ng), dtype="<u2"
+                )
+                d_pm = rng.integers(
+                    0, 65536, size=(cnt, n_embd // 32, n_ff // 16, 2, nd), dtype="<u2"
+                )
                 sg_i = rng.normal(0, 1, size=(cnt, n_embd)).astype("<f2")
                 sg_o = rng.normal(0, 1, size=(cnt, n_ff)).astype("<f2")
                 su_i = rng.normal(0, 1, size=(cnt, n_embd)).astype("<f2")
@@ -181,7 +207,9 @@ def test_stq_pack_roundtrip() -> None:
                         + sd_o[loc].tobytes()
                     )
                 cursor += cnt
-            write_safetensors(stq_lo / f"model-layer-{l:02d}.safetensors", ltens, sf_meta)
+            write_safetensors(
+                stq_lo / f"model-layer-{l:02d}.safetensors", ltens, sf_meta
+            )
 
         stats = sp.build_pack(base_path, stq_lo, out_path, hybrid="none", verify=True)
         assert stats["router_min_cos"] > 0.999999
@@ -205,7 +233,9 @@ def test_stq_pack_roundtrip() -> None:
 
         lay = omf.read("experts.layout").decode("utf-8").splitlines()
         assert lay[0].startswith("# experts v8:")
-        assert any(ln.startswith("e 1 ") and "196 193 196" in ln for ln in lay), "mixed n32/d26 expert line missing"
+        assert any(ln.startswith("e 1 ") and "196 193 196" in ln for ln in lay), (
+            "mixed n32/d26 expert line missing"
+        )
 
 
 if __name__ == "__main__":

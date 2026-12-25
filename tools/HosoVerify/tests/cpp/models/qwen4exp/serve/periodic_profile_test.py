@@ -1,4 +1,5 @@
 """Live regression test with a partially resident Qwen4-MoE pack and adaptive swapping enabled."""
+
 import argparse
 from pathlib import Path
 import struct
@@ -17,7 +18,9 @@ def check_profile(path):
     assert version == 1 and count == slots == layers * experts > 0
     assert len(data) == 20 + count * 8
     rank = struct.unpack_from(f"<{count}i", data, 20 + count * 4)
-    for i, (layer, expert) in enumerate(struct.iter_unpack("<HH", data[20:20 + count * 4])):
+    for i, (layer, expert) in enumerate(
+        struct.iter_unpack("<HH", data[20 : 20 + count * 4])
+    ):
         assert layer < layers and expert < experts
         assert rank[layer * experts + expert] == i
 
@@ -25,10 +28,24 @@ def check_profile(path):
 def run(engine, model, extra, slots, minutes):
     with tempfile.TemporaryDirectory() as tmp:
         profile = Path(tmp) / "learned.prof"
-        args = ["--model", model, "--kv", "int8", "--max-running", str(slots),
-                "--expert-profile-save", str(profile), "--expert-profile-save-every", str(minutes), *extra]
+        args = [
+            "--model",
+            model,
+            "--kv",
+            "int8",
+            "--max-running",
+            str(slots),
+            "--expert-profile-save",
+            str(profile),
+            "--expert-profile-save-every",
+            str(minutes),
+            *extra,
+        ]
         proc = Engine("profile", engine, args, Path(tmp))
-        ids = [(ROOT / "data/bench" / f"{name}.ids").read_text().strip() for name in ("conv", "prose")]
+        ids = [
+            (ROOT / "data/bench" / f"{name}.ids").read_text().strip()
+            for name in ("conv", "prose")
+        ]
         try:
             proc.ready()
             for i in range(2):
@@ -38,11 +55,16 @@ def run(engine, model, extra, slots, minutes):
                     assert proc.gen(ids[i], 96)
                 else:
                     assert all(proc.batch({0: ids[i], 1: ids[1 - i]}, 96).values())
-            assert profile.exists() == (minutes > 0), "unexpected profile state before QUIT"
+            assert profile.exists() == (minutes > 0), (
+                "unexpected profile state before QUIT"
+            )
             if minutes > 0:
                 check_profile(profile)
         except Exception:
-            print((Path(tmp) / "profile.err").read_text(errors="replace")[-2000:], file=sys.stderr)
+            print(
+                (Path(tmp) / "profile.err").read_text(errors="replace")[-2000:],
+                file=sys.stderr,
+            )
             raise
         finally:
             proc.close()

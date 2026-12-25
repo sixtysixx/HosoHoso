@@ -9,6 +9,7 @@ reply so far: a checkpoint at its last token would replace the turn boundary and
 again. `reply=N` names where the reply begins. The test runs a prompt, a continuation of it with and without the key,
 then a next turn that diverges inside the reply, and checks what each leaves to reuse.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -31,7 +32,14 @@ def default_fixtures(model: str) -> Path:
 class Engine:
     def __init__(self, cmd: list[str], log_path: Path):
         self.log = open(log_path, "w")
-        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log, text=True, bufsize=1)
+        self.p = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=self.log,
+            text=True,
+            bufsize=1,
+        )
         while True:
             line = self.p.stdout.readline()
             if not line:
@@ -68,7 +76,9 @@ class Engine:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("engine")
     ap.add_argument("model")
     ap.add_argument("--fixtures", default="")
@@ -76,25 +86,49 @@ def main() -> int:
     if extra and extra[0] == "--":
         extra = extra[1:]
     fixtures = Path(args.fixtures) if args.fixtures else default_fixtures(args.model)
-    ids = [int(t) for t in (fixtures / "conv.ids").read_text().splitlines()[0].split(",") if t.strip()]
+    ids = [
+        int(t)
+        for t in (fixtures / "conv.ids").read_text().splitlines()[0].split(",")
+        if t.strip()
+    ]
     third = len(ids) // 3
-    prompt, reply, other = ids[:third], ids[third:2 * third], ids[2 * third:3 * third]
+    prompt, reply, other = (
+        ids[:third],
+        ids[third : 2 * third],
+        ids[2 * third : 3 * third],
+    )
     n = len(prompt)
 
     results = {}
     with tempfile.TemporaryDirectory(prefix="hosohoso_reply_ckpt_") as tmp:
         for name, keys in (("with reply=N", f" reply={n}"), ("without", "")):
-            eng = Engine([args.engine, "--model", args.model, "--serve", "--prompt-cache", "1", "--max-context", "4096", *extra],
-                         Path(tmp) / "engine.log")
+            eng = Engine(
+                [
+                    args.engine,
+                    "--model",
+                    args.model,
+                    "--serve",
+                    "--prompt-cache",
+                    "1",
+                    "--max-context",
+                    "4096",
+                    *extra,
+                ],
+                Path(tmp) / "engine.log",
+            )
             try:
-                eng.run("", prompt)                               # the turn boundary becomes the chain's checkpoint
-                eng.run(keys, prompt + reply)                     # the pass that continues the reply
-                results[name] = eng.run("", prompt + other)       # the next turn: the reply is not sent back
+                eng.run("", prompt)  # the turn boundary becomes the chain's checkpoint
+                eng.run(keys, prompt + reply)  # the pass that continues the reply
+                results[name] = eng.run(
+                    "", prompt + other
+                )  # the next turn: the reply is not sent back
             finally:
                 eng.stop()
     ok = results["with reply=N"] >= n - 1 and results["without"] < n - 1
-    print(f"next turn reused {results['with reply=N']} tokens with reply=N and {results['without']} without "
-          f"(the prompt is {n}): {'ok' if ok else 'FAIL'}")
+    print(
+        f"next turn reused {results['with reply=N']} tokens with reply=N and {results['without']} without "
+        f"(the prompt is {n}): {'ok' if ok else 'FAIL'}"
+    )
     if not ok:
         return 1
     print("reply_checkpoint_test: PASS")

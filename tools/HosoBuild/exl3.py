@@ -24,6 +24,7 @@ the symbols of steps i, i - 1, ... from bit 0 up, and the group is  signs[g] * H
 
 Only the mul1 codebook is read; the 3INST and mcg codebooks and the packed sign vectors of older files are refused.
 """
+
 from __future__ import annotations
 
 import functools
@@ -47,8 +48,18 @@ def _perm() -> np.ndarray:
     for t in range(32):
         r0 = (t % 4) * 2
         c0 = t // 4
-        for j, (r, c) in enumerate(((r0, c0), (r0 + 1, c0), (r0 + 8, c0), (r0 + 9, c0),
-                                    (r0, c0 + 8), (r0 + 1, c0 + 8), (r0 + 8, c0 + 8), (r0 + 9, c0 + 8))):
+        for j, (r, c) in enumerate(
+            (
+                (r0, c0),
+                (r0 + 1, c0),
+                (r0 + 8, c0),
+                (r0 + 9, c0),
+                (r0, c0 + 8),
+                (r0 + 1, c0 + 8),
+                (r0 + 8, c0 + 8),
+                (r0 + 9, c0 + 8),
+            )
+        ):
             p[t * 8 + j] = r * 16 + c
     return p
 
@@ -88,7 +99,9 @@ def mul1_bytesum(state: np.ndarray) -> np.ndarray:
 def mul1_table() -> np.ndarray:
     """The fp16 weight of each of the 65536 states."""
     s = mul1_bytesum(np.arange(65536, dtype=np.uint32))
-    return ((1024.0 + s) * K_INV + K_BIAS).astype(np.float16)   # exact in float64: the cast is the fma's one rounding
+    return ((1024.0 + s) * K_INV + K_BIAS).astype(
+        np.float16
+    )  # exact in float64: the cast is the fma's one rounding
 
 
 def tile_states(tiles: np.ndarray) -> np.ndarray:
@@ -101,7 +114,10 @@ def tile_states(tiles: np.ndarray) -> np.ndarray:
     for t, e in enumerate(step_ends(k2)):
         hi = (int(e) - 1) // 32
         lo = (hi - 1) % nw
-        out[:, t] = (((w[:, lo] << np.uint64(32)) | w[:, hi]) >> np.uint64((hi + 1) * 32 - int(e))) & np.uint64(0xFFFF)
+        out[:, t] = (
+            ((w[:, lo] << np.uint64(32)) | w[:, hi])
+            >> np.uint64((hi + 1) * 32 - int(e))
+        ) & np.uint64(0xFFFF)
     return out
 
 
@@ -131,7 +147,9 @@ def weight(trellis: np.ndarray, suh: np.ndarray, svh: np.ndarray) -> np.ndarray:
     inner = reconstruct(trellis).astype(np.float64)
     k, n = inner.shape
     if k % HAD or n % HAD or suh.shape != (k,) or svh.shape != (n,):
-        raise Exl3Error(f"an EXL3 matrix of {k} x {n} with vectors {suh.shape} and {svh.shape}")
+        raise Exl3Error(
+            f"an EXL3 matrix of {k} x {n} with vectors {suh.shape} and {svh.shape}"
+        )
     h = hadamard()
     w = (h @ inner.reshape(k // HAD, HAD, n)).reshape(k, n)
     w *= suh.astype(np.float64)[:, None]
@@ -146,10 +164,14 @@ RING = 256
 def ring_bits(words: int, groups: int) -> int:
     """K of a token-embedding row of `words` uint16 in `groups` rings."""
     if groups <= 0:
-        raise Exl3Error(f"embedding rows of {words} uint16 are not {groups} rings of 256 values")
+        raise Exl3Error(
+            f"embedding rows of {words} uint16 are not {groups} rings of 256 values"
+        )
     per = words // groups - 1
     if words % groups or per <= 0 or per % 16 or not 1 <= per // 16 <= 8:
-        raise Exl3Error(f"embedding rows of {words} uint16 are not {groups} rings of 256 values")
+        raise Exl3Error(
+            f"embedding rows of {words} uint16 are not {groups} rings of 256 values"
+        )
     return per // 16
 
 
@@ -157,7 +179,11 @@ def embedding_rows(rows: np.ndarray, signs: np.ndarray) -> np.ndarray:
     """Token-embedding rows, uint16 [n, groups * (1 + 16 K)] with signs fp16 [groups, 256] -> float32 [n, groups * 256]."""
     groups = signs.shape[0]
     k = ring_bits(rows.shape[1], groups)
-    r = np.ascontiguousarray(rows).view("<u2").reshape(rows.shape[0] * groups, 1 + 16 * k)
+    r = (
+        np.ascontiguousarray(rows)
+        .view("<u2")
+        .reshape(rows.shape[0] * groups, 1 + 16 * k)
+    )
     scale = r[:, 0].copy().view("<f2").astype(np.float32)
     stream = r[:, 1:].astype(np.int64)
     words = stream.shape[1]
@@ -168,7 +194,9 @@ def embedding_rows(rows: np.ndarray, signs: np.ndarray) -> np.ndarray:
     for j in range((15 + k) // k):
         st |= np.roll(sym, j, axis=1) << (j * k)
     v = mul1_table()[st & 0xFFFF].astype(np.float32) * scale[:, None]
-    v = (v.astype(np.float64) @ hadamard(RING)).reshape(rows.shape[0], groups, RING) * signs.astype(np.float64)[None]
+    v = (v.astype(np.float64) @ hadamard(RING)).reshape(
+        rows.shape[0], groups, RING
+    ) * signs.astype(np.float64)[None]
     return v.reshape(rows.shape[0], groups * RING).astype(np.float32)
 
 
@@ -178,7 +206,9 @@ NGRAM_DIM = 160
 def ngram_bits(words: int) -> int:
     """K of an n-gram row of `words` uint16."""
     if (words - 1) % 10 or not 1 <= (words - 1) // 10 <= 8:
-        raise Exl3Error(f"n-gram rows of {words} uint16 are not a scale and a ring of {NGRAM_DIM} values")
+        raise Exl3Error(
+            f"n-gram rows of {words} uint16 are not a scale and a ring of {NGRAM_DIM} values"
+        )
     return (words - 1) // 10
 
 

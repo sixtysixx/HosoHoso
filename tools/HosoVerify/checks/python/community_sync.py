@@ -19,6 +19,7 @@ gen N+1, which nothing reads, and then meta.gen is updated from N to N+1 in a si
 generation before the live one is deleted at the start of the next run, so a reader that picked the live one just before
 a flip still finds its rows.
 """
+
 import json
 import os
 import sys
@@ -29,7 +30,10 @@ from pathlib import Path
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_benchmarks as cb  # noqa: E402
 
@@ -40,11 +44,13 @@ ENV = ("CLOUDFLARE_D1_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "COMMUNITY_D1_ID")
 # bytes per SQL statement, 2,000,000 bytes per row, 30 seconds per query and per whole batch. The REST API documents no
 # limit on the statements of one batch request, so a request carries a modest number of them and a bounded body.
 PARAMS_PER_QUERY = 100
-COLUMNS = 3                                   # id, model, data are bound; the generation is written into the SQL
+COLUMNS = 3  # id, model, data are bound; the generation is written into the SQL
 ROWS_PER_STATEMENT = PARAMS_PER_QUERY // COLUMNS
-STATEMENT_BYTES = 90_000                      # under the 100,000 byte statement limit, counting the bound values too to be safe
+STATEMENT_BYTES = 90_000  # under the 100,000 byte statement limit, counting the bound values too to be safe
 STATEMENTS_PER_REQUEST = 20
-REQUEST_BYTES = 4_000_000                     # bound values per request, far under any request size limit and the 30 s
+REQUEST_BYTES = (
+    4_000_000  # bound values per request, far under any request size limit and the 30 s
+)
 RETRIES = 4
 
 SCHEMA = (
@@ -53,8 +59,10 @@ SCHEMA = (
 )
 READ_GEN = "SELECT value FROM meta WHERE key = 'gen'"
 # What the landing Worker runs to read the live generation, and the preset beside it (tests run both against SQLite).
-READER_SQL = ("SELECT data FROM runs WHERE gen = (SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'gen')",
-              "SELECT value FROM meta WHERE key = 'preset'")
+READER_SQL = (
+    "SELECT data FROM runs WHERE gen = (SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'gen')",
+    "SELECT value FROM meta WHERE key = 'preset'",
+)
 UPSERT_META = "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value"
 
 
@@ -67,8 +75,19 @@ def stored_row(row):
 def run_rows(runs):
     """[(id, model, data)] for the (relative path, row) pairs of check_benchmarks.check_dir: data is the row as compact JSON
     (stored_row's)."""
-    return [(Path(rel).stem, row["model"], json.dumps(stored_row(row), ensure_ascii=False, separators=(",", ":"), allow_nan=False))
-            for rel, row in runs]
+    return [
+        (
+            Path(rel).stem,
+            row["model"],
+            json.dumps(
+                stored_row(row),
+                ensure_ascii=False,
+                separators=(",", ":"),
+                allow_nan=False,
+            ),
+        )
+        for rel, row in runs
+    ]
 
 
 def insert_statements(gen, rows):
@@ -80,7 +99,9 @@ def insert_statements(gen, rows):
     out, chunk, size = [], [], 0
 
     def flush():
-        sql = f"INSERT OR REPLACE INTO runs (gen, id, model, data) VALUES " + ", ".join(f"({gen}, ?, ?, ?)" for _ in chunk)
+        sql = "INSERT OR REPLACE INTO runs (gen, id, model, data) VALUES " + ", ".join(
+            f"({gen}, ?, ?, ?)" for _ in chunk
+        )
         out.append((sql, [v for r in chunk for v in r]))
 
     for r in rows:
@@ -124,8 +145,15 @@ class D1:
         with Cloudflare's own error messages (never the request's headers)."""
         data = json.dumps(body, allow_nan=False).encode("utf-8")
         for attempt in range(RETRIES + 1):
-            req = urllib.request.Request(self.url, data=data, method="POST",
-                                         headers={"Authorization": "Bearer " + self.token, "Content-Type": "application/json"})
+            req = urllib.request.Request(
+                self.url,
+                data=data,
+                method="POST",
+                headers={
+                    "Authorization": "Bearer " + self.token,
+                    "Content-Type": "application/json",
+                },
+            )
             try:
                 with self.opener(req, timeout=60) as resp:
                     answer = json.load(resp)
@@ -137,14 +165,18 @@ class D1:
                 finally:
                     e.close()
                 if e.code in (429, 500, 502, 503, 504) and attempt < RETRIES:
-                    self.sleep(2 ** attempt)
+                    self.sleep(2**attempt)
                     continue
-                raise RuntimeError(f"D1 answered HTTP {e.code}: {self.errors(answer)}") from None
+                raise RuntimeError(
+                    f"D1 answered HTTP {e.code}: {self.errors(answer)}"
+                ) from None
             except (urllib.error.URLError, TimeoutError, OSError) as e:
                 if attempt < RETRIES:
-                    self.sleep(2 ** attempt)
+                    self.sleep(2**attempt)
                     continue
-                raise RuntimeError(f"D1 request failed: {getattr(e, 'reason', e)}") from None
+                raise RuntimeError(
+                    f"D1 request failed: {getattr(e, 'reason', e)}"
+                ) from None
             if not answer.get("success"):
                 raise RuntimeError(f"D1 refused the request: {self.errors(answer)}")
             result = answer.get("result") or []
@@ -156,14 +188,19 @@ class D1:
 
     @staticmethod
     def errors(answer):
-        msgs = [str(e.get("message", e)) if isinstance(e, dict) else str(e) for e in answer.get("errors") or []]
+        msgs = [
+            str(e.get("message", e)) if isinstance(e, dict) else str(e)
+            for e in answer.get("errors") or []
+        ]
         return "; ".join(msgs) or "no error message"
 
     def query(self, sql, params=()):
         return self.post({"sql": sql, "params": list(params)})
 
     def batch(self, statements):
-        return self.post({"batch": [{"sql": s, "params": list(p)} for s, p in statements]})
+        return self.post(
+            {"batch": [{"sql": s, "params": list(p)} for s, p in statements]}
+        )
 
 
 def live_generation(result):
@@ -180,12 +217,18 @@ def sync(db, preset, rows, log=print):
     db.query(f"DELETE FROM runs WHERE gen <> {old}")
     for group in batches(insert_statements(new, rows)):
         db.batch(group)
-    got = db.query(f"SELECT COUNT(*) AS n FROM runs WHERE gen = {new}")[0]["results"][0]["n"]
+    got = db.query(f"SELECT COUNT(*) AS n FROM runs WHERE gen = {new}")[0]["results"][
+        0
+    ]["n"]
     if got != len(rows):
-        raise RuntimeError(f"generation {new} holds {got} rows, expected {len(rows)}; it was not made live")
+        raise RuntimeError(
+            f"generation {new} holds {got} rows, expected {len(rows)}; it was not made live"
+        )
     db.query(UPSERT_META, ["preset", preset])
-    db.query(UPSERT_META, ["gen", str(new)])   # the flip: one statement
-    log(f"community table: generation {new} live with {len(rows)} runs (generation {old} kept until the next sync)")
+    db.query(UPSERT_META, ["gen", str(new)])  # the flip: one statement
+    log(
+        f"community table: generation {new} live with {len(rows)} runs (generation {old} kept until the next sync)"
+    )
     return new
 
 
@@ -201,7 +244,11 @@ def main(argv):
         print("the run files are not valid; nothing was synced")
         return 1
     preset = cb.loads_strict(cb.read_text(os.path.join(root, cb.PRESET_FILE)))["preset"]
-    db = D1(os.environ["CLOUDFLARE_ACCOUNT_ID"], os.environ["COMMUNITY_D1_ID"], os.environ["CLOUDFLARE_D1_TOKEN"])
+    db = D1(
+        os.environ["CLOUDFLARE_ACCOUNT_ID"],
+        os.environ["COMMUNITY_D1_ID"],
+        os.environ["CLOUDFLARE_D1_TOKEN"],
+    )
     try:
         sync(db, preset, run_rows(runs))
     except RuntimeError as e:

@@ -9,6 +9,7 @@ the requirements, the licences and the docs. No CUDA libraries and no Python env
 
 Prints the archive's path.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -20,12 +21,25 @@ from pathlib import Path
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 EXECUTABLES = ("hosohoso", "hosohoso-bench", "hosohoso-probe", "hosohoso-vision")
-TOOLS = ("tools/HosoVerify/checks/python/tokenizer.py", "tools/HosoVerify/checks/python/model_file.py", "tools/HosoMigrate/config_v1_to_v2.py")
+TOOLS = (
+    "tools/HosoVerify/checks/python/tokenizer.py",
+    "tools/HosoVerify/checks/python/model_file.py",
+    "tools/HosoMigrate/config_v1_to_v2.py",
+)
 FILES = ("requirements.txt", "LICENSE", "THIRD_PARTY_LICENSES", "README.md")
 TREES = ("server", "data/profiles", "data/draft-vocab", "data/bench", "docs")
-SKIP_DIRS = {"__pycache__", "tests", "img", "community", "assets"}   # docs/img, docs/community, docs/assets are web-only
+SKIP_DIRS = {
+    "__pycache__",
+    "tests",
+    "img",
+    "community",
+    "assets",
+}  # docs/img, docs/community, docs/assets are web-only
 SKIP_SUFFIXES = (".pyc",)
 
 
@@ -58,10 +72,20 @@ def members(root: Path, windows: bool) -> list[tuple[Path, str, bool]]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--tag", required=True, help="the release tag, v<major>.<minor>.<patch>")
-    ap.add_argument("--platform", required=True,
-                    choices=("linux-x64", "linux-arm64", "windows-x64", "windows-arm64"))
-    ap.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[4], help="the built tree")
+    ap.add_argument(
+        "--tag", required=True, help="the release tag, v<major>.<minor>.<patch>"
+    )
+    ap.add_argument(
+        "--platform",
+        required=True,
+        choices=("linux-x64", "linux-arm64", "windows-x64", "windows-arm64"),
+    )
+    ap.add_argument(
+        "--root",
+        type=Path,
+        default=Path(__file__).resolve().parents[4],
+        help="the built tree",
+    )
     ap.add_argument("--out", type=Path, default=Path("dist"))
     a = ap.parse_args()
     if not re.fullmatch(r"v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?", a.tag):
@@ -69,7 +93,9 @@ def main() -> int:
     cmake_text = (a.root / "CMakeLists.txt").read_text(encoding="utf-8")
     version = re.search(r"project\(hosohoso VERSION (\S+)", cmake_text)
     if not version or a.tag[1:].split("-")[0] != version.group(1):
-        sys.exit(f"package_release: tag {a.tag} does not match the CMakeLists version {version and version.group(1)}")
+        sys.exit(
+            f"package_release: tag {a.tag} does not match the CMakeLists version {version and version.group(1)}"
+        )
     windows = a.platform.startswith("windows")
     top = f"hosohoso-{a.tag}-{a.platform}"
     a.out.mkdir(parents=True, exist_ok=True)

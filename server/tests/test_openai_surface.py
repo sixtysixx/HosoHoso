@@ -1,4 +1,5 @@
 """The OpenAI surface's own shapes: `n`, `stream_options.include_usage`, the model retrieve and refused routes."""
+
 from __future__ import annotations
 
 import http.client
@@ -7,8 +8,14 @@ import sys
 import unittest
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -26,15 +33,28 @@ MSGS = [{"role": "user", "content": "hi"}]
 
 class FinishReason(unittest.TestCase):
     def test_the_engines_reasons_become_openai_ones(self):
-        self.assertEqual([finish_reason(x) for x in ("stop", "length", "cancel", "error", "disconnect")],
-                         ["stop", "length", "stop", "stop", "stop"])
+        self.assertEqual(
+            [
+                finish_reason(x)
+                for x in ("stop", "length", "cancel", "error", "disconnect")
+            ],
+            ["stop", "length", "stop", "stop", "stop"],
+        )
 
 
 class Surface(unittest.TestCase):
     def setUp(self):
         tok = ByteTokenizer()
-        self.httpd = serve(Service(MockEngine(tok, "Thinking.</think>answer of hosohoso", max_context=4096), tok, TEMPLATE),
-                           port=0)
+        self.httpd = serve(
+            Service(
+                MockEngine(
+                    tok, "Thinking.</think>answer of hosohoso", max_context=4096
+                ),
+                tok,
+                TEMPLATE,
+            ),
+            port=0,
+        )
         self.port = self.httpd.server_address[1]
 
     def tearDown(self):
@@ -44,7 +64,12 @@ class Surface(unittest.TestCase):
     def post(self, path, body):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
         try:
-            c.request("POST", path, body=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+            c.request(
+                "POST",
+                path,
+                body=json.dumps(body).encode(),
+                headers={"Content-Type": "application/json"},
+            )
             r = c.getresponse()
             return r.status, r.read().decode()
         finally:
@@ -63,32 +88,55 @@ class Surface(unittest.TestCase):
         """The chunks of a streamed reply, without the heartbeats and [DONE]."""
         status, raw = self.post("/v1/chat/completions", {**body, "stream": True})
         self.assertEqual(status, 200, raw)
-        return [json.loads(line[len("data: "):]) for line in raw.splitlines()
-                if line.startswith("data: {")]
+        return [
+            json.loads(line[len("data: ") :])
+            for line in raw.splitlines()
+            if line.startswith("data: {")
+        ]
 
     # --- n
     def test_n_other_than_one_is_a_400(self):
         for n in (2, 0, -1, True, "2"):
             with self.subTest(n=n):
-                status, raw = self.post("/v1/chat/completions", {"model": "hosohoso", "messages": MSGS, "n": n})
+                status, raw = self.post(
+                    "/v1/chat/completions",
+                    {"model": "hosohoso", "messages": MSGS, "n": n},
+                )
                 self.assertEqual(status, 400, raw)
-                self.assertIn("n: only 1 choice per request", json.loads(raw)["error"]["message"])
+                self.assertIn(
+                    "n: only 1 choice per request", json.loads(raw)["error"]["message"]
+                )
 
     def test_n_of_one_is_accepted(self):
-        status, raw = self.post("/v1/chat/completions", {"model": "hosohoso", "messages": MSGS, "n": 1})
+        status, raw = self.post(
+            "/v1/chat/completions", {"model": "hosohoso", "messages": MSGS, "n": 1}
+        )
         self.assertEqual(status, 200, raw)
         self.assertEqual(len(json.loads(raw)["choices"]), 1)
 
     # --- stream_options
     def test_include_usage_ends_the_stream_with_the_counts(self):
-        chunks = self.stream({"model": "hosohoso", "messages": MSGS, "stream_options": {"include_usage": True}})
+        chunks = self.stream(
+            {
+                "model": "hosohoso",
+                "messages": MSGS,
+                "stream_options": {"include_usage": True},
+            }
+        )
         self.assertEqual(chunks[-1]["choices"], [])
         self.assertGreater(chunks[-1]["usage"]["prompt_tokens"], 0)
-        self.assertEqual(chunks[-1]["usage"]["total_tokens"],
-                         chunks[-1]["usage"]["prompt_tokens"] + chunks[-1]["usage"]["completion_tokens"])
-        finish = next(c for c in chunks if c["choices"] and c["choices"][0]["finish_reason"])
+        self.assertEqual(
+            chunks[-1]["usage"]["total_tokens"],
+            chunks[-1]["usage"]["prompt_tokens"]
+            + chunks[-1]["usage"]["completion_tokens"],
+        )
+        finish = next(
+            c for c in chunks if c["choices"] and c["choices"][0]["finish_reason"]
+        )
         self.assertEqual(finish["choices"][0]["finish_reason"], "stop")
-        self.assertIsNone(finish["usage"])                    # OpenAI's shape: counts in the last chunk alone
+        self.assertIsNone(
+            finish["usage"]
+        )  # OpenAI's shape: counts in the last chunk alone
 
     def test_a_stream_without_the_flag_reports_usage_on_its_finish_chunk(self):
         chunks = self.stream({"model": "hosohoso", "messages": MSGS})
@@ -96,16 +144,24 @@ class Surface(unittest.TestCase):
         self.assertGreater(chunks[-1]["usage"]["total_tokens"], 0)
 
     def test_include_usage_does_not_change_a_non_streaming_reply(self):
-        status, raw = self.post("/v1/chat/completions", {"model": "hosohoso", "messages": MSGS,
-                                                         "stream_options": {"include_usage": True}})
+        status, raw = self.post(
+            "/v1/chat/completions",
+            {
+                "model": "hosohoso",
+                "messages": MSGS,
+                "stream_options": {"include_usage": True},
+            },
+        )
         self.assertEqual(status, 200, raw)
         self.assertGreater(json.loads(raw)["usage"]["total_tokens"], 0)
 
     def test_bad_stream_options_is_a_400(self):
         for options in ([], {"include_usage": "yes"}, {"include_usage": 1}):
             with self.subTest(options=options):
-                status, raw = self.post("/v1/chat/completions", {"model": "hosohoso", "messages": MSGS,
-                                                                 "stream_options": options})
+                status, raw = self.post(
+                    "/v1/chat/completions",
+                    {"model": "hosohoso", "messages": MSGS, "stream_options": options},
+                )
                 self.assertEqual(status, 400, raw)
 
     # --- models
@@ -126,39 +182,49 @@ class Surface(unittest.TestCase):
 
     # --- the families this server has no route of
     def test_every_family_it_does_not_serve_is_a_five_oh_one(self):
-        for family, path in (("/v1/assistants", "/v1/assistants"),
-                             ("/v1/audio", "/v1/audio/speech"),
-                             ("/v1/audio", "/v1/audio/transcriptions"),
-                             ("/v1/batches", "/v1/batches/batch_1"),
-                             ("/v1/batches", "/v1/batches/batch_1/cancel"),
-                             ("/v1/chatkit", "/v1/chatkit/sessions"),
-                             ("/v1/containers", "/v1/containers"),
-                             ("/v1/conversations", "/v1/conversations"),
-                             ("/v1/embeddings", "/v1/embeddings"),
-                             ("/v1/evals", "/v1/evals/eval_1"),
-                             ("/v1/files", "/v1/files"),
-                             ("/v1/files", "/v1/files/file-1/content"),
-                             ("/v1/fine_tuning", "/v1/fine_tuning/jobs"),
-                             ("/v1/fine-tunes", "/v1/fine-tunes"),
-                             ("/v1/images", "/v1/images/generations"),
-                             ("/v1/moderations", "/v1/moderations"),
-                             ("/v1/organization", "/v1/organization/users"),
-                             ("/v1/realtime", "/v1/realtime/sessions"),
-                             ("/v1/skills", "/v1/skills"),
-                             ("/v1/threads", "/v1/threads/t1/runs"),
-                             ("/v1/uploads", "/v1/uploads"),
-                             ("/v1/vector_stores", "/v1/vector_stores"),
-                             ("/v1/videos", "/v1/videos"),
-                             ("/v1/webhooks", "/v1/webhooks")):
+        for family, path in (
+            ("/v1/assistants", "/v1/assistants"),
+            ("/v1/audio", "/v1/audio/speech"),
+            ("/v1/audio", "/v1/audio/transcriptions"),
+            ("/v1/batches", "/v1/batches/batch_1"),
+            ("/v1/batches", "/v1/batches/batch_1/cancel"),
+            ("/v1/chatkit", "/v1/chatkit/sessions"),
+            ("/v1/containers", "/v1/containers"),
+            ("/v1/conversations", "/v1/conversations"),
+            ("/v1/embeddings", "/v1/embeddings"),
+            ("/v1/evals", "/v1/evals/eval_1"),
+            ("/v1/files", "/v1/files"),
+            ("/v1/files", "/v1/files/file-1/content"),
+            ("/v1/fine_tuning", "/v1/fine_tuning/jobs"),
+            ("/v1/fine-tunes", "/v1/fine-tunes"),
+            ("/v1/images", "/v1/images/generations"),
+            ("/v1/moderations", "/v1/moderations"),
+            ("/v1/organization", "/v1/organization/users"),
+            ("/v1/realtime", "/v1/realtime/sessions"),
+            ("/v1/skills", "/v1/skills"),
+            ("/v1/threads", "/v1/threads/t1/runs"),
+            ("/v1/uploads", "/v1/uploads"),
+            ("/v1/vector_stores", "/v1/vector_stores"),
+            ("/v1/videos", "/v1/videos"),
+            ("/v1/webhooks", "/v1/webhooks"),
+        ):
             with self.subTest(family=family, path=path):
                 status, raw = self.post(path, {"model": "hosohoso", "input": "hi"})
                 self.assertEqual(status, 501, raw)
                 error = json.loads(raw)["error"]
-                self.assertEqual((error["code"], error["type"]), ("unsupported_endpoint", "unsupported"))
+                self.assertEqual(
+                    (error["code"], error["type"]),
+                    ("unsupported_endpoint", "unsupported"),
+                )
                 self.assertIn(f"{family} is not implemented", error["message"])
 
     def test_a_get_on_an_unserved_family_is_a_five_oh_one_too(self):
-        for path in ("/v1/files", "/v1/files/file-1/content", "/v1/audio/voices", "/v1/vector_stores/vs_1/files"):
+        for path in (
+            "/v1/files",
+            "/v1/files/file-1/content",
+            "/v1/audio/voices",
+            "/v1/vector_stores/vs_1/files",
+        ):
             with self.subTest(path=path):
                 status, body = self.get(path)
                 self.assertEqual(status, 501, body)
@@ -166,7 +232,12 @@ class Surface(unittest.TestCase):
 
     def test_a_url_in_no_openai_family_stays_an_unknown_url(self):
         # the last two are a subpath of a family this server does serve, and a name that only looks like one
-        for path in ("/v1/filestore", "/v1/fil", "/v1/no-such-route", "/v1/chat/completions/cs_1"):
+        for path in (
+            "/v1/filestore",
+            "/v1/fil",
+            "/v1/no-such-route",
+            "/v1/chat/completions/cs_1",
+        ):
             with self.subTest(path=path):
                 status, raw = self.post(path, {"model": "hosohoso"})
                 self.assertEqual(status, 404, raw)
@@ -176,7 +247,9 @@ class Surface(unittest.TestCase):
         status, raw = self.post("/v1/no-such-route", {"model": "hosohoso"})
         self.assertEqual(status, 404, raw)
         error = json.loads(raw)["error"]
-        self.assertEqual((error["code"], error["type"]), ("unknown_url", "invalid_request_error"))
+        self.assertEqual(
+            (error["code"], error["type"]), ("unknown_url", "invalid_request_error")
+        )
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ for `tools/HosoBuild/convert.py --sections-from BASE.hosohoso --checkpoint DIR -
   everything else           tokenizer/*, dense, dense.index, gguf, mtp/*, and vision/* (if present) are
                             copied byte for byte from BASE.hosohoso.
 """
+
 from __future__ import annotations
 
 import json
@@ -16,8 +17,14 @@ import pathlib
 import struct
 import sys
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = pathlib.Path(__file__).resolve().parent
 for _p in (str(HERE.parent), str(HERE)):
@@ -39,7 +46,9 @@ def _nvfp4_row_bytes(cols: int) -> int:
     return (cols // 64) * 36  # 4 UE4M3 scales + 32 packed E2M1 bytes per 64 values
 
 
-def _index_safetensors(ck_dir: pathlib.Path, needed_shards: set[str]) -> dict[str, tuple[pathlib.Path, int, str, tuple[int, ...]]]:
+def _index_safetensors(
+    ck_dir: pathlib.Path, needed_shards: set[str]
+) -> dict[str, tuple[pathlib.Path, int, str, tuple[int, ...]]]:
     """Read only the JSON header of each needed safetensors shard -> {name: (path, abs_data_offset, dtype, shape)}."""
     out: dict[str, tuple[pathlib.Path, int, str, tuple[int, ...]]] = {}
     for fname in sorted(needed_shards):
@@ -64,7 +73,15 @@ def _layer_entries(
     n_expert: int,
     n_embd: int,
     n_ff: int,
-) -> list[list[tuple[tuple[pathlib.Path, int, tuple[int, ...]], tuple[pathlib.Path, int, tuple[int, ...]], tuple[pathlib.Path, int]]]]:
+) -> list[
+    list[
+        tuple[
+            tuple[pathlib.Path, int, tuple[int, ...]],
+            tuple[pathlib.Path, int, tuple[int, ...]],
+            tuple[pathlib.Path, int],
+        ]
+    ]
+]:
     """Build per-expert entries for `_expert_job` for one sparse layer."""
     entries = []
     shapes = ((n_ff, n_embd), (n_ff, n_embd), (n_embd, n_ff))
@@ -82,9 +99,13 @@ def _layer_entries(
             sp, so, sdt, ssh = tmap[sk]
             tp, to, tdt, _ = tmap[tk]
             if wdt != "U8" or wsh != (rows, cols // 2):
-                raise S.ConvertError(f"{wk}: expected U8 {(rows, cols // 2)}, got {wdt} {wsh}")
+                raise S.ConvertError(
+                    f"{wk}: expected U8 {(rows, cols // 2)}, got {wdt} {wsh}"
+                )
             if sdt != "F8_E4M3" or ssh != (rows, cols // 16):
-                raise S.ConvertError(f"{sk}: expected F8_E4M3 {(rows, cols // 16)}, got {sdt} {ssh}")
+                raise S.ConvertError(
+                    f"{sk}: expected F8_E4M3 {(rows, cols // 16)}, got {sdt} {ssh}"
+                )
             if tdt != "F32":
                 raise S.ConvertError(f"{tk}: expected F32, got {tdt}")
             ex.append(((wp, wo, wsh), (sp, so, ssh), (tp, to)))
@@ -112,7 +133,9 @@ def build(a, Job, source_record) -> None:
     base = ModelFile(str(src))
     base_meta = json.loads(base.read("meta"))
     if base_meta.get("arch") != "glm5next":
-        raise SystemExit(f"convert: {src} has arch {base_meta.get('arch')!r}, expected 'glm5next'")
+        raise SystemExit(
+            f"convert: {src} has arch {base_meta.get('arch')!r}, expected 'glm5next'"
+        )
 
     geo = base_meta["geometry"]
     n_blocks = int(geo["block_count"])
@@ -131,10 +154,15 @@ def build(a, Job, source_record) -> None:
             if k.startswith(pfx):
                 needed_shards.add(shard)
 
-    print(f"indexing {len(needed_shards)} checkpoint shards for {len(sparse_layers)} sparse layers x {n_expert} experts ...", flush=True)
+    print(
+        f"indexing {len(needed_shards)} checkpoint shards for {len(sparse_layers)} sparse layers x {n_expert} experts ...",
+        flush=True,
+    )
     tmap = _index_safetensors(ck_dir, needed_shards)
 
-    blob_bytes = 2 * n_ff * _nvfp4_row_bytes(n_embd) + n_embd * _nvfp4_row_bytes(n_ff) + 16
+    blob_bytes = (
+        2 * n_ff * _nvfp4_row_bytes(n_embd) + n_embd * _nvfp4_row_bytes(n_ff) + 16
+    )
     layer_bytes = n_expert * blob_bytes
     total_bytes = len(sparse_layers) * layer_bytes
 
@@ -142,7 +170,7 @@ def build(a, Job, source_record) -> None:
         for l in sparse_layers:
             entries = _layer_entries(tmap, l, n_expert, n_embd, n_ff)
             for s in range(0, n_expert, EXPERTS_PER_JOB):
-                chunk = entries[s:s + EXPERTS_PER_JOB]
+                chunk = entries[s : s + EXPERTS_PER_JOB]
                 yield (chunk, len(chunk))
 
     workers = a.workers or min(os.cpu_count() or 4, 16)
@@ -150,24 +178,33 @@ def build(a, Job, source_record) -> None:
     job = Job(w)
     ok = False
     try:
-        print(f"writing sections ({workers} workers, NVFP4 experts {total_bytes / (1 << 30):.3f} GiB):", flush=True)
+        print(
+            f"writing sections ({workers} workers, NVFP4 experts {total_bytes / (1 << 30):.3f} GiB):",
+            flush=True,
+        )
         for name in base.names():
             if name in ("experts", "experts.layout", "meta"):
                 continue
             job.file(name, str(src), *base.section(name))
 
         with multiprocessing.Pool(workers) as pool:
+
             def expert_chunks():
                 for res in bounded_imap(pool, _expert_job, expert_jobs(), workers * 2):
                     if isinstance(res, str):
                         raise S.ConvertError(res)
                     yield res
+
             job.chunks("experts", expert_chunks())
 
         if w.entries[-1][2] != total_bytes:
-            raise S.ConvertError(f"experts: {w.entries[-1][2]} bytes written, {total_bytes} planned")
+            raise S.ConvertError(
+                f"experts: {w.entries[-1][2]} bytes written, {total_bytes} planned"
+            )
 
-        layout_lines = [f"# experts v5: layer gu_type d_type offset blob_bytes (n_expert {n_expert}, total {total_bytes})"]
+        layout_lines = [
+            f"# experts v5: layer gu_type d_type offset blob_bytes (n_expert {n_expert}, total {total_bytes})"
+        ]
         for i, l in enumerate(sparse_layers):
             layout_lines.append(f"{l} {NVFP4} {NVFP4} {i * layer_bytes} {blob_bytes}")
         job.bytes("experts.layout", ("\n".join(layout_lines) + "\n").encode())
@@ -179,7 +216,9 @@ def build(a, Job, source_record) -> None:
             meta["name"] = "GLM-5.3-Flash NVFP4"
         # BASE's records say where the copied sections came from; the routed experts came from the checkpoint, so its
         # shards are recorded beside them (convert.py's own --checkpoint path appends its records the same way).
-        meta["sources"] = list(base_meta.get("sources", [])) + [source_record(ck_dir / n) for n in sorted(needed_shards)]
+        meta["sources"] = list(base_meta.get("sources", [])) + [
+            source_record(ck_dir / n) for n in sorted(needed_shards)
+        ]
         job.bytes("meta", json.dumps(meta, indent=2).encode() + b"\n")
         w.close()
         ok = True
@@ -191,4 +230,7 @@ def build(a, Job, source_record) -> None:
                 partial.unlink(missing_ok=True)
 
     S.publish_pack(partial, out, a.force)
-    print(f"done: {len(w.entries)} sections, {out.stat().st_size / (1 << 30):.3f} GiB -> {out}", flush=True)
+    print(
+        f"done: {len(w.entries)} sections, {out.stat().st_size / (1 << 30):.3f} GiB -> {out}",
+        flush=True,
+    )

@@ -1,5 +1,6 @@
 """A tiny synthetic hy_v4_flash GGUF converted end to end: sections, the expert layout (layer 0 is dense), the 3-D tensors, the
 Engram section, the next-n block's mtp/* sections, the Hugging Face metadata, and tools/HosoBuild/verify_pack.py on the result."""
+
 import json
 import sys
 import tempfile
@@ -8,8 +9,14 @@ from pathlib import Path
 
 import numpy as np
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -18,7 +25,12 @@ import verify_pack  # noqa: E402
 from gguf_writer import GGUFWriter  # noqa: E402
 from model_file import SECTION_ALIGN, ModelFile  # noqa: E402
 
-N_EXPERT, N_BLOCKS, ROWS, WIDTH = 4, 4, 8, 96     # blocks 0 (dense), 1, 2 (MoE), 3 (next-n)
+N_EXPERT, N_BLOCKS, ROWS, WIDTH = (
+    4,
+    4,
+    8,
+    96,
+)  # blocks 0 (dense), 1, 2 (MoE), 3 (next-n)
 BLOCK = {"Q4_K": 144, "Q6_K": 210, "Q8_0": 34}
 DOWN = {1: "Q6_K", 2: "Q4_K"}
 TYPE_ID = {"Q4_K": 12, "Q6_K": 14}
@@ -72,27 +84,60 @@ class Hy4FlashTest(unittest.TestCase):
             if l == 0:
                 raw("blk.0.ffn_gate.weight", [256, 2], "Q8_0", 16)
             else:
-                g.add_f32(f"blk.{l}.ffn_gate_inp.weight", rng.standard_normal((8, N_EXPERT)))
+                g.add_f32(
+                    f"blk.{l}.ffn_gate_inp.weight", rng.standard_normal((8, N_EXPERT))
+                )
             if l < N_BLOCKS - 1:
                 raw(f"blk.{l}.attn_k_b.weight", [64, 2, 2], "Q8_0", 8)
-            else:       # the next-n block is BF16
+            else:  # the next-n block is BF16
                 raw(f"blk.{l}.attn_k_b.weight", [64, 2, 2], "BF16")
                 raw(f"blk.{l}.nextn.eh_proj.weight", [16, 4], "BF16")
             for role in ("gate", "up", "down"):
                 if l == 0:
                     continue
-                ty = "BF16" if l == N_BLOCKS - 1 else DOWN[l] if role == "down" else "Q4_K"
+                ty = (
+                    "BF16"
+                    if l == N_BLOCKS - 1
+                    else DOWN[l]
+                    if role == "down"
+                    else "Q4_K"
+                )
                 if ty == "BF16":
-                    raw(f"blk.{l}.ffn_{role}_exps.weight", [256, 2, N_EXPERT], ty, 512 * N_EXPERT)
+                    raw(
+                        f"blk.{l}.ffn_{role}_exps.weight",
+                        [256, 2, N_EXPERT],
+                        ty,
+                        512 * N_EXPERT,
+                    )
                 else:
-                    raw(f"blk.{l}.ffn_{role}_exps.weight", [256, 2, N_EXPERT], ty, 2 * N_EXPERT)
+                    raw(
+                        f"blk.{l}.ffn_{role}_exps.weight",
+                        [256, 2, N_EXPERT],
+                        ty,
+                        2 * N_EXPERT,
+                    )
         self.gguf = g.write(self.t / "hy-00001-of-00001.gguf")
         self.hf = self.t / "hf"
         self.hf.mkdir()
         (self.hf / "LICENSE").write_text("Tencent Hy License, Version 1.0\n")
-        rp = {"mrope_interleaved": True, "mrope_section": [12, 10, 10], "rope_type": "default"}
-        (self.hf / "config.json").write_text(json.dumps({"model_type": "hy_v4_flash", "text_config": {
-            "rope_parameters": {"sliding_attention": rp, "deepseek_sparse_attention": rp}}}))
+        rp = {
+            "mrope_interleaved": True,
+            "mrope_section": [12, 10, 10],
+            "rope_type": "default",
+        }
+        (self.hf / "config.json").write_text(
+            json.dumps(
+                {
+                    "model_type": "hy_v4_flash",
+                    "text_config": {
+                        "rope_parameters": {
+                            "sliding_attention": rp,
+                            "deepseek_sparse_attention": rp,
+                        }
+                    },
+                }
+            )
+        )
         self._orig = convert.export_tokenizer
 
         def tokenizer_files(first, out_dir):
@@ -104,6 +149,7 @@ class Hy4FlashTest(unittest.TestCase):
             (d / "tokenizer.json").write_text("{}")
             (d / "chat_template.jinja").write_text(TEMPLATE)
             return sorted(d.iterdir())
+
         convert.export_tokenizer = tokenizer_files
 
     def tearDown(self):
@@ -111,9 +157,20 @@ class Hy4FlashTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def args(self, **kw):
-        d = dict(gguf=[str(self.gguf)], mmproj=None, out=str(self.t / "out.hosohoso"), mtp_source=None, mtp_dense=None,
-                 draft_vocab=None, name="Tiny", compat_bf16=False, no_vision=False, force=False, sections_from=None,
-                 hf_dir=str(self.hf))
+        d = dict(
+            gguf=[str(self.gguf)],
+            mmproj=None,
+            out=str(self.t / "out.hosohoso"),
+            mtp_source=None,
+            mtp_dense=None,
+            draft_vocab=None,
+            name="Tiny",
+            compat_bf16=False,
+            no_vision=False,
+            force=False,
+            sections_from=None,
+            hf_dir=str(self.hf),
+        )
         d.update(kw)
         return type("A", (), d)()
 
@@ -123,23 +180,45 @@ class Hy4FlashTest(unittest.TestCase):
 
     def test_sections_and_meta(self):
         m = self.build()
-        self.assertEqual(set(m.names()), {
-            "tokenizer/vocab.json", "tokenizer/merges.txt", "tokenizer/token_type.json", "tokenizer/tokenizer.json",
-            "tokenizer/chat_template.jinja", "dense", "dense.index", "experts", "experts.layout", "gguf", "engram",
-            "mtp/dense", "mtp/dense.index", "mtp/experts", "mtp/experts.layout", "meta"})
+        self.assertEqual(
+            set(m.names()),
+            {
+                "tokenizer/vocab.json",
+                "tokenizer/merges.txt",
+                "tokenizer/token_type.json",
+                "tokenizer/tokenizer.json",
+                "tokenizer/chat_template.jinja",
+                "dense",
+                "dense.index",
+                "experts",
+                "experts.layout",
+                "gguf",
+                "engram",
+                "mtp/dense",
+                "mtp/dense.index",
+                "mtp/experts",
+                "mtp/experts.layout",
+                "meta",
+            },
+        )
         for n in m.names():
             self.assertTrue(m.verify(n), n)
             self.assertEqual(m.section(n)[0] % SECTION_ALIGN, 0, n)
         meta = json.loads(m.read("meta"))
         self.assertEqual(meta["arch"], "hy4flash")
         self.assertEqual(meta["license"]["text"], "Tencent Hy License, Version 1.0\n")
-        self.assertEqual(meta["rope"], {"mrope_section": [12, 10, 10], "interleaved": True})
+        self.assertEqual(
+            meta["rope"], {"mrope_section": [12, 10, 10], "interleaved": True}
+        )
         self.assertEqual(meta["geometry"]["expert_count"], N_EXPERT)
         self.assertNotIn("ple.layers", meta["geometry"])
         self.assertIsNone(meta["vision"])
         self.assertIsNone(meta["dfly2"])
         e = meta["engram"]
-        self.assertEqual((e["type"], e["type_id"], e["rows"], e["row_bytes"], e["bytes"]), ("F8_E4M3_RAW", 43, ROWS, WIDTH, ROWS * WIDTH))
+        self.assertEqual(
+            (e["type"], e["type_id"], e["rows"], e["row_bytes"], e["bytes"]),
+            ("F8_E4M3_RAW", 43, ROWS, WIDTH, ROWS * WIDTH),
+        )
         self.assertEqual(e["ple.layers"], [1, 11, 21, 31])
         self.assertEqual(meta["mtp"]["layers"], [3])
         self.assertEqual(m.read("engram"), self.raw["per_layer_token_embd.weight"])
@@ -150,12 +229,22 @@ class Hy4FlashTest(unittest.TestCase):
         out, off = m.read("experts"), 0
         self.assertEqual(len(lines), 2)
         for line, l in zip(lines, (1, 2)):
-            per = {r: BLOCK["Q6_K" if (r == "down" and l == 1) else "Q4_K"] * 2 for r in ("gate", "up", "down")}
+            per = {
+                r: BLOCK["Q6_K" if (r == "down" and l == 1) else "Q4_K"] * 2
+                for r in ("gate", "up", "down")
+            }
             blob = sum(per.values())
             self.assertEqual(line, f"{l} 12 {TYPE_ID[DOWN[l]]} {off} {blob}")
             for e in range(N_EXPERT):
-                want = b"".join(self.raw[f"blk.{l}.ffn_{r}_exps.weight"][e * per[r]:(e + 1) * per[r]] for r in ("gate", "up", "down"))
-                self.assertEqual(out[off + e * blob:off + (e + 1) * blob], want, (l, e))
+                want = b"".join(
+                    self.raw[f"blk.{l}.ffn_{r}_exps.weight"][
+                        e * per[r] : (e + 1) * per[r]
+                    ]
+                    for r in ("gate", "up", "down")
+                )
+                self.assertEqual(
+                    out[off + e * blob : off + (e + 1) * blob], want, (l, e)
+                )
             off += blob * N_EXPERT
         self.assertEqual(off, len(out))
 
@@ -167,11 +256,16 @@ class Hy4FlashTest(unittest.TestCase):
         self.assertIn("blk.3.nextn.eh_proj.weight", mi)
         self.assertNotIn("blk.1.", mi)
         lines = m.read("mtp/experts.layout").decode().splitlines()[1:]
-        blob = sum(len(self.raw[f"blk.3.ffn_{r}_exps.weight"]) // N_EXPERT for r in ("gate", "up", "down"))
+        blob = sum(
+            len(self.raw[f"blk.3.ffn_{r}_exps.weight"]) // N_EXPERT
+            for r in ("gate", "up", "down")
+        )
         self.assertEqual(lines, [f"3 30 30 0 {blob}"])
         self.assertEqual(len(m.read("mtp/experts")), blob * N_EXPERT)
         meta = json.loads(m.read("meta"))
-        self.assertEqual(meta["mtp"]["dense_shapes"]["blk.3.attn_k_b.weight"], [64, 2, 2])
+        self.assertEqual(
+            meta["mtp"]["dense_shapes"]["blk.3.attn_k_b.weight"], [64, 2, 2]
+        )
 
     def test_three_dimensional_native_tensor_flattens_in_the_index_only(self):
         m = self.build()
@@ -179,8 +273,15 @@ class Hy4FlashTest(unittest.TestCase):
         t = meta["tensors"]["blk.1.attn_k_b.weight"]
         self.assertEqual(t["shape"], [64, 2, 2])
         gg = m.read("gguf")
-        self.assertEqual(gg[t["offset"]:t["offset"] + t["bytes"]], self.raw["blk.1.attn_k_b.weight"])
-        row = next(x for x in m.read("dense.index").decode().splitlines() if x.startswith("blk.1.attn_k_b.weight "))
+        self.assertEqual(
+            gg[t["offset"] : t["offset"] + t["bytes"]],
+            self.raw["blk.1.attn_k_b.weight"],
+        )
+        row = next(
+            x
+            for x in m.read("dense.index").decode().splitlines()
+            if x.startswith("blk.1.attn_k_b.weight ")
+        )
         self.assertEqual(row.split()[7:9], ["64", "4"])
 
     def test_verify_agrees_and_catches_a_flipped_byte(self):
@@ -213,6 +314,7 @@ class Hy4FlashTest(unittest.TestCase):
 
     def test_mmproj_preserves_meta_vision_and_license_quantized_by(self):
         from gguf_reader import GGUFFile
+
         g0 = GGUFFile(self.gguf)
         raw = self.gguf.read_bytes()
         gw = GGUFWriter()
@@ -220,14 +322,23 @@ class Hy4FlashTest(unittest.TestCase):
             if isinstance(v, int) and not isinstance(v, bool):
                 gw.add(k, v, "u32")
             elif isinstance(v, list) and v and isinstance(v[0], int):
-                ty = "array:u64" if any(k.endswith(s) for s in ("multipliers", "offsets", "sizes")) else "array:u32"
+                ty = (
+                    "array:u64"
+                    if any(k.endswith(s) for s in ("multipliers", "offsets", "sizes"))
+                    else "array:u32"
+                )
                 gw.add(k, v, ty)
             else:
                 gw.add(k, v)
         gw.add("general.quantized_by", "Someone")
         for t in g0.tensors:
             nb = t.expected_bytes()
-            gw.add_raw(t.name, t.shape, t.type_name, raw[g0.data_start + t.offset:g0.data_start + t.offset + nb])
+            gw.add_raw(
+                t.name,
+                t.shape,
+                t.type_name,
+                raw[g0.data_start + t.offset : g0.data_start + t.offset + nb],
+            )
         q_gguf = gw.write(self.t / "hy-qby.gguf")
         mmproj = self.t / "mmproj.gguf"
         mmproj.write_bytes(b"GGUF" + b"\0" * 16 + b"hy_v4_flash" + b"\0" * 100)
@@ -241,10 +352,17 @@ class Hy4FlashTest(unittest.TestCase):
 
     def test_sections_from_copies_dfly_avoids_duplicate_mtp_and_supports_dry_run(self):
         import dfly_attach
+
         # Add dfly config keys to hf config.json and attach a valid dfly drafter to a base pack with vision/mmproj.
         cfg = json.loads((self.hf / "config.json").read_text())
-        cfg.update({"dfly_num_hidden_layers": 2, "dfly_mask_token_id": 1,
-                    "dfly_target_kv_layers": [1, 2], "dfly_target_index_layer": [1, 2]})
+        cfg.update(
+            {
+                "dfly_num_hidden_layers": 2,
+                "dfly_mask_token_id": 1,
+                "dfly_target_kv_layers": [1, 2],
+                "dfly_target_index_layer": [1, 2],
+            }
+        )
         (self.hf / "config.json").write_text(json.dumps(cfg))
         mmproj = self.t / "mmproj.gguf"
         mmproj.write_bytes(b"GGUF" + b"\0" * 16 + b"hy_v4_flash" + b"\0" * 100)
@@ -252,15 +370,30 @@ class Hy4FlashTest(unittest.TestCase):
         convert.convert(self.args(mmproj=str(mmproj), out=str(base_path)))
         dfly = self.t / "dfly.safetensors"
         names = [dfly_attach.PREFIX + n for n in sorted(dfly_attach.wanted(2))]
-        head = {n: {"dtype": "BF16", "shape": [2], "data_offsets": [4 * i, 4 * i + 4]} for i, n in enumerate(names)}
+        head = {
+            n: {"dtype": "BF16", "shape": [2], "data_offsets": [4 * i, 4 * i + 4]}
+            for i, n in enumerate(names)
+        }
         hj = json.dumps(head).encode()
         dfly.write_bytes(len(hj).to_bytes(8, "little") + hj + b"\1\2\3\4" * len(names))
-        dfly_attach.add_dfly(type("A", (), dict(into=str(base_path), dfly=str(dfly),
-                                                undo_dir=str(self.t / "undo"), roll_back=False))())
+        dfly_attach.add_dfly(
+            type(
+                "A",
+                (),
+                dict(
+                    into=str(base_path),
+                    dfly=str(dfly),
+                    undo_dir=str(self.t / "undo"),
+                    roll_back=False,
+                ),
+            )()
+        )
 
         # --sections-from --dry-run must succeed cleanly and write nothing.
         new_path = self.t / "new.hosohoso"
-        convert.convert(self.args(sections_from=str(base_path), out=str(new_path), dry_run=True))
+        convert.convert(
+            self.args(sections_from=str(base_path), out=str(new_path), dry_run=True)
+        )
         self.assertFalse(new_path.exists())
 
         # Real --sections-from must copy dfly and vision without duplicating mtp/dense.
@@ -269,10 +402,15 @@ class Hy4FlashTest(unittest.TestCase):
         self.assertIn("dfly", new_m.names())
         self.assertEqual(new_m.read("dfly"), dfly.read_bytes())
         self.assertEqual(new_m.read("vision/mmproj"), mmproj.read_bytes())
-        base_meta, new_meta = json.loads(base_m.read("meta")), json.loads(new_m.read("meta"))
+        base_meta, new_meta = (
+            json.loads(base_m.read("meta")),
+            json.loads(new_m.read("meta")),
+        )
         self.assertEqual(new_meta["dfly2"], base_meta["dfly2"])
         self.assertEqual(new_meta["vision"], base_meta["vision"])
-        self.assertEqual(set(new_meta["sections_from"]["copied"]), {"vision/mmproj", "dfly"})
+        self.assertEqual(
+            set(new_meta["sections_from"]["copied"]), {"vision/mmproj", "dfly"}
+        )
         for sec in new_m.names():
             self.assertTrue(new_m.verify(sec), sec)
 

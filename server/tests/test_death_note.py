@@ -1,4 +1,5 @@
 """What the server says of a dead engine is what it knows (exit code or signal, the last error line), never a guess."""
+
 from __future__ import annotations
 
 import contextlib
@@ -18,15 +19,23 @@ def note(log: str, rc, last_err: str = "") -> str:
     with tempfile.TemporaryDirectory() as d:
         path = Path(d) / "engine.log"
         path.write_text(log)
-        fake = SimpleNamespace(silent_note=None, log_path=str(path), last_err=last_err,
-                               proc=SimpleNamespace(poll=lambda: rc), log_start=0,
-                               _format_exit_status=ProcessEngine._format_exit_status)
+        fake = SimpleNamespace(
+            silent_note=None,
+            log_path=str(path),
+            last_err=last_err,
+            proc=SimpleNamespace(poll=lambda: rc),
+            log_start=0,
+            _format_exit_status=ProcessEngine._format_exit_status,
+        )
         return ProcessEngine.death_note(fake)
 
 
 class DeathNote(unittest.TestCase):
     def test_signal_and_last_error_line(self):
-        got = note("hosohoso load: ready\nhosohoso serve: error: GPU watchdog fired\nhosohoso serve: bye\n", -int(signal.SIGKILL))
+        got = note(
+            "hosohoso load: ready\nhosohoso serve: error: GPU watchdog fired\nhosohoso serve: bye\n",
+            -int(signal.SIGKILL),
+        )
         self.assertIn("killed by SIGKILL", got)
         self.assertIn("hosohoso serve: error: GPU watchdog fired", got)
 
@@ -37,21 +46,33 @@ class DeathNote(unittest.TestCase):
         self.assertNotIn("first", got)
 
     def test_protocol_error_is_named(self):
-        self.assertIn("after it reported: bad request", note("hosohoso serve: ok\n", 1, "bad request"))
+        self.assertIn(
+            "after it reported: bad request",
+            note("hosohoso serve: ok\n", 1, "bad request"),
+        )
 
     def test_an_ended_engine_is_waited_for_and_its_report_kept(self):
         # the output closes just before the exit: the note waits for the status instead of racing it
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "engine.log"
             path.write_text("hosohoso serve: ok\n")
-            fake = SimpleNamespace(silent_note=None, log_path=str(path), last_err="mtp: no room", ended=True,
-                                   proc=SimpleNamespace(poll=lambda: None, wait=lambda timeout: 1), log_start=0,
-                                   _format_exit_status=ProcessEngine._format_exit_status)
+            fake = SimpleNamespace(
+                silent_note=None,
+                log_path=str(path),
+                last_err="mtp: no room",
+                ended=True,
+                proc=SimpleNamespace(poll=lambda: None, wait=lambda timeout: 1),
+                log_start=0,
+                _format_exit_status=ProcessEngine._format_exit_status,
+            )
             got = ProcessEngine.death_note(fake)
         self.assertIn("exited (code 1) after it reported: mtp: no room", got)
 
     def test_a_report_without_an_exit_status_is_kept(self):
-        self.assertIn("after it reported: bad request", note("hosohoso serve: ok\n", None, "bad request"))
+        self.assertIn(
+            "after it reported: bad request",
+            note("hosohoso serve: ok\n", None, "bad request"),
+        )
 
     def test_no_error_line_says_so_and_does_not_guess(self):
         got = note("hosohoso serve: ready\n", -int(signal.SIGKILL))
@@ -70,18 +91,28 @@ class DeathNote(unittest.TestCase):
             path = Path(d) / "engine.log"
             earlier = b"hosohoso serve: the engine's watchdog stopped it: issue #29 earlier run stalled\n"
             path.write_bytes(earlier + b"hosohoso serve: run2 ready\n")
-            fake = SimpleNamespace(silent_note=None, log_path=str(path), last_err="",
-                                   proc=SimpleNamespace(poll=lambda: 1), log_start=len(earlier),
-                                   _format_exit_status=ProcessEngine._format_exit_status)
+            fake = SimpleNamespace(
+                silent_note=None,
+                log_path=str(path),
+                last_err="",
+                proc=SimpleNamespace(poll=lambda: 1),
+                log_start=len(earlier),
+                _format_exit_status=ProcessEngine._format_exit_status,
+            )
             got = ProcessEngine.death_note(fake)
         self.assertNotIn("earlier run", got)
         self.assertIn("run2 ready", got)
 
     def test_a_reaped_child_keeps_its_exit_status(self):
         # reap() closes the ended child so the load path is not blocked; its exit status must survive
-        fake = SimpleNamespace(silent_note=None, log_path=str(Path(tempfile.mkdtemp()) / "none.log"), last_err="",
-                               proc=None, _reaped=SimpleNamespace(poll=lambda: 137),
-                               _format_exit_status=ProcessEngine._format_exit_status)
+        fake = SimpleNamespace(
+            silent_note=None,
+            log_path=str(Path(tempfile.mkdtemp()) / "none.log"),
+            last_err="",
+            proc=None,
+            _reaped=SimpleNamespace(poll=lambda: 137),
+            _format_exit_status=ProcessEngine._format_exit_status,
+        )
         got = ProcessEngine.death_note(fake)
         self.assertIn("137", got)
 
@@ -90,15 +121,23 @@ class DeathNote(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "engine.log"
             path.write_text("hosohoso serve: somebody else's crash\n")
-            fake = SimpleNamespace(silent_note=None, log_path=str(path), last_err="",
-                                   proc=SimpleNamespace(poll=lambda: 1), log_start=10 ** 9,
-                                   _format_exit_status=ProcessEngine._format_exit_status)
+            fake = SimpleNamespace(
+                silent_note=None,
+                log_path=str(path),
+                last_err="",
+                proc=SimpleNamespace(poll=lambda: 1),
+                log_start=10**9,
+                _format_exit_status=ProcessEngine._format_exit_status,
+            )
             got = ProcessEngine.death_note(fake)
         self.assertNotIn("somebody else", got)
         self.assertIn("exited (code 1)", got)
 
     def test_windows_ntstatus_crash_code_is_decoded(self):
-        got = note("hosohoso crash: error: EXCEPTION_ACCESS_VIOLATION (0xC0000005) in decode (17)\n", 0xC0000005)
+        got = note(
+            "hosohoso crash: error: EXCEPTION_ACCESS_VIOLATION (0xC0000005) in decode (17)\n",
+            0xC0000005,
+        )
         self.assertIn("crashed (0xC0000005 STATUS_ACCESS_VIOLATION)", got)
         self.assertIn("EXCEPTION_ACCESS_VIOLATION", got)
 
@@ -120,9 +159,15 @@ class DeathNote(unittest.TestCase):
             unloaded = False
             log_path = "/tmp/fake-engine.log"
             restarted = False
-            def alive(self): return self.restarted
-            def death_note(self): return "the engine crashed (0xC0000005 STATUS_ACCESS_VIOLATION), last error in its log: boom"
-            def restart(self, tries=None): self.restarted = True
+
+            def alive(self):
+                return self.restarted
+
+            def death_note(self):
+                return "the engine crashed (0xC0000005 STATUS_ACCESS_VIOLATION), last error in its log: boom"
+
+            def restart(self, tries=None):
+                self.restarted = True
 
         svc = Service.__new__(Service)
         svc.engine = FakeDeadEngine()
@@ -148,7 +193,9 @@ class DeathNote(unittest.TestCase):
             log.write_text("old crash\n", encoding="utf-8")
             ProcessEngine._rotate_log(str(log), max_bytes=5)
             self.assertFalse(log.exists())
-            self.assertEqual((Path(d) / "engine.log.1").read_text(encoding="utf-8"), "old crash\n")
+            self.assertEqual(
+                (Path(d) / "engine.log.1").read_text(encoding="utf-8"), "old crash\n"
+            )
 
 
 class EngineEcho(unittest.TestCase):
@@ -161,12 +208,19 @@ class EngineEcho(unittest.TestCase):
         return out.getvalue()
 
     def test_an_engine_never_started_has_no_known_ctx_and_does_not_break_the_tail(self):
-        engine = SimpleNamespace(loading=False)          # no known_ctx until the first READY
+        engine = SimpleNamespace(loading=False)  # no known_ctx until the first READY
         self.assertEqual(self.echo(engine, ["hosohoso serve: error: boom"]), "")
 
     def test_errors_and_their_indented_report_are_echoed_once_ready(self):
         engine = SimpleNamespace(loading=False, known_ctx=4096, log_ready_pos=10)
-        got = self.echo(engine, ["hosohoso serve: error: stall", "  pool: 0 waiting", "hosohoso serve: info: fine"])
+        got = self.echo(
+            engine,
+            [
+                "hosohoso serve: error: stall",
+                "  pool: 0 waiting",
+                "hosohoso serve: info: fine",
+            ],
+        )
         self.assertEqual(got, "hosohoso serve: error: stall\n  pool: 0 waiting\n")
 
     def test_nothing_is_echoed_before_ready(self):

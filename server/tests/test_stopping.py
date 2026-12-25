@@ -1,4 +1,5 @@
 """Once shutdown has begun, a request still in flight does not start the engine again."""
+
 import json
 import os
 import signal
@@ -25,7 +26,11 @@ class Stopping(unittest.TestCase):
     def setUp(self):
         tok = ByteTokenizer()
         self.engine = ResidentEngine(tok)
-        self.svc = Service(self.engine, tok, ChatTemplate.from_file(ROOT / "server/chat_template.jinja"))
+        self.svc = Service(
+            self.engine,
+            tok,
+            ChatTemplate.from_file(ROOT / "server/chat_template.jinja"),
+        )
         self.httpd = serve(self.svc, port=0)
         self.base = f"http://127.0.0.1:{self.httpd.server_address[1]}"
 
@@ -37,7 +42,7 @@ class Stopping(unittest.TestCase):
         self.svc.load()
         self.assertEqual(self.engine.starts, 1)
         self.svc.stop()
-        self.engine.close()                              # what shutdown does next
+        self.engine.close()  # what shutdown does next
         with self.assertRaises(EngineDied):
             self.svc.load()
         with self.assertRaises(EngineDied):
@@ -48,9 +53,14 @@ class Stopping(unittest.TestCase):
         self.svc.load()
         self.svc.stop()
         self.engine.close()
-        req = urllib.request.Request(self.base + "/v1/chat/completions", method="POST",
-                                     data=json.dumps({"model": "hosohoso", "messages": [{"role": "user", "content": "hi"}]}).encode(),
-                                     headers={"Content-Type": "application/json"})
+        req = urllib.request.Request(
+            self.base + "/v1/chat/completions",
+            method="POST",
+            data=json.dumps(
+                {"model": "hosohoso", "messages": [{"role": "user", "content": "hi"}]}
+            ).encode(),
+            headers={"Content-Type": "application/json"},
+        )
         with self.assertRaises(urllib.error.HTTPError) as caught:
             urllib.request.urlopen(req, timeout=10)
         with caught.exception:
@@ -62,13 +72,25 @@ class Stopping(unittest.TestCase):
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
-        p = subprocess.Popen([sys.executable, "-m", "server.server", "--mock-engine", "--port", str(port)], cwd=ROOT,
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        p = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "server.server",
+                "--mock-engine",
+                "--port",
+                str(port),
+            ],
+            cwd=ROOT,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
         try:
             for line in p.stdout:
                 if "[server] ready" in line:
                     break
-            time.sleep(1)                               # the handler goes in just after this line
+            time.sleep(1)  # the handler goes in just after this line
             p.send_signal(signal.SIGTERM)
             p.send_signal(signal.SIGTERM)
             out, _ = p.communicate(timeout=30)
@@ -80,7 +102,7 @@ class Stopping(unittest.TestCase):
 
     def test_shutdown_stops_the_service_first(self):
         source = (ROOT / "server/server.py").read_text()
-        closers = source[source.index("closers = ["):]
+        closers = source[source.index("closers = [") :]
         self.assertLess(closers.index("router.stop"), closers.index("s.engine"))
 
 

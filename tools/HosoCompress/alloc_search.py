@@ -9,6 +9,7 @@ The cost model is a group-wise uniform quantizer at each candidate type's
 nominal bit width.  With --imatrix-sensitivity the tensor error is weighted
 by squared activation RMS, so sensitive input channels matter more.
 """
+
 from __future__ import annotations
 
 import math
@@ -88,7 +89,11 @@ def build_costs(
     """Return {tensor_name: [(type, bytes, predicted_error), ...]} per ladder rung."""
     act_weight: dict[str, float] = {}
     if act_rms:
-        vals = [float(act_rms[t["name"]]) for t in tensors if float(act_rms.get(t["name"], 0.0)) > 0.0]
+        vals = [
+            float(act_rms[t["name"]])
+            for t in tensors
+            if float(act_rms.get(t["name"], 0.0)) > 0.0
+        ]
         if vals:
             mean = sum(vals) / len(vals)
             if mean > 0.0:
@@ -115,7 +120,11 @@ def build_costs(
             n = math.prod(t["dims"])
             weight = act_weight.get(name, 1.0)
             costs[name] = [
-                (ty, nbytes, quant_mse(sample, nominal_bits(ty, t["dims"])) * n * weight)
+                (
+                    ty,
+                    nbytes,
+                    quant_mse(sample, nominal_bits(ty, t["dims"])) * n * weight,
+                )
                 for ty, nbytes in raw
             ]
     return costs
@@ -209,7 +218,9 @@ def allocate_search(
             _, rname, dname = exchange
             re_ent, de_ent = costs[rname], costs[dname]
             rl, dl = levels[rname], levels[dname]
-            total += (re_ent[rl + 1][1] - re_ent[rl][1]) + (de_ent[dl - 1][1] - de_ent[dl][1])
+            total += (re_ent[rl + 1][1] - re_ent[rl][1]) + (
+                de_ent[dl - 1][1] - de_ent[dl][1]
+            )
             levels[rname] = rl + 1
             levels[dname] = dl - 1
             changed = True

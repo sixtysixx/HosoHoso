@@ -8,6 +8,7 @@ registry read.  It does not copy individual tensors into `gguf`/`dense`/`experts
     python tools/HosoBuild/muse_glimmer_pack.py --gguf models/Muse-Glimmer-1.5-30B.gguf \
         --out models/Muse-Glimmer-1.5-30B.hosohoso [--name NAME] [--force]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -16,8 +17,14 @@ import sys
 import tempfile
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -30,7 +37,9 @@ from source_pack import file_sha256, json_safe  # noqa: E402
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--gguf", required=True, help="source Muse-Glimmer Cascade-3 GGUF")
     ap.add_argument("--out", required=True, help="output .hosohoso pack")
     ap.add_argument("--name", default=None, help="model name reported by the server")
@@ -48,17 +57,25 @@ def main(argv=None) -> int:
     g = GGUFFile(gguf)
     kv = json_safe(g.metadata)
     if kv.get("general.architecture") != "muse-glimmer":
-        raise SystemExit(f"{gguf}: general.architecture is {kv.get('general.architecture')!r}, expected 'muse-glimmer'")
+        raise SystemExit(
+            f"{gguf}: general.architecture is {kv.get('general.architecture')!r}, expected 'muse-glimmer'"
+        )
 
     name = a.name or "Muse-Glimmer-1.5-30B"
     license_path = gguf.with_name(gguf.stem + "-LICENSE.md")
-    lic_text = license_path.read_text(encoding="utf-8") if license_path.is_file() else ""
+    lic_text = (
+        license_path.read_text(encoding="utf-8") if license_path.is_file() else ""
+    )
     lic_name = "Apache-2.0" if not lic_text or "Apache-2.0" in lic_text else "Custom"
 
     tmp = Path(tempfile.mkdtemp(prefix="muse-glimmer-pack-"))
     try:
         tokenizer.extract(gguf, tmp)
-        tok_files = sorted(p for p in (tmp / "tokenizer").iterdir() if p.is_file()) if (tmp / "tokenizer").is_dir() else []
+        tok_files = (
+            sorted(p for p in (tmp / "tokenizer").iterdir() if p.is_file())
+            if (tmp / "tokenizer").is_dir()
+            else []
+        )
         if not tok_files:
             raise SystemExit(f"tokenizer.extract wrote no tokenizer files for {gguf}")
 
@@ -73,8 +90,13 @@ def main(argv=None) -> int:
             "name": name,
             "arch": "muse-glimmer",
             "converter": {"tool": "tools/HosoBuild/muse_glimmer_pack.py"},
-            "sources": [{"path": gguf.name, "size": gguf.stat().st_size,
-                         "sha256": file_sha256(gguf)}],
+            "sources": [
+                {
+                    "path": gguf.name,
+                    "size": gguf.stat().st_size,
+                    "sha256": file_sha256(gguf),
+                }
+            ],
             "gguf_kv": kv,
             "tensors": {},
             "conversions": {},
@@ -83,7 +105,10 @@ def main(argv=None) -> int:
             "vision": None,
             "mtp": None,
         }
-        w.add_bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        w.add_bytes(
+            "meta",
+            json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
+        )
         w.close()
     finally:
         for p in sorted(tmp.rglob("*"), reverse=True):

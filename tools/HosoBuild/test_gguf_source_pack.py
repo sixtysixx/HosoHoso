@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Staging tests for the GGUF-source pack scripts (nemochonk_pack.py, nemotronh_pack.py)."""
+
 from __future__ import annotations
 
 import json
@@ -10,8 +11,14 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = Path(__file__).resolve().parent
 for _p in (str(HERE.parent), str(HERE)):
@@ -39,15 +46,23 @@ def _partials(root: Path) -> list[Path]:
 
 
 class GgufSourcePackTests(unittest.TestCase):
-    def _run(self, mod, root: Path, meta: dict, *, force: bool = False, extract=None) -> tuple[int, Path]:
+    def _run(
+        self, mod, root: Path, meta: dict, *, force: bool = False, extract=None
+    ) -> tuple[int, Path]:
         gguf = root / "model.gguf"
         gguf.write_bytes(b"GGUF-fake")
         out = root / "model.hosohoso"
         argv = ["--gguf", str(gguf), "--out", str(out)]
         if force:
             argv.append("--force")
-        with mock.patch.object(mod, "GGUFFile", return_value=SimpleNamespace(metadata=meta)), \
-             mock.patch.object(mod.tokenizer, "extract", side_effect=extract or _fake_extract):
+        with (
+            mock.patch.object(
+                mod, "GGUFFile", return_value=SimpleNamespace(metadata=meta)
+            ),
+            mock.patch.object(
+                mod.tokenizer, "extract", side_effect=extract or _fake_extract
+            ),
+        ):
             rc = mod.main(argv)
         return rc, out
 
@@ -83,9 +98,17 @@ class GgufSourcePackTests(unittest.TestCase):
                 out.write_bytes(b"OLD-PACK")
                 gguf = root / "model.gguf"
                 gguf.write_bytes(b"GGUF-fake")
-                with mock.patch.object(mod, "GGUFFile", return_value=SimpleNamespace(metadata=meta)), \
-                     mock.patch.object(mod.tokenizer, "extract", side_effect=_fake_extract), \
-                     mock.patch.object(mod.S, "publish_pack", side_effect=OSError("disk full")):
+                with (
+                    mock.patch.object(
+                        mod, "GGUFFile", return_value=SimpleNamespace(metadata=meta)
+                    ),
+                    mock.patch.object(
+                        mod.tokenizer, "extract", side_effect=_fake_extract
+                    ),
+                    mock.patch.object(
+                        mod.S, "publish_pack", side_effect=OSError("disk full")
+                    ),
+                ):
                     with self.assertRaises(OSError):
                         mod.main(["--gguf", str(gguf), "--out", str(out), "--force"])
                 self.assertEqual(out.read_bytes(), b"OLD-PACK")
@@ -99,8 +122,14 @@ class GgufSourcePackTests(unittest.TestCase):
                 gguf.write_bytes(b"GGUF-fake")
                 out = root / "model.hosohoso"
                 out.write_bytes(b"OLD-PACK")
-                with mock.patch.object(mod, "GGUFFile", return_value=SimpleNamespace(metadata=meta)), \
-                     mock.patch.object(mod.tokenizer, "extract", side_effect=_fake_extract):
+                with (
+                    mock.patch.object(
+                        mod, "GGUFFile", return_value=SimpleNamespace(metadata=meta)
+                    ),
+                    mock.patch.object(
+                        mod.tokenizer, "extract", side_effect=_fake_extract
+                    ),
+                ):
                     with self.assertRaises(SystemExit):
                         mod.main(["--gguf", str(gguf), "--out", str(out)])
                 self.assertEqual(out.read_bytes(), b"OLD-PACK")

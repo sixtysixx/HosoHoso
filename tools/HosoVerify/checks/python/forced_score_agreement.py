@@ -16,10 +16,10 @@ Usage:
   python3 tools/HosoVerify/checks/python/forced_score_agreement.py REF_BIN NEW_BIN --model FILE.hosohoso --tokens-file F
       [--tokens N] [-- --engine args]
 """
+
 from __future__ import annotations
 
 import argparse
-import os
 import subprocess
 import sys
 import tempfile
@@ -28,7 +28,12 @@ from pathlib import Path
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
+
+
 def read_ids(path: Path) -> list[int]:
     text = path.read_text().strip()
     if "," in text:
@@ -36,11 +41,19 @@ def read_ids(path: Path) -> list[int]:
     return [int(t) for t in text.split()]
 
 
-def session(binary: str, args: list[str], out_path: Path, script: list[str]) -> list[str]:
+def session(
+    binary: str, args: list[str], out_path: Path, script: list[str]
+) -> list[str]:
     """One engine session: the script lines in, the engine's stdout back."""
     err = open(str(out_path) + ".err", "w")
-    proc = subprocess.Popen([binary, "--serve", *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=err, text=True, bufsize=1)
+    proc = subprocess.Popen(
+        [binary, "--serve", *args],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=err,
+        text=True,
+        bufsize=1,
+    )
     got: list[str] = []
     try:
         for line in proc.stdout:
@@ -84,13 +97,17 @@ def main() -> int:
     engine_args = [x for x in extra if x != "--"]
 
     ids = read_ids(Path(a.tokens_file))
-    import tempfile
+
     with tempfile.TemporaryDirectory(prefix="hosohoso-forced") as tmp:
         scratch = Path(tmp)
 
         # 1. the new build generates the stream
-        gen = session(a.new, ["--model", a.model, *engine_args], scratch / "forced-new.out",
-                      [f"GEN {a.tokens} temperature=0 {','.join(str(i) for i in ids)}"])
+        gen = session(
+            a.new,
+            ["--model", a.model, *engine_args],
+            scratch / "forced-new.out",
+            [f"GEN {a.tokens} temperature=0 {','.join(str(i) for i in ids)}"],
+        )
         stream = []
         for line in gen:
             if line.startswith("T "):
@@ -108,8 +125,14 @@ def main() -> int:
             if out_file.exists():
                 out_file.unlink()
             args = ["--model", a.model, *engine_args, "--ppl-out", str(out_file)]
-            session(binary, args, scratch / f"forced-{tag}.out",
-                    [f"GEN 1 temperature=0 score={a.score_from} score_top=256 {','.join(str(i) for i in forced)}"])
+            session(
+                binary,
+                args,
+                scratch / f"forced-{tag}.out",
+                [
+                    f"GEN 1 temperature=0 score={a.score_from} score_top=256 {','.join(str(i) for i in forced)}"
+                ],
+            )
             outs[tag] = out_file
 
         # 3. the comparison
@@ -129,7 +152,11 @@ def main() -> int:
                     if ":" in f:
                         tid, _, val = f.partition(":")
                         alts[int(tid)] = float(val)
-                got[pos] = {"target": int(parts[1]), "nll": float(parts[2]), "alts": alts}
+                got[pos] = {
+                    "target": int(parts[1]),
+                    "nll": float(parts[2]),
+                    "alts": alts,
+                }
             rows[tag] = got
 
     common = sorted(set(rows["ref"]) & set(rows["new"]))
@@ -162,10 +189,16 @@ def main() -> int:
             flips.append(pos)
 
     print(f"  the positions compared: {len(common)}")
-    print(f"  the largest |dNLL| (the whole row's log-partition): {max_nll:.4g} at position {at_max}")
+    print(
+        f"  the largest |dNLL| (the whole row's log-partition): {max_nll:.4g} at position {at_max}"
+    )
     print(f"  the largest |dlogprob| over a shared token: {max_lp:.4g}")
     print(f"  the positions whose target differs: {len(flips)} {flips[:8]}")
-    verdict = "OK (numeric noise)" if max_nll < 0.05 else ("SUSPECT" if max_nll < 1.0 else "CORRUPTION")
+    verdict = (
+        "OK (numeric noise)"
+        if max_nll < 0.05
+        else ("SUSPECT" if max_nll < 1.0 else "CORRUPTION")
+    )
     print(f"  the verdict: {verdict}")
     return 0
 

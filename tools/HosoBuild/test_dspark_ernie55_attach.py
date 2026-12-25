@@ -1,9 +1,9 @@
 """Unit tests for tools/HosoBuild/dspark_ernie55_attach.py: synthetic mini ERNIE-5.5 pack + MTP checkpoint
 attach, tensor roundtrip (FP8->Q8_0, BF16->BF16_T, BF16->Q8_0, VHA fold, split router, MXFP4 experts),
 SHA-256 verification, and bit-for-bit rollback."""
+
 from __future__ import annotations
 
-import hashlib
 import json
 import pathlib
 import struct
@@ -13,8 +13,14 @@ import unittest
 
 import numpy as np
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -25,12 +31,18 @@ import model_sections as S  # noqa: E402
 from model_file import ModelFile, ModelWriter, undo_append  # noqa: E402
 
 
-def _write_safetensors(path: pathlib.Path, tensors: dict[str, tuple[str, list[int], bytes]]) -> None:
+def _write_safetensors(
+    path: pathlib.Path, tensors: dict[str, tuple[str, list[int], bytes]]
+) -> None:
     head = {}
     off = 0
     chunks = []
     for name, (dt, shape, raw) in tensors.items():
-        head[name] = {"dtype": dt, "shape": shape, "data_offsets": [off, off + len(raw)]}
+        head[name] = {
+            "dtype": dt,
+            "shape": shape,
+            "data_offsets": [off, off + len(raw)],
+        }
         chunks.append(raw)
         off += len(raw)
     hb = json.dumps(head, separators=(",", ":")).encode("utf-8")
@@ -113,7 +125,10 @@ class TestDsparkErnie55Attach(unittest.TestCase):
                 "dspark_noise_token_id": 1024,
                 "dspark_markov_rank": MARKOV_RANK,
                 "dspark_target_layer_ids": TARGET_LAYERS,
-                "quantization_config": {"weight_block_size": [BN, BK], "expert_dtype": "mxfp4"},
+                "quantization_config": {
+                    "weight_block_size": [BN, BK],
+                    "expert_dtype": "mxfp4",
+                },
             }
             (ck_dir / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
 
@@ -145,9 +160,15 @@ class TestDsparkErnie55Attach(unittest.TestCase):
             add_f32("model.mtp.mhc_contract.hc_head_base", [4])
             add_f32("model.mtp.mhc_contract.hc_head_scale", [1])
             add_bf16("model.mtp.norm.weight", [H])
-            w1_u16 = add_bf16("model.mtp.markov_head.markov_w1.weight", [MARKOV_RANK, V])
-            w2_u16 = add_bf16("model.mtp.markov_head.markov_w2.weight", [V, MARKOV_RANK])
-            conf_u16 = add_bf16("model.mtp.confidence_head.projection.weight", [1, H + MARKOV_RANK])
+            w1_u16 = add_bf16(
+                "model.mtp.markov_head.markov_w1.weight", [MARKOV_RANK, V]
+            )
+            w2_u16 = add_bf16(
+                "model.mtp.markov_head.markov_w2.weight", [V, MARKOV_RANK]
+            )
+            conf_u16 = add_bf16(
+                "model.mtp.confidence_head.projection.weight", [1, H + MARKOV_RANK]
+            )
 
             saved_exp0 = None
             for s in range(N_STAGES):
@@ -165,13 +186,19 @@ class TestDsparkErnie55Attach(unittest.TestCase):
                 add_fp8(f"{p}.self_attn.linear_q_up_proj.weight", NH * HD, Q_LORA)
                 add_fp8(f"{p}.self_attn.linear_kv_proj.weight", HD, H)
                 add_bf16(f"{p}.self_attn.kv_layernorm.weight", [HD])
-                add_fp8(f"{p}.self_attn.linear_o_group_proj", O_GROUPS * O_LORA, (NH // O_GROUPS) * HD)
+                add_fp8(
+                    f"{p}.self_attn.linear_o_group_proj",
+                    O_GROUPS * O_LORA,
+                    (NH // O_GROUPS) * HD,
+                )
                 add_fp8(f"{p}.self_attn.o_proj.weight", H, O_GROUPS * O_LORA)
                 add_f32(f"{p}.self_attn.core_attention.attn_sink", [NH])
                 add_bf16(f"{p}.self_attn.vha_postmix_U", [NH, 2])
                 add_bf16(f"{p}.self_attn.vha_postmix_V", [NH, 2])
                 add_f32(f"{p}.block_sparse_moe.e_score_correction_bias", [N_EXP])
-                add_f32(f"{p}.block_sparse_moe.gate.routed_scaling_factor_param", [N_EXP])
+                add_f32(
+                    f"{p}.block_sparse_moe.gate.routed_scaling_factor_param", [N_EXP]
+                )
                 add_bf16(f"{p}.block_sparse_moe.gate.weight", [N_EXP, H])
                 add_bf16(f"{p}.block_sparse_moe.gate.weight_1", [N_EXP, H])
                 add_fp8(f"{p}.block_sparse_moe.fc1_latent_proj.weight", LAT, H)
@@ -182,12 +209,22 @@ class TestDsparkErnie55Attach(unittest.TestCase):
                 add_fp8(f"{p}.block_sparse_moe.shared_experts.w2.weight", H, FF_EXP)
 
                 for e in range(N_EXP):
-                    for role, (r, c) in (("w1", (FF_EXP, LAT)), ("w3", (FF_EXP, LAT)), ("w2", (LAT, FF_EXP))):
+                    for role, (r, c) in (
+                        ("w1", (FF_EXP, LAT)),
+                        ("w3", (FF_EXP, LAT)),
+                        ("w2", (LAT, FF_EXP)),
+                    ):
                         codes = rng.integers(0, 256, size=(r, c // 2), dtype=np.uint8)
-                        scales = rng.integers(120, 134, size=(r, c // 32), dtype=np.uint8)
+                        scales = rng.integers(
+                            120, 134, size=(r, c // 32), dtype=np.uint8
+                        )
                         base = f"{p}.block_sparse_moe.experts.{e}.{role}"
                         tensors[f"{base}.weight"] = ("I8", [r, c // 2], codes.tobytes())
-                        tensors[f"{base}.weight_scale_inv"] = ("F8_E8M0", [r, c // 32], scales.tobytes())
+                        tensors[f"{base}.weight_scale_inv"] = (
+                            "F8_E8M0",
+                            [r, c // 32],
+                            scales.tobytes(),
+                        )
                         if s == 0 and e == 0 and role == "w1":
                             saved_exp0 = (codes.copy(), scales.copy())
 
@@ -209,30 +246,40 @@ class TestDsparkErnie55Attach(unittest.TestCase):
             # Verify markov_w1 was transposed [rank, vocab] -> [vocab, rank]
             mw1_m = dmeta["tensors"]["markov_w1.weight"]
             self.assertEqual(mw1_m["shape"], [MARKOV_RANK, V])
-            mw1_got = np.frombuffer(blob[mw1_m["offset"]:mw1_m["offset"] + mw1_m["bytes"]], dtype="<u2").reshape(V, MARKOV_RANK)
+            mw1_got = np.frombuffer(
+                blob[mw1_m["offset"] : mw1_m["offset"] + mw1_m["bytes"]], dtype="<u2"
+            ).reshape(V, MARKOV_RANK)
             np.testing.assert_array_equal(mw1_got, w1_u16.T)
 
             # Verify markov_w2 Q8_0 dequant matches original BF16 closely
             mw2_m = dmeta["tensors"]["markov_w2.weight"]
-            mw2_got = _dequant_q8_0(blob[mw2_m["offset"]:mw2_m["offset"] + mw2_m["bytes"]], V, MARKOV_RANK)
+            mw2_got = _dequant_q8_0(
+                blob[mw2_m["offset"] : mw2_m["offset"] + mw2_m["bytes"]], V, MARKOV_RANK
+            )
             mw2_ref = S._bf16_to_f32(w2_u16)
             self.assertLess(float(np.max(np.abs(mw2_got - mw2_ref))), 0.03)
 
             # Verify hc_head_fn transpose
             hcf_m = dmeta["tensors"]["hc_head_fn.weight"]
-            hcf_got = np.frombuffer(blob[hcf_m["offset"]:hcf_m["offset"] + hcf_m["bytes"]], dtype="<f4").reshape(4, 4 * H)
+            hcf_got = np.frombuffer(
+                blob[hcf_m["offset"] : hcf_m["offset"] + hcf_m["bytes"]], dtype="<f4"
+            ).reshape(4, 4 * H)
             np.testing.assert_allclose(hcf_got, hc_head_fn.T, atol=0.0)
 
             # Verify conf_proj squeezed to 1D
             cp_m = dmeta["tensors"]["conf_proj.weight"]
             self.assertEqual(cp_m["shape"], [H + MARKOV_RANK])
-            cp_got = np.frombuffer(blob[cp_m["offset"]:cp_m["offset"] + cp_m["bytes"]], dtype="<f4")
-            np.testing.assert_allclose(cp_got, S._bf16_to_f32(conf_u16).reshape(-1), atol=0.0)
+            cp_got = np.frombuffer(
+                blob[cp_m["offset"] : cp_m["offset"] + cp_m["bytes"]], dtype="<f4"
+            )
+            np.testing.assert_allclose(
+                cp_got, S._bf16_to_f32(conf_u16).reshape(-1), atol=0.0
+            )
 
             # Verify first expert MXFP4 w1 bytes match bit-exact
             eoff = dmeta["experts"]["offset"]
             w1_bytes = FF_EXP * (LAT // 32) * 17
-            exp0_got = np.frombuffer(blob[eoff:eoff + w1_bytes], dtype=np.uint8)
+            exp0_got = np.frombuffer(blob[eoff : eoff + w1_bytes], dtype=np.uint8)
             exp0_ref = E.mxfp4_rows(saved_exp0[0], saved_exp0[1])
             np.testing.assert_array_equal(exp0_got, exp0_ref)
 

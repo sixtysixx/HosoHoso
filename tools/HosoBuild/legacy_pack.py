@@ -24,6 +24,7 @@ before the next section; when it does not fit the adaptation refuses rather than
 Every added section goes through `append_section` (atomic, undoable with --roll-back); the index rewrites are
 the only in-place edits, and each is preceded by saving the original index bytes into the undo directory.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -39,12 +40,25 @@ import numpy as np
 import model_sections as S
 import hc8 as H
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from model_file import ENTRY, HEADER, HEADER_BYTES, TENSOR_ALIGN, ModelFile, append_section  # noqa: E402
+from model_file import (
+    ENTRY,
+    HEADER,
+    HEADER_BYTES,
+    TENSOR_ALIGN,
+    ModelFile,
+    append_section,
+)  # noqa: E402
 
 TYPE_F32, TYPE_Q8_0, TYPE_BF16 = 0, 8, 30
 
@@ -54,7 +68,7 @@ def _e4m3_table() -> np.ndarray:
     t = np.zeros(256, np.float32)
     for b in range(256):
         e, m = (b >> 3) & 15, b & 7
-        v = m / 8 * 2.0 ** -6 if e == 0 else (1 + m / 8) * 2.0 ** (e - 7)
+        v = m / 8 * 2.0**-6 if e == 0 else (1 + m / 8) * 2.0 ** (e - 7)
         t[b] = -v if b >> 7 else v
     t[0x7F] = t[0xFF] = np.nan
     return t
@@ -78,7 +92,9 @@ def _q8_0_from_i8(codes: np.int8 | np.ndarray, scales_f32: np.ndarray) -> bytes:
     codes = np.asarray(codes)
     out_rows, cols = codes.shape
     if cols % 32:
-        raise S.ConvertError(f"Q8_0 conversion needs a multiple of 32 columns, got {cols}")
+        raise S.ConvertError(
+            f"Q8_0 conversion needs a multiple of 32 columns, got {cols}"
+        )
     w = codes.astype(np.float32) * np.asarray(scales_f32, np.float32)[:, None]
     return S.q8_0(w)
 
@@ -92,7 +108,9 @@ def _index_rows(text: str) -> dict[str, list[str]]:
     return rows
 
 
-def _rewrite_section_index(pack: pathlib.Path, section: str, new_text: bytes, undo_dir: pathlib.Path, die) -> None:
+def _rewrite_section_index(
+    pack: pathlib.Path, section: str, new_text: bytes, undo_dir: pathlib.Path, die
+) -> None:
     """Replace a section's bytes in place, growing it into the alignment gap before the next section.
 
     The section entry's size and sha256 in the 64 KiB header table are updated with one struct write.
@@ -103,7 +121,9 @@ def _rewrite_section_index(pack: pathlib.Path, section: str, new_text: bytes, un
     off, size = m.section(section)
     nxt = min((o for o, _, _ in m.sections.values() if o > off), default=None)
     if nxt is not None and off + len(new_text) > nxt:
-        die(f"{section}: adapted index ({len(new_text)} bytes) does not fit before the next section at {nxt}")
+        die(
+            f"{section}: adapted index ({len(new_text)} bytes) does not fit before the next section at {nxt}"
+        )
     undo_dir.mkdir(parents=True, exist_ok=True)
     (undo_dir / (section.replace("/", "_") + ".orig")).write_bytes(m.read(section))
     with open(pack, "r+b") as f:
@@ -115,9 +135,17 @@ def _rewrite_section_index(pack: pathlib.Path, section: str, new_text: bytes, un
         file_head = f.read(HEADER_BYTES)
         _, _, n_sec, _, _ = HEADER.unpack_from(file_head, 0)
         for i in range(n_sec):
-            name, eoff, _, digest, _ = ENTRY.unpack_from(file_head, HEADER.size + i * ENTRY.size)
+            name, eoff, _, digest, _ = ENTRY.unpack_from(
+                file_head, HEADER.size + i * ENTRY.size
+            )
             if name.rstrip(b"\0").decode() == section:
-                entry = ENTRY.pack(name, eoff, len(new_text), hashlib.sha256(new_text).digest(), b"\0" * 16)
+                entry = ENTRY.pack(
+                    name,
+                    eoff,
+                    len(new_text),
+                    hashlib.sha256(new_text).digest(),
+                    b"\0" * 16,
+                )
                 f.seek(HEADER.size + i * ENTRY.size)
                 f.write(entry)
                 return
@@ -129,14 +157,12 @@ def _hc8_section(m: ModelFile, meta: dict, die) -> bytes:
     kv = meta.get("gguf_kv") or {}
     try:
         layers = int(kv["qwen4exp.block_count"])
-        hc_n = int(kv["qwen4exp.hyper_connection.count"])
-        n_embd = int(kv["qwen4exp.embedding_length"])
-        lr = int(kv["qwen4exp.hyper_connection.low_rank"])
     except (KeyError, TypeError, ValueError):
         die("legacy-pack: gguf_kv lacks the qwen4exp hyper-connection geometry")
-    dim = hc_n * n_embd
     if "hc_fp8" not in m.names():
-        die("legacy-pack: the pack has no hc_fp8 section to take the down/up matrices from")
+        die(
+            "legacy-pack: the pack has no hc_fp8 section to take the down/up matrices from"
+        )
     if "hc8" in m.names():
         die("legacy-pack: the pack already has an hc8 section")
     fp8 = (meta.get("hc_fp8") or {}).get("tensors") or {}
@@ -144,14 +170,20 @@ def _hc8_section(m: ModelFile, meta: dict, die) -> bytes:
     dense = m.read("dense")
     mtp_dense = m.read("mtp/dense") if "mtp/dense" in m.names() else b""
     drows = _index_rows(m.read("dense.index").decode())
-    mrows = _index_rows(m.read("mtp/dense.index").decode()) if "mtp/dense.index" in m.names() else {}
+    mrows = (
+        _index_rows(m.read("mtp/dense.index").decode())
+        if "mtp/dense.index" in m.names()
+        else {}
+    )
 
     def fp8_copy(name):
         t = fp8.get(name)
         if t is None:
             die(f"legacy-pack: hc_fp8 lacks {name}")
         r, c = int(t["rows"]), int(t["cols"])
-        codes = np.frombuffer(raw_fp8, np.uint8, count=r * c, offset=int(t["codes"])).reshape(r, c)
+        codes = np.frombuffer(
+            raw_fp8, np.uint8, count=r * c, offset=int(t["codes"])
+        ).reshape(r, c)
         sc = np.frombuffer(raw_fp8, "<u2", count=r, offset=int(t["scales"]))
         scale = (sc.astype(np.uint32) << 16).view(np.float32)
         v = E4M3[codes] * scale[:, None]
@@ -164,14 +196,26 @@ def _hc8_section(m: ModelFile, meta: dict, die) -> bytes:
         if f is None:
             return None
         r, c, off = int(f[8]), int(f[7]), int(f[3])
-        return r, c, H.quantize(np.frombuffer(dense, "<u2", count=r * c, offset=off).reshape(r, c))
+        return (
+            r,
+            c,
+            H.quantize(
+                np.frombuffer(dense, "<u2", count=r * c, offset=off).reshape(r, c)
+            ),
+        )
 
     def mtp_bf16_copy(name):
         f = mrows.get(name)
         if f is None or f[1] != "bf16":
             return None
         r, c, off = int(f[2]), int(f[3]), int(f[4])
-        return r, c, H.quantize(np.frombuffer(mtp_dense, "<u2", count=r * c, offset=off).reshape(r, c))
+        return (
+            r,
+            c,
+            H.quantize(
+                np.frombuffer(mtp_dense, "<u2", count=r * c, offset=off).reshape(r, c)
+            ),
+        )
 
     copies = []
     for l in range(layers):
@@ -190,7 +234,11 @@ def _hc8_section(m: ModelFile, meta: dict, die) -> bytes:
         r, c, b = fp8_copy(nm)
         copies.append((nm, r, c, b))
     # the drafter's matrices (mtp. + its mtp/dense name), the order hc8._matrices uses
-    for pre in ("attn_hyper_connection.", "mlp_hyper_connection.", "hyper_connection_mixer."):
+    for pre in (
+        "attn_hyper_connection.",
+        "mlp_hyper_connection.",
+        "hyper_connection_mixer.",
+    ):
         for w in ("input_mix_weight_down", "input_mix_weight_up"):
             nm = "mtp." + pre + w + ".weight"
             if nm in fp8:
@@ -199,7 +247,9 @@ def _hc8_section(m: ModelFile, meta: dict, die) -> bytes:
             elif pre + w + ".weight" in fp8:
                 r, c, b = fp8_copy(pre + w + ".weight")
                 copies.append((nm, r, c, b))
-            elif pre + w + ".weight" in mrows and mrows[pre + w + ".weight"][1] == "bf16":
+            elif (
+                pre + w + ".weight" in mrows and mrows[pre + w + ".weight"][1] == "bf16"
+            ):
                 got = mtp_bf16_copy(pre + w + ".weight")
                 if got:
                     copies.append((nm, *got))
@@ -220,9 +270,14 @@ def _gguf_extra_section(m: ModelFile, meta: dict, die):
 
     def add(name, codes, scales):
         b = _q8_0_from_i8(codes, scales)
-        additions[name] = {"type": "Q8_0", "type_id": TYPE_Q8_0,
-                           "shape": [int(codes.shape[1]), int(codes.shape[0])],
-                           "bytes": len(b), "offset": len(blob), "section": "gguf_extra"}
+        additions[name] = {
+            "type": "Q8_0",
+            "type_id": TYPE_Q8_0,
+            "shape": [int(codes.shape[1]), int(codes.shape[0])],
+            "bytes": len(b),
+            "offset": len(blob),
+            "section": "gguf_extra",
+        }
         blob.extend(b)
         blob.extend(b"\0" * ((-len(blob)) % 256))
 
@@ -231,7 +286,9 @@ def _gguf_extra_section(m: ModelFile, meta: dict, die):
         sec = m.read("dense_i8")
         for name, t in di8.items():
             inp, out = int(t["in"]), int(t["out"])
-            codes = np.frombuffer(sec, np.int8, count=inp * out, offset=int(t["offset"])).reshape(out, inp)
+            codes = np.frombuffer(
+                sec, np.int8, count=inp * out, offset=int(t["offset"])
+            ).reshape(out, inp)
             sc = np.frombuffer(sec, "<f4", count=out, offset=int(t["scales_offset"]))
             add(name, codes, sc)
     hi = meta.get("head_i8")
@@ -284,15 +341,19 @@ def _dflash2_section(m: ModelFile, meta: dict, hidden: int, die):
 
     def f32_of(name):
         t = tensors[name]
-        raw = sec[int(t["offset"]):int(t["offset"]) + int(t["bytes"])]
+        raw = sec[int(t["offset"]) : int(t["offset"]) + int(t["bytes"])]
         if t["type"] == "BF16":
-            return S._bf16_to_f32(np.frombuffer(raw, "<u2").reshape(t["shape"])), list(t["shape"])
+            return S._bf16_to_f32(np.frombuffer(raw, "<u2").reshape(t["shape"])), list(
+                t["shape"]
+            )
         if t["type"] == "Q8_0":
             b = np.frombuffer(raw, np.uint8).reshape(-1, 34)
             sf = b[:, :2].copy().view("<f2").reshape(-1).astype(np.float32)
             q = b[:, 2:].view(np.int8).astype(np.float32)
             return (q * sf[:, None]).reshape(t["shape"]), list(t["shape"])
-        die(f"legacy-pack: dflash2 tensor {name} has type {t['type']}, expected BF16 or Q8_0")
+        die(
+            f"legacy-pack: dflash2 tensor {name} has type {t['type']}, expected BF16 or Q8_0"
+        )
 
     def encode(name, dtype):
         v, shape = f32_of(name)
@@ -307,10 +368,19 @@ def _dflash2_section(m: ModelFile, meta: dict, hidden: int, die):
     items = []
     fc_shape = list(tensors["fc.weight"]["shape"])
     if fc_shape != [hidden, hidden * len(targets)]:
-        die(f"legacy-pack: fc.weight shape {fc_shape} != {[hidden, hidden * len(targets)]}")
+        die(
+            f"legacy-pack: fc.weight shape {fc_shape} != {[hidden, hidden * len(targets)]}"
+        )
     fcv, _ = f32_of("fc.weight")
     for j in range(len(targets)):
-        items.append((f"fc.{j}.weight", "Q8_0", [hidden, hidden], S.q8_0(fcv[:, j * hidden:(j + 1) * hidden])))
+        items.append(
+            (
+                f"fc.{j}.weight",
+                "Q8_0",
+                [hidden, hidden],
+                S.q8_0(fcv[:, j * hidden : (j + 1) * hidden]),
+            )
+        )
     for k in tensors:
         if k == "fc.weight":
             continue
@@ -332,18 +402,35 @@ def _dflash2_section(m: ModelFile, meta: dict, hidden: int, die):
     type_ids = {"F32": TYPE_F32, "Q8_0": TYPE_Q8_0, "BF16": TYPE_BF16}
     for name, dtype, shape, raw in items:
         blob.extend(b"\0" * ((-len(blob)) % TENSOR_ALIGN))
-        tmeta[name] = {"type": dtype, "type_id": type_ids[dtype], "shape": shape,
-                       "bytes": len(raw), "offset": len(blob)}
+        tmeta[name] = {
+            "type": dtype,
+            "type_id": type_ids[dtype],
+            "shape": shape,
+            "bytes": len(raw),
+            "offset": len(blob),
+        }
         blob.extend(raw)
     new_meta = {
-        "section": "dflash2/data", "n_layers": n_layers, "hidden_size": hidden,
-        "intermediate_size": int(df["ff"]), "n_head": int(df["heads"]), "n_head_kv": int(df["kv_heads"]),
-        "head_dim": int(df["head_dim"]), "sliding_window": int(df["window"]), "block_size": int(df["block"]),
-        "is_causal": bool(df.get("causal", True)), "rope_theta": float(df["rope_theta"]),
-        "rms_norm_eps": float(df["eps"]), "mask_token_id": int(df["mask_token_id"]),
-        "conv_kernel_size": 4, "conv_group_size": int(df["conv_group"]),
-        "selector_rank": int(df["rank"]), "selector_top_k": int(df["top_k"]),
-        "logit_softcap": 0.0, "target_layer_ids": targets, "tensors": tmeta,
+        "section": "dflash2/data",
+        "n_layers": n_layers,
+        "hidden_size": hidden,
+        "intermediate_size": int(df["ff"]),
+        "n_head": int(df["heads"]),
+        "n_head_kv": int(df["kv_heads"]),
+        "head_dim": int(df["head_dim"]),
+        "sliding_window": int(df["window"]),
+        "block_size": int(df["block"]),
+        "is_causal": bool(df.get("causal", True)),
+        "rope_theta": float(df["rope_theta"]),
+        "rms_norm_eps": float(df["eps"]),
+        "mask_token_id": int(df["mask_token_id"]),
+        "conv_kernel_size": 4,
+        "conv_group_size": int(df["conv_group"]),
+        "selector_rank": int(df["rank"]),
+        "selector_top_k": int(df["top_k"]),
+        "logit_softcap": 0.0,
+        "target_layer_ids": targets,
+        "tensors": tmeta,
     }
     return bytes(blob), new_meta
 
@@ -353,7 +440,9 @@ def _extend_dense_index(m: ModelFile, meta: dict, die) -> bytes:
     kv = meta.get("gguf_kv") or {}
     layers = int(kv["qwen4exp.block_count"])
     lr = int(kv["qwen4exp.hyper_connection.low_rank"])
-    dim = int(kv["qwen4exp.hyper_connection.count"]) * int(kv["qwen4exp.embedding_length"])
+    dim = int(kv["qwen4exp.hyper_connection.count"]) * int(
+        kv["qwen4exp.embedding_length"]
+    )
     text = m.read("dense.index").decode()
     mm = re.search(r"# align (\d+) pool (\d+) tensors (\d+)", text)
     if not mm:
@@ -370,9 +459,14 @@ def _extend_dense_index(m: ModelFile, meta: dict, die) -> bytes:
                 if nm in have:
                     continue
                 nb = r * c * 2
-                rows.append(f"{nm} 0 4 {src} {nb} {src} {nb} {c} {r} 0 0 1 0 0 0 0 0 0 0")
+                rows.append(
+                    f"{nm} 0 4 {src} {nb} {src} {nb} {c} {r} 0 0 1 0 0 0 0 0 0 0"
+                )
                 src += nb
-    for nm, (r, c) in (("output_hc_down.weight", (lr, dim)), ("output_hc_up.weight", (dim, lr))):
+    for nm, (r, c) in (
+        ("output_hc_down.weight", (lr, dim)),
+        ("output_hc_up.weight", (dim, lr)),
+    ):
         if nm in have:
             continue
         nb = r * c * 2
@@ -380,8 +474,11 @@ def _extend_dense_index(m: ModelFile, meta: dict, die) -> bytes:
         src += nb
     if not rows:
         return text.encode()
-    return (f"# dense index v3\n# align {align} pool {src} tensors {len(body) + len(rows)}\n"
-            + "\n".join(body + rows) + "\n").encode()
+    return (
+        f"# dense index v3\n# align {align} pool {src} tensors {len(body) + len(rows)}\n"
+        + "\n".join(body + rows)
+        + "\n"
+    ).encode()
 
 
 def _extend_mtp_index(m: ModelFile, meta: dict, die) -> bytes | None:
@@ -390,14 +487,23 @@ def _extend_mtp_index(m: ModelFile, meta: dict, die) -> bytes | None:
         return None
     kv = meta.get("gguf_kv") or {}
     lr = int(kv["qwen4exp.hyper_connection.low_rank"])
-    dim = int(kv["qwen4exp.hyper_connection.count"]) * int(kv["qwen4exp.embedding_length"])
+    dim = int(kv["qwen4exp.hyper_connection.count"]) * int(
+        kv["qwen4exp.embedding_length"]
+    )
     text = m.read("mtp/dense.index").decode()
     body = [l for l in text.splitlines() if l]
     have = {l.split()[0] for l in body if l.split()}
     dense_size = len(m.read("mtp/dense"))
     rows = []
-    for pre in ("attn_hyper_connection.", "mlp_hyper_connection.", "hyper_connection_mixer."):
-        for w, (r, c) in (("input_mix_weight_down", (lr, dim)), ("input_mix_weight_up", (dim, lr))):
+    for pre in (
+        "attn_hyper_connection.",
+        "mlp_hyper_connection.",
+        "hyper_connection_mixer.",
+    ):
+        for w, (r, c) in (
+            ("input_mix_weight_down", (lr, dim)),
+            ("input_mix_weight_up", (dim, lr)),
+        ):
             nm = pre + w + ".weight"
             if nm in have:
                 continue
@@ -420,13 +526,17 @@ def add_legacy_pack(a, die) -> None:
     meta = json.loads(m.read("meta"))
     kv = meta.get("gguf_kv") or {}
     if kv.get("general.architecture") != "qwen4exp":
-        die(f"{pack}: --legacy-pack supports qwen4exp packs (got {kv.get('general.architecture')!r})")
+        die(
+            f"{pack}: --legacy-pack supports qwen4exp packs (got {kv.get('general.architecture')!r})"
+        )
     hidden = int(kv.get("qwen4exp.embedding_length") or 0)
     if not hidden:
         die(f"{pack}: gguf_kv lacks qwen4exp.embedding_length")
 
     def dump_meta() -> bytes:
-        return json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        return json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode(
+            "utf-8"
+        )
 
     # 1. hc8 from hc_fp8 + the bf16 inject pools (appended before the index rows exist: order is irrelevant,
     #    the engine reads the table by name)
@@ -434,7 +544,9 @@ def add_legacy_pack(a, die) -> None:
         blob = _hc8_section(m, meta, die)
         with _tempfile() as tmp:
             tmp.write_bytes(blob)
-            append_section(str(pack), "hc8", str(tmp), dump_meta(), str(undo_dir / "hc8"))
+            append_section(
+                str(pack), "hc8", str(tmp), dump_meta(), str(undo_dir / "hc8")
+            )
         m = ModelFile(str(pack))
         if not m.verify("hc8"):
             die(f"{pack}: hc8 verification failed; --roll-back puts the file back")
@@ -447,12 +559,22 @@ def add_legacy_pack(a, die) -> None:
             meta.setdefault("tensors", {}).update(additions)
             with _tempfile() as tmp:
                 tmp.write_bytes(blob)
-                append_section(str(pack), "gguf_extra", str(tmp), dump_meta(), str(undo_dir / "gguf_extra"))
+                append_section(
+                    str(pack),
+                    "gguf_extra",
+                    str(tmp),
+                    dump_meta(),
+                    str(undo_dir / "gguf_extra"),
+                )
             m = ModelFile(str(pack))
             meta = json.loads(m.read("meta"))
             if not m.verify("gguf_extra"):
-                die(f"{pack}: gguf_extra verification failed; --roll-back puts the file back")
-            print(f"legacy-pack: gguf_extra ({len(blob)} bytes, {len(additions)} tensors)")
+                die(
+                    f"{pack}: gguf_extra verification failed; --roll-back puts the file back"
+                )
+            print(
+                f"legacy-pack: gguf_extra ({len(blob)} bytes, {len(additions)} tensors)"
+            )
 
     # 3. dflash2/data from the pack's tensors-format dflash2 section
     blob, df_meta = _dflash2_section(m, meta, hidden, die)
@@ -460,11 +582,19 @@ def add_legacy_pack(a, die) -> None:
         meta["dflash2"] = df_meta
         with _tempfile() as tmp:
             tmp.write_bytes(blob)
-            append_section(str(pack), "dflash2/data", str(tmp), dump_meta(), str(undo_dir / "dflash2"))
+            append_section(
+                str(pack),
+                "dflash2/data",
+                str(tmp),
+                dump_meta(),
+                str(undo_dir / "dflash2"),
+            )
         m = ModelFile(str(pack))
         meta = json.loads(m.read("meta"))
         if not m.verify("dflash2/data"):
-            die(f"{pack}: dflash2/data verification failed; --roll-back puts the file back")
+            die(
+                f"{pack}: dflash2/data verification failed; --roll-back puts the file back"
+            )
         print(f"legacy-pack: dflash2/data ({len(blob)} bytes)")
 
     # 4. the index rows the loader looks up (skipped rows: metadata only, bytes never read)
@@ -484,14 +614,17 @@ def add_legacy_pack(a, die) -> None:
         print("legacy-pack: mtp/dense.index rows added")
 
     ok = all(m.verify(n) for n in m.names())
-    print(f"done: {pack} is {pack.stat().st_size} bytes, {len(m.names())} sections, "
-          f"all sha256 {'ok' if ok else 'FAILED'}")
+    print(
+        f"done: {pack} is {pack.stat().st_size} bytes, {len(m.names())} sections, "
+        f"all sha256 {'ok' if ok else 'FAILED'}"
+    )
     if not ok:
         die(f"{pack}: section verification failed after adaptation")
 
 
 class _tempfile:
     """A uniquely named temp file for append_section's source, removed on exit."""
+
     def __enter__(self):
         fd, path = tempfile.mkstemp(prefix="legacy-pack-", suffix=".bin")
         self.path = pathlib.Path(path)

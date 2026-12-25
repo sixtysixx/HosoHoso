@@ -17,6 +17,7 @@ the other models (bitwise, KLD and top-1) run the engine's own `--diag-gpu-check
 
 Prints IDENTICAL or DIFFERS per prompt (exit 1 when any differs, 2 when an engine fails); `--out` keeps every token.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -28,7 +29,10 @@ from pathlib import Path
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
@@ -50,8 +54,10 @@ def main() -> int:
     extra: list[str] = []
     if "--" in argv:
         k = argv.index("--")
-        argv, extra = argv[:k], argv[k + 1:]
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+        argv, extra = argv[:k], argv[k + 1 :]
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("engine")
     ap.add_argument("--model", required=True)
     ap.add_argument("--mode-flags", required=True)
@@ -71,17 +77,27 @@ def main() -> int:
         if not path.is_file():
             print(f"gpu_identity: {path} is missing", file=sys.stderr)
             return 2
-        prompts.append(",".join(path.read_text().split()))   # prefill.ids: its lines (before, body, after) are one prompt
+        prompts.append(
+            ",".join(path.read_text().split())
+        )  # prefill.ids: its lines (before, body, after) are one prompt
     common = ["--model", a.model, "--max-context", "32768", *extra]
     if a.logits:
         common += ["--exp", "concur9_logit_hash=1"]
     logs = Path(tempfile.mkdtemp(prefix="gpu-identity-"))
     results = {}
-    for label, engine_bin, flags in (("ref", a.ref_engine or a.engine, a.ref_flags), ("mode", a.engine, a.mode_flags)):
+    for label, engine_bin, flags in (
+        ("ref", a.ref_engine or a.engine, a.ref_flags),
+        ("mode", a.engine, a.mode_flags),
+    ):
         r = run(label, engine_bin, common + shlex.split(flags), prompts, a.tokens, logs)
         if r is None:
             tail = (logs / f"{label}.err").read_text().strip().splitlines()[-5:]
-            print(f"gpu_identity: the {label} engine failed (logs: {logs})", *tail, sep="\n  ", file=sys.stderr)
+            print(
+                f"gpu_identity: the {label} engine failed (logs: {logs})",
+                *tail,
+                sep="\n  ",
+                file=sys.stderr,
+            )
             return 2
         print(f"{label}: {sum(map(len, r))} tokens, {len(r)} requests")
         results[label] = r
@@ -91,15 +107,25 @@ def main() -> int:
             print(f"{name}: IDENTICAL ({len(got)} tokens)")
             continue
         differs = True
-        i = next((k for k, (x, y) in enumerate(zip(ref, got)) if x != y), min(len(ref), len(got)))
-        print(f"{name}: DIFFERS at token {i}: ref {ref[i:i + 5]} mode {got[i:i + 5]}")
+        i = next(
+            (k for k, (x, y) in enumerate(zip(ref, got)) if x != y),
+            min(len(ref), len(got)),
+        )
+        print(
+            f"{name}: DIFFERS at token {i}: ref {ref[i : i + 5]} mode {got[i : i + 5]}"
+        )
     if a.logits:
         rows = {label: logit_rows(logs / f"{label}.err") for label in ("ref", "mode")}
-        same = next((k for k, (x, y) in enumerate(zip(rows["ref"], rows["mode"])) if x != y), None)
+        same = next(
+            (k for k, (x, y) in enumerate(zip(rows["ref"], rows["mode"])) if x != y),
+            None,
+        )
         if not rows["ref"] or len(rows["ref"]) != len(rows["mode"]) or same is not None:
             differs = True
             at = same if same is not None else min(len(rows["ref"]), len(rows["mode"]))
-            print(f"logits: DIFFER at row {at} of {len(rows['ref'])} (ref) and {len(rows['mode'])} (mode)")
+            print(
+                f"logits: DIFFER at row {at} of {len(rows['ref'])} (ref) and {len(rows['mode'])} (mode)"
+            )
         else:
             print(f"logits: {len(rows['ref'])} rows bitwise")
     if a.out:

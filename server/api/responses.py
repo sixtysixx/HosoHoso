@@ -19,6 +19,7 @@ typed SSE events.
 
 Based on a contribution by CC-David-CC (item/event assembler, namespace tools, tool-result ordering).
 """
+
 from __future__ import annotations
 
 import base64
@@ -28,18 +29,40 @@ import time
 import uuid
 
 from server.api.logprobs import MAX_TOP as MAX_TOP_LOGPROBS, REQUEST_KEY as LOGPROBS_KEY
-from server.frontend import IMAGE_PARTS, VIDEO_PARTS, Event, _late_system_to_user, _parts_of, effort_kwargs, stable_tool_order
+from server.frontend import (
+    IMAGE_PARTS,
+    VIDEO_PARTS,
+    Event,
+    _late_system_to_user,
+    _parts_of,
+    effort_kwargs,
+    stable_tool_order,
+)
 
-ENCRYPTED_PREFIX = "hosohoso.r1:"                   # our own reasoning replay strings; others' are ignored
+ENCRYPTED_PREFIX = (
+    "hosohoso.r1:"  # our own reasoning replay strings; others' are ignored
+)
 COMPACTION_ITEMS = ("compaction", "context_compaction")
-HOSTED_TOOLS = ("web_search", "web_search_preview", "file_search", "computer_use_preview", "computer_use",
-                "code_interpreter", "image_generation", "local_shell", "mcp", "tool_search")
+HOSTED_TOOLS = (
+    "web_search",
+    "web_search_preview",
+    "file_search",
+    "computer_use_preview",
+    "computer_use",
+    "code_interpreter",
+    "image_generation",
+    "local_shell",
+    "mcp",
+    "tool_search",
+)
 
 
 class ResponsesError(ValueError):
     """A request error in the Responses format: {"error": {"message", "type", "param", "code"}}."""
 
-    def __init__(self, message, param=None, code=None, status=400, kind="invalid_request_error"):
+    def __init__(
+        self, message, param=None, code=None, status=400, kind="invalid_request_error"
+    ):
         super().__init__(message)
         self.param, self.code, self.status, self.kind = param, code, status, kind
 
@@ -72,7 +95,13 @@ def _content(content, param):
         if not isinstance(part, dict):
             raise ResponsesError("expected a content part object", f"{param}[{j}]")
         kind = part.get("type")
-        if kind in ("input_text", "output_text", "text", "summary_text", "reasoning_text"):
+        if kind in (
+            "input_text",
+            "output_text",
+            "text",
+            "summary_text",
+            "reasoning_text",
+        ):
             text = part.get("text")
             if text is not None and not isinstance(text, str):
                 raise ResponsesError("text must be a string", f"{param}[{j}].text")
@@ -80,33 +109,57 @@ def _content(content, param):
         elif kind == "refusal":
             refusal = part.get("refusal")
             if refusal is not None and not isinstance(refusal, str):
-                raise ResponsesError("refusal must be a string", f"{param}[{j}].refusal")
+                raise ResponsesError(
+                    "refusal must be a string", f"{param}[{j}].refusal"
+                )
             parts.append({"type": "text", "text": refusal or ""})
         elif kind == "input_file":
             if not (part.get("file_data") or part.get("file_url")):
                 field = "file_id" if part.get("file_id") else "file_data"
-                raise ResponsesError("only files given as file_data (a data: URL with the file's bytes) or file_url "
-                                     "are read; this server keeps no files", f"{param}[{j}].{field}",
-                                     "unsupported_parameter")
+                raise ResponsesError(
+                    "only files given as file_data (a data: URL with the file's bytes) or file_url "
+                    "are read; this server keeps no files",
+                    f"{param}[{j}].{field}",
+                    "unsupported_parameter",
+                )
             parts.append(part)
         elif kind in IMAGE_PARTS:
             img = part.get("image_url")
             ok = (isinstance(img, str) and bool(img)) or (
-                isinstance(img, dict) and isinstance(img.get("url"), str) and bool(img["url"]))
+                isinstance(img, dict)
+                and isinstance(img.get("url"), str)
+                and bool(img["url"])
+            )
             if not ok:
                 print("[server] error: an image part has no image_url", flush=True)
-                raise ResponsesError("only images given as image_url (a data: or http(s) URL) are supported; "
-                                     "this server keeps no files", f"{param}[{j}]", "unsupported_parameter")
+                raise ResponsesError(
+                    "only images given as image_url (a data: or http(s) URL) are supported; "
+                    "this server keeps no files",
+                    f"{param}[{j}]",
+                    "unsupported_parameter",
+                )
             parts.append({"type": "input_image", "image_url": img})
         elif kind in VIDEO_PARTS:
             if not isinstance(part.get("video_url"), str) or not part["video_url"]:
-                raise ResponsesError("only videos given as video_url (a data: or http(s) URL) are supported; "
-                                     "this server keeps no files", f"{param}[{j}]", "unsupported_parameter")
-            parts.append({**{k: part[k] for k in ("fps", "max_frames") if k in part},
-                          "type": "input_video", "video_url": part["video_url"]})
+                raise ResponsesError(
+                    "only videos given as video_url (a data: or http(s) URL) are supported; "
+                    "this server keeps no files",
+                    f"{param}[{j}]",
+                    "unsupported_parameter",
+                )
+            parts.append(
+                {
+                    **{k: part[k] for k in ("fps", "max_frames") if k in part},
+                    "type": "input_video",
+                    "video_url": part["video_url"],
+                }
+            )
         else:
-            raise ResponsesError(f"content parts of type {kind!r} are not supported (text, images, videos and files are)",
-                                 f"{param}[{j}].type", "unsupported_parameter")
+            raise ResponsesError(
+                f"content parts of type {kind!r} are not supported (text, images, videos and files are)",
+                f"{param}[{j}].type",
+                "unsupported_parameter",
+            )
     return _parts_of(parts)
 
 
@@ -120,20 +173,31 @@ def _reasoning_text(item, param) -> str:
         if isinstance(p, dict) and p.get("type") in ("reasoning_text", "text"):
             text = p.get("text")
             if text is not None and not isinstance(text, str):
-                raise ResponsesError("reasoning text must be a string", f"{param}.content[{j}].text")
+                raise ResponsesError(
+                    "reasoning text must be a string", f"{param}.content[{j}].text"
+                )
             texts.append(text or "")
     if texts:
         return "".join(texts)
     enc = item.get("encrypted_content")
     if isinstance(enc, str) and enc.startswith(ENCRYPTED_PREFIX):
         try:
-            payload = json.loads(base64.b64decode(enc[len(ENCRYPTED_PREFIX):], validate=True).decode("utf-8"))
-            if not isinstance(payload, dict) or not isinstance(payload.get("text"), str):
+            payload = json.loads(
+                base64.b64decode(enc[len(ENCRYPTED_PREFIX) :], validate=True).decode(
+                    "utf-8"
+                )
+            )
+            if not isinstance(payload, dict) or not isinstance(
+                payload.get("text"), str
+            ):
                 raise ValueError("not a reasoning payload")
             return payload["text"]
         except (ValueError, KeyError, TypeError, UnicodeError):
-            raise ResponsesError("this reasoning item's encrypted_content is damaged", param + ".encrypted_content",
-                                 "invalid_encrypted_content") from None
+            raise ResponsesError(
+                "this reasoning item's encrypted_content is damaged",
+                param + ".encrypted_content",
+                "invalid_encrypted_content",
+            ) from None
     return ""
 
 
@@ -157,7 +221,9 @@ def _tool_output(item, param):
     if isinstance(out, dict):
         if out.get("type") in IMAGE_PARTS or out.get("type") == "input_file":
             return _content([out], param + ".output")
-        return json.dumps(out, ensure_ascii=False)   # some clients send a JSON result as an object
+        return json.dumps(
+            out, ensure_ascii=False
+        )  # some clients send a JSON result as an object
     return out if isinstance(out, str) else _content(out, param + ".output")
 
 
@@ -166,17 +232,29 @@ def input_messages(req: dict) -> list[dict]:
     messages = []
     instructions = req.get("instructions")
     if instructions not in (None, ""):
-        messages.append({"role": "system", "content": _content(instructions, "instructions")
-                         if not isinstance(instructions, str) else instructions})
+        messages.append(
+            {
+                "role": "system",
+                "content": _content(instructions, "instructions")
+                if not isinstance(instructions, str)
+                else instructions,
+            }
+        )
     items = req.get("input")
     if items is None:
-        raise ResponsesError("input is required: a string or an array of input items", "input", "missing_required_parameter")
+        raise ResponsesError(
+            "input is required: a string or an array of input items",
+            "input",
+            "missing_required_parameter",
+        )
     if isinstance(items, str):
         items = [{"type": "message", "role": "user", "content": items}]
     if not isinstance(items, list):
-        raise ResponsesError("input must be a string or an array of input items", "input")
-    thinking = []                                    # reasoning waiting for the assistant turn it belongs to
-    open_turn = None                                 # the assistant message the next function_call joins
+        raise ResponsesError(
+            "input must be a string or an array of input items", "input"
+        )
+    thinking = []  # reasoning waiting for the assistant turn it belongs to
+    open_turn = None  # the assistant message the next function_call joins
     skipped_compaction = False
 
     def turn(content=""):
@@ -203,12 +281,19 @@ def input_messages(req: dict) -> list[dict]:
             else:
                 open_turn = None
                 thinking.clear()
-                messages.append({"role": "system" if role == "developer" else role, "content": content})
+                messages.append(
+                    {
+                        "role": "system" if role == "developer" else role,
+                        "content": content,
+                    }
+                )
         elif kind == "reasoning":
             text = _reasoning_text(item, param)
             if text:
-                if open_turn is not None and (open_turn.get("tool_calls") or open_turn["content"]):
-                    open_turn = None                 # thinking starts a new model turn
+                if open_turn is not None and (
+                    open_turn.get("tool_calls") or open_turn["content"]
+                ):
+                    open_turn = None  # thinking starts a new model turn
                 thinking.append(text)
         elif kind in ("function_call", "custom_tool_call"):
             name = item.get("name")
@@ -225,40 +310,73 @@ def input_messages(req: dict) -> list[dict]:
             if kind == "function_call":
                 args = _arguments(item.get("arguments"), param + ".arguments")
             else:
-                args = {"input": item.get("input") if isinstance(item.get("input"), str) else ""}
+                args = {
+                    "input": item.get("input")
+                    if isinstance(item.get("input"), str)
+                    else ""
+                }
             target = open_turn if open_turn is not None and not thinking else turn()
-            target.setdefault("tool_calls", []).append({"function": {"name": name, "arguments": args},
-                                                        "_call_id": call_id})
+            target.setdefault("tool_calls", []).append(
+                {"function": {"name": name, "arguments": args}, "_call_id": call_id}
+            )
         elif kind in ("function_call_output", "custom_tool_call_output"):
             call_id = item.get("call_id")
             if call_id is not None and not isinstance(call_id, str):
                 raise ResponsesError("call_id must be a string", param + ".call_id")
-            messages.append({"role": "tool", "content": _tool_output(item, param), "_call_id": call_id})
+            messages.append(
+                {
+                    "role": "tool",
+                    "content": _tool_output(item, param),
+                    "_call_id": call_id,
+                }
+            )
             open_turn = None
             thinking.clear()
         elif kind == "item_reference":
-            raise ResponsesError("item references need stored responses, and this server keeps none: send the items "
-                                 "themselves", param, "unsupported_parameter")
+            raise ResponsesError(
+                "item references need stored responses, and this server keeps none: send the items "
+                "themselves",
+                param,
+                "unsupported_parameter",
+            )
         elif kind == "additional_tools":
-            continue                                # replayed tool declarations; the request's tools are the live set
+            continue  # replayed tool declarations; the request's tools are the live set
         elif kind in COMPACTION_ITEMS:
             skipped_compaction = True
             open_turn = None
             thinking.clear()
         else:
-            raise ResponsesError(f"input items of type {kind!r} are not supported", param + ".type",
-                                 "unsupported_parameter")
-    if skipped_compaction and not any(m["role"] != "system" and (m["content"] or m.get("tool_calls"))
-                                      for m in messages):
-        raise ResponsesError("no conversation remains after skipping unreadable compaction history; "
-                             "resend readable history or send a new message", "input", "unsupported_parameter")
+            raise ResponsesError(
+                f"input items of type {kind!r} are not supported",
+                param + ".type",
+                "unsupported_parameter",
+            )
+    if skipped_compaction and not any(
+        m["role"] != "system" and (m["content"] or m.get("tool_calls"))
+        for m in messages
+    ):
+        raise ResponsesError(
+            "no conversation remains after skipping unreadable compaction history; "
+            "resend readable history or send a new message",
+            "input",
+            "unsupported_parameter",
+        )
     _order_tool_results(messages)
     # leading system/developer messages merge into one system message; later ones become user messages
     lead = 0
-    while lead < len(messages) and messages[lead]["role"] == "system" and isinstance(messages[lead]["content"], str):
+    while (
+        lead < len(messages)
+        and messages[lead]["role"] == "system"
+        and isinstance(messages[lead]["content"], str)
+    ):
         lead += 1
     if lead > 1:
-        messages[:lead] = [{"role": "system", "content": "\n\n".join(m["content"] for m in messages[:lead])}]
+        messages[:lead] = [
+            {
+                "role": "system",
+                "content": "\n\n".join(m["content"] for m in messages[:lead]),
+            }
+        ]
     return _late_system_to_user(messages)
 
 
@@ -277,7 +395,9 @@ def _order_tool_results(messages):
         rank = {cid: k for k, cid in enumerate(order) if isinstance(cid, str) and cid}
         messages[i:j] = sorted(
             messages[i:j],
-            key=lambda m: rank.get(m.get("_call_id"), len(order)) if isinstance(m.get("_call_id"), str) else len(order),
+            key=lambda m: rank.get(m.get("_call_id"), len(order))
+            if isinstance(m.get("_call_id"), str)
+            else len(order),
         )
         i = j
     for m in messages:
@@ -301,26 +421,46 @@ def request_tools(req: dict):
         flat = f"{namespace}.{name}" if namespace else name
         description = tool.get("description")
         if description is not None and not isinstance(description, str):
-            raise ResponsesError("tool description must be a string", param + ".description")
+            raise ResponsesError(
+                "tool description must be a string", param + ".description"
+            )
         description = description or ""
         if ns_description:
             description = ns_description + ("\n\n" + description if description else "")
         if kind == "function":
             params = tool.get("parameters")
             if params is not None and not isinstance(params, dict):
-                raise ResponsesError(f'tool "{name}": "parameters" must be an object (its JSON schema)',
-                                     param + ".parameters")
+                raise ResponsesError(
+                    f'tool "{name}": "parameters" must be an object (its JSON schema)',
+                    param + ".parameters",
+                )
             params = params or {"type": "object", "properties": {}}
-        else:                                        # custom: free-form text, maybe in a grammar the model reads
+        else:  # custom: free-form text, maybe in a grammar the model reads
             fmt = tool.get("format") or {}
-            if isinstance(fmt, dict) and fmt.get("type") == "grammar" and fmt.get("definition"):
+            if (
+                isinstance(fmt, dict)
+                and fmt.get("type") == "grammar"
+                and fmt.get("definition")
+            ):
                 syntax = fmt.get("syntax", "")
                 defn = fmt["definition"]
-                if not isinstance(defn, str) or (syntax is not None and not isinstance(syntax, str)):
-                    raise ResponsesError("custom tool grammar definition and syntax must be strings", param + ".format")
-                description += f"\n\nThe input must follow this {syntax or ''} grammar:\n{defn}"
-            params = {"type": "object", "properties": {"input": {"type": "string", "description": "the raw input"}},
-                      "required": ["input"]}
+                if not isinstance(defn, str) or (
+                    syntax is not None and not isinstance(syntax, str)
+                ):
+                    raise ResponsesError(
+                        "custom tool grammar definition and syntax must be strings",
+                        param + ".format",
+                    )
+                description += (
+                    f"\n\nThe input must follow this {syntax or ''} grammar:\n{defn}"
+                )
+            params = {
+                "type": "object",
+                "properties": {
+                    "input": {"type": "string", "description": "the raw input"}
+                },
+                "required": ["input"],
+            }
         tools.append({"name": flat, "description": description, "parameters": params})
         names[flat] = (namespace, name, kind)
 
@@ -337,22 +477,39 @@ def request_tools(req: dict):
                 raise ResponsesError("a namespace needs a name", param + ".name")
             ns_desc = tool.get("description")
             if ns_desc is not None and not isinstance(ns_desc, str):
-                raise ResponsesError("namespace description must be a string", param + ".description")
+                raise ResponsesError(
+                    "namespace description must be a string", param + ".description"
+                )
             ns_tools = tool.get("tools")
             if ns_tools is not None and not isinstance(ns_tools, list):
-                raise ResponsesError("namespace tools must be an array", param + ".tools")
+                raise ResponsesError(
+                    "namespace tools must be an array", param + ".tools"
+                )
             for j, member in enumerate(ns_tools or []):
-                if not isinstance(member, dict) or member.get("type", "function") not in ("function", "custom"):
-                    raise ResponsesError("a namespace holds function tools", f"{param}.tools[{j}]")
-                add({"type": "function", **member}, f"{param}.tools[{j}]", ns_name, ns_desc or "")
+                if not isinstance(member, dict) or member.get(
+                    "type", "function"
+                ) not in ("function", "custom"):
+                    raise ResponsesError(
+                        "a namespace holds function tools", f"{param}.tools[{j}]"
+                    )
+                add(
+                    {"type": "function", **member},
+                    f"{param}.tools[{j}]",
+                    ns_name,
+                    ns_desc or "",
+                )
         elif kind in HOSTED_TOOLS or isinstance(kind, str):
-            skipped.append(kind)                     # the model cannot run OpenAI's hosted tools: left out
+            skipped.append(kind)  # the model cannot run OpenAI's hosted tools: left out
         else:
             raise ResponsesError("a tool needs a type", param + ".type")
     choice = req.get("tool_choice")
     if choice == "none":
         return None, names, skipped
-    return (stable_tool_order(tools, lambda t: t["name"]) if tools else None), names, skipped
+    return (
+        (stable_tool_order(tools, lambda t: t["name"]) if tools else None),
+        names,
+        skipped,
+    )
 
 
 def text_format(req: dict):
@@ -373,28 +530,47 @@ def text_format(req: dict):
     if kind == "json_object":
         return {"type": "json_object"}
     if kind == "json_schema":
-        spec = {k: fmt[k] for k in ("name", "schema", "strict", "description") if k in fmt}
+        spec = {
+            k: fmt[k] for k in ("name", "schema", "strict", "description") if k in fmt
+        }
         return {"type": "json_schema", "json_schema": spec}
-    raise ResponsesError("text.format.type must be text, json_object or json_schema", "text.format.type")
+    raise ResponsesError(
+        "text.format.type must be text, json_object or json_schema", "text.format.type"
+    )
 
 
 def check_request(req: dict) -> None:
     """What this stateless server cannot do, refused before anything runs."""
     if req.get("previous_response_id"):
-        raise ResponsesError("this server keeps no responses (stateless): send the whole conversation in input "
-                             "instead of previous_response_id", "previous_response_id", "unsupported_parameter")
+        raise ResponsesError(
+            "this server keeps no responses (stateless): send the whole conversation in input "
+            "instead of previous_response_id",
+            "previous_response_id",
+            "unsupported_parameter",
+        )
     if req.get("conversation"):
-        raise ResponsesError("this server keeps no conversations (stateless): send the whole conversation in input",
-                             "conversation", "unsupported_parameter")
+        raise ResponsesError(
+            "this server keeps no conversations (stateless): send the whole conversation in input",
+            "conversation",
+            "unsupported_parameter",
+        )
     if req.get("background"):
-        raise ResponsesError("background responses are not supported: use stream or wait for the answer",
-                             "background", "unsupported_parameter")
+        raise ResponsesError(
+            "background responses are not supported: use stream or wait for the answer",
+            "background",
+            "unsupported_parameter",
+        )
     if req.get("prompt"):
-        raise ResponsesError("stored prompt templates are not supported: send instructions and input",
-                             "prompt", "unsupported_parameter")
+        raise ResponsesError(
+            "stored prompt templates are not supported: send instructions and input",
+            "prompt",
+            "unsupported_parameter",
+        )
     n = req.get("max_output_tokens")
     if n is not None and (isinstance(n, bool) or not isinstance(n, int) or n < 1):
-        raise ResponsesError("max_output_tokens must be a positive whole number", "max_output_tokens")
+        raise ResponsesError(
+            "max_output_tokens must be a positive whole number", "max_output_tokens"
+        )
     reasoning = req.get("reasoning")
     if reasoning is not None and not isinstance(reasoning, dict):
         raise ResponsesError("reasoning must be an object", "reasoning")
@@ -404,8 +580,15 @@ def requested_logprobs(req: dict) -> int | None:
     """The alternatives a response's output text carries (`top_logprobs`, 0..20) when `include` names
     message.output_text.logprobs, else None; a bad top_logprobs is refused."""
     top = req.get("top_logprobs")
-    if top is not None and (isinstance(top, bool) or not isinstance(top, int) or not 0 <= top <= MAX_TOP_LOGPROBS):
-        raise ResponsesError(f"top_logprobs must be a whole number from 0 to {MAX_TOP_LOGPROBS}", "top_logprobs")
+    if top is not None and (
+        isinstance(top, bool)
+        or not isinstance(top, int)
+        or not 0 <= top <= MAX_TOP_LOGPROBS
+    ):
+        raise ResponsesError(
+            f"top_logprobs must be a whole number from 0 to {MAX_TOP_LOGPROBS}",
+            "top_logprobs",
+        )
     include = req.get("include") if isinstance(req.get("include"), list) else []
     return (top or 0) if "message.output_text.logprobs" in include else None
 
@@ -422,30 +605,60 @@ def template_kwargs(req: dict) -> dict:
 class Assembler:
     """Builds one response's output items and typed events from Service.run's events."""
 
-    def __init__(self, req: dict, model: str, prompt_tokens: int, names: dict, encrypted: bool, rid: str | None = None):
+    def __init__(
+        self,
+        req: dict,
+        model: str,
+        prompt_tokens: int,
+        names: dict,
+        encrypted: bool,
+        rid: str | None = None,
+    ):
         self.names, self.encrypted = names, encrypted
         self.prompt_tokens = prompt_tokens
         self.seq = 0
-        self.item = None                             # the open output item
-        self.lps: list[dict] = []                    # the answer tokens' logprobs not yet in a delta
+        self.item = None  # the open output item
+        self.lps: list[dict] = []  # the answer tokens' logprobs not yet in a delta
         # HosoHoso's: a reasoning item's and each call item's tokens, on the item as `logprobs`
         self.want_lp = req.get(LOGPROBS_KEY) is not None
         self.lps_reasoning: list[dict] = []
         self.lps_tools: dict[int, list[dict]] = {}
-        self.calls: list[dict] = []                  # the call items, in order: tool call i is calls[i]
-        reasoning = req.get("reasoning") if isinstance(req.get("reasoning"), dict) else {}
+        self.calls: list[dict] = []  # the call items, in order: tool call i is calls[i]
+        reasoning = (
+            req.get("reasoning") if isinstance(req.get("reasoning"), dict) else {}
+        )
         self.response = {
-            "id": rid or new_id("resp"), "object": "response", "created_at": int(time.time()), "status": "in_progress",
-            "background": False, "error": None, "incomplete_details": None,
-            "instructions": req.get("instructions"), "max_output_tokens": req.get("max_output_tokens"),
-            "model": model, "output": [], "parallel_tool_calls": req.get("parallel_tool_calls", True),
+            "id": rid or new_id("resp"),
+            "object": "response",
+            "created_at": int(time.time()),
+            "status": "in_progress",
+            "background": False,
+            "error": None,
+            "incomplete_details": None,
+            "instructions": req.get("instructions"),
+            "max_output_tokens": req.get("max_output_tokens"),
+            "model": model,
+            "output": [],
+            "parallel_tool_calls": req.get("parallel_tool_calls", True),
             "previous_response_id": None,
-            "reasoning": {"effort": reasoning.get("effort"), "summary": reasoning.get("summary")},
-            "store": False, "temperature": req.get("temperature"),
-            "text": req.get("text") if isinstance(req.get("text"), dict) else {"format": {"type": "text"}},
-            "tool_choice": req.get("tool_choice", "auto"), "tools": req.get("tools") or [],
-            "top_p": req.get("top_p"), "top_logprobs": req.get("top_logprobs"), "truncation": "disabled", "usage": None, "user": None,
-            "metadata": req.get("metadata") or {}}
+            "reasoning": {
+                "effort": reasoning.get("effort"),
+                "summary": reasoning.get("summary"),
+            },
+            "store": False,
+            "temperature": req.get("temperature"),
+            "text": req.get("text")
+            if isinstance(req.get("text"), dict)
+            else {"format": {"type": "text"}},
+            "tool_choice": req.get("tool_choice", "auto"),
+            "tools": req.get("tools") or [],
+            "top_p": req.get("top_p"),
+            "top_logprobs": req.get("top_logprobs"),
+            "truncation": "disabled",
+            "usage": None,
+            "user": None,
+            "metadata": req.get("metadata") or {},
+        }
 
     # --- events
     def event(self, kind, **data) -> dict:
@@ -457,8 +670,10 @@ class Assembler:
         return copy.deepcopy(self.response)
 
     def start(self) -> list[dict]:
-        return [self.event("response.created", response=self.snapshot()),
-                self.event("response.in_progress", response=self.snapshot())]
+        return [
+            self.event("response.created", response=self.snapshot()),
+            self.event("response.in_progress", response=self.snapshot()),
+        ]
 
     def in_progress(self) -> dict:
         """A keep-alive event; SSE comments would not reset a client's idle timer."""
@@ -467,16 +682,38 @@ class Assembler:
     def _open(self, item) -> list[dict]:
         self.response["output"].append(item)
         self.item = item
-        if self.want_lp and item["type"] in ("reasoning", "function_call", "custom_tool_call"):
+        if self.want_lp and item["type"] in (
+            "reasoning",
+            "function_call",
+            "custom_tool_call",
+        ):
             item["logprobs"] = []
             if item["type"] != "reasoning":
                 self.calls.append(item)
-        out = [self.event("response.output_item.added", output_index=self.index, item=copy.deepcopy(item))]
+        out = [
+            self.event(
+                "response.output_item.added",
+                output_index=self.index,
+                item=copy.deepcopy(item),
+            )
+        ]
         if item["type"] == "message":
-            part = {"type": "output_text", "text": "", "annotations": [], "logprobs": []}
+            part = {
+                "type": "output_text",
+                "text": "",
+                "annotations": [],
+                "logprobs": [],
+            }
             item["content"].append(part)
-            out.append(self.event("response.content_part.added", item_id=item["id"], output_index=self.index,
-                                  content_index=0, part=copy.deepcopy(part)))
+            out.append(
+                self.event(
+                    "response.content_part.added",
+                    item_id=item["id"],
+                    output_index=self.index,
+                    content_index=0,
+                    part=copy.deepcopy(part),
+                )
+            )
         return out
 
     @property
@@ -495,32 +732,86 @@ class Assembler:
             part = item["content"][0]
             if self.lps:
                 part["logprobs"] += self.lps
-                out.append(self.event("response.output_text.delta", item_id=item["id"], output_index=at,
-                                      content_index=0, delta="", logprobs=self.lps))
+                out.append(
+                    self.event(
+                        "response.output_text.delta",
+                        item_id=item["id"],
+                        output_index=at,
+                        content_index=0,
+                        delta="",
+                        logprobs=self.lps,
+                    )
+                )
                 self.lps = []
-            out += [self.event("response.output_text.done", item_id=item["id"], output_index=at, content_index=0,
-                               text=part["text"], logprobs=copy.deepcopy(part["logprobs"])),
-                    self.event("response.content_part.done", item_id=item["id"], output_index=at, content_index=0,
-                               part=copy.deepcopy(part))]
+            out += [
+                self.event(
+                    "response.output_text.done",
+                    item_id=item["id"],
+                    output_index=at,
+                    content_index=0,
+                    text=part["text"],
+                    logprobs=copy.deepcopy(part["logprobs"]),
+                ),
+                self.event(
+                    "response.content_part.done",
+                    item_id=item["id"],
+                    output_index=at,
+                    content_index=0,
+                    part=copy.deepcopy(part),
+                ),
+            ]
         elif item["type"] == "reasoning":
             if self.want_lp and self.lps_reasoning:
                 item["logprobs"] += self.lps_reasoning
-                out.append(self.event("response.reasoning_text.delta", item_id=item["id"], output_index=at,
-                                      content_index=0, delta="", logprobs=self.lps_reasoning))
+                out.append(
+                    self.event(
+                        "response.reasoning_text.delta",
+                        item_id=item["id"],
+                        output_index=at,
+                        content_index=0,
+                        delta="",
+                        logprobs=self.lps_reasoning,
+                    )
+                )
                 self.lps_reasoning = []
             text = item["content"][0]["text"]
-            out.append(self.event("response.reasoning_text.done", item_id=item["id"], output_index=at,
-                                  content_index=0, text=text))
+            out.append(
+                self.event(
+                    "response.reasoning_text.done",
+                    item_id=item["id"],
+                    output_index=at,
+                    content_index=0,
+                    text=text,
+                )
+            )
             if self.encrypted:
                 item["encrypted_content"] = ENCRYPTED_PREFIX + base64.b64encode(
-                    json.dumps({"text": text}, ensure_ascii=False).encode("utf-8")).decode("ascii")
+                    json.dumps({"text": text}, ensure_ascii=False).encode("utf-8")
+                ).decode("ascii")
         elif item["type"] == "function_call":
-            out.append(self.event("response.function_call_arguments.done", item_id=item["id"], output_index=at,
-                                  name=item["name"], arguments=item["arguments"]))
+            out.append(
+                self.event(
+                    "response.function_call_arguments.done",
+                    item_id=item["id"],
+                    output_index=at,
+                    name=item["name"],
+                    arguments=item["arguments"],
+                )
+            )
         elif item["type"] == "custom_tool_call":
-            out.append(self.event("response.custom_tool_call_input.done", item_id=item["id"], output_index=at,
-                                  input=item["input"]))
-        out.append(self.event("response.output_item.done", output_index=at, item=copy.deepcopy(item)))
+            out.append(
+                self.event(
+                    "response.custom_tool_call_input.done",
+                    item_id=item["id"],
+                    output_index=at,
+                    input=item["input"],
+                )
+            )
+        out.append(
+            self.event(
+                "response.output_item.done", output_index=at, item=copy.deepcopy(item)
+            )
+        )
         return out
 
     def logprob(self, channel: str, entry: dict, index: int | None = None) -> None:
@@ -541,26 +832,56 @@ class Assembler:
                 return out
             if self.item is None or self.item["type"] != "reasoning":
                 out += self.close()
-                out += self._open({"id": new_id("rs"), "type": "reasoning", "status": "in_progress", "summary": [],
-                                   "content": [{"type": "reasoning_text", "text": ""}]})
+                out += self._open(
+                    {
+                        "id": new_id("rs"),
+                        "type": "reasoning",
+                        "status": "in_progress",
+                        "summary": [],
+                        "content": [{"type": "reasoning_text", "text": ""}],
+                    }
+                )
             self.item["content"][0]["text"] += ev.text
             extra = {}
             if self.want_lp:
                 self.item["logprobs"] += self.lps_reasoning
                 extra, self.lps_reasoning = {"logprobs": self.lps_reasoning}, []
-            out.append(self.event("response.reasoning_text.delta", item_id=self.item["id"], output_index=self.index,
-                                  content_index=0, delta=ev.text, **extra))
+            out.append(
+                self.event(
+                    "response.reasoning_text.delta",
+                    item_id=self.item["id"],
+                    output_index=self.index,
+                    content_index=0,
+                    delta=ev.text,
+                    **extra,
+                )
+            )
         elif kind == "content":
             if not ev.text:
                 return out
             if self.item is None or self.item["type"] != "message":
                 out += self.close()
-                out += self._open({"id": new_id("msg"), "type": "message", "status": "in_progress",
-                                   "role": "assistant", "content": []})
+                out += self._open(
+                    {
+                        "id": new_id("msg"),
+                        "type": "message",
+                        "status": "in_progress",
+                        "role": "assistant",
+                        "content": [],
+                    }
+                )
             self.item["content"][0]["text"] += ev.text
             self.item["content"][0]["logprobs"] += self.lps
-            out.append(self.event("response.output_text.delta", item_id=self.item["id"], output_index=self.index,
-                                  content_index=0, delta=ev.text, logprobs=self.lps))
+            out.append(
+                self.event(
+                    "response.output_text.delta",
+                    item_id=self.item["id"],
+                    output_index=self.index,
+                    content_index=0,
+                    delta=ev.text,
+                    logprobs=self.lps,
+                )
+            )
             self.lps = []
         elif kind == "tool_start":
             out += self.close()
@@ -569,41 +890,90 @@ class Assembler:
             item = self.item
             if item is None or item.get("call_id") != ev.call.id:
                 return out
-            if item["type"] == "function_call":         # a custom tool's input is sent whole, at its end
+            if (
+                item["type"] == "function_call"
+            ):  # a custom tool's input is sent whole, at its end
                 item["arguments"] += ev.text
                 extra = {}
-                if self.want_lp and item in self.calls:   # the call's tokens so far ride its delta
+                if (
+                    self.want_lp and item in self.calls
+                ):  # the call's tokens so far ride its delta
                     got = self.lps_tools.pop(self.calls.index(item), [])
                     item["logprobs"] += got
                     extra = {"logprobs": got}
-                out.append(self.event("response.function_call_arguments.delta", item_id=item["id"],
-                                      output_index=self.index, delta=ev.text, **extra))
+                out.append(
+                    self.event(
+                        "response.function_call_arguments.delta",
+                        item_id=item["id"],
+                        output_index=self.index,
+                        delta=ev.text,
+                        **extra,
+                    )
+                )
         elif kind == "tool_call":
             item = self.item
-            if item is None or item.get("call_id") != ev.call.id:     # a call that was not announced while written
+            if (
+                item is None or item.get("call_id") != ev.call.id
+            ):  # a call that was not announced while written
                 out += self.close()
                 out += self._open(self._call_item(ev))
                 item = self.item
                 if item["type"] == "function_call":
-                    item["arguments"] = json.dumps(ev.call.arguments, ensure_ascii=False)
-                    out.append(self.event("response.function_call_arguments.delta", item_id=item["id"],
-                                          output_index=self.index, delta=item["arguments"]))
+                    item["arguments"] = json.dumps(
+                        ev.call.arguments, ensure_ascii=False
+                    )
+                    out.append(
+                        self.event(
+                            "response.function_call_arguments.delta",
+                            item_id=item["id"],
+                            output_index=self.index,
+                            delta=item["arguments"],
+                        )
+                    )
             if item["type"] == "custom_tool_call":
-                value = ev.call.arguments.get("input") if isinstance(ev.call.arguments, dict) else None
-                item["input"] = value if isinstance(value, str) else json.dumps(ev.call.arguments, ensure_ascii=False)
-                out.append(self.event("response.custom_tool_call_input.delta", item_id=item["id"],
-                                      output_index=self.index, delta=item["input"]))
+                value = (
+                    ev.call.arguments.get("input")
+                    if isinstance(ev.call.arguments, dict)
+                    else None
+                )
+                item["input"] = (
+                    value
+                    if isinstance(value, str)
+                    else json.dumps(ev.call.arguments, ensure_ascii=False)
+                )
+                out.append(
+                    self.event(
+                        "response.custom_tool_call_input.delta",
+                        item_id=item["id"],
+                        output_index=self.index,
+                        delta=item["input"],
+                    )
+                )
             out += self.close()
         return out
 
     def _call_item(self, ev: Event) -> dict:
-        namespace, name, kind = self.names.get(ev.call.name, (None, ev.call.name, "function"))
+        namespace, name, kind = self.names.get(
+            ev.call.name, (None, ev.call.name, "function")
+        )
         if kind == "custom":
-            item = {"id": new_id("ctc"), "type": "custom_tool_call", "status": "in_progress", "call_id": ev.call.id,
-                    "name": name, "input": ""}
+            item = {
+                "id": new_id("ctc"),
+                "type": "custom_tool_call",
+                "status": "in_progress",
+                "call_id": ev.call.id,
+                "name": name,
+                "input": "",
+            }
         else:
-            item = {"id": new_id("fc"), "type": "function_call", "status": "in_progress", "call_id": ev.call.id,
-                    "name": name, "arguments": ""}
+            item = {
+                "id": new_id("fc"),
+                "type": "function_call",
+                "status": "in_progress",
+                "call_id": ev.call.id,
+                "name": name,
+                "arguments": "",
+            }
         if namespace:
             item["namespace"] = namespace
         return item
@@ -612,29 +982,57 @@ class Assembler:
         """Close open items, then response.completed (or .incomplete on length)."""
         length = done.get("finish") == "length"
         # an open call was cut off: incomplete whatever the finish
-        unfinished = self.item is not None and self.item["type"] in ("function_call", "custom_tool_call")
+        unfinished = self.item is not None and self.item["type"] in (
+            "function_call",
+            "custom_tool_call",
+        )
         out = self.close("incomplete" if length or unfinished else "completed")
-        if self.lps:                                         # held-back answer tokens after the message item closed
-            msg = next((o for o in reversed(self.response["output"]) if o["type"] == "message"), None)
+        if self.lps:  # held-back answer tokens after the message item closed
+            msg = next(
+                (
+                    o
+                    for o in reversed(self.response["output"])
+                    if o["type"] == "message"
+                ),
+                None,
+            )
             if msg is not None:
                 msg["content"][0]["logprobs"] += self.lps
             self.lps = []
-        if self.lps_reasoning:                               # held-back reasoning tokens after the reasoning item closed
+        if (
+            self.lps_reasoning
+        ):  # held-back reasoning tokens after the reasoning item closed
             if self.want_lp:
-                rs = next((o for o in reversed(self.response["output"]) if o["type"] == "reasoning"), None)
+                rs = next(
+                    (
+                        o
+                        for o in reversed(self.response["output"])
+                        if o["type"] == "reasoning"
+                    ),
+                    None,
+                )
                 if rs is not None:
                     rs["logprobs"] += self.lps_reasoning
             self.lps_reasoning = []
-        for k, entries in sorted(self.lps_tools.items()):    # a call's closing markup, after its item closed
+        for k, entries in sorted(
+            self.lps_tools.items()
+        ):  # a call's closing markup, after its item closed
             if k < len(self.calls):
                 self.calls[k]["logprobs"] += entries
         self.lps_tools.clear()
         n = done.get("completion_tokens", 0)
         prompt = done.get("prompt_tokens", self.prompt_tokens)
         self.response["usage"] = {
-            "input_tokens": prompt, "input_tokens_details": {"cached_tokens": min(done.get("reused") or 0, prompt)},
-            "output_tokens": n, "output_tokens_details": {"reasoning_tokens": done.get("reasoning_tokens", 0)},
-            "total_tokens": prompt + n}
+            "input_tokens": prompt,
+            "input_tokens_details": {
+                "cached_tokens": min(done.get("reused") or 0, prompt)
+            },
+            "output_tokens": n,
+            "output_tokens_details": {
+                "reasoning_tokens": done.get("reasoning_tokens", 0)
+            },
+            "total_tokens": prompt + n,
+        }
         if length:
             self.response["status"] = "incomplete"
             self.response["incomplete_details"] = {"reason": "max_output_tokens"}

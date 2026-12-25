@@ -1,4 +1,5 @@
 """A value built on first use, once, by whichever thread asks first."""
+
 from __future__ import annotations
 
 import threading
@@ -6,7 +7,12 @@ import threading
 
 class Lazy:
     def __init__(self, make):
-        self._make, self._lock, self._done, self._value = make, threading.Lock(), False, None
+        self._make, self._lock, self._done, self._value = (
+            make,
+            threading.Lock(),
+            False,
+            None,
+        )
 
     def get(self):
         if not self._done:

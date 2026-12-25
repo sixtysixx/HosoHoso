@@ -1,4 +1,5 @@
 """Unit tests for gguf_writer.py, model_file.py, and bit-exact parity of lossless converter optimizations."""
+
 from __future__ import annotations
 
 import hashlib
@@ -10,8 +11,14 @@ from unittest import mock
 
 import numpy as np
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -32,7 +39,11 @@ def _ref_q2_0(x: np.ndarray) -> np.ndarray:
     best_d = np.zeros_like(amax)
     for f in np.linspace(0.5, 1.0, 17, dtype=np.float32):
         d = amax * f
-        inv = np.where(d > 0, np.float32(1.0) / np.where(d > 0, d, np.float32(1.0)), np.float32(0.0))
+        inv = np.where(
+            d > 0,
+            np.float32(1.0) / np.where(d > 0, d, np.float32(1.0)),
+            np.float32(0.0),
+        )
         q = np.clip(np.rint(x * inv), np.float32(-1), np.float32(2))
         err = ((q * d - x) ** 2).sum(axis=1, keepdims=True)
         better = err < best_err
@@ -40,10 +51,16 @@ def _ref_q2_0(x: np.ndarray) -> np.ndarray:
         best_d = np.where(better, d, best_d)
     d16 = best_d.astype(np.float16)
     d = d16.astype(np.float32)
-    inv = np.where(d > 0, np.float32(1.0) / np.where(d > 0, d, np.float32(1.0)), np.float32(0.0))
-    codes = (np.clip(np.rint(x * inv), np.float32(-1), np.float32(2)) + np.float32(1)).astype(np.uint8)
+    inv = np.where(
+        d > 0, np.float32(1.0) / np.where(d > 0, d, np.float32(1.0)), np.float32(0.0)
+    )
+    codes = (
+        np.clip(np.rint(x * inv), np.float32(-1), np.float32(2)) + np.float32(1)
+    ).astype(np.uint8)
     c = codes.reshape(-1, 16, 4)
-    packed = (c[:, :, 0] | (c[:, :, 1] << 2) | (c[:, :, 2] << 4) | (c[:, :, 3] << 6)).astype(np.uint8)
+    packed = (
+        c[:, :, 0] | (c[:, :, 1] << 2) | (c[:, :, 2] << 4) | (c[:, :, 3] << 6)
+    ).astype(np.uint8)
     out = np.empty((x.shape[0], 18), dtype=np.uint8)
     out[:, :2] = d16.view(np.uint8).reshape(-1, 2)
     out[:, 2:] = packed
@@ -53,7 +70,9 @@ def _ref_q2_0(x: np.ndarray) -> np.ndarray:
 def _ref_q8_0(x: np.ndarray) -> bytes:
     b = x.reshape(-1, 32).astype(np.float32)
     d = np.abs(b).max(axis=1) / np.float32(127.0)
-    inv = np.where(d > 0, np.float32(1.0) / np.where(d > 0, d, np.float32(1.0)), np.float32(0.0)).astype(np.float32)
+    inv = np.where(
+        d > 0, np.float32(1.0) / np.where(d > 0, d, np.float32(1.0)), np.float32(0.0)
+    ).astype(np.float32)
     v = b * inv[:, None]
     q = (np.sign(v) * np.floor(np.abs(v) + np.float32(0.5))).astype(np.int8)
     out = np.empty((b.shape[0], 34), dtype=np.uint8)
@@ -97,7 +116,9 @@ def _ref_csf_decode(fixed: np.ndarray, exceptions: np.ndarray) -> np.ndarray:
     rows, cols = fixed.shape[0] * 16, (fixed.shape[1] // 16 - 1) * 2
     base = fixed[:, :16].reshape(rows, 1).astype(np.int16)
     packed = fixed[:, 16:].reshape(rows, cols // 2)
-    out = (base + np.stack((packed & 15, packed >> 4), axis=-1).reshape(rows, cols)).reshape(-1)
+    out = (
+        base + np.stack((packed & 15, packed >> 4), axis=-1).reshape(rows, cols)
+    ).reshape(-1)
     pos = exceptions & 0xFFFFFF
     out[pos] = exceptions >> 24
     return out.astype(np.uint8).reshape(rows, cols)
@@ -166,7 +187,9 @@ class ModelFileAppendUndoTest(unittest.TestCase):
 
             with mock.patch("builtins.open", side_effect=patched_open):
                 with self.assertRaises(OSError):
-                    append_section(str(pack), "extra", str(src), b'{"v":2}', str(t / "undo1"))
+                    append_section(
+                        str(pack), "extra", str(src), b'{"v":2}', str(t / "undo1")
+                    )
 
             # File must be truncated back to its original size and remain valid and appendable.
             self.assertEqual(pack.read_bytes(), before)
@@ -230,7 +253,9 @@ class BitExactPerfParityTest(unittest.TestCase):
         x[2047] = np.array(([0.5, -0.5, 1.5, -1.5] * 16), dtype=np.float32)
         x[2048] = x[2047] * np.float32(-1.0)
         np.testing.assert_array_equal(S.q2_0(x), _ref_q2_0(x))
-        np.testing.assert_array_equal(S.q2_0(np.empty(0, dtype=np.float32)), np.empty(0, dtype=np.uint8))
+        np.testing.assert_array_equal(
+            S.q2_0(np.empty(0, dtype=np.float32)), np.empty(0, dtype=np.uint8)
+        )
 
     def test_q8_0_bit_exact_across_chunks_and_edges(self):
         rng = np.random.default_rng(43)
@@ -238,7 +263,9 @@ class BitExactPerfParityTest(unittest.TestCase):
         x = rng.standard_normal((4300, 32)).astype(np.float32)
         x[0] = 0.0
         x[1] = -0.0
-        x[2] = np.array(([0.5, -0.5, 1.5, -1.5, 126.5, -126.5, 127.0, -127.0] * 4), dtype=np.float32)
+        x[2] = np.array(
+            ([0.5, -0.5, 1.5, -1.5, 126.5, -126.5, 127.0, -127.0] * 4), dtype=np.float32
+        )
         x[4095] = np.float32(1e-8)
         x[4096] = rng.uniform(-100.0, 100.0, 32).astype(np.float32)
         self.assertEqual(S.q8_0(x), _ref_q8_0(x))
@@ -250,7 +277,10 @@ class BitExactPerfParityTest(unittest.TestCase):
         codes = np.resize(finite, (64, S.PLE_DIM))
         for scale in (0.0, 1e-4, 0.0125, 1.0, 17.5):
             with self.subTest(scale=scale):
-                self.assertEqual(S.fp8_rows_to_q8_0(codes, scale), _ref_fp8_rows_to_q8_0(codes, scale))
+                self.assertEqual(
+                    S.fp8_rows_to_q8_0(codes, scale),
+                    _ref_fp8_rows_to_q8_0(codes, scale),
+                )
         bad = codes.copy()
         bad[3, 5] = 0x7F
         with self.assertRaises(S.ConvertError):
@@ -263,7 +293,9 @@ class BitExactPerfParityTest(unittest.TestCase):
 
     def test_sha256_array_matches_tobytes(self):
         arr = np.random.default_rng(44).integers(0, 256, size=100_000, dtype=np.uint8)
-        self.assertEqual(S._sha256_array(arr), hashlib.sha256(arr.tobytes()).hexdigest())
+        self.assertEqual(
+            S._sha256_array(arr), hashlib.sha256(arr.tobytes()).hexdigest()
+        )
 
     def test_nvfp4_rows_bit_exact(self):
         rng = np.random.default_rng(45)
@@ -272,9 +304,14 @@ class BitExactPerfParityTest(unittest.TestCase):
         codes[0, :] = np.arange(0, 128, dtype=np.uint8)
         codes[1, :] = np.arange(128, 256, dtype=np.uint8)
         scales = rng.integers(0, 0x7F, size=(17, 16), dtype=np.uint8)
-        np.testing.assert_array_equal(C.nvfp4_rows(codes, scales), _ref_nvfp4_rows(codes, scales))
+        np.testing.assert_array_equal(
+            C.nvfp4_rows(codes, scales), _ref_nvfp4_rows(codes, scales)
+        )
         # Also verify non-contiguous strided views (as checkpoint_inkling2 passes c13[e, 0::2]).
-        np.testing.assert_array_equal(C.nvfp4_rows(codes[0::2], scales[0::2]), _ref_nvfp4_rows(codes[0::2], scales[0::2]))
+        np.testing.assert_array_equal(
+            C.nvfp4_rows(codes[0::2], scales[0::2]),
+            _ref_nvfp4_rows(codes[0::2], scales[0::2]),
+        )
 
     def test_mxfp4_rows_bit_exact(self):
         rng = np.random.default_rng(46)
@@ -282,8 +319,13 @@ class BitExactPerfParityTest(unittest.TestCase):
         codes[0, :] = np.arange(0, 128, dtype=np.uint8)
         codes[1, :] = np.arange(128, 256, dtype=np.uint8)
         scales = rng.integers(0, 255, size=(17, 8), dtype=np.uint8)
-        np.testing.assert_array_equal(D.mxfp4_rows(codes, scales), _ref_mxfp4_rows(codes, scales))
-        np.testing.assert_array_equal(D.mxfp4_rows(codes[1::2], scales[1::2]), _ref_mxfp4_rows(codes[1::2], scales[1::2]))
+        np.testing.assert_array_equal(
+            D.mxfp4_rows(codes, scales), _ref_mxfp4_rows(codes, scales)
+        )
+        np.testing.assert_array_equal(
+            D.mxfp4_rows(codes[1::2], scales[1::2]),
+            _ref_mxfp4_rows(codes[1::2], scales[1::2]),
+        )
 
     def test_csf_decode_bit_exact(self):
         rng = np.random.default_rng(47)
@@ -291,10 +333,17 @@ class BitExactPerfParityTest(unittest.TestCase):
         fixed[:, :16] = rng.integers(0, 241, size=(4, 16), dtype=np.uint8)
         fixed[0, 0] = 240  # max base + max nibble 15 == 255, must not wrap
         fixed[0, 16] = 0xFF
-        exc = np.array([0 | (12 << 24), 63 | (255 << 24), (64 * 32 - 1) | (0 << 24)], dtype=np.uint32)
-        np.testing.assert_array_equal(C.csf_decode(fixed, exc), _ref_csf_decode(fixed, exc))
+        exc = np.array(
+            [0 | (12 << 24), 63 | (255 << 24), (64 * 32 - 1) | (0 << 24)],
+            dtype=np.uint32,
+        )
+        np.testing.assert_array_equal(
+            C.csf_decode(fixed, exc), _ref_csf_decode(fixed, exc)
+        )
         empty_exc = np.empty(0, dtype=np.uint32)
-        np.testing.assert_array_equal(C.csf_decode(fixed, empty_exc), _ref_csf_decode(fixed, empty_exc))
+        np.testing.assert_array_equal(
+            C.csf_decode(fixed, empty_exc), _ref_csf_decode(fixed, empty_exc)
+        )
 
 
 if __name__ == "__main__":

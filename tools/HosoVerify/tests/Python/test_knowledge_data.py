@@ -1,4 +1,5 @@
 """Unit tests for the knowledge-injection data/training CLI scripts (numpy-only env)."""
+
 from __future__ import annotations
 
 import json
@@ -10,8 +11,13 @@ import unittest
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
-TOOLS_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
+TOOLS_DIR = os.path.abspath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
+)
 if TOOLS_DIR not in sys.path:
     sys.path.insert(0, TOOLS_DIR)
 
@@ -55,16 +61,33 @@ class TestKnowledgeData(unittest.TestCase):
 
     def test_knowledge_data_help(self):
         script = KNOWLEDGE_DATA
-        res = subprocess.run([sys.executable, script, "--help"], capture_output=True, text=True)
+        res = subprocess.run(
+            [sys.executable, script, "--help"], capture_output=True, text=True
+        )
         self.assertEqual(res.returncode, 0, msg=res.stderr)
-        for flag in ("--sft-root", "--wiki", "--max-per-source", "--val-frac", "--vision"):
+        for flag in (
+            "--sft-root",
+            "--wiki",
+            "--max-per-source",
+            "--val-frac",
+            "--vision",
+        ):
             self.assertIn(flag, res.stdout)
 
     def test_train_knowledge_help(self):
         script = TRAIN_KNOWLEDGE
-        res = subprocess.run([sys.executable, script, "--help"], capture_output=True, text=True)
+        res = subprocess.run(
+            [sys.executable, script, "--help"], capture_output=True, text=True
+        )
         self.assertEqual(res.returncode, 0, msg=res.stderr)
-        for flag in ("--model", "--train", "--export-dir", "--max-steps", "--attn-implementation", "--vision"):
+        for flag in (
+            "--model",
+            "--train",
+            "--export-dir",
+            "--max-steps",
+            "--attn-implementation",
+            "--vision",
+        ):
             self.assertIn(flag, res.stdout)
 
 

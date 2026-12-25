@@ -1,4 +1,5 @@
 """The page contract: what the console's app.js reads of /metrics is what the server sends."""
+
 import json
 import os
 import re
@@ -25,7 +26,14 @@ class PageContract(unittest.TestCase):
     def setUp(self):
         tok = ByteTokenizer()
         self.engine = MockEngine(tok, "Hi.")
-        self.engine.conversation = {"parked": 2, "bytes": 5, "evictions": 1, "refused": 3, "restored": 9, "restored_ms": 1.5}
+        self.engine.conversation = {
+            "parked": 2,
+            "bytes": 5,
+            "evictions": 1,
+            "refused": 3,
+            "restored": 9,
+            "restored_ms": 1.5,
+        }
         self.svc = Service(self.engine, tok, ChatTemplate.from_file(TEMPLATE))
         self.m = self.svc.metrics()
 
@@ -33,8 +41,25 @@ class PageContract(unittest.TestCase):
         return set(re.findall(rf"\b{var}\.([a-z_]+)", text))
 
     def test_the_top_level_fields(self):
-        top = self.reads("M") - {"slots", "models", "swap", "startup"}          # /slots, and the router's
-        self.assertTrue({"live", "engine", "history", "requests", "best", "hardware", "totals", "conversation"} <= top)
+        top = self.reads("M") - {
+            "slots",
+            "models",
+            "swap",
+            "startup",
+        }  # /slots, and the router's
+        self.assertTrue(
+            {
+                "live",
+                "engine",
+                "history",
+                "requests",
+                "best",
+                "hardware",
+                "totals",
+                "conversation",
+            }
+            <= top
+        )
         self.assertEqual(top - set(self.m), set())
 
     def test_the_live_fields(self):
@@ -54,22 +79,36 @@ class PendingFields(unittest.TestCase):
 
     def setUp(self):
         tok = ByteTokenizer()
-        self.svc = Service(MockEngine(tok, "Hi."), tok, ChatTemplate.from_file(TEMPLATE))
+        self.svc = Service(
+            MockEngine(tok, "Hi."), tok, ChatTemplate.from_file(TEMPLATE)
+        )
 
     def hardware(self):
         """The fields of /metrics' `hardware`: the telemetry's reading."""
-        tel = Telemetry(gpu_factory=lambda i: type("NoCard", (), {"ok": lambda self: False})())
+        tel = Telemetry(
+            gpu_factory=lambda i: type("NoCard", (), {"ok": lambda self: False})()
+        )
         self.addCleanup(tel.stop)
         return set(tel.now) | set(tel.sample())
 
     def test_every_pending_field_is_listed_and_not_sent_yet(self):
         block = APP_JS.split("const PENDING = {")[1].split("\n};\n")[0]
-        listed = {scope: set(re.findall(r'"(\w+)"', names)) for scope, names in re.findall(r"(\w+): \[([^\]]*)\]", block)}
+        listed = {
+            scope: set(re.findall(r'"(\w+)"', names))
+            for scope, names in re.findall(r"(\w+): \[([^\]]*)\]", block)
+        }
         read = set(re.findall(r'ahead\(\w+, "(\w+)"\)', APP_JS))
-        self.assertEqual(read, set().union(*listed.values()))             # each read is listed, each listed field is read
+        self.assertEqual(
+            read, set().union(*listed.values())
+        )  # each read is listed, each listed field is read
         m = self.svc.metrics()
-        sent = {"metrics": set(m), "engine": set(m["engine"]), "slot": set(self.svc.slot_table()[0][0]),
-                "gpu": set(GPU_KEYS), "hardware": self.hardware()}
+        sent = {
+            "metrics": set(m),
+            "engine": set(m["engine"]),
+            "slot": set(self.svc.slot_table()[0][0]),
+            "gpu": set(GPU_KEYS),
+            "hardware": self.hardware(),
+        }
         self.assertLessEqual(set(listed), set(sent))
         for scope, names in listed.items():
             # a field the server now sends is read directly and leaves PENDING
@@ -118,16 +157,34 @@ class MissingFieldsHide(unittest.TestCase):
 
     def setUp(self):
         tok = ByteTokenizer()
-        self.svc = Service(MockEngine(tok, "Hi."), tok, ChatTemplate.from_file(TEMPLATE))
-        self.slot = {**self.svc.slot_table()[0][0], "is_processing": True, "state": "generation", "generated": 10}
-        self.gpu = {k: None for k in GPU_KEYS} | {"index": 0, "mem_used": 1, "mem_total": 2, "pcie_gen": 5, "pcie_width": 16}
+        self.svc = Service(
+            MockEngine(tok, "Hi."), tok, ChatTemplate.from_file(TEMPLATE)
+        )
+        self.slot = {
+            **self.svc.slot_table()[0][0],
+            "is_processing": True,
+            "state": "generation",
+            "generated": 10,
+        }
+        self.gpu = {k: None for k in GPU_KEYS} | {
+            "index": 0,
+            "mem_used": 1,
+            "mem_total": 2,
+            "pcie_gen": 5,
+            "pcie_width": 16,
+        }
 
     def draw(self, slot, gpu):
         with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
             f.write(HARNESS)
         self.addCleanup(os.unlink, f.name)
-        r = subprocess.run([NODE, f.name, str(ROOT / "server" / "web" / "app.js")], input=json.dumps({"slot": slot, "gpu": gpu, "reqs": []}),
-                           capture_output=True, text=True, timeout=30)
+        r = subprocess.run(
+            [NODE, f.name, str(ROOT / "server" / "web" / "app.js")],
+            input=json.dumps({"slot": slot, "gpu": gpu, "reqs": []}),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
 
@@ -135,21 +192,61 @@ class MissingFieldsHide(unittest.TestCase):
         out = self.draw(self.slot, self.gpu)
         self.assertIn("Current request", out["slot"])
         self.assertIn("Context", out["slot"])
-        for gone in ("Expert lookups", "Elapsed", "Endpoint", "Read time", "Drafting", 'class="pos"'):
-            self.assertNotIn(gone, out["slot"])                         # no per-slot split, start, path, read time or drafts
+        for gone in (
+            "Expert lookups",
+            "Elapsed",
+            "Endpoint",
+            "Read time",
+            "Drafting",
+            'class="pos"',
+        ):
+            self.assertNotIn(
+                gone, out["slot"]
+            )  # no per-slot split, start, path, read time or drafts
         self.assertIn("PCIe link", out["gpu"])
         self.assertIn("Traffic in", out["gpu"])
-        for gone in ("SM clock", "Memory clock", "Host → GPU", "Experts held", "Throttling"):
+        for gone in (
+            "SM clock",
+            "Memory clock",
+            "Host → GPU",
+            "Experts held",
+            "Throttling",
+        ):
             self.assertNotIn(gone, out["gpu"])
 
     def test_each_lights_up_when_its_field_arrives(self):
-        slot = {**self.slot, "started": 1, "path": "/v1/messages", "prompt_ms": 310.0, "accept_pos": [0.9, 0.5],
-                "drafts_offered": 40, "drafts_accepted": 30, "draft_len": 2.0,
-                "hit": {"vram": 0.9, "peer": None, "cpu": 0.1, "lookups_s": 1, "peer_s": 0, "ram_s": 1}}
-        out = self.draw(slot, {**self.gpu, "sm_clock": 2680, "throttle": "", "expert_slots": 9})
-        for shown in ("Expert lookups", "Elapsed", "Read time", "Drafting", 'class="pos"'):
+        slot = {
+            **self.slot,
+            "started": 1,
+            "path": "/v1/messages",
+            "prompt_ms": 310.0,
+            "accept_pos": [0.9, 0.5],
+            "drafts_offered": 40,
+            "drafts_accepted": 30,
+            "draft_len": 2.0,
+            "hit": {
+                "vram": 0.9,
+                "peer": None,
+                "cpu": 0.1,
+                "lookups_s": 1,
+                "peer_s": 0,
+                "ram_s": 1,
+            },
+        }
+        out = self.draw(
+            slot, {**self.gpu, "sm_clock": 2680, "throttle": "", "expert_slots": 9}
+        )
+        for shown in (
+            "Expert lookups",
+            "Elapsed",
+            "Read time",
+            "Drafting",
+            'class="pos"',
+        ):
             self.assertIn(shown, out["slot"])
-        self.assertIn("messages", out["card"].split("</header>")[0])          # the endpoint, in the card's header
+        self.assertIn(
+            "messages", out["card"].split("</header>")[0]
+        )  # the endpoint, in the card's header
         # the panel never scrolls: at most four rows under each section's figure
         for sec in out["card"].split("<section>")[1:]:
             self.assertLessEqual(sec.count("<dt>"), 4)
@@ -159,29 +256,40 @@ class MissingFieldsHide(unittest.TestCase):
     def test_the_expert_map_without_a_per_expert_map_is_the_tier_split(self):
         out = self.draw(self.slot, self.gpu)
         self.assertEqual(out["split"], ["t0 flat"] * 9 + ["t2 flat"])
-        self.assertEqual(out["empty"], ["off"] * 4)                      # no request yet: outlines, no made-up split
+        self.assertEqual(
+            out["empty"], ["off"] * 4
+        )  # no request yet: outlines, no made-up split
 
     def test_with_no_slot_up_the_cards_stay_quiet(self):
         out = self.draw(self.slot, self.gpu)
         self.assertIn("Slot 1", out["down"])
         self.assertIn("Slot 2", out["down"])
-        self.assertNotIn("No model", out["down"])                       # no instructional line
+        self.assertNotIn("No model", out["down"])  # no instructional line
         self.assertNotIn("No model loaded", APP_JS)
-        self.assertEqual(out["lone"], ["a"])                             # a request in no slot ran in the only one
+        self.assertEqual(out["lone"], ["a"])  # a request in no slot ran in the only one
 
     def test_an_idle_slot_shows_its_last_request(self):
-        out = self.draw(self.slot, self.gpu)["idle"]                     # the live shape of an idle slot in a 4-slot server
+        out = self.draw(self.slot, self.gpu)[
+            "idle"
+        ]  # the live shape of an idle slot in a 4-slot server
         for shown in ("209.7", "18,005", "100%", "18.2K", "70%", "2.5", "108"):
             self.assertIn(shown, out)
 
     def test_a_prompt_read_needs_real_reading_for_the_headline_and_the_best(self):
         out = self.draw(self.slot, self.gpu)
-        self.assertEqual(out["headline"], "d")                           # a follow-up that read 36 tokens has no read rate
-        self.assertEqual(out["best"], "d")                               # no best from the server: the fastest real read listed
+        self.assertEqual(
+            out["headline"], "d"
+        )  # a follow-up that read 36 tokens has no read rate
+        self.assertEqual(
+            out["best"], "d"
+        )  # no best from the server: the fastest real read listed
         self.assertEqual(out["serverBest"], "s")
 
+
 # app.js in node over the stub DOM, with fetch answering each post as `answer` says: the load and unload controls step by step
-CONTROLS = HARNESS.split("const input =")[0] + r"""
+CONTROLS = (
+    HARNESS.split("const input =")[0]
+    + r"""
 const posts = [];
 let answer = null;
 ctx.fetch = (path, opts) => {           // the page's polls never answer; each post waits for the test
@@ -211,6 +319,7 @@ vm.runInNewContext(fs.readFileSync(process.argv[2], "utf8") + `
   };`, ctx);
 ctx.run(() => answer, posts).then(o => process.stdout.write(JSON.stringify(o)));
 """
+)
 
 
 @unittest.skipUnless(NODE, "needs node")
@@ -221,19 +330,34 @@ class LoadControls(unittest.TestCase):
         with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
             f.write(CONTROLS)
         self.addCleanup(os.unlink, f.name)
-        r = subprocess.run([NODE, f.name, str(ROOT / "server" / "web" / "app.js")], capture_output=True, text=True, timeout=30)
+        r = subprocess.run(
+            [NODE, f.name, str(ROOT / "server" / "web" / "app.js")],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         self.assertEqual(r.returncode, 0, r.stderr)
         o = json.loads(r.stdout)
-        self.assertEqual(o["unloadPosts"], 1)                            # repeated clicks and a load meanwhile post nothing
-        self.assertEqual((o["during"]["disabled"], o["during"]["label"]), (True, "Unloading…"))
+        self.assertEqual(
+            o["unloadPosts"], 1
+        )  # repeated clicks and a load meanwhile post nothing
+        self.assertEqual(
+            (o["during"]["disabled"], o["during"]["label"]), (True, "Unloading…")
+        )
         self.assertTrue(o["stillPending"])
-        self.assertTrue(o["after"]["hidden"])                            # unloaded: the button goes, as with nothing loaded
+        self.assertTrue(
+            o["after"]["hidden"]
+        )  # unloaded: the button goes, as with nothing loaded
         self.assertTrue(o["cleared"])
-        self.assertFalse(o["failedPending"])                             # refused: the button is back, the error in the header
+        self.assertFalse(
+            o["failedPending"]
+        )  # refused: the button is back, the error in the header
         self.assertEqual(o["failed"], "Unload failed: a request is running")
-        self.assertEqual((o["restored"]["disabled"], o["restored"]["label"]), (False, "Unload"))
+        self.assertEqual(
+            (o["restored"]["disabled"], o["restored"]["label"]), (False, "Unload")
+        )
         self.assertEqual(o["loadPending"], "v1/load")
-        self.assertTrue(o["loadCleared"])                                # loading: the load bar takes over
+        self.assertTrue(o["loadCleared"])  # loading: the load bar takes over
         self.assertEqual(o["posts"], ["v1/unload", "v1/unload", "v1/load"])
 
     def test_asleep_and_parked_models(self):
@@ -358,26 +482,53 @@ process.stdout.write(JSON.stringify(ctx.out));
         with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
             f.write(script)
         self.addCleanup(os.unlink, f.name)
-        r = subprocess.run([NODE, f.name, str(ROOT / "server" / "web" / "logs.js"), str(ROOT / "server" / "web" / "app.js")],
-                           capture_output=True, text=True, timeout=30)
+        r = subprocess.run(
+            [
+                NODE,
+                f.name,
+                str(ROOT / "server" / "web" / "logs.js"),
+                str(ROOT / "server" / "web" / "app.js"),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         self.assertEqual(r.returncode, 0, r.stderr)
         o = json.loads(r.stdout)
-        self.assertEqual((o["unloadActive"]["hidden"], o["unloadActive"]["id"], o["unloadActive"]["disabled"]), (False, "B", False))
+        self.assertEqual(
+            (
+                o["unloadActive"]["hidden"],
+                o["unloadActive"]["id"],
+                o["unloadActive"]["disabled"],
+            ),
+            (False, "B", False),
+        )
         self.assertTrue(o["unloadDuringSwap"]["hidden"])
-        self.assertEqual(o["rows"], [
-            {"id": "A", "cls": "opt go", "checked": "false", "word": "Asleep"},
-            {"id": "B", "cls": "opt", "checked": "true", "word": "Loaded"},
-        ])
+        self.assertEqual(
+            o["rows"],
+            [
+                {"id": "A", "cls": "opt go", "checked": "false", "word": "Asleep"},
+                {"id": "B", "cls": "opt", "checked": "true", "word": "Loaded"},
+            ],
+        )
         self.assertEqual(o["postsAfterActiveClick"], 0)
-        self.assertEqual(o["postsAfterParkedClick"], [{"path": "v1/load", "body": {"model": "A"}}])
+        self.assertEqual(
+            o["postsAfterParkedClick"], [{"path": "v1/load", "body": {"model": "A"}}]
+        )
         self.assertTrue(o["pendingWhileAsleep"])
         self.assertTrue(o["clearedOnLoading"])
         self.assertTrue(o["clearedOnWake"])
         self.assertTrue(o["unloadOnlyParked"]["hidden"])
         self.assertTrue(o["onlyParkedHeroEmpty"])
         self.assertEqual(o["onlyParkedState"], "No model")
-        self.assertEqual((o["unloadIdleAsleep"]["hidden"], o["unloadIdleAsleep"]["id"], o["unloadIdleAsleep"]["disabled"]),
-                         (False, "A", False))
+        self.assertEqual(
+            (
+                o["unloadIdleAsleep"]["hidden"],
+                o["unloadIdleAsleep"]["id"],
+                o["unloadIdleAsleep"]["disabled"],
+            ),
+            (False, "A", False),
+        )
         self.assertEqual(o["idleAsleepRowCls"], "opt go")
 
 
@@ -386,8 +537,12 @@ class LogStreamAndLevels(unittest.TestCase):
 
     def test_css_matches_server_log_levels(self):
         self.assertIn(f"#log .{ERR} span, #log .{ERR} u", APP_CSS)
-        self.assertIn(f"#log.warnonly > div:not(.{WARN}):not(.{ERR}):not(.empty)", APP_CSS)
-        self.assertIn(f"#log > div:last-child:not(.{WARN}):not(.{ERR}):not(.empty) span", APP_CSS)
+        self.assertIn(
+            f"#log.warnonly > div:not(.{WARN}):not(.{ERR}):not(.empty)", APP_CSS
+        )
+        self.assertIn(
+            f"#log > div:last-child:not(.{WARN}):not(.{ERR}):not(.empty) span", APP_CSS
+        )
         self.assertIn(f'.ticker[data-lvl="{ERR}"] span', APP_CSS)
         self.assertNotIn("#log .error", APP_CSS)
         self.assertNotIn(":not(.error)", APP_CSS)
@@ -527,28 +682,70 @@ ctx.run().then(o => process.stdout.write(JSON.stringify(o)));
         with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
             f.write(script)
         self.addCleanup(os.unlink, f.name)
-        r = subprocess.run([NODE, f.name, str(ROOT / "server" / "web" / "logs.js"), str(ROOT / "server" / "web" / "app.js")],
-                           capture_output=True, text=True, timeout=30)
+        r = subprocess.run(
+            [
+                NODE,
+                f.name,
+                str(ROOT / "server" / "web" / "logs.js"),
+                str(ROOT / "server" / "web" / "app.js"),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         self.assertEqual(r.returncode, 0, r.stderr)
         o = json.loads(r.stdout)
-        self.assertEqual(o["emptyInitial"], {
-            "status": "Live", "retries": 0, "lastLog": 0, "logInstance": "s1",
-            "placeholder": ["No log lines yet."],
-        })
-        self.assertEqual(o["afterLines"], {
-            "status": "Live", "retries": 0, "logCount": 3, "warnCount": 2,
-            "classes": ["", "warn", "err"], "tickerLvl": "err", "tickerHasBoom": True,
-        })
-        self.assertEqual(o["afterClose"], {"status": "Disconnected; retrying", "retries": 1})
-        self.assertEqual(o["afterEmptyReconnect"], {
-            "path": "api/logs/stream?after=3&instance=s1", "status": "Live", "retries": 1,
-            "logCount": 3, "warnCount": 2, "tickerLvl": "err", "lineCount": 3,
-        })
-        self.assertEqual(o["afterEmptyReset"], {
-            "status": "Live", "retries": 1, "logCount": 0, "warnCount": 0,
-            "lastLog": 0, "logInstance": "s2", "tickerText": "", "tickerLvl": "",
-            "placeholder": ["The server restarted."],
-        })
+        self.assertEqual(
+            o["emptyInitial"],
+            {
+                "status": "Live",
+                "retries": 0,
+                "lastLog": 0,
+                "logInstance": "s1",
+                "placeholder": ["No log lines yet."],
+            },
+        )
+        self.assertEqual(
+            o["afterLines"],
+            {
+                "status": "Live",
+                "retries": 0,
+                "logCount": 3,
+                "warnCount": 2,
+                "classes": ["", "warn", "err"],
+                "tickerLvl": "err",
+                "tickerHasBoom": True,
+            },
+        )
+        self.assertEqual(
+            o["afterClose"], {"status": "Disconnected; retrying", "retries": 1}
+        )
+        self.assertEqual(
+            o["afterEmptyReconnect"],
+            {
+                "path": "api/logs/stream?after=3&instance=s1",
+                "status": "Live",
+                "retries": 1,
+                "logCount": 3,
+                "warnCount": 2,
+                "tickerLvl": "err",
+                "lineCount": 3,
+            },
+        )
+        self.assertEqual(
+            o["afterEmptyReset"],
+            {
+                "status": "Live",
+                "retries": 1,
+                "logCount": 0,
+                "warnCount": 0,
+                "lastLog": 0,
+                "logInstance": "s2",
+                "tickerText": "",
+                "tickerLvl": "",
+                "placeholder": ["The server restarted."],
+            },
+        )
 
     def test_three_slot_grid_storage_guard_and_hardware_panel(self):
         self.assertIn(".scards.n3, .scards.n4", APP_CSS)
@@ -596,8 +793,17 @@ process.stdout.write(JSON.stringify(ctx.out));
         with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
             f.write(script)
         self.addCleanup(os.unlink, f.name)
-        r = subprocess.run([NODE, f.name, str(ROOT / "server" / "web" / "logs.js"), str(ROOT / "server" / "web" / "app.js")],
-                           capture_output=True, text=True, timeout=30)
+        r = subprocess.run(
+            [
+                NODE,
+                f.name,
+                str(ROOT / "server" / "web" / "logs.js"),
+                str(ROOT / "server" / "web" / "app.js"),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         self.assertEqual(r.returncode, 0, r.stderr)
         o = json.loads(r.stdout)
         self.assertEqual((o["tab"], o["apiKey"]), ("hw", "k1"))
@@ -607,6 +813,8 @@ process.stdout.write(JSON.stringify(ctx.out));
         self.assertIn("<b>-</b>", o["hwHtml"])
         self.assertIn("<span>CCD 2</span>", o["hwHtml"])
         self.assertIn("<b>0%</b>", o["hwHtml"])
-        self.assertEqual(re.findall(r'title="([^"]+ [\d.]+ GiB)"', o["hwHtml"]),
-                         ["Experts 20.0 GiB", "Other 40.0 GiB", "Available 4.0 GiB"])
+        self.assertEqual(
+            re.findall(r'title="([^"]+ [\d.]+ GiB)"', o["hwHtml"]),
+            ["Experts 20.0 GiB", "Other 40.0 GiB", "Available 4.0 GiB"],
+        )
         self.assertIn("<dt>Page cache</dt><dd>16.0", o["hwHtml"])

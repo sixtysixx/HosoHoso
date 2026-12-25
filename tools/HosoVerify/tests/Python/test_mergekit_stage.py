@@ -1,4 +1,5 @@
 """Tests for tools/HosoFinetune/mergekit_stage.py."""
+
 from __future__ import annotations
 
 import json
@@ -12,7 +13,10 @@ import numpy as np
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 ROOT = Path(__file__).resolve().parents[4]
 STAGE_DIR = ROOT / "tools" / "HosoFinetune"
 sys.path.insert(0, str(STAGE_DIR))
@@ -36,9 +40,16 @@ print("fake mergekit saved", out)
 """
 
 
-def _write_fake_hf_checkpoint(root: Path, tensors: dict[str, tuple[str, list[int], bytes]], *, extra_files: dict[str, str] | None = None) -> None:
+def _write_fake_hf_checkpoint(
+    root: Path,
+    tensors: dict[str, tuple[str, list[int], bytes]],
+    *,
+    extra_files: dict[str, str] | None = None,
+) -> None:
     root.mkdir(parents=True, exist_ok=True)
-    (root / "config.json").write_text(json.dumps({"model_type": "qwen4_moe"}), encoding="utf-8")
+    (root / "config.json").write_text(
+        json.dumps({"model_type": "qwen4_moe"}), encoding="utf-8"
+    )
     (root / "tokenizer_config.json").write_text(json.dumps({}), encoding="utf-8")
     if extra_files:
         for name, content in extra_files.items():
@@ -91,7 +102,9 @@ class MergekitStageTests(unittest.TestCase):
         self.assertIn("weight: 0.4", lin)
         self.assertNotIn("density:", lin)
 
-        della = mk.build_config("base", "ft", method="della", weight=0.6, density=0.4, epsilon=0.1)
+        della = mk.build_config(
+            "base", "ft", method="della", weight=0.6, density=0.4, epsilon=0.1
+        )
         self.assertIn("merge_method: della", della)
         self.assertIn("epsilon: 0.1", della)
         self.assertIn("density: 0.4", della)
@@ -188,7 +201,9 @@ class MergekitStageTests(unittest.TestCase):
         )
 
         # Auto engine picks native streaming for local safetensors dirs.
-        res = mk.run_mergekit(base_dir, ft_dir, out_dir, method="task_arithmetic", weight=0.5, density=1.0)
+        res = mk.run_mergekit(
+            base_dir, ft_dir, out_dir, method="task_arithmetic", weight=0.5, density=1.0
+        )
         self.assertEqual(res["status"], "ok")
         self.assertEqual(res["engine"], "native")
         self.assertTrue(mk.checkpoint_is_ready(out_dir))
@@ -203,17 +218,30 @@ class MergekitStageTests(unittest.TestCase):
         self.assertEqual(out["model.visual.patch"][2], vis_raw)
         merged_w = mk._bytes_to_f32(out["w"][2], out["w"][0])
         np.testing.assert_allclose(merged_w, [2.0, 3.0, 4.0, 5.0], atol=1e-2)
-        self.assertEqual((out_dir / "chat_template.jinja").read_text(encoding="utf-8"), "base-template")
+        self.assertEqual(
+            (out_dir / "chat_template.jinja").read_text(encoding="utf-8"),
+            "base-template",
+        )
         self.assertTrue((out_dir / "tokenizer-compat" / "tokenizer.json").is_file())
         self.assertTrue((out_dir / "tokenizer-compat" / "merges.txt").is_file())
 
         # Verify reuse on identical params.
-        reused = mk.run_mergekit(base_dir, ft_dir, out_dir, method="task_arithmetic", weight=0.5, density=1.0)
+        reused = mk.run_mergekit(
+            base_dir, ft_dir, out_dir, method="task_arithmetic", weight=0.5, density=1.0
+        )
         self.assertEqual(reused["status"], "reused")
 
         # Verify dare_ties keeps deterministic output with seed and preserves BF16.
         dare_dir = self.root / "out_dare"
-        res_dare = mk.run_mergekit(base_dir, ft_dir, dare_dir, method="dare_ties", weight=0.4, density=0.5, seed=7)
+        res_dare = mk.run_mergekit(
+            base_dir,
+            ft_dir,
+            dare_dir,
+            method="dare_ties",
+            weight=0.4,
+            density=0.5,
+            seed=7,
+        )
         self.assertEqual(res_dare["status"], "ok")
         self.assertEqual(_read_all_tensors(dare_dir)["w"][0], "BF16")
         self.assertEqual(_read_all_tensors(dare_dir)["meta_i64"][0], "I64")

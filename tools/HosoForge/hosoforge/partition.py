@@ -1,4 +1,5 @@
 """Shared-expert extraction and balanced neuron partitioning."""
+
 from __future__ import annotations
 
 import dataclasses
@@ -19,10 +20,10 @@ class PartitionError(ValueError):
 @dataclasses.dataclass
 class LayerPartition:
     layer: int
-    shared_indices: np.ndarray           # sorted dense neuron indices
-    expert_indices: list[np.ndarray]     # each sorted dense neuron indices; length E
-    expert_counts: list[int]             # actual neuron counts (balanced, differ by <= 1)
-    padded_width: int                    # max(expert_counts); tensor row width with zero padding
+    shared_indices: np.ndarray  # sorted dense neuron indices
+    expert_indices: list[np.ndarray]  # each sorted dense neuron indices; length E
+    expert_counts: list[int]  # actual neuron counts (balanced, differ by <= 1)
+    padded_width: int  # max(expert_counts); tensor row width with zero padding
     grouping: str
     feature_dim: int
 
@@ -62,7 +63,9 @@ def resolve_shared_width(
     if n_experts < 1:
         raise PartitionError("experts must be >= 1")
     if n_ff < n_experts + 1:
-        raise PartitionError(f"FFN width {n_ff} is too small for {n_experts} routed experts plus a shared expert")
+        raise PartitionError(
+            f"FFN width {n_ff} is too small for {n_experts} routed experts plus a shared expert"
+        )
     if shared_expert_width is not None:
         width = int(shared_expert_width)
         if width < 1:
@@ -76,7 +79,9 @@ def resolve_shared_width(
             )
         return width
     if not (0.0 < float(shared_fraction) < 1.0):
-        raise PartitionError(f"shared-fraction must be in (0, 1), got {shared_fraction}")
+        raise PartitionError(
+            f"shared-fraction must be in (0, 1), got {shared_fraction}"
+        )
     raw = float(shared_fraction) * n_ff
     if alignment > 1 and n_ff >= 2 * alignment + n_experts:
         aligned = int(round(raw / alignment)) * alignment
@@ -112,7 +117,11 @@ def _capacities(n: int, n_experts: int) -> np.ndarray:
 
 
 def balanced_kmeans(
-    features: np.ndarray, n_experts: int, *, seed: int = 0, max_iter: int = 20,
+    features: np.ndarray,
+    n_experts: int,
+    *,
+    seed: int = 0,
+    max_iter: int = 20,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Balanced k-means with fixed capacities (each cluster gets floor or ceil(n/E)).
 
@@ -184,7 +193,9 @@ def balanced_kmeans(
     return labels, centers, counts
 
 
-def _partition_by_1d(scores: np.ndarray, indices: np.ndarray, n_experts: int) -> list[np.ndarray]:
+def _partition_by_1d(
+    scores: np.ndarray, indices: np.ndarray, n_experts: int
+) -> list[np.ndarray]:
     capacities = _capacities(indices.size, n_experts)
     # Stable sorted order by score, then neuron index.
     order = np.lexsort((indices, scores))
@@ -192,7 +203,7 @@ def _partition_by_1d(scores: np.ndarray, indices: np.ndarray, n_experts: int) ->
     out: list[np.ndarray] = []
     start = 0
     for cap in capacities:
-        chunk = np.sort(sorted_idx[start:start + int(cap)]).astype(np.int64)
+        chunk = np.sort(sorted_idx[start : start + int(cap)]).astype(np.int64)
         out.append(chunk)
         start += int(cap)
     return out
@@ -209,7 +220,9 @@ def partition_layer(
 ) -> LayerPartition:
     """Split one layer's FFN neurons into one shared and E balanced routed experts."""
     if grouping not in GROUPINGS:
-        raise PartitionError(f"unknown grouping {grouping!r}; choose from {', '.join(GROUPINGS)}")
+        raise PartitionError(
+            f"unknown grouping {grouping!r}; choose from {', '.join(GROUPINGS)}"
+        )
     n_ff = stats.n_ff
     width = resolve_shared_width(n_ff, n_experts, shared_fraction, shared_expert_width)
     shared = extract_shared_indices(stats.freq, width)
@@ -219,29 +232,37 @@ def partition_layer(
     feats = stats.feature_matrix()
     feature_dim = int(feats.shape[1])
     if grouping == "activation":
-        labels, _, counts = balanced_kmeans(feats[remaining], n_experts, seed=int(seed) + stats.layer)
-        experts = [np.sort(remaining[labels == e]).astype(np.int64) for e in range(n_experts)]
+        labels, _, _ = balanced_kmeans(
+            feats[remaining], n_experts, seed=int(seed) + stats.layer
+        )
+        experts = [
+            np.sort(remaining[labels == e]).astype(np.int64) for e in range(n_experts)
+        ]
     elif grouping == "norm":
         scores = np.asarray(stats.contribution, dtype=np.float64)[remaining]
         experts = _partition_by_1d(scores, remaining, n_experts)
-        counts = np.array([e.size for e in experts], dtype=np.int64)
     else:  # contiguous
         capacities = _capacities(remaining.size, n_experts)
         experts = []
         start = 0
         for cap in capacities:
-            experts.append(np.sort(remaining[start:start + int(cap)]).astype(np.int64))
+            experts.append(
+                np.sort(remaining[start : start + int(cap)]).astype(np.int64)
+            )
             start += int(cap)
-        counts = capacities.copy()
     expected_caps = _capacities(remaining.size, n_experts)
     actual = np.array([e.size for e in experts], dtype=np.int64)
-    if grouping in ("activation", "contiguous") and not np.array_equal(actual, expected_caps):
+    if grouping in ("activation", "contiguous") and not np.array_equal(
+        actual, expected_caps
+    ):
         raise PartitionError("expert counts do not match balanced capacities")
     if grouping == "norm" and np.max(actual) - np.min(actual) > 1:
         raise PartitionError("norm grouping produced unbalanced expert counts")
     # Pad the per-expert tensor row width to the 32-value Q8_0/Q4_0 block alignment.
     raw_width = int(max((e.size for e in experts), default=0))
-    padded_width = ((raw_width + SHARED_ALIGN_DEFAULT - 1) // SHARED_ALIGN_DEFAULT) * SHARED_ALIGN_DEFAULT
+    padded_width = (
+        (raw_width + SHARED_ALIGN_DEFAULT - 1) // SHARED_ALIGN_DEFAULT
+    ) * SHARED_ALIGN_DEFAULT
     if padded_width < 1:
         padded_width = SHARED_ALIGN_DEFAULT
     return LayerPartition(

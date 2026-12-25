@@ -1,4 +1,5 @@
 """Spectral-MoE heterogeneous per-layer top-k allocation."""
+
 from __future__ import annotations
 
 import typing as t
@@ -27,7 +28,9 @@ def layer_entropy(stats: LayerStats) -> dict[str, float]:
     return {"entropy": h_norm, "entropy_raw": h, "normalized_entropy": h_norm}
 
 
-def parse_top_k(value: int | str | list[int], n_layers: int, n_experts: int) -> list[int]:
+def parse_top_k(
+    value: int | str | list[int], n_layers: int, n_experts: int
+) -> list[int]:
     """Accept a scalar, comma-separated vector or list for --top-k."""
     if isinstance(value, str):
         parts = [p.strip() for p in value.replace(" ", ",").split(",") if p.strip()]
@@ -39,7 +42,9 @@ def parse_top_k(value: int | str | list[int], n_layers: int, n_experts: int) -> 
     if len(vals) == 1:
         vals = vals * n_layers
     if len(vals) != n_layers:
-        raise UtilizationError(f"top-k vector has {len(vals)} entries, expected 1 or {n_layers}")
+        raise UtilizationError(
+            f"top-k vector has {len(vals)} entries, expected 1 or {n_layers}"
+        )
     for i, k in enumerate(vals):
         if not (1 <= k <= n_experts):
             raise UtilizationError(f"top_k[{i}] = {k} is outside [1, {n_experts}]")
@@ -47,7 +52,11 @@ def parse_top_k(value: int | str | list[int], n_layers: int, n_experts: int) -> 
 
 
 def allocate_layer_top_k(
-    entropies: list[float], total_budget: int, *, min_k: int = 1, max_k: int,
+    entropies: list[float],
+    total_budget: int,
+    *,
+    min_k: int = 1,
+    max_k: int,
 ) -> list[int]:
     """Allocate integer top_k slots proportional to per-layer entropy.
 
@@ -100,16 +109,27 @@ def allocate_layer_top_k(
 
 
 def plan_utilization(
-    layer_stats: list[LayerStats], *, top_k: int | str | list[int] = 2, n_experts: int = 8,
-    utilization_budget: int | None = None, min_k: int = 1, max_k: int | None = None,
+    layer_stats: list[LayerStats],
+    *,
+    top_k: int | str | list[int] = 2,
+    n_experts: int = 8,
+    utilization_budget: int | None = None,
+    min_k: int = 1,
+    max_k: int | None = None,
     entropy_override: list[float] | None = None,
 ) -> dict[str, t.Any]:
     """Return the per-layer top_k vector, entropy values and allocation report."""
     max_k = n_experts if max_k is None else int(max_k)
     ent = [layer_entropy(s) for s in layer_stats]
-    entropies = [e["entropy"] for e in ent] if entropy_override is None else list(entropy_override)
+    entropies = (
+        [e["entropy"] for e in ent]
+        if entropy_override is None
+        else list(entropy_override)
+    )
     if utilization_budget is not None:
-        ks = allocate_layer_top_k(entropies, int(utilization_budget), min_k=min_k, max_k=max_k)
+        ks = allocate_layer_top_k(
+            entropies, int(utilization_budget), min_k=min_k, max_k=max_k
+        )
     else:
         ks = parse_top_k(top_k, len(layer_stats), n_experts)
         if min_k > 1 or max_k < n_experts:
@@ -119,12 +139,19 @@ def plan_utilization(
     return {
         "top_k": ks,
         "top_k_sum": int(sum(ks)),
-        "utilization_budget": None if utilization_budget is None else int(utilization_budget),
+        "utilization_budget": None
+        if utilization_budget is None
+        else int(utilization_budget),
         "min_k": int(min_k),
         "max_k": int(max_k),
         "layers": [
-            {"layer": i, "entropy": float(entropies[i]), "top_k": int(ks[i]),
-             "sliding_window": None, "entropy_raw": float(ent[i]["entropy_raw"])}
+            {
+                "layer": i,
+                "entropy": float(entropies[i]),
+                "top_k": int(ks[i]),
+                "sliding_window": None,
+                "entropy_raw": float(ent[i]["entropy_raw"]),
+            }
             for i in range(len(ks))
         ],
     }

@@ -18,6 +18,7 @@ tools/HosoBuild/convert.py.
 
 Needs numpy.
 """
+
 from __future__ import annotations
 
 import json
@@ -34,15 +35,21 @@ import checkpoint as C
 import hy4flash_bf16 as H
 import model_sections as S
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import ggufq  # noqa: E402
 from gguf_reader import BLOCK_GEOMETRY, GGUFFile, TensorInfo  # noqa: E402
 from gguf_writer import GGUFWriter  # noqa: E402
-from model_file import ModelFile, TENSOR_ALIGN, Stream  # noqa: E402
+from model_file import ModelFile  # noqa: E402
 
 ARCH = "inkling2"
 TYPE_ID = {"F32": 0, "Q8_0": 8, "BF16": 30, "NVFP4": 40}
@@ -53,23 +60,29 @@ FLOAT_TYPES = ("F32", "BF16", "F16")
 # Expert encodings copied as stored: the engine's native expert kernels (CUDA kernels::native_expert_layout and the CPU
 # cpu::native_fmt) read them in place, gate/up and down each in its own type. Not Q2_0 gate/up: the CPU's Q2_0 gate/up
 # rows (kernels/cpu/pool.cpp native_gu_range) have no softcapped SwiGLU. Down rows are 1152 wide: 32- or 64-value blocks.
-STORED_GATE_UP_TYPES = frozenset({"Q8_0", "IQ1_S", "IQ1_M", "IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_XXS", "IQ3_S"})
+STORED_GATE_UP_TYPES = frozenset(
+    {"Q8_0", "IQ1_S", "IQ1_M", "IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_XXS", "IQ3_S"}
+)
 STORED_DOWN_TYPES = frozenset({"Q8_0", "Q2_0", "IQ4_NL"})
 # Quantized types tools/HosoVerify/checks/python/ggufq.py dequantizes (dense tensors are rounded from their values to the engine's types).
-DEQUANT_TYPES = frozenset(t.name for t in ggufq.GGMLQuantizationType if t.name not in FLOAT_TYPES)
+DEQUANT_TYPES = frozenset(
+    t.name for t in ggufq.GGMLQuantizationType if t.name not in FLOAT_TYPES
+)
 
 # Attention projection suffixes (after `blk.N.`) that the inkling2 engine requires in Q8_0.
-Q8_SUFFIXES = frozenset({
-    "attn_q.weight",
-    "attn_k.weight",
-    "attn_v.weight",
-    "attn_rel.weight",
-    "attn_gate.weight",
-    "attn_sink.weight",
-    "attn_output.weight",
-    "attn_k_conv_proj.weight",
-    "attn_v_conv_proj.weight",
-})
+Q8_SUFFIXES = frozenset(
+    {
+        "attn_q.weight",
+        "attn_k.weight",
+        "attn_v.weight",
+        "attn_rel.weight",
+        "attn_gate.weight",
+        "attn_sink.weight",
+        "attn_output.weight",
+        "attn_k_conv_proj.weight",
+        "attn_v_conv_proj.weight",
+    }
+)
 
 # GGUF tensor name rewrites (suffix after `blk.N.`).
 RENAME_SUFFIX = {
@@ -103,7 +116,11 @@ def _read_f32(path: str, offset: int, nbytes: int, type_name: str) -> np.ndarray
         return np.frombuffer(buf, dtype="<f2").astype(np.float32)
     if type_name in DEQUANT_TYPES:
         raw = np.frombuffer(buf, dtype=np.uint8)
-        return ggufq.dequantize(raw, ggufq.GGMLQuantizationType[type_name]).astype(np.float32).reshape(-1)
+        return (
+            ggufq.dequantize(raw, ggufq.GGMLQuantizationType[type_name])
+            .astype(np.float32)
+            .reshape(-1)
+        )
     raise S.ConvertError(f"unsupported tensor type {type_name} for float read")
 
 
@@ -111,7 +128,9 @@ def _row_bytes(type_name: str, cols: int) -> int:
     """Bytes of one row of `cols` values in a ggml type."""
     block_elems, block_bytes = BLOCK_GEOMETRY[type_name]
     if cols % block_elems:
-        raise S.ConvertError(f"{type_name} width {cols} is not a multiple of {block_elems}")
+        raise S.ConvertError(
+            f"{type_name} width {cols} is not a multiple of {block_elems}"
+        )
     return cols // block_elems * block_bytes
 
 
@@ -120,8 +139,12 @@ def _read_bf16_bytes(path: str, offset: int, nbytes: int, type_name: str) -> byt
         return bytes(H.pread(path, offset, nbytes))
     # whole blocks at a time (a block dequantizes on its own), so a quantized output head never sits in RAM as F32
     step = BLOCK_GEOMETRY[type_name][1] * ((64 << 20) // BLOCK_GEOMETRY[type_name][1])
-    return b"".join(_f32_to_bf16(_read_f32(path, offset + o, min(step, nbytes - o), type_name)).tobytes()
-                    for o in range(0, nbytes, step))
+    return b"".join(
+        _f32_to_bf16(
+            _read_f32(path, offset + o, min(step, nbytes - o), type_name)
+        ).tobytes()
+        for o in range(0, nbytes, step)
+    )
 
 
 def _expert_nvfp4_job(args):
@@ -132,8 +155,12 @@ def _expert_nvfp4_job(args):
     dn_eb = hidden * inter * eb_bps
     out = []
     for e in range(e0, e1):
-        gu = _read_f32(gu_path, gu_off + e * gu_eb, gu_eb, gu_type).reshape(2 * inter, hidden)
-        dn = _read_f32(dn_path, dn_off + e * dn_eb, dn_eb, dn_type).reshape(hidden, inter)
+        gu = _read_f32(gu_path, gu_off + e * gu_eb, gu_eb, gu_type).reshape(
+            2 * inter, hidden
+        )
+        dn = _read_f32(dn_path, dn_off + e * dn_eb, dn_eb, dn_type).reshape(
+            hidden, inter
+        )
         gate, up = gu[:inter], gu[inter:]
         tail = []
         for mat in (gate, up, dn):
@@ -162,7 +189,9 @@ def _scalar(val):
         if not val:
             raise S.ConvertError("empty per-layer metadata array")
         if len(set(val)) != 1:
-            raise S.ConvertError(f"varying per-layer metadata {val[:4]}... is not supported")
+            raise S.ConvertError(
+                f"varying per-layer metadata {val[:4]}... is not supported"
+            )
         return val[0]
     return val
 
@@ -182,15 +211,28 @@ def _map_kv(src_kv: dict, name: str, expert_type: int) -> dict:
     n_head = int(_scalar(req("attention.head_count")))
     n_head_kv = int(_scalar(req("attention.head_count_kv")))
     head_dim = int(req("attention.key_length"))
-    if P + "attention.key_length_swa" in src_kv and int(src_kv[P + "attention.key_length_swa"]) != head_dim:
+    if (
+        P + "attention.key_length_swa" in src_kv
+        and int(src_kv[P + "attention.key_length_swa"]) != head_dim
+    ):
         raise S.ConvertError("sliding-window key_length differs from full key_length")
     rel_extent = int(req("attention.relative_extent"))
     swa_window = int(req("attention.sliding_window"))
     if rel_extent != swa_window:
-        raise S.ConvertError("attention.relative_extent differs from attention.sliding_window")
+        raise S.ConvertError(
+            "attention.relative_extent differs from attention.sliding_window"
+        )
 
-    gate_cap = float(src_kv.get(P + "activation.situ_beta", src_kv.get(P + "expert_gate_softcap", 4.0)))
-    up_cap = float(src_kv.get(P + "activation.situ_linear_beta", src_kv.get(P + "expert_up_softcap", 25.0)))
+    gate_cap = float(
+        src_kv.get(
+            P + "activation.situ_beta", src_kv.get(P + "expert_gate_softcap", 4.0)
+        )
+    )
+    up_cap = float(
+        src_kv.get(
+            P + "activation.situ_linear_beta", src_kv.get(P + "expert_up_softcap", 25.0)
+        )
+    )
 
     kv: dict = {
         "general.architecture": ARCH,
@@ -203,38 +245,44 @@ def _map_kv(src_kv: dict, name: str, expert_type: int) -> dict:
         if k in src_kv:
             kv[k] = src_kv[k]
 
-    kv.update({
-        A + "block_count": n_layers,
-        A + "context_length": int(req("context_length")),
-        A + "embedding_length": int(req("embedding_length")),
-        A + "vocab_size": int(req("vocab_size")),
-        A + "attention.head_count": n_head,
-        A + "attention.head_count_kv": n_head_kv,
-        A + "attention.key_length": head_dim,
-        A + "attention.layer_norm_rms_epsilon": C.f32(req("attention.layer_norm_rms_epsilon")),
-        A + "attention.sliding_window": swa_window,
-        A + "attention.sliding_window_pattern": [bool(x) for x in req("attention.sliding_window_pattern")],
-        A + "attention.relative_length": int(req("attention.relative_length")),
-        A + "attention.relative_extent": rel_extent,
-        A + "attention.qk_clip": C.f32(req("attention.qk_clip")),
-        A + "attention.relative_clip": C.f32(req("attention.relative_clip")),
-        A + "attention.log_scale_floor": int(req("attention.log_scale_floor")),
-        A + "attention.log_scale_alpha": C.f32(req("attention.log_scale_alpha")),
-        A + "shortconv.l_cache": int(req("shortconv.l_cache")),
-        A + "attn_res.block_size": int(req("attn_res.block_size")),
-        A + "expert_count": int(req("expert_count")),
-        A + "expert_used_count": int(req("expert_used_count")),
-        A + "expert_feed_forward_length": int(req("expert_feed_forward_length")),
-        A + "expert_weights_scale": C.f32(req("expert_weights_scale")),
-        A + "expert_gate_softcap": C.f32(gate_cap),
-        A + "expert_up_softcap": C.f32(up_cap),
-        A + "final_logit_softcapping": C.f32(req("final_logit_softcapping")),
-        A + "loop.start": int(req("loop.start")),
-        A + "loop.end": int(req("loop.end")),
-        A + "loop.count": int(req("loop.count")),
-        A + "loop.gate_rank": int(req("loop.gate_rank")),
-        A + "image_token_id": int(src_kv.get(P + "image_token_id", 200054)),
-    })
+    kv.update(
+        {
+            A + "block_count": n_layers,
+            A + "context_length": int(req("context_length")),
+            A + "embedding_length": int(req("embedding_length")),
+            A + "vocab_size": int(req("vocab_size")),
+            A + "attention.head_count": n_head,
+            A + "attention.head_count_kv": n_head_kv,
+            A + "attention.key_length": head_dim,
+            A + "attention.layer_norm_rms_epsilon": C.f32(
+                req("attention.layer_norm_rms_epsilon")
+            ),
+            A + "attention.sliding_window": swa_window,
+            A + "attention.sliding_window_pattern": [
+                bool(x) for x in req("attention.sliding_window_pattern")
+            ],
+            A + "attention.relative_length": int(req("attention.relative_length")),
+            A + "attention.relative_extent": rel_extent,
+            A + "attention.qk_clip": C.f32(req("attention.qk_clip")),
+            A + "attention.relative_clip": C.f32(req("attention.relative_clip")),
+            A + "attention.log_scale_floor": int(req("attention.log_scale_floor")),
+            A + "attention.log_scale_alpha": C.f32(req("attention.log_scale_alpha")),
+            A + "shortconv.l_cache": int(req("shortconv.l_cache")),
+            A + "attn_res.block_size": int(req("attn_res.block_size")),
+            A + "expert_count": int(req("expert_count")),
+            A + "expert_used_count": int(req("expert_used_count")),
+            A + "expert_feed_forward_length": int(req("expert_feed_forward_length")),
+            A + "expert_weights_scale": C.f32(req("expert_weights_scale")),
+            A + "expert_gate_softcap": C.f32(gate_cap),
+            A + "expert_up_softcap": C.f32(up_cap),
+            A + "final_logit_softcapping": C.f32(req("final_logit_softcapping")),
+            A + "loop.start": int(req("loop.start")),
+            A + "loop.end": int(req("loop.end")),
+            A + "loop.count": int(req("loop.count")),
+            A + "loop.gate_rank": int(req("loop.gate_rank")),
+            A + "image_token_id": int(src_kv.get(P + "image_token_id", 200054)),
+        }
+    )
 
     # Copy tokenizer.* keys from source GGUF
     for k, v in src_kv.items():
@@ -255,19 +303,24 @@ def _target_form(dst_name: str, src_type: str) -> str:
     """Target tensor format inside the pack's `gguf` section."""
     if dst_name in ("token_embd.weight", "output.weight"):
         if src_type not in FLOAT_TYPES and src_type not in DEQUANT_TYPES:
-            raise S.ConvertError(f"{dst_name} is {src_type}; inkling2 GGUF conversion supports BF16/F16/F32 or "
-                                 f"{'/'.join(sorted(DEQUANT_TYPES))} embeddings/head (rounded to BF16)")
+            raise S.ConvertError(
+                f"{dst_name} is {src_type}; inkling2 GGUF conversion supports BF16/F16/F32 or "
+                f"{'/'.join(sorted(DEQUANT_TYPES))} embeddings/head (rounded to BF16)"
+            )
         return "BF16"
     suffix = re.sub(r"^blk\.\d+\.", "", dst_name)
     if suffix in Q8_SUFFIXES:
         if src_type not in FLOAT_TYPES and src_type not in DEQUANT_TYPES:
             raise S.ConvertError(
                 f"{dst_name} is {src_type}; inkling2 dense projections are rounded to Q8_0 from BF16/F16/F32 or "
-                f"{'/'.join(sorted(DEQUANT_TYPES))}")
+                f"{'/'.join(sorted(DEQUANT_TYPES))}"
+            )
         return "Q8_0"
     if CTRL_RE.match(suffix):
         if src_type not in ("BF16", "F16", "F32"):
-            raise S.ConvertError(f"{dst_name} is {src_type}; inkling2 loop controllers require BF16/F16/F32")
+            raise S.ConvertError(
+                f"{dst_name} is {src_type}; inkling2 loop controllers require BF16/F16/F32"
+            )
         return "BF16"
     if src_type not in ("F32", "BF16", "F16"):
         raise S.ConvertError(f"{dst_name} is {src_type}; expected F32/BF16/F16")
@@ -295,12 +348,16 @@ def build(a, Job, source_paths, export_tokenizer, fingerprint, die) -> None:
     n_expert = int(src_kv[P + "expert_count"])
     hidden = int(src_kv[P + "embedding_length"])
     inter = int(src_kv[P + "expert_feed_forward_length"])
-    unpadded_vocab = int(src_kv.get(P + "vocab_size_unpadded", src_kv[P + "vocab_size"]))
+    unpadded_vocab = int(
+        src_kv.get(P + "vocab_size_unpadded", src_kv[P + "vocab_size"])
+    )
 
     # Index all tensors across shards
     experts_gu: dict[int, tuple[str, TensorInfo, int]] = {}
     experts_dn: dict[int, tuple[str, TensorInfo, int]] = {}
-    gguf_items: list[tuple[str, str, TensorInfo, int, str]] = []  # (dst_name, path, ti, file_off, dst_form)
+    gguf_items: list[
+        tuple[str, str, TensorInfo, int, str]
+    ] = []  # (dst_name, path, ti, file_off, dst_form)
 
     for sh in shards:
         pstr = str(sh.path)
@@ -323,12 +380,16 @@ def build(a, Job, source_paths, export_tokenizer, fingerprint, die) -> None:
 
     # Validate expert layers & determine target expert type
     if len(experts_gu) != n_layers or len(experts_dn) != n_layers:
-        die(f"expected {n_layers} expert layers, found {len(experts_gu)} gate_up and {len(experts_dn)} down")
+        die(
+            f"expected {n_layers} expert layers, found {len(experts_gu)} gate_up and {len(experts_dn)} down"
+        )
     sample_type = experts_gu[0][1].type_name
     nvfp4 = sample_type in ("BF16", "F16")
     if not nvfp4 and sample_type not in STORED_GATE_UP_TYPES:
-        die(f"blk.0.ffn_gate_up_exps.weight is {sample_type}; inkling2 GGUF conversion supports BF16, F16 "
-            f"(rounded to NVFP4) and {', '.join(sorted(STORED_GATE_UP_TYPES))} (as stored)")
+        die(
+            f"blk.0.ffn_gate_up_exps.weight is {sample_type}; inkling2 GGUF conversion supports BF16, F16 "
+            f"(rounded to NVFP4) and {', '.join(sorted(STORED_GATE_UP_TYPES))} (as stored)"
+        )
 
     # per layer: (gate_up type name, down type name, per-expert gate_up bytes, per-expert down bytes)
     layer_types: list[tuple[str, str, int, int]] = []
@@ -337,27 +398,44 @@ def build(a, Job, source_paths, export_tokenizer, fingerprint, die) -> None:
         if nvfp4:
             for kind, t in (("gate_up", gt), ("down", dt)):
                 if t != sample_type:
-                    die(f"layer {l} {kind} experts are {t}; a {sample_type} source must be {sample_type} throughout")
+                    die(
+                        f"layer {l} {kind} experts are {t}; a {sample_type} source must be {sample_type} throughout"
+                    )
             layer_types.append((gt, dt, 0, 0))
             continue
-        for kind, t, allowed in (("gate_up", gt, STORED_GATE_UP_TYPES), ("down", dt, STORED_DOWN_TYPES)):
+        for kind, t, allowed in (
+            ("gate_up", gt, STORED_GATE_UP_TYPES),
+            ("down", dt, STORED_DOWN_TYPES),
+        ):
             if t not in allowed:
-                die(f"layer {l} {kind} experts are {t}; quantized inkling2 {kind} experts must be one of "
-                    f"{', '.join(sorted(allowed))}")
+                die(
+                    f"layer {l} {kind} experts are {t}; quantized inkling2 {kind} experts must be one of "
+                    f"{', '.join(sorted(allowed))}"
+                )
         try:
-            gu_eb, dn_eb = 2 * inter * _row_bytes(gt, hidden), hidden * _row_bytes(dt, inter)
+            gu_eb, dn_eb = (
+                2 * inter * _row_bytes(gt, hidden),
+                hidden * _row_bytes(dt, inter),
+            )
         except S.ConvertError as e:
             die(f"layer {l} experts: {e}")
-        for kind, (_, ti, _), eb in (("gate_up", experts_gu[l], gu_eb), ("down", experts_dn[l], dn_eb)):
+        for kind, (_, ti, _), eb in (
+            ("gate_up", experts_gu[l], gu_eb),
+            ("down", experts_dn[l], dn_eb),
+        ):
             if ti.expected_bytes() != n_expert * eb:
-                die(f"layer {l} {kind} experts: {ti.expected_bytes()} bytes, expected {n_expert} x {eb}")
+                die(
+                    f"layer {l} {kind} experts: {ti.expected_bytes()} bytes, expected {n_expert} x {eb}"
+                )
         layer_types.append((gt, dt, gu_eb, dn_eb))
 
     if nvfp4:
         expert_type = NVFP4
-        expert_blob = (2 * inter * S.nvfp4_row_bytes(hidden)
-                       + hidden * S.nvfp4_row_bytes(inter)
-                       + S.NVFP4_TAIL)
+        expert_blob = (
+            2 * inter * S.nvfp4_row_bytes(hidden)
+            + hidden * S.nvfp4_row_bytes(inter)
+            + S.NVFP4_TAIL
+        )
     else:
         expert_type = experts_gu[0][1].type_id
 
@@ -390,7 +468,9 @@ def build(a, Job, source_paths, export_tokenizer, fingerprint, die) -> None:
                     offset += n_expert * expert_blob
                 else:
                     gu_ti, dn_ti = experts_gu[l][1], experts_dn[l][1]
-                    layout_lines.append((l, gu_ti.type_id, dn_ti.type_id, offset, gu_eb + dn_eb))
+                    layout_lines.append(
+                        (l, gu_ti.type_id, dn_ti.type_id, offset, gu_eb + dn_eb)
+                    )
                     offset += n_expert * (gu_eb + dn_eb)
             total_exp_bytes = offset
 
@@ -404,10 +484,24 @@ def build(a, Job, source_paths, export_tokenizer, fingerprint, die) -> None:
                         for e0 in range(0, n_expert, EXPERTS_PER_JOB):
                             e1 = min(e0 + EXPERTS_PER_JOB, n_expert)
                             if nvfp4:
-                                tasks.append((gu_p, gu_off, sample_type, dn_p, dn_off, sample_type,
-                                              inter, hidden, e0, e1))
+                                tasks.append(
+                                    (
+                                        gu_p,
+                                        gu_off,
+                                        sample_type,
+                                        dn_p,
+                                        dn_off,
+                                        sample_type,
+                                        inter,
+                                        hidden,
+                                        e0,
+                                        e1,
+                                    )
+                                )
                             else:
-                                tasks.append((gu_p, gu_off, gu_eb, dn_p, dn_off, dn_eb, e0, e1))
+                                tasks.append(
+                                    (gu_p, gu_off, gu_eb, dn_p, dn_off, dn_eb, e0, e1)
+                                )
                         fn = _expert_nvfp4_job if nvfp4 else _expert_stored_job
                         for chunk in pool.imap(fn, tasks):
                             if isinstance(chunk, str):
@@ -417,12 +511,18 @@ def build(a, Job, source_paths, export_tokenizer, fingerprint, die) -> None:
             job.chunks("experts", expert_chunks(), total_exp_bytes)
 
             if nvfp4:
-                layout_txt = S.nvfp4_layout_text(n_expert, total_exp_bytes, layout_lines)
+                layout_txt = S.nvfp4_layout_text(
+                    n_expert, total_exp_bytes, layout_lines
+                )
             else:
                 hdr = f"# experts v6: layer gu_type d_type offset blob_bytes (n_expert {n_expert}, total {total_exp_bytes})\n"
-                layout_txt = (hdr + "".join(
-                    f"{l} {gt} {dt} {off} {nb}\n" for l, gt, dt, off, nb in layout_lines
-                )).encode("utf-8")
+                layout_txt = (
+                    hdr
+                    + "".join(
+                        f"{l} {gt} {dt} {off} {nb}\n"
+                        for l, gt, dt, off, nb in layout_lines
+                    )
+                ).encode("utf-8")
             job.bytes("experts.layout", layout_txt)
 
             # 2. gguf section (all non-expert tensors)
@@ -438,7 +538,11 @@ def build(a, Job, source_paths, export_tokenizer, fingerprint, die) -> None:
             for dname, pstr, ti, foff, form in gguf_items:
                 shape = list(ti.shape)
                 nbytes = ti.expected_bytes()
-                if dname in ("token_embd.weight", "output.weight") and len(shape) == 2 and shape[1] > unpadded_vocab:
+                if (
+                    dname in ("token_embd.weight", "output.weight")
+                    and len(shape) == 2
+                    and shape[1] > unpadded_vocab
+                ):
                     # Trim padded vocab rows (GGUF shape is [cols, rows])
                     cols = shape[0]
                     keep_bytes = unpadded_vocab * _row_bytes(ti.type_name, cols)
@@ -448,14 +552,22 @@ def build(a, Job, source_paths, export_tokenizer, fingerprint, die) -> None:
                     if ti.type_name == "Q8_0":
                         data = bytes(H.pread(pstr, foff, nbytes))
                     else:
-                        arr = _read_f32(pstr, foff, nbytes, ti.type_name).reshape(-1, shape[0])
+                        arr = _read_f32(pstr, foff, nbytes, ti.type_name).reshape(
+                            -1, shape[0]
+                        )
                         data = S.q8_0(arr)
                 elif form == "BF16":
                     data = _read_bf16_bytes(pstr, foff, nbytes, ti.type_name)
                 else:  # F32
-                    if dname.endswith(".attn_rel_bias.weight") and len(shape) == 2 and shape[0] < shape[1]:
+                    if (
+                        dname.endswith(".attn_rel_bias.weight")
+                        and len(shape) == 2
+                        and shape[0] < shape[1]
+                    ):
                         # llama.cpp stores [d_rel, rel_extent]; HosoHoso expects [rel_extent, d_rel]
-                        arr = _read_f32(pstr, foff, nbytes, ti.type_name).reshape(shape[1], shape[0])
+                        arr = _read_f32(pstr, foff, nbytes, ti.type_name).reshape(
+                            shape[1], shape[0]
+                        )
                         data = np.ascontiguousarray(arr.T, dtype="<f4").tobytes()
                         shape = [shape[1], shape[0]]
                     elif ti.type_name == "F32":
@@ -488,6 +600,7 @@ def build(a, Job, source_paths, export_tokenizer, fingerprint, die) -> None:
                 vision_meta = {"projector": "inkling2v", "source": mmproj.name}
             elif base and "vision/mmproj" in base.sections:
                 off, sz = base.sections["vision/mmproj"][:2]
+
                 def _copy_mmproj():
                     with open(base.path, "rb") as bf:
                         bf.seek(off)
@@ -498,6 +611,7 @@ def build(a, Job, source_paths, export_tokenizer, fingerprint, die) -> None:
                                 break
                             rem -= len(chunk)
                             yield chunk
+
                 job.chunks("vision/mmproj", _copy_mmproj(), sz)
                 bmeta = json.loads(base.read("meta"))
                 vision_meta = bmeta.get("vision")
@@ -516,7 +630,12 @@ def build(a, Job, source_paths, export_tokenizer, fingerprint, die) -> None:
             }
             if vision_meta:
                 meta["vision"] = vision_meta
-            job.bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+            job.bytes(
+                "meta",
+                json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode(
+                    "utf-8"
+                ),
+            )
             mw.close()
         except BaseException:
             try:
@@ -526,4 +645,6 @@ def build(a, Job, source_paths, export_tokenizer, fingerprint, die) -> None:
             raise
 
         S.publish_pack(partial, out, a.force)
-    print(f"done: {out} ({out.stat().st_size / (1 << 30):.2f} GiB) in {time.monotonic() - t0:.1f} s")
+    print(
+        f"done: {out} ({out.stat().st_size / (1 << 30):.2f} GiB) in {time.monotonic() - t0:.1f} s"
+    )

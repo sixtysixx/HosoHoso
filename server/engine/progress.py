@@ -1,4 +1,5 @@
 """Engine start narration from its log: load bars, warnings, errors and start-failure hints."""
+
 from __future__ import annotations
 
 import math
@@ -28,10 +29,19 @@ def start_failure_hint(log: str | None, offset: int) -> str:
         return ""
     if DRAFT_HEAD_FAIL not in text:
         return ""
-    said = [e.text for x in text.splitlines()
-            if (e := engine_line(x.strip())) is not None and e.tag == "hosohoso mtp"
-            and ("draft head over" in e.text or "hint:" in e.text)]
-    return ". mtp: " + DRAFT_HEAD_FAIL + ". " + (" ".join(said) if said else "Hint: " + DRAFT_HEAD_HINT)
+    said = [
+        e.text
+        for x in text.splitlines()
+        if (e := engine_line(x.strip())) is not None
+        and e.tag == "hosohoso mtp"
+        and ("draft head over" in e.text or "hint:" in e.text)
+    ]
+    return (
+        ". mtp: "
+        + DRAFT_HEAD_FAIL
+        + ". "
+        + (" ".join(said) if said else "Hint: " + DRAFT_HEAD_HINT)
+    )
 
 
 def start_last_line(log: str | None, offset: int) -> str:
@@ -41,12 +51,12 @@ def start_last_line(log: str | None, offset: int) -> str:
     try:
         with open(log, "rb") as f:
             f.seek(0, 2)
-            start = max(offset, f.tell() - 64 * 1024)   # skip earlier starts' lines
+            start = max(offset, f.tell() - 64 * 1024)  # skip earlier starts' lines
             f.seek(start)
             text = f.read().decode("utf-8", "replace")
     except (OSError, ValueError):
         return ""
-    lines = text.splitlines()[1 if start > offset else 0:]   # not a line cut in half
+    lines = text.splitlines()[1 if start > offset else 0 :]  # not a line cut in half
     for x in reversed(lines):
         x = unstamp(x.strip())
         e = engine_line(x) if x else None
@@ -71,37 +81,53 @@ class LoadBars:
     bytes, so its lines cluster and spread in the same stretch."""
 
     WIDTH = 24
-    WEIGHTS = "weights"                                # every model byte placed: the one bar
+    WEIGHTS = "weights"  # every model byte placed: the one bar
     LABEL = "loading model weights"
-    STILL = 1.0                                        # s without new bytes: the stretch of movement ended
-    WINDOW = 1.0                                       # s floor of the window a moving row's rate covers
-    MIN_SPAN = 0.5                                     # s: a shorter span gives no rate
-    STALL = 2.0                                        # x the row's line interval: past it the row stood still
-    CADENCE_KEEP = 0.9                                 # decay of the row's line interval: a maximum that forgets,
-                                                       # so clustered lines never collapse the row's spacing
+    STILL = 1.0  # s without new bytes: the stretch of movement ended
+    WINDOW = 1.0  # s floor of the window a moving row's rate covers
+    MIN_SPAN = 0.5  # s: a shorter span gives no rate
+    STALL = 2.0  # x the row's line interval: past it the row stood still
+    CADENCE_KEEP = 0.9  # decay of the row's line interval: a maximum that forgets,
+    # so clustered lines never collapse the row's spacing
 
     def __init__(self, out=None, gpus=None):
         self.out = out or sys.stdout
-        self.lock = threading.RLock()                  # the narrator and a thread printing a server line share the screen
-        self.gpus = list(gpus or [])                   # CUDA ordinal -> nvidia-smi number
+        self.lock = (
+            threading.RLock()
+        )  # the narrator and a thread printing a server line share the screen
+        self.gpus = list(gpus or [])  # CUDA ordinal -> nvidia-smi number
         self.tty = self.out.isatty()
-        self.total = 0                                 # announced total bytes (0: none)
-        self.into = ""                                 # where the engine places now: `cuda<N>`, `ram` or none
-        self.into_pad = 0                              # the longest stage: the label's width
-        self.shares: dict[str, dict] = {}              # destination -> {done, total, reported}: the plan's split
-        self.rows: dict[str, dict] = {}                # target -> {have, plan, start, moves, phase, moved, cadence}
-        self._beat_seen: dict[str, int] = {}           # bytes each row showed at the previous busy heartbeat
-        self._beat_t: float | None = None              # when the previous busy heartbeat fired
-        self.started = 0                               # rows begun
+        self.total = 0  # announced total bytes (0: none)
+        self.into = ""  # where the engine places now: `cuda<N>`, `ram` or none
+        self.into_pad = 0  # the longest stage: the label's width
+        self.shares: dict[
+            str, dict
+        ] = {}  # destination -> {done, total, reported}: the plan's split
+        self.rows: dict[
+            str, dict
+        ] = {}  # target -> {have, plan, start, moves, phase, moved, cadence}
+        self._beat_seen: dict[
+            str, int
+        ] = {}  # bytes each row showed at the previous busy heartbeat
+        self._beat_t: float | None = None  # when the previous busy heartbeat fired
+        self.started = 0  # rows begun
         self.t0 = None
-        self.drawn = 0                                 # lines of bars on screen
-        self.shown: list[str] = []                     # the rows on screen
-        self.kv: list[tuple[str, int, int, str]] = []       # (target, bytes, tokens, kind): backed, not loaded
-        self.kv_room: dict[str, tuple[int, int]] = {}       # target: (more bytes, tokens), where the state grows
+        self.drawn = 0  # lines of bars on screen
+        self.shown: list[str] = []  # the rows on screen
+        self.kv: list[
+            tuple[str, int, int, str]
+        ] = []  # (target, bytes, tokens, kind): backed, not loaded
+        self.kv_room: dict[
+            str, tuple[int, int]
+        ] = {}  # target: (more bytes, tokens), where the state grows
 
     def key(self, target: str) -> str:
         """A part's name in a console line: `cuda<N>` as nvidia-smi numbers it, any other as the engine names it."""
-        if target.startswith("cuda") and target[4:].isdigit() and int(target[4:]) < len(self.gpus):
+        if (
+            target.startswith("cuda")
+            and target[4:].isdigit()
+            and int(target[4:]) < len(self.gpus)
+        ):
             return f"cuda{self.gpus[int(target[4:])]}"
         return target
 
@@ -118,9 +144,13 @@ class LoadBars:
         head = f"{name}: {self.key(self.into).ljust(self.into_pad)}"
         if not self.shares:
             return head
-        width = max(len(self._part(sh["total"], sh["total"])) for sh in self.shares.values())
+        width = max(
+            len(self._part(sh["total"], sh["total"])) for sh in self.shares.values()
+        )
         sh = self.shares.get(self.into)
-        return f"{head} {(self._part(sh['done'], sh['total']) if sh else '').rjust(width)}"
+        return (
+            f"{head} {(self._part(sh['done'], sh['total']) if sh else '').rjust(width)}"
+        )
 
     def set_share(self, target: str, done: int, total: int) -> None:
         """`done` of `total` bytes of the engine's plan land in `target` (`hosohoso load: share`): the label's part on a
@@ -128,14 +158,21 @@ class LoadBars:
         with self.lock:
             if self.t0 is None:
                 self.t0 = time.time()
-            sh = self.shares.setdefault(target, {"done": 0, "total": total, "reported": False})
+            sh = self.shares.setdefault(
+                target, {"done": 0, "total": total, "reported": False}
+            )
             sh["total"] = total
             sh["done"] = min(done, total)
             self.into_pad = max(self.into_pad, len(self.key(target)))
             if total > 0 and sh["done"] >= total and not sh["reported"]:
                 sh["reported"] = True
                 if not self.tty:
-                    self.say(tagged("placed", f"{self.key(target)} {total / 2**30:.1f}GiB {time.time() - self.t0:.1f}s"))
+                    self.say(
+                        tagged(
+                            "placed",
+                            f"{self.key(target)} {total / 2**30:.1f}GiB {time.time() - self.t0:.1f}s",
+                        )
+                    )
             if self.tty and self.drawn and target == self.into:
                 self._erase()
                 self._draw()
@@ -148,13 +185,19 @@ class LoadBars:
             return ""
         tenths = [b / 2**30 * 10 for _, b in parts]
         units = [math.floor(x) for x in tenths]
-        if sum(b for _, b in parts) == done:          # largest remainders take the tenths the floors left
+        if (
+            sum(b for _, b in parts) == done
+        ):  # largest remainders take the tenths the floors left
             left = round(done / 2**30 * 10) - sum(units)
-            for i in sorted(range(len(parts)), key=lambda i: units[i] - tenths[i])[:max(0, left)]:
+            for i in sorted(range(len(parts)), key=lambda i: units[i] - tenths[i])[
+                : max(0, left)
+            ]:
                 units[i] += 1
-        else:                                          # a miscounted start: each part as it is
+        else:  # a miscounted start: each part as it is
             units = [round(x) for x in tenths]
-        return " ".join(f"{self.key(t)}={u / 10:.1f}GiB" for (t, _), u in zip(parts, units))
+        return " ".join(
+            f"{self.key(t)}={u / 10:.1f}GiB" for (t, _), u in zip(parts, units)
+        )
 
     def set_stages(self, targets: list[str]) -> None:
         """Where the engine will place, in order (`hosohoso load: stages <target>...`): the label is as wide as the longest."""
@@ -175,8 +218,18 @@ class LoadBars:
         # moves: (time, bytes) read while moving, the window the rate covers; phase: where the row's current stretch
         # of movement began; moved: when its bytes last changed; cadence: the row's line interval (a maximum that
         # forgets: clustered reads never collapse it), so its own read-out spacing decides when it stopped
-        return self.rows.setdefault(target, {"have": 0, "plan": 0, "start": None, "moves": [], "phase": None,
-                                             "moved": None, "cadence": None})
+        return self.rows.setdefault(
+            target,
+            {
+                "have": 0,
+                "plan": 0,
+                "start": None,
+                "moves": [],
+                "phase": None,
+                "moved": None,
+                "cadence": None,
+            },
+        )
 
     def _still_for(self, t: dict) -> float:
         """s of no new line that ends this row's stretch of movement: at least STILL, and for a row the engine
@@ -193,17 +246,28 @@ class LoadBars:
         gap = now - t["moved"] if t["moved"] is not None else 0.0
         t["moved"] = now
         moves = t["moves"]
-        drought = t["cadence"] is not None and gap > self._still_for(t)   # the row stood still between reads
-        if gap >= self.MIN_SPAN:                   # a real line interval: the row's cadence is a decaying
-            t["cadence"] = max(self.CADENCE_KEEP * t["cadence"], gap) if t["cadence"] else gap
-                                                   # max, so clusters can neither seed nor collapse it
-        if t["phase"] is None:                     # the row's first bytes: its rate counts from here
+        drought = t["cadence"] is not None and gap > self._still_for(
+            t
+        )  # the row stood still between reads
+        if (
+            gap >= self.MIN_SPAN
+        ):  # a real line interval: the row's cadence is a decaying
+            t["cadence"] = (
+                max(self.CADENCE_KEEP * t["cadence"], gap) if t["cadence"] else gap
+            )
+            # max, so clusters can neither seed nor collapse it
+        if t["phase"] is None:  # the row's first bytes: its rate counts from here
             t["phase"] = (now, have)
             moves.clear()
-        elif drought:                              # moving again after standing still: the stretch is new, but
-            t["phase"] = (now, have)               # the window keeps its last reads, so no row shows blank
+        elif drought:  # moving again after standing still: the stretch is new, but
+            t["phase"] = (
+                now,
+                have,
+            )  # the window keeps its last reads, so no row shows blank
         moves.append((now, have))
-        win = max(self.WINDOW, t["cadence"] or 0)        # a slow row's window spans at least its last interval
+        win = max(
+            self.WINDOW, t["cadence"] or 0
+        )  # a slow row's window spans at least its last interval
         while len(moves) > 2 and moves[1][0] <= now - win:
             moves.pop(0)
 
@@ -211,10 +275,14 @@ class LoadBars:
         have = t["have"]
         if t["moved"] is None:
             return ""
-        if t["plan"] > 0 and have >= t["plan"] and t["phase"] is not None:   # complete: its whole stretch's rate
+        if (
+            t["plan"] > 0 and have >= t["plan"] and t["phase"] is not None
+        ):  # complete: its whole stretch's rate
             since, base = t["phase"]
-        elif now - t["moved"] <= self._still_for(t):   # moving: the latest >= WINDOW s, as long as its reads
-            moves = t["moves"]                          # spread over an honest span; else the stretch's mean
+        elif now - t["moved"] <= self._still_for(
+            t
+        ):  # moving: the latest >= WINDOW s, as long as its reads
+            moves = t["moves"]  # spread over an honest span; else the stretch's mean
             first = moves[0]
             if t["moved"] - first[0] >= self.MIN_SPAN and first[1] < have:
                 since, base = first
@@ -248,7 +316,9 @@ class LoadBars:
         n = int(f * width)
         return "=" * n + (">" if n < width else "") + " " * (width - n - 1)
 
-    def _rows(self, bar: int = WIDTH, beat: tuple[float, dict] | None = None) -> list[tuple[str, str]]:
+    def _rows(
+        self, bar: int = WIDTH, beat: tuple[float, dict] | None = None
+    ) -> list[tuple[str, str]]:
         """(target, row) per started row, oldest start first, with bars `bar` wide. `beat` (the previous busy
         heartbeat's time and per-row bytes) rates a row too young for its own window; a tty redraw passes no beat
         and keeps the row's own rules alone."""
@@ -261,16 +331,25 @@ class LoadBars:
             rate = self._rate(t, now)
             if not rate and beat is not None:
                 rate = self._beat_rate(have, now, (beat[0], beat[1].get(target, have)))
-            rows.append((target, f"[server] {self.label(target, self.tty)}", have, plan, rate))
+            rows.append(
+                (target, f"[server] {self.label(target, self.tty)}", have, plan, rate)
+            )
         pad = max((len(r[1]) for r in rows), default=0)
         out = []
         for target, label, have, plan, rate in rows:
-            if plan <= 0:                              # no total yet: a count, not a bar
-                out.append((target, f"{label.ljust(pad)}  {have / 2**30:5.1f} GiB{rate}"))
+            if plan <= 0:  # no total yet: a count, not a bar
+                out.append(
+                    (target, f"{label.ljust(pad)}  {have / 2**30:5.1f} GiB{rate}")
+                )
             else:
                 plan = max(plan, have)
-                out.append((target, f"{label.ljust(pad)} [{self._bar(have, plan, bar)}] "
-                                    f"{have / 2**30:5.1f}/{plan / 2**30:.1f} GiB{rate}"))
+                out.append(
+                    (
+                        target,
+                        f"{label.ljust(pad)} [{self._bar(have, plan, bar)}] "
+                        f"{have / 2**30:5.1f}/{plan / 2**30:.1f} GiB{rate}",
+                    )
+                )
         return out
 
     def progress(self) -> dict:
@@ -303,11 +382,16 @@ class LoadBars:
             width = os.get_terminal_size(self.out.fileno()).columns - 1
         except (AttributeError, OSError, ValueError):
             width = 0
-        if width <= 0 or all(len(r) <= width for r in rows):   # no size known, or it fits
+        if width <= 0 or all(
+            len(r) <= width for r in rows
+        ):  # no size known, or it fits
             return rows
         bar = max(8, self.WIDTH - (max(map(len, rows)) - width))
         rows = [text for _, text in self._rows(bar)]
-        return [r if len(r) <= width else re.sub(r"  \d+ MB/s$", "", r)[:width] for r in rows]
+        return [
+            r if len(r) <= width else re.sub(r"  \d+ MB/s$", "", r)[:width]
+            for r in rows
+        ]
 
     def refresh(self) -> None:
         """Redraw the bars when time alone changed them (a rate that ended)."""
@@ -362,16 +446,27 @@ class LoadBars:
                 more, tokens = self.kv_room[target]
                 tags = ["elastic"]
                 if slots:
-                    tags.append((f"solo={solo[0]} " if solo else "") + f"slots={len(slots)}")
+                    tags.append(
+                        (f"solo={solo[0]} " if solo else "") + f"slots={len(slots)}"
+                    )
                 tags.append(f"ceiling={tokens}")
-                out.append(tagged("kv", f"{total / 2**30:.1f}/{(total + more) / 2**30:.1f}GiB {name} {' '.join(tags)}"))
+                out.append(
+                    tagged(
+                        "kv",
+                        f"{total / 2**30:.1f}/{(total + more) / 2**30:.1f}GiB {name} {' '.join(tags)}",
+                    )
+                )
                 continue
             head = f"{total / 2**30:.1f}GiB {name}"
             if not slots and not draft:
-                out.append(tagged("kv", head + "".join(f" tokens={tok}" for tok in solo)))
+                out.append(
+                    tagged("kv", head + "".join(f" tokens={tok}" for tok in solo))
+                )
                 continue
             parts = [f"solo={tok}" for tok in solo]
-            for tok in dict.fromkeys(slots):           # slots of one size read as `slots=2x262144`
+            for tok in dict.fromkeys(
+                slots
+            ):  # slots of one size read as `slots=2x262144`
                 parts.append(f"slots={slots.count(tok)}x{tok}")
             if draft:
                 parts.append(f"draft={draft / 2**30:.1f}GiB")
@@ -395,7 +490,7 @@ class LoadBars:
             t["have"] = min(done, total) if total else done
             t["plan"] = total
             if target == self.WEIGHTS:
-                self.total = total                    # the engine's latest announcement
+                self.total = total  # the engine's latest announcement
             self._sample(t, before, time.monotonic())
             self._erase()
             self._draw()
@@ -406,10 +501,16 @@ class LoadBars:
             self._erase()
             done = self.done()
             want = self.total or self.rows.get(self.WEIGHTS, {}).get("plan", 0)
-            if done > 0 and done >= want:                  # a failed start is reported elsewhere
+            if done > 0 and done >= want:  # a failed start is reported elsewhere
                 split = self.split(done)
-                self.out.write(tagged("loaded", f"{done / 2**30:.1f}GiB {time.time() - self.t0:.1f}s"
-                                                + (f"  {split}" if split else "")) + "\n")
+                self.out.write(
+                    tagged(
+                        "loaded",
+                        f"{done / 2**30:.1f}GiB {time.time() - self.t0:.1f}s"
+                        + (f"  {split}" if split else ""),
+                    )
+                    + "\n"
+                )
             for line in self.kv_lines():
                 self.out.write(line + "\n")
             self.kv.clear()
@@ -419,7 +520,7 @@ class LoadBars:
             self.out.flush()
 
 
-_active: "LoadBars | None" = None                     # the bars on screen during a start
+_active: "LoadBars | None" = None  # the bars on screen during a start
 
 
 def server_line(text: str) -> None:
@@ -434,7 +535,11 @@ def server_line(text: str) -> None:
 def load_progress(line: str):
     """(target, done, total) from an engine `hosohoso load: weights <done> <total>` line, else None."""
     parts = line.split()
-    if parts[:2] != ["hosohoso", "load:"] or len(parts) != 5 or parts[2] != LoadBars.WEIGHTS:
+    if (
+        parts[:2] != ["hosohoso", "load:"]
+        or len(parts) != 5
+        or parts[2] != LoadBars.WEIGHTS
+    ):
         return None
     try:
         return parts[2], int(parts[3]), int(parts[4])
@@ -488,7 +593,11 @@ def load_into(line: str):
 def load_total(line: str):
     """The bytes of the whole start from an engine `hosohoso load: total <bytes>` line, else None."""
     parts = line.split()
-    if len(parts) == 4 and parts[:3] == ["hosohoso", "load:", "total"] and parts[3].isdigit():
+    if (
+        len(parts) == 4
+        and parts[:3] == ["hosohoso", "load:", "total"]
+        and parts[3].isdigit()
+    ):
         return int(parts[3])
     return None
 
@@ -496,13 +605,20 @@ def load_total(line: str):
 def engine_warning(line: str):
     """The text of an engine warning line, else None."""
     e = engine_line(line)
-    return e.text.strip() if e is not None and e.level == WARN and e.text.strip() else None
+    return (
+        e.text.strip() if e is not None and e.level == WARN and e.text.strip() else None
+    )
 
 
 def engine_ram_floor(line: str):
     """The text after `RAM floor ` of an engine `hosohoso generate: RAM floor ...` line, else None."""
     e = engine_line(line)
-    if e is not None and e.tag == "hosohoso generate" and e.text.startswith("RAM floor ") and e.text[10:].strip():
+    if (
+        e is not None
+        and e.tag == "hosohoso generate"
+        and e.text.startswith("RAM floor ")
+        and e.text[10:].strip()
+    ):
         return e.text[10:].strip()
     return None
 
@@ -510,7 +626,9 @@ def engine_ram_floor(line: str):
 def engine_error(line: str):
     """The text of an engine error line, else None."""
     e = engine_line(line)
-    return e.text.strip() if e is not None and e.level == ERR and e.text.strip() else None
+    return (
+        e.text.strip() if e is not None and e.level == ERR and e.text.strip() else None
+    )
 
 
 def start_errors(log: str | None, offset: int) -> list[str]:
@@ -526,18 +644,28 @@ def start_errors(log: str | None, offset: int) -> list[str]:
     return [e for x in lines if (e := engine_error(unstamp(x.strip()))) is not None]
 
 
-def narrate_start(log_path: str, offset: int, done: threading.Event, heartbeat=20.0, out=None, gpus=None,
-                  on_progress=None, kv_rooms=None) -> None:
+def narrate_start(
+    log_path: str,
+    offset: int,
+    done: threading.Event,
+    heartbeat=20.0,
+    out=None,
+    gpus=None,
+    on_progress=None,
+    kv_rooms=None,
+) -> None:
     """Show load progress and warnings from the engine log, with a heartbeat while idle. `on_progress(dict)` gets
     LoadBars.progress() after each batch of log lines. `kv_rooms`: the (target, bytes, tokens) the engine's INFO facts
     gave for a session state that grows, which the caller fills before it sets `done`."""
     global _active
     bars = _active = LoadBars(out, gpus)
     t0 = last = time.time()
-    beat = t0                                # last busy heartbeat
+    beat = t0  # last busy heartbeat
     pos = offset
     while True:
-        stop = done.wait(0.05)               # often: a row's rate is timed by when its lines are read
+        stop = done.wait(
+            0.05
+        )  # often: a row's rate is timed by when its lines are read
         try:
             with open(log_path, "rb") as f:
                 f.seek(pos)
@@ -547,7 +675,9 @@ def narrate_start(log_path: str, offset: int, done: threading.Event, heartbeat=2
         if chunk.count(b"\n"):
             cut = chunk.rfind(b"\n") + 1
             pos += cut
-            for line in map(unstamp, chunk[:cut].decode("utf-8", "replace").splitlines()):
+            for line in map(
+                unstamp, chunk[:cut].decode("utf-8", "replace").splitlines()
+            ):
                 if load_planning(line):
                     bars.say("[server] planning weight allocation")
                     last = time.time()
@@ -579,10 +709,12 @@ def narrate_start(log_path: str, offset: int, done: threading.Event, heartbeat=2
             if _active is bars:
                 _active = None
             return
-        if not bars.tty and time.time() - beat >= heartbeat:     # busy heartbeat: print only rows that moved
+        if (
+            not bars.tty and time.time() - beat >= heartbeat
+        ):  # busy heartbeat: print only rows that moved
             beat = time.time()
             for r in bars.moved_lines():
-                bars.say(r)                                        # prints nothing when no bytes moved
+                bars.say(r)  # prints nothing when no bytes moved
         if time.time() - last > heartbeat:
             last = time.time()
             bars.say(tagged("starting", f"{time.time() - t0:.0f}s"))

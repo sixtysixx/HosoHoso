@@ -71,12 +71,14 @@ def chat(
             }
         except urllib.error.HTTPError as exc:
             if exc.code != 429 and not 500 <= exc.code < 600:
-                raise SamplerError(f"request failed with HTTP {exc.code}: {exc.reason}") from exc
+                raise SamplerError(
+                    f"request failed with HTTP {exc.code}: {exc.reason}"
+                ) from exc
             last = exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             last = exc
         if attempt + 1 < retries:
-            time.sleep(min(2 ** attempt, 20))
+            time.sleep(min(2**attempt, 20))
     raise SamplerError(f"request failed after {retries} attempts: {last}")
 
 
@@ -94,5 +96,7 @@ def generate(
 
 
 def health(base_url: str = "http://127.0.0.1:8099", timeout: float = 10.0) -> dict:
-    with urllib.request.urlopen(base_url.rstrip("/") + "/health", timeout=timeout) as resp:
+    with urllib.request.urlopen(
+        base_url.rstrip("/") + "/health", timeout=timeout
+    ) as resp:
         return json.loads(resp.read().decode("utf-8"))

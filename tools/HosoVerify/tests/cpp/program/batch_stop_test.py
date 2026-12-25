@@ -12,6 +12,7 @@ prompt path, whose cells differ from the decode windows' in the last bits.
 For several stop points the test reads J tokens of a reply in slot 0, sends BSTOP, then sends the conversation as the
 client keeps it (the prompt, the J tokens, a token of its own) and checks that all but the tail is reused.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,7 +36,14 @@ def default_fixtures(model: str) -> Path:
 class Engine:
     def __init__(self, cmd: list[str], log_path: Path):
         self.log = open(log_path, "w")
-        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log, text=True, bufsize=1)
+        self.p = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=self.log,
+            text=True,
+            bufsize=1,
+        )
         while True:
             line = self.p.stdout.readline()
             if not line:
@@ -84,7 +92,9 @@ def admit(eng: Engine, ids: list[int], max_new: int) -> tuple[list[int], int]:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("engine")
     ap.add_argument("model")
     ap.add_argument("--fixtures", default="")
@@ -92,12 +102,32 @@ def main() -> int:
     if extra and extra[0] == "--":
         extra = extra[1:]
     fixtures = Path(args.fixtures) if args.fixtures else default_fixtures(args.model)
-    prompt = [int(t) for t in (fixtures / "conv.ids").read_text().splitlines()[0].split(",") if t.strip()][:200]
+    prompt = [
+        int(t)
+        for t in (fixtures / "conv.ids").read_text().splitlines()[0].split(",")
+        if t.strip()
+    ][:200]
 
     failures = 0
     with tempfile.TemporaryDirectory(prefix="hosohoso_batch_stop_") as tmp:
-        eng = Engine([args.engine, "--model", args.model, "--serve", "--max-running", "2", "--spec", "1",
-                      "--prompt-cache", "1", "--max-context", "4096", *extra], Path(tmp) / "engine.log")
+        eng = Engine(
+            [
+                args.engine,
+                "--model",
+                args.model,
+                "--serve",
+                "--max-running",
+                "2",
+                "--spec",
+                "1",
+                "--prompt-cache",
+                "1",
+                "--max-context",
+                "4096",
+                *extra,
+            ],
+            Path(tmp) / "engine.log",
+        )
         try:
             for j in STOPS:
                 toks, _ = admit(eng, prompt, 512)
@@ -116,8 +146,10 @@ def main() -> int:
                     pass
                 want = len(prompt) + j - 1
                 ok = reused >= want
-                print(f"stop after {j} tokens: continuation reused {reused} of {len(conversation) - 1} (at least {want}): "
-                      f"{'ok' if ok else 'FAIL'}")
+                print(
+                    f"stop after {j} tokens: continuation reused {reused} of {len(conversation) - 1} (at least {want}): "
+                    f"{'ok' if ok else 'FAIL'}"
+                )
                 failures += not ok
         finally:
             eng.stop()

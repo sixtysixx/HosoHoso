@@ -28,7 +28,9 @@ def test_entropy_uniform_higher_than_peaked() -> None:
     half = layer_entropy(_stats(np.array([1.0] * 32 + [0.0] * 32)))
     assert uniform["entropy"] == pytest.approx(1.0)
     assert peaked["entropy"] == pytest.approx(0.0)
-    assert half["entropy"] == pytest.approx(5.0 / 6.0)  # 32 equal bins out of 64 possible
+    assert half["entropy"] == pytest.approx(
+        5.0 / 6.0
+    )  # 32 equal bins out of 64 possible
     assert uniform["entropy"] - half["entropy"] == pytest.approx(1.0 / 6.0)
     one_hot = layer_entropy(_stats(np.array([1.0, 0.0, 0.0, 0.0])))
     assert one_hot["entropy"] == pytest.approx(0.0)
@@ -63,7 +65,9 @@ def test_allocate_layer_top_k_largest_remainder_and_clamps() -> None:
 
 def test_plan_utilization_budget_aware_of_layer_types() -> None:
     stats = [_stats(np.linspace(1.0, 0.1, 32)), _stats(np.ones(32))]
-    plan = plan_utilization(stats, top_k=2, n_experts=4, utilization_budget=6, min_k=1, max_k=4)
+    plan = plan_utilization(
+        stats, top_k=2, n_experts=4, utilization_budget=6, min_k=1, max_k=4
+    )
     assert sum(plan["top_k"]) == 6
     assert plan["top_k_sum"] == 6
     assert plan["utilization_budget"] == 6
@@ -91,6 +95,9 @@ def test_lora_config_router_only_all_layers(tmp_path: pathlib.Path) -> None:
     emitted = emit_lora_config(out, 2, source_arch="muse-glimmer", seed=1)
     loaded = json.loads(out.read_text(encoding="utf-8"))
     assert loaded == emitted
-    assert loaded["target_tensors"] == ["blk.0.ffn_gate_inp.weight", "blk.1.ffn_gate_inp.weight"]
+    assert loaded["target_tensors"] == [
+        "blk.0.ffn_gate_inp.weight",
+        "blk.1.ffn_gate_inp.weight",
+    ]
     with pytest.raises(ValueError):
         build_lora_config(0)

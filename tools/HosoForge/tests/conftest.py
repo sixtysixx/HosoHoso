@@ -11,7 +11,9 @@ if str(ROOT) not in sys.path:
 
 from hosoforge.convert import convert_model  # noqa: E402
 
-TINY_DIR = pathlib.Path(__file__).resolve().parents[1] / "hosoforge" / "examples" / "tiny"
+TINY_DIR = (
+    pathlib.Path(__file__).resolve().parents[1] / "hosoforge" / "examples" / "tiny"
+)
 
 
 @pytest.fixture(scope="session")
@@ -39,11 +41,21 @@ def tiny_calib(tiny_dir: pathlib.Path) -> pathlib.Path:
 
 
 @pytest.fixture(scope="session")
-def tiny_moe(tmp_path_factory: pytest.TempPathFactory, tiny_gguf: pathlib.Path,
-             tiny_calib: pathlib.Path) -> pathlib.Path:
+def tiny_moe(
+    tmp_path_factory: pytest.TempPathFactory,
+    tiny_gguf: pathlib.Path,
+    tiny_calib: pathlib.Path,
+) -> pathlib.Path:
     out = tmp_path_factory.mktemp("tiny_moe") / "tiny_moe.gguf"
     convert_model(
-        tiny_gguf, out, experts=4, top_k=2, shared_fraction=0.1, calib=tiny_calib,
-        router_mode="analytical", skip_vision=True, seed=7,
+        tiny_gguf,
+        out,
+        experts=4,
+        top_k=2,
+        shared_fraction=0.1,
+        calib=tiny_calib,
+        router_mode="analytical",
+        skip_vision=True,
+        seed=7,
     )
     return out

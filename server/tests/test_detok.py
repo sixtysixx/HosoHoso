@@ -1,12 +1,19 @@
 """The streaming detokenizer matches a whole re-decode (needs a pack's tokenizer; skipped without one)."""
+
 import random
 import sys
 import time
 import unittest
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -16,7 +23,9 @@ from server.util.text import Detokenizer  # noqa: E402
 
 
 def find_tokenizer():
-    cands = [str(p) for p in ROOT.glob("packs/*/tokenizer")] + [str(p) for p in ROOT.glob("pack/*/tokenizer")]
+    cands = [str(p) for p in ROOT.glob("packs/*/tokenizer")] + [
+        str(p) for p in ROOT.glob("pack/*/tokenizer")
+    ]
     for c in cands:
         if c and (Path(c) / "vocab.json").exists():
             return Path(c)
@@ -34,7 +43,7 @@ class OldDetokenizer:
         text = self.tok.decode(self.ids)
         if text.endswith("\ufffd"):
             return ""
-        delta, self.sent = text[self.sent:], len(text)
+        delta, self.sent = text[self.sent :], len(text)
         return delta
 
 
@@ -54,26 +63,43 @@ class Detok(unittest.TestCase):
         for i, t in enumerate(ids):
             old += a.push(t)
             new += b.push(t)
-            self.assertTrue(new.startswith(old), f"token {i} ({t}): behind the old stream")
-            self.assertTrue(self.tok.decode(ids[:i + 1]).startswith(new), f"token {i} ({t}): ahead of the ids")
+            self.assertTrue(
+                new.startswith(old), f"token {i} ({t}): behind the old stream"
+            )
+            self.assertTrue(
+                self.tok.decode(ids[: i + 1]).startswith(new),
+                f"token {i} ({t}): ahead of the ids",
+            )
         if not self.tok.decode(ids).endswith("�"):
             self.assertEqual(old, new)
 
     def test_text_with_split_characters(self):
-        text = ("Grüße aus Zürich! 你好，世界。日本語のテキスト 🌊🦊👩‍💻 and ASCII code: def f(x): return x**2\n" * 40)
+        text = (
+            "Grüße aus Zürich! 你好，世界。日本語のテキスト 🌊🦊👩‍💻 and ASCII code: def f(x): return x**2\n"
+            * 40
+        )
         self.same_stream(self.tok.encode(text))
 
     def test_random_ids_and_broken_bytes(self):
         rng = random.Random(5)
         n = len(self.tok.tokens)
-        for _ in range(20):   # random ids: split and invalid UTF-8 sequences everywhere (no U+FFFD token itself)
+        for _ in range(
+            20
+        ):  # random ids: split and invalid UTF-8 sequences everywhere (no U+FFFD token itself)
             ids = [rng.randrange(n) for _ in range(300)]
-            ids = [t for t in ids if "\ufffd" not in self.tok.decode([t], errors="strict" if False else "replace")
-                   or len(self.tok.token_bytes(t)) < 3]
+            ids = [
+                t
+                for t in ids
+                if "\ufffd"
+                not in self.tok.decode([t], errors="strict" if False else "replace")
+                or len(self.tok.token_bytes(t)) < 3
+            ]
             self.same_stream(ids)
 
     def test_constant_cost(self):
-        ids = self.tok.encode("The quick brown fox jumps over the lazy dog. " * 2000)[:16384]
+        ids = self.tok.encode("The quick brown fox jumps over the lazy dog. " * 2000)[
+            :16384
+        ]
         d = Detokenizer(self.tok)
         for t in ids[:1024]:
             d.push(t)
@@ -87,7 +113,9 @@ class Detok(unittest.TestCase):
         for t in ids[16000:16100]:
             d.push(t)
         late = time.perf_counter() - t0
-        self.assertLess(late / 100, 0.0002, "a token after 16K tokens costs more than 0.2 ms")
+        self.assertLess(
+            late / 100, 0.0002, "a token after 16K tokens costs more than 0.2 ms"
+        )
         self.assertLess(late, early * 5 + 0.002)
 
 
@@ -104,35 +132,88 @@ def real_tokenizer():
         else:
             import json
             import tokenizer as ST
+
             vocab = json.loads((t / "vocab.json").read_text(encoding="utf-8"))
             toks = [None] * len(vocab)
             for s, i in vocab.items():
                 toks[i] = s
-            _REAL.append(ST.Tokenizer(toks, (t / "merges.txt").read_text(encoding="utf-8").split("\n"),
-                                      json.loads((t / "token_type.json").read_text())))
+            _REAL.append(
+                ST.Tokenizer(
+                    toks,
+                    (t / "merges.txt").read_text(encoding="utf-8").split("\n"),
+                    json.loads((t / "token_type.json").read_text()),
+                )
+            )
     return _REAL[0]
 
 
 def random_text(rng, n_pieces=40):
     """Strings that make a pre-token piece long or awkward (CJK, combining marks, URLs, emoji, specials)."""
+
     def run(lo, hi, k):
         return "".join(chr(rng.randint(lo, hi)) for _ in range(k))
 
     kinds = [
-        lambda: run(0x4E00, 0x9FFF, rng.randint(1, 400)),                       # CJK
-        lambda: run(0xAC00, 0xD7A3, rng.randint(1, 200)),                       # Hangul syllables
-        lambda: "".join(chr(0x1100 + rng.randrange(19)) + chr(0x1161 + rng.randrange(21))
-                        for _ in range(rng.randint(1, 60))),                    # conjoining jamo
-        lambda: "".join(rng.choice("aeiouxyz") + run(0x0300, 0x036F, rng.randint(0, 4))
-                        for _ in range(rng.randint(1, 80))),                    # combining marks
-        lambda: "https://example.com/" + "/".join(run(0x61, 0x7A, rng.randint(1, 12))
-                                                  for _ in range(rng.randint(1, 20))) + "?q=" + run(0x30, 0x39, 8),
-        lambda: "".join(rng.choice(["var ", "a=", "b", "(", ")", "{", "}", ";", "function", "return", "x", "+",
-                                    "!0", "void 0", ",", ".", "[", "]", "=>", "&&"]) for _ in range(rng.randint(1, 300))),
+        lambda: run(0x4E00, 0x9FFF, rng.randint(1, 400)),  # CJK
+        lambda: run(0xAC00, 0xD7A3, rng.randint(1, 200)),  # Hangul syllables
+        lambda: "".join(
+            chr(0x1100 + rng.randrange(19)) + chr(0x1161 + rng.randrange(21))
+            for _ in range(rng.randint(1, 60))
+        ),  # conjoining jamo
+        lambda: "".join(
+            rng.choice("aeiouxyz") + run(0x0300, 0x036F, rng.randint(0, 4))
+            for _ in range(rng.randint(1, 80))
+        ),  # combining marks
+        lambda: "https://example.com/"
+        + "/".join(
+            run(0x61, 0x7A, rng.randint(1, 12)) for _ in range(rng.randint(1, 20))
+        )
+        + "?q="
+        + run(0x30, 0x39, 8),
+        lambda: "".join(
+            rng.choice(
+                [
+                    "var ",
+                    "a=",
+                    "b",
+                    "(",
+                    ")",
+                    "{",
+                    "}",
+                    ";",
+                    "function",
+                    "return",
+                    "x",
+                    "+",
+                    "!0",
+                    "void 0",
+                    ",",
+                    ".",
+                    "[",
+                    "]",
+                    "=>",
+                    "&&",
+                ]
+            )
+            for _ in range(rng.randint(1, 300))
+        ),
         lambda: run(0x30, 0x39, rng.randint(1, 50)),
-        lambda: rng.choice([" ", "  ", "\n", "\n\n", "\t", "\r\n", " \n "]) * rng.randint(1, 30),
-        lambda: rng.choice(["\U0001f600", "\U0001f30a", "\U0001f469‍\U0001f4bb", "é", "ß"]) * rng.randint(1, 30),
-        lambda: rng.choice(["<|im_end|>", "<|im_start|>", "<think>", "</think>", "<tool_call>", "<|im_sta"]),
+        lambda: rng.choice([" ", "  ", "\n", "\n\n", "\t", "\r\n", " \n "])
+        * rng.randint(1, 30),
+        lambda: rng.choice(
+            ["\U0001f600", "\U0001f30a", "\U0001f469‍\U0001f4bb", "é", "ß"]
+        )
+        * rng.randint(1, 30),
+        lambda: rng.choice(
+            [
+                "<|im_end|>",
+                "<|im_start|>",
+                "<think>",
+                "</think>",
+                "<tool_call>",
+                "<|im_sta",
+            ]
+        ),
         lambda: "a" * rng.randint(60, 300),
         lambda: run(0x20, 0x7E, rng.randint(1, 200)),
     ]
@@ -150,6 +231,7 @@ def encode_with(tok, text, parse_special, heap_min):
 def synthetic_tokenizer(seed=268, n_merges=1500):
     """A small byte-level BPE vocabulary learned from random_text, so the parity test runs without a pack."""
     import tokenizer as ST
+
     rng = random.Random(seed)
     tokens = sorted(set(ST.BYTE_TO_UNICODE.values()))
     have, merges = set(tokens), []
@@ -164,14 +246,20 @@ def synthetic_tokenizer(seed=268, n_merges=1500):
             continue
         i = rng.randrange(len(w) - 1)
         a, b = w[i], w[i + 1]
-        w[i:i + 2] = [a + b]                        # learn in place, so later merges build on earlier ones
+        w[i : i + 2] = [a + b]  # learn in place, so later merges build on earlier ones
         if a + b in have or f"{a} {b}" in merges:
             continue
         merges.append(f"{a} {b}")
         tokens.append(a + b)
         have.add(a + b)
     types = [1] * len(tokens)
-    for lit, ty in [("<|im_end|>", 3), ("<|im_start|>", 3), ("<think>", 4), ("</think>", 4), ("<tool_call>", 4)]:
+    for lit, ty in [
+        ("<|im_end|>", 3),
+        ("<|im_start|>", 3),
+        ("<think>", 4),
+        ("</think>", 4),
+        ("<tool_call>", 4),
+    ]:
         tokens.append(lit)
         types.append(ty)
     return ST.Tokenizer(tokens, merges, types)
@@ -182,6 +270,7 @@ class ThreadedEncode(unittest.TestCase):
 
     def test_threads_match_serial(self):
         import threading
+
         tok = synthetic_tokenizer()
         rng = random.Random(1385)
         texts = [random_text(rng, 6) for _ in range(40)]
@@ -194,7 +283,7 @@ class ThreadedEncode(unittest.TestCase):
                     for t, w in zip(texts, want):
                         if tok.encode(t) != w:
                             errors.append("mismatch")
-            except Exception as e:                  # noqa: BLE001
+            except Exception as e:  # noqa: BLE001
                 errors.append(repr(e))
 
         ts = [threading.Thread(target=work) for _ in range(8)]
@@ -211,18 +300,27 @@ class HeapBpe(unittest.TestCase):
     def parity(self, tok, texts):
         for k, text in enumerate(texts):
             for ps in (False, True):
-                old = encode_with(tok, text, ps, 10 ** 9)           # the scan for every word
-                self.assertEqual(encode_with(tok, text, ps, 0), old, f"text {k} parse_special={ps}")   # the heap
-                self.assertEqual(tok.encode(text, parse_special=ps), old, f"text {k} parse_special={ps}")
+                old = encode_with(tok, text, ps, 10**9)  # the scan for every word
+                self.assertEqual(
+                    encode_with(tok, text, ps, 0), old, f"text {k} parse_special={ps}"
+                )  # the heap
+                self.assertEqual(
+                    tok.encode(text, parse_special=ps),
+                    old,
+                    f"text {k} parse_special={ps}",
+                )
 
     def test_words_directly(self):
         tok = synthetic_tokenizer()
         rng = random.Random(1)
         import tokenizer as ST
+
         for _ in range(300):
-            for piece in ST.regex.compile(ST.QWEN35_PATTERN).findall(random_text(rng, 8)):
+            for piece in ST.regex.compile(ST.QWEN35_PATTERN).findall(
+                random_text(rng, 8)
+            ):
                 word = "".join(ST.BYTE_TO_UNICODE[b] for b in piece.encode("utf-8"))
-                tok.HEAP_MIN = 10 ** 9
+                tok.HEAP_MIN = 10**9
                 try:
                     old = tok._bpe(word)
                 finally:
@@ -232,22 +330,30 @@ class HeapBpe(unittest.TestCase):
     def test_synthetic_vocab(self):
         tok = synthetic_tokenizer()
         rng = random.Random(2)
-        self.parity(tok, [random_text(rng) for _ in range(60)] + ["a" * 5000, "ab" * 3000, ""])
+        self.parity(
+            tok, [random_text(rng) for _ in range(60)] + ["a" * 5000, "ab" * 3000, ""]
+        )
 
     @unittest.skipIf(find_tokenizer() is None, "no pack tokenizer here")
     def test_pack_vocab(self):
         tok = real_tokenizer()
         rng = random.Random(3)
-        fixed = ["你好，世界" * 150, "한국어 텍스트" * 100,
-                 "é́̂" * 200, "x" * 5000,
-                 "https://example.com/" + "a/b-c_d.e?f=g&h=i#j" * 60,
-                 "!function(e){var t={};function n(r){if(t[r])return t[r].exports}}" * 30,
-                 "<|im_start|>user\n日本語" * 40 + "<|im_end|><think>" + "漢" * 300]
+        fixed = [
+            "你好，世界" * 150,
+            "한국어 텍스트" * 100,
+            "é́̂" * 200,
+            "x" * 5000,
+            "https://example.com/" + "a/b-c_d.e?f=g&h=i#j" * 60,
+            "!function(e){var t={};function n(r){if(t[r])return t[r].exports}}" * 30,
+            "<|im_start|>user\n日本語" * 40 + "<|im_end|><think>" + "漢" * 300,
+        ]
         self.parity(tok, fixed + [random_text(rng) for _ in range(40)])
 
     def check_speed(self, tok):
         rng = random.Random(4)
-        text = "".join(chr(rng.randint(0x4E00, 0x9FFF)) for _ in range(8192))       # one 24K-byte piece
+        text = "".join(
+            chr(rng.randint(0x4E00, 0x9FFF)) for _ in range(8192)
+        )  # one 24K-byte piece
         t0 = time.perf_counter()
         ids = tok.encode(text)
         took = time.perf_counter() - t0

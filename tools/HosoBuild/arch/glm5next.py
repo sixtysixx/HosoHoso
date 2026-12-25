@@ -12,6 +12,7 @@ A layer is linear-attention (KDA: `attn_q/k/v` plus the `ssm_*` parts, whose dec
 gives it 1. Layers at or past `leading_dense_block_count` hold routed experts. Every layer but the drafter's carries the
 hyper-connection tensors (`hc_attn_*`, `hc_ffn_*`, four streams).
 """
+
 from __future__ import annotations
 
 from . import Arch, gguf_stem, register
@@ -47,26 +48,63 @@ NOT_GEOMETRY = frozenset()
 # what every layer carries, whatever its attention is
 COMMON_TENSORS = ("attn_norm.weight", "ffn_norm.weight", "attn_output.weight")
 # what a linear-attention layer of this model carries beyond its projections
-KDA_TENSORS = ("attn_q.weight", "attn_k.weight", "attn_v.weight",
-               "ssm_a", "ssm_beta.weight", "ssm_conv1d_q.weight", "ssm_conv1d_k.weight", "ssm_conv1d_v.weight",
-               "ssm_dt.bias", "ssm_f_a.weight", "ssm_f_b.weight", "ssm_g_a.weight", "ssm_g_b.weight", "ssm_norm.weight")
+KDA_TENSORS = (
+    "attn_q.weight",
+    "attn_k.weight",
+    "attn_v.weight",
+    "ssm_a",
+    "ssm_beta.weight",
+    "ssm_conv1d_q.weight",
+    "ssm_conv1d_k.weight",
+    "ssm_conv1d_v.weight",
+    "ssm_dt.bias",
+    "ssm_f_a.weight",
+    "ssm_f_b.weight",
+    "ssm_g_a.weight",
+    "ssm_g_b.weight",
+    "ssm_norm.weight",
+)
 # what a sparse-MLA layer carries beyond its output projection: the low-rank query, the compressed key/value, the indexer
-DSA_TENSORS = ("attn_q_a.weight", "attn_q_a_norm.weight", "attn_q_b.weight", "attn_kv_a_mqa.weight", "attn_kv_a_norm.weight",
-               "attn_k_b.weight", "attn_v_b.weight", "indexer.attn_q_b.weight", "indexer.attn_k.weight", "indexer.proj.weight",
-               "indexer.k_norm.weight", "indexer_compressor_gate.weight", "indexer_compressor_ape.weight")
+DSA_TENSORS = (
+    "attn_q_a.weight",
+    "attn_q_a_norm.weight",
+    "attn_q_b.weight",
+    "attn_kv_a_mqa.weight",
+    "attn_kv_a_norm.weight",
+    "attn_k_b.weight",
+    "attn_v_b.weight",
+    "indexer.attn_q_b.weight",
+    "indexer.attn_k.weight",
+    "indexer.proj.weight",
+    "indexer.k_norm.weight",
+    "indexer_compressor_gate.weight",
+    "indexer_compressor_ape.weight",
+)
 # the hyper-connection tensors, on every layer but the drafter's
-HC_TENSORS = ("hc_attn_base.weight", "hc_attn_fn.weight", "hc_attn_scale.weight",
-              "hc_ffn_base.weight", "hc_ffn_fn.weight", "hc_ffn_scale.weight")
+HC_TENSORS = (
+    "hc_attn_base.weight",
+    "hc_attn_fn.weight",
+    "hc_attn_scale.weight",
+    "hc_ffn_base.weight",
+    "hc_ffn_fn.weight",
+    "hc_ffn_scale.weight",
+)
 # a layer with routed experts also carries its shared experts, which the routed path adds to whatever the router picks
-SHEXP_TENSORS = ("ffn_gate_shexp.weight", "ffn_up_shexp.weight", "ffn_down_shexp.weight")
+SHEXP_TENSORS = (
+    "ffn_gate_shexp.weight",
+    "ffn_up_shexp.weight",
+    "ffn_down_shexp.weight",
+)
 
 
 class Glm5Next(Arch):
     name = "glm5next"
-    side_sections = False     # no hc8, no --mtp-source: the drafter is the GGUF's last block
-    mmproj_only = True        # `--mmproj` adds llama.cpp's glm5v projector GGUF (the side file of the release) as vision/mmproj
+    side_sections = (
+        False  # no hc8, no --mtp-source: the drafter is the GGUF's last block
+    )
+    mmproj_only = True  # `--mmproj` adds llama.cpp's glm5v projector GGUF (the side file of the release) as vision/mmproj
     projector_type = "glm5v"
-    sampling_kv = {}          # the GGUF carries general.sampling.temp and general.sampling.top_p
+    sampling_kv = {}  # the GGUF carries general.sampling.temp and general.sampling.top_p
 
     def mtp_layers(self, kv):
         n = int(kv[P + "block_count"])
@@ -82,20 +120,25 @@ class Glm5Next(Arch):
     def default_name(self, first_gguf, kv, sections_from=False):
         stem = gguf_stem(first_gguf)
         base = "GLM-5.3-Flash"
-        tail = stem[len(base):].strip("-_ ") if stem.startswith(base) else ""
+        tail = stem[len(base) :].strip("-_ ") if stem.startswith(base) else ""
         return f"{base} {tail}" if tail else base
 
     def check(self, kv, own, tensors=None):
         """The invariants the GGUF's own metadata can prove; the tensors each layer kind needs are checked in `meta_extra`,
         the first hook that sees them, so a source of the wrong shape is refused rather than converted into a bad pack."""
         from model_sections import ConvertError
+
         n = int(kv[P + "block_count"])
         kinds = kv.get(P + "attention.head_count_kv")
         if not isinstance(kinds, list) or len(kinds) != n:
-            raise ConvertError(f"attention.head_count_kv lists {len(kinds) if kinds else 0} layers, the model has {n}")
+            raise ConvertError(
+                f"attention.head_count_kv lists {len(kinds) if kinds else 0} layers, the model has {n}"
+            )
         if any(int(x) not in (0, 1) for x in kinds):
-            raise ConvertError(f"attention.head_count_kv holds {sorted({int(x) for x in kinds})}; a layer is "
-                               f"linear-attention (0) or sparse MLA (1)")
+            raise ConvertError(
+                f"attention.head_count_kv holds {sorted({int(x) for x in kinds})}; a layer is "
+                f"linear-attention (0) or sparse MLA (1)"
+            )
         dense = int(kv.get(P + "leading_dense_block_count", 0))
         if not 0 <= dense < n:
             raise ConvertError(f"leading_dense_block_count is {dense} of {n} layers")
@@ -103,18 +146,30 @@ class Glm5Next(Arch):
         if not mtp:
             raise ConvertError("the GGUF has no next-n block (the drafter)")
         if len(mtp) != 1 or mtp[0] != n - 1:
-            raise ConvertError(f"the drafter is block(s) {mtp}; expected the last block, {n - 1}")
-        if int(kv.get(P + "kda.head_dim", 0)) == 0 or int(kv.get(P + "ssm.conv_kernel", 0)) == 0:
+            raise ConvertError(
+                f"the drafter is block(s) {mtp}; expected the last block, {n - 1}"
+            )
+        if (
+            int(kv.get(P + "kda.head_dim", 0)) == 0
+            or int(kv.get(P + "ssm.conv_kernel", 0)) == 0
+        ):
             raise ConvertError("the GGUF lacks kda.head_dim or ssm.conv_kernel")
         if int(kv[P + "expert_used_count"]) > int(kv[P + "expert_count"]):
-            raise ConvertError(f"the router keeps {kv[P + 'expert_used_count']} of {kv[P + 'expert_count']} experts")
+            raise ConvertError(
+                f"the router keeps {kv[P + 'expert_used_count']} of {kv[P + 'expert_count']} experts"
+            )
         if int(kv.get(P + "attention.indexer.kpool", 0)) == 0:
-            raise ConvertError("the GGUF lacks attention.indexer.kpool (the indexer's key pooling)")
+            raise ConvertError(
+                "the GGUF lacks attention.indexer.kpool (the indexer's key pooling)"
+            )
         if int(kv.get(P + "hyper_connection.count", 0)) == 0:
-            raise ConvertError("the GGUF lacks hyper_connection.count (the number of hyper-connection streams)")
+            raise ConvertError(
+                "the GGUF lacks hyper_connection.count (the number of hyper-connection streams)"
+            )
 
     def meta_extra(self, kv, tensors, own):
         from model_sections import ConvertError
+
         n = int(kv[P + "block_count"])
         kinds = [int(x) for x in kv[P + "attention.head_count_kv"]]
         dense = int(kv.get(P + "leading_dense_block_count", 0))
@@ -129,20 +184,31 @@ class Glm5Next(Arch):
                 # and the tests' - asking for them here would refuse a source that converts fine.
                 continue
             kind = "linear-attention" if kinds[l] == 0 else "sparse MLA"
-            for s in (*COMMON_TENSORS, *(KDA_TENSORS if kinds[l] == 0 else DSA_TENSORS)):
+            for s in (
+                *COMMON_TENSORS,
+                *(KDA_TENSORS if kinds[l] == 0 else DSA_TENSORS),
+            ):
                 if m(l, s) not in names:
                     raise ConvertError(f"layer {l} is {kind} but has no {m(l, s)}")
             if l >= dense and shared > 0:
                 for s in SHEXP_TENSORS:
                     if m(l, s) not in names:
-                        raise ConvertError(f"layer {l} routes to experts and the model has {shared} shared expert(s), "
-                                           f"but it has no {m(l, s)}")
+                        raise ConvertError(
+                            f"layer {l} routes to experts and the model has {shared} shared expert(s), "
+                            f"but it has no {m(l, s)}"
+                        )
             for s in HC_TENSORS:
                 if m(l, s) not in names:
-                    raise ConvertError(f"layer {l} has no {m(l, s)} (the hyper-connection)")
+                    raise ConvertError(
+                        f"layer {l} has no {m(l, s)} (the hyper-connection)"
+                    )
         return {
             "arch": self.name,
-            "geometry": {k[len(P):]: v for k, v in kv.items() if k.startswith(P) and k[len(P):] not in NOT_GEOMETRY},
+            "geometry": {
+                k[len(P) :]: v
+                for k, v in kv.items()
+                if k.startswith(P) and k[len(P) :] not in NOT_GEOMETRY
+            },
         }
 
 

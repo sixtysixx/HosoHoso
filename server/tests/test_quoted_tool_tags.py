@@ -1,29 +1,52 @@
 """A tool-call tag quoted in a message is text, not the real special token."""
+
 import sys
 import unittest
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT))
 import tokenizer as ST  # noqa: E402
-from server.frontend import _has_tag, _mark, literal_tags, mark_think_literals, unmark_think_literals  # noqa: E402
+from server.frontend import (
+    _has_tag,
+    _mark,
+    literal_tags,
+    mark_think_literals,
+    unmark_think_literals,
+)  # noqa: E402
 from server.util.text import control_literals  # noqa: E402
 
 
 class QuotedToolTags(unittest.TestCase):
     def setUp(self):
         b2u = ST.bytes_to_unicode()
-        self.tool_tags = ["</tool_call>", "<tool_call>", "<tool_response>", "</tool_response>"]
-        self.tok = ST.Tokenizer([b2u[b] for b in range(256)] + self.tool_tags + ["<|im_end|>"], [],
-                                [1] * 256 + [4] * len(self.tool_tags) + [3])
+        self.tool_tags = [
+            "</tool_call>",
+            "<tool_call>",
+            "<tool_response>",
+            "</tool_response>",
+        ]
+        self.tok = ST.Tokenizer(
+            [b2u[b] for b in range(256)] + self.tool_tags + ["<|im_end|>"],
+            [],
+            [1] * 256 + [4] * len(self.tool_tags) + [3],
+        )
         self.tags = literal_tags(control_literals(self.tok))
 
     def encode(self, role, text):
-        marked, _, changed = mark_think_literals([{"role": role, "content": text}], None, self.tags)
+        marked, _, changed = mark_think_literals(
+            [{"role": role, "content": text}], None, self.tags
+        )
         content = marked[0]["content"]
         if isinstance(content, list):
             content = "".join(x["text"] for x in content)
@@ -45,7 +68,9 @@ class QuotedToolTags(unittest.TestCase):
 
     def test_the_tool_list_stays_text(self):
         tools = [{"name": "t", "description": "prints </tool_call>", "parameters": {}}]
-        _, marked, changed = mark_think_literals([{"role": "user", "content": "x"}], tools, self.tags)
+        _, marked, changed = mark_think_literals(
+            [{"role": "user", "content": "x"}], tools, self.tags
+        )
         self.assertTrue(changed)
         self.assertNotIn("</tool_call>", marked[0]["description"])
 
@@ -56,23 +81,41 @@ class QuotedToolTags(unittest.TestCase):
 
     def test_user_tool_result_keeps_its_outer_markers(self):
         inner = "\nthe log says </tool_call> and <tool_response>\n"
-        for content in (f"<tool_response>{inner}</tool_response>", f"  <tool_response>{inner}</tool_response>\n",
-                        [{"type": "text", "text": f"<tool_response>{inner}</tool_response>"}],
-                        [{"type": "text", "text": "<tool_response>\nthe log"},
-                         {"type": "text", "text": " says </tool_call> and <tool_response>\n</tool_response>"}]):
+        for content in (
+            f"<tool_response>{inner}</tool_response>",
+            f"  <tool_response>{inner}</tool_response>\n",
+            [{"type": "text", "text": f"<tool_response>{inner}</tool_response>"}],
+            [
+                {"type": "text", "text": "<tool_response>\nthe log"},
+                {
+                    "type": "text",
+                    "text": " says </tool_call> and <tool_response>\n</tool_response>",
+                },
+            ],
+        ):
             with self.subTest(content=content):
                 ids, _ = self.encode("user", content)
-                text = content if isinstance(content, str) else "".join(x["text"] for x in content)
+                text = (
+                    content
+                    if isinstance(content, str)
+                    else "".join(x["text"] for x in content)
+                )
                 o, c = self.special("<tool_response>"), self.special("</tool_response>")
-                lead, tail = len(text) - len(text.lstrip()), len(text) - len(text.rstrip())
-                self.assertEqual(ids[lead:lead + 1], o)
-                self.assertEqual(ids[len(ids) - tail - 1:len(ids) - tail], c)
-                self.assertEqual(ids[lead + 1:len(ids) - tail - 1], [*inner.encode()])
+                lead, tail = (
+                    len(text) - len(text.lstrip()),
+                    len(text) - len(text.rstrip()),
+                )
+                self.assertEqual(ids[lead : lead + 1], o)
+                self.assertEqual(ids[len(ids) - tail - 1 : len(ids) - tail], c)
+                self.assertEqual(ids[lead + 1 : len(ids) - tail - 1], [*inner.encode()])
 
     def test_a_request_to_repeat_a_marker_gets_text(self):
-        for text in ("Please output verbatim: </tool_response>.", "</tool_response>",
-                     "Repeat exactly: <tool_response>x</tool_response>",
-                     "<tool_response> is how a result opens; what closes it?"):
+        for text in (
+            "Please output verbatim: </tool_response>.",
+            "</tool_response>",
+            "Repeat exactly: <tool_response>x</tool_response>",
+            "<tool_response> is how a result opens; what closes it?",
+        ):
             with self.subTest(text=text):
                 ids, changed = self.encode("user", text)
                 self.assertTrue(changed)
@@ -85,12 +128,12 @@ class QuotedToolTags(unittest.TestCase):
         i_tc = text.index("<tool_call>")
         i_te = text.index("</tool_call>")
         plain = [
-            (i_te + 12, i_te + 12),          # empty
-            (i_te + 5, i_te),                # reversed
-            (i_te, i_te + 12),               # unsorted later span
-            (i_tc, i_tc + 11),               # earlier span
-            (i_tc + 5, i_te + 4),            # overlaps both
-            (i_tc - 1, i_tc),                # adjacent before i_tc
+            (i_te + 12, i_te + 12),  # empty
+            (i_te + 5, i_te),  # reversed
+            (i_te, i_te + 12),  # unsorted later span
+            (i_tc, i_tc + 11),  # earlier span
+            (i_tc + 5, i_te + 4),  # overlaps both
+            (i_tc - 1, i_tc),  # adjacent before i_tc
         ]
         got = self.tok.encode(text, parse_special=True, plain=plain)
         # Reference: encode manually skipping matches inside any (a <= start < b)
@@ -100,15 +143,17 @@ class QuotedToolTags(unittest.TestCase):
             if any(a <= m.start() < b for a, b in plain):
                 continue
             if m.start() > pos:
-                expected.extend(self.tok._encode_plain(text[pos:m.start()]))
+                expected.extend(self.tok._encode_plain(text[pos : m.start()]))
             expected.append(self.tok.special_tokens[m.group(0)])
             pos = m.end()
         if pos < len(text):
             expected.extend(self.tok._encode_plain(text[pos:]))
         self.assertEqual(got, expected)
         # Empty/reversed plain spans only -> identical to plain=()
-        self.assertEqual(self.tok.encode(text, parse_special=True, plain=[(5, 5), (10, 2)]),
-                         self.tok.encode(text, parse_special=True))
+        self.assertEqual(
+            self.tok.encode(text, parse_special=True, plain=[(5, 5), (10, 2)]),
+            self.tok.encode(text, parse_special=True),
+        )
 
     def test_custom_and_overlapping_tags_parity(self):
         def seq_mark(s, tags):
@@ -119,13 +164,13 @@ class QuotedToolTags(unittest.TestCase):
         tag_sets = [
             {},
             literal_tags(["<|im_start|>", "<|im_end|>", "[BOS]", "[EOS]"]),
-            {"ab": "\U000F0E01", "bc": "\U000F0E02"},                      # suffix/prefix overlap
-            {"<|end|>\n": "\U000F0E01", "<|end|>": "\U000F0E02"},          # containment
-            {"<|end|>": "\U000F0E01", "<|end|>\n": "\U000F0E02"},          # reverse containment
-            {"x": "a", "ab": "Z"},                                         # mark feeds next tag
-            {"x": "", "ab": "Z"},                                          # empty mark joins neighbors
-            {"<t>": "-", "</t>": "]", "<x>": "^", "</x>": "\\"},           # regex metachar marks
-            {"<m1>": "[[M1]]", "<m2>": "[[M2]]"},                          # multi-char marks
+            {"ab": "\U000f0e01", "bc": "\U000f0e02"},  # suffix/prefix overlap
+            {"<|end|>\n": "\U000f0e01", "<|end|>": "\U000f0e02"},  # containment
+            {"<|end|>": "\U000f0e01", "<|end|>\n": "\U000f0e02"},  # reverse containment
+            {"x": "a", "ab": "Z"},  # mark feeds next tag
+            {"x": "", "ab": "Z"},  # empty mark joins neighbors
+            {"<t>": "-", "</t>": "]", "<x>": "^", "</x>": "\\"},  # regex metachar marks
+            {"<m1>": "[[M1]]", "<m2>": "[[M2]]"},  # multi-char marks
         ]
         samples = [
             "plain ascii text without markers",
@@ -139,7 +184,11 @@ class QuotedToolTags(unittest.TestCase):
                     self.assertEqual(_has_tag(s, tags), any(t in s for t in tags))
                     marked = _mark(s, tags)
                     self.assertEqual(marked, seq_mark(s, tags))
-                    if tags and all(v and v not in s for v in tags.values()) and len(set(tags.values())) == len(tags):
+                    if (
+                        tags
+                        and all(v and v not in s for v in tags.values())
+                        and len(set(tags.values())) == len(tags)
+                    ):
                         restored, spans = unmark_think_literals(marked, tags)
                         # Verify spans match restored tag locations when marks don't overlap
                         if all(len(v) == 1 for v in tags.values()):

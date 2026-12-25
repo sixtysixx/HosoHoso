@@ -18,6 +18,7 @@ The checkpoint's shards are read in file order. With --stream-shards they may ar
 process downloads them in that order; a shard appears whole, as `hf download` writes it) and each is deleted once its
 tensors are in the pack, so the disk holds the pack and a shard or two rather than the whole checkpoint. Needs numpy.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -31,8 +32,14 @@ import time
 
 import numpy as np
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = pathlib.Path(__file__).resolve().parent
 for _p in (str(HERE.parent), str(HERE)):
@@ -45,38 +52,77 @@ from model_file import TENSOR_ALIGN, ModelFile  # noqa: E402
 
 MXFP4 = 39
 ENGRAM_ROW = 256
-ROLES = ("w1", "w3", "w2")           # gate, up, down
-EXPERT_RE = re.compile(r"^layers\.(\d+)\.ffn\.experts\.(\d+)\.(w[123])\.(weight|weight_scale|weight_scale_2|input_scale)$")
+ROLES = ("w1", "w3", "w2")  # gate, up, down
+EXPERT_RE = re.compile(
+    r"^layers\.(\d+)\.ffn\.experts\.(\d+)\.(w[123])\.(weight|weight_scale|weight_scale_2|input_scale)$"
+)
 ENGRAM_RE = re.compile(r"^layers\.(\d+)\.engram\.embed\.(weight|scale)$")
 # checkpoint tensor (without `layers.N.`) -> GGUF name (without `blk.N.`)
 LAYER = {
-    "attn.attn_sink": "attn_sinks.weight", "attn.wq_a.weight": "attn_q_a.weight", "attn.wq_b.weight": "attn_q_b.weight",
-    "attn.q_norm.weight": "attn_q_a_norm.weight", "attn.wkv.weight": "attn_kv.weight",
-    "attn.kv_norm.weight": "attn_kv_a_norm.weight", "attn.wo_a.weight": "attn_output_a.weight",
-    "attn.wo_b.weight": "attn_output_b.weight", "attn.compressor.wkv.weight": "attn_compressor_kv.weight",
-    "attn.compressor.wgate.weight": "attn_compressor_gate.weight", "attn.compressor.norm.weight": "attn_compressor_norm.weight",
-    "attn.indexer.wq_b.weight": "indexer.attn_q_b.weight", "attn.indexer.wk.weight": "indexer.attn_k.weight",
-    "attn.indexer.k_norm.weight": "indexer.k_norm.weight", "attn.indexer.weights_proj.weight": "indexer.proj.weight",
-    "attn_norm.weight": "attn_norm.weight", "ffn_norm.weight": "ffn_norm.weight", "ffn.gate.weight": "ffn_gate_inp.weight",
-    "ffn.gate.bias": "exp_probs_b.bias", "ffn.gate.bias_vl": "exp_probs_b_vl.bias",
-    "ffn.shared_experts.w1.weight": "ffn_gate_shexp.weight", "ffn.shared_experts.w3.weight": "ffn_up_shexp.weight",
-    "ffn.shared_experts.w2.weight": "ffn_down_shexp.weight", "engram.wkv.weight": "engram_kv.weight",
-    "hc_attn_fn": "hc_attn_fn.weight", "hc_attn_base": "hc_attn_base.weight", "hc_attn_scale": "hc_attn_scale.weight",
-    "hc_ffn_fn": "hc_ffn_fn.weight", "hc_ffn_base": "hc_ffn_base.weight", "hc_ffn_scale": "hc_ffn_scale.weight",
+    "attn.attn_sink": "attn_sinks.weight",
+    "attn.wq_a.weight": "attn_q_a.weight",
+    "attn.wq_b.weight": "attn_q_b.weight",
+    "attn.q_norm.weight": "attn_q_a_norm.weight",
+    "attn.wkv.weight": "attn_kv.weight",
+    "attn.kv_norm.weight": "attn_kv_a_norm.weight",
+    "attn.wo_a.weight": "attn_output_a.weight",
+    "attn.wo_b.weight": "attn_output_b.weight",
+    "attn.compressor.wkv.weight": "attn_compressor_kv.weight",
+    "attn.compressor.wgate.weight": "attn_compressor_gate.weight",
+    "attn.compressor.norm.weight": "attn_compressor_norm.weight",
+    "attn.indexer.wq_b.weight": "indexer.attn_q_b.weight",
+    "attn.indexer.wk.weight": "indexer.attn_k.weight",
+    "attn.indexer.k_norm.weight": "indexer.k_norm.weight",
+    "attn.indexer.weights_proj.weight": "indexer.proj.weight",
+    "attn_norm.weight": "attn_norm.weight",
+    "ffn_norm.weight": "ffn_norm.weight",
+    "ffn.gate.weight": "ffn_gate_inp.weight",
+    "ffn.gate.bias": "exp_probs_b.bias",
+    "ffn.gate.bias_vl": "exp_probs_b_vl.bias",
+    "ffn.shared_experts.w1.weight": "ffn_gate_shexp.weight",
+    "ffn.shared_experts.w3.weight": "ffn_up_shexp.weight",
+    "ffn.shared_experts.w2.weight": "ffn_down_shexp.weight",
+    "engram.wkv.weight": "engram_kv.weight",
+    "hc_attn_fn": "hc_attn_fn.weight",
+    "hc_attn_base": "hc_attn_base.weight",
+    "hc_attn_scale": "hc_attn_scale.weight",
+    "hc_ffn_fn": "hc_ffn_fn.weight",
+    "hc_ffn_base": "hc_ffn_base.weight",
+    "hc_ffn_scale": "hc_ffn_scale.weight",
 }
-GLOBAL = {"embed.weight": "token_embd.weight", "head.weight": "output.weight", "norm.weight": "output_norm.weight"}
-ENGRAM_GATE = ("engram.q_weight", "engram.k_weight")   # their product is the GGUF engram_gate.weight
-SKIP = re.compile(r"^(mtp\.|vision\.|aligner\.|image_)")   # the drafter and the vision encoder come from BASE
+GLOBAL = {
+    "embed.weight": "token_embd.weight",
+    "head.weight": "output.weight",
+    "norm.weight": "output_norm.weight",
+}
+ENGRAM_GATE = (
+    "engram.q_weight",
+    "engram.k_weight",
+)  # their product is the GGUF engram_gate.weight
+SKIP = re.compile(
+    r"^(mtp\.|vision\.|aligner\.|image_)"
+)  # the drafter and the vision encoder come from BASE
 TYPE_ID = {"F32": 0, "Q8_0": 8, "BF16": 30}
-QUANTIZED = {"Q8_0", "Q6_K", "Q5_K", "Q4_K", "IQ4_XS", "IQ4_NL"}   # BASE types the checkpoint's tensor becomes Q8_0 for
+QUANTIZED = {
+    "Q8_0",
+    "Q6_K",
+    "Q5_K",
+    "Q4_K",
+    "IQ4_XS",
+    "IQ4_NL",
+}  # BASE types the checkpoint's tensor becomes Q8_0 for
 ROWS_PER_JOB = 1 << 13
 ENGRAM_ROWS_PER_JOB = 1 << 20
-CHECK_RMS = 0.15                     # a tensor further than this from BASE's (relative RMS) is a layout error
+CHECK_RMS = (
+    0.15  # a tensor further than this from BASE's (relative RMS) is a layout error
+)
 METHODS = {
     "fp8_q8_0": "E4M3 code x 2^(E8M0 - 127) per 32 x 32 block (exact in f32), then Q8_0 (ggml reference rounding)",
     "fp8_bf16": "E4M3 code x 2^(E8M0 - 127) per 32 x 32 block, exact in BF16",
     "bf16_q8_0": "BF16 to Q8_0 (ggml reference rounding)",
-    "bf16": "as stored", "f32": "as stored", "bf16_f32": "BF16 widened to F32 (exact)",
+    "bf16": "as stored",
+    "f32": "as stored",
+    "bf16_f32": "BF16 widened to F32 (exact)",
     "gate_product": "q_weight x k_weight, exact in F32",
 }
 
@@ -85,7 +131,7 @@ def _e4m3_table() -> np.ndarray:
     t = np.zeros(256, np.float32)
     for b in range(256):
         e, m = (b >> 3) & 15, b & 7
-        v = m / 8 * 2.0 ** -6 if e == 0 else (1 + m / 8) * 2.0 ** (e - 7)
+        v = m / 8 * 2.0**-6 if e == 0 else (1 + m / 8) * 2.0 ** (e - 7)
         t[b] = -v if b >> 7 else v
     t[0x7F] = t[0xFF] = np.nan
     return t
@@ -102,7 +148,7 @@ def fp8_values(codes: np.ndarray, scales: np.ndarray, skip: int = 0) -> np.ndarr
         raise S.ConvertError("a NaN E4M3 weight or E8M0 block scale")
     n, c = codes.shape
     s = np.ldexp(np.float32(1), scales.astype(np.int32) - 127).astype(np.float32)
-    return v * np.repeat(np.repeat(s, 32, 0)[skip:skip + n], 32, 1)[:, :c]
+    return v * np.repeat(np.repeat(s, 32, 0)[skip : skip + n], 32, 1)[:, :c]
 
 
 def mxfp4_rows(codes: np.ndarray, scales: np.ndarray) -> np.ndarray:
@@ -111,10 +157,16 @@ def mxfp4_rows(codes: np.ndarray, scales: np.ndarray) -> np.ndarray:
     and high nibble value j + 16."""
     rows = codes.shape[0]
     nb = ENGRAM_ROW // 32
-    c64 = np.ascontiguousarray(codes, dtype=np.uint8).view(np.uint64).reshape(rows, nb, 2)
+    c64 = (
+        np.ascontiguousarray(codes, dtype=np.uint8).view(np.uint64).reshape(rows, nb, 2)
+    )
     lo, hi = c64[..., 0], c64[..., 1]
-    ev = (lo & np.uint64(0x0F0F0F0F0F0F0F0F)) | ((hi & np.uint64(0x0F0F0F0F0F0F0F0F)) << np.uint64(4))
-    od = ((lo >> np.uint64(4)) & np.uint64(0x0F0F0F0F0F0F0F0F)) | (hi & np.uint64(0xF0F0F0F0F0F0F0F0))
+    ev = (lo & np.uint64(0x0F0F0F0F0F0F0F0F)) | (
+        (hi & np.uint64(0x0F0F0F0F0F0F0F0F)) << np.uint64(4)
+    )
+    od = ((lo >> np.uint64(4)) & np.uint64(0x0F0F0F0F0F0F0F0F)) | (
+        hi & np.uint64(0xF0F0F0F0F0F0F0F0)
+    )
     out = np.empty((rows, nb, 17), np.uint8)
     out[..., 0] = scales
     q = out[..., 1:].reshape(rows, nb, 8, 2)
@@ -123,8 +175,12 @@ def mxfp4_rows(codes: np.ndarray, scales: np.ndarray) -> np.ndarray:
     return out.reshape(-1)
 
 
-MXFP4_VALUES = np.array([0, .5, 1, 1.5, 2, 3, 4, 6, 0, -.5, -1, -1.5, -2, -3, -4, -6], np.float32)
-MXFP4_CODES = MXFP4_VALUES * np.float32(2)     # the engine's kvalues_fp4: e2m1 doubled, against the halved scale
+MXFP4_VALUES = np.array(
+    [0, 0.5, 1, 1.5, 2, 3, 4, 6, 0, -0.5, -1, -1.5, -2, -3, -4, -6], np.float32
+)
+MXFP4_CODES = MXFP4_VALUES * np.float32(
+    2
+)  # the engine's kvalues_fp4: e2m1 doubled, against the halved scale
 
 
 def mxfp4_values(rows: np.ndarray) -> np.ndarray:
@@ -133,7 +189,9 @@ def mxfp4_values(rows: np.ndarray) -> np.ndarray:
     inf."""
     b = rows.reshape(-1, ENGRAM_ROW // 32, 17)
     with np.errstate(over="ignore"):
-        d = np.ldexp(np.float32(1), b[..., 0].astype(np.int32) - 128).astype(np.float32)[..., None]
+        d = np.ldexp(np.float32(1), b[..., 0].astype(np.int32) - 128).astype(
+            np.float32
+        )[..., None]
         q = b[..., 1:]
         v = np.concatenate([MXFP4_CODES[q & 15], MXFP4_CODES[q >> 4]], axis=-1) * d
     return v.reshape(-1, ENGRAM_ROW)
@@ -157,14 +215,18 @@ def pack_values(type_name: str, raw: np.ndarray) -> np.ndarray:
     if type_name == "F8_E4M3_RAW":
         return e4m3_scaled_values(raw)
     try:
-        return ggufq.dequantize(raw, ggufq.GGMLQuantizationType[type_name]).astype(np.float32)
+        return ggufq.dequantize(raw, ggufq.GGMLQuantizationType[type_name]).astype(
+            np.float32
+        )
     except KeyError:
         raise S.ConvertError(f"no decoder for {type_name}")
 
 
 def _engram_job(args):
     w_path, w_off, s_path, s_off, r0, n = args
-    codes = np.fromfile(w_path, np.uint8, n * 128, offset=w_off + r0 * 128).reshape(n, 128)
+    codes = np.fromfile(w_path, np.uint8, n * 128, offset=w_off + r0 * 128).reshape(
+        n, 128
+    )
     scales = np.fromfile(s_path, np.uint8, n * 8, offset=s_off + r0 * 8).reshape(n, 8)
     if (scales == 255).any():
         return f"{pathlib.Path(s_path).name}: an Engram scale is NaN"
@@ -176,13 +238,19 @@ def _dense_job(args):
     w_path, w_off, dt, c, s_path, s_off, how, r0, n = args
     try:
         if dt == "F8_E4M3":
-            codes = np.fromfile(w_path, np.uint8, n * c, offset=w_off + r0 * c).reshape(n, c)
+            codes = np.fromfile(w_path, np.uint8, n * c, offset=w_off + r0 * c).reshape(
+                n, c
+            )
             sc_cols = (c + 31) // 32
             b0, b1 = r0 // 32, (r0 + n + 31) // 32
-            sc = np.fromfile(s_path, np.uint8, (b1 - b0) * sc_cols, offset=s_off + b0 * sc_cols).reshape(b1 - b0, sc_cols)
+            sc = np.fromfile(
+                s_path, np.uint8, (b1 - b0) * sc_cols, offset=s_off + b0 * sc_cols
+            ).reshape(b1 - b0, sc_cols)
             x = fp8_values(codes, sc, r0 - b0 * 32)
         else:
-            x = S._bf16_to_f32(np.fromfile(w_path, "<u2", n * c, offset=w_off + r0 * c * 2)).reshape(n, c)
+            x = S._bf16_to_f32(
+                np.fromfile(w_path, "<u2", n * c, offset=w_off + r0 * c * 2)
+            ).reshape(n, c)
     except S.ConvertError as e:
         return str(e)
     if not np.isfinite(x).all():
@@ -205,7 +273,9 @@ class Shards:
             if not (self.dir / f).is_file():
                 raise S.ConvertError(f"{self.dir / f} not found")
         self.config = json.loads((self.dir / "config.json").read_text(encoding="utf-8"))
-        self.where = json.loads((self.dir / "model.safetensors.index.json").read_text(encoding="utf-8"))["weight_map"]
+        self.where = json.loads(
+            (self.dir / "model.safetensors.index.json").read_text(encoding="utf-8")
+        )["weight_map"]
         self.heads: dict[str, tuple[dict, int]] = {}
         self.records: list[dict] = []
 
@@ -233,7 +303,9 @@ class Shards:
     def need(self, name, dtype, shape=None):
         _, _, dt, sh, _ = self.t(name)
         if dt != dtype or (shape is not None and sh != list(shape)):
-            raise S.ConvertError(f"{name} is {dt} {sh}, expected {dtype} {list(shape) if shape is not None else ''}")
+            raise S.ConvertError(
+                f"{name} is {dt} {sh}, expected {dtype} {list(shape) if shape is not None else ''}"
+            )
 
     def release(self, f: str):
         if self.stream:
@@ -245,14 +317,28 @@ class Plan:
 
     def __init__(self, ck: Shards, base_meta: dict):
         tc = ck.config.get("text_config", ck.config)
-        self.n_layers, self.n_expert = int(tc["num_hidden_layers"]), int(tc["n_routed_experts"])
+        self.n_layers, self.n_expert = (
+            int(tc["num_hidden_layers"]),
+            int(tc["n_routed_experts"]),
+        )
         self.h, self.ff = int(tc["hidden_size"]), int(tc["moe_intermediate_size"])
         geo = base_meta["geometry"]
         mine = (self.n_layers, self.n_expert, self.h, self.ff)
-        theirs = (geo.get("block_count"), geo.get("expert_count"), geo.get("embedding_length"), geo.get("expert_feed_forward_length"))
+        theirs = (
+            geo.get("block_count"),
+            geo.get("expert_count"),
+            geo.get("embedding_length"),
+            geo.get("expert_feed_forward_length"),
+        )
         if mine != theirs:
-            raise S.ConvertError(f"the checkpoint is {mine} (layers, experts, hidden, expert FF), BASE {theirs}")
-        self.blob = 2 * self.ff * S.nvfp4_row_bytes(self.h) + self.h * S.nvfp4_row_bytes(self.ff) + S.NVFP4_TAIL
+            raise S.ConvertError(
+                f"the checkpoint is {mine} (layers, experts, hidden, expert FF), BASE {theirs}"
+            )
+        self.blob = (
+            2 * self.ff * S.nvfp4_row_bytes(self.h)
+            + self.h * S.nvfp4_row_bytes(self.ff)
+            + S.NVFP4_TAIL
+        )
         self.layer_file = {}
         for name, f in ck.where.items():
             m = EXPERT_RE.match(name)
@@ -262,13 +348,17 @@ class Plan:
             if l >= self.n_layers or e >= self.n_expert:
                 raise S.ConvertError(f"unexpected expert tensor {name}")
             if self.layer_file.setdefault(l, f) != f:
-                raise S.ConvertError(f"layer {l}'s experts span two shards ({self.layer_file[l]}, {f})")
+                raise S.ConvertError(
+                    f"layer {l}'s experts span two shards ({self.layer_file[l]}, {f})"
+                )
         if sorted(self.layer_file) != list(range(self.n_layers)):
             raise S.ConvertError("the checkpoint lacks the experts of some layers")
         files = [self.layer_file[l] for l in range(self.n_layers)]
         if files != sorted(files) or len(set(files)) != len(files):
-            raise S.ConvertError("each layer's experts are read from a shard of their own, in file order")
-        self.tensors: dict[str, tuple] = {}     # GGUF name -> (how, source names)
+            raise S.ConvertError(
+                "each layer's experts are read from a shard of their own, in file order"
+            )
+        self.tensors: dict[str, tuple] = {}  # GGUF name -> (how, source names)
         engram_w: dict[int, str] = {}
         engram_s: dict[int, str] = {}
         need = set(files)
@@ -290,8 +380,13 @@ class Plan:
                 gate.setdefault(int(m.group(1)), []).append(name)
                 need.add(f)
                 continue
-            gname = (f"blk.{m.group(1)}.{LAYER[m.group(2)]}" if m and m.group(2) in LAYER else
-                     GLOBAL.get(name) if not m else None)
+            gname = (
+                f"blk.{m.group(1)}.{LAYER[m.group(2)]}"
+                if m and m.group(2) in LAYER
+                else GLOBAL.get(name)
+                if not m
+                else None
+            )
             if gname is None:
                 unknown.append(name)
                 continue
@@ -301,24 +396,42 @@ class Plan:
                 need.add(ck.where[name[:-7] + ".scale"])
         for l, names in gate.items():
             if len(names) != 2:
-                raise S.ConvertError(f"layer {l}: incomplete engram gate weights {names}")
-            self.tensors[f"blk.{l}.engram_gate.weight"] = ("gate_product", sorted(names, key=lambda n: n.endswith("k_weight")))
+                raise S.ConvertError(
+                    f"layer {l}: incomplete engram gate weights {names}"
+                )
+            self.tensors[f"blk.{l}.engram_gate.weight"] = (
+                "gate_product",
+                sorted(names, key=lambda n: n.endswith("k_weight")),
+            )
         if unknown:
-            raise S.ConvertError("checkpoint tensors with no GGUF counterpart: " + ", ".join(sorted(unknown)[:8]))
-        missing = sorted(set(base_t) - set(self.tensors) - {base_meta["engram"]["tensor"]})
+            raise S.ConvertError(
+                "checkpoint tensors with no GGUF counterpart: "
+                + ", ".join(sorted(unknown)[:8])
+            )
+        missing = sorted(
+            set(base_t) - set(self.tensors) - {base_meta["engram"]["tensor"]}
+        )
         extra = sorted(set(self.tensors) - set(base_t))
         if missing or extra:
-            raise S.ConvertError(f"the checkpoint's tensors differ from BASE's: missing {missing[:8]}, extra {extra[:8]}")
+            raise S.ConvertError(
+                f"the checkpoint's tensors differ from BASE's: missing {missing[:8]}, extra {extra[:8]}"
+            )
         if set(engram_w) != set(engram_s):
             raise S.ConvertError("an Engram layer lacks its weight or scale tensor")
-        self.engram: list[tuple[int, str]] = sorted((l, max(engram_w[l], engram_s[l])) for l in engram_w)
+        self.engram: list[tuple[int, str]] = sorted(
+            (l, max(engram_w[l], engram_s[l])) for l in engram_w
+        )
         if [l for l, _ in self.engram] != list(base_meta["engram"]["ple.layers"]):
-            raise S.ConvertError(f"the checkpoint's Engram layers {[l for l, _ in self.engram]} are not BASE's")
+            raise S.ConvertError(
+                f"the checkpoint's Engram layers {[l for l, _ in self.engram]} are not BASE's"
+            )
         self.files = sorted(need)
         last = self.files.index(files[-1])
-        self.before, self.after = self.files[:last + 1], self.files[last + 1:]
+        self.before, self.after = self.files[: last + 1], self.files[last + 1 :]
         if any(f in self.before for _, f in self.engram):
-            raise S.ConvertError("an Engram table comes before the last layer's experts in file order")
+            raise S.ConvertError(
+                "an Engram table comes before the last layer's experts in file order"
+            )
         order = {f: i for i, f in enumerate(self.files)}
         last_use = dict(order)
         self.tensor_shard: dict[str, str] = {}
@@ -344,7 +457,10 @@ class Plan:
             self.release_at.setdefault(self.files[idx], []).append(u)
 
     def layout(self):
-        return [(l, S.NVFP4, S.NVFP4, l * self.blob * self.n_expert, self.blob) for l in range(self.n_layers)]
+        return [
+            (l, S.NVFP4, S.NVFP4, l * self.blob * self.n_expert, self.blob)
+            for l in range(self.n_layers)
+        ]
 
 
 def gguf_how(src_dtype: str, base_type: str) -> tuple[str, str]:
@@ -355,7 +471,9 @@ def gguf_how(src_dtype: str, base_type: str) -> tuple[str, str]:
         return ("fp8_bf16" if src_dtype == "F8_E4M3" else "bf16"), "BF16"
     if base_type == "F32":
         return ("f32" if src_dtype == "F32" else "bf16_f32"), "F32"
-    raise S.ConvertError(f"no conversion of {src_dtype} to a tensor BASE keeps as {base_type}")
+    raise S.ConvertError(
+        f"no conversion of {src_dtype} to a tensor BASE keeps as {base_type}"
+    )
 
 
 class Converter:
@@ -364,8 +482,12 @@ class Converter:
         self.ck = Shards(a.checkpoint, a.stream_shards, record)
         self.plan = Plan(self.ck, base_meta)
         self.spool = pathlib.Path(tempfile.mkdtemp(prefix="ds41-dense-"))
-        self.out: dict[str, tuple[str, int, str]] = {}   # GGUF name -> (spool file, bytes, stored type)
-        self.half: dict[str, np.ndarray] = {}            # cross-shard gate_product halves waiting on their partner
+        self.out: dict[
+            str, tuple[str, int, str]
+        ] = {}  # GGUF name -> (spool file, bytes, stored type)
+        self.half: dict[
+            str, np.ndarray
+        ] = {}  # cross-shard gate_product halves waiting on their partner
         self.records: list[dict] = []
 
     # ---------------------------------------------------------------- the other tensors
@@ -382,33 +504,53 @@ class Converter:
                 if all(n in self.half for n in srcs):
                     q, k = self.half.pop(srcs[0]), self.half.pop(srcs[1])
                     x = (q * k).astype("<f4")
-                    self.put(gname, x.tobytes(), "F32", how, srcs, list(reversed(q.shape)))
+                    self.put(
+                        gname, x.tobytes(), "F32", how, srcs, list(reversed(q.shape))
+                    )
                 continue
             if self.plan.tensor_shard[gname] != f:
                 continue
             path, off, dt, shape, _ = self.ck.t(srcs[0])
             if list(reversed(shape)) != [int(d) for d in bt["shape"]]:
-                raise S.ConvertError(f"{srcs[0]} {shape} does not match BASE's {gname} {bt['shape']}")
+                raise S.ConvertError(
+                    f"{srcs[0]} {shape} does not match BASE's {gname} {bt['shape']}"
+                )
             method, ty = gguf_how(dt, bt["type"])
             if len(shape) != 2 or method in ("f32", "bf16_f32"):
                 x = self.ck_values(srcs[0])
                 data = x.astype("<f4").tobytes() if ty == "F32" else None
                 if data is None:
-                    raise S.ConvertError(f"{srcs[0]}: a {len(shape)}-D tensor that BASE keeps as {ty}")
+                    raise S.ConvertError(
+                        f"{srcs[0]}: a {len(shape)}-D tensor that BASE keeps as {ty}"
+                    )
                 self.put(gname, data, ty, method, srcs, list(reversed(shape)))
                 continue
             if dt == "F8_E4M3":
                 s_name = srcs[0][:-7] + ".scale"
                 if s_name not in self.ck.where:
                     raise S.ConvertError(f"{srcs[0]} is F8_E4M3 and has no {s_name}")
-                self.ck.need(s_name, "F8_E8M0", [(shape[0] + 31) // 32, (shape[1] + 31) // 32])
+                self.ck.need(
+                    s_name, "F8_E8M0", [(shape[0] + 31) // 32, (shape[1] + 31) // 32]
+                )
                 s_path, s_off = self.ck.t(s_name)[:2]
             elif dt == "BF16":
                 s_path, s_off = "", 0
             else:
                 raise S.ConvertError(f"{srcs[0]} is {dt}")
-            jobs = [(path, off, dt, shape[1], s_path, s_off, method, r, min(ROWS_PER_JOB, shape[0] - r))
-                    for r in range(0, shape[0], ROWS_PER_JOB)]
+            jobs = [
+                (
+                    path,
+                    off,
+                    dt,
+                    shape[1],
+                    s_path,
+                    s_off,
+                    method,
+                    r,
+                    min(ROWS_PER_JOB, shape[0] - r),
+                )
+                for r in range(0, shape[0], ROWS_PER_JOB)
+            ]
             p = self.spool / gname
             n = 0
             with open(p, "wb") as fo:
@@ -418,7 +560,15 @@ class Converter:
                     fo.write(b)
                     n += len(b)
             self.out[gname] = (str(p), n, ty)
-            self.records.append({"name": gname, "from": srcs, "src_type": dt, "dst_type": ty, "method": method})
+            self.records.append(
+                {
+                    "name": gname,
+                    "from": srcs,
+                    "src_type": dt,
+                    "dst_type": ty,
+                    "method": method,
+                }
+            )
             self.check(gname)
 
     def ck_values(self, name) -> np.ndarray:
@@ -436,14 +586,20 @@ class Converter:
         p = self.spool / gname
         p.write_bytes(data)
         self.out[gname] = (str(p), len(data), ty)
-        self.records.append({"name": gname, "from": srcs, "dst_type": ty, "method": method})
+        self.records.append(
+            {"name": gname, "from": srcs, "dst_type": ty, "method": method}
+        )
         self.check(gname)
 
     def base_values(self, gname, rows: int | None = None) -> np.ndarray:
         bt = self.base_meta["tensors"][gname]
         off, _ = self.base.section(bt.get("section", "gguf"))
         ne0 = int(bt["shape"][0])
-        n = bt["bytes"] if rows is None else bt["bytes"] // int(np.prod(bt["shape"][1:] or [1])) * rows
+        n = (
+            bt["bytes"]
+            if rows is None
+            else bt["bytes"] // int(np.prod(bt["shape"][1:] or [1])) * rows
+        )
         raw = np.fromfile(self.base.path, np.uint8, n, offset=off + bt["offset"])
         return pack_values(bt["type"], raw).reshape(-1, ne0)
 
@@ -453,12 +609,16 @@ class Converter:
         bt = self.base_meta["tensors"][gname]
         ne0 = int(bt["shape"][0])
         rows = min(int(np.prod(bt["shape"][1:] or [1])), 4096)
-        raw = np.fromfile(p, np.uint8, min(n, n // int(np.prod(bt["shape"][1:] or [1])) * rows))
+        raw = np.fromfile(
+            p, np.uint8, min(n, n // int(np.prod(bt["shape"][1:] or [1])) * rows)
+        )
         mine = pack_values(ty, raw).astype(np.float64).reshape(-1, ne0)
         theirs = self.base_values(gname, rows).astype(np.float64)
-        d = float(np.sqrt(((mine - theirs) ** 2).sum() / max((theirs ** 2).sum(), 1e-30)))
+        d = float(np.sqrt(((mine - theirs) ** 2).sum() / max((theirs**2).sum(), 1e-30)))
         if not d < CHECK_RMS:
-            raise S.ConvertError(f"{gname}: {d:.3f} relative RMS from BASE's {bt['type']} values; a layout error")
+            raise S.ConvertError(
+                f"{gname}: {d:.3f} relative RMS from BASE's {bt['type']} values; a layout error"
+            )
         self.records[-1]["rel_rms_vs_sections_from"] = round(d, 5)
 
     # ---------------------------------------------------------------- experts and Engram
@@ -477,10 +637,22 @@ class Converter:
                         ck.need(p + "weight", "U8", (rows, cols // 2))
                         ck.need(p + "weight_scale", "F8_E4M3", (rows, cols // 16))
                         ck.need(p + "weight_scale_2", "F32", ())
-                        w, s, t = (ck.t(p + k) for k in ("weight", "weight_scale", "weight_scale_2"))
-                        ex.append(((pathlib.Path(w[0]), w[1], w[3]), (pathlib.Path(s[0]), s[1], s[3]), (pathlib.Path(t[0]), t[1])))
+                        w, s, t = (
+                            ck.t(p + k)
+                            for k in ("weight", "weight_scale", "weight_scale_2")
+                        )
+                        ex.append(
+                            (
+                                (pathlib.Path(w[0]), w[1], w[3]),
+                                (pathlib.Path(s[0]), s[1], s[3]),
+                                (pathlib.Path(t[0]), t[1]),
+                            )
+                        )
                     entries.append(ex)
-                jobs = ((entries[s:s + 16], min(16, P.n_expert - s)) for s in range(0, P.n_expert, 16))
+                jobs = (
+                    (entries[s : s + 16], min(16, P.n_expert - s))
+                    for s in range(0, P.n_expert, 16)
+                )
                 for b in bounded_imap(self.pool, _expert_job, jobs, 32):
                     if isinstance(b, str):
                         raise S.ConvertError(f"layer {l}: {b}")
@@ -496,15 +668,27 @@ class Converter:
             ck.header(f)
             self.spool_shard(f)
             for l in [l for l, lf in P.engram if lf == f]:
-                w, s = f"layers.{l}.engram.embed.weight", f"layers.{l}.engram.embed.scale"
+                w, s = (
+                    f"layers.{l}.engram.embed.weight",
+                    f"layers.{l}.engram.embed.scale",
+                )
                 w_path, w_off, dt, shape, _ = ck.t(w)
                 rows = shape[0]
                 ck.need(w, "U8", (rows, ENGRAM_ROW // 2))
                 ck.need(s, "F8_E8M0", (rows, ENGRAM_ROW // 32))
                 s_path, s_off = ck.t(s)[:2]
                 self.check_engram(w_path, w_off, s_path, s_off, rows, sum(sizes))
-                jobs = ((w_path, w_off, s_path, s_off, r, min(ENGRAM_ROWS_PER_JOB, rows - r))
-                        for r in range(0, rows, ENGRAM_ROWS_PER_JOB))
+                jobs = (
+                    (
+                        w_path,
+                        w_off,
+                        s_path,
+                        s_off,
+                        r,
+                        min(ENGRAM_ROWS_PER_JOB, rows - r),
+                    )
+                    for r in range(0, rows, ENGRAM_ROWS_PER_JOB)
+                )
                 for b in bounded_imap(self.pool, _engram_job, jobs, 8):
                     if isinstance(b, str):
                         raise S.ConvertError(b)
@@ -526,12 +710,19 @@ class Converter:
             if isinstance(got, str):
                 raise S.ConvertError(got)
             mine.append(mxfp4_values(np.frombuffer(got, np.uint8))[0])
-            raw = np.fromfile(self.base.path, np.uint8, e["row_bytes"], offset=off + (first + int(r)) * e["row_bytes"])
+            raw = np.fromfile(
+                self.base.path,
+                np.uint8,
+                e["row_bytes"],
+                offset=off + (first + int(r)) * e["row_bytes"],
+            )
             theirs.append(pack_values(e["type"], raw))
         m, t = np.array(mine, np.float64), np.array(theirs, np.float64)
-        d = float(np.sqrt(((m - t) ** 2).sum() / max((t ** 2).sum(), 1e-30)))
+        d = float(np.sqrt(((m - t) ** 2).sum() / max((t**2).sum(), 1e-30)))
         if not d < 0.3:
-            raise S.ConvertError(f"the Engram rows of {pathlib.Path(w_path).name} are {d:.3f} relative RMS from BASE's; a layout error")
+            raise S.ConvertError(
+                f"the Engram rows of {pathlib.Path(w_path).name} are {d:.3f} relative RMS from BASE's; a layout error"
+            )
         print(f"  Engram rows vs BASE's: {d:.4f} relative RMS", flush=True)
         self.engram_check = round(d, 5)
 
@@ -559,33 +750,68 @@ def build(a, Job, fingerprint, source_record) -> None:
                     job.file(name, src, *base.section(name))
             job.chunks("experts", c.expert_chunks())
             if w.entries[-1][2] != P.n_layers * P.n_expert * P.blob:
-                raise S.ConvertError(f"experts: {w.entries[-1][2]} bytes written, {P.n_layers * P.n_expert * P.blob} planned")
-            job.bytes("experts.layout", S.nvfp4_layout_text(P.n_expert, P.n_layers * P.n_expert * P.blob, P.layout()))
+                raise S.ConvertError(
+                    f"experts: {w.entries[-1][2]} bytes written, {P.n_layers * P.n_expert * P.blob} planned"
+                )
+            job.bytes(
+                "experts.layout",
+                S.nvfp4_layout_text(
+                    P.n_expert, P.n_layers * P.n_expert * P.blob, P.layout()
+                ),
+            )
             replaced = {"experts", "experts.layout", "meta"}
             meta = dict(base_meta)
             job.chunks("engram", c.engram_chunks())
-            order = sorted(base_meta["tensors"], key=lambda n: base_meta["tensors"][n]["offset"])
-            order = [n for n in order if base_meta["tensors"][n].get("section", "gguf") == "gguf"]
+            order = sorted(
+                base_meta["tensors"], key=lambda n: base_meta["tensors"][n]["offset"]
+            )
+            order = [
+                n
+                for n in order
+                if base_meta["tensors"][n].get("section", "gguf") == "gguf"
+            ]
             t = time.time()
-            offs = w.add_parts("gguf", [(c.out[n][0], 0, c.out[n][1]) for n in order], TENSOR_ALIGN)
+            offs = w.add_parts(
+                "gguf", [(c.out[n][0], 0, c.out[n][1]) for n in order], TENSOR_ALIGN
+            )
             job._report("gguf", w.entries[-1][2], time.time() - t)
             tens = {}
             for n, o in zip(order, offs):
                 _, nb, ty = c.out[n]
-                tens[n] = {**base_meta["tensors"][n], "type": ty, "type_id": TYPE_ID[ty], "bytes": nb, "offset": o}
+                tens[n] = {
+                    **base_meta["tensors"][n],
+                    "type": ty,
+                    "type_id": TYPE_ID[ty],
+                    "bytes": nb,
+                    "offset": o,
+                }
             e = dict(base_meta["engram"])
             rows = sum(c.engram_rows)
             if rows != e["rows"]:
-                raise S.ConvertError(f"the Engram tables hold {rows} rows, BASE's {e['rows']}")
-            e.update(type="MXFP4", type_id=MXFP4, row_bytes=ENGRAM_ROW // 32 * 17, bytes=rows * (ENGRAM_ROW // 32 * 17))
-            tens[e["tensor"]] = {**base_meta["tensors"][e["tensor"]], "type": "MXFP4", "type_id": MXFP4, "bytes": e["bytes"]}
+                raise S.ConvertError(
+                    f"the Engram tables hold {rows} rows, BASE's {e['rows']}"
+                )
+            e.update(
+                type="MXFP4",
+                type_id=MXFP4,
+                row_bytes=ENGRAM_ROW // 32 * 17,
+                bytes=rows * (ENGRAM_ROW // 32 * 17),
+            )
+            tens[e["tensor"]] = {
+                **base_meta["tensors"][e["tensor"]],
+                "type": "MXFP4",
+                "type_id": MXFP4,
+                "bytes": e["bytes"],
+            }
             meta["tensors"], meta["engram"] = tens, e
             meta["conversions"] = {"compat_bf16": False, "tensors": c.records}
             kv = dict(base_meta["gguf_kv"])
             for k in ("general.quantized_by", "general.tags", "general.file_type"):
                 kv.pop(k, None)
             meta["gguf_kv"] = kv
-            meta["license"] = {k: v for k, v in base_meta["license"].items() if k != "quantized_by"}
+            meta["license"] = {
+                k: v for k, v in base_meta["license"].items() if k != "quantized_by"
+            }
             replaced |= {"gguf", "engram", "dense", "dense.index"}
             copied = []
             for name in base.names():
@@ -593,30 +819,58 @@ def build(a, Job, fingerprint, source_record) -> None:
                     continue
                 job.file(name, src, *base.section(name))
                 if w.entries[-1][3] != base.sections[name][2]:
-                    raise S.ConvertError(f"section {name}: the copy's SHA-256 differs from {src}'s")
+                    raise S.ConvertError(
+                        f"section {name}: the copy's SHA-256 differs from {src}'s"
+                    )
                 copied.append(name)
-            meta.update({
-                "name": a.name or base_meta.get("name"),
-                "converter": {"tool": "tools/HosoBuild/convert.py"},
-                "sources": c.ck.records,
-                "checkpoint": {
-                    "dir": pathlib.Path(a.checkpoint).name,
-                    "config_sha256": hashlib.sha256((pathlib.Path(a.checkpoint) / "config.json").read_bytes()).hexdigest(),
-                    "experts": {"format": "nvfp4", "source": "w1 (gate), w3 (up), w2 (down): weight (E2M1 pairs), "
-                                "weight_scale (UE4M3 per 16), weight_scale_2 (FP32); input_scale unused",
-                                "repack": "codes and scales unchanged, nibbles moved into 64-value blocks",
-                                "tail": "fp32 {s_gate, s_up, s_down, 0} per expert"},
-                    "dense": {"transforms": {k: METHODS[k] for k in sorted({r["method"] for r in c.records})},
-                              "checked": f"every tensor within {CHECK_RMS} relative RMS of {src.name}'s"},
-                    "engram": {"format": "mxfp4", "source": "embed.weight (E2M1 pairs), embed.scale (E8M0 per 32)",
-                               "repack": "codes and scales unchanged, into ggml MXFP4 blocks",
-                               "rel_rms_vs_sections_from": c.engram_check},
-                },
-                "sections_from": {"path": src.name, "size": src.stat().st_size,
-                                  "fingerprint_sha256_first_last_64mib_and_size": fingerprint(src), "copied": copied},
-            })
+            meta.update(
+                {
+                    "name": a.name or base_meta.get("name"),
+                    "converter": {"tool": "tools/HosoBuild/convert.py"},
+                    "sources": c.ck.records,
+                    "checkpoint": {
+                        "dir": pathlib.Path(a.checkpoint).name,
+                        "config_sha256": hashlib.sha256(
+                            (pathlib.Path(a.checkpoint) / "config.json").read_bytes()
+                        ).hexdigest(),
+                        "experts": {
+                            "format": "nvfp4",
+                            "source": "w1 (gate), w3 (up), w2 (down): weight (E2M1 pairs), "
+                            "weight_scale (UE4M3 per 16), weight_scale_2 (FP32); input_scale unused",
+                            "repack": "codes and scales unchanged, nibbles moved into 64-value blocks",
+                            "tail": "fp32 {s_gate, s_up, s_down, 0} per expert",
+                        },
+                        "dense": {
+                            "transforms": {
+                                k: METHODS[k]
+                                for k in sorted({r["method"] for r in c.records})
+                            },
+                            "checked": f"every tensor within {CHECK_RMS} relative RMS of {src.name}'s",
+                        },
+                        "engram": {
+                            "format": "mxfp4",
+                            "source": "embed.weight (E2M1 pairs), embed.scale (E8M0 per 32)",
+                            "repack": "codes and scales unchanged, into ggml MXFP4 blocks",
+                            "rel_rms_vs_sections_from": c.engram_check,
+                        },
+                    },
+                    "sections_from": {
+                        "path": src.name,
+                        "size": src.stat().st_size,
+                        "fingerprint_sha256_first_last_64mib_and_size": fingerprint(
+                            src
+                        ),
+                        "copied": copied,
+                    },
+                }
+            )
             meta.pop("dense_requant", None)
-            job.bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+            job.bytes(
+                "meta",
+                json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode(
+                    "utf-8"
+                ),
+            )
             w.close()
             ok = True
         except S.ConvertError as e:
@@ -632,4 +886,6 @@ def build(a, Job, fingerprint, source_record) -> None:
                     pass
                 partial.unlink(missing_ok=True)
     S.publish_pack(partial, out, a.force)
-    print(f"done: {len(job.rows)} sections, {out.stat().st_size / (1 << 30):.3f} GiB, {time.time() - job.t0:.1f} s -> {out}")
+    print(
+        f"done: {len(job.rows)} sections, {out.stat().st_size / (1 << 30):.3f} GiB, {time.time() - job.t0:.1f} s -> {out}"
+    )

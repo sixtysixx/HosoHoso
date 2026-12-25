@@ -1,4 +1,5 @@
 """The console's figures: the conversation cache from the engine's CONV lines, the session totals and the phase."""
+
 import contextlib
 import io
 import json
@@ -24,26 +25,41 @@ TEMPLATE = ROOT / "server" / "chat_template.jinja"
 
 # the protocol lines as the engine prints them (engine/src/program/serve, tests/program/protocol_lines_test.cpp)
 PARK = "CONV parked=6 bytes=13314398618 evictions=3"
-RESTORE = "CONV parked=5 bytes=12000000000 evictions=1 restored=187342 restored_ms=912.3"
+RESTORE = (
+    "CONV parked=5 bytes=12000000000 evictions=1 restored=187342 restored_ms=912.3"
+)
 
 
 class ConvLine(unittest.TestCase):
     def test_a_park_line(self):
-        self.assertEqual(conversation_facts(PARK), {"parked": 6, "bytes": 13314398618, "evictions": 3})
+        self.assertEqual(
+            conversation_facts(PARK),
+            {"parked": 6, "bytes": 13314398618, "evictions": 3},
+        )
 
     def test_a_restore_line(self):
-        self.assertEqual(conversation_facts(RESTORE), {"parked": 5, "bytes": 12000000000, "evictions": 1,
-                                                       "restored": 187342, "restored_ms": 912.3})
+        self.assertEqual(
+            conversation_facts(RESTORE),
+            {
+                "parked": 5,
+                "bytes": 12000000000,
+                "evictions": 1,
+                "restored": 187342,
+                "restored_ms": 912.3,
+            },
+        )
 
     def test_a_line_with_the_refused_count(self):
-        self.assertEqual(conversation_facts("CONV parked=0 bytes=0 evictions=0 refused=942"),
-                         {"parked": 0, "bytes": 0, "evictions": 0, "refused": 942})
+        self.assertEqual(
+            conversation_facts("CONV parked=0 bytes=0 evictions=0 refused=942"),
+            {"parked": 0, "bytes": 0, "evictions": 0, "refused": 942},
+        )
 
     def test_a_word_that_is_not_a_number_is_skipped(self):
         self.assertEqual(conversation_facts("CONV parked=2 bytes=x"), {"parked": 2})
 
 
-FAKE = r'''
+FAKE = r"""
 import sys, time
 print("INFO engine=fake context=4096", flush=True)
 print("READY 4096 stop", flush=True)
@@ -54,7 +70,7 @@ for raw in sys.stdin:
         print(sys.argv[-1], flush=True)
     elif raw.startswith("QUIT"):
         break
-'''
+"""
 
 
 class Lifetime(unittest.TestCase):
@@ -64,9 +80,19 @@ class Lifetime(unittest.TestCase):
         script = Path(d.name) / "fake_engine.py"
         script.write_text(FAKE, encoding="utf-8")
         real = subprocess.Popen
-        with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(
-                subprocess, "Popen", lambda cmd, **kw: real([sys.executable, str(script), *cmd[1:], PARK], **kw)):
-            engine = ProcessEngine("hosohoso", [], log=str(Path(d.name) / "engine.log") if log else None)
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            mock.patch.object(
+                subprocess,
+                "Popen",
+                lambda cmd, **kw: real(
+                    [sys.executable, str(script), *cmd[1:], PARK], **kw
+                ),
+            ),
+        ):
+            engine = ProcessEngine(
+                "hosohoso", [], log=str(Path(d.name) / "engine.log") if log else None
+            )
         self.addCleanup(engine.close)
         return engine
 
@@ -100,7 +126,16 @@ class Lifetime(unittest.TestCase):
         self.wait(engine, {"parked": 6, "bytes": 13314398618, "evictions": 3})
         engine.proc.stdin.write("PARK2\n")
         engine.proc.stdin.flush()
-        self.wait(engine, {"parked": 5, "bytes": 12000000000, "evictions": 1, "restored": 187342, "restored_ms": 912.3})
+        self.wait(
+            engine,
+            {
+                "parked": 5,
+                "bytes": 12000000000,
+                "evictions": 1,
+                "restored": 187342,
+                "restored_ms": 912.3,
+            },
+        )
 
     def test_restore_totals_accumulate_without_double_counting_parks(self):
         engine = self.start(log=True)
@@ -110,15 +145,45 @@ class Lifetime(unittest.TestCase):
         self.assertIsNone(engine.conversation_totals)
         engine.proc.stdin.write("PARK2\n")
         engine.proc.stdin.flush()
-        self.wait(engine, {"parked": 5, "bytes": 12000000000, "evictions": 1, "restored": 187342, "restored_ms": 912.3})
+        self.wait(
+            engine,
+            {
+                "parked": 5,
+                "bytes": 12000000000,
+                "evictions": 1,
+                "restored": 187342,
+                "restored_ms": 912.3,
+            },
+        )
         # A subsequent park must NOT double-count the previous restore
         self.park(engine)
-        self.wait(engine, {"parked": 6, "bytes": 13314398618, "evictions": 3, "restored": 187342, "restored_ms": 912.3})
-        self.assertEqual(engine.conversation_totals, {"restores": 1, "restored_tokens": 187342, "restored_ms": 912.3})
+        self.wait(
+            engine,
+            {
+                "parked": 6,
+                "bytes": 13314398618,
+                "evictions": 3,
+                "restored": 187342,
+                "restored_ms": 912.3,
+            },
+        )
+        self.assertEqual(
+            engine.conversation_totals,
+            {"restores": 1, "restored_tokens": 187342, "restored_ms": 912.3},
+        )
         # A second restore accumulates on top
         engine.proc.stdin.write("PARK2\n")
         engine.proc.stdin.flush()
-        self.wait(engine, {"parked": 5, "bytes": 12000000000, "evictions": 1, "restored": 187342, "restored_ms": 912.3})
+        self.wait(
+            engine,
+            {
+                "parked": 5,
+                "bytes": 12000000000,
+                "evictions": 1,
+                "restored": 187342,
+                "restored_ms": 912.3,
+            },
+        )
         self.assertEqual(engine.conversation_totals["restores"], 2)
         self.assertEqual(engine.conversation_totals["restored_tokens"], 187342 * 2)
         self.assertAlmostEqual(engine.conversation_totals["restored_ms"], 912.3 * 2)
@@ -147,8 +212,14 @@ class Done(MockEngine):
         try:
             yield from super().generate(ids, max_new, sampling, cancel, embeddings)
         finally:
-            self.last = {"generated": 7, "prompt_tokens": len(ids), "prompt_ms": 40.0, "decode_ms": 20.0,
-                         "finish": "stop", "reused": 3}
+            self.last = {
+                "generated": 7,
+                "prompt_tokens": len(ids),
+                "prompt_ms": 40.0,
+                "decode_ms": 20.0,
+                "finish": "stop",
+                "reused": 3,
+            }
 
 
 class Totals(unittest.TestCase):
@@ -162,8 +233,18 @@ class Totals(unittest.TestCase):
         self.addCleanup(self.httpd.shutdown)
 
     def post(self):
-        body = json.dumps({"model": "hosohoso", "messages": [{"role": "user", "content": "hi"}], "max_tokens": 20}).encode()
-        req = urllib.request.Request(self.base + "/v1/chat/completions", data=body, headers={"Content-Type": "application/json"})
+        body = json.dumps(
+            {
+                "model": "hosohoso",
+                "messages": [{"role": "user", "content": "hi"}],
+                "max_tokens": 20,
+            }
+        ).encode()
+        req = urllib.request.Request(
+            self.base + "/v1/chat/completions",
+            data=body,
+            headers={"Content-Type": "application/json"},
+        )
         urllib.request.urlopen(req).read()
 
     def metrics(self):
@@ -171,7 +252,17 @@ class Totals(unittest.TestCase):
 
     def test_zero_before_any_request(self):
         t = self.metrics()["totals"]
-        self.assertEqual((t["requests"], t["prompt"], t["reused"], t["written"], t["prompt_ms"], t["decode_ms"]), (0,) * 6)
+        self.assertEqual(
+            (
+                t["requests"],
+                t["prompt"],
+                t["reused"],
+                t["written"],
+                t["prompt_ms"],
+                t["decode_ms"],
+            ),
+            (0,) * 6,
+        )
 
     def test_parallel_requests_add_up_exactly(self):
         n = 24
@@ -188,17 +279,25 @@ class Totals(unittest.TestCase):
         self.assertEqual(t["prompt"], sum(r["prompt_tokens"] for r in rows))
         self.assertEqual(t["reused"], 3 * n)
         self.assertAlmostEqual(t["prompt_ms"], 40.0 * n)
-        self.assertAlmostEqual(t["decode_ms"], 2 * 20.0 * n)      # two passes each (the reply closes its thinking), 20 ms a pass
+        self.assertAlmostEqual(
+            t["decode_ms"], 2 * 20.0 * n
+        )  # two passes each (the reply closes its thinking), 20 ms a pass
         self.assertGreater(t["written"], 0)
 
 
 class Phase(unittest.TestCase):
     def test_live_phase_follows_the_running_request(self):
-        svc = Service(MockEngine(ByteTokenizer(), "Hi."), ByteTokenizer(), ChatTemplate.from_file(TEMPLATE))
+        svc = Service(
+            MockEngine(ByteTokenizer(), "Hi."),
+            ByteTokenizer(),
+            ChatTemplate.from_file(TEMPLATE),
+        )
         self.assertIsNone(svc.metrics()["live"]["phase"])
         svc.status.update(busy=True, phase="thinking", started=time.time())
         self.assertEqual(svc.metrics()["live"]["phase"], "thinking")
         svc.status.update(phase="writing a tool call: read_file")
-        self.assertEqual(svc.metrics()["live"]["phase"], "writing a tool call: read_file")
+        self.assertEqual(
+            svc.metrics()["live"]["phase"], "writing a tool call: read_file"
+        )
         svc.status.update(busy=False)
         self.assertIsNone(svc.metrics()["live"]["phase"])

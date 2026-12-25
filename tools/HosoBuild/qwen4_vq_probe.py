@@ -9,6 +9,7 @@ relative squared error sum((Wq - W)^2) / sum(W^2).  The NVFP4 baseline is checkp
 dequantized back on the same held-out matrices.  M5 proceeds only when VQ relative MSE <= NVFP4 baseline at <= 2.2 bpw.
 Input weighting is isotropic (the routing-only stats have no cx_l/ch_l correlations).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -18,15 +19,18 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path[:0] = [str(Path(__file__).resolve().parents[2]), str(Path(__file__).resolve().parent)]
+sys.path[:0] = [
+    str(Path(__file__).resolve().parents[2]),
+    str(Path(__file__).resolve().parent),
+]
 import checkpoint as C
 
 ROLES = ("gate_proj", "up_proj", "down_proj")
 E2M1 = C.E2M1
 E4M3 = C.E4M3
-SUB = 8          # values per subvector
-K = 256          # codebook entries (8 bits)
-M = 2            # additive codebooks -> 2 * 8 / 8 = 2.0 bits per weight
+SUB = 8  # values per subvector
+K = 256  # codebook entries (8 bits)
+M = 2  # additive codebooks -> 2 * 8 / 8 = 2.0 bits per weight
 
 
 def _nvfp4_relmse(x: np.ndarray) -> float:
@@ -36,7 +40,9 @@ def _nvfp4_relmse(x: np.ndarray) -> float:
     v[:, 1::2] = E2M1[codes >> 4]
     v *= np.repeat(E4M3[sc], 16, axis=1)
     v *= np.float32(s2)
-    return float(np.sum((v.astype(np.float64) - x) ** 2) / np.sum(x.astype(np.float64) ** 2))
+    return float(
+        np.sum((v.astype(np.float64) - x) ** 2) / np.sum(x.astype(np.float64) ** 2)
+    )
 
 
 def _dequant(ck: C.Checkpoint, layer: int, e: int, role: str) -> np.ndarray:
@@ -44,8 +50,12 @@ def _dequant(ck: C.Checkpoint, layer: int, e: int, role: str) -> np.ndarray:
     s = p + "_scale_inv"
     wp, wo, _, (rows, cols), _ = ck.t[p]
     sp, so, sdt, ssh, _ = ck.t[s]
-    codes = np.fromfile(wp, dtype=np.uint8, count=rows * cols, offset=wo).reshape(rows, cols)
-    sc = np.fromfile(sp, dtype="<f4" if sdt == "F32" else "<u2", count=ssh[0] * ssh[1], offset=so)
+    codes = np.fromfile(wp, dtype=np.uint8, count=rows * cols, offset=wo).reshape(
+        rows, cols
+    )
+    sc = np.fromfile(
+        sp, dtype="<f4" if sdt == "F32" else "<u2", count=ssh[0] * ssh[1], offset=so
+    )
     if sdt == "BF16":
         sc = C.S._bf16_to_f32(sc.view("<u2"))
     return C.fp8_block_dequant(codes, sc.reshape(ssh), np.arange(rows), cols)
@@ -125,7 +135,7 @@ def _layer_job(args):
     n_exp = int(ck.text["num_experts"])
     order = rng.permutation(n_exp)
     fit_ids = [int(x) for x in order[:fit_experts]]
-    eval_ids = [int(x) for x in order[fit_experts:fit_experts + eval_experts]]
+    eval_ids = [int(x) for x in order[fit_experts : fit_experts + eval_experts]]
 
     pool = []
     for e in fit_ids:
@@ -163,7 +173,9 @@ def _parse(s: str):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--checkpoint", required=True)
     ap.add_argument("--layers", default="0,20,39")
     ap.add_argument("--fit-experts", type=int, default=8)
@@ -174,27 +186,45 @@ def main():
     a = ap.parse_args()
 
     layers = _parse(a.layers)
-    jobs = [(l, a.checkpoint, a.fit_experts, a.eval_experts, a.rounds, a.seed) for l in layers]
+    jobs = [
+        (l, a.checkpoint, a.fit_experts, a.eval_experts, a.rounds, a.seed)
+        for l in layers
+    ]
     tot = {r: [0.0, 0.0, 0.0] for r in ROLES}
     with multiprocessing.Pool(min(a.workers, len(layers))) as pool:
         for layer, acc in pool.imap_unordered(_layer_job, jobs):
-            print(f"layer {layer:2d}: " + "  ".join(
-                f"{r} relmse vq {acc[r][0] / acc[r][2]:.5f} nvfp4 {acc[r][1] / acc[r][2]:.5f} ratio {acc[r][0] / acc[r][1]:.2f}"
-                for r in ROLES), flush=True)
+            print(
+                f"layer {layer:2d}: "
+                + "  ".join(
+                    f"{r} relmse vq {acc[r][0] / acc[r][2]:.5f} nvfp4 {acc[r][1] / acc[r][2]:.5f} ratio {acc[r][0] / acc[r][1]:.2f}"
+                    for r in ROLES
+                ),
+                flush=True,
+            )
             for r in ROLES:
                 for i in range(3):
                     tot[r][i] += acc[r][i]
     print()
     for r in ROLES:
         v, n, w = tot[r]
-        print(f"{r:10s}: relative MSE VQ {v / w:.5f}, NVFP4 {n / w:.5f}, ratio VQ/NVFP4 {v / n:.2f}")
+        print(
+            f"{r:10s}: relative MSE VQ {v / w:.5f}, NVFP4 {n / w:.5f}, ratio VQ/NVFP4 {v / n:.2f}"
+        )
     v = sum(tot[r][0] for r in ROLES)
     n = sum(tot[r][1] for r in ROLES)
     w = sum(tot[r][2] for r in ROLES)
     ratio = v / n
-    print(f"overall: relative MSE VQ {v / w:.5f}, NVFP4 {n / w:.5f}, ratio {ratio:.2f} at {M * 8 / SUB:.1f} bpw")
-    print("M5.1 verdict: " + ("PROCEED (VQ MSE <= NVFP4 baseline)" if ratio <= 1.0 else
-                               "STOP (VQ MSE above NVFP4 baseline at 2.0 bpw)"))
+    print(
+        f"overall: relative MSE VQ {v / w:.5f}, NVFP4 {n / w:.5f}, ratio {ratio:.2f} at {M * 8 / SUB:.1f} bpw"
+    )
+    print(
+        "M5.1 verdict: "
+        + (
+            "PROCEED (VQ MSE <= NVFP4 baseline)"
+            if ratio <= 1.0
+            else "STOP (VQ MSE above NVFP4 baseline at 2.0 bpw)"
+        )
+    )
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 """Recent server and engine output for GET /api/logs: LogBuffer, TeeStream and tail_file."""
+
 from __future__ import annotations
 
 import collections
@@ -12,7 +13,9 @@ from server.util.loglevel import ERR, WARN, LevelReader
 
 CAPACITY = 2000
 MAX_LINE = 2000
-ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])")
+ANSI = re.compile(
+    r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])"
+)
 SERVER_PREFIX = "[server] "
 
 
@@ -25,7 +28,7 @@ class LogBuffer:
         self.last = 0
         self.instance_id = uuid.uuid4().hex
         self.clients = threading.BoundedSemaphore(8)
-        self.readers: dict[str, LevelReader] = {}      # per source: a traceback spans lines
+        self.readers: dict[str, LevelReader] = {}  # per source: a traceback spans lines
 
     def add(self, src: str, text: str) -> None:
         """Add each non-empty line of `text` (ANSI codes removed, long lines cut) from source `src`. A line's level is
@@ -38,8 +41,15 @@ class LogBuffer:
             with self.lock:
                 lvl = self.readers.setdefault(src, LevelReader()).read(msg)
                 self.last += 1
-                self.lines.append({"id": self.last, "t": now, "src": src, "lvl": lvl,
-                                   "msg": msg.removeprefix(SERVER_PREFIX)})
+                self.lines.append(
+                    {
+                        "id": self.last,
+                        "t": now,
+                        "src": src,
+                        "lvl": lvl,
+                        "msg": msg.removeprefix(SERVER_PREFIX),
+                    }
+                )
 
     def since(self, after_id: int = 0, limit: int = 500) -> tuple[list[dict], int]:
         """Return (the newest `limit` lines above `after_id`, oldest first; the newest id)."""
@@ -48,19 +58,35 @@ class LogBuffer:
             last = self.last
         return (fresh[-limit:] if limit > 0 else []), last
 
-    def snapshot(self, after: int | None, limit: int, instance: str | None = None) -> dict:
+    def snapshot(
+        self, after: int | None, limit: int, instance: str | None = None
+    ) -> dict:
         """Stream cursor: page forward without skipping lines; detect restarts and ring overflow."""
         with self.lock:
-            reset = (instance is not None and instance != self.instance_id) or \
-                (after is not None and after > self.last)
+            reset = (instance is not None and instance != self.instance_id) or (
+                after is not None and after > self.last
+            )
             if reset:
                 after = None
-            dropped = after is not None and bool(self.lines) and after < self.lines[0]["id"] - 1
+            dropped = (
+                after is not None
+                and bool(self.lines)
+                and after < self.lines[0]["id"] - 1
+            )
             lines = list(self.lines)
-            lines = lines[-limit:] if after is None else [x for x in lines if x["id"] > after][:limit]
-            return {"lines": [dict(x) for x in lines], "last": self.last,
-                    "next": lines[-1]["id"] if lines else self.last,
-                    "instance_id": self.instance_id, "reset": reset, "dropped": dropped}
+            lines = (
+                lines[-limit:]
+                if after is None
+                else [x for x in lines if x["id"] > after][:limit]
+            )
+            return {
+                "lines": [dict(x) for x in lines],
+                "last": self.last,
+                "next": lines[-1]["id"] if lines else self.last,
+                "instance_id": self.instance_id,
+                "reset": reset,
+                "dropped": dropped,
+            }
 
 
 class TeeStream:
@@ -117,9 +143,14 @@ class ColorStream:
         with self._lock:
             *done, rest = (self._partial + text).split("\n")
             self._partial = ""
-            if "\x1b" in rest or "\r" in rest:        # a redraw in progress: no waiting for its newline
+            if (
+                "\x1b" in rest or "\r" in rest
+            ):  # a redraw in progress: no waiting for its newline
                 done.append(rest)
-                out = "\n".join(self.paint(x) if i < len(done) - 1 else x for i, x in enumerate(done))
+                out = "\n".join(
+                    self.paint(x) if i < len(done) - 1 else x
+                    for i, x in enumerate(done)
+                )
             else:
                 self._partial = rest
                 out = "".join(self.paint(x) + "\n" for x in done)
@@ -138,7 +169,14 @@ class ColorStream:
         return getattr(self._stream, name)
 
 
-def tail_file(buffer: LogBuffer, path: str, src: str = "eng", poll_s: float = 0.25, on_line=None, skip=None) -> None:
+def tail_file(
+    buffer: LogBuffer,
+    path: str,
+    src: str = "eng",
+    poll_s: float = 0.25,
+    on_line=None,
+    skip=None,
+) -> None:
     """Follow a file from its end, adding complete lines to the buffer; waits for a missing file and rereads a
     shrunk one from the start."""
     try:

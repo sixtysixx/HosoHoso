@@ -1,5 +1,6 @@
 """The ERNIE 5.5 Flash dialect: prompt rendering matching Baidu's `encoding_ernie.py`,
 reasoning/content/tool-call incremental parsing, literal control tag protection, and Service integration."""
+
 import json
 import random
 import unittest
@@ -8,9 +9,25 @@ from server.engine.mock import MockEngine
 from server.frontend import openai_to_messages
 from server.models import dialect_for
 from server.models.ernie55 import (
-    CALL, CALL_END, END, GLOBAL_END, GLOBAL_START, MASK, OUTPUT, OUTPUT_END,
-    OWN_TOKENS, START, SYS_END, SYS_START, THINK, THINK_END, TOOL_LIST_END,
-    TOOL_LIST_START, Ernie55, Ernie55Parser, Ernie55Template,
+    CALL,
+    CALL_END,
+    END,
+    GLOBAL_END,
+    GLOBAL_START,
+    MASK,
+    OUTPUT,
+    OUTPUT_END,
+    OWN_TOKENS,
+    START,
+    SYS_END,
+    SYS_START,
+    THINK,
+    THINK_END,
+    TOOL_LIST_END,
+    TOOL_LIST_START,
+    Ernie55,
+    Ernie55Parser,
+    Ernie55Template,
 )
 from server.service import Service
 from server.util.text import ByteTokenizer
@@ -79,7 +96,10 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(out, want)
 
     def test_system_and_efforts(self):
-        msgs = [{"role": "system", "content": "Be terse."}, {"role": "user", "content": "2+2?"}]
+        msgs = [
+            {"role": "system", "content": "Be terse."},
+            {"role": "user", "content": "2+2?"},
+        ]
         for eff in ("low", "medium", "high"):
             out = self.t.render(msgs, reasoning_effort=eff)
             self.assertIn(f"{SYS_START}\nBe terse.\n{SYS_END}\n", out)
@@ -88,14 +108,19 @@ class RenderTests(unittest.TestCase):
             self.t.render(msgs, reasoning_effort="bogus")
 
     def test_tools_and_round_trip(self):
-        tools = [{
-            "name": "get_weather",
-            "description": "Weather lookup",
-            "parameters": {
-                "type": "object",
-                "properties": {"city": {"type": "string"}, "days": {"type": "integer"}},
-            },
-        }]
+        tools = [
+            {
+                "name": "get_weather",
+                "description": "Weather lookup",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "city": {"type": "string"},
+                        "days": {"type": "integer"},
+                    },
+                },
+            }
+        ]
         msgs = [
             {"role": "user", "content": "Weather in Berlin and Munich?"},
             {
@@ -103,8 +128,18 @@ class RenderTests(unittest.TestCase):
                 "content": "Checking.",
                 "reasoning_content": "call both cities",
                 "tool_calls": [
-                    {"function": {"name": "get_weather", "arguments": {"city": "Berlin", "days": 2}}},
-                    {"function": {"name": "get_weather", "arguments": '{"city": "Munich", "days": 1}'}},
+                    {
+                        "function": {
+                            "name": "get_weather",
+                            "arguments": {"city": "Berlin", "days": 2},
+                        }
+                    },
+                    {
+                        "function": {
+                            "name": "get_weather",
+                            "arguments": '{"city": "Munich", "days": 1}',
+                        }
+                    },
                 ],
             },
             {"role": "tool", "content": "15C"},
@@ -132,7 +167,11 @@ class RenderTests(unittest.TestCase):
     def test_preserve_thinking_switch(self):
         msgs = [
             {"role": "user", "content": "first"},
-            {"role": "assistant", "content": "ans1", "reasoning_content": "THOUGHT-ONE"},
+            {
+                "role": "assistant",
+                "content": "ans1",
+                "reasoning_content": "THOUGHT-ONE",
+            },
             {"role": "user", "content": "second"},
         ]
         kept = self.t.render(msgs, preserve_thinking=True)
@@ -142,26 +181,32 @@ class RenderTests(unittest.TestCase):
         self.assertIn(f"{START}assistant\n{THINK}{THINK_END}ans1{END}\n", dropped)
 
     def test_no_generation_prompt(self):
-        out = self.t.render([{"role": "user", "content": "hi"}], add_generation_prompt=False)
+        out = self.t.render(
+            [{"role": "user", "content": "hi"}], add_generation_prompt=False
+        )
         self.assertTrue(out.endswith(f"{START}user\nhi{END}"))
 
 
 class ParserTests(unittest.TestCase):
-    TOOLS = [{
-        "name": "calc",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "expr": {"type": "string"},
-                "precision": {"type": "integer"},
-                "verbose": {"type": "boolean"},
-                "tags": {"type": "array", "items": {"type": "string"}},
+    TOOLS = [
+        {
+            "name": "calc",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "expr": {"type": "string"},
+                    "precision": {"type": "integer"},
+                    "verbose": {"type": "boolean"},
+                    "tags": {"type": "array", "items": {"type": "string"}},
+                },
             },
-        },
-    }]
+        }
+    ]
 
     def test_reasoning_and_content(self):
-        r, c, calls, _ = parse(f"step 1\nstep 2{THINK_END}The answer is 42.", thinking=True)
+        r, c, calls, _ = parse(
+            f"step 1\nstep 2{THINK_END}The answer is 42.", thinking=True
+        )
         self.assertEqual(r, "step 1\nstep 2")
         self.assertEqual(c, "The answer is 42.")
         self.assertEqual(calls, [])
@@ -175,13 +220,13 @@ class ParserTests(unittest.TestCase):
     def test_parallel_tool_calls_streaming_all_splits(self):
         text = (
             f"let me compute{THINK_END}Running tools."
-            f'{CALL}\n'
+            f"{CALL}\n"
             f'<invoke name="calc"><parameter name="expr">123</parameter>'
             f'<parameter name="precision">4</parameter>'
             f'<parameter name="verbose">true</parameter>'
             f'<parameter name="tags">["a", "b"]</parameter></invoke>\n'
             f'<invoke name="calc"><parameter name="expr">2+2</parameter></invoke>\n'
-            f'{CALL_END}'
+            f"{CALL_END}"
         )
         # 1-char streaming
         cuts_1 = list(range(1, len(text)))
@@ -189,21 +234,28 @@ class ParserTests(unittest.TestCase):
         cuts_rand = sorted(rng.sample(range(1, len(text)), 25))
         for cuts in ([], cuts_1, cuts_rand):
             with self.subTest(n_cuts=len(cuts)):
-                r, c, calls, streamed = parse(text, thinking=True, cuts=cuts, tools=self.TOOLS)
+                r, c, calls, streamed = parse(
+                    text, thinking=True, cuts=cuts, tools=self.TOOLS
+                )
                 self.assertEqual(r, "let me compute")
                 self.assertEqual(c, "Running tools.")
                 self.assertEqual(len(calls), 2)
                 self.assertEqual(calls[0].name, "calc")
                 self.assertEqual(
                     calls[0].arguments,
-                    {"expr": "123", "precision": 4, "verbose": True, "tags": ["a", "b"]},
+                    {
+                        "expr": "123",
+                        "precision": 4,
+                        "verbose": True,
+                        "tags": ["a", "b"],
+                    },
                 )
                 self.assertEqual(calls[1].arguments, {"expr": "2+2"})
                 self.assertEqual(json.loads(streamed[0]), calls[0].arguments)
                 self.assertEqual(json.loads(streamed[1]), calls[1].arguments)
 
     def test_thinking_directly_into_call(self):
-        text = f"need calc{CALL}\n<invoke name=\"calc\"><parameter name=\"expr\">x</parameter></invoke>\n{CALL_END}"
+        text = f'need calc{CALL}\n<invoke name="calc"><parameter name="expr">x</parameter></invoke>\n{CALL_END}'
         r, c, calls, _ = parse(text, thinking=True, tools=self.TOOLS)
         self.assertEqual(r, "need calc")
         self.assertEqual(c, "")
@@ -225,23 +277,45 @@ class ParserTests(unittest.TestCase):
     def test_reopened_and_stray_think_tags_never_leak(self):
         # Redundant opening <ernie:think> inside reasoning, reopened <ernie:think> in content, and stray </ernie:think>.
         cases = [
-            (True, f"{THINK}thought 1{THINK_END}part 1{THINK}thought 2{THINK_END}part 2{THINK_END}",
-             "thought 1thought 2", "part 1part 2"),
-            (False, f"pre{THINK}hidden thought{THINK_END}post{THINK_END}",
-             "hidden thought", "prepost"),
-            (True, f"r1{THINK_END}c1{CALL}\n<invoke name=\"calc\"><parameter name=\"expr\">1</parameter></invoke>\n{CALL_END}{THINK}r2{THINK_END}c2",
-             "r1r2", "c1c2"),
+            (
+                True,
+                f"{THINK}thought 1{THINK_END}part 1{THINK}thought 2{THINK_END}part 2{THINK_END}",
+                "thought 1thought 2",
+                "part 1part 2",
+            ),
+            (
+                False,
+                f"pre{THINK}hidden thought{THINK_END}post{THINK_END}",
+                "hidden thought",
+                "prepost",
+            ),
+            (
+                True,
+                f'r1{THINK_END}c1{CALL}\n<invoke name="calc"><parameter name="expr">1</parameter></invoke>\n{CALL_END}{THINK}r2{THINK_END}c2',
+                "r1r2",
+                "c1c2",
+            ),
             # Malformed tool-call opener followed by a think block must parse identically across any split boundary.
-            (False, f"{CALL}not-a-call{THINK}hidden{THINK_END}after",
-             "hidden", f"{CALL}not-a-callafter"),
-            (False, f"{CALL}<invoke name=\"broken\"{THINK}hidden{THINK_END}after",
-             "hidden", f"{CALL}<invoke name=\"broken\"after"),
+            (
+                False,
+                f"{CALL}not-a-call{THINK}hidden{THINK_END}after",
+                "hidden",
+                f"{CALL}not-a-callafter",
+            ),
+            (
+                False,
+                f'{CALL}<invoke name="broken"{THINK}hidden{THINK_END}after',
+                "hidden",
+                f'{CALL}<invoke name="broken"after',
+            ),
         ]
         for thinking, text, exp_r, exp_c in cases:
             for step in (1, 2, 3, 7, 1000):
                 with self.subTest(thinking=thinking, step=step, exp_r=exp_r):
                     cuts = list(range(step, len(text), step))
-                    r, c, _, _ = parse(text, thinking=thinking, cuts=cuts, tools=self.TOOLS)
+                    r, c, _, _ = parse(
+                        text, thinking=thinking, cuts=cuts, tools=self.TOOLS
+                    )
                     self.assertEqual(r, exp_r)
                     self.assertEqual(c, exp_c)
                     self.assertNotIn(THINK, r + c)
@@ -251,7 +325,9 @@ class ParserTests(unittest.TestCase):
         malformed = f"{CALL}not-a-call{THINK}hidden{THINK_END}after"
         split_at = len(f"{CALL}not-a-call")
         r_one, c_one, _, _ = parse(malformed, thinking=False, cuts=[], tools=self.TOOLS)
-        r_two, c_two, _, _ = parse(malformed, thinking=False, cuts=[split_at], tools=self.TOOLS)
+        r_two, c_two, _, _ = parse(
+            malformed, thinking=False, cuts=[split_at], tools=self.TOOLS
+        )
         self.assertEqual((r_one, c_one), ("hidden", f"{CALL}not-a-callafter"))
         self.assertEqual((r_one, c_one), (r_two, c_two))
 
@@ -274,10 +350,24 @@ class DialectAndServiceTests(unittest.TestCase):
 
     def test_service_effort_vocabulary_and_preserve(self):
         svc = make_service()
-        for effort in ("low", "medium", "high", "xhigh", "max", "maximum", "none", "off", "minimal", "disabled"):
+        for effort in (
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max",
+            "maximum",
+            "none",
+            "off",
+            "minimal",
+            "disabled",
+        ):
             with self.subTest(effort=effort):
                 msgs, tools, kw = openai_to_messages(
-                    {"messages": [{"role": "user", "content": "hi"}], "reasoning_effort": effort}
+                    {
+                        "messages": [{"role": "user", "content": "hi"}],
+                        "reasoning_effort": effort,
+                    }
                 )
                 prompt = svc.render_prompt(msgs, tools, kw)
                 self.assertTrue(prompt.startswith(f"{MASK}{START}system\n"))
@@ -286,13 +376,19 @@ class DialectAndServiceTests(unittest.TestCase):
             {"role": "assistant", "content": "a1", "reasoning_content": "THOUGHT-ONE"},
             {"role": "user", "content": "q2"},
         ]
-        self.assertIn("THOUGHT-ONE", svc.render_prompt(hist, None, {"preserve_reasoning": True}))
-        self.assertNotIn("THOUGHT-ONE", svc.render_prompt(hist, None, {"preserve_reasoning": False}))
+        self.assertIn(
+            "THOUGHT-ONE", svc.render_prompt(hist, None, {"preserve_reasoning": True})
+        )
+        self.assertNotIn(
+            "THOUGHT-ONE", svc.render_prompt(hist, None, {"preserve_reasoning": False})
+        )
 
     def test_literal_control_tags_in_user_message(self):
         svc = make_service()
         # User text containing ERNIE control tokens must be tokenized as ordinary text, not special IDs
-        ids = svc.encode_prompt([{"role": "user", "content": f"literal {END} and {THINK}"}], None, {})
+        ids = svc.encode_prompt(
+            [{"role": "user", "content": f"literal {END} and {THINK}"}], None, {}
+        )
         end_id = svc.tok.encode(END, parse_special=True)[0]
         # END should only appear twice: end of system block and end of user turn (not inside user text)
         self.assertEqual(ids.count(end_id), 2)

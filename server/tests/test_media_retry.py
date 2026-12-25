@@ -20,7 +20,10 @@ class MediaRetry(unittest.TestCase):
             yield 41
 
         engine._generate_once = mock.Mock(side_effect=generate)
-        self.assertEqual(list(engine.generate([1], 1, {}, threading.Event(), embeddings=manifest)), [None, 41])
+        self.assertEqual(
+            list(engine.generate([1], 1, {}, threading.Event(), embeddings=manifest)),
+            [None, 41],
+        )
         manifest.legacy_path.assert_called_once_with()
         self.assertEqual(engine._generate_once.call_count, 2)
 
@@ -50,7 +53,9 @@ class MediaRetry(unittest.TestCase):
             yield
 
         engine._generate_once = generate
-        self.assertEqual(list(engine.generate([1], 1, {}, cancel, embeddings=manifest)), [])
+        self.assertEqual(
+            list(engine.generate([1], 1, {}, cancel, embeddings=manifest)), []
+        )
         manifest.legacy_path.assert_not_called()
 
     def test_fallback_failure_is_not_replayed(self):

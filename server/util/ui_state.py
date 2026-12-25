@@ -1,4 +1,5 @@
 """One bounded snapshot publisher for all UI clients; no per-client queues or engine work."""
+
 import json
 import threading
 import time
@@ -16,23 +17,49 @@ class UIState:
 
     def start(self):
         with self.cv:
-            if not self.stop.is_set() and (self.worker is None or not self.worker.is_alive()):
+            if not self.stop.is_set() and (
+                self.worker is None or not self.worker.is_alive()
+            ):
                 self.worker = threading.Thread(target=self._run, daemon=True)
                 self.worker.start()
 
     def _key(self):
         router = self.router
         with router.cv:
-            key = [id(router.current), tuple((id(t), t.state) for t in router.queue),
-                   None if not router.swap else (id(router.swap["svc"]), router.swap["phase"])]
-        if router.registry is not None:                  # the start-up checks' progress is part of the picture
-            key.append(tuple(slot.state for slot in router.registry.slots) + (router.registry.done,))
+            key = [
+                id(router.current),
+                tuple((id(t), t.state) for t in router.queue),
+                None
+                if not router.swap
+                else (id(router.swap["svc"]), router.swap["phase"]),
+            ]
+        if (
+            router.registry is not None
+        ):  # the start-up checks' progress is part of the picture
+            key.append(
+                tuple(slot.state for slot in router.registry.slots)
+                + (router.registry.done,)
+            )
         for svc in list(router.services):
             with svc.status_lock:
                 states = [svc.status] + [st for st, _ in svc.live_reqs.values()]
-                key.append((svc.loading, svc.requests_done, tuple(svc.waiting),
-                            tuple((s.get("started"), s.get("busy"), s.get("first_token"),
-                                   s.get("phase"), s.get("queued")) for s in states)))
+                key.append(
+                    (
+                        svc.loading,
+                        svc.requests_done,
+                        tuple(svc.waiting),
+                        tuple(
+                            (
+                                s.get("started"),
+                                s.get("busy"),
+                                s.get("first_token"),
+                                s.get("phase"),
+                                s.get("queued"),
+                            )
+                            for s in states
+                        ),
+                    )
+                )
             key.append((svc.loaded(), getattr(svc.engine, "asleep", False)))
         return key
 
@@ -51,14 +78,25 @@ class UIState:
                     if len(item) >= 1 and item[0] is True:
                         active = True
                         break
-                    if len(item) >= 4 and isinstance(item[3], tuple) and any(len(s) > 1 and s[1] for s in item[3]):
+                    if (
+                        len(item) >= 4
+                        and isinstance(item[3], tuple)
+                        and any(len(s) > 1 and s[1] for s in item[3])
+                    ):
                         active = True
                         break
                 period = 0.25 if active else 1.0
                 if key != previous or now_mono >= deadline:
-                    data = self.router.metrics(self.router.shown(), include_slots=True) if self.router.services \
+                    data = (
+                        self.router.metrics(self.router.shown(), include_slots=True)
+                        if self.router.services
                         else self.router.starting_frame()
-                    frame = b"event: state\ndata: " + json.dumps(data, ensure_ascii=False).encode() + b"\n\n"
+                    )
+                    frame = (
+                        b"event: state\ndata: "
+                        + json.dumps(data, ensure_ascii=False).encode()
+                        + b"\n\n"
+                    )
                     with self.cv:
                         self.frame = frame
                         self.version += 1
@@ -68,9 +106,12 @@ class UIState:
             except Exception as e:
                 err = (type(e), str(e))
                 if err != last_error:
-                    print(f"[server] warning: UI state update failed ({str(e) or type(e).__name__})", flush=True)
+                    print(
+                        f"[server] warning: UI state update failed ({str(e) or type(e).__name__})",
+                        flush=True,
+                    )
                     last_error = err
-            self.stop.wait(.1)
+            self.stop.wait(0.1)
 
     def close(self):
         self.stop.set()
@@ -96,7 +137,9 @@ def stream_state(handler, state):
         version = 0
         while not state.stop.is_set():
             with state.cv:
-                state.cv.wait_for(lambda: state.stop.is_set() or state.version != version, timeout=10)
+                state.cv.wait_for(
+                    lambda: state.stop.is_set() or state.version != version, timeout=10
+                )
                 if state.stop.is_set():
                     break
                 frame = state.frame if version != state.version else None

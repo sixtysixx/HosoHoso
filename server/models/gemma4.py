@@ -9,6 +9,7 @@ first system turn and, with thinking off, ends the prompt with the empty channel
 
 The call grammar follows the Gemma 4 tool parsers of vLLM (Apache-2.0) and llama.cpp (MIT), which read the same text.
 """
+
 from __future__ import annotations
 
 import json
@@ -18,22 +19,44 @@ from server import frontend
 from server.frontend import Event, ToolCall
 from server.models import Dialect
 
-BOS = "<bos>"                           # the template's bos_token: the prompt opens with it
+BOS = "<bos>"  # the template's bos_token: the prompt opens with it
 CHANNEL = "<|channel>"
-HEAD = CHANNEL + "thought\n"            # what opens the model's thinking
+HEAD = CHANNEL + "thought\n"  # what opens the model's thinking
 CLOSE = "<channel|>"
 CALL = "<|tool_call>"
 CALL_END = "<tool_call|>"
-QUOTE = '<|"|>'                         # wraps a string value
+QUOTE = '<|"|>'  # wraps a string value
 END_TURN = "<turn|>"
 EOS = "<eos>"
 RESPONSE = "<|tool_response>"
 IMAGE = "<|image>"
 IMAGE_PAD = "<|image|>"
 IMAGE_END = "<image|>"
-OWN_TOKENS = (BOS, EOS, "<pad>", "<|turn>", END_TURN, "<|think|>", CHANNEL, CLOSE, "<|tool>", "<tool|>", CALL, CALL_END,
-              RESPONSE, "<tool_response|>", QUOTE, IMAGE, IMAGE_PAD, IMAGE_END, "<|audio>", "<|audio|>", "<audio|>", "<|video|>")
-MARK0 = 0xF2500                         # the marks of the dialect's own tokens while a message is rendered
+OWN_TOKENS = (
+    BOS,
+    EOS,
+    "<pad>",
+    "<|turn>",
+    END_TURN,
+    "<|think|>",
+    CHANNEL,
+    CLOSE,
+    "<|tool>",
+    "<tool|>",
+    CALL,
+    CALL_END,
+    RESPONSE,
+    "<tool_response|>",
+    QUOTE,
+    IMAGE,
+    IMAGE_PAD,
+    IMAGE_END,
+    "<|audio>",
+    "<|audio|>",
+    "<audio|>",
+    "<|video|>",
+)
+MARK0 = 0xF2500  # the marks of the dialect's own tokens while a message is rendered
 _NUMBER = re.compile(r"-?\d+(\.\d+)?([eE][+-]?\d+)?")
 _WORDS = {"true": True, "false": False, "null": None}
 
@@ -56,7 +79,7 @@ def _value(s: str, i: int):
         return None
     if s.startswith(QUOTE, i):
         j = s.find(QUOTE, i + len(QUOTE))
-        return None if j < 0 else (s[i + len(QUOTE):j], j + len(QUOTE))
+        return None if j < 0 else (s[i + len(QUOTE) : j], j + len(QUOTE))
     if s[i] == "[":
         pos, items = i + 1, []
         while True:
@@ -86,7 +109,7 @@ def _value(s: str, i: int):
                 j = s.find(QUOTE, pos + len(QUOTE))
                 if j < 0:
                     return None
-                key, pos = s[pos + len(QUOTE):j], j + len(QUOTE)
+                key, pos = s[pos + len(QUOTE) : j], j + len(QUOTE)
             else:
                 j = _colon(s, pos)
                 if j is None:
@@ -109,7 +132,7 @@ def _value(s: str, i: int):
     ends = [k for k in (s.find(c, i) for c in ",}]") if k >= 0]
     if not ends:
         return None
-    raw = s[i:min(ends)].strip()
+    raw = s[i : min(ends)].strip()
     if raw in _WORDS:
         return _WORDS[raw], min(ends)
     if _NUMBER.fullmatch(raw):
@@ -123,16 +146,25 @@ class Gemma4Parser:
     other value once it is whole; a call that stops making sense is closed without a "tool_call" and its text is
     dropped up to its end."""
 
-    def __init__(self, thinking: bool = True, tools: list[dict] | None = None, stream_tools: bool = True):
+    def __init__(
+        self,
+        thinking: bool = True,
+        tools: list[dict] | None = None,
+        stream_tools: bool = True,
+    ):
         self.state = "reasoning" if thinking else "content"
         self.buf = ""
         self.stream_tools = stream_tools
-        self.calls = bool(tools)        # no tools offered (none in the request, or tool_choice "none"): no calls
-        self.fresh = thinking           # the thinking's own opening may still arrive (a prompt may have written it)
-        self.sub = "name"               # inside a call: name | key | value | string | after | tail | skip
+        self.calls = bool(
+            tools
+        )  # no tools offered (none in the request, or tool_choice "none"): no calls
+        self.fresh = thinking  # the thinking's own opening may still arrive (a prompt may have written it)
+        self.sub = (
+            "name"  # inside a call: name | key | value | string | after | tail | skip
+        )
         self.call: ToolCall | None = None
         self.args: dict = {}
-        self.first = True               # no argument written yet
+        self.first = True  # no argument written yet
         self.key = ""
 
     # ------------------------------------------------------------------ helpers
@@ -143,8 +175,13 @@ class Gemma4Parser:
     def _put(self, out: list, value) -> None:
         """Writes the pending key and `value` into the arguments."""
         self.args[self.key] = value
-        self._args(out, ("" if self.first else ",") + json.dumps(self.key, ensure_ascii=False) + ":" +
-                   json.dumps(value, ensure_ascii=False, separators=(",", ":")))
+        self._args(
+            out,
+            ("" if self.first else ",")
+            + json.dumps(self.key, ensure_ascii=False)
+            + ":"
+            + json.dumps(value, ensure_ascii=False, separators=(",", ":")),
+        )
         self.first = False
 
     def _close(self, out: list) -> None:
@@ -158,7 +195,7 @@ class Gemma4Parser:
     def _reasoning(self, out: list) -> bool:
         if self.fresh:
             if self.buf.startswith(HEAD):
-                self.buf = self.buf[len(HEAD):]
+                self.buf = self.buf[len(HEAD) :]
             elif HEAD.startswith(self.buf):
                 return False
             self.fresh = False
@@ -166,12 +203,12 @@ class Gemma4Parser:
         if end >= 0:
             if end:
                 out.append(Event("reasoning", self.buf[:end]))
-            self.buf, self.state = self.buf[end + len(CLOSE):], "content"
+            self.buf, self.state = self.buf[end + len(CLOSE) :], "content"
             return True
         keep = frontend.hold_back(self.buf, (CLOSE,))
         if len(self.buf) > keep:
-            out.append(Event("reasoning", self.buf[:len(self.buf) - keep]))
-            self.buf = self.buf[len(self.buf) - keep:]
+            out.append(Event("reasoning", self.buf[: len(self.buf) - keep]))
+            self.buf = self.buf[len(self.buf) - keep :]
         return False
 
     def _content(self, out: list) -> bool:
@@ -180,24 +217,24 @@ class Gemma4Parser:
         if not found:
             keep = frontend.hold_back(self.buf, tags)
             if len(self.buf) > keep:
-                out.append(Event("content", self.buf[:len(self.buf) - keep]))
-                self.buf = self.buf[len(self.buf) - keep:]
+                out.append(Event("content", self.buf[: len(self.buf) - keep]))
+                self.buf = self.buf[len(self.buf) - keep :]
             return False
         at, tag = min(found)
         if at:
             out.append(Event("content", self.buf[:at]))
         rest = self.buf[at:]
         if tag == CALL:
-            self.buf, self.state, self.sub = rest[len(CALL):], "call", "name"
+            self.buf, self.state, self.sub = rest[len(CALL) :], "call", "name"
             return True
-        if rest.startswith(HEAD):       # a thought channel the model opens in its answer
-            self.buf, self.state, self.fresh = rest[len(HEAD):], "reasoning", False
+        if rest.startswith(HEAD):  # a thought channel the model opens in its answer
+            self.buf, self.state, self.fresh = rest[len(HEAD) :], "reasoning", False
             return True
         if HEAD.startswith(rest):
             self.buf = rest
             return False
-        out.append(Event("content", CHANNEL))     # a channel of another name is text
-        self.buf = rest[len(CHANNEL):]
+        out.append(Event("content", CHANNEL))  # a channel of another name is text
+        self.buf = rest[len(CHANNEL) :]
         return True
 
     # ------------------------------------------------------------------ a call
@@ -210,7 +247,14 @@ class Gemma4Parser:
 
     def _end(self, out: list) -> None:
         self._args(out, "}")
-        out.append(Event("tool_call", call=ToolCall(name=self.call.name, arguments=self.args, id=self.call.id)))
+        out.append(
+            Event(
+                "tool_call",
+                call=ToolCall(
+                    name=self.call.name, arguments=self.args, id=self.call.id
+                ),
+            )
+        )
         self.call, self.sub = None, "tail"
 
     def _call(self, out: list) -> bool:
@@ -220,21 +264,21 @@ class Gemma4Parser:
             if not self.buf.startswith("call:"):
                 if "call:".startswith(self.buf):
                     return False
-                out.append(Event("content", CALL))      # not a call: text
+                out.append(Event("content", CALL))  # not a call: text
                 self.state = "content"
                 return True
             ends = [i for i in (self.buf.find("{"), self.buf.find(CALL_END)) if i >= 0]
             if not ends:
                 return False
             at = min(ends)
-            name = self.buf[len("call:"):at].strip()
+            name = self.buf[len("call:") : at].strip()
             if not name:
                 self.buf, self.sub = self.buf[at:], "skip"
                 return True
             self._begin(out, name)
             if self.buf[at] == "{":
-                self.buf, self.sub = self.buf[at + 1:], "key"
-            else:                       # no braces: a call with no arguments
+                self.buf, self.sub = self.buf[at + 1 :], "key"
+            else:  # no braces: a call with no arguments
                 self.buf = self.buf[at:]
                 self._end(out)
             return True
@@ -248,7 +292,7 @@ class Gemma4Parser:
                 colon = j + len(QUOTE)
                 if j < 0 or colon >= len(self.buf):
                     return False
-                key = self.buf[len(QUOTE):j]
+                key = self.buf[len(QUOTE) : j]
             elif QUOTE.startswith(self.buf):
                 return False
             else:
@@ -263,13 +307,22 @@ class Gemma4Parser:
             if self.buf[colon] != ":":
                 self._close(out)
                 return True
-            self.key, self.buf, self.sub = key, self.buf[colon + 1:], "value"
+            self.key, self.buf, self.sub = key, self.buf[colon + 1 :], "value"
             return True
         if sub == "value":
             if self.buf.startswith(QUOTE):
-                self._args(out, ("" if self.first else ",") + json.dumps(self.key, ensure_ascii=False) + ':"')
+                self._args(
+                    out,
+                    ("" if self.first else ",")
+                    + json.dumps(self.key, ensure_ascii=False)
+                    + ':"',
+                )
                 self.first = False
-                self.buf, self.sub, self.args[self.key] = self.buf[len(QUOTE):], "string", ""
+                self.buf, self.sub, self.args[self.key] = (
+                    self.buf[len(QUOTE) :],
+                    "string",
+                    "",
+                )
                 return True
             if QUOTE.startswith(self.buf):
                 return False
@@ -281,18 +334,21 @@ class Gemma4Parser:
             if r is None:
                 return False
             self._put(out, r[0])
-            self.buf, self.sub = self.buf[r[1]:], "after"
+            self.buf, self.sub = self.buf[r[1] :], "after"
             return True
         if sub == "string":
             end = self.buf.find(QUOTE)
             keep = 0 if end >= 0 else frontend.hold_back(self.buf, (QUOTE,))
-            text = self.buf[:end] if end >= 0 else self.buf[:len(self.buf) - keep]
+            text = self.buf[:end] if end >= 0 else self.buf[: len(self.buf) - keep]
             self.args[self.key] += text
-            self._args(out, json.dumps(text, ensure_ascii=False)[1:-1] + ('"' if end >= 0 else ""))
+            self._args(
+                out,
+                json.dumps(text, ensure_ascii=False)[1:-1] + ('"' if end >= 0 else ""),
+            )
             if end < 0:
-                self.buf = self.buf[len(self.buf) - keep:]
+                self.buf = self.buf[len(self.buf) - keep :]
                 return False
-            self.buf, self.sub = self.buf[end + len(QUOTE):], "after"
+            self.buf, self.sub = self.buf[end + len(QUOTE) :], "after"
             return True
         if sub == "after":
             if not self.buf:
@@ -305,18 +361,20 @@ class Gemma4Parser:
             else:
                 self._close(out)
             return True
-        if sub == "tail":               # the call's own end follows its closing brace
+        if sub == "tail":  # the call's own end follows its closing brace
             if self.buf.startswith(CALL_END):
-                self.buf = self.buf[len(CALL_END):]
+                self.buf = self.buf[len(CALL_END) :]
             elif CALL_END.startswith(self.buf):
                 return False
             self.state = "content"
             return True
-        end = self.buf.find(CALL_END)   # skip: the rest of a call that made no sense
+        end = self.buf.find(CALL_END)  # skip: the rest of a call that made no sense
         if end < 0:
-            self.buf = self.buf[len(self.buf) - frontend.hold_back(self.buf, (CALL_END,)):]
+            self.buf = self.buf[
+                len(self.buf) - frontend.hold_back(self.buf, (CALL_END,)) :
+            ]
             return False
-        self.buf, self.state = self.buf[end + len(CALL_END):], "content"
+        self.buf, self.state = self.buf[end + len(CALL_END) :], "content"
         return True
 
     # ------------------------------------------------------------------ interface
@@ -342,13 +400,17 @@ class Gemma4Parser:
             if self.call is not None:
                 if self.sub == "string":
                     self.args[self.key] += self.buf
-                    self._args(out, json.dumps(self.buf, ensure_ascii=False)[1:-1] + '"')
+                    self._args(
+                        out, json.dumps(self.buf, ensure_ascii=False)[1:-1] + '"'
+                    )
                 self._args(out, "}")
                 self.call = None
             elif self.sub == "name" and self.buf.strip():
                 out.append(Event("content", CALL + self.buf))
         elif self.buf:
-            out.append(Event("reasoning" if self.state == "reasoning" else "content", self.buf))
+            out.append(
+                Event("reasoning" if self.state == "reasoning" else "content", self.buf)
+            )
         self.buf = ""
         return out
 
@@ -375,33 +437,51 @@ class _Renderer:
                     m = dict(m, tool_call_id=calls[n]["id"])
                 n += 1
             elif m.get("role") == "assistant" and m.get("tool_calls"):
-                calls = [dict(c, id=c.get("id") or f"call_{k}") for k, c in enumerate(m["tool_calls"])]
+                calls = [
+                    dict(c, id=c.get("id") or f"call_{k}")
+                    for k, c in enumerate(m["tool_calls"])
+                ]
                 m, n = dict(m, tool_calls=calls), 0
             else:
                 calls, n = [], 0
             out.append(m)
-        wrapped = [{"type": "function", "function": t} for t in tools] if tools else tools
-        text = self.inner.render(out, tools=wrapped, add_generation_prompt=add_generation_prompt, **kwargs)
+        wrapped = (
+            [{"type": "function", "function": t} for t in tools] if tools else tools
+        )
+        text = self.inner.render(
+            out, tools=wrapped, add_generation_prompt=add_generation_prompt, **kwargs
+        )
         return text.replace(IMAGE_PAD, IMAGE + IMAGE_PAD + IMAGE_END)
 
 
 class Gemma4(Dialect):
     name = "gemma4"
-    stop_texts = (END_TURN, EOS, RESPONSE)  # the turn's end, the end of text, and the wait for the calls' results
+    stop_texts = (
+        END_TURN,
+        EOS,
+        RESPONSE,
+    )  # the turn's end, the end of text, and the wait for the calls' results
     reasoning_close = CLOSE
-    call_newlines = 0                   # a call follows the thinking's close or the answer directly
+    call_newlines = 0  # a call follows the thinking's close or the answer directly
     image_pad = IMAGE_PAD
     image_start = IMAGE
-    in_engine_vision = True             # the engine's encoder reads the picture at the size the processor gives it: no sidecar
+    in_engine_vision = True  # the engine's encoder reads the picture at the size the processor gives it: no sidecar
     # chat_template.jinja: tools and several calls per turn, a thinking switch with no levels, a leading system turn,
     # and `preserve_thinking`
-    caps = {"supports_tool_calls": True, "supports_parallel_tool_calls": True, "supports_reasoning_effort": False,
-            "supports_system_role": True, "supports_preserve_reasoning": True}
+    caps = {
+        "supports_tool_calls": True,
+        "supports_parallel_tool_calls": True,
+        "supports_reasoning_effort": False,
+        "supports_system_role": True,
+        "supports_preserve_reasoning": True,
+    }
 
     def effort_level(self, level):
         """The frontend's level as the model takes it: every level thinks, `none` is the thinking switch's."""
         if isinstance(level, int):
-            raise ValueError(f"unknown reasoning effort {level!r}: use none, low, medium, high or max")
+            raise ValueError(
+                f"unknown reasoning effort {level!r}: use none, low, medium, high or max"
+            )
         return level
 
     def template_kwargs(self, kwargs):

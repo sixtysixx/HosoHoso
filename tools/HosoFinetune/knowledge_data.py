@@ -12,6 +12,7 @@ Usage:
 pyarrow is imported lazily inside read_sft_source so --help and wiki-only runs
 work on a bare interpreter; sources without pyarrow are skipped with a message.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -45,7 +46,9 @@ def read_sft_source(path: str, kind: str, limit: int, vision: bool) -> list[str]
             elif kind == "smoltalk":
                 if vision:
                     content = "\n".join(
-                        (m.get("content") or "") if isinstance(m.get("content"), str) else ""
+                        (m.get("content") or "")
+                        if isinstance(m.get("content"), str)
+                        else ""
                         for m in (row.get("messages") or [])
                     )
                     if not content:
@@ -53,7 +56,8 @@ def read_sft_source(path: str, kind: str, limit: int, vision: bool) -> list[str]
                     text = f"User: {content}\n\nAssistant:"
                 else:
                     text = "\n".join(
-                        f"{m.get('role')}: {m.get('content') or ''}" for m in (row.get("messages") or [])
+                        f"{m.get('role')}: {m.get('content') or ''}"
+                        for m in (row.get("messages") or [])
                     )
             else:
                 raise ValueError(f"unknown SFT kind: {kind}")
@@ -150,15 +154,38 @@ def build(
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Build train/val JSONL from SFT parquet + wiki text")
-    ap.add_argument("--out", required=True, help="output dir (writes train.jsonl / val.jsonl)")
-    ap.add_argument("--sft-root", default=None, help="root dir of aya/sc2/smoltalk parquet data (omit to use wiki only)")
-    ap.add_argument("--wiki", nargs="+", default=["calibration.txt", "wiki.train.tokens"], help="wiki text files to chunk")
-    ap.add_argument("--max-per-source", type=int, default=5000, help="max records per SFT source (0 = unlimited)")
-    ap.add_argument("--val-frac", type=float, default=0.02, help="validation fraction per source")
+    ap = argparse.ArgumentParser(
+        description="Build train/val JSONL from SFT parquet + wiki text"
+    )
+    ap.add_argument(
+        "--out", required=True, help="output dir (writes train.jsonl / val.jsonl)"
+    )
+    ap.add_argument(
+        "--sft-root",
+        default=None,
+        help="root dir of aya/sc2/smoltalk parquet data (omit to use wiki only)",
+    )
+    ap.add_argument(
+        "--wiki",
+        nargs="+",
+        default=["calibration.txt", "wiki.train.tokens"],
+        help="wiki text files to chunk",
+    )
+    ap.add_argument(
+        "--max-per-source",
+        type=int,
+        default=5000,
+        help="max records per SFT source (0 = unlimited)",
+    )
+    ap.add_argument(
+        "--val-frac", type=float, default=0.02, help="validation fraction per source"
+    )
     ap.add_argument("--seed", type=int, default=0, help="shuffle seed")
-    ap.add_argument("--vision", action="store_true",
-                    help="format SFT records for vision fine-tuning (User:/Assistant: only)")
+    ap.add_argument(
+        "--vision",
+        action="store_true",
+        help="format SFT records for vision fine-tuning (User:/Assistant: only)",
+    )
     args = ap.parse_args()
     summary = build(
         args.out,

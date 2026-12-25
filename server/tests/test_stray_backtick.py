@@ -1,5 +1,6 @@
 """A stray backtick in the visible answer must not turn the rest of its paragraph into inline code and hide the
 `<tool_call>` written after it. A span that genuinely stays open - a wrapped `example - still quotes what follows."""
+
 from __future__ import annotations
 
 import random
@@ -9,7 +10,7 @@ from server.frontend import OutputParser
 
 CALL = "<tool_call>\n<function=write>\n<parameter=path>\nfile.txt\n</parameter>\n</function>\n</tool_call>"
 SCHEMA = [{"name": "write", "parameters": {"properties": {"path": {"type": "string"}}}}]
-HEAD = "ok</think>\n\n"                       # the thinking ends; what follows is the visible answer
+HEAD = "ok</think>\n\n"  # the thinking ends; what follows is the visible answer
 WIDTHS = (1, 2, 3, 7, 0, 100_000)
 
 
@@ -19,7 +20,7 @@ def parse(text, width, stream_tools=True):
     evs, rnd, i = [], random.Random(7), 0
     while i < len(text):
         k = width or rnd.randint(1, 9)
-        evs += p.feed(text[i:i + k])
+        evs += p.feed(text[i : i + k])
         i += k
     return evs + p.finish()
 
@@ -40,11 +41,11 @@ class StrayBacktick(unittest.TestCase):
             for st in (True, False):
                 evs = parse(HEAD + body, width, st)
                 seen.add((tuple(calls(evs)), text_of(evs)))
-        self.assertEqual(len(seen), 1, seen)               # every chunking agrees
+        self.assertEqual(len(seen), 1, seen)  # every chunking agrees
         got, text = seen.pop()
         self.assertEqual(got, want)
         if not want:
-            self.assertEqual(text, body)                   # quoted: the answer keeps the call as text
+            self.assertEqual(text, body)  # quoted: the answer keeps the call as text
 
     def test_a_stray_backtick_before_a_call_keeps_the_call(self):
         """Same-paragraph stray backtick (single newline, no blank line): must not hide the call."""
@@ -52,7 +53,9 @@ class StrayBacktick(unittest.TestCase):
 
     def test_a_stray_on_an_earlier_line_of_the_paragraph_keeps_the_call(self):
         """Stray backtick on an earlier line of the same paragraph (no blank line before CALL)."""
-        self.run_all("I have a `typo here and keep talking,\nthen I do it.\n" + CALL, ("write",))
+        self.run_all(
+            "I have a `typo here and keep talking,\nthen I do it.\n" + CALL, ("write",)
+        )
 
     def test_two_strays_do_not_hide_a_call(self):
         """Two strays leave the count even, which is why the old count happened to work here - it must keep working."""
@@ -68,7 +71,9 @@ class StrayBacktick(unittest.TestCase):
 
     def test_a_call_in_an_indented_block_stays_text(self):
         """Four spaces after a blank line is a code block; a call written in one is an example."""
-        self.run_all("The format is:\n\n    " + CALL.replace("\n", "\n    ") + "\n\nDone.", ())
+        self.run_all(
+            "The format is:\n\n    " + CALL.replace("\n", "\n    ") + "\n\nDone.", ()
+        )
 
     def test_a_longer_fence_holds_a_shorter_one(self):
         """A 4-backtick fence containing an inner ``` line must not close early and fire the quoted call."""

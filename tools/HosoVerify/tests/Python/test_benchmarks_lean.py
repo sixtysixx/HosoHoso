@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests for tools/HosoBench/benchmarks/lean_facts.py and tests/lean/BenchmarkInvariants.lean."""
+
 from __future__ import annotations
 
 import json
@@ -12,32 +13,38 @@ from pathlib import Path
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 ROOT = Path(__file__).resolve().parents[4]
 LEAN_FILE = ROOT / "tests" / "lean" / "BenchmarkInvariants.lean"
 GENERATOR = ROOT / "tools" / "HosoBench" / "benchmarks" / "lean_facts.py"
 TIMEOUT = 60
 
-VALID_TSV = "\n".join(
-    [
-        "meta\tmodels\t2",
-        "model\talpha\tok",
-        "model\tbeta\tpartial",
-        "accuracy\talpha\tgsm8k\t1\t3\t333",
-        "accuracy\talpha\tmmlu\t0\t1000\t0",
-        "accuracy\tbeta\tgsm8k\t999\t1000\t999",
-        "tool\talpha\t1\t2\t500",
-        "tool\tbeta\t0\t1000\t0",
-        "speed_samples\talpha\t100000\t300000\t200000",
-        "speed_median\talpha\t200000",
-        "speed_samples\tbeta\t100000\t200001",
-        "speed_median\tbeta\t150000",
-        "vision\talpha\t1\t1",
-        "vision\tbeta\t0\t0",
-        "not_measured\talpha\tppl",
-        "report_accuracy\talpha\tgsm8k\t333",
-    ]
-) + "\n"
+VALID_TSV = (
+    "\n".join(
+        [
+            "meta\tmodels\t2",
+            "model\talpha\tok",
+            "model\tbeta\tpartial",
+            "accuracy\talpha\tgsm8k\t1\t3\t333",
+            "accuracy\talpha\tmmlu\t0\t1000\t0",
+            "accuracy\tbeta\tgsm8k\t999\t1000\t999",
+            "tool\talpha\t1\t2\t500",
+            "tool\tbeta\t0\t1000\t0",
+            "speed_samples\talpha\t100000\t300000\t200000",
+            "speed_median\talpha\t200000",
+            "speed_samples\tbeta\t100000\t200001",
+            "speed_median\tbeta\t150000",
+            "vision\talpha\t1\t1",
+            "vision\tbeta\t0\t0",
+            "not_measured\talpha\tppl",
+            "report_accuracy\talpha\tgsm8k\t333",
+        ]
+    )
+    + "\n"
+)
 
 TAMPERS = [
     (
@@ -280,16 +287,18 @@ class BenchmarkInvariantsTest(unittest.TestCase):
             facts = Path(td) / "valid.tsv"
             write_text(facts, VALID_TSV)
             result = run_lean(facts)
-            self.assertEqual(
-                result.returncode, 0, result.stdout + result.stderr
-            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("LEAN_OK 2 models", result.stdout)
 
     def test_usage_requires_facts_path(self) -> None:
         result = subprocess.run(
             ["lean", "--run", str(LEAN_FILE)],
-            cwd=ROOT, capture_output=True, text=True,
-            encoding="utf-8", errors="replace", timeout=TIMEOUT,
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=TIMEOUT,
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("LEAN_FAIL", result.stdout)
@@ -543,16 +552,19 @@ class BenchmarkInvariantsTest(unittest.TestCase):
                 },
             ]
         }
-        report_text = "\n".join(
-            [
-                "## Quality",
-                "",
-                "| Tag | gsm8k | humaneval | tool_call_accuracy | vision_ok |",
-                "| --- | ---: | ---: | ---: | --- |",
-                "| `alpha` | 0.333 | 0.667 | 0.500 | true |",
-                "| `beta` | — | — | — | — |",
-            ]
-        ) + "\n"
+        report_text = (
+            "\n".join(
+                [
+                    "## Quality",
+                    "",
+                    "| Tag | gsm8k | humaneval | tool_call_accuracy | vision_ok |",
+                    "| --- | ---: | ---: | ---: | --- |",
+                    "| `alpha` | 0.333 | 0.667 | 0.500 | true |",
+                    "| `beta` | — | — | — | — |",
+                ]
+            )
+            + "\n"
+        )
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
             summary = base / "summary.json"
@@ -613,9 +625,7 @@ class BenchmarkInvariantsTest(unittest.TestCase):
             out_prose = base / "prose.tsv"
             gen = run_generator(summary, out_prose, report)
             self.assertEqual(gen.returncode, 0, gen.stdout + gen.stderr)
-            self.assertNotIn(
-                "report_accuracy", out_prose.read_text(encoding="utf-8")
-            )
+            self.assertNotIn("report_accuracy", out_prose.read_text(encoding="utf-8"))
 
             write_text(
                 report,

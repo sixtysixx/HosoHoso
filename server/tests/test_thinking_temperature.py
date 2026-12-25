@@ -1,12 +1,19 @@
 """The `thinking_temperature` request key: the GEN line carries think_temp and think_close only as a pair."""
+
 from __future__ import annotations
 
 import sys
 import unittest
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from server.config import checked_sampling  # noqa: E402
@@ -18,15 +25,23 @@ class ThinkingTemperatureKeys(unittest.TestCase):
         return ProcessEngine.sampling_keys(sampling).split()
 
     def test_pair_is_emitted(self):
-        self.assertEqual(self.keys({"temperature": 0.6, "thinking_temperature": 0.9, "think_close": 100}),
-                         ["temperature=0.6", "think_temp=0.9", "think_close=100"])
+        self.assertEqual(
+            self.keys(
+                {"temperature": 0.6, "thinking_temperature": 0.9, "think_close": 100}
+            ),
+            ["temperature=0.6", "think_temp=0.9", "think_close=100"],
+        )
 
     def test_zero_thinking_temperature_is_a_value(self):
         # 0 is a real thinking temperature (greedy thinking), not a missing field
-        self.assertIn("think_temp=0.0", self.keys({"thinking_temperature": 0, "think_close": 7}))
+        self.assertIn(
+            "think_temp=0.0", self.keys({"thinking_temperature": 0, "think_close": 7})
+        )
 
     def test_negative_or_missing_disables(self):
-        self.assertNotIn("think_temp", self.keys({"thinking_temperature": -1, "think_close": 7}))
+        self.assertNotIn(
+            "think_temp", self.keys({"thinking_temperature": -1, "think_close": 7})
+        )
         self.assertNotIn("think_temp", self.keys({"thinking_temperature": 0.9}))
         self.assertNotIn("think_close", self.keys({"thinking_temperature": 0.9}))
 

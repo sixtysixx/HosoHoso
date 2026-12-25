@@ -1,4 +1,5 @@
 """Exact reconstruction proof and post-quantization drift reporting."""
+
 from __future__ import annotations
 
 import pathlib
@@ -8,21 +9,25 @@ import numpy as np
 
 from .arch import ArchInfo, detect_architecture, validate_source_tensors
 from .gguf_io import GGUFReader
-from .schema import expert_fused_names, read_experts, read_layout, read_shared
+from .schema import read_experts, read_layout, read_shared
 
 
 class ProofError(RuntimeError):
     """Exact reconstruction or strict quantization proof failed."""
 
 
-def _ffn(gate: np.ndarray, up: np.ndarray, down: np.ndarray, x: np.ndarray) -> np.ndarray:
+def _ffn(
+    gate: np.ndarray, up: np.ndarray, down: np.ndarray, x: np.ndarray
+) -> np.ndarray:
     g = x @ gate.T
     u = x @ up.T
     act = (g / (1.0 + np.exp(-g))) * u
     return act @ down.T
 
 
-def dense_ffn_output(reader: GGUFReader, info: ArchInfo, layer: int, x: np.ndarray) -> np.ndarray:
+def dense_ffn_output(
+    reader: GGUFReader, info: ArchInfo, layer: int, x: np.ndarray
+) -> np.ndarray:
     gname, uname, dname = info.ffn_names(layer)
     wg = reader.read_matrix_f32(gname).astype(np.float64)
     wu = reader.read_matrix_f32(uname).astype(np.float64)
@@ -30,12 +35,19 @@ def dense_ffn_output(reader: GGUFReader, info: ArchInfo, layer: int, x: np.ndarr
     return _ffn(wg, wu, wd, x)
 
 
-def moe_all_output(reader: GGUFReader, layout: dict[str, t.Any], layer: int, x: np.ndarray) -> np.ndarray:
+def moe_all_output(
+    reader: GGUFReader, layout: dict[str, t.Any], layer: int, x: np.ndarray
+) -> np.ndarray:
     wg, wu, wd = read_shared(reader, layer, layout)
     out = _ffn(wg.astype(np.float64), wu.astype(np.float64), wd.astype(np.float64), x)
     eg, eu, ed = read_experts(reader, layer, layout)
     for e in range(eg.shape[0]):
-        out = out + _ffn(eg[e].astype(np.float64), eu[e].astype(np.float64), ed[e].astype(np.float64), x)
+        out = out + _ffn(
+            eg[e].astype(np.float64),
+            eu[e].astype(np.float64),
+            ed[e].astype(np.float64),
+            x,
+        )
     return out
 
 
@@ -60,8 +72,13 @@ def _cosine(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def exact_proof(
-    src_path: str | pathlib.Path, moe_path: str | pathlib.Path, *, seed: int = 0,
-    samples: int = 8, tol: float = 1e-6, rtol: float = 1e-5,
+    src_path: str | pathlib.Path,
+    moe_path: str | pathlib.Path,
+    *,
+    seed: int = 0,
+    samples: int = 8,
+    tol: float = 1e-6,
+    rtol: float = 1e-5,
     info: ArchInfo | None = None,
 ) -> dict[str, t.Any]:
     """Compare every layer's dense FFN against shared + all routed experts.
@@ -78,9 +95,13 @@ def exact_proof(
         layout = read_layout(moe)
         structural_errors: list[str] = []
         if int(layout["n_layers"]) != info.n_layers:
-            structural_errors.append(f"layer count {layout['n_layers']} != dense {info.n_layers}")
+            structural_errors.append(
+                f"layer count {layout['n_layers']} != dense {info.n_layers}"
+            )
         if int(layout["n_embd"]) != info.n_embd:
-            structural_errors.append(f"n_embd {layout['n_embd']} != dense {info.n_embd}")
+            structural_errors.append(
+                f"n_embd {layout['n_embd']} != dense {info.n_embd}"
+            )
         if int(layout["n_ff"]) != info.n_ff:
             structural_errors.append(f"n_ff {layout['n_ff']} != dense {info.n_ff}")
         layers: list[dict[str, t.Any]] = []
@@ -99,10 +120,17 @@ def exact_proof(
                 moe_out = moe_all_output(moe, layout, l, x)
             except Exception as exc:  # noqa: BLE001 - a malformed tensor is a proof failure
                 structural_errors.append(f"layer {l}: {exc}")
-                layers.append({
-                    "layer": l, "max_abs_err": 1e30, "rel_err": 1e30, "mse": 1e30,
-                    "cosine_similarity": 0.0, "passed": False, "error": str(exc),
-                })
+                layers.append(
+                    {
+                        "layer": l,
+                        "max_abs_err": 1e30,
+                        "rel_err": 1e30,
+                        "mse": 1e30,
+                        "cosine_similarity": 0.0,
+                        "passed": False,
+                        "error": str(exc),
+                    }
+                )
                 overall_max = 1e30
                 overall_rel = 1e30
                 continue
@@ -112,19 +140,25 @@ def exact_proof(
             count = int(err.size)
             mse = se / max(count, 1)
             coverage_ok = (
-                int(layout["shared_widths"][l]) + sum(int(c) for c in layout["routed_counts"][l]) == info.n_ff
+                int(layout["shared_widths"][l])
+                + sum(int(c) for c in layout["routed_counts"][l])
+                == info.n_ff
             )
             if not coverage_ok:
-                structural_errors.append(f"layer {l}: shared width + routed counts != dense n_ff {info.n_ff}")
+                structural_errors.append(
+                    f"layer {l}: shared width + routed counts != dense n_ff {info.n_ff}"
+                )
             passed = bool(max_abs <= tol and rel <= rtol and coverage_ok)
-            layers.append({
-                "layer": l,
-                "max_abs_err": max_abs,
-                "rel_err": rel,
-                "mse": mse,
-                "cosine_similarity": _cosine(moe_out, dense),
-                "passed": passed,
-            })
+            layers.append(
+                {
+                    "layer": l,
+                    "max_abs_err": max_abs,
+                    "rel_err": rel,
+                    "mse": mse,
+                    "cosine_similarity": _cosine(moe_out, dense),
+                    "passed": passed,
+                }
+            )
             overall_max = max(overall_max, max_abs)
             overall_rel = max(overall_rel, rel)
             overall_mse_sum += se
@@ -134,7 +168,11 @@ def exact_proof(
             overall_moe2 += float(np.sum(moe_out * moe_out))
         denom = float(np.sqrt(overall_ref2) * np.sqrt(overall_moe2))
         overall_cos = 1.0 if denom == 0.0 else overall_dot / denom
-        passed_all = not structural_errors and all(x["passed"] for x in layers) and len(layers) == info.n_layers
+        passed_all = (
+            not structural_errors
+            and all(x["passed"] for x in layers)
+            and len(layers) == info.n_layers
+        )
         return {
             "format": "hosoforge.proof.v1",
             "source": str(src_path),

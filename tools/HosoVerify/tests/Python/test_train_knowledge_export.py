@@ -1,4 +1,5 @@
 """Tests for staged merged-export publish in train_knowledge.py (no torch needed)."""
+
 from __future__ import annotations
 
 import contextlib
@@ -11,8 +12,13 @@ import unittest
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
-TOOLS_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
+TOOLS_DIR = os.path.abspath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
+)
 if TOOLS_DIR not in sys.path:
     sys.path.insert(0, TOOLS_DIR)
 
@@ -38,16 +44,28 @@ class TestStagedExport(unittest.TestCase):
 
             def fake(model, out_dir, base_model_dir=None, tokenizer=None):
                 os.makedirs(out_dir, exist_ok=True)
-                with open(os.path.join(out_dir, "config.json"), "w", encoding="utf-8") as f:
+                with open(
+                    os.path.join(out_dir, "config.json"), "w", encoding="utf-8"
+                ) as f:
                     json.dump({"model_type": "x"}, f)
-                with open(os.path.join(out_dir, "model-00001-of-00001.safetensors"), "wb") as f:
+                with open(
+                    os.path.join(out_dir, "model-00001-of-00001.safetensors"), "wb"
+                ) as f:
                     f.write(b"weights")
-                with open(os.path.join(out_dir, "model.safetensors.index.json"), "w", encoding="utf-8") as f:
-                    json.dump({"weight_map": {"a": "model-00001-of-00001.safetensors"}}, f)
+                with open(
+                    os.path.join(out_dir, "model.safetensors.index.json"),
+                    "w",
+                    encoding="utf-8",
+                ) as f:
+                    json.dump(
+                        {"weight_map": {"a": "model-00001-of-00001.safetensors"}}, f
+                    )
 
             stdout = self._run_export(out, fake)
             self.assertTrue(os.path.isfile(os.path.join(out, "config.json")))
-            self.assertTrue(os.path.isfile(os.path.join(out, "model-00001-of-00001.safetensors")))
+            self.assertTrue(
+                os.path.isfile(os.path.join(out, "model-00001-of-00001.safetensors"))
+            )
             self.assertFalse(os.path.exists(partial))
             self.assertIn(f"EXPORT_DONE {out}", stdout)
 
@@ -61,10 +79,18 @@ class TestStagedExport(unittest.TestCase):
 
             def fake(model, out_dir, base_model_dir=None, tokenizer=None):
                 os.makedirs(out_dir, exist_ok=True)
-                with open(os.path.join(out_dir, "config.json"), "w", encoding="utf-8") as f:
+                with open(
+                    os.path.join(out_dir, "config.json"), "w", encoding="utf-8"
+                ) as f:
                     json.dump({"model_type": "x"}, f)
-                with open(os.path.join(out_dir, "model.safetensors.index.json"), "w", encoding="utf-8") as f:
-                    json.dump({"weight_map": {"a": "model-00001-of-00002.safetensors"}}, f)
+                with open(
+                    os.path.join(out_dir, "model.safetensors.index.json"),
+                    "w",
+                    encoding="utf-8",
+                ) as f:
+                    json.dump(
+                        {"weight_map": {"a": "model-00001-of-00002.safetensors"}}, f
+                    )
 
             with self.assertRaises(RuntimeError) as ctx:
                 self._run_export(out, fake)
@@ -82,7 +108,9 @@ class TestStagedExport(unittest.TestCase):
 
             def fake(model, out_dir, base_model_dir=None, tokenizer=None):
                 os.makedirs(out_dir, exist_ok=True)
-                with open(os.path.join(out_dir, "config.json"), "w", encoding="utf-8") as f:
+                with open(
+                    os.path.join(out_dir, "config.json"), "w", encoding="utf-8"
+                ) as f:
                     f.write("{}")
                 raise OSError("disk full")
 

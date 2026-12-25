@@ -10,32 +10,39 @@ Markers, one per kind of writer:
   python   a "Traceback (most recent call last):" block, and the exception line that ends it   error
   other    anything else (driver and library output, engine tables)                             info
 """
+
 from __future__ import annotations
 
 import re
 from typing import NamedTuple
 
-STAMP_FORMAT = "%m-%d %H:%M:%S "       # what the server puts before each engine line it writes to engine.log
+STAMP_FORMAT = "%m-%d %H:%M:%S "  # what the server puts before each engine line it writes to engine.log
 STAMP = re.compile(r"\d\d-\d\d \d\d:\d\d:\d\d ")
 INFO, WARN, ERR = "info", "warn", "err"
 _NAMES = {"warning": WARN, "error": ERR}
-ENGINE = re.compile(r"(?P<tag>hosohoso(?:-[a-z]+)?(?: [\w-]+)*):(?: (?P<lvl>warning|error):)? (?P<text>.*)", re.S)
+ENGINE = re.compile(
+    r"(?P<tag>hosohoso(?:-[a-z]+)?(?: [\w-]+)*):(?: (?P<lvl>warning|error):)? (?P<text>.*)",
+    re.S,
+)
 LEGACY = re.compile(r"hosohoso (?P<lvl>warning|error): (?P<text>.*)", re.S)
 SERVER = re.compile(r"\[server\] (?:(?P<lvl>warning|error)(?:: | {2,}))?")
 TRACEBACK = "Traceback (most recent call last):"
-CHAINED = ("During handling of the above exception", "The above exception was the direct cause")
+CHAINED = (
+    "During handling of the above exception",
+    "The above exception was the direct cause",
+)
 
 
 def unstamp(line: str) -> str:
     """The line without the time the server put before it in engine.log; a line without one comes back as it is."""
     m = STAMP.match(line)
-    return line if m is None else line[m.end():]
+    return line if m is None else line[m.end() :]
 
 
 class EngineLine(NamedTuple):
-    tag: str        # "hosohoso generate"; "hosohoso" for a line of no area
-    level: str      # INFO, WARN or ERR
-    text: str       # the message, without the tag and the marker
+    tag: str  # "hosohoso generate"; "hosohoso" for a line of no area
+    level: str  # INFO, WARN or ERR
+    text: str  # the message, without the tag and the marker
 
 
 def engine_line(line: str) -> EngineLine | None:
@@ -71,7 +78,9 @@ class LevelReader:
             self._in_traceback = False
             return ERR
         if self._in_traceback:
-            if line[:1] not in (" ", "\t") and line.strip():     # the exception line ends the block
+            if (
+                line[:1] not in (" ", "\t") and line.strip()
+            ):  # the exception line ends the block
                 self._in_traceback = False
             return ERR
         e = engine_line(line)

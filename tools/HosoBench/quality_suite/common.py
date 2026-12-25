@@ -1,6 +1,8 @@
 """Shared helpers for quality suite v2: the chat family of a checkpoint, token roles from its chat markup (Gemma 4, Qwen4),
 reference-file IO."""
-import json, os
+
+import json
+import os
 import numpy as np
 
 # role codes per token: 0 = BOS/none, 1 = assistant (generated, scored headline), 2 = user/system/template/tool-response
@@ -8,7 +10,15 @@ ROLE_ASSISTANT, ROLE_OTHER = 1, 2
 
 
 def special_ids(tok):
-    n = ["<|turn>", "<turn|>", "<|channel>", "<channel|>", "<|tool_response>", "<tool_response|>", "<bos>"]
+    n = [
+        "<|turn>",
+        "<turn|>",
+        "<|channel>",
+        "<channel|>",
+        "<|tool_response>",
+        "<tool_response|>",
+        "<bos>",
+    ]
     return {k: tok.convert_tokens_to_ids(k) for k in n}
 
 
@@ -37,7 +47,9 @@ def token_roles(ids, S, model_id):
             while j < n:
                 t = ids[j]
                 if t == S["<|tool_response>"] and not in_tool:
-                    roles[j] = ROLE_ASSISTANT  # generated stop token that triggers the tool
+                    roles[j] = (
+                        ROLE_ASSISTANT  # generated stop token that triggers the tool
+                    )
                     in_tool = True
                     j += 1
                     continue
@@ -61,12 +73,22 @@ def chat_family(model_dir):
     """The chat markup a checkpoint uses, from its config.json model_type: "gemma4" or "qwen4"."""
     mt = json.load(open(os.path.join(model_dir, "config.json"))).get("model_type", "")
     for fam in ("gemma4", "qwen4"):
-        if mt.startswith(fam): return fam
-    raise SystemExit(f"{model_dir}: model_type {mt!r} has no chat markup in tools/HosoBench/quality_suite (Gemma 4 and Qwen4 do)")
+        if mt.startswith(fam):
+            return fam
+    raise SystemExit(
+        f"{model_dir}: model_type {mt!r} has no chat markup in tools/HosoBench/quality_suite (Gemma 4 and Qwen4 do)"
+    )
 
 
 def qwen4_special_ids(tok):
-    n = ["<|im_start|>", "<|im_end|>", "<think>", "</think>", "<tool_call>", "<|endoftext|>"]
+    n = [
+        "<|im_start|>",
+        "<|im_end|>",
+        "<think>",
+        "</think>",
+        "<tool_call>",
+        "<|endoftext|>",
+    ]
     return {k: tok.convert_tokens_to_ids(k) for k in n}
 
 
@@ -108,4 +130,8 @@ def smoke_convs(conv_off, stride=20, max_len=5000):
     """--smoke: a fixed deterministic slice of the corpus, every `stride`-th conversation shorter than max_len tokens
     (the corpus is ordered chat, code, reasoning, multilingual, tools, long, so this mixes the kinds)."""
     n = len(conv_off) - 1
-    return [c for c in range(n) if c % stride == 0 and conv_off[c + 1] - conv_off[c] < max_len]
+    return [
+        c
+        for c in range(n)
+        if c % stride == 0 and conv_off[c + 1] - conv_off[c] < max_len
+    ]

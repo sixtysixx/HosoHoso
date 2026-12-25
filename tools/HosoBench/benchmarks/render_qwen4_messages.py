@@ -19,6 +19,7 @@ Usage:
       --out data/benchmarks/finetune_sources/tool_usage.jsonl \
       --max-records 20000
 """
+
 from __future__ import annotations
 
 import argparse
@@ -28,8 +29,14 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 REPO_ROOT = Path(__file__).resolve().parents[3]
 for _p in (str(REPO_ROOT), str(Path(__file__).resolve().parent)):
@@ -43,6 +50,7 @@ def _load_encoder():
     """Load the pure-stdlib Qwen4 encoder without triggering server.models/__init__."""
     try:
         from server.models.qwen4_encoding import Qwen4ChatEncoder
+
         return Qwen4ChatEncoder
     except ImportError:
         import importlib.util
@@ -73,7 +81,9 @@ ROLE_MAP = {
 
 _TOOL_CALL_REGION = re.compile(r"<tool_call>\s*(.*?)\s*</tool_call>", re.S)
 _FUNCTION_BLOCK = re.compile(r"<function=\s*([^<>\n]+?)\s*>(.*?)</function>", re.S)
-_PARAMETER = re.compile(r"<parameter=\s*([^<>\n]+?)\s*>\s*(.*?)\s*</parameter\s*>", re.S)
+_PARAMETER = re.compile(
+    r"<parameter=\s*([^<>\n]+?)\s*>\s*(.*?)\s*</parameter\s*>", re.S
+)
 # ToolACE-style pseudo-call marker: "[Name(arg=..." — not the Qwen protocol.
 _PSEUDO_ARG = re.compile(r"\(\s*[^()]*=")
 
@@ -158,7 +168,9 @@ def _has_learnable_content(messages: list[dict]) -> bool:
     return False
 
 
-def record_to_text(encoder: Qwen4ChatEncoder, rec: dict, reasoning_effort: str) -> tuple[str | None, str | None]:
+def record_to_text(
+    encoder: Qwen4ChatEncoder, rec: dict, reasoning_effort: str
+) -> tuple[str | None, str | None]:
     """Render one corpus record; returns (text, skip_reason). text is None when skipped."""
     messages, tools = extract_record(rec)
     if not _has_learnable_content(messages):
@@ -176,11 +188,16 @@ def record_to_text(encoder: Qwen4ChatEncoder, rec: dict, reasoning_effort: str) 
             m["content"] = content
             if calls:
                 m["tool_calls"] = [
-                    {"type": "function", "function": {"name": c["name"], "arguments": c["arguments"]}}
+                    {
+                        "type": "function",
+                        "function": {"name": c["name"], "arguments": c["arguments"]},
+                    }
                     for c in calls
                 ]
         rendered.append(m)
-    segments = encoder.encode(rendered, tools=tools or None, reasoning_effort=reasoning_effort)
+    segments = encoder.encode(
+        rendered, tools=tools or None, reasoning_effort=reasoning_effort
+    )
     text = "".join(seg.text for seg in segments).strip()
     return (text or None), (None if text else "empty_text")
 
@@ -205,7 +222,9 @@ def run(args) -> dict:
                     rec = json.loads(line)
                 except json.JSONDecodeError as exc:
                     if args.strict:
-                        raise ValueError(f"{path}:{lineno}: invalid JSON: {exc}") from exc
+                        raise ValueError(
+                            f"{path}:{lineno}: invalid JSON: {exc}"
+                        ) from exc
                     skipped["bad_json"] += 1
                     continue
                 if not isinstance(rec, dict):
@@ -251,13 +270,37 @@ def run(args) -> dict:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Render external tool-call JSONL into Qwen4-protocol drop-in rows")
-    ap.add_argument("--in", dest="in_files", nargs="+", required=True, help="input corpus JSONL file(s)")
-    ap.add_argument("--out", required=True, help="output drop-in JSONL (e.g. data/benchmarks/finetune_sources/tool_usage.jsonl)")
-    ap.add_argument("--source", default=None, help="source label for every row (default: input file stem)")
-    ap.add_argument("--max-records", type=int, default=0, help="cap written rows (0 = unlimited)")
-    ap.add_argument("--reasoning-effort", choices=["xhigh", "high", "low", "off"], default="high")
-    ap.add_argument("--strict", action="store_true", help="raise on the first bad record instead of counting skips")
+    ap = argparse.ArgumentParser(
+        description="Render external tool-call JSONL into Qwen4-protocol drop-in rows"
+    )
+    ap.add_argument(
+        "--in",
+        dest="in_files",
+        nargs="+",
+        required=True,
+        help="input corpus JSONL file(s)",
+    )
+    ap.add_argument(
+        "--out",
+        required=True,
+        help="output drop-in JSONL (e.g. data/benchmarks/finetune_sources/tool_usage.jsonl)",
+    )
+    ap.add_argument(
+        "--source",
+        default=None,
+        help="source label for every row (default: input file stem)",
+    )
+    ap.add_argument(
+        "--max-records", type=int, default=0, help="cap written rows (0 = unlimited)"
+    )
+    ap.add_argument(
+        "--reasoning-effort", choices=["xhigh", "high", "low", "off"], default="high"
+    )
+    ap.add_argument(
+        "--strict",
+        action="store_true",
+        help="raise on the first bad record instead of counting skips",
+    )
     args = ap.parse_args(argv)
     summary = run(args)
     print("QWEN4_MESSAGES_DONE " + json.dumps(summary, ensure_ascii=False))

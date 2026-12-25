@@ -10,6 +10,7 @@ block width, the mask token, the target layers whose completed outputs it reads,
 causality and the selector's rank and candidates.  The embedding and the head are the target's.  No other section moves,
 and --roll-back restores the pack bit for bit.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -22,8 +23,14 @@ import numpy as np
 
 from dfly_attach import read_header
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 SECTION = "dflash2"
 
@@ -33,7 +40,9 @@ def staged_file(folder: Path, prefix: str):
     """A temporary file in `folder` for a section's bytes, read back by name once written.  The caller closes it before
     that read: Windows refuses to open a NamedTemporaryFile a second time while it is open with delete on close.  It is
     removed on the way out."""
-    f = tempfile.NamedTemporaryFile(dir=folder, prefix=prefix, suffix=".bin", delete=False)
+    f = tempfile.NamedTemporaryFile(
+        dir=folder, prefix=prefix, suffix=".bin", delete=False
+    )
     try:
         yield f
     finally:
@@ -49,7 +58,10 @@ def rope_theta(cfg: dict) -> float:
     """The drafter's RoPE base. transformers 5 writes rope_theta and rope_type under rope_parameters; older configs
     keep rope_theta at the top level and rope_type under rope_scaling."""
     rope = cfg.get("rope_scaling") or cfg.get("rope_parameters") or {}
-    if float(cfg.get("partial_rotary_factor", 1.0)) != 1.0 or rope.get("rope_type", "default") != "default":
+    if (
+        float(cfg.get("partial_rotary_factor", 1.0)) != 1.0
+        or rope.get("rope_type", "default") != "default"
+    ):
         die("the engine runs plain RoPE over the whole head")
     theta = cfg.get("rope_theta") or rope.get("rope_theta")
     if not theta:
@@ -59,20 +71,48 @@ def rope_theta(cfg: dict) -> float:
 
 def wanted(layers: int) -> set[str]:
     """The tensor names the engine reads."""
-    names = {"fc.weight", "hidden_norm.weight", "norm.weight", "candidate_selector.hidden_projection.weight",
-             "candidate_selector.predecessor_codebook", "candidate_selector.successor_codebook"}
+    names = {
+        "fc.weight",
+        "hidden_norm.weight",
+        "norm.weight",
+        "candidate_selector.hidden_projection.weight",
+        "candidate_selector.predecessor_codebook",
+        "candidate_selector.successor_codebook",
+    }
     for i in range(layers):
-        names |= {f"layers.{i}.{s}" for s in (
-            "input_layernorm.weight", "post_attention_layernorm.weight", "self_attn.q_proj.weight",
-            "self_attn.k_proj.weight", "self_attn.v_proj.weight", "self_attn.o_proj.weight", "self_attn.q_norm.weight",
-            "self_attn.k_norm.weight", "mlp.gate_proj.weight", "mlp.up_proj.weight", "mlp.down_proj.weight",
-            "attention_conv.base_kernel", "attention_conv.kernel_projection.weight", "mlp_conv.base_kernel",
-            "mlp_conv.kernel_projection.weight")}
+        names |= {
+            f"layers.{i}.{s}"
+            for s in (
+                "input_layernorm.weight",
+                "post_attention_layernorm.weight",
+                "self_attn.q_proj.weight",
+                "self_attn.k_proj.weight",
+                "self_attn.v_proj.weight",
+                "self_attn.o_proj.weight",
+                "self_attn.q_norm.weight",
+                "self_attn.k_norm.weight",
+                "mlp.gate_proj.weight",
+                "mlp.up_proj.weight",
+                "mlp.down_proj.weight",
+                "attention_conv.base_kernel",
+                "attention_conv.kernel_projection.weight",
+                "mlp_conv.base_kernel",
+                "mlp_conv.kernel_projection.weight",
+            )
+        }
     return names
 
 
-Q8 = ("fc.weight", "self_attn.q_proj.weight", "self_attn.k_proj.weight", "self_attn.v_proj.weight",
-      "self_attn.o_proj.weight", "mlp.gate_proj.weight", "mlp.up_proj.weight", "mlp.down_proj.weight")
+Q8 = (
+    "fc.weight",
+    "self_attn.q_proj.weight",
+    "self_attn.k_proj.weight",
+    "self_attn.v_proj.weight",
+    "self_attn.o_proj.weight",
+    "mlp.gate_proj.weight",
+    "mlp.up_proj.weight",
+    "mlp.down_proj.weight",
+)
 
 
 def stored_type(name: str, shape: list[int]) -> str:
@@ -82,9 +122,12 @@ def stored_type(name: str, shape: list[int]) -> str:
     return "BF16"
 
 
-def round_tensor(name: str, raw: np.ndarray, shape: list[int]) -> tuple[bytes, str, float | None]:
+def round_tensor(
+    name: str, raw: np.ndarray, shape: list[int]
+) -> tuple[bytes, str, float | None]:
     """A BF16 tensor's bytes as stored in the section and its type."""
     import model_sections as S
+
     kind = stored_type(name, shape)
     if kind == "BF16":
         return raw.tobytes(), kind, None
@@ -97,7 +140,7 @@ def write_section(path: Path, tensors: dict, out) -> None:
     data = np.memmap(path, dtype=np.uint8, mode="r")
     at = 0
     for name, t in tensors.items():
-        raw = np.asarray(data[t["offset"]:t["offset"] + t["bytes"]]).view(np.uint16)
+        raw = np.asarray(data[t["offset"] : t["offset"] + t["bytes"]]).view(np.uint16)
         blob, kind, scale = round_tensor(name, raw, t["shape"])
         pad = -at % 256
         out.write(b"\0" * pad)
@@ -109,7 +152,9 @@ def write_section(path: Path, tensors: dict, out) -> None:
         at += len(blob)
 
 
-def dflash2_record(path: Path, cfg: dict, hidden: int, vocab: int, n_layers: int) -> dict:
+def dflash2_record(
+    path: Path, cfg: dict, hidden: int, vocab: int, n_layers: int
+) -> dict:
     """meta.dflash2 for the drafter's file and config, checked against the target's widths."""
     if cfg.get("architectures") != ["DFlash2DraftModel"]:
         die(f"{path.parent}: config.json is not a DFlash2DraftModel's")
@@ -119,16 +164,25 @@ def dflash2_record(path: Path, cfg: dict, hidden: int, vocab: int, n_layers: int
     if H != hidden:
         die(f"the drafter is {H} wide, the target {hidden}")
     if int(cfg.get("vocab_size", 0)) != vocab:
-        die(f"the drafter's vocabulary is {cfg.get('vocab_size')} tokens, the target's {vocab}")
+        die(
+            f"the drafter's vocabulary is {cfg.get('vocab_size')} tokens, the target's {vocab}"
+        )
     for k in ("output_multiplier",):
         if float(dc.get(k, 1.0)) != 1.0:
             die(f"dflash_config.{k} is {dc[k]}; the engine runs 1.0")
     for k in ("final_logit_softcapping", "projector_type", "attention_value_scale"):
         if dc.get(k) is not None:
             die(f"dflash_config.{k} is set; the engine runs without it")
-    if dc.get("attention_sink_bias") or cfg.get("attention_sink_bias") or cfg.get("attention_bias"):
+    if (
+        dc.get("attention_sink_bias")
+        or cfg.get("attention_sink_bias")
+        or cfg.get("attention_bias")
+    ):
         die("the engine runs the drafter's attention without biases or sinks")
-    if dc.get("attention_mode", "gqa") != "gqa" or cfg.get("hidden_act", "silu") != "silu":
+    if (
+        dc.get("attention_mode", "gqa") != "gqa"
+        or cfg.get("hidden_act", "silu") != "silu"
+    ):
         die("the engine runs GQA attention and a SiLU MLP")
     if int(dc.get("conv_kernel_size") or 0) != 2:
         die("the engine runs two-tap grouped convolutions")
@@ -143,24 +197,42 @@ def dflash2_record(path: Path, cfg: dict, hidden: int, vocab: int, n_layers: int
     tensors = {}
     for name, t in head.items():
         if t["dtype"] != "BF16":
-            die(f"{path}: {name} is {t['dtype']}; the engine reads the drafter's BF16 tensors")
+            die(
+                f"{path}: {name} is {t['dtype']}; the engine reads the drafter's BF16 tensors"
+            )
         lo, hi = t["data_offsets"]
         if hi - lo != math.prod(t["shape"]) * 2:
-            die(f"{path}: {name} has {hi - lo} bytes, expected {math.prod(t['shape']) * 2} for BF16 {t['shape']}")
+            die(
+                f"{path}: {name} has {hi - lo} bytes, expected {math.prod(t['shape']) * 2} for BF16 {t['shape']}"
+            )
         tensors[name] = {"shape": t["shape"], "offset": base + lo, "bytes": hi - lo}
     want = wanted(layers)
     if missing := sorted(want - tensors.keys()):
-        die(f"{path} lacks drafter tensors: {', '.join(missing[:6])}{' ...' if len(missing) > 6 else ''}")
+        die(
+            f"{path} lacks drafter tensors: {', '.join(missing[:6])}{' ...' if len(missing) > 6 else ''}"
+        )
     if tensors["fc.weight"]["shape"] != [H, H * len(targets)]:
-        die(f"fc.weight is {tensors['fc.weight']['shape']}, expected [{H}, {H * len(targets)}]")
+        die(
+            f"fc.weight is {tensors['fc.weight']['shape']}, expected [{H}, {H * len(targets)}]"
+        )
     return {
-        "section": SECTION, "format": "tensors", "layers": layers,
-        "block": int(dc.get("block_size") or cfg["block_size"]), "mask_token_id": int(dc["mask_token_id"]),
-        "target_layers": targets, "window": int(cfg["sliding_window"]), "causal": bool(cfg.get("is_causal", False)),
-        "heads": int(cfg["num_attention_heads"]), "kv_heads": int(cfg["num_key_value_heads"]),
-        "head_dim": int(cfg["head_dim"]), "ff": int(cfg["intermediate_size"]),
-        "rope_theta": theta, "eps": float(cfg.get("rms_norm_eps", 1e-6)),
-        "conv_group": int(dc["conv_group_size"]), "rank": int(dc["selector_rank"]), "top_k": int(dc["selector_top_k"]),
+        "section": SECTION,
+        "format": "tensors",
+        "layers": layers,
+        "block": int(dc.get("block_size") or cfg["block_size"]),
+        "mask_token_id": int(dc["mask_token_id"]),
+        "target_layers": targets,
+        "window": int(cfg["sliding_window"]),
+        "causal": bool(cfg.get("is_causal", False)),
+        "heads": int(cfg["num_attention_heads"]),
+        "kv_heads": int(cfg["num_key_value_heads"]),
+        "head_dim": int(cfg["head_dim"]),
+        "ff": int(cfg["intermediate_size"]),
+        "rope_theta": theta,
+        "eps": float(cfg.get("rms_norm_eps", 1e-6)),
+        "conv_group": int(dc["conv_group_size"]),
+        "rank": int(dc["selector_rank"]),
+        "top_k": int(dc["selector_top_k"]),
         "tensors": {k: v for k, v in tensors.items() if k in want},
     }
 
@@ -168,6 +240,7 @@ def dflash2_record(path: Path, cfg: dict, hidden: int, vocab: int, n_layers: int
 def add_dflash2(a, source_record=None) -> None:
     """--drafter with --into: the drafter joins a qwen4exp pack that exists, whose other sections stay where and as they are."""
     from model_file import ModelFile, append_section
+
     pack = Path(a.into)
     if not pack.is_file():
         die(f"missing input: {pack}")
@@ -182,9 +255,18 @@ def add_dflash2(a, source_record=None) -> None:
         die(f"{pack} is no qwen4exp pack")
     if SECTION in m.names() or meta.get("dflash2"):
         die(f"{pack} has a block drafter already")
-    vocab = len(kv["tokenizer.ggml.tokens"]) if isinstance(kv.get("tokenizer.ggml.tokens"), list) else int(kv.get("qwen4exp.vocab_size", 0))
-    rec = dflash2_record(src, json.loads(cfg_path.read_text()), int(kv["qwen4exp.embedding_length"]), vocab,
-                         int(kv["qwen4exp.block_count"]))
+    vocab = (
+        len(kv["tokenizer.ggml.tokens"])
+        if isinstance(kv.get("tokenizer.ggml.tokens"), list)
+        else int(kv.get("qwen4exp.vocab_size", 0))
+    )
+    rec = dflash2_record(
+        src,
+        json.loads(cfg_path.read_text()),
+        int(kv["qwen4exp.embedding_length"]),
+        vocab,
+        int(kv["qwen4exp.block_count"]),
+    )
     if source_record is not None:
         meta.setdefault("sources", []).append(source_record(src))
     with staged_file(pack.parent, ".dflash2-") as tmp:
@@ -193,10 +275,20 @@ def add_dflash2(a, source_record=None) -> None:
         tmp.close()
         meta["dflash2"] = rec
         try:
-            append_section(str(pack), SECTION, tmp.name, json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), a.undo_dir)
+            append_section(
+                str(pack),
+                SECTION,
+                tmp.name,
+                json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode(
+                    "utf-8"
+                ),
+                a.undo_dir,
+            )
         except (ValueError, FileExistsError) as e:
             die(str(e))
     m = ModelFile(str(pack))
     if not m.verify(SECTION) or not m.verify("meta"):
-        die(f"{pack}: the new sections do not read back as written; --roll-back puts the file back")
+        die(
+            f"{pack}: the new sections do not read back as written; --roll-back puts the file back"
+        )
     print(f"done: {pack} is {pack.stat().st_size} bytes, {len(m.names())} sections")

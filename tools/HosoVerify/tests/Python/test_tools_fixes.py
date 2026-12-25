@@ -1,4 +1,5 @@
 """Unit tests for community_calibrate, serve_soak, greedy_identity, ppl_gate, check_isa_isolation, and CMake invariants."""
+
 import argparse
 import contextlib
 import io
@@ -17,7 +18,10 @@ from unittest import mock
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 TOOLS = Path(__file__).resolve().parents[2] / "checks" / "python"
 ROOT = TOOLS.parents[3]
 sys.path.insert(0, str(TOOLS))
@@ -34,35 +38,58 @@ import serve_soak as soak  # noqa: E402
 
 class TestCommunityCalibrate(unittest.TestCase):
     def test_pr_filter_and_status_normalization(self):
-        self.assertTrue(cal.is_community_pr([{"path": "docs/community/runs/m/0123456789ab.json"}]))
+        self.assertTrue(
+            cal.is_community_pr([{"path": "docs/community/runs/m/0123456789ab.json"}])
+        )
         self.assertTrue(cal.is_community_pr([{"path": gate.LEGACY_FILE}]))
         self.assertFalse(cal.is_community_pr([{"path": "README.md"}]))
-        changed = cal.normalize_changed([
-            {"path": "a", "changeType": "ADDED"},
-            {"path": "b", "changeType": "MODIFIED"},
-            {"path": "c", "changeType": "DELETED"},
-            {"path": "d", "changeType": "RENAMED"},
-        ])
-        self.assertEqual(changed, [("a", "added"), ("b", "modified"), ("c", "removed"), ("d", "renamed")])
+        changed = cal.normalize_changed(
+            [
+                {"path": "a", "changeType": "ADDED"},
+                {"path": "b", "changeType": "MODIFIED"},
+                {"path": "c", "changeType": "DELETED"},
+                {"path": "d", "changeType": "RENAMED"},
+            ]
+        )
+        self.assertEqual(
+            changed,
+            [("a", "added"), ("b", "modified"), ("c", "removed"), ("d", "renamed")],
+        )
 
     def test_base_tree_and_head_files(self):
         with tempfile.TemporaryDirectory() as d:
             repo = Path(d)
             subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-            subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=repo, check=True)
+            subprocess.run(
+                ["git", "config", "user.email", "t@example.com"], cwd=repo, check=True
+            )
             subprocess.run(["git", "config", "user.name", "t"], cwd=repo, check=True)
             (repo / "README.md").write_text("hi\n", encoding="utf-8")
             subprocess.run(["git", "add", "README.md"], cwd=repo, check=True)
             subprocess.run(["git", "commit", "-q", "-m", "empty"], cwd=repo, check=True)
-            sha0 = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
+            sha0 = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=repo,
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
             self.assertEqual(cal.base_tree(sha0, str(repo)), {})
 
             run_rel = "docs/community/runs/hy4-flash/0123456789ab.json"
             (repo / run_rel).parent.mkdir(parents=True)
             (repo / run_rel).write_text('{"ok": 1}\n', encoding="utf-8")
             subprocess.run(["git", "add", run_rel], cwd=repo, check=True)
-            subprocess.run(["git", "commit", "-q", "-m", "add run"], cwd=repo, check=True)
-            sha1 = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
+            subprocess.run(
+                ["git", "commit", "-q", "-m", "add run"], cwd=repo, check=True
+            )
+            sha1 = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=repo,
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
             self.assertEqual(cal.base_tree(sha1, str(repo)), {run_rel: '{"ok": 1}\n'})
 
         fetched = []
@@ -71,15 +98,26 @@ class TestCommunityCalibrate(unittest.TestCase):
             ("docs/community/runs/hy4-flash/fedcba987654.json", "removed"),
             ("README.md", "modified"),
         ]
-        got = cal.head_files_at("abc123", changed, fetch_fn=lambda p, s: fetched.append((p, s)) or "{}")
+        got = cal.head_files_at(
+            "abc123", changed, fetch_fn=lambda p, s: fetched.append((p, s)) or "{}"
+        )
         self.assertEqual(got, {"docs/community/runs/hy4-flash/0123456789ab.json": "{}"})
-        self.assertEqual(fetched, [("docs/community/runs/hy4-flash/0123456789ab.json", "abc123")])
+        self.assertEqual(
+            fetched, [("docs/community/runs/hy4-flash/0123456789ab.json", "abc123")]
+        )
 
     def test_main_uses_current_run_gate_signature(self):
         base = gate.read_tree(ROOT / "docs" / "community", "runs")
         base = {"docs/community/" + k: v for k, v in base.items()}
-        sample = json.loads(next(v for v in base.values() if json.loads(v)["model"] == "Qwen3.8-Flash-Next"
-                                 and json.loads(v)["gpus"][0]["name"] == "RTX 5090" and len(json.loads(v)["gpus"]) == 1))
+        sample = json.loads(
+            next(
+                v
+                for v in base.values()
+                if json.loads(v)["model"] == "Qwen3.8-Flash-Next"
+                and json.loads(v)["gpus"][0]["name"] == "RTX 5090"
+                and len(json.loads(v)["gpus"]) == 1
+            )
+        )
         sample["submitter"] = "caluser"
         sample["commit"] = "0123456789"
         sample["gpus"][0]["power_w"] = 455
@@ -88,9 +126,24 @@ class TestCommunityCalibrate(unittest.TestCase):
 
         def fake_gh(*args):
             if args[:2] == ("pr", "list"):
-                return json.dumps([{"number": 42, "title": "community run", "state": "OPEN", "author": {"login": "caluser"}}])
+                return json.dumps(
+                    [
+                        {
+                            "number": 42,
+                            "title": "community run",
+                            "state": "OPEN",
+                            "author": {"login": "caluser"},
+                        }
+                    ]
+                )
             if args[:2] == ("pr", "view"):
-                return json.dumps({"files": [{"path": rel, "changeType": "ADDED"}], "baseRefOid": "b1", "headRefOid": "h1"})
+                return json.dumps(
+                    {
+                        "files": [{"path": rel, "changeType": "ADDED"}],
+                        "baseRefOid": "b1",
+                        "headRefOid": "h1",
+                    }
+                )
             if args[0] == "api" and "compare/" in args[1]:
                 return json.dumps({"m": "mb1"})
             if args[0] == "api" and "contents/" in args[1]:
@@ -98,10 +151,12 @@ class TestCommunityCalibrate(unittest.TestCase):
             raise AssertionError(f"unexpected gh call: {args}")
 
         out = io.StringIO()
-        with mock.patch.object(cal, "gh", side_effect=fake_gh), \
-                mock.patch.object(cal, "base_tree", return_value=base), \
-                mock.patch.object(gate, "git_known_commit", return_value=lambda s: True), \
-                contextlib.redirect_stdout(out):
+        with (
+            mock.patch.object(cal, "gh", side_effect=fake_gh),
+            mock.patch.object(cal, "base_tree", return_value=base),
+            mock.patch.object(gate, "git_known_commit", return_value=lambda s: True),
+            contextlib.redirect_stdout(out),
+        ):
             rc = cal.main(["community_calibrate.py", "--limit", "1"])
         self.assertEqual(rc, 0)
         self.assertIn("   42 open    caluser            pass", out.getvalue())
@@ -116,7 +171,9 @@ class TestServeSoak(unittest.TestCase):
                 if self.path == "/v1/models":
                     body = json.dumps({"data": [{"id": "test-model"}]}).encode()
                 elif self.path == "/slots":
-                    body = json.dumps([{"n_ctx": 8192, "is_processing": False}]).encode()
+                    body = json.dumps(
+                        [{"n_ctx": 8192, "is_processing": False}]
+                    ).encode()
                 else:
                     body = b"{}"
                 self.send_response(200)
@@ -146,7 +203,7 @@ class TestServeSoak(unittest.TestCase):
                     payload = (
                         'data: {"choices":[{"delta":{"content":"ok"}}]}\n\n'
                         'data: {"usage":{"completion_tokens":1},"choices":[]}\n\n'
-                        'data: [DONE]\n\n'
+                        "data: [DONE]\n\n"
                     ).encode()
                 else:
                     payload = (
@@ -190,7 +247,9 @@ class TestServeSoak(unittest.TestCase):
     def test_run_topics_returns_nonzero_on_hang_and_zero_on_ok(self):
         srv_ok, _, base_ok = self._start_server(hang_chat=False)
         try:
-            a = argparse.Namespace(base=base_ok, secs=0.2, streams=1, max_tokens=16, bin=10)
+            a = argparse.Namespace(
+                base=base_ok, secs=0.2, streams=1, max_tokens=16, bin=10
+            )
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(soak.run_topics(a, join_timeout=2), 0)
         finally:
@@ -200,7 +259,9 @@ class TestServeSoak(unittest.TestCase):
 
         srv_hang, unblock, base_hang = self._start_server(hang_chat=True)
         try:
-            a = argparse.Namespace(base=base_hang, secs=0.1, streams=1, max_tokens=16, bin=10)
+            a = argparse.Namespace(
+                base=base_hang, secs=0.1, streams=1, max_tokens=16, bin=10
+            )
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(soak.run_topics(a, join_timeout=0.2), 1)
         finally:
@@ -214,10 +275,20 @@ class TestServeSoak(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as d:
                 out_log = Path(d) / "soak.jsonl"
-                a = argparse.Namespace(base=base_hang, secs=0.25, pgid=0, out=str(out_log),
-                                       images=False, seed=1, sample_s=1, stuck_s=90)
+                a = argparse.Namespace(
+                    base=base_hang,
+                    secs=0.25,
+                    pgid=0,
+                    out=str(out_log),
+                    images=False,
+                    seed=1,
+                    sample_s=1,
+                    stuck_s=90,
+                )
                 with contextlib.redirect_stdout(io.StringIO()):
-                    rc = soak.run_soak(a, grace_s=0.1, post_stop_s=0.05, final_sleep_s=0)
+                    rc = soak.run_soak(
+                        a, grace_s=0.1, post_stop_s=0.05, final_sleep_s=0
+                    )
                 self.assertEqual(rc, 1)
                 self.assertTrue(out_log.is_file())
                 out_log.unlink()  # fails on Windows if log handle leaked
@@ -231,13 +302,23 @@ class TestServeSoak(unittest.TestCase):
 class TestGreedyIdentity(unittest.TestCase):
     def _make_pack(self, path: Path, arch: str) -> None:
         w = mf.ModelWriter(str(path))
-        w.add_bytes("meta", json.dumps({"version": 2, "gguf_kv": {"general.architecture": arch}}).encode())
+        w.add_bytes(
+            "meta",
+            json.dumps(
+                {"version": 2, "gguf_kv": {"general.architecture": arch}}
+            ).encode(),
+        )
         w.close()
 
     def test_model_aware_flags(self):
         with tempfile.TemporaryDirectory() as d:
-            for arch, expect_pinned in (("qwen4exp", True), ("deepseek41", False), ("hy_v4_flash", False),
-                                        ("inkling2", False), ("qwen35", False)):
+            for arch, expect_pinned in (
+                ("qwen4exp", True),
+                ("deepseek41", False),
+                ("hy_v4_flash", False),
+                ("inkling2", False),
+                ("qwen35", False),
+            ):
                 p = Path(d) / f"{arch}.hosohoso"
                 self._make_pack(p, arch)
                 args = gi.build_args(str(p), [])
@@ -248,7 +329,9 @@ class TestGreedyIdentity(unittest.TestCase):
                     self.assertNotIn("--adapt-swaps", args, arch)
                     self.assertNotIn("--peer-adapt-swaps", args, arch)
             # Unknown/unreadable path omits qwen4exp-only flags and still honors explicit extra overrides.
-            other = gi.build_args(str(Path(d) / "missing.hosohoso"), ["--max-context", "4096"])
+            other = gi.build_args(
+                str(Path(d) / "missing.hosohoso"), ["--max-context", "4096"]
+            )
             self.assertNotIn("--adapt-swaps", other)
             self.assertEqual(other[other.index("--max-context") + 1], "4096")
 
@@ -262,8 +345,16 @@ class TestPplGate(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p1 = Path(d) / "a.tsv"
             p2 = Path(d) / "b.tsv"
-            p1.write_text(self._row(0, 0, 1.0, 1.0, 0.01) + self._row(0, 1, 1.2, 1.2, "nan") + self._row(0, 2, 1.1, 1.1, 0.02))
-            p2.write_text(self._row(0, 0, 1.0, 1.0, 0.01) + self._row(0, 1, 1.2, 1.2, 0.02) + self._row(0, 2, 1.1, 1.1, 0.02))
+            p1.write_text(
+                self._row(0, 0, 1.0, 1.0, 0.01)
+                + self._row(0, 1, 1.2, 1.2, "nan")
+                + self._row(0, 2, 1.1, 1.1, 0.02)
+            )
+            p2.write_text(
+                self._row(0, 0, 1.0, 1.0, 0.01)
+                + self._row(0, 1, 1.2, 1.2, 0.02)
+                + self._row(0, 2, 1.1, 1.1, 0.02)
+            )
             rep = ppl.summary(str(p1))
             self.assertIn("KLD mean nan  median nan  p99 nan  max nan", rep)
             self.assertIn("WARNING: 1 row(s) contain non-finite values", rep)
@@ -280,7 +371,9 @@ class TestPplGate(unittest.TestCase):
 
             # NaN in NLL must propagate to se (never masked to 0.0 by max(0.0, nan)).
             p3 = Path(d) / "nll_nan.tsv"
-            p3.write_text(self._row(0, 0, 1.0, 1.0, 0.01) + self._row(0, 1, "nan", 1.0, 0.01))
+            p3.write_text(
+                self._row(0, 0, 1.0, 1.0, 0.01) + self._row(0, 1, "nan", 1.0, 0.01)
+            )
             rep3 = ppl.summary(str(p3))
             self.assertIn("PPL nan +/- nan", rep3)
 
@@ -319,9 +412,11 @@ class TestPplGate(unittest.TestCase):
                 return real_popen([sys.executable, str(fake_engine)], **kw)
 
             t0 = time.monotonic()
-            with mock.patch.object(ppl, "gpu_count", return_value=1), \
-                    mock.patch.object(subprocess, "Popen", side_effect=wrap_popen), \
-                    contextlib.redirect_stdout(io.StringIO()):
+            with (
+                mock.patch.object(ppl, "gpu_count", return_value=1),
+                mock.patch.object(subprocess, "Popen", side_effect=wrap_popen),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
                 rc = ppl.run(a)
             elapsed = time.monotonic() - t0
             self.assertEqual(rc, 1)
@@ -332,8 +427,12 @@ class TestPplGate(unittest.TestCase):
 class TestCheckIsaIsolation(unittest.TestCase):
     def test_dedicated_avx512_matches_msvc_and_ninja_paths(self):
         for ok in (
-            Path("build/CMakeFiles/kernels_cpu.dir/engine/src/kernels/cpu/expert.cpp.o"),
-            Path("build/CMakeFiles/kernels_cpu.dir/engine/src/kernels/cpu/expert.cpp.obj"),
+            Path(
+                "build/CMakeFiles/kernels_cpu.dir/engine/src/kernels/cpu/expert.cpp.o"
+            ),
+            Path(
+                "build/CMakeFiles/kernels_cpu.dir/engine/src/kernels/cpu/expert.cpp.obj"
+            ),
             Path("build/kernels_cpu.dir/Release/expert.obj"),
             Path("build/kernels_cpu.dir/Debug/expert.obj"),
             Path("build/kernels_cpu.dir/Release/iq_avx512.obj"),
@@ -360,45 +459,63 @@ class TestCheckIsaIsolation(unittest.TestCase):
             obj.parent.mkdir(parents=True)
             obj.write_bytes(b"fake")
 
-            fake_fail = subprocess.CompletedProcess([], 1, stdout="", stderr="invalid object")
+            fake_fail = subprocess.CompletedProcess(
+                [], 1, stdout="", stderr="invalid object"
+            )
             err = io.StringIO()
-            with mock.patch.object(isa, "disassembler", return_value="fake-objdump"), \
-                    mock.patch.object(subprocess, "run", return_value=fake_fail), \
-                    contextlib.redirect_stderr(err):
+            with (
+                mock.patch.object(isa, "disassembler", return_value="fake-objdump"),
+                mock.patch.object(subprocess, "run", return_value=fake_fail),
+                contextlib.redirect_stderr(err),
+            ):
                 self.assertEqual(isa.main(["check_isa_isolation.py", d]), 1)
             self.assertIn("invalid object", err.getvalue())
 
             # EVEX in dedicated MSVC Release/expert.obj passes; EVEX in non-dedicated object fails.
             disasm = "0000000000000000 <my_avx512_kernel>:\n  10:\t62 f1 7d 48 6f 00 \tvmovdqa64 (%rax),%zmm0\n"
             fake_ok = subprocess.CompletedProcess([], 0, stdout=disasm, stderr="")
-            with mock.patch.object(isa, "disassembler", return_value="fake-objdump"), \
-                    mock.patch.object(subprocess, "run", return_value=fake_ok), \
-                    contextlib.redirect_stdout(io.StringIO()):
+            with (
+                mock.patch.object(isa, "disassembler", return_value="fake-objdump"),
+                mock.patch.object(subprocess, "run", return_value=fake_ok),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
                 self.assertEqual(isa.main(["check_isa_isolation.py", d]), 0)
 
             bad_obj = Path(d) / "kernels_cpu.dir" / "Release" / "native_expert.obj"
             bad_obj.write_bytes(b"fake")
-            with mock.patch.object(isa, "disassembler", return_value="fake-objdump"), \
-                    mock.patch.object(subprocess, "run", return_value=fake_ok), \
-                    contextlib.redirect_stdout(io.StringIO()):
+            with (
+                mock.patch.object(isa, "disassembler", return_value="fake-objdump"),
+                mock.patch.object(subprocess, "run", return_value=fake_ok),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
                 self.assertEqual(isa.main(["check_isa_isolation.py", d]), 1)
 
 
 class TestCMakeInvariants(unittest.TestCase):
     def test_cmake_ordering_and_windows_settings(self):
         cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
-        self.assertLess(cmake.index("add_subdirectory(tools/HosoVision)"),
-                        cmake.index("hosohoso_gpu_test(NAME hy4_encoder_parity COMMAND hy4_encoder_parity)"))
-        self.assertLess(cmake.index("find_package(Python3 3.12 COMPONENTS Interpreter QUIET)"),
-                        cmake.index("if(HOSOHOSO_STDIN_STOP_MODEL AND Python3_Interpreter_FOUND)"))
+        self.assertLess(
+            cmake.index("add_subdirectory(tools/HosoVision)"),
+            cmake.index(
+                "hosohoso_gpu_test(NAME hy4_encoder_parity COMMAND hy4_encoder_parity)"
+            ),
+        )
+        self.assertLess(
+            cmake.index("find_package(Python3 3.12 COMPONENTS Interpreter QUIET)"),
+            cmake.index("if(HOSOHOSO_STDIN_STOP_MODEL AND Python3_Interpreter_FOUND)"),
+        )
         self.assertIn(".venv/Scripts/python.exe", cmake)
         self.assertIn('HOSOHOSO_BENCH_BUILD_TYPE="$<CONFIG>"', cmake)
         # Every standalone add_test outside _hosohoso_labelled_test must carry a cpu/gpu label.
         raw_add_tests = re.findall(r"^\s*add_test\((.*)\)$", cmake, re.M)
-        self.assertEqual(len(raw_add_tests), 2)  # _hosohoso_labelled_test(${ARGN}) and model_layering (labelled cpu)
+        self.assertEqual(
+            len(raw_add_tests), 2
+        )  # _hosohoso_labelled_test(${ARGN}) and model_layering (labelled cpu)
         self.assertIn("NAME model_layering", raw_add_tests[1])
 
-        vision = (ROOT / "tools" / "HosoVision" / "CMakeLists.txt").read_text(encoding="utf-8")
+        vision = (ROOT / "tools" / "HosoVision" / "CMakeLists.txt").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("/Zc:__cplusplus", vision)
         self.assertIn("/Zc:preprocessor", vision)
 

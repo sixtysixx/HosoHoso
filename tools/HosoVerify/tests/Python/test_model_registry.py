@@ -1,5 +1,6 @@
 """The model registry (engine/src/models/registry_table.cpp) and tools/HosoVerify/checks/python/check_benchmarks.py name the same models, and the registry's
 built binary reads the real packs it is given (the C++ test model_registry_test covers each entry and the quant rules)."""
+
 import re
 import sys
 import unittest
@@ -7,7 +8,10 @@ from pathlib import Path
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools"))
 import check_benchmarks as cb  # noqa: E402
@@ -17,7 +21,11 @@ SOURCE = (ROOT / "engine" / "src" / "models" / "registry_table.cpp").read_text()
 
 def registry_entries():
     table = SOURCE.split("// registry:begin", 1)[1].split("// registry:end", 1)[0]
-    return re.findall(r'^\s*\{"([^"]+)", "([a-z0-9_-]+)", "([a-z0-9_-]+)", (-?\w+), (-?\w+), (-?\w+), "([a-z0-9]*)", (?:nullptr|"[a-z0-9-]+")\}', table, re.M)
+    return re.findall(
+        r'^\s*\{"([^"]+)", "([a-z0-9_-]+)", "([a-z0-9_-]+)", (-?\w+), (-?\w+), (-?\w+), "([a-z0-9]*)", (?:nullptr|"[a-z0-9-]+")\}',
+        table,
+        re.M,
+    )
 
 
 class Registry(unittest.TestCase):
@@ -26,7 +34,17 @@ class Registry(unittest.TestCase):
         self.assertEqual(sorted(names), sorted(cb.MODELS))
 
     def test_the_registry_labels_are_capitalised_as_written(self):
-        self.assertIn('kUnknownLabel = "Unknown"', (ROOT / "engine" / "include" / "hosohoso" / "program" / "model_registry.hpp").read_text())
+        self.assertIn(
+            'kUnknownLabel = "Unknown"',
+            (
+                ROOT
+                / "engine"
+                / "include"
+                / "hosohoso"
+                / "program"
+                / "model_registry.hpp"
+            ).read_text(),
+        )
 
     def test_the_kv_formats_are_ones_the_checker_knows(self):
         for name, _, _, _, _, _, kv in registry_entries():

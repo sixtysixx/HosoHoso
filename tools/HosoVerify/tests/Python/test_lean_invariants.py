@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests for tests/lean/MatrixInvariants.lean and tests/lean/KernelOptInvariants.lean."""
+
 from __future__ import annotations
 
 import copy
@@ -12,7 +13,10 @@ from pathlib import Path
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 ROOT = Path(__file__).resolve().parents[4]
 MATRIX_LEAN = ROOT / "tests" / "lean" / "MatrixInvariants.lean"
 ABBA_LEAN = ROOT / "tests" / "lean" / "KernelOptInvariants.lean"
@@ -21,7 +25,9 @@ ABBA_JSON = ROOT / "data" / "benchmarks" / "kernel-abba-2026-12-20.json"
 TIMEOUT = 60
 
 
-def run_lean(lean_file: Path, data_file: Path | None = None) -> subprocess.CompletedProcess[str]:
+def run_lean(
+    lean_file: Path, data_file: Path | None = None
+) -> subprocess.CompletedProcess[str]:
     cmd = ["lean", "--run", str(lean_file)]
     if data_file is not None:
         cmd.append(str(data_file))
@@ -267,7 +273,9 @@ class KernelOptInvariantsTest(unittest.TestCase):
             d["entries"][0]["model"] = 1
 
         def kept_not_faster(d: dict) -> None:
-            d["entries"][0]["candidate_median_milli"] = d["entries"][0]["baseline_median_milli"]
+            d["entries"][0]["candidate_median_milli"] = d["entries"][0][
+                "baseline_median_milli"
+            ]
 
         def nonbitwise_without_note(d: dict) -> None:
             e = d["entries"][4]

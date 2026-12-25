@@ -17,8 +17,11 @@ def test_optional_llama_cpp_smoke(tiny_moe: pathlib.Path) -> None:
 
 def test_optional_hosohoso_bench_smoke(tiny_moe: pathlib.Path) -> None:
     root = pathlib.Path(__file__).resolve().parents[2]
-    candidates = [shutil.which("hosohoso-bench"), str(root / "bin" / "hosohoso-bench.exe"),
-                  str(root / "bin" / "hosohoso-bench")]
+    candidates = [
+        shutil.which("hosohoso-bench"),
+        str(root / "bin" / "hosohoso-bench.exe"),
+        str(root / "bin" / "hosohoso-bench"),
+    ]
     exe = next((c for c in candidates if c and pathlib.Path(c).is_file()), None)
     if exe is None:
         pytest.skip("hosohoso-bench binary is absent; smoke test skipped")

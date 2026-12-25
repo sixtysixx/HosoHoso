@@ -1,4 +1,5 @@
 """Prometheus text exposition format (0.0.4) on GET /metrics (mock engine)."""
+
 from __future__ import annotations
 
 import http.client
@@ -8,8 +9,14 @@ import sys
 import unittest
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -17,7 +24,13 @@ sys.path.insert(0, str(ROOT))
 from server.engine.mock import MockEngine  # noqa: E402
 from server.frontend import ChatTemplate  # noqa: E402
 from server.handler import serve  # noqa: E402
-from server.prometheus import CONTENT_TYPE, Histogram, PromStats, render_prometheus, wants_prometheus  # noqa: E402
+from server.prometheus import (
+    CONTENT_TYPE,
+    Histogram,
+    PromStats,
+    render_prometheus,
+    wants_prometheus,
+)  # noqa: E402
 from server.router import Router  # noqa: E402
 from server.service import Service  # noqa: E402
 from server.util.text import ByteTokenizer  # noqa: E402
@@ -88,8 +101,8 @@ class UnitPrometheus(unittest.TestCase):
         h.observe(0.05)
         h.observe(0.5)
         h.observe(2.0)
-        h.observe(-1.0)             # ignored
-        h.observe(float("nan"))     # ignored
+        h.observe(-1.0)  # ignored
+        h.observe(float("nan"))  # ignored
         _, counts, total, count = h.snapshot()
         self.assertEqual(count, 3)
         self.assertEqual(counts, [1, 2, 2, 3])
@@ -97,41 +110,85 @@ class UnitPrometheus(unittest.TestCase):
 
     def test_label_escaping(self):
         p = PromStats().snapshot()
-        m = {"engine": {"model": 'a"b\\c\nd', "max_context": 4096}, "live": {"state": "idle"}, "totals": {}}
+        m = {
+            "engine": {"model": 'a"b\\c\nd', "max_context": 4096},
+            "live": {"state": "idle"},
+            "totals": {},
+        }
         text = render_prometheus([(m, p)])
         assert_valid_prometheus(self, text)
         self.assertIn(r'model_name="a\"b\\c\nd"', text)
 
     def test_the_refused_parking_counter(self):
         p = PromStats().snapshot()
-        m = {"engine": {"model": "M", "max_context": 4096}, "live": {"state": "idle"}, "totals": {},
-             "conversation": {"parked": 0, "bytes": 0, "evictions": 0, "refused": 942}}
+        m = {
+            "engine": {"model": "M", "max_context": 4096},
+            "live": {"state": "idle"},
+            "totals": {},
+            "conversation": {"parked": 0, "bytes": 0, "evictions": 0, "refused": 942},
+        }
         text = render_prometheus([(m, p)])
         assert_valid_prometheus(self, text)
-        self.assertIn('hosohoso_conversation_parking_refused_total{model_name="M"} 942', text)
+        self.assertIn(
+            'hosohoso_conversation_parking_refused_total{model_name="M"} 942', text
+        )
         del m["conversation"]
         self.assertNotIn("parking_refused", render_prometheus([(m, p)]))
 
     def test_the_decode_gap_metrics(self):
         p = PromStats().snapshot()
-        m = {"engine": {"model": "M", "max_context": 4096}, "live": {"state": "idle"}, "totals": {},
-             "gaps": {"v": 1, "enabled": True, "bar_ms": 50.0,
-                      "counts": {"window_gpu": 3, "cpu_offload": 1, "kv": 7, "emit": 0, "idle": 2, "command": 0,
-                                 "other": 0},
-                      "gap_max_ms": 12.5,
-                      "last": [{"slot": 2, "card": None, "t": 999.0, "gap_ms": 60.0, "cause": "window_gpu",
-                                "site": "decode_window"}],
-                      "slots": {"0": 12.5, "2": 9.0}, "decode_busy_s": 3.25, "decode_tokens": 812,
-                      "engine_start": 996.0}}
+        m = {
+            "engine": {"model": "M", "max_context": 4096},
+            "live": {"state": "idle"},
+            "totals": {},
+            "gaps": {
+                "v": 1,
+                "enabled": True,
+                "bar_ms": 50.0,
+                "counts": {
+                    "window_gpu": 3,
+                    "cpu_offload": 1,
+                    "kv": 7,
+                    "emit": 0,
+                    "idle": 2,
+                    "command": 0,
+                    "other": 0,
+                },
+                "gap_max_ms": 12.5,
+                "last": [
+                    {
+                        "slot": 2,
+                        "card": None,
+                        "t": 999.0,
+                        "gap_ms": 60.0,
+                        "cause": "window_gpu",
+                        "site": "decode_window",
+                    }
+                ],
+                "slots": {"0": 12.5, "2": 9.0},
+                "decode_busy_s": 3.25,
+                "decode_tokens": 812,
+                "engine_start": 996.0,
+            },
+        }
         text = render_prometheus([(m, p)])
         assert_valid_prometheus(self, text)
-        self.assertIn('hosohoso_decode_gaps_over_bar_total{model_name="M",cause="window_gpu"} 3', text)
-        self.assertIn('hosohoso_decode_gaps_over_bar_total{model_name="M",cause="other"} 0', text)
-        self.assertEqual(len(re.findall(r"^hosohoso_decode_gaps_over_bar_total\{", text, re.M)), 7)
+        self.assertIn(
+            'hosohoso_decode_gaps_over_bar_total{model_name="M",cause="window_gpu"} 3',
+            text,
+        )
+        self.assertIn(
+            'hosohoso_decode_gaps_over_bar_total{model_name="M",cause="other"} 0', text
+        )
+        self.assertEqual(
+            len(re.findall(r"^hosohoso_decode_gaps_over_bar_total\{", text, re.M)), 7
+        )
         self.assertIn('hosohoso_decode_gap_last_ms{model_name="M",slot="0"} 12.5', text)
         self.assertIn('hosohoso_decode_gap_last_ms{model_name="M",slot="2"} 9', text)
         self.assertIn('hosohoso_decode_gap_max_ms{model_name="M"} 12.5', text)
-        self.assertIn('hosohoso_engine_decode_busy_seconds_total{model_name="M"} 3.25', text)
+        self.assertIn(
+            'hosohoso_engine_decode_busy_seconds_total{model_name="M"} 3.25', text
+        )
         self.assertIn('hosohoso_engine_decode_tokens_total{model_name="M"} 812', text)
         del m["gaps"]
         self.assertNotIn("decode_gap", render_prometheus([(m, p)]))
@@ -149,9 +206,16 @@ class UnitPrometheus(unittest.TestCase):
         }
         text = render_prometheus([(m, stats.snapshot())])
         assert_valid_prometheus(self, text)
-        self.assertIn('hosohoso_prompt_seconds_total{model_name="TestModel"} 1000000.25', text)
-        self.assertIn('hosohoso_decode_seconds_total{model_name="TestModel"} 1234567.89', text)
-        self.assertIn('hosohoso_request_duration_seconds_sum{model_name="TestModel"} 100000.125', text)
+        self.assertIn(
+            'hosohoso_prompt_seconds_total{model_name="TestModel"} 1000000.25', text
+        )
+        self.assertIn(
+            'hosohoso_decode_seconds_total{model_name="TestModel"} 1234567.89', text
+        )
+        self.assertIn(
+            'hosohoso_request_duration_seconds_sum{model_name="TestModel"} 100000.125',
+            text,
+        )
         self.assertIn('le="1"', text)
         self.assertIn('le="0.01"', text)
 
@@ -160,8 +224,12 @@ class SingleModelMetrics(unittest.TestCase):
     def setUp(self):
         self.tok = ByteTokenizer()
         self.engine = MockEngine(self.tok, ["Hello world."], max_context=4096)
-        self.svc = Service(self.engine, self.tok, ChatTemplate.from_file(ROOT / "server/chat_template.jinja"),
-                           model_name="TestModel")
+        self.svc = Service(
+            self.engine,
+            self.tok,
+            ChatTemplate.from_file(ROOT / "server/chat_template.jinja"),
+            model_name="TestModel",
+        )
         self.httpd = serve(self.svc, port=0)
         self.port = self.httpd.server_address[1]
 
@@ -169,7 +237,13 @@ class SingleModelMetrics(unittest.TestCase):
         self.httpd.shutdown()
         self.httpd.server_close()
 
-    def request(self, method: str, path: str, body: dict | None = None, headers: dict | None = None):
+    def request(
+        self,
+        method: str,
+        path: str,
+        body: dict | None = None,
+        headers: dict | None = None,
+    ):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         try:
             hdrs = dict(headers or {})
@@ -192,15 +266,24 @@ class SingleModelMetrics(unittest.TestCase):
 
     def test_prometheus_via_accept_and_query(self):
         # Run one completion so counters & histograms are populated
-        st, _, _ = self.request("POST", "/v1/chat/completions", {
-            "model": "TestModel",
-            "messages": [{"role": "user", "content": "hi"}],
-            "max_tokens": 16,
-        })
+        st, _, _ = self.request(
+            "POST",
+            "/v1/chat/completions",
+            {
+                "model": "TestModel",
+                "messages": [{"role": "user", "content": "hi"}],
+                "max_tokens": 16,
+            },
+        )
         self.assertEqual(st, 200)
 
         for path, hdrs in (
-            ("/metrics", {"Accept": "application/openmetrics-text;version=1.0.0;q=0.5,text/plain;version=0.0.4;q=0.4,*/*;q=0.2"}),
+            (
+                "/metrics",
+                {
+                    "Accept": "application/openmetrics-text;version=1.0.0;q=0.5,text/plain;version=0.0.4;q=0.4,*/*;q=0.2"
+                },
+            ),
             ("/metrics?format=prometheus", {"Accept": "application/json"}),
         ):
             with self.subTest(path=path):
@@ -216,9 +299,17 @@ class SingleModelMetrics(unittest.TestCase):
                 self.assertIn("hosohoso_request_duration_seconds", fams)
                 self.assertIn("hosohoso_time_per_output_token_seconds", fams)
                 self.assertIn("hosohoso_model_state", fams)
-                self.assertIn('hosohoso_requests_finished_total{model_name="TestModel",finished_reason="stop"} 1', text)
-                self.assertIn('hosohoso_request_duration_seconds_count{model_name="TestModel"} 1', text)
-                self.assertIn('hosohoso_max_context_tokens{model_name="TestModel"} 4096', text)
+                self.assertIn(
+                    'hosohoso_requests_finished_total{model_name="TestModel",finished_reason="stop"} 1',
+                    text,
+                )
+                self.assertIn(
+                    'hosohoso_request_duration_seconds_count{model_name="TestModel"} 1',
+                    text,
+                )
+                self.assertIn(
+                    'hosohoso_max_context_tokens{model_name="TestModel"} 4096', text
+                )
 
 
 class MultiModelAndAuthMetrics(unittest.TestCase):
@@ -251,7 +342,9 @@ class MultiModelAndAuthMetrics(unittest.TestCase):
     def test_auth_required(self):
         status, _, _ = self.get("/metrics?format=prometheus")
         self.assertEqual(status, 401)
-        status, ct, text = self.get("/metrics?format=prometheus", {"Authorization": "Bearer secret-key"})
+        status, ct, text = self.get(
+            "/metrics?format=prometheus", {"Authorization": "Bearer secret-key"}
+        )
         self.assertEqual(status, 200)
         self.assertEqual(ct, CONTENT_TYPE)
         assert_valid_prometheus(self, text)
@@ -275,6 +368,7 @@ class MultiModelAndAuthMetrics(unittest.TestCase):
         hdrs = {"Authorization": "Bearer secret-key"}
         # Simulate two requests queued for ModelB while ModelA is current.
         from server.router import Turn
+
         with router.cv:
             router.current = svc_a
             t1, t2 = Turn(svc_b), Turn(svc_b)
@@ -293,7 +387,6 @@ class MultiModelAndAuthMetrics(unittest.TestCase):
             with router.cv:
                 router.queue.clear()
 
-
     def test_prometheus_only_counts_turns_waiting_for_the_scraped_model(self):
         from server.router import Turn
 
@@ -307,9 +400,18 @@ class MultiModelAndAuthMetrics(unittest.TestCase):
             status, _, text = self.get("/metrics?format=prometheus", hdrs)
             self.assertEqual(status, 200)
             assert_valid_prometheus(self, text)
-            waiting = [line for line in text.splitlines() if line.startswith("hosohoso_requests_waiting{")]
-            self.assertCountEqual(waiting, ['hosohoso_requests_waiting{model_name="ModelA"} 0',
-                                            'hosohoso_requests_waiting{model_name="ModelB"} 2'])
+            waiting = [
+                line
+                for line in text.splitlines()
+                if line.startswith("hosohoso_requests_waiting{")
+            ]
+            self.assertCountEqual(
+                waiting,
+                [
+                    'hosohoso_requests_waiting{model_name="ModelA"} 0',
+                    'hosohoso_requests_waiting{model_name="ModelB"} 2',
+                ],
+            )
             status, _, text = self.get("/metrics?format=prometheus&model=ModelB", hdrs)
             self.assertEqual(status, 200)
             self.assertIn('hosohoso_requests_waiting{model_name="ModelB"} 2', text)
@@ -325,6 +427,7 @@ class MultiModelAndAuthMetrics(unittest.TestCase):
 class SpillAndTelemetry(unittest.TestCase):
     def test_prometheus_renders_dict_spill(self):
         from server.prometheus import PromStats, render_prometheus
+
         metrics = {
             "engine": {
                 "model": "TestModel",
@@ -338,29 +441,58 @@ class SpillAndTelemetry(unittest.TestCase):
         text = render_prometheus([(metrics, PromStats().snapshot())])
         assert_valid_prometheus(self, text)
         self.assertIn('hosohoso_experts_spilled{model_name="TestModel"} 34', text)
-        self.assertIn('hosohoso_experts_spilled_bytes{model_name="TestModel"} 193273528', text)
+        self.assertIn(
+            'hosohoso_experts_spilled_bytes{model_name="TestModel"} 193273528', text
+        )
         self.assertIn('hosohoso_experts{model_name="TestModel"} 3072', text)
 
     def test_conversation_cache_metrics(self):
         p = PromStats().snapshot()
-        p["conversation_totals"] = {"restores": 2, "restored_tokens": 200000, "restored_ms": 1250.5}
+        p["conversation_totals"] = {
+            "restores": 2,
+            "restored_tokens": 200000,
+            "restored_ms": 1250.5,
+        }
         m = {
             "engine": {"model": "M", "max_context": 4096},
             "live": {"state": "idle"},
             "totals": {},
-            "conversation": {"parked": 6, "bytes": 13314398618, "evictions": 3, "refused": 942},
+            "conversation": {
+                "parked": 6,
+                "bytes": 13314398618,
+                "evictions": 3,
+                "refused": 942,
+            },
         }
         text = render_prometheus([(m, p)])
         assert_valid_prometheus(self, text)
         self.assertIn('hosohoso_conversation_cache_parked{model_name="M"} 6', text)
-        self.assertIn('hosohoso_conversation_cache_bytes{model_name="M"} 13314398618', text)
-        self.assertIn('hosohoso_conversation_cache_evictions_total{model_name="M"} 3', text)
-        self.assertIn('hosohoso_conversation_parking_refused_total{model_name="M"} 942', text)
-        self.assertIn('hosohoso_conversation_cache_restores_total{model_name="M"} 2', text)
-        self.assertIn('hosohoso_conversation_cache_restored_tokens_total{model_name="M"} 200000', text)
-        self.assertIn('hosohoso_conversation_cache_restore_seconds_total{model_name="M"} 1.2505', text)
+        self.assertIn(
+            'hosohoso_conversation_cache_bytes{model_name="M"} 13314398618', text
+        )
+        self.assertIn(
+            'hosohoso_conversation_cache_evictions_total{model_name="M"} 3', text
+        )
+        self.assertIn(
+            'hosohoso_conversation_parking_refused_total{model_name="M"} 942', text
+        )
+        self.assertIn(
+            'hosohoso_conversation_cache_restores_total{model_name="M"} 2', text
+        )
+        self.assertIn(
+            'hosohoso_conversation_cache_restored_tokens_total{model_name="M"} 200000',
+            text,
+        )
+        self.assertIn(
+            'hosohoso_conversation_cache_restore_seconds_total{model_name="M"} 1.2505',
+            text,
+        )
         # Empty conversation and no restore totals emit none of these
-        m2 = {"engine": {"model": "M", "max_context": 4096}, "live": {"state": "idle"}, "totals": {}}
+        m2 = {
+            "engine": {"model": "M", "max_context": 4096},
+            "live": {"state": "idle"},
+            "totals": {},
+        }
         t2 = render_prometheus([(m2, PromStats().snapshot())])
         assert_valid_prometheus(self, t2)
         self.assertNotIn("conversation_cache", t2)
@@ -369,17 +501,41 @@ class SpillAndTelemetry(unittest.TestCase):
         p = PromStats().snapshot()
         p["expert_lookups"] = {"vram": 800, "peer": 100, "ram": 80, "ssd": 20}
         p["accept_pos"] = [(90, 100), (60, 100), (20, 80)]
-        m = {"engine": {"model": "M", "max_context": 4096}, "live": {"state": "idle"}, "totals": {}}
+        m = {
+            "engine": {"model": "M", "max_context": 4096},
+            "live": {"state": "idle"},
+            "totals": {},
+        }
         text = render_prometheus([(m, p)])
         assert_valid_prometheus(self, text)
-        self.assertIn('hosohoso_expert_lookups_total{model_name="M",tier="vram"} 800', text)
-        self.assertIn('hosohoso_expert_lookups_total{model_name="M",tier="peer"} 100', text)
-        self.assertIn('hosohoso_expert_lookups_total{model_name="M",tier="ram"} 80', text)
-        self.assertIn('hosohoso_expert_lookups_total{model_name="M",tier="ssd"} 20', text)
-        self.assertIn('hosohoso_draft_position_offered_total{model_name="M",position="1"} 100', text)
-        self.assertIn('hosohoso_draft_position_accepted_total{model_name="M",position="1"} 90', text)
-        self.assertIn('hosohoso_draft_position_offered_total{model_name="M",position="3"} 80', text)
-        self.assertIn('hosohoso_draft_position_accepted_total{model_name="M",position="3"} 20', text)
+        self.assertIn(
+            'hosohoso_expert_lookups_total{model_name="M",tier="vram"} 800', text
+        )
+        self.assertIn(
+            'hosohoso_expert_lookups_total{model_name="M",tier="peer"} 100', text
+        )
+        self.assertIn(
+            'hosohoso_expert_lookups_total{model_name="M",tier="ram"} 80', text
+        )
+        self.assertIn(
+            'hosohoso_expert_lookups_total{model_name="M",tier="ssd"} 20', text
+        )
+        self.assertIn(
+            'hosohoso_draft_position_offered_total{model_name="M",position="1"} 100',
+            text,
+        )
+        self.assertIn(
+            'hosohoso_draft_position_accepted_total{model_name="M",position="1"} 90',
+            text,
+        )
+        self.assertIn(
+            'hosohoso_draft_position_offered_total{model_name="M",position="3"} 80',
+            text,
+        )
+        self.assertIn(
+            'hosohoso_draft_position_accepted_total{model_name="M",position="3"} 20',
+            text,
+        )
         # Dense / no drafting omits both families
         t2 = render_prometheus([(m, PromStats().snapshot())])
         self.assertNotIn("hosohoso_expert_lookups_total", t2)
@@ -392,9 +548,17 @@ class SpillAndTelemetry(unittest.TestCase):
             "live": {"state": "unloaded"},
             "totals": {},
             "hardware": {
-                "gpus": [{"name": "RTX 5080", "mem_used": 100, "mem_total": 16000,
-                          "expert_slots": None, "vram_parts": None}],
-                "ram_used": 10000, "ram_total": 64000,
+                "gpus": [
+                    {
+                        "name": "RTX 5080",
+                        "mem_used": 100,
+                        "mem_total": 16000,
+                        "expert_slots": None,
+                        "vram_parts": None,
+                    }
+                ],
+                "ram_used": 10000,
+                "ram_total": 64000,
                 "ram_parts": {"experts": 0, "page_cache": 2000, "other": 10000},
             },
         }
@@ -404,22 +568,48 @@ class SpillAndTelemetry(unittest.TestCase):
             "totals": {},
             "hardware": {
                 "gpus": [
-                    {"name": "RTX 5080", "mem_used": 14000, "mem_total": 16000,
-                     "expert_slots": 128, "vram_parts": {"experts": 10000, "kv": 3000, "other": 1000}},
-                    {"name": "RTX 5070", "mem_used": 8000, "mem_total": 16000,
-                     "expert_slots": 64, "vram_parts": {"experts": 6000, "kv": None, "other": 2000}},
+                    {
+                        "name": "RTX 5080",
+                        "mem_used": 14000,
+                        "mem_total": 16000,
+                        "expert_slots": 128,
+                        "vram_parts": {"experts": 10000, "kv": 3000, "other": 1000},
+                    },
+                    {
+                        "name": "RTX 5070",
+                        "mem_used": 8000,
+                        "mem_total": 16000,
+                        "expert_slots": 64,
+                        "vram_parts": {"experts": 6000, "kv": None, "other": 2000},
+                    },
                 ],
-                "ram_used": 10000, "ram_total": 64000,
+                "ram_used": 10000,
+                "ram_total": 64000,
                 "ram_parts": {"experts": 4000, "page_cache": 2000, "other": 6000},
             },
         }
         text = render_prometheus([(unloaded_a, p), (loaded_b, p)])
         assert_valid_prometheus(self, text)
-        self.assertIn('hosohoso_gpu_expert_slots{model_name="ModelB",gpu="0",name="RTX 5080"} 128', text)
-        self.assertIn('hosohoso_gpu_expert_slots{model_name="ModelB",gpu="1",name="RTX 5070"} 64', text)
-        self.assertIn('hosohoso_gpu_memory_part_bytes{model_name="ModelB",gpu="0",name="RTX 5080",part="experts"} 10000', text)
-        self.assertIn('hosohoso_gpu_memory_part_bytes{model_name="ModelB",gpu="0",name="RTX 5080",part="kv"} 3000', text)
-        self.assertIn('hosohoso_gpu_memory_part_bytes{model_name="ModelB",gpu="0",name="RTX 5080",part="other"} 1000', text)
+        self.assertIn(
+            'hosohoso_gpu_expert_slots{model_name="ModelB",gpu="0",name="RTX 5080"} 128',
+            text,
+        )
+        self.assertIn(
+            'hosohoso_gpu_expert_slots{model_name="ModelB",gpu="1",name="RTX 5070"} 64',
+            text,
+        )
+        self.assertIn(
+            'hosohoso_gpu_memory_part_bytes{model_name="ModelB",gpu="0",name="RTX 5080",part="experts"} 10000',
+            text,
+        )
+        self.assertIn(
+            'hosohoso_gpu_memory_part_bytes{model_name="ModelB",gpu="0",name="RTX 5080",part="kv"} 3000',
+            text,
+        )
+        self.assertIn(
+            'hosohoso_gpu_memory_part_bytes{model_name="ModelB",gpu="0",name="RTX 5080",part="other"} 1000',
+            text,
+        )
         self.assertNotIn('gpu="1",name="RTX 5070",part="kv"', text)
         self.assertIn('hosohoso_ram_part_bytes{part="experts"} 4000', text)
         self.assertIn('hosohoso_ram_part_bytes{part="page_cache"} 2000', text)
@@ -432,6 +622,7 @@ class SpillAndTelemetry(unittest.TestCase):
 
     def test_console_lines_accumulates_expert_lookups_and_accept_pos(self):
         from server.engine.console import ConsoleLines
+
         cl = ConsoleLines(clock=lambda: 100.0)
         # Dense XSLOT (0 lookups, no draft positions) keeps both None
         cl.feed("XSLOT 0 1 1 0 0 0 0 -")
@@ -446,12 +637,15 @@ class SpillAndTelemetry(unittest.TestCase):
         got = cl.prom_totals()
         # Total across runs: hits=200+40+60=300, lookups=250+50+80=380, offloaded=30+5+15=50, files=15+2+3=20
         # ram = (380 - 300) - 20 = 60
-        self.assertEqual(got["expert_lookups"], {"vram": 300, "peer": 50, "ram": 60, "ssd": 20})
+        self.assertEqual(
+            got["expert_lookups"], {"vram": 300, "peer": 50, "ram": 60, "ssd": 20}
+        )
         self.assertEqual(got["accept_pos"], [(7, 8), (3, 8), (1, 2)])
 
     def test_telemetry_disk_handles_none_counters(self):
         from types import SimpleNamespace
         from server.util.telemetry import Telemetry
+
         t = Telemetry.__new__(Telemetry)
         t.ps = SimpleNamespace(disk_io_counters=lambda: None)
         t._disk_prev = None

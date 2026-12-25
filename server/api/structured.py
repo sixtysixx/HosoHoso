@@ -1,5 +1,4 @@
 """JSON response formats: the request is checked here; the engine enforces the schema with a grammar."""
-import json
 
 
 def check_format(response_format) -> bool:
@@ -15,7 +14,9 @@ def check_format(response_format) -> bool:
     if kind == "json_object":
         return True
     if kind != "json_schema":
-        raise ValueError("response_format.type must be text, json_object or json_schema")
+        raise ValueError(
+            "response_format.type must be text, json_object or json_schema"
+        )
     spec = response_format.get("json_schema")
     if not isinstance(spec, dict) or not isinstance(spec.get("schema"), dict):
         raise ValueError("response_format.json_schema needs a schema object")
@@ -29,12 +30,19 @@ def check_format(response_format) -> bool:
     def check_refs(node):
         if isinstance(node, dict):
             for key, value in node.items():
-                if key in ("$ref", "$dynamicRef") and isinstance(value, str) and not value.startswith("#"):
-                    raise ValueError("response_format supports only local schema references (#...)")
+                if (
+                    key in ("$ref", "$dynamicRef")
+                    and isinstance(value, str)
+                    and not value.startswith("#")
+                ):
+                    raise ValueError(
+                        "response_format supports only local schema references (#...)"
+                    )
                 check_refs(value)
         elif isinstance(node, list):
             for value in node:
                 check_refs(value)
+
     check_refs(spec["schema"])
     return True
 
@@ -51,9 +59,16 @@ def anthropic_format(req: dict):
         return None
     if not isinstance(fmt, dict) or fmt.get("type") != "json_schema":
         raise ValueError(f"{where}.type must be json_schema")
-    response_format = {"type": "json_schema", "json_schema": {"name": "output", "schema": fmt.get("schema")}}
+    response_format = {
+        "type": "json_schema",
+        "json_schema": {"name": "output", "schema": fmt.get("schema")},
+    }
     try:
         check_format(response_format)
     except ValueError as e:
-        raise ValueError(str(e).replace("response_format.json_schema", where).replace("response_format", where)) from None
+        raise ValueError(
+            str(e)
+            .replace("response_format.json_schema", where)
+            .replace("response_format", where)
+        ) from None
     return response_format

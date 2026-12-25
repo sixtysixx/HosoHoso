@@ -1,4 +1,5 @@
 """An image's source (often megabytes of base64) is never scanned or copied for literal tags; the text around it is."""
+
 import unittest
 
 from server.frontend import mark_think_literals
@@ -17,7 +18,15 @@ class Source(str):
 class ImageScan(unittest.TestCase):
     def messages(self, text):
         src = Source("data:image/png;base64,AAAA")
-        return src, [{"role": "user", "content": [{"type": "text", "text": text}, {"type": "image", "source": src}]}]
+        return src, [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": text},
+                    {"type": "image", "source": src},
+                ],
+            }
+        ]
 
     def test_no_tag_leaves_the_messages_and_never_reads_the_source(self):
         _, messages = self.messages("what is this?")

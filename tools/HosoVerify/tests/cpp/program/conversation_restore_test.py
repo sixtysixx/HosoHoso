@@ -8,6 +8,7 @@ reference. Conversation B takes the slot next, and A goes to the conversation ca
 from the cache through its turn checkpoint, into the slot that holds B, and must give the reference's tokens at
 temperature 0. Every part of A's state the restore misses (a layer split's later card: #1520) still holds B's.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -29,13 +30,24 @@ def default_fixtures(model: str) -> Path:
 
 
 def fixture(fixtures: Path, name: str) -> list[int]:
-    return [int(t) for t in (fixtures / f"{name}.ids").read_text().splitlines()[0].split(",") if t.strip()]
+    return [
+        int(t)
+        for t in (fixtures / f"{name}.ids").read_text().splitlines()[0].split(",")
+        if t.strip()
+    ]
 
 
 class Engine:
     def __init__(self, cmd: list[str], log_path: Path):
         self.log = open(log_path, "w")
-        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log, text=True, bufsize=1)
+        self.p = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=self.log,
+            text=True,
+            bufsize=1,
+        )
         while True:
             line = self.p.stdout.readline()
             if not line:
@@ -86,7 +98,9 @@ def turn(eng: Engine, ids: list[int]) -> tuple[list[int], int]:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("engine")
     ap.add_argument("model")
     ap.add_argument("--fixtures", default="")
@@ -99,8 +113,24 @@ def main() -> int:
     question = fixture(fixtures, "struct")[:40]
 
     with tempfile.TemporaryDirectory(prefix="hosohoso_conversation_restore_") as tmp:
-        eng = Engine([args.engine, "--model", args.model, "--serve", "--max-running", "2", "--prompt-cache", "4",
-                      "--conversation-cache-mib", "1024", "--max-context", "4096", *extra], Path(tmp) / "engine.log")
+        eng = Engine(
+            [
+                args.engine,
+                "--model",
+                args.model,
+                "--serve",
+                "--max-running",
+                "2",
+                "--prompt-cache",
+                "4",
+                "--conversation-cache-mib",
+                "1024",
+                "--max-context",
+                "4096",
+                *extra,
+            ],
+            Path(tmp) / "engine.log",
+        )
         try:
             reply, _ = turn(eng, a)
             follow = a + reply + question
@@ -111,11 +141,18 @@ def main() -> int:
             eng.stop()
     restored = reused >= len(a) + len(reply)
     same = got == ref
-    print(f"next turn after another conversation: reused {reused} of {len(follow)} tokens "
-          f"({'restored' if restored else 'NOT restored'}), tokens {'match' if same else 'DIFFER'}")
+    print(
+        f"next turn after another conversation: reused {reused} of {len(follow)} tokens "
+        f"({'restored' if restored else 'NOT restored'}), tokens {'match' if same else 'DIFFER'}"
+    )
     if not same:
-        n = next((i for i, (x, y) in enumerate(zip(got, ref)) if x != y), min(len(got), len(ref)))
-        print(f"  first difference at token {n}: {got[n:n + 8]} against {ref[n:n + 8]}")
+        n = next(
+            (i for i, (x, y) in enumerate(zip(got, ref)) if x != y),
+            min(len(got), len(ref)),
+        )
+        print(
+            f"  first difference at token {n}: {got[n : n + 8]} against {ref[n : n + 8]}"
+        )
     if restored and same:
         print("conversation_restore_test: PASS")
         return 0

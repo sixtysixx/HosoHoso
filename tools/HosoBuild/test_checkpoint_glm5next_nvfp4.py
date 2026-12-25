@@ -5,6 +5,7 @@ builder copies, and every guard that refuses a checkpoint whose tensors are not 
 Nothing here needs the real `nvidia/GLM-5.3-Flash-NVFP4` checkpoint or a GPU. The base pack is the tiny fixture
 `glm5next_tiny_pack.py` builds, the checkpoint is synthesized at that pack's own geometry, and the conversion runs
 through the command line `docs/models/glm-5-3-flash.md` documents, so a rename of a flag or a tensor name fails."""
+
 import json
 import struct
 import subprocess
@@ -15,8 +16,14 @@ from pathlib import Path
 
 import numpy as np
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -29,8 +36,8 @@ import glm5next_tiny_pack  # noqa: E402
 from model_file import ModelFile  # noqa: E402
 from model_sections import ConvertError  # noqa: E402
 
-NVFP4 = 40                              # GGML_TYPE_NVFP4, the type the pack's expert rows are written as
-SEED = 7                                # the checkpoint is random but fixed, so a failure is reproducible
+NVFP4 = 40  # GGML_TYPE_NVFP4, the type the pack's expert rows are written as
+SEED = 7  # the checkpoint is random but fixed, so a failure is reproducible
 
 
 def write_checkpoint(ck: Path, geometry: dict) -> int:
@@ -39,8 +46,15 @@ def write_checkpoint(ck: Path, geometry: dict) -> int:
     n_embd = geometry["embedding_length"]
     n_ff = geometry["expert_feed_forward_length"]
     n_exp = geometry["expert_count"]
-    layers = range(geometry["leading_dense_block_count"], geometry["block_count"] - geometry["nextn_predict_layers"])
-    shapes = {"gate_proj": (n_ff, n_embd), "up_proj": (n_ff, n_embd), "down_proj": (n_embd, n_ff)}
+    layers = range(
+        geometry["leading_dense_block_count"],
+        geometry["block_count"] - geometry["nextn_predict_layers"],
+    )
+    shapes = {
+        "gate_proj": (n_ff, n_embd),
+        "up_proj": (n_ff, n_embd),
+        "down_proj": (n_embd, n_ff),
+    }
     rng = np.random.default_rng(SEED)
     ck.mkdir(parents=True)
     shard = ck / "model00001-of-00001.safetensors"
@@ -50,16 +64,28 @@ def write_checkpoint(ck: Path, geometry: dict) -> int:
         nonlocal off
         raw = arr.tobytes()
         blobs.append(raw)
-        tensors[name] = {"dtype": dtype, "shape": list(arr.shape), "data_offsets": [off, off + len(raw)]}
+        tensors[name] = {
+            "dtype": dtype,
+            "shape": list(arr.shape),
+            "data_offsets": [off, off + len(raw)],
+        }
         off += len(raw)
 
     for layer in layers:
         for e in range(n_exp):
             p = f"model.language_model.layers.{layer}.mlp.experts.{e}"
             for role, (rows, cols) in shapes.items():
-                add(f"{p}.{role}.weight", rng.integers(0, 256, (rows, cols // 2), dtype=np.uint8), "U8")
+                add(
+                    f"{p}.{role}.weight",
+                    rng.integers(0, 256, (rows, cols // 2), dtype=np.uint8),
+                    "U8",
+                )
                 # 8..119 keeps every scale a positive UE4M3: no sign bit, never the NaN code 0x7F.
-                add(f"{p}.{role}.weight_scale", rng.integers(8, 120, (rows, cols // 16), dtype=np.uint8), "F8_E4M3")
+                add(
+                    f"{p}.{role}.weight_scale",
+                    rng.integers(8, 120, (rows, cols // 16), dtype=np.uint8),
+                    "F8_E4M3",
+                )
                 add(f"{p}.{role}.weight_scale_2", np.array([0.01], dtype="<f4"), "F32")
     header = json.dumps(tensors).encode()
     pad = (-len(header)) % 8
@@ -69,7 +95,14 @@ def write_checkpoint(ck: Path, geometry: dict) -> int:
         for raw in blobs:
             f.write(raw)
     (ck / "model.safetensors.index.json").write_text(
-        json.dumps({"metadata": {"total_size": off}, "weight_map": {k: shard.name for k in tensors}}, indent=1))
+        json.dumps(
+            {
+                "metadata": {"total_size": off},
+                "weight_map": {k: shard.name for k in tensors},
+            },
+            indent=1,
+        )
+    )
     return len(tensors)
 
 
@@ -92,16 +125,36 @@ class Glm5NextNvfp4CheckpointTest(unittest.TestCase):
         cls.n_embd = geo["embedding_length"]
         cls.n_ff = geo["expert_feed_forward_length"]
         cls.n_exp = geo["expert_count"]
-        cls.layers = list(range(geo["leading_dense_block_count"], geo["block_count"] - geo["nextn_predict_layers"]))
-        cls.blob = 2 * cls.n_ff * G._nvfp4_row_bytes(cls.n_embd) + cls.n_embd * G._nvfp4_row_bytes(cls.n_ff) + 16
+        cls.layers = list(
+            range(
+                geo["leading_dense_block_count"],
+                geo["block_count"] - geo["nextn_predict_layers"],
+            )
+        )
+        cls.blob = (
+            2 * cls.n_ff * G._nvfp4_row_bytes(cls.n_embd)
+            + cls.n_embd * G._nvfp4_row_bytes(cls.n_ff)
+            + 16
+        )
 
         cls.ck = Path(cls.tmp.name) / "checkpoint"
         cls.tensors = write_checkpoint(cls.ck, geo)
         # The command line docs/models/glm-5-3-flash.md gives, unchanged.
         cls.ran = subprocess.run(
-            [sys.executable, str(ROOT / "tools" / "convert" / "convert.py"),
-             "--sections-from", str(cls.base), "--checkpoint", str(cls.ck), "--out", str(cls.out)],
-            cwd=ROOT, capture_output=True, text=True)
+            [
+                sys.executable,
+                str(ROOT / "tools" / "convert" / "convert.py"),
+                "--sections-from",
+                str(cls.base),
+                "--checkpoint",
+                str(cls.ck),
+                "--out",
+                str(cls.out),
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
         cls.new = ModelFile(str(cls.out)) if cls.out.exists() else None
 
     @classmethod
@@ -114,18 +167,27 @@ class Glm5NextNvfp4CheckpointTest(unittest.TestCase):
         p = f"model.language_model.layers.{layer}.mlp.experts.{e}"
         shard = (self.ck / "model00001-of-00001.safetensors").read_bytes()
         hlen = int.from_bytes(shard[:8], "little")
-        header = json.loads(shard[8:8 + hlen].rstrip())
+        header = json.loads(shard[8 : 8 + hlen].rstrip())
         data = 8 + hlen
 
         def tensor(name: str, dtype, shape):
             o0, o1 = header[name]["data_offsets"]
-            return np.frombuffer(shard[data + o0:data + o1], dtype=dtype).reshape(shape)
+            return np.frombuffer(shard[data + o0 : data + o1], dtype=dtype).reshape(
+                shape
+            )
 
         parts, tail = [], []
-        for role, (rows, cols) in {"gate_proj": (self.n_ff, self.n_embd), "up_proj": (self.n_ff, self.n_embd),
-                                   "down_proj": (self.n_embd, self.n_ff)}.items():
-            parts.append(C.nvfp4_rows(tensor(f"{p}.{role}.weight", np.uint8, (rows, cols // 2)),
-                                      tensor(f"{p}.{role}.weight_scale", np.uint8, (rows, cols // 16))).tobytes())
+        for role, (rows, cols) in {
+            "gate_proj": (self.n_ff, self.n_embd),
+            "up_proj": (self.n_ff, self.n_embd),
+            "down_proj": (self.n_embd, self.n_ff),
+        }.items():
+            parts.append(
+                C.nvfp4_rows(
+                    tensor(f"{p}.{role}.weight", np.uint8, (rows, cols // 2)),
+                    tensor(f"{p}.{role}.weight_scale", np.uint8, (rows, cols // 16)),
+                ).tobytes()
+            )
             tail.append(float(tensor(f"{p}.{role}.weight_scale_2", "<f4", (1,))[0]))
         return b"".join(parts) + np.array(tail + [0.0], dtype="<f4").tobytes(), tail
 
@@ -135,8 +197,11 @@ class Glm5NextNvfp4CheckpointTest(unittest.TestCase):
         p = f"model.language_model.layers.{layer}.mlp.experts.{e}."
         shard = self.ck / "model00001-of-00001.safetensors"
         out = {}
-        for role, (rows, cols) in {"gate_proj": (self.n_ff, self.n_embd), "up_proj": (self.n_ff, self.n_embd),
-                                   "down_proj": (self.n_embd, self.n_ff)}.items():
+        for role, (rows, cols) in {
+            "gate_proj": (self.n_ff, self.n_embd),
+            "up_proj": (self.n_ff, self.n_embd),
+            "down_proj": (self.n_embd, self.n_ff),
+        }.items():
             out[f"{p}{role}.weight"] = (shard, 0, "U8", (rows, cols // 2))
             out[f"{p}{role}.weight_scale"] = (shard, 0, "F8_E4M3", (rows, cols // 16))
             out[f"{p}{role}.weight_scale_2"] = (shard, 0, "F32", ())
@@ -154,12 +219,26 @@ class Glm5NextNvfp4CheckpointTest(unittest.TestCase):
 
     def test_every_routed_layer_is_nvfp4_at_the_planned_size(self):
         layout = self.new.read("experts.layout").decode().splitlines()
-        self.assertIn(f"n_expert {self.n_exp}, total {len(self.layers) * self.n_exp * self.blob}", layout[0])
+        self.assertIn(
+            f"n_expert {self.n_exp}, total {len(self.layers) * self.n_exp * self.blob}",
+            layout[0],
+        )
         self.assertEqual(
             [line.split() for line in layout[1:]],
-            [[str(layer), str(NVFP4), str(NVFP4), str(i * self.n_exp * self.blob), str(self.blob)]
-             for i, layer in enumerate(self.layers)])
-        self.assertEqual(len(self.new.read("experts")), len(self.layers) * self.n_exp * self.blob)
+            [
+                [
+                    str(layer),
+                    str(NVFP4),
+                    str(NVFP4),
+                    str(i * self.n_exp * self.blob),
+                    str(self.blob),
+                ]
+                for i, layer in enumerate(self.layers)
+            ],
+        )
+        self.assertEqual(
+            len(self.new.read("experts")), len(self.layers) * self.n_exp * self.blob
+        )
 
     def test_expert_rows_are_the_checkpoints_byte_for_byte(self):
         raw = self.new.read("experts")
@@ -168,10 +247,13 @@ class Glm5NextNvfp4CheckpointTest(unittest.TestCase):
             for e in (0, self.n_exp // 2, self.n_exp - 1):
                 want, tail = self.expert(layer, e)
                 at = ((layer - first) * self.n_exp + e) * self.blob
-                got = raw[at:at + len(want)]
+                got = raw[at : at + len(want)]
                 self.assertEqual(got, want, f"layer {layer} expert {e}")
-                self.assertEqual(np.frombuffer(got[len(got) - 16:], dtype="<f4").tolist(), tail + [0.0],
-                                 f"layer {layer} expert {e}: the fp32 scale tail")
+                self.assertEqual(
+                    np.frombuffer(got[len(got) - 16 :], dtype="<f4").tolist(),
+                    tail + [0.0],
+                    f"layer {layer} expert {e}: the fp32 scale tail",
+                )
 
     def test_geometry_carries_over_and_the_drafter_keeps_the_base_pack(self):
         new_meta = json.loads(self.new.read("meta"))
@@ -183,37 +265,68 @@ class Glm5NextNvfp4CheckpointTest(unittest.TestCase):
         self.assertEqual(
             new_meta["sources"],
             list(self.meta.get("sources", []))
-            + [convert.source_record(self.ck / "model00001-of-00001.safetensors")])
+            + [convert.source_record(self.ck / "model00001-of-00001.safetensors")],
+        )
         self.assertEqual(self.new.read("mtp/experts"), self.pack.read("mtp/experts"))
-        self.assertEqual(self.new.read("mtp/experts.layout"), self.pack.read("mtp/experts.layout"))
+        self.assertEqual(
+            self.new.read("mtp/experts.layout"), self.pack.read("mtp/experts.layout")
+        )
 
     def test_a_well_formed_checkpoint_is_accepted(self):
         layer = self.layers[0]
-        self.assertEqual(len(G._layer_entries(self.tmap(layer, 0), layer, 1, self.n_embd, self.n_ff)), 1)
+        self.assertEqual(
+            len(
+                G._layer_entries(self.tmap(layer, 0), layer, 1, self.n_embd, self.n_ff)
+            ),
+            1,
+        )
 
     def test_guards_refuse_a_checkpoint_that_is_not_nvfp4(self):
         layer = self.layers[0]
         half = self.n_embd // 2
         cases = {
-            "weight dtype F32": ({"gate_proj.weight": ("F32", (self.n_ff, half))}, "expected U8"),
-            "weight not half-width": ({"gate_proj.weight": ("U8", (self.n_ff, self.n_embd))}, "expected U8"),
-            "scale dtype F32": ({"gate_proj.weight_scale": ("F32", (self.n_ff, self.n_embd // 16))},
-                                "expected F8_E4M3"),
-            "scale one per 32 values": ({"gate_proj.weight_scale": ("F8_E4M3", (self.n_ff, self.n_embd // 32))},
-                                        "expected F8_E4M3"),
-            "scale_2 as F16": ({"gate_proj.weight_scale_2": ("F16", ())}, "expected F32"),
+            "weight dtype F32": (
+                {"gate_proj.weight": ("F32", (self.n_ff, half))},
+                "expected U8",
+            ),
+            "weight not half-width": (
+                {"gate_proj.weight": ("U8", (self.n_ff, self.n_embd))},
+                "expected U8",
+            ),
+            "scale dtype F32": (
+                {"gate_proj.weight_scale": ("F32", (self.n_ff, self.n_embd // 16))},
+                "expected F8_E4M3",
+            ),
+            "scale one per 32 values": (
+                {"gate_proj.weight_scale": ("F8_E4M3", (self.n_ff, self.n_embd // 32))},
+                "expected F8_E4M3",
+            ),
+            "scale_2 as F16": (
+                {"gate_proj.weight_scale_2": ("F16", ())},
+                "expected F32",
+            ),
             "weight absent": ({"gate_proj.weight": ()}, "missing checkpoint tensor"),
         }
         for label, (overrides, want) in cases.items():
             with self.subTest(label):
                 with self.assertRaises(ConvertError) as got:
-                    G._layer_entries(self.tmap(layer, 0, **overrides), layer, 1, self.n_embd, self.n_ff)
+                    G._layer_entries(
+                        self.tmap(layer, 0, **overrides),
+                        layer,
+                        1,
+                        self.n_embd,
+                        self.n_ff,
+                    )
                 self.assertIn(want, str(got.exception))
-                self.assertIn(f"layers.{layer}.mlp.experts.0.gate_proj", str(got.exception))
+                self.assertIn(
+                    f"layers.{layer}.mlp.experts.0.gate_proj", str(got.exception)
+                )
 
     def test_guards_refuse_a_missing_shard_or_a_width_the_format_cannot_pack(self):
         with self.assertRaises(ConvertError) as got:
-            G._index_safetensors(self.ck.parent / "not-here", {"model00001-of-00001.safetensors"})
+            G._index_safetensors(
+                self.ck.parent / "not-here", {"model00001-of-00001.safetensors"}
+            )
         self.assertIn("missing checkpoint shard", str(got.exception))
         for cols in (self.n_embd + 1, self.n_embd + 32):
             with self.subTest(cols):

@@ -6,17 +6,26 @@
 Only the exact mode value "live" merges. Any other value (unset, shadow, test, a typo) is shadow: labels, review
 requests and comments only, and the comment says which mode ran.
 """
+
 import json
 import sys
 from pathlib import Path
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from llm_review import plain  # noqa: E402
 
-LABELS = ("community-needs-review", "community-rejected", "community-needs-changes", "community-auto-merge")
+LABELS = (
+    "community-needs-review",
+    "community-rejected",
+    "community-needs-changes",
+    "community-auto-merge",
+)
 OWNER = "jesdga95"
 
 
@@ -26,16 +35,30 @@ def mode_of(value):
 
 def plan(outcome, mode_value):
     mode = mode_of(mode_value)
-    shown = "live" if mode == "live" else f"shadow (COMMUNITY_AUTOMERGE is '{plain(mode_value or '', 20)}'; only 'live' merges)"
-    p = {"mode": mode, "merge": False, "labels": [], "request_review": False, "comment": ""}
+    shown = (
+        "live"
+        if mode == "live"
+        else f"shadow (COMMUNITY_AUTOMERGE is '{plain(mode_value or '', 20)}'; only 'live' merges)"
+    )
+    p = {
+        "mode": mode,
+        "merge": False,
+        "labels": [],
+        "request_review": False,
+        "comment": "",
+    }
     o = outcome["outcome"]
     if o == "merge":
         p["labels"] = ["community-auto-merge"]
         if mode == "live":
             p["merge"] = True
-            p["comment"] = "Automatic review: this row passed every check and is merged automatically."
+            p["comment"] = (
+                "Automatic review: this row passed every check and is merged automatically."
+            )
         else:
-            p["comment"] = "Automatic review: this row passed every check and would be merged."
+            p["comment"] = (
+                "Automatic review: this row passed every check and would be merged."
+            )
     elif o == "reject":
         p["labels"] = ["community-rejected"]
         p["comment"] = outcome["comment"]
@@ -46,12 +69,17 @@ def plan(outcome, mode_value):
         p["labels"] = ["community-needs-review"]
         p["request_review"] = True
         p["comment"] = outcome.get("comment", "")
-    if p["comment"] and mode != "live":   # live needs no note; shadow says why nothing merged
+    if (
+        p["comment"] and mode != "live"
+    ):  # live needs no note; shadow says why nothing merged
         p["comment"] += f"\n\nMode: {shown}."
     if p["comment"]:
         model = plain(str(outcome.get("model") or ""), 60)
-        by = f"an automated check and an LLM review ({model}); it can be wrong" \
-            if outcome.get("reviewed") and model else "an automated check"
+        by = (
+            f"an automated check and an LLM review ({model}); it can be wrong"
+            if outcome.get("reviewed") and model
+            else "an automated check"
+        )
         p["comment"] += f"\n\n<sub>This comment was posted by {by}.</sub>"
     return p
 

@@ -17,13 +17,23 @@ Usage:
   python tools/HosoCompress/qwen4_expert_stats_gguf.py \
       --model model.gguf --calibration calibration.txt --out stats.npz --ctx 2048
 """
+
 from __future__ import annotations
 
-import argparse, os, re, sys
+import argparse
+import os
+import re
+import sys
 import numpy as np
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 _HOSOHOSO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _HOSOHOSO_ROOT not in sys.path:
@@ -53,7 +63,9 @@ def _token_hash_counts(text: str, ctx: int, vocab: int = 32000) -> np.ndarray:
     return counts
 
 
-def _cov_from_activations(W: np.ndarray, act_counts: np.ndarray, in_dim: int) -> np.ndarray:
+def _cov_from_activations(
+    W: np.ndarray, act_counts: np.ndarray, in_dim: int
+) -> np.ndarray:
     """Approximate E[x x^T] from weight matrix and activation counts.
 
     Without real activations, we use the weight geometry: columns with
@@ -77,12 +89,15 @@ def _cov_from_activations(W: np.ndarray, act_counts: np.ndarray, in_dim: int) ->
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--model", required=True, help="BF16/F32 GGUF source model")
     ap.add_argument("--calibration", required=True, help="calibration text file")
     ap.add_argument("--out", required=True, help="output STATS.npz path")
-    ap.add_argument("--ctx", type=int, default=2048, help="context window for token counting")
+    ap.add_argument(
+        "--ctx", type=int, default=2048, help="context window for token counting"
+    )
     args = ap.parse_args()
 
     tensors, _ = parse_gguf(args.model)
@@ -159,14 +174,22 @@ def main() -> None:
                 stats[f"hh_{L}"] = hh
             else:
                 stats[f"hh_{L}"] = _cov_from_activations(W, act_counts, in_dim)
-            stats[f"ch_{L}"] = np.diag(np.maximum(np.abs(W).mean(axis=(0, -1) if W.ndim == 2 else (0, 1, 2)), 1e-6))
-            stats[f"h2_{L}"] = np.maximum(np.abs(W).mean(axis=(0, -1) if W.ndim == 2 else (0, 1, 2)), 1e-6)
+            stats[f"ch_{L}"] = np.diag(
+                np.maximum(
+                    np.abs(W).mean(axis=(0, -1) if W.ndim == 2 else (0, 1, 2)), 1e-6
+                )
+            )
+            stats[f"h2_{L}"] = np.maximum(
+                np.abs(W).mean(axis=(0, -1) if W.ndim == 2 else (0, 1, 2)), 1e-6
+            )
 
         # n_l: uniform routing counts (no real router stats available)
         stats[f"n_{L}"] = np.full(256, 1.0 / 256.0, dtype=np.float64)
 
     np.savez(args.out, **stats)
-    print(f"wrote {args.out}: {len(stats)} arrays, {len(layers)} layers, in_dim={in_dim}, n_exp={n_exp}")
+    print(
+        f"wrote {args.out}: {len(stats)} arrays, {len(layers)} layers, in_dim={in_dim}, n_exp={n_exp}"
+    )
 
 
 if __name__ == "__main__":

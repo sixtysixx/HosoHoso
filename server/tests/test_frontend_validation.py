@@ -1,4 +1,5 @@
 """Frontend request validation and enum schema decoding parity."""
+
 from __future__ import annotations
 
 import http.client
@@ -7,15 +8,28 @@ import sys
 import unittest
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from server.engine.mock import MockEngine  # noqa: E402
-from server.frontend import (ChatTemplate, OutputParser, _decode_param, _text_kinds,  # noqa: E402
-                            anthropic_to_messages, openai_to_messages, parse_tool_call)
+from server.frontend import (
+    ChatTemplate,
+    OutputParser,
+    _decode_param,
+    _text_kinds,  # noqa: E402
+    anthropic_to_messages,
+    openai_to_messages,
+    parse_tool_call,
+)
 from server.handler import serve  # noqa: E402
 from server.service import Service  # noqa: E402
 from server.util.text import ByteTokenizer  # noqa: E402
@@ -49,19 +63,32 @@ class EnumDecodingParity(unittest.TestCase):
         self.assertEqual(_text_kinds({"enum": []}), (False, False))
 
     def test_parse_and_stream_tool_calls_with_enums(self):
-        tool = {"name": "cfg", "parameters": {"type": "object", "properties": {
-            "flag": {"enum": ["true", "false"]},
-            "mode": {"type": ["string", "null"], "enum": ["fast", "slow", None]},
-        }}}
-        body = ('<function=cfg>\n<parameter=flag>\ntrue\n</parameter>\n'
-                '<parameter=mode>\n"fast"\n</parameter>\n</function>')
-        self.assertEqual(parse_tool_call(body, tool).arguments, {"flag": "true", "mode": "fast"})
+        tool = {
+            "name": "cfg",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "flag": {"enum": ["true", "false"]},
+                    "mode": {
+                        "type": ["string", "null"],
+                        "enum": ["fast", "slow", None],
+                    },
+                },
+            },
+        }
+        body = (
+            "<function=cfg>\n<parameter=flag>\ntrue\n</parameter>\n"
+            '<parameter=mode>\n"fast"\n</parameter>\n</function>'
+        )
+        self.assertEqual(
+            parse_tool_call(body, tool).arguments, {"flag": "true", "mode": "fast"}
+        )
         full = f"<tool_call>\n{body}\n</tool_call>"
         for step in (1, 7, len(full)):
             p = OutputParser(thinking=False, tools=[tool], stream_tools=True)
             evts = []
             for i in range(0, len(full), step):
-                evts.extend(p.feed(full[i:i + step]))
+                evts.extend(p.feed(full[i : i + step]))
             evts.extend(p.finish())
             streamed = "".join(e.text for e in evts if e.kind == "tool_args")
             self.assertEqual(json.loads(streamed), {"flag": "true", "mode": "fast"})
@@ -77,12 +104,38 @@ class MalformedInputValidation(unittest.TestCase):
             {"messages": [{"role": 123, "content": "int role"}]},
             {"messages": [{"role": "user", "content": 12345}]},
             {"messages": [{"role": "user", "content": [{"type": "text", "text": 42}]}]},
-            {"messages": [{"role": "assistant", "content": "hi", "reasoning_content": 99}]},
-            {"messages": [{"role": "user", "content": "hi"}], "chat_template_kwargs": "not-a-dict"},
-            {"messages": [{"role": "user", "content": "hi"}], "chat_template_kwargs": [1, 2]},
-            {"messages": [{"role": "user", "content": "hi"}], "chat_template_kwargs": 42},
-            {"messages": [{"role": "assistant", "content": "", "tool_calls": [
-                {"id": "c1", "type": "function", "function": {"name": 123, "arguments": "{}"}}]}]},
+            {
+                "messages": [
+                    {"role": "assistant", "content": "hi", "reasoning_content": 99}
+                ]
+            },
+            {
+                "messages": [{"role": "user", "content": "hi"}],
+                "chat_template_kwargs": "not-a-dict",
+            },
+            {
+                "messages": [{"role": "user", "content": "hi"}],
+                "chat_template_kwargs": [1, 2],
+            },
+            {
+                "messages": [{"role": "user", "content": "hi"}],
+                "chat_template_kwargs": 42,
+            },
+            {
+                "messages": [
+                    {
+                        "role": "assistant",
+                        "content": "",
+                        "tool_calls": [
+                            {
+                                "id": "c1",
+                                "type": "function",
+                                "function": {"name": 123, "arguments": "{}"},
+                            }
+                        ],
+                    }
+                ]
+            },
         ]
         for req in bad_reqs:
             with self.subTest(req=req), self.assertRaises(ValueError):
@@ -95,8 +148,22 @@ class MalformedInputValidation(unittest.TestCase):
             {"messages": [{"role": "user", "content": 123}]},
             {"messages": [{"role": "user", "content": ["not-a-dict"]}]},
             {"messages": [{"role": "user", "content": [123]}]},
-            {"messages": [{"role": "assistant", "content": [{"type": "thinking", "thinking": 123}]}]},
-            {"messages": [{"role": "assistant", "content": [{"type": "tool_use", "name": None, "input": {}}]}]},
+            {
+                "messages": [
+                    {
+                        "role": "assistant",
+                        "content": [{"type": "thinking", "thinking": 123}],
+                    }
+                ]
+            },
+            {
+                "messages": [
+                    {
+                        "role": "assistant",
+                        "content": [{"type": "tool_use", "name": None, "input": {}}],
+                    }
+                ]
+            },
             {"system": 123, "messages": [{"role": "user", "content": "hi"}]},
         ]
         for req in bad_reqs:
@@ -105,28 +172,65 @@ class MalformedInputValidation(unittest.TestCase):
 
     def test_anthropic_null_thinking_and_non_dict_tool_args_normalize_and_render(self):
         # thinking: null must not crash with TypeError in "".join(reasoning)
-        msgs, _, _ = anthropic_to_messages({"messages": [
-            {"role": "user", "content": "hi"},
-            {"role": "assistant", "content": [
-                {"type": "thinking", "thinking": None},
-                {"type": "tool_use", "id": "t1", "name": "f", "input": [1, 2, 3]},
-            ]},
-        ]})
-        self.assertEqual(msgs[1]["tool_calls"][0]["function"]["arguments"], {"arguments": [1, 2, 3]})
+        msgs, _, _ = anthropic_to_messages(
+            {
+                "messages": [
+                    {"role": "user", "content": "hi"},
+                    {
+                        "role": "assistant",
+                        "content": [
+                            {"type": "thinking", "thinking": None},
+                            {
+                                "type": "tool_use",
+                                "id": "t1",
+                                "name": "f",
+                                "input": [1, 2, 3],
+                            },
+                        ],
+                    },
+                ]
+            }
+        )
+        self.assertEqual(
+            msgs[1]["tool_calls"][0]["function"]["arguments"], {"arguments": [1, 2, 3]}
+        )
         rendered = TEMPLATE.render(msgs, enable_thinking=False)
         self.assertIn("<parameter=arguments>", rendered)
 
         # OpenAI non-dict tool_calls arguments (JSON array/scalar or raw list/int) normalize to {"arguments": value}
-        for raw_args, expected in (("[1, 2]", {"arguments": [1, 2]}), ("123", {"arguments": 123}),
-                                   ([1, 2], {"arguments": [1, 2]}), (False, {"arguments": False}),
-                                   (None, {}), ("", {})):
+        for raw_args, expected in (
+            ("[1, 2]", {"arguments": [1, 2]}),
+            ("123", {"arguments": 123}),
+            ([1, 2], {"arguments": [1, 2]}),
+            (False, {"arguments": False}),
+            (None, {}),
+            ("", {}),
+        ):
             with self.subTest(raw_args=raw_args):
-                omsgs, _, _ = openai_to_messages({"messages": [
-                    {"role": "user", "content": "hi"},
-                    {"role": "assistant", "content": "", "tool_calls": [
-                        {"id": "c1", "type": "function", "function": {"name": "f", "arguments": raw_args}}]},
-                ]})
-                self.assertEqual(omsgs[1]["tool_calls"][0]["function"]["arguments"], expected)
+                omsgs, _, _ = openai_to_messages(
+                    {
+                        "messages": [
+                            {"role": "user", "content": "hi"},
+                            {
+                                "role": "assistant",
+                                "content": "",
+                                "tool_calls": [
+                                    {
+                                        "id": "c1",
+                                        "type": "function",
+                                        "function": {
+                                            "name": "f",
+                                            "arguments": raw_args,
+                                        },
+                                    }
+                                ],
+                            },
+                        ]
+                    }
+                )
+                self.assertEqual(
+                    omsgs[1]["tool_calls"][0]["function"]["arguments"], expected
+                )
                 TEMPLATE.render(omsgs, enable_thinking=False)
 
     def test_unparsable_tool_call_in_history_renders_as_written(self):
@@ -134,22 +238,45 @@ class MalformedInputValidation(unittest.TestCase):
         cut = '{"path": "dungeon.html", "content": "<html>unterminated'
         history = [
             {"role": "user", "content": "write it"},
-            {"role": "assistant", "content": "", "tool_calls": [
-                {"id": "c1", "type": "function", "function": {"name": "write", "arguments": cut}}]},
-            {"role": "tool", "tool_call_id": "c1", "content": "arguments are not valid JSON"},
+            {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                    {
+                        "id": "c1",
+                        "type": "function",
+                        "function": {"name": "write", "arguments": cut},
+                    }
+                ],
+            },
+            {
+                "role": "tool",
+                "tool_call_id": "c1",
+                "content": "arguments are not valid JSON",
+            },
         ]
         msgs, _, _ = openai_to_messages({"messages": history})
-        self.assertEqual(msgs[1]["tool_calls"][0]["function"]["arguments"], {"arguments": cut})
+        self.assertEqual(
+            msgs[1]["tool_calls"][0]["function"]["arguments"], {"arguments": cut}
+        )
         self.assertIn(cut, TEMPLATE.render(msgs, enable_thinking=False))
 
         tok = ByteTokenizer()
         svc = Service(MockEngine(tok, "ok", max_context=4096), tok, TEMPLATE)
         httpd = serve(svc, port=0)
         try:
-            c = http.client.HTTPConnection("127.0.0.1", httpd.server_address[1], timeout=10)
+            c = http.client.HTTPConnection(
+                "127.0.0.1", httpd.server_address[1], timeout=10
+            )
             try:
-                c.request("POST", "/v1/chat/completions", body=json.dumps({"model": "hosohoso", "messages": history}).encode(),
-                          headers={"Content-Type": "application/json"})
+                c.request(
+                    "POST",
+                    "/v1/chat/completions",
+                    body=json.dumps(
+                        {"model": "hosohoso", "messages": history}
+                    ).encode(),
+                    headers={"Content-Type": "application/json"},
+                )
                 r = c.getresponse()
                 raw = r.read().decode()
                 self.assertEqual(r.status, 200, raw)
@@ -166,19 +293,44 @@ class MalformedInputValidation(unittest.TestCase):
         port = httpd.server_address[1]
         try:
             cases = [
-                ("/v1/chat/completions", {"model": "hosohoso", "messages": [{"content": "no role"}]}),
-                ("/v1/chat/completions", {"model": "hosohoso", "messages": [{"role": "user", "content": 7}]}),
-                ("/v1/chat/completions", {"model": "hosohoso", "messages": [{"role": "user", "content": "hi"}],
-                                          "chat_template_kwargs": "bad"}),
-                ("/v1/messages", {"model": "hosohoso", "messages": [{"content": "no role"}]}),
-                ("/v1/messages", {"model": "hosohoso", "messages": [{"role": "user", "content": ["bad"]}]}),
+                (
+                    "/v1/chat/completions",
+                    {"model": "hosohoso", "messages": [{"content": "no role"}]},
+                ),
+                (
+                    "/v1/chat/completions",
+                    {"model": "hosohoso", "messages": [{"role": "user", "content": 7}]},
+                ),
+                (
+                    "/v1/chat/completions",
+                    {
+                        "model": "hosohoso",
+                        "messages": [{"role": "user", "content": "hi"}],
+                        "chat_template_kwargs": "bad",
+                    },
+                ),
+                (
+                    "/v1/messages",
+                    {"model": "hosohoso", "messages": [{"content": "no role"}]},
+                ),
+                (
+                    "/v1/messages",
+                    {
+                        "model": "hosohoso",
+                        "messages": [{"role": "user", "content": ["bad"]}],
+                    },
+                ),
             ]
             for path, body in cases:
                 with self.subTest(path=path, body=body):
                     c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
                     try:
-                        c.request("POST", path, body=json.dumps(body).encode(),
-                                  headers={"Content-Type": "application/json"})
+                        c.request(
+                            "POST",
+                            path,
+                            body=json.dumps(body).encode(),
+                            headers={"Content-Type": "application/json"},
+                        )
                         r = c.getresponse()
                         raw = r.read().decode()
                         self.assertEqual(r.status, 400, raw)

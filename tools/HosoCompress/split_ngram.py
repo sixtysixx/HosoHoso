@@ -16,6 +16,7 @@ system RAM instead of consuming VRAM.
 Usage:
   python tools/HosoCompress/split_ngram.py --in model.gguf --out-prefix model
 """
+
 from __future__ import annotations
 
 import argparse
@@ -23,8 +24,14 @@ import os
 import struct
 import sys
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 _HOSOHOSO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _HOSOHOSO_ROOT not in sys.path:
@@ -44,7 +51,7 @@ def _align_up(n: int, a: int) -> int:
 
 def _read_str(buf: bytes, o: int) -> tuple[str, int]:
     n = struct.unpack_from("<Q", buf, o)[0]
-    s = buf[o + 8:o + 8 + n].decode("utf-8", errors="replace")
+    s = buf[o + 8 : o + 8 + n].decode("utf-8", errors="replace")
     return s, o + 8 + n
 
 
@@ -67,7 +74,9 @@ def _skip_value(buf: bytes, o: int, t: int) -> int:
 
 def _kv_u16(key: str, value: int) -> bytes:
     kb = key.encode("utf-8")
-    return struct.pack("<Q", len(kb)) + kb + struct.pack("<IH", _GGUF_TYPE_UINT16, value)
+    return (
+        struct.pack("<Q", len(kb)) + kb + struct.pack("<IH", _GGUF_TYPE_UINT16, value)
+    )
 
 
 def _kv_i32(key: str, value: int) -> bytes:
@@ -85,7 +94,9 @@ def _tensor_nbytes(info: dict) -> int:
         n *= d
     if be > 1:
         if n % be != 0:
-            raise ValueError(f"tensor {info['name']} elements {n} not divisible by block {be}")
+            raise ValueError(
+                f"tensor {info['name']} elements {n} not divisible by block {be}"
+            )
         return (n // be) * bb
     return n * bb
 
@@ -143,8 +154,15 @@ def _parse_layout(path: str):
     }
 
 
-def _write_shard(out_path: str, src_path: str, src_data_start: int, version: int,
-                 kvs: list[bytes], tensors: list[dict], alignment: int) -> None:
+def _write_shard(
+    out_path: str,
+    src_path: str,
+    src_data_start: int,
+    version: int,
+    kvs: list[bytes],
+    tensors: list[dict],
+    alignment: int,
+) -> None:
     offsets = []
     cur = 0
     for info in tensors:
@@ -179,7 +197,9 @@ def _write_shard(out_path: str, src_path: str, src_data_start: int, version: int
                 out.write(b"\x00" * pad)
 
 
-def split_ple_from_gguf(src_path: str, shard1_path: str, shard2_path: str) -> tuple[str, str]:
+def split_ple_from_gguf(
+    src_path: str, shard1_path: str, shard2_path: str
+) -> tuple[str, str]:
     """Split `src_path` into model shard (without PLE) and PLE-only shard.
 
     Returns (shard1_path, shard2_path).
@@ -188,48 +208,83 @@ def split_ple_from_gguf(src_path: str, shard1_path: str, shard2_path: str) -> tu
     tensors = layout["tensors"]
     ple = [t for t in tensors if t["name"] == PLE_TENSOR_NAME]
     if len(ple) != 1:
-        raise ValueError(f"{src_path}: expected exactly one {PLE_TENSOR_NAME} tensor, found {len(ple)}")
+        raise ValueError(
+            f"{src_path}: expected exactly one {PLE_TENSOR_NAME} tensor, found {len(ple)}"
+        )
     rest = [t for t in tensors if t["name"] != PLE_TENSOR_NAME]
     total_tensors = len(tensors)
 
-    base_kvs = [raw for (key, raw, _, _) in layout["kvs"]
-                if key not in ("split.no", "split.count", "split.tensors.count")]
+    base_kvs = [
+        raw
+        for (key, raw, _, _) in layout["kvs"]
+        if key not in ("split.no", "split.count", "split.tensors.count")
+    ]
     split_kv = [
         _kv_u16("split.no", 0),
         _kv_u16("split.count", 2),
         _kv_i32("split.tensors.count", total_tensors),
     ]
-    _write_shard(shard1_path, src_path, layout["data_start"], layout["version"],
-                 base_kvs + split_kv, rest, layout["alignment"])
+    _write_shard(
+        shard1_path,
+        src_path,
+        layout["data_start"],
+        layout["version"],
+        base_kvs + split_kv,
+        rest,
+        layout["alignment"],
+    )
 
     split_kv2 = [
         _kv_u16("split.no", 1),
         _kv_u16("split.count", 2),
         _kv_i32("split.tensors.count", total_tensors),
     ]
-    _write_shard(shard2_path, src_path, layout["data_start"], layout["version"],
-                 split_kv2, ple, layout["alignment"])
+    _write_shard(
+        shard2_path,
+        src_path,
+        layout["data_start"],
+        layout["version"],
+        split_kv2,
+        ple,
+        layout["alignment"],
+    )
     return shard1_path, shard2_path
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--in", dest="inp", required=True, help="input single-file GGUF")
-    ap.add_argument("--out-prefix", default=None, help="output prefix; writes <prefix>-00001-of-00002.gguf and -00002-of-00002.gguf")
-    ap.add_argument("--shard1", default=None, help="explicit main shard path (overrides --out-prefix)")
-    ap.add_argument("--shard2", default=None, help="explicit PLE shard path (overrides --out-prefix)")
+    ap.add_argument(
+        "--out-prefix",
+        default=None,
+        help="output prefix; writes <prefix>-00001-of-00002.gguf and -00002-of-00002.gguf",
+    )
+    ap.add_argument(
+        "--shard1",
+        default=None,
+        help="explicit main shard path (overrides --out-prefix)",
+    )
+    ap.add_argument(
+        "--shard2",
+        default=None,
+        help="explicit PLE shard path (overrides --out-prefix)",
+    )
     args = ap.parse_args()
 
     if args.shard1 and args.shard2:
         s1, s2 = args.shard1, args.shard2
     else:
-        prefix = args.out_prefix or (args.inp[:-5] if args.inp.lower().endswith(".gguf") else args.inp)
+        prefix = args.out_prefix or (
+            args.inp[:-5] if args.inp.lower().endswith(".gguf") else args.inp
+        )
         s1 = args.shard1 or f"{prefix}-00001-of-00002.gguf"
         s2 = args.shard2 or f"{prefix}-00002-of-00002.gguf"
 
     split_ple_from_gguf(args.inp, s1, s2)
-    print(f"wrote {s1} ({os.path.getsize(s1)/1e9:.2f} GB)")
-    print(f"wrote {s2} ({os.path.getsize(s2)/1e9:.2f} GB)")
+    print(f"wrote {s1} ({os.path.getsize(s1) / 1e9:.2f} GB)")
+    print(f"wrote {s2} ({os.path.getsize(s2) / 1e9:.2f} GB)")
     print(f"launch: llama-server -m {s1} --lazy-mode off -ngl 99 -fa on")
 
 

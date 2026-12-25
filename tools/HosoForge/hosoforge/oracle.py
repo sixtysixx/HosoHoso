@@ -1,4 +1,5 @@
 """Exhaustive oracle upper-bound benchmark versus the configured router."""
+
 from __future__ import annotations
 
 import itertools
@@ -24,7 +25,9 @@ def _silu(x: np.ndarray) -> np.ndarray:
     return x / (1.0 + np.exp(-x))
 
 
-def _expert_outputs(wg: np.ndarray, wu: np.ndarray, wd: np.ndarray, x: np.ndarray) -> np.ndarray:
+def _expert_outputs(
+    wg: np.ndarray, wu: np.ndarray, wd: np.ndarray, x: np.ndarray
+) -> np.ndarray:
     g = x @ wg.T
     u = x @ wu.T
     return (_silu(g) * u) @ wd.T
@@ -44,7 +47,9 @@ def _metrics(out: np.ndarray, ref: np.ndarray) -> tuple[float, float]:
     return mse, cos
 
 
-def _agreement(selected_a: list[list[int]], selected_b: list[list[int]]) -> dict[str, float]:
+def _agreement(
+    selected_a: list[list[int]], selected_b: list[list[int]]
+) -> dict[str, float]:
     n = max(len(selected_a), 1)
     exact = 0
     jacc = 0.0
@@ -58,8 +63,12 @@ def _agreement(selected_a: list[list[int]], selected_b: list[list[int]]) -> dict
 
 
 def evaluate_oracle(
-    moe_path: str | pathlib.Path, *, tokens: int = 128, compare: bool = True,
-    seed: int = 0, max_combinations: int = MAX_ORACLE_COMBINATIONS,
+    moe_path: str | pathlib.Path,
+    *,
+    tokens: int = 128,
+    compare: bool = True,
+    seed: int = 0,
+    max_combinations: int = MAX_ORACLE_COMBINATIONS,
 ) -> dict[str, t.Any]:
     """Evaluate exhaustive top-k oracle selection and optionally the configured router.
 
@@ -77,7 +86,6 @@ def evaluate_oracle(
         n_embd = int(layout["n_embd"])
         e_count = int(layout["n_experts"])
         top_ks = [int(x) for x in layout["top_k"]]
-        rng = np.random.default_rng(np.random.SeedSequence([int(seed), 0x0ACE]))
         rng_x = np.random.default_rng(np.random.SeedSequence([int(seed), 0x0ACE, 0x11]))
         layers_report: list[dict[str, t.Any]] = []
         agg_oracle_se = 0.0
@@ -105,10 +113,20 @@ def evaluate_oracle(
             swg, swu, swd = read_shared(reader, l, layout)
             eg, eu, ed = read_experts(reader, l, layout)
             router = read_router(reader, l, layout)
-            shared_out = _expert_outputs(swg.astype(np.float64), swu.astype(np.float64), swd.astype(np.float64), x)
+            shared_out = _expert_outputs(
+                swg.astype(np.float64),
+                swu.astype(np.float64),
+                swd.astype(np.float64),
+                x,
+            )
             exp_outs = np.empty((e_count, tokens, n_embd), dtype=np.float64)
             for e in range(e_count):
-                exp_outs[e] = _expert_outputs(eg[e].astype(np.float64), eu[e].astype(np.float64), ed[e].astype(np.float64), x)
+                exp_outs[e] = _expert_outputs(
+                    eg[e].astype(np.float64),
+                    eu[e].astype(np.float64),
+                    ed[e].astype(np.float64),
+                    x,
+                )
             ref = shared_out + np.sum(exp_outs, axis=0)
             ffn_ms = (time.perf_counter() - t0) * 1000.0
             combos = list(itertools.combinations(range(e_count), k))
@@ -119,7 +137,9 @@ def evaluate_oracle(
             pred = shared_out[None, :, :] + combo_sum
             diff = pred - ref[None, :, :]
             mse_combos = np.mean(diff * diff, axis=2)  # [C, T]
-            best_combo = np.argmin(mse_combos, axis=0)  # ties choose first (lexicographic)
+            best_combo = np.argmin(
+                mse_combos, axis=0
+            )  # ties choose first (lexicographic)
             oracle_sel = [sorted(combos[int(b)]) for b in best_combo]
             oracle_out = pred[best_combo, np.arange(tokens), :]
             oracle_ms = (time.perf_counter() - t1) * 1000.0
@@ -129,7 +149,11 @@ def evaluate_oracle(
                 "top_k": k,
                 "combinations": combos_count,
                 "oracle": {"mse": oracle_mse, "cosine_similarity": oracle_cos},
-                "runtime_ms": {"ffn_compute": ffn_ms, "oracle_selection": oracle_ms, "analytical": 0.0},
+                "runtime_ms": {
+                    "ffn_compute": ffn_ms,
+                    "oracle_selection": oracle_ms,
+                    "analytical": 0.0,
+                },
             }
             oracle_se = float(np.sum((oracle_out - ref) ** 2))
             agg_oracle_se += oracle_se
@@ -148,7 +172,11 @@ def evaluate_oracle(
                 an_ms = (time.perf_counter() - t2) * 1000.0
                 an_mse, an_cos = _metrics(an_out, ref)
                 agreement = _agreement(an_sel, oracle_sel)
-                rel_gap = 0.0 if oracle_mse <= 1e-30 else max(0.0, (an_mse - oracle_mse) / oracle_mse * 100.0)
+                rel_gap = (
+                    0.0
+                    if oracle_mse <= 1e-30
+                    else max(0.0, (an_mse - oracle_mse) / oracle_mse * 100.0)
+                )
                 layer_entry["analytical"] = {"mse": an_mse, "cosine_similarity": an_cos}
                 layer_entry["relative_gap_pct"] = rel_gap
                 layer_entry["top_k_agreement"] = agreement
@@ -162,19 +190,30 @@ def evaluate_oracle(
                 agreement_tokens += tokens
             layers_report.append(layer_entry)
         oracle_mse_all = agg_oracle_se / max(agg_count, 1)
-        oracle_cos_all = 1.0 if not agg_oracle_n2 or not agg_ref_n2 else (
-            agg_oracle_dot / float(np.sqrt(agg_oracle_n2) * np.sqrt(agg_ref_n2))
+        oracle_cos_all = (
+            1.0
+            if not agg_oracle_n2 or not agg_ref_n2
+            else (agg_oracle_dot / float(np.sqrt(agg_oracle_n2) * np.sqrt(agg_ref_n2)))
         )
         aggregate: dict[str, t.Any] = {
             "oracle": {"mse": oracle_mse_all, "cosine_similarity": oracle_cos_all},
         }
         if compare:
             an_mse_all = agg_analytical_se / max(agg_count, 1)
-            an_cos_all = 1.0 if not agg_an_n2 or not agg_ref_n2 else (
-                agg_an_dot / float(np.sqrt(agg_an_n2) * np.sqrt(agg_ref_n2))
+            an_cos_all = (
+                1.0
+                if not agg_an_n2 or not agg_ref_n2
+                else (agg_an_dot / float(np.sqrt(agg_an_n2) * np.sqrt(agg_ref_n2)))
             )
-            gap = 0.0 if oracle_mse_all <= 1e-30 else max(0.0, (an_mse_all - oracle_mse_all) / oracle_mse_all * 100.0)
-            aggregate["analytical"] = {"mse": an_mse_all, "cosine_similarity": an_cos_all}
+            gap = (
+                0.0
+                if oracle_mse_all <= 1e-30
+                else max(0.0, (an_mse_all - oracle_mse_all) / oracle_mse_all * 100.0)
+            )
+            aggregate["analytical"] = {
+                "mse": an_mse_all,
+                "cosine_similarity": an_cos_all,
+            }
             aggregate["relative_gap_pct"] = gap
             aggregate["top_k_agreement"] = {
                 "exact_match": exact_num / max(agreement_tokens, 1),

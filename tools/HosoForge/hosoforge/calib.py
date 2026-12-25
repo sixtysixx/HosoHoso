@@ -15,6 +15,7 @@ Pre-dumped activation statistics in JSON or NPZ are accepted instead of a forwar
 pass (see load_calibration_stats).  Optional torch CPU inference is not required;
 the default backend is numpy.
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -37,11 +38,11 @@ FEATURE_DIM = DEFAULT_SKETCH_DIM + 1
 @dataclasses.dataclass
 class LayerStats:
     layer: int
-    freq: np.ndarray          # [n_ff], in [0, 1]
-    mean_abs: np.ndarray      # [n_ff]
-    max_abs: np.ndarray       # [n_ff]
+    freq: np.ndarray  # [n_ff], in [0, 1]
+    mean_abs: np.ndarray  # [n_ff]
+    max_abs: np.ndarray  # [n_ff]
     contribution: np.ndarray  # [n_ff], mu_j * ||down column j||
-    coact: np.ndarray | None = None   # [n_ff, S]
+    coact: np.ndarray | None = None  # [n_ff, S]
     features: np.ndarray | None = None  # explicit feature matrix for partition
     token_count: int = 0
 
@@ -51,7 +52,7 @@ class LayerStats:
 
     def energy(self) -> np.ndarray:
         """Per-neuron energy for the utilization entropy calculation."""
-        return np.asarray(self.mean_abs ** 2, dtype=np.float64)
+        return np.asarray(self.mean_abs**2, dtype=np.float64)
 
     def feature_matrix(self) -> np.ndarray:
         if self.features is not None:
@@ -70,9 +71,14 @@ class LayerStats:
         std = float(scaled.std())
         if std > 0:
             scaled = (scaled - float(scaled.mean())) / std
-        feat = np.concatenate([co, (CONTRIBUTION_WEIGHT * scaled).astype(np.float32).reshape(n, 1)], axis=1)
+        feat = np.concatenate(
+            [co, (CONTRIBUTION_WEIGHT * scaled).astype(np.float32).reshape(n, 1)],
+            axis=1,
+        )
         fn = np.linalg.norm(feat, axis=1, keepdims=True)
-        return np.divide(feat, fn, out=np.zeros_like(feat), where=fn > 0).astype(np.float32)
+        return np.divide(feat, fn, out=np.zeros_like(feat), where=fn > 0).astype(
+            np.float32
+        )
 
 
 @dataclasses.dataclass
@@ -106,7 +112,9 @@ class CalibrationResult:
         }
 
 
-def tokenize_calibration(text: str, vocab_size: int, max_tokens: int = 128) -> list[int]:
+def tokenize_calibration(
+    text: str, vocab_size: int, max_tokens: int = 128
+) -> list[int]:
     """Parse integer token ids or map text bytes to deterministic ids in [0, vocab)."""
     stripped = text.strip()
     if stripped:
@@ -128,7 +136,9 @@ def tokenize_calibration(text: str, vocab_size: int, max_tokens: int = 128) -> l
     return out
 
 
-def read_calibration_tokens(calib_path: str | pathlib.Path, vocab_size: int, max_tokens: int = 128) -> list[int]:
+def read_calibration_tokens(
+    calib_path: str | pathlib.Path, vocab_size: int, max_tokens: int = 128
+) -> list[int]:
     p = pathlib.Path(calib_path)
     if not p.is_file():
         raise FileNotFoundError(f"calibration file not found: {p}")
@@ -163,15 +173,19 @@ def _rope(x: np.ndarray, positions: np.ndarray, theta: float) -> np.ndarray:
     cos = np.cos(ang)[:, None, :]
     sin = np.sin(ang)[:, None, :]
     x0 = x[..., :half]
-    x1 = x[..., half:2 * half]
+    x1 = x[..., half : 2 * half]
     out = x.copy()
     out[..., :half] = x0 * cos - x1 * sin
-    out[..., half:2 * half] = x0 * sin + x1 * cos
+    out[..., half : 2 * half] = x0 * sin + x1 * cos
     return out
 
 
 def _attention(
-    reader: GGUFReader, layer: int, x_norm: np.ndarray, positions: np.ndarray, info: ArchInfo,
+    reader: GGUFReader,
+    layer: int,
+    x_norm: np.ndarray,
+    positions: np.ndarray,
+    info: ArchInfo,
     sliding: bool,
 ) -> np.ndarray | None:
     b = f"blk.{layer}."
@@ -210,7 +224,9 @@ def _attention(
     qh = np.transpose(q, (1, 0, 2))
     kh = np.transpose(k, (1, 0, 2))
     vh = np.transpose(v, (1, 0, 2))
-    scores = np.matmul(qh, np.transpose(kh, (0, 2, 1))) / np.float32(np.sqrt(info.head_dim))
+    scores = np.matmul(qh, np.transpose(kh, (0, 2, 1))) / np.float32(
+        np.sqrt(info.head_dim)
+    )
     t = x_norm.shape[0]
     idx = np.arange(t)
     mask = idx[None, :] > idx[:, None]
@@ -230,18 +246,27 @@ def _attention(
     return ctx @ wo.T
 
 
-def _load_ffn(reader: GGUFReader, info: ArchInfo, layer: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, int]:
+def _load_ffn(
+    reader: GGUFReader, info: ArchInfo, layer: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, int]:
     g, u, d = info.ffn_names(layer)
     wg = reader.read_matrix_f32(g)  # (n_ff, n_embd)
     wu = reader.read_matrix_f32(u)
     wd = reader.read_matrix_f32(d)  # (n_embd, n_ff)
-    live = wg.nbytes + wu.nbytes + wd.nbytes + wg.size + wu.size + wd.size  # raw + decoded peak estimate
+    live = (
+        wg.nbytes + wu.nbytes + wd.nbytes + wg.size + wu.size + wd.size
+    )  # raw + decoded peak estimate
     return wg, wu, wd, int(live)
 
 
 def calibrate_forward(
-    reader: GGUFReader, info: ArchInfo, tokens: list[int], *, seed: int = 0,
-    sketch_dim: int = DEFAULT_SKETCH_DIM, act_tau: float = DEFAULT_ACT_TAU,
+    reader: GGUFReader,
+    info: ArchInfo,
+    tokens: list[int],
+    *,
+    seed: int = 0,
+    sketch_dim: int = DEFAULT_SKETCH_DIM,
+    act_tau: float = DEFAULT_ACT_TAU,
     tracker: t.Any = None,
 ) -> CalibrationResult:
     """Run the dense model layer by layer and collect per-neuron statistics."""
@@ -251,9 +276,20 @@ def calibrate_forward(
     n_ff = info.n_ff
     ids = np.asarray(tokens, dtype=np.int64)
     emb_name = _lookup(reader, "token_embd.weight", "tok_embeddings.weight")
-    if emb_name is not None and reader.tensor(emb_name).type_name in ("F32", "F16", "BF16", "Q8_0", "Q4_0", "Q2_0"):
+    if emb_name is not None and reader.tensor(emb_name).type_name in (
+        "F32",
+        "F16",
+        "BF16",
+        "Q8_0",
+        "Q4_0",
+        "Q2_0",
+    ):
         emb = reader.dequantize(emb_name)
-        if emb.ndim == 2 and emb.shape[1] == info.n_embd and emb.shape[0] >= info.vocab_size:
+        if (
+            emb.ndim == 2
+            and emb.shape[1] == info.n_embd
+            and emb.shape[0] >= info.vocab_size
+        ):
             ids = np.clip(ids, 0, emb.shape[0] - 1)
             x = np.ascontiguousarray(emb[ids], dtype=np.float32)
         else:
@@ -261,7 +297,9 @@ def calibrate_forward(
     else:
         # Fixtures without a full attention/embedding stack still exercise the FFN path.
         rng = np.random.default_rng(seed ^ 0x5EED)
-        x = rng.standard_normal((n_tok, info.n_embd)).astype(np.float32) * np.float32(0.1)
+        x = rng.standard_normal((n_tok, info.n_embd)).astype(np.float32) * np.float32(
+            0.1
+        )
     positions = np.arange(n_tok, dtype=np.float32)
     state: list[LayerStats] = []
     for layer in range(info.n_layers):
@@ -269,17 +307,23 @@ def calibrate_forward(
         an = _lookup(reader, b + "attn_norm.weight")
         fn = _lookup(reader, b + "ffn_norm.weight")
         if an is not None and x.ndim == 2:
-            x_norm = _rmsnorm(x, reader.dequantize(an).astype(np.float32), info.rms_norm_eps)
-            attn = _attention(reader, layer, x_norm, positions, info, info.layer_is_sliding(layer))
+            x_norm = _rmsnorm(
+                x, reader.dequantize(an).astype(np.float32), info.rms_norm_eps
+            )
+            attn = _attention(
+                reader, layer, x_norm, positions, info, info.layer_is_sliding(layer)
+            )
             if attn is not None:
                 x = x + attn
         h = x
         if fn is not None:
             h = _rmsnorm(x, reader.dequantize(fn).astype(np.float32), info.rms_norm_eps)
         wg, wu, wd, live = _load_ffn(reader, info, layer)
-        with (tracker.layer_ffn(layer, live) if tracker is not None else _nullcontext()):
+        with tracker.layer_ffn(layer, live) if tracker is not None else _nullcontext():
             rng = np.random.default_rng(np.random.SeedSequence([seed, layer, 0xC0A7]))
-            R = (rng.integers(0, 2, size=(n_ff, sketch_dim), dtype=np.int8) * 2 - 1).astype(np.float32)
+            R = (
+                rng.integers(0, 2, size=(n_ff, sketch_dim), dtype=np.int8) * 2 - 1
+            ).astype(np.float32)
             freq_sum = np.zeros(n_ff, dtype=np.float64)
             sum_abs = np.zeros(n_ff, dtype=np.float64)
             max_abs = np.zeros(n_ff, dtype=np.float64)
@@ -287,11 +331,15 @@ def calibrate_forward(
             # Determine tau from a bounded sample of activations.
             g = h[:CHUNK_TOKENS] @ wg.T
             sample = np.abs(_silu(g) * (h[:CHUNK_TOKENS] @ wu.T))
-            rms = float(np.sqrt(np.mean(sample.astype(np.float64) ** 2))) if sample.size else 0.0
+            rms = (
+                float(np.sqrt(np.mean(sample.astype(np.float64) ** 2)))
+                if sample.size
+                else 0.0
+            )
             tau = float(act_tau) * rms
             freq_sum.fill(0.0)
             for start in range(0, n_tok, CHUNK_TOKENS):
-                hc = h[start:start + CHUNK_TOKENS]
+                hc = h[start : start + CHUNK_TOKENS]
                 g = hc @ wg.T
                 u = hc @ wu.T
                 act = _silu(g) * u
@@ -309,19 +357,36 @@ def calibrate_forward(
                 coact /= max(n_tok, 1)
             down_norms = np.linalg.norm(wd.astype(np.float64), axis=0)  # column j
             contribution = mean_abs * down_norms
-            state.append(LayerStats(layer, freq, mean_abs, max_abs, contribution,
-                                    coact=coact if sketch_dim > 0 else None, token_count=n_tok))
+            state.append(
+                LayerStats(
+                    layer,
+                    freq,
+                    mean_abs,
+                    max_abs,
+                    contribution,
+                    coact=coact if sketch_dim > 0 else None,
+                    token_count=n_tok,
+                )
+            )
             # Advance the residual stream through this layer's dense FFN.
             out = np.zeros_like(x)
             for start in range(0, n_tok, CHUNK_TOKENS):
-                hc = h[start:start + CHUNK_TOKENS]
+                hc = h[start : start + CHUNK_TOKENS]
                 g = hc @ wg.T
                 u = hc @ wu.T
                 act = _silu(g) * u
-                out[start:start + CHUNK_TOKENS] = act @ wd.T
+                out[start : start + CHUNK_TOKENS] = act @ wd.T
             x = x + out
             del wg, wu, wd, R
-    return CalibrationResult(n_tok, info.n_layers, n_ff, sketch_dim, state, source="forward", token_ids=tokens)
+    return CalibrationResult(
+        n_tok,
+        info.n_layers,
+        n_ff,
+        sketch_dim,
+        state,
+        source="forward",
+        token_ids=tokens,
+    )
 
 
 class _nullcontext:
@@ -339,7 +404,9 @@ def _arr(npz: t.Any, key: str) -> np.ndarray | None:
 
 
 def load_calibration_stats(
-    path: str | pathlib.Path, reader: GGUFReader, info: ArchInfo,
+    path: str | pathlib.Path,
+    reader: GGUFReader,
+    info: ArchInfo,
 ) -> CalibrationResult:
     """Load pre-dumped statistics from NPZ or JSON.
 
@@ -372,14 +439,21 @@ def load_calibration_stats(
     try:
         layers: list[LayerStats] = []
         for l in range(info.n_layers):
+
             def get(name: str) -> np.ndarray | None:
                 for key in (f"{name}_{l}", f"layer_{l}_{name}", name):
                     if key in container:
                         arr = np.asarray(container[key])
-                        if arr.ndim >= 2 and arr.shape[0] == info.n_layers and arr.shape[1] == info.n_ff and key == name:
+                        if (
+                            arr.ndim >= 2
+                            and arr.shape[0] == info.n_layers
+                            and arr.shape[1] == info.n_ff
+                            and key == name
+                        ):
                             return np.asarray(arr[l], dtype=np.float64)
                         return arr
                 return None
+
             freq = get("freq")
             if freq is None:
                 raise ArchitectureError(f"{p}: missing freq for layer {l}")
@@ -392,7 +466,9 @@ def load_calibration_stats(
                 max_abs = mean_abs.astype(np.float64)
             if contribution is None:
                 _, _, wd, _ = _load_ffn(reader, info, l)
-                contribution = np.asarray(mean_abs, dtype=np.float64) * np.linalg.norm(wd.astype(np.float64), axis=0)
+                contribution = np.asarray(mean_abs, dtype=np.float64) * np.linalg.norm(
+                    wd.astype(np.float64), axis=0
+                )
             features = get("features")
             coact = get("coact")
             for arr in (freq, mean_abs, max_abs, contribution):
@@ -402,16 +478,33 @@ def load_calibration_stats(
                     )
             if features is not None and features.ndim == 1:
                 features = features.reshape(1, -1).repeat(info.n_ff, axis=0)
-            layers.append(LayerStats(l, np.asarray(freq, dtype=np.float64), np.asarray(mean_abs, dtype=np.float64),
-                                     np.asarray(max_abs, dtype=np.float64), np.asarray(contribution, dtype=np.float64),
-                                     coact=None if coact is None else np.asarray(coact, dtype=np.float32),
-                                     features=None if features is None else np.asarray(features, dtype=np.float32),
-                                     token_count=token_count))
+            layers.append(
+                LayerStats(
+                    l,
+                    np.asarray(freq, dtype=np.float64),
+                    np.asarray(mean_abs, dtype=np.float64),
+                    np.asarray(max_abs, dtype=np.float64),
+                    np.asarray(contribution, dtype=np.float64),
+                    coact=None
+                    if coact is None
+                    else np.asarray(coact, dtype=np.float32),
+                    features=None
+                    if features is None
+                    else np.asarray(features, dtype=np.float32),
+                    token_count=token_count,
+                )
+            )
         if sketch_dim == 0:
-            sketch_dim = int(layers[0].coact.shape[1]) if layers and layers[0].coact is not None else 0
+            sketch_dim = (
+                int(layers[0].coact.shape[1])
+                if layers and layers[0].coact is not None
+                else 0
+            )
             if sketch_dim == 0 and layers and layers[0].features is not None:
                 sketch_dim = int(layers[0].features.shape[1] - 1)
-        return CalibrationResult(token_count, info.n_layers, info.n_ff, sketch_dim, layers, source=str(p))
+        return CalibrationResult(
+            token_count, info.n_layers, info.n_ff, sketch_dim, layers, source=str(p)
+        )
     finally:
         if is_npz:
             container.close()
@@ -440,9 +533,15 @@ def save_calibration_stats(result: CalibrationResult, path: str | pathlib.Path) 
 
 
 def calibrate(
-    reader: GGUFReader, info: ArchInfo, *, calib: str | pathlib.Path | None = None,
-    calib_stats: str | pathlib.Path | None = None, max_tokens: int = 128,
-    seed: int = 0, sketch_dim: int = DEFAULT_SKETCH_DIM, act_tau: float = DEFAULT_ACT_TAU,
+    reader: GGUFReader,
+    info: ArchInfo,
+    *,
+    calib: str | pathlib.Path | None = None,
+    calib_stats: str | pathlib.Path | None = None,
+    max_tokens: int = 128,
+    seed: int = 0,
+    sketch_dim: int = DEFAULT_SKETCH_DIM,
+    act_tau: float = DEFAULT_ACT_TAU,
     tracker: t.Any = None,
 ) -> CalibrationResult:
     if calib_stats is not None:
@@ -453,16 +552,33 @@ def calibrate(
     if calib is None:
         # Deterministic fallback corpus when no calibration file is supplied.
         vocab = max(1, int(info.vocab_size))
-        tokens = [int((1 + int(seed) * 7 + i * 17) % vocab) for i in range(max(1, int(max_tokens)))]
-        result = calibrate_forward(reader, info, tokens, seed=seed, sketch_dim=sketch_dim, act_tau=act_tau,
-                                   tracker=tracker)
+        tokens = [
+            int((1 + int(seed) * 7 + i * 17) % vocab)
+            for i in range(max(1, int(max_tokens)))
+        ]
+        result = calibrate_forward(
+            reader,
+            info,
+            tokens,
+            seed=seed,
+            sketch_dim=sketch_dim,
+            act_tau=act_tau,
+            tracker=tracker,
+        )
         result.source = "synthetic"
         if tracker is not None:
             tracker.sample()
         return result
     tokens = read_calibration_tokens(calib, info.vocab_size, max_tokens=max_tokens)
-    result = calibrate_forward(reader, info, tokens, seed=seed, sketch_dim=sketch_dim, act_tau=act_tau,
-                               tracker=tracker)
+    result = calibrate_forward(
+        reader,
+        info,
+        tokens,
+        seed=seed,
+        sketch_dim=sketch_dim,
+        act_tau=act_tau,
+        tracker=tracker,
+    )
     if tracker is not None:
         tracker.sample()
     return result

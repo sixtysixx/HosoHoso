@@ -1,4 +1,5 @@
 """Bounded, authenticated-by-the-caller SSE access to the server's log ring."""
+
 import json
 import time
 from urllib.parse import parse_qs, urlsplit
@@ -12,7 +13,10 @@ def stream_logs(handler, logs):
         if (after is not None and after < 0) or not 1 <= limit <= 500:
             raise ValueError()
     except ValueError:
-        handler._json(400, {"error": {"message": "after must be non-negative; limit must be 1..500"}})
+        handler._json(
+            400,
+            {"error": {"message": "after must be non-negative; limit must be 1..500"}},
+        )
         return
     if not logs.clients.acquire(blocking=False):
         handler._json(503, {"error": {"message": "Too many log streams (maximum 8)"}})
@@ -29,7 +33,11 @@ def stream_logs(handler, logs):
         while not handler.server.log_stop.is_set():
             data = logs.snapshot(after, limit, instance)
             if initial or data["lines"] or data["reset"]:
-                handler.wfile.write(b"event: logs\ndata: " + json.dumps(data, ensure_ascii=False).encode() + b"\n\n")
+                handler.wfile.write(
+                    b"event: logs\ndata: "
+                    + json.dumps(data, ensure_ascii=False).encode()
+                    + b"\n\n"
+                )
                 handler.wfile.flush()
                 after, instance = data["next"], data["instance_id"]
                 initial, heartbeat = False, time.monotonic()
@@ -37,7 +45,7 @@ def stream_logs(handler, logs):
                 handler.wfile.write(b": heartbeat\n\n")
                 handler.wfile.flush()
                 heartbeat = time.monotonic()
-            handler.server.log_stop.wait(.2)
+            handler.server.log_stop.wait(0.2)
     except OSError:
         pass
     finally:

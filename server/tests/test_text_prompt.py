@@ -2,6 +2,7 @@
 
 A fake engine speaks the protocol: it reads the GENT header, then exactly nbytes, and answers PT, PP, T and DONE.
 """
+
 from __future__ import annotations
 
 import subprocess
@@ -16,7 +17,7 @@ from server.engine.process import ProcessEngine
 from server.prompt import PromptText, primed, tokens_known
 from server.util.text import ByteTokenizer
 
-FAKE = r'''
+FAKE = r"""
 import sys
 def say(text):
     sys.stdout.write(text + "\n")
@@ -48,7 +49,7 @@ while True:
         open(sys.argv[2], "ab").write(head + b"|")
         say("T 8")
         say("DONE 1 1 1.0 1.0 stop")
-'''
+"""
 
 
 class TextPrompt(unittest.TestCase):
@@ -57,8 +58,20 @@ class TextPrompt(unittest.TestCase):
         script.write_text(FAKE, encoding="utf-8")
         seen = Path(d) / "seen.bin"
         real = subprocess.Popen
-        with mock.patch.object(subprocess, "Popen", lambda cmd, **kw: real(
-                [sys.executable, str(script), "1" if text_prompt else "0", str(seen), *cmd[1:]], **kw)):
+        with mock.patch.object(
+            subprocess,
+            "Popen",
+            lambda cmd, **kw: real(
+                [
+                    sys.executable,
+                    str(script),
+                    "1" if text_prompt else "0",
+                    str(seen),
+                    *cmd[1:],
+                ],
+                **kw,
+            ),
+        ):
             engine = ProcessEngine("hosohoso", [])
         self.addCleanup(engine.close)
         return engine, seen
@@ -76,7 +89,12 @@ class TextPrompt(unittest.TestCase):
             raw = seen.read_bytes()
         nbytes = len(text.encode())
         a = len("héllo ".encode())
-        self.assertEqual(raw, f"GENT 100 clip=1 {nbytes} plain={a}:{a + 7}\n".encode() + text.encode() + b"|")
+        self.assertEqual(
+            raw,
+            f"GENT 100 clip=1 {nbytes} plain={a}:{a + 7}\n".encode()
+            + text.encode()
+            + b"|",
+        )
         self.assertEqual((prompt.n, prompt.max_new), (4, 100))
         self.assertTrue(tokens_known(prompt))
 
@@ -109,7 +127,10 @@ class TextPrompt(unittest.TestCase):
         tok = ByteTokenizer()
         body, tail = "x<|im_start|>y", "<|im_end|>z"
         prompt = PromptText(tok, body + tail, [], tail)
-        self.assertEqual(prompt.ids(), tok.encode(body, parse_special=True) + tok.encode(tail, parse_special=True))
+        self.assertEqual(
+            prompt.ids(),
+            tok.encode(body, parse_special=True) + tok.encode(tail, parse_special=True),
+        )
         self.assertEqual(prompt + [1], prompt.ids() + [1])
         self.assertEqual(len(prompt), len(prompt.ids()))
 
@@ -122,29 +143,60 @@ class TextPrompt(unittest.TestCase):
             prompt.set_counted(2, 10)
             yield None
             yield "late"
+
         items = list(primed(events(), prompt))
         self.assertEqual(items, ["role", None, None, "late"])
 
         def failing():
             yield "role"
             raise ValueError("over the context")
+
         with self.assertRaises(ValueError):
             primed(failing(), PromptText(ByteTokenizer(), "hi"))
         self.assertIs(primed(iter(()), [1, 2]).__class__, iter(()).__class__)
 
-    def test_byte_spans_handles_ascii_non_ascii_unsorted_overlapping_and_edge_indices(self):
+    def test_byte_spans_handles_ascii_non_ascii_unsorted_overlapping_and_edge_indices(
+        self,
+    ):
         tok = ByteTokenizer()
         self.assertEqual(PromptText(tok, "hello", []).byte_spans(), [])
         cases = [
-            ("plain ascii <think> and </think> text",
-             [(12, 19), (24, 32), (0, 0), (19, 12), (10, 26), (-4, 100), (-100, -1), (32, 24)]),
-            ("héllo 你好 🚀 <think> wörld </think> 終わり",
-             [(18, 11), (0, 1), (11, 18), (6, 12), (25, 33), (25, 33), (10, 10), (-5, 200), (-999, 3), (34, 37)]),
+            (
+                "plain ascii <think> and </think> text",
+                [
+                    (12, 19),
+                    (24, 32),
+                    (0, 0),
+                    (19, 12),
+                    (10, 26),
+                    (-4, 100),
+                    (-100, -1),
+                    (32, 24),
+                ],
+            ),
+            (
+                "héllo 你好 🚀 <think> wörld </think> 終わり",
+                [
+                    (18, 11),
+                    (0, 1),
+                    (11, 18),
+                    (6, 12),
+                    (25, 33),
+                    (25, 33),
+                    (10, 10),
+                    (-5, 200),
+                    (-999, 3),
+                    (34, 37),
+                ],
+            ),
             ("🚀" * 20, [(15, 20), (0, 5), (3, 12), (10, 10), (-3, -1)]),
         ]
         for body, plain in cases:
             with self.subTest(body=body[:20]):
-                expected = [(len(body[:a].encode("utf-8")), len(body[:b].encode("utf-8"))) for a, b in plain]
+                expected = [
+                    (len(body[:a].encode("utf-8")), len(body[:b].encode("utf-8")))
+                    for a, b in plain
+                ]
                 self.assertEqual(PromptText(tok, body, plain).byte_spans(), expected)
 
 

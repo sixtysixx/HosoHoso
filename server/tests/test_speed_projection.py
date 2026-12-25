@@ -1,5 +1,6 @@
 """experimental_speed_projection: the request line's `cvec=0|1`, which turns the control vector a server loaded off
 (`cvec_set_enabled` in engine/src/models/qwen4exp/kernels/cvec.cu) or leaves it on."""
+
 from __future__ import annotations
 
 import json
@@ -8,8 +9,14 @@ import unittest
 import urllib.request
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from server.engine.mock import MockEngine  # noqa: E402
@@ -36,16 +43,29 @@ class RequestLine(unittest.TestCase):
             self.assertEqual(ProcessEngine.projection_key({KEY: value}), "", value)
 
     def test_it_travels_with_the_other_sampling_keys(self):
-        self.assertEqual(ProcessEngine.sampling_keys({KEY: False, "temperature": 0.0}), " cvec=0")
-        self.assertEqual(ProcessEngine.sampling_keys({KEY: True, "top_p": 0.5}), " top_p=0.5 cvec=1")
-        self.assertEqual(ProcessEngine.sampling_keys({"temperature": 0.5}), " temperature=0.5")
+        self.assertEqual(
+            ProcessEngine.sampling_keys({KEY: False, "temperature": 0.0}), " cvec=0"
+        )
+        self.assertEqual(
+            ProcessEngine.sampling_keys({KEY: True, "top_p": 0.5}), " top_p=0.5 cvec=1"
+        )
+        self.assertEqual(
+            ProcessEngine.sampling_keys({"temperature": 0.5}), " temperature=0.5"
+        )
 
 
 class Http(unittest.TestCase):
     def setUp(self):
         tok = ByteTokenizer()
         self.engine = MockEngine(tok, "ok", max_context=4096)
-        self.httpd = serve(Service(self.engine, tok, ChatTemplate.from_file(ROOT / "server/chat_template.jinja")), port=0)
+        self.httpd = serve(
+            Service(
+                self.engine,
+                tok,
+                ChatTemplate.from_file(ROOT / "server/chat_template.jinja"),
+            ),
+            port=0,
+        )
         self.base = f"http://127.0.0.1:{self.httpd.server_address[1]}"
 
     def tearDown(self):
@@ -55,9 +75,18 @@ class Http(unittest.TestCase):
     def sent(self, **extra) -> str:
         """The sampling keys of the one request the engine was sent for this body."""
         self.engine.requests.clear()
-        body = {"model": "hosohoso", "max_tokens": 4, "temperature": 0, "messages": [{"role": "user", "content": "hi"}], **extra}
-        req = urllib.request.Request(self.base + "/v1/chat/completions", data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json"})
+        body = {
+            "model": "hosohoso",
+            "max_tokens": 4,
+            "temperature": 0,
+            "messages": [{"role": "user", "content": "hi"}],
+            **extra,
+        }
+        req = urllib.request.Request(
+            self.base + "/v1/chat/completions",
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"},
+        )
         with urllib.request.urlopen(req, timeout=30) as r:
             self.assertEqual(r.status, 200)
         return ProcessEngine.sampling_keys(self.engine.requests[0][1])

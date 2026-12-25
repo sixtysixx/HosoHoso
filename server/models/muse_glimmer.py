@@ -4,6 +4,7 @@ The release ships a block-structured Jinja template: ``<|start|>role<|message|>.
 ``<|start|>assistant to=self<|message|>...<|eom|>`` for private reasoning, and ``to=user`` / ``to=commentary``
 for visible text. Tool calls use the ATEM XML form inside a ``to=tool`` block.
 """
+
 from __future__ import annotations
 
 import json
@@ -33,10 +34,18 @@ def _tool_calls(body: str, schemas: dict[str, dict]) -> list[ToolCall]:
         name = m.group(1)
         args: dict = {}
         schema = schemas.get(name) or {}
-        props = schema.get("properties") if isinstance(schema.get("properties"), dict) else {}
+        props = (
+            schema.get("properties")
+            if isinstance(schema.get("properties"), dict)
+            else {}
+        )
         for p in _PARAM.finditer(m.group(2)):
             key, raw = p.group(1), p.group(2)
-            typ = (props.get(key) or {}).get("type") if isinstance(props.get(key), dict) else None
+            typ = (
+                (props.get(key) or {}).get("type")
+                if isinstance(props.get(key), dict)
+                else None
+            )
             if typ in ("number", "integer", "boolean", "object", "array"):
                 try:
                     args[key] = json.loads(raw)
@@ -51,11 +60,20 @@ def _tool_calls(body: str, schemas: dict[str, dict]) -> list[ToolCall]:
 class MuseParser:
     """Incremental parser for Muse-Glimmer's recipient-tagged reply blocks."""
 
-    def __init__(self, thinking: bool = True, tools: list[dict] | None = None, stream_tools: bool = True):
+    def __init__(
+        self,
+        thinking: bool = True,
+        tools: list[dict] | None = None,
+        stream_tools: bool = True,
+    ):
         self.thinking = thinking
         self.tools = tools or []
         self.stream_tools = stream_tools
-        self.schemas = {t.get("name"): t for t in self.tools if isinstance(t, dict) and t.get("name")}
+        self.schemas = {
+            t.get("name"): t
+            for t in self.tools
+            if isinstance(t, dict) and t.get("name")
+        }
         self.buf = ""
         self.state = "reasoning" if thinking else "content"
         self._started = False
@@ -89,9 +107,9 @@ class MuseParser:
             marker = EOM if end == end_eom else EOT
             m = _HEADER.search(head)
             recipient = (m.group(1) if m and m.group(1) else "user") if m else "user"
-            body = self.buf[msg + len(MESSAGE):end]
+            body = self.buf[msg + len(MESSAGE) : end]
             self._emit(out, recipient, body)
-            self.buf = self.buf[end + len(marker):]
+            self.buf = self.buf[end + len(marker) :]
             if marker == EOT:
                 self.state = "content"
 
@@ -109,9 +127,11 @@ class MuseParser:
             tail = self.buf
             msg = tail.find(MESSAGE)
             if msg >= 0:
-                tail = tail[msg + len(MESSAGE):]
+                tail = tail[msg + len(MESSAGE) :]
             if tail:
-                out.append(Event("reasoning" if self.state == "reasoning" else "content", tail))
+                out.append(
+                    Event("reasoning" if self.state == "reasoning" else "content", tail)
+                )
         self.buf = ""
         return out
 
@@ -128,8 +148,8 @@ class MuseGlimmer(Dialect):
         "supports_system_role": True,
         "supports_preserve_reasoning": True,
     }
-    image_pad = PATCH                       # the chat template writes <|patch|> for each image row
-    image_start = ""                        # Muse has no vision_start token; every pad is an image row
+    image_pad = PATCH  # the chat template writes <|patch|> for each image row
+    image_start = ""  # Muse has no vision_start token; every pad is an image row
 
     def template(self, source: str):
         return frontend.ChatTemplate(source)

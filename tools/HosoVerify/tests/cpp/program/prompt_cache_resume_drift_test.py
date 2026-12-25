@@ -14,6 +14,7 @@ suffixes appended to a shared prefix (> 2048 tokens by default) under greedy dec
 Reports per-prompt greedy prefix match and first-token logprob difference, plus the summary mean/max drift,
 so any numerical drift between prefill (>8 rows) and decode/resume is directly measured and bounded.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -43,23 +44,31 @@ SUFFIXES = [
     ("short_a (<=8)", "Summary:"),
     ("short_b (<=8)", "Answer:"),
     ("short_c (<=8)", "Conclusion:\n"),
-    ("long_a (>8)", (
-        "Explain in one concise paragraph why a hybrid runtime might use a batched BF16 or FP16 "
-        "path when processing large prompt chunks and a specialized single-row or small-window path "
-        "when decoding individual tokens, and what numerical drift that introduces when resuming "
-        "from a cached prefix checkpoint:\n"
-    )),
-    ("long_b (>8)", (
-        "List the three most important architectural components described above, explain how each "
-        "affects memory usage, and state the main trade-off:\n"
-    )),
+    (
+        "long_a (>8)",
+        (
+            "Explain in one concise paragraph why a hybrid runtime might use a batched BF16 or FP16 "
+            "path when processing large prompt chunks and a specialized single-row or small-window path "
+            "when decoding individual tokens, and what numerical drift that introduces when resuming "
+            "from a cached prefix checkpoint:\n"
+        ),
+    ),
+    (
+        "long_b (>8)",
+        (
+            "List the three most important architectural components described above, explain how each "
+            "affects memory usage, and state the main trade-off:\n"
+        ),
+    ),
 ]
 
 
 class Engine:
     def __init__(self, cmd: list[str], log_path: Path):
         self.log = open(log_path, "w")
-        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log)
+        self.p = subprocess.Popen(
+            cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log
+        )
         while True:
             raw = self.p.stdout.readline()
             if not raw:
@@ -67,10 +76,16 @@ class Engine:
             if raw.decode("utf-8", errors="replace").startswith("READY"):
                 break
 
-    def run_text(self, text: str, max_new: int, logprobs: int = 5) -> tuple[int, list[int], list[float]]:
+    def run_text(
+        self, text: str, max_new: int, logprobs: int = 5
+    ) -> tuple[int, list[int], list[float]]:
         """Run one greedy GENT and return (reused, token_ids, top1_logprobs)."""
         payload = text.encode("utf-8")
-        hdr = f"GENT {max_new} temperature=0 logprobs={logprobs} {len(payload)}\n".encode("utf-8")
+        hdr = (
+            f"GENT {max_new} temperature=0 logprobs={logprobs} {len(payload)}\n".encode(
+                "utf-8"
+            )
+        )
         self.p.stdin.write(hdr)
         self.p.stdin.write(payload)
         self.p.stdin.flush()
@@ -108,11 +123,17 @@ class Engine:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("engine")
     ap.add_argument("model")
-    ap.add_argument("--prefix-blocks", type=int, default=64,
-                    help="repeated paragraphs in prefix (~43 tokens/block; 64 blocks ~= 2765 tokens)")
+    ap.add_argument(
+        "--prefix-blocks",
+        type=int,
+        default=64,
+        help="repeated paragraphs in prefix (~43 tokens/block; 64 blocks ~= 2765 tokens)",
+    )
     ap.add_argument("--max-new", type=int, default=16)
     ap.add_argument("--max-context", type=int, default=8192)
     ap.add_argument("--min-tok0-match", type=int, default=4)
@@ -126,8 +147,20 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory(prefix="hosohoso_resume_drift_") as tmp:
         tmp_p = Path(tmp)
-        cold = Engine([args.engine, "--model", args.model, "--serve", "--prompt-cache", "0",
-                       "--max-context", str(args.max_context), *extra], tmp_p / "cold.log")
+        cold = Engine(
+            [
+                args.engine,
+                "--model",
+                args.model,
+                "--serve",
+                "--prompt-cache",
+                "0",
+                "--max-context",
+                str(args.max_context),
+                *extra,
+            ],
+            tmp_p / "cold.log",
+        )
         try:
             # Warm expert placement once on prefix so cold vs warm isolates prefill-vs-resume drift.
             cold.run_text(prefix, 2)
@@ -138,8 +171,20 @@ def main() -> int:
         finally:
             cold.stop()
 
-        warm = Engine([args.engine, "--model", args.model, "--serve", "--prompt-cache", "2",
-                       "--max-context", str(args.max_context), *extra], tmp_p / "warm.log")
+        warm = Engine(
+            [
+                args.engine,
+                "--model",
+                args.model,
+                "--serve",
+                "--prompt-cache",
+                "2",
+                "--max-context",
+                str(args.max_context),
+                *extra,
+            ],
+            tmp_p / "warm.log",
+        )
         try:
             warm.run_text(prefix, 2)
             warm_res = {}
@@ -166,21 +211,33 @@ def main() -> int:
         total_toks += n
         d0 = abs(flp[0] - wlp[0]) if flp and wlp else float("inf")
         lp_diffs.append(d0)
-        print(f"[{name:14s}] reused={reused} tok0_match={t0} greedy_prefix_match={m:2d}/{n} "
-              f"first_lp_diff={d0:.6f} (cold={flp[0]:.4f} warm={wlp[0]:.4f})")
+        print(
+            f"[{name:14s}] reused={reused} tok0_match={t0} greedy_prefix_match={m:2d}/{n} "
+            f"first_lp_diff={d0:.6f} (cold={flp[0]:.4f} warm={wlp[0]:.4f})"
+        )
         if reused < min_reused:
-            print(f"  FAIL: expected reused >= {min_reused}, got {reused}", file=sys.stderr)
+            print(
+                f"  FAIL: expected reused >= {min_reused}, got {reused}",
+                file=sys.stderr,
+            )
             ok = False
 
     mean_lp = sum(lp_diffs) / len(lp_diffs)
     max_lp = max(lp_diffs)
-    print(f"summary: tok0_match={tok0_matches}/{len(SUFFIXES)} greedy_prefix={matched_toks}/{total_toks} "
-          f"mean_first_lp_diff={mean_lp:.6f} max_first_lp_diff={max_lp:.6f}")
+    print(
+        f"summary: tok0_match={tok0_matches}/{len(SUFFIXES)} greedy_prefix={matched_toks}/{total_toks} "
+        f"mean_first_lp_diff={mean_lp:.6f} max_first_lp_diff={max_lp:.6f}"
+    )
     if tok0_matches < args.min_tok0_match:
-        print(f"FAIL: tok0_match {tok0_matches} < {args.min_tok0_match}", file=sys.stderr)
+        print(
+            f"FAIL: tok0_match {tok0_matches} < {args.min_tok0_match}", file=sys.stderr
+        )
         ok = False
     if mean_lp > args.max_mean_lp_diff:
-        print(f"FAIL: mean_first_lp_diff {mean_lp:.6f} > {args.max_mean_lp_diff:.6f}", file=sys.stderr)
+        print(
+            f"FAIL: mean_first_lp_diff {mean_lp:.6f} > {args.max_mean_lp_diff:.6f}",
+            file=sys.stderr,
+        )
         ok = False
     if not ok:
         return 1

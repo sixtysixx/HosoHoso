@@ -1,4 +1,5 @@
 """Locating llama.cpp executables built beside or installed with HosoHoso."""
+
 from __future__ import annotations
 
 import os

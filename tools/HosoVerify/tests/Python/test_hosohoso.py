@@ -1,4 +1,5 @@
 """Unit tests for hosohoso GGUF I/O and allocation helpers."""
+
 from __future__ import annotations
 
 import os
@@ -12,8 +13,13 @@ import numpy as np
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
-TOOLS_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
+TOOLS_DIR = os.path.abspath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
+)
 if TOOLS_DIR not in sys.path:
     sys.path.insert(0, TOOLS_DIR)
 
@@ -30,7 +36,9 @@ def _pack_gguf_str(s: str) -> bytes:
     return struct.pack("<Q", len(b)) + b
 
 
-def _build_synthetic_gguf(path: str, tensors_spec: list[tuple[str, int, tuple[int, ...], bytes]]) -> None:
+def _build_synthetic_gguf(
+    path: str, tensors_spec: list[tuple[str, int, tuple[int, ...], bytes]]
+) -> None:
     alignment = 32
     buf = bytearray()
     # Header: magic ("GGUF"), version=3, n_tensors, n_kv=1
@@ -58,7 +66,9 @@ def _build_synthetic_gguf(path: str, tensors_spec: list[tuple[str, int, tuple[in
 
 class TestGgufIo(unittest.TestCase):
     def test_synthetic_gguf_roundtrip_read_write(self):
-        f32_arr = np.array([[1.25, -2.5, 0.75, 4.0], [0.5, -0.25, 3.5, -8.0]], dtype=np.float32)
+        f32_arr = np.array(
+            [[1.25, -2.5, 0.75, 4.0], [0.5, -0.25, 3.5, -8.0]], dtype=np.float32
+        )
         bf16_src = np.array([1.5, -3.25, 0.125, 6.0], dtype=np.float32)
         bf16_raw = gguf_io.f32_to_bf16(bf16_src).tobytes()
         f32_raw = f32_arr.tobytes()
@@ -80,15 +90,23 @@ class TestGgufIo(unittest.TestCase):
             self.assertEqual(by_name["blk.0.attn_norm.weight"]["type_id"], 30)
 
             with open(p, "r+b") as f:
-                got_f32 = gguf_io.read_tensor(f, by_name["blk.0.attn_q.weight"], data_start)
+                got_f32 = gguf_io.read_tensor(
+                    f, by_name["blk.0.attn_q.weight"], data_start
+                )
                 np.testing.assert_allclose(got_f32, f32_arr, rtol=0, atol=0)
 
-                got_bf16 = gguf_io.read_tensor(f, by_name["blk.0.attn_norm.weight"], data_start)
+                got_bf16 = gguf_io.read_tensor(
+                    f, by_name["blk.0.attn_norm.weight"], data_start
+                )
                 np.testing.assert_allclose(got_bf16, bf16_src, rtol=1e-2, atol=1e-3)
 
                 updated = np.array([2.0, -4.0, 0.5, 8.0], dtype=np.float32)
-                gguf_io.write_tensor(f, by_name["blk.0.attn_norm.weight"], data_start, updated)
-                re_read = gguf_io.read_tensor(f, by_name["blk.0.attn_norm.weight"], data_start)
+                gguf_io.write_tensor(
+                    f, by_name["blk.0.attn_norm.weight"], data_start, updated
+                )
+                re_read = gguf_io.read_tensor(
+                    f, by_name["blk.0.attn_norm.weight"], data_start
+                )
                 np.testing.assert_allclose(re_read, updated, rtol=1e-2, atol=1e-3)
 
     def test_tensor_bytes(self):
@@ -194,7 +212,9 @@ class TestAutoCompress(unittest.TestCase):
             "blk.0.ffn_down_exps.weight": 2.0,
         }
         min_bytes = sum(
-            gguf_io.tensor_bytes(t["dims"], auto_compress.LADDERS[auto_compress.kind_of(t["name"])][0])
+            gguf_io.tensor_bytes(
+                t["dims"], auto_compress.LADDERS[auto_compress.kind_of(t["name"])][0]
+            )
             for t in tensors
         )
         # Allow upgrading blk.0.attn_q.weight from Q4_K (144*4=576) to Q8_0 (34*32=1088) -> +512 bytes
@@ -206,7 +226,9 @@ class TestAutoCompress(unittest.TestCase):
 
     def test_auto_compress_help_exits_zero(self):
         script = AUTO_COMPRESS
-        res = subprocess.run([sys.executable, script, "--help"], capture_output=True, text=True)
+        res = subprocess.run(
+            [sys.executable, script, "--help"], capture_output=True, text=True
+        )
         self.assertEqual(res.returncode, 0, msg=res.stderr)
         self.assertIn("--target-bpw", res.stdout)
         self.assertIn("--asymmetric", res.stdout)
@@ -231,10 +253,14 @@ class TestAutoCompress(unittest.TestCase):
         self.assertNotIn("Q2_0", l["expert_down"])
         self.assertIn("Q2_K", l["expert_gate_up"])
         self.assertIn("Q2_K", l["expert_down"])
-        self.assertTrue(auto_compress.is_nemochonk([
-            {"name": "blk.0.ssm_a.weight"},
-            {"name": "blk.0.ffn_up_exps.weight"},
-        ]))
+        self.assertTrue(
+            auto_compress.is_nemochonk(
+                [
+                    {"name": "blk.0.ssm_a.weight"},
+                    {"name": "blk.0.ffn_up_exps.weight"},
+                ]
+            )
+        )
         self.assertFalse(auto_compress.is_nemochonk([{"name": "blk.0.attn_q.weight"}]))
 
         tensors = [
@@ -298,7 +324,9 @@ class TestAutoCompress(unittest.TestCase):
                 with open(s2, "rb") as f2:
                     f2.seek(d2)
                     raw_ple = f2.read(len(ple_raw))
-            np.testing.assert_array_equal(a, np.arange(8, dtype=np.float32).reshape(2, 4))
+            np.testing.assert_array_equal(
+                a, np.arange(8, dtype=np.float32).reshape(2, 4)
+            )
             self.assertEqual(raw_ple, ple_raw)
             self.assertEqual(raw_src, other_raw)
 
@@ -306,28 +334,35 @@ class TestAutoCompress(unittest.TestCase):
 class TestScaleTuning(unittest.TestCase):
     def test_scale_tuning_reduces_mse(self):
         from HosoTune import scale_tuning
+
         rng = np.random.default_rng(1)
         W = (rng.standard_normal((32, 64)) * 0.05).astype(np.float32)
         W[:, :4] *= 10.0
         imp = np.ones(64, dtype=np.float32)
         imp[:4] = 3.0
         s0 = scale_tuning.initial_scales(W, 32, 127)
-        base = scale_tuning.weighted_mse(W, scale_tuning.quantize_dequantize(W, s0, 32, 127), imp)
+        base = scale_tuning.weighted_mse(
+            W, scale_tuning.quantize_dequantize(W, s0, 32, 127), imp
+        )
         s1 = scale_tuning.tune_scales_numpy(W, imp, 32, 127, steps=30)
-        tuned = scale_tuning.weighted_mse(W, scale_tuning.quantize_dequantize(W, s1, 32, 127), imp)
+        tuned = scale_tuning.weighted_mse(
+            W, scale_tuning.quantize_dequantize(W, s1, 32, 127), imp
+        )
         self.assertLessEqual(tuned, base)
 
     def test_scale_tuning_self_test_cli(self):
         script = SCALE_TUNING
-        res = subprocess.run([sys.executable, script, "--self-test"], capture_output=True, text=True)
+        res = subprocess.run(
+            [sys.executable, script, "--self-test"], capture_output=True, text=True
+        )
         self.assertEqual(res.returncode, 0, msg=res.stderr + res.stdout)
         self.assertIn('"ok": true', res.stdout)
 
 
 class TestGptqFeedback(unittest.TestCase):
-
     def test_gptq_feedback_reduces_mse(self):
         from HosoCompress import gptq_feedback
+
         rng = np.random.default_rng(2)
         out_d, in_d = 32, 64
         W = (rng.standard_normal((out_d, in_d)) * 0.05).astype(np.float32)
@@ -342,7 +377,9 @@ class TestGptqFeedback(unittest.TestCase):
 
     def test_gptq_feedback_self_test_cli(self):
         script = GPTQ_FEEDBACK
-        res = subprocess.run([sys.executable, script, "--self-test"], capture_output=True, text=True)
+        res = subprocess.run(
+            [sys.executable, script, "--self-test"], capture_output=True, text=True
+        )
         self.assertEqual(res.returncode, 0, msg=res.stderr + res.stdout)
         self.assertIn('"ok": true', res.stdout)
 
@@ -350,12 +387,18 @@ class TestGptqFeedback(unittest.TestCase):
 class TestAutoCompressFlags(unittest.TestCase):
     def test_auto_compress_help_lists_weight_optimization_flags(self):
         script = AUTO_COMPRESS
-        res = subprocess.run([sys.executable, script, "--help"], capture_output=True, text=True)
+        res = subprocess.run(
+            [sys.executable, script, "--help"], capture_output=True, text=True
+        )
         self.assertEqual(res.returncode, 0, msg=res.stderr)
         for flag in (
-            "--safeguards", "--routing-stats", "--ple-quant",
-            "--abliterate-direction", "--abliterate-layer",
-            "--abliterate-strength", "--abliterate-out",
+            "--safeguards",
+            "--routing-stats",
+            "--ple-quant",
+            "--abliterate-direction",
+            "--abliterate-layer",
+            "--abliterate-strength",
+            "--abliterate-out",
             "--vision",
         ):
             self.assertIn(flag, res.stdout)

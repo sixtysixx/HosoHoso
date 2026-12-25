@@ -1,4 +1,5 @@
 """SSE stream semaphore cleanup on socket errors and UIState worker resilience."""
+
 import contextlib
 import io
 import json
@@ -83,7 +84,9 @@ class FakeRouter:
         self.queue = []
         self.swap = None
         self.registry = None
-        self._metrics_fn = metrics_fn or (lambda svc, include_slots=False: {"ok": True, "slots": []})
+        self._metrics_fn = metrics_fn or (
+            lambda svc, include_slots=False: {"ok": True, "slots": []}
+        )
 
     def shown(self):
         return self.current
@@ -96,7 +99,10 @@ def assert_all_slots_available(tc, sem, limit=8):
     acquired = 0
     try:
         for _ in range(limit):
-            tc.assertTrue(sem.acquire(blocking=False), f"leaked semaphore slot after {acquired} acquires")
+            tc.assertTrue(
+                sem.acquire(blocking=False),
+                f"leaked semaphore slot after {acquired} acquires",
+            )
             acquired += 1
         tc.assertFalse(sem.acquire(blocking=False))
     finally:
@@ -119,7 +125,9 @@ class LogStreamSemaphore(unittest.TestCase):
         logs = LogBuffer()
         for _ in range(10):
             conn = BrokenConn(timeout=12.0, fail_restore=True)
-            handler = FakeHandler("/api/logs/stream", conn, BrokenWriter(fail_write=True))
+            handler = FakeHandler(
+                "/api/logs/stream", conn, BrokenWriter(fail_write=True)
+            )
             stream_logs(handler, logs)
             self.assertEqual(handler.json_responses, [])
             self.assertEqual(conn.set_calls, [5, 12.0])
@@ -152,7 +160,9 @@ class StateStreamSemaphore(unittest.TestCase):
         self.addCleanup(state.close)
         for _ in range(10):
             conn = BrokenConn(timeout=15.0, fail_restore=True)
-            handler = FakeHandler("/api/state/stream", conn, BrokenWriter(fail_write=True))
+            handler = FakeHandler(
+                "/api/state/stream", conn, BrokenWriter(fail_write=True)
+            )
             stream_state(handler, state)
             self.assertEqual(handler.json_responses, [])
             self.assertEqual(conn.set_calls, [5, 15.0])
@@ -174,7 +184,11 @@ class UIStateWorkerResilience(unittest.TestCase):
         with state.cv:
             while state.version < target:
                 remaining = deadline - time.monotonic()
-                self.assertGreater(remaining, 0, f"timed out waiting for version {target} (at {state.version})")
+                self.assertGreater(
+                    remaining,
+                    0,
+                    f"timed out waiting for version {target} (at {state.version})",
+                )
                 state.cv.wait(remaining)
             return state.frame, state.version
 
@@ -200,8 +214,15 @@ class UIStateWorkerResilience(unittest.TestCase):
         self.assertTrue(frame.startswith(b"event: state\ndata: "))
         payload = json.loads(frame.removeprefix(b"event: state\ndata: "))
         self.assertEqual(payload, {"ok": True, "calls": 3, "slots": []})
-        warnings = [line for line in buf.getvalue().splitlines() if "UI state update failed" in line]
-        self.assertEqual(warnings, ["[server] warning: UI state update failed (transient metrics failure)"])
+        warnings = [
+            line
+            for line in buf.getvalue().splitlines()
+            if "UI state update failed" in line
+        ]
+        self.assertEqual(
+            warnings,
+            ["[server] warning: UI state update failed (transient metrics failure)"],
+        )
 
     def test_worker_survives_transient_key_exception(self):
         state = UIState(FakeRouter())
@@ -225,8 +246,14 @@ class UIStateWorkerResilience(unittest.TestCase):
             state.close()
 
         self.assertGreaterEqual(version, 1)
-        self.assertEqual(json.loads(frame.removeprefix(b"event: state\ndata: ")), {"ok": True, "slots": []})
-        self.assertIn("[server] warning: UI state update failed (transient key error)", buf.getvalue())
+        self.assertEqual(
+            json.loads(frame.removeprefix(b"event: state\ndata: ")),
+            {"ok": True, "slots": []},
+        )
+        self.assertIn(
+            "[server] warning: UI state update failed (transient key error)",
+            buf.getvalue(),
+        )
 
     def test_start_restarts_dead_worker_and_ignores_after_close(self):
         state = UIState(FakeRouter())
@@ -244,7 +271,10 @@ class UIStateWorkerResilience(unittest.TestCase):
         self.assertTrue(live.is_alive())
         frame, version = self.wait_version(state, 1)
         self.assertGreaterEqual(version, 1)
-        self.assertEqual(json.loads(frame.removeprefix(b"event: state\ndata: ")), {"ok": True, "slots": []})
+        self.assertEqual(
+            json.loads(frame.removeprefix(b"event: state\ndata: ")),
+            {"ok": True, "slots": []},
+        )
 
         state.start()
         self.assertIs(state.worker, live)

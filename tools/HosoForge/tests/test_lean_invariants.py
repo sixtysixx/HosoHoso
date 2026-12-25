@@ -1,5 +1,6 @@
 """Tests for tests/lean/AllocationInvariants.lean: every invariant branch passes
 on a valid manifest and fails on a tampered one."""
+
 from __future__ import annotations
 
 import copy
@@ -24,8 +25,13 @@ def run_lean(data: object | None) -> subprocess.CompletedProcess[str]:
             path.write_text(json.dumps(data), encoding="utf-8")
             cmd.append(str(path))
         return subprocess.run(
-            cmd, cwd=ROOT, capture_output=True, text=True,
-            encoding="utf-8", errors="replace", timeout=TIMEOUT,
+            cmd,
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=TIMEOUT,
         )
 
 
@@ -49,24 +55,62 @@ def manifest() -> dict:
         "layers": [
             {
                 "layer": 0,
-                "shared": {"dtype": "Q8_0", "width": 4, "elements": 3 * 8 * 4, "bytes": 60},
+                "shared": {
+                    "dtype": "Q8_0",
+                    "width": 4,
+                    "elements": 3 * 8 * 4,
+                    "bytes": 60,
+                },
                 "experts": [
-                    {"expert": 0, "dtype": "Q8_0", "count": 4, "padded_width": 6,
-                     "elements": 3 * 8 * 6, "bytes": 90, "score": 1.0},
-                    {"expert": 1, "dtype": "Q8_0", "count": 4, "padded_width": 6,
-                     "elements": 3 * 8 * 6, "bytes": 90, "score": 1.0},
+                    {
+                        "expert": 0,
+                        "dtype": "Q8_0",
+                        "count": 4,
+                        "padded_width": 6,
+                        "elements": 3 * 8 * 6,
+                        "bytes": 90,
+                        "score": 1.0,
+                    },
+                    {
+                        "expert": 1,
+                        "dtype": "Q8_0",
+                        "count": 4,
+                        "padded_width": 6,
+                        "elements": 3 * 8 * 6,
+                        "bytes": 90,
+                        "score": 1.0,
+                    },
                 ],
                 "bytes": 60 + 180,
                 "tensor_layout": "fused",
             },
             {
                 "layer": 1,
-                "shared": {"dtype": "Q8_0", "width": 4, "elements": 3 * 8 * 4, "bytes": 60},
+                "shared": {
+                    "dtype": "Q8_0",
+                    "width": 4,
+                    "elements": 3 * 8 * 4,
+                    "bytes": 60,
+                },
                 "experts": [
-                    {"expert": 0, "dtype": "Q8_0", "count": 4, "padded_width": 6,
-                     "elements": 3 * 8 * 6, "bytes": 90, "score": 1.0},
-                    {"expert": 1, "dtype": "Q8_0", "count": 4, "padded_width": 6,
-                     "elements": 3 * 8 * 6, "bytes": 90, "score": 1.0},
+                    {
+                        "expert": 0,
+                        "dtype": "Q8_0",
+                        "count": 4,
+                        "padded_width": 6,
+                        "elements": 3 * 8 * 6,
+                        "bytes": 90,
+                        "score": 1.0,
+                    },
+                    {
+                        "expert": 1,
+                        "dtype": "Q8_0",
+                        "count": 4,
+                        "padded_width": 6,
+                        "elements": 3 * 8 * 6,
+                        "bytes": 90,
+                        "score": 1.0,
+                    },
                 ],
                 "bytes": 60 + 180,
                 "tensor_layout": "fused",
@@ -83,8 +127,18 @@ def manifest() -> dict:
             "max_abs_err": 0.01,
             "cosine_similarity": 0.999,
             "layers": [
-                {"layer": 0, "mse": 0.001, "max_abs_err": 0.01, "cosine_similarity": 0.999},
-                {"layer": 1, "mse": 0.001, "max_abs_err": 0.01, "cosine_similarity": 0.999},
+                {
+                    "layer": 0,
+                    "mse": 0.001,
+                    "max_abs_err": 0.01,
+                    "cosine_similarity": 0.999,
+                },
+                {
+                    "layer": 1,
+                    "mse": 0.001,
+                    "max_abs_err": 0.01,
+                    "cosine_similarity": 0.999,
+                },
             ],
         },
         "memory": {"peak_rss_mib": 10.0},
@@ -125,8 +179,12 @@ class AllocationInvariantsTest(unittest.TestCase):
             path.write_text("not json", encoding="utf-8")
             result = subprocess.run(
                 ["lean", "--run", str(LEAN_FILE), str(path)],
-                cwd=ROOT, capture_output=True, text=True,
-                encoding="utf-8", errors="replace", timeout=TIMEOUT,
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=TIMEOUT,
             )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("invalid JSON", result.stdout)
@@ -172,25 +230,64 @@ class AllocationInvariantsTest(unittest.TestCase):
         add("layer index wrong type", lambda d: d["layers"][0].update(layer="0"))
         add("layer index mismatch", lambda d: d["layers"][0].update(layer=1))
         add("shared width zero", lambda d: d["layers"][0]["shared"].update(width=0))
-        add("shared elements not divisible", lambda d: d["layers"][0]["shared"].update(elements=7))
-        add("shared embedding zero", lambda d: d["layers"][0]["shared"].update(elements=0))
-        add("embedding length mismatch", lambda d: d["layers"][1]["shared"].update(elements=3 * 9 * 4, bytes=60))
+        add(
+            "shared elements not divisible",
+            lambda d: d["layers"][0]["shared"].update(elements=7),
+        )
+        add(
+            "shared embedding zero",
+            lambda d: d["layers"][0]["shared"].update(elements=0),
+        )
+        add(
+            "embedding length mismatch",
+            lambda d: d["layers"][1]["shared"].update(elements=3 * 9 * 4, bytes=60),
+        )
         add("shared bytes zero", lambda d: d["layers"][0]["shared"].update(bytes=0))
-        add("shared dtype mismatch", lambda d: d["layers"][0]["shared"].update(dtype="F16"))
+        add(
+            "shared dtype mismatch",
+            lambda d: d["layers"][0]["shared"].update(dtype="F16"),
+        )
         add("shared dtype empty", lambda d: d["layers"][0]["shared"].update(dtype=""))
         add("experts empty", lambda d: d["layers"][0].update(experts=[]))
-        add("expert count mismatch", lambda d: d["layers"][0].update(experts=d["layers"][0]["experts"][:1]))
-        add("expert index mismatch", lambda d: d["layers"][0]["experts"][0].update(expert=1))
-        add("expert dtype unknown", lambda d: d["layers"][0]["experts"][0].update(dtype="F32"))
-        add("expert dtype not in tiers", lambda d: d["layers"][0]["experts"][0].update(dtype="Q2_0"))
+        add(
+            "expert count mismatch",
+            lambda d: d["layers"][0].update(experts=d["layers"][0]["experts"][:1]),
+        )
+        add(
+            "expert index mismatch",
+            lambda d: d["layers"][0]["experts"][0].update(expert=1),
+        )
+        add(
+            "expert dtype unknown",
+            lambda d: d["layers"][0]["experts"][0].update(dtype="F32"),
+        )
+        add(
+            "expert dtype not in tiers",
+            lambda d: d["layers"][0]["experts"][0].update(dtype="Q2_0"),
+        )
         add("expert count zero", lambda d: d["layers"][0]["experts"][0].update(count=0))
-        add("expert padded width zero", lambda d: d["layers"][0]["experts"][0].update(padded_width=0))
-        add("expert padded width mismatch", lambda d: d["layers"][0]["experts"][1].update(padded_width=7))
-        add("expert elements wrong", lambda d: d["layers"][0]["experts"][0].update(elements=1))
+        add(
+            "expert padded width zero",
+            lambda d: d["layers"][0]["experts"][0].update(padded_width=0),
+        )
+        add(
+            "expert padded width mismatch",
+            lambda d: d["layers"][0]["experts"][1].update(padded_width=7),
+        )
+        add(
+            "expert elements wrong",
+            lambda d: d["layers"][0]["experts"][0].update(elements=1),
+        )
         add("expert bytes zero", lambda d: d["layers"][0]["experts"][0].update(bytes=0))
-        add("expert score wrong type", lambda d: d["layers"][0]["experts"][0].update(score="x"))
+        add(
+            "expert score wrong type",
+            lambda d: d["layers"][0]["experts"][0].update(score="x"),
+        )
         add("layer bytes wrong", lambda d: d["layers"][0].update(bytes=1))
-        add("layer layout wrong", lambda d: d["layers"][0].update(tensor_layout="per_expert"))
+        add(
+            "layer layout wrong",
+            lambda d: d["layers"][0].update(tensor_layout="per_expert"),
+        )
         add("layer layout empty", lambda d: d["layers"][0].update(tensor_layout=""))
         add("shared_bytes mismatch", lambda d: d.update(shared_bytes=1))
         add("routed_bytes mismatch", lambda d: d.update(routed_bytes=1))
@@ -198,10 +295,17 @@ class AllocationInvariantsTest(unittest.TestCase):
         # Histogram.
         add("histogram wrong type", lambda d: d.update(dtype_histogram=[]))
         add("histogram empty", lambda d: d.update(dtype_histogram={}))
-        add("histogram value wrong type", lambda d: d.update(dtype_histogram={"Q8_0": "2"}))
+        add(
+            "histogram value wrong type",
+            lambda d: d.update(dtype_histogram={"Q8_0": "2"}),
+        )
         add("histogram value zero", lambda d: d.update(dtype_histogram={"Q8_0": 0}))
-        add("histogram unknown dtype", lambda d: d.update(dtype_histogram={"Q8_0": 4, "F32": 1}))
+        add(
+            "histogram unknown dtype",
+            lambda d: d.update(dtype_histogram={"Q8_0": 4, "F32": 1}),
+        )
         add("histogram count mismatch", lambda d: d.update(dtype_histogram={"Q8_0": 3}))
+
         def mixed_manifest(d: dict) -> None:
             d["layers"][0]["experts"][1]["dtype"] = "F16"
             d["layers"][0]["tensor_layout"] = "per_expert"
@@ -222,11 +326,26 @@ class AllocationInvariantsTest(unittest.TestCase):
         add("cosine out of range", lambda d: d["drift"].update(cosine_similarity=2.0))
         add("strict aggregate mse", lambda d: d["drift"].update(mse=0.5))
         add("drift layers wrong type", lambda d: d["drift"].update(layers={}))
-        add("drift layers count mismatch", lambda d: d["drift"].update(layers=d["drift"]["layers"][:1]))
-        add("drift layer index mismatch", lambda d: d["drift"]["layers"][0].update(layer=1))
-        add("drift layer mse negative", lambda d: d["drift"]["layers"][0].update(mse=-1.0))
-        add("drift layer max_abs_err negative", lambda d: d["drift"]["layers"][0].update(max_abs_err=-1.0))
-        add("drift layer cosine out of range", lambda d: d["drift"]["layers"][0].update(cosine_similarity=-2.0))
+        add(
+            "drift layers count mismatch",
+            lambda d: d["drift"].update(layers=d["drift"]["layers"][:1]),
+        )
+        add(
+            "drift layer index mismatch",
+            lambda d: d["drift"]["layers"][0].update(layer=1),
+        )
+        add(
+            "drift layer mse negative",
+            lambda d: d["drift"]["layers"][0].update(mse=-1.0),
+        )
+        add(
+            "drift layer max_abs_err negative",
+            lambda d: d["drift"]["layers"][0].update(max_abs_err=-1.0),
+        )
+        add(
+            "drift layer cosine out of range",
+            lambda d: d["drift"]["layers"][0].update(cosine_similarity=-2.0),
+        )
         add("strict layer mse", lambda d: d["drift"]["layers"][0].update(mse=0.5))
 
         with ThreadPoolExecutor(max_workers=8) as pool:

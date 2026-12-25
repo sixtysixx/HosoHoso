@@ -1,4 +1,5 @@
 """Unit tests for the benchmark catalog and fetcher (no network)."""
+
 from __future__ import annotations
 
 import json
@@ -11,7 +12,10 @@ from unittest import mock
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 REPO_ROOT = Path(__file__).resolve().parents[4]
 TOOLS_DIR = REPO_ROOT / "tools"
 if str(TOOLS_DIR) not in sys.path:
@@ -66,7 +70,9 @@ def load_catalog() -> dict:
     return json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
 
 
-def assert_valid_record(tc: unittest.TestCase, record: dict, expected: str | None = None):
+def assert_valid_record(
+    tc: unittest.TestCase, record: dict, expected: str | None = None
+):
     tc.assertEqual(set(record.keys()), REQUIRED_RECORD_KEYS)
     tc.assertIsInstance(record["id"], str)
     tc.assertIsInstance(record["benchmark"], str)
@@ -151,7 +157,9 @@ class CatalogTests(unittest.TestCase):
                 if entry["source"] == "kaggle":
                     self.assertIn("owner", entry)
                     self.assertIn("slug", entry)
-                    self.assertEqual(entry["id"], f"kaggle:{entry['owner']}/{entry['slug']}")
+                    self.assertEqual(
+                        entry["id"], f"kaggle:{entry['owner']}/{entry['slug']}"
+                    )
                     expected_api = (
                         "https://www.kaggle.com/api/v1/benchmarks/"
                         f"{entry['owner']}/{entry['slug']}/leaderboard"
@@ -247,9 +255,7 @@ class SampleDatasetTests(unittest.TestCase):
 
 class PureNormalizerTests(unittest.TestCase):
     def test_format_mc_prompt(self):
-        prompt = fb.format_mc_prompt(
-            "What is 2 + 2?", ["3", "4", "5"]
-        )
+        prompt = fb.format_mc_prompt("What is 2 + 2?", ["3", "4", "5"])
         self.assertIn("A. 3", prompt)
         self.assertIn("B. 4", prompt)
         self.assertIn("C. 5", prompt)
@@ -458,7 +464,10 @@ class PureNormalizerTests(unittest.TestCase):
             {
                 "name": "get_user_info",
                 "description": "Fetch a user.",
-                "parameters": {"type": "object", "properties": {"user_id": {"type": "integer"}}},
+                "parameters": {
+                    "type": "object",
+                    "properties": {"user_id": {"type": "integer"}},
+                },
             }
         ]
         row = {
@@ -508,7 +517,7 @@ class PureNormalizerTests(unittest.TestCase):
     def test_normalize_humaneval(self):
         row = {
             "task_id": "HumanEval/0",
-            "prompt": "def add(a, b):\n    \"\"\"Add.\"\"\"\n",
+            "prompt": 'def add(a, b):\n    """Add."""\n',
             "canonical_solution": "    return a + b\n",
             "test": "\ndef check(candidate):\n    assert candidate(1, 2) == 3\n",
             "entry_point": "add",
@@ -517,7 +526,9 @@ class PureNormalizerTests(unittest.TestCase):
         assert_valid_record(self, record, expected="humaneval")
         self.assertEqual(record["id"], "humaneval:HumanEval/0")
         self.assertEqual(record["task_type"], "code")
-        self.assertIn("Complete the function. Return only the Python code.", record["prompt"])
+        self.assertIn(
+            "Complete the function. Return only the Python code.", record["prompt"]
+        )
         self.assertTrue(record["prompt"].startswith("def add(a, b):"))
         self.assertEqual(record["solution"], "    return a + b\n")
         self.assertEqual(record["metadata"]["entry_point"], "add")
@@ -573,9 +584,7 @@ class PureNormalizerTests(unittest.TestCase):
         )
         self.assertIn("hf:gsm8k", entries)
         self.assertEqual(entries["hf:gsm8k"]["benchmark"], "gsm8k")
-        kaggle_count = sum(
-            1 for e in catalog["benchmarks"] if e["source"] == "kaggle"
-        )
+        kaggle_count = sum(1 for e in catalog["benchmarks"] if e["source"] == "kaggle")
         self.assertEqual(kaggle_count, len(fb.KAGGLE_ENTRIES))
         entry = entries["aa:math-500"]
         self.assertEqual(entry["task_type"], "math")

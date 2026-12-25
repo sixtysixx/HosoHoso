@@ -1,4 +1,5 @@
 """Unit tests for tools/HosoBuild/inkling2_gguf.py (Inkling 2 GGUF -> .hosohoso conversion)."""
+
 from __future__ import annotations
 
 import json
@@ -10,8 +11,14 @@ import unittest
 
 import numpy as np
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -27,8 +34,13 @@ from test_checkpoint import needs_regex  # noqa: E402
 
 # mode MIXED: an ISTA GSQ-RCO-shaped GGUF. Per layer (gate_up, down) expert types, and the dense types.
 MIXED_EXPERTS = [("IQ1_S", "Q2_0"), ("IQ3_S", "IQ4_NL")]
-MIXED_DENSE = {"attn_q.weight": "Q5_K", "attn_k.weight": "IQ4_XS", "attn_v.weight": "Q8_0",
-               "attn_output.weight": "Q6_K", "attn_sink_proj.weight": "BF16"}
+MIXED_DENSE = {
+    "attn_q.weight": "Q5_K",
+    "attn_k.weight": "IQ4_XS",
+    "attn_v.weight": "Q8_0",
+    "attn_output.weight": "Q6_K",
+    "attn_sink_proj.weight": "BF16",
+}
 MIXED_OUTPUT = "Q6_K"
 # byte offsets of each block's fp16 scales, set to a small finite value so the dequantized weights are finite
 _FP16_FIELDS = {"Q5_K": (0, 2), "Q6_K": (208,), "IQ4_XS": (0,)}
@@ -37,10 +49,12 @@ _FP16_FIELDS = {"Q5_K": (0, 2), "Q6_K": (208,), "IQ4_XS": (0,)}
 def _random_blocks(rng: np.random.RandomState, type_name: str, n_values: int) -> bytes:
     """Random blocks of a quantized type; their scale fields finite where the type is dequantized by the test."""
     block_elems, block_bytes = IG.BLOCK_GEOMETRY[type_name]
-    b = rng.randint(0, 256, size=(n_values // block_elems, block_bytes)).astype(np.uint8)
+    b = rng.randint(0, 256, size=(n_values // block_elems, block_bytes)).astype(
+        np.uint8
+    )
     for off in _FP16_FIELDS.get(type_name, ()):
         d = (rng.rand(b.shape[0]) * 2e-3 + 1e-4).astype(np.float16)
-        b[:, off:off + 2] = d.view(np.uint8).reshape(-1, 2)
+        b[:, off : off + 2] = d.view(np.uint8).reshape(-1, 2)
     return b.tobytes()
 
 
@@ -71,7 +85,9 @@ def _write_synthetic_inkling2_gguf(path: pathlib.Path, mode: str = "BF16") -> No
     gw.add("inkling2_loop.attention.key_length_swa", 32, "u32")
     gw.add("inkling2_loop.attention.layer_norm_rms_epsilon", 1e-6, "f32")
     gw.add("inkling2_loop.attention.sliding_window", 64, "u32")
-    gw.add("inkling2_loop.attention.sliding_window_pattern", [True, False], "array:bool")
+    gw.add(
+        "inkling2_loop.attention.sliding_window_pattern", [True, False], "array:bool"
+    )
     gw.add("inkling2_loop.attention.relative_length", 8, "u32")
     gw.add("inkling2_loop.attention.relative_extent", 64, "u32")
     gw.add("inkling2_loop.attention.qk_clip", 22.6, "f32")
@@ -131,15 +147,23 @@ def _write_synthetic_inkling2_gguf(path: pathlib.Path, mode: str = "BF16") -> No
         add_mat(f"blk.{l}.attn_q.weight", [hidden, hidden], dense("attn_q.weight"))
         add_mat(f"blk.{l}.attn_k.weight", [hidden, 32], dense("attn_k.weight"))
         add_mat(f"blk.{l}.attn_v.weight", [hidden, 32], dense("attn_v.weight"))
-        add_mat(f"blk.{l}.attn_output.weight", [hidden, hidden], dense("attn_output.weight"))
-        add_mat(f"blk.{l}.attn_sink_proj.weight", [hidden, 2], dense("attn_sink_proj.weight"))
+        add_mat(
+            f"blk.{l}.attn_output.weight", [hidden, hidden], dense("attn_output.weight")
+        )
+        add_mat(
+            f"blk.{l}.attn_sink_proj.weight",
+            [hidden, 2],
+            dense("attn_sink_proj.weight"),
+        )
         add_mat(f"blk.{l}.attn_rel_bias.weight", [8, 64], "F32")
         add_mat(f"blk.{l}.attn_norm.weight", [hidden], "F32")
         add_mat(f"blk.{l}.ffn_norm.weight", [hidden], "F32")
         add_mat(f"blk.{l}.ffn_gate_inp.weight", [hidden, n_expert], "F32")
         add_mat(f"blk.{l}.exp_probs_b.bias", [n_expert], "F32")
         gu_fmt, dn_fmt = MIXED_EXPERTS[l] if mixed else (exp_fmt, exp_fmt)
-        add_mat(f"blk.{l}.ffn_gate_up_exps.weight", [hidden, 2 * inter, n_expert], gu_fmt)
+        add_mat(
+            f"blk.{l}.ffn_gate_up_exps.weight", [hidden, 2 * inter, n_expert], gu_fmt
+        )
         add_mat(f"blk.{l}.ffn_down_exps.weight", [inter, hidden, n_expert], dn_fmt)
         if l == 1:
             add_mat(f"blk.{l}.loop_q_ctrl_down.weight", [2 * hidden, 16], "F32")
@@ -150,9 +174,19 @@ def _write_synthetic_inkling2_gguf(path: pathlib.Path, mode: str = "BF16") -> No
 class Inkling2GgufTest(unittest.TestCase):
     def _run_convert(self, gguf_path: pathlib.Path, out_path: pathlib.Path):
         return subprocess.run(
-            [sys.executable, str(ROOT / "tools" / "convert" / "convert.py"),
-             "--gguf", str(gguf_path), "--out", str(out_path), "--workers", "2", "--force"],
-            capture_output=True, text=True,
+            [
+                sys.executable,
+                str(ROOT / "tools" / "convert" / "convert.py"),
+                "--gguf",
+                str(gguf_path),
+                "--out",
+                str(out_path),
+                "--workers",
+                "2",
+                "--force",
+            ],
+            capture_output=True,
+            text=True,
         )
 
     @needs_regex
@@ -238,12 +272,18 @@ class Inkling2GgufTest(unittest.TestCase):
             hidden, inter, n_expert = 256, 64, 2
             want, offset, lines = b"", 0, []
             for l, (gt, dt) in enumerate(MIXED_EXPERTS):
-                gu, dn = src_raw(f"blk.{l}.ffn_gate_up_exps.weight"), src_raw(f"blk.{l}.ffn_down_exps.weight")
+                gu, dn = (
+                    src_raw(f"blk.{l}.ffn_gate_up_exps.weight"),
+                    src_raw(f"blk.{l}.ffn_down_exps.weight"),
+                )
                 gu_eb, dn_eb = len(gu) // n_expert, len(dn) // n_expert
                 self.assertEqual(gu_eb, 2 * inter * IG._row_bytes(gt, hidden))
                 self.assertEqual(dn_eb, hidden * IG._row_bytes(dt, inter))
                 for e in range(n_expert):
-                    want += gu[e * gu_eb:(e + 1) * gu_eb] + dn[e * dn_eb:(e + 1) * dn_eb]
+                    want += (
+                        gu[e * gu_eb : (e + 1) * gu_eb]
+                        + dn[e * dn_eb : (e + 1) * dn_eb]
+                    )
                 ids = {"IQ1_S": 19, "Q2_0": 42, "IQ3_S": 21, "IQ4_NL": 20}
                 lines.append(f"{l} {ids[gt]} {ids[dt]} {offset} {gu_eb + dn_eb}")
                 offset += n_expert * (gu_eb + dn_eb)
@@ -257,11 +297,13 @@ class Inkling2GgufTest(unittest.TestCase):
 
             def pack_raw(name: str) -> bytes:
                 t = tensors[name]
-                return packed[t["offset"]:t["offset"] + t["bytes"]]
+                return packed[t["offset"] : t["offset"] + t["bytes"]]
 
             def deq(raw: bytes, type_name: str) -> np.ndarray:
-                return IG.ggufq.dequantize(np.frombuffer(raw, dtype=np.uint8),
-                                           IG.ggufq.GGMLQuantizationType[type_name]).reshape(-1)
+                return IG.ggufq.dequantize(
+                    np.frombuffer(raw, dtype=np.uint8),
+                    IG.ggufq.GGMLQuantizationType[type_name],
+                ).reshape(-1)
 
             for l in range(2):
                 for suffix, st in MIXED_DENSE.items():
@@ -271,19 +313,32 @@ class Inkling2GgufTest(unittest.TestCase):
                     if st == "Q8_0":
                         self.assertEqual(pack_raw(dst), raw, dst)
                         continue
-                    ref = deq(raw, st) if st != "BF16" else IG._read_f32(str(src), g.data_start + by_name[
-                        f"blk.{l}.{suffix}"].offset, len(raw), "BF16")
+                    ref = (
+                        deq(raw, st)
+                        if st != "BF16"
+                        else IG._read_f32(
+                            str(src),
+                            g.data_start + by_name[f"blk.{l}.{suffix}"].offset,
+                            len(raw),
+                            "BF16",
+                        )
+                    )
                     got = deq(pack_raw(dst), "Q8_0")
                     self.assertTrue(np.isfinite(ref).all(), dst)
                     # within Q8_0 rounding: d = amax / 127 per 32-value block, codes rounded against d, then d stored
                     # as fp16 (relative error <= 2^-11): |err| <= d / 2 + 127 * d * 2^-11
-                    step = np.repeat(np.abs(ref.reshape(-1, 32)).max(axis=1) / 127.0, 32)
-                    self.assertTrue((np.abs(got - ref) <= step * (0.5 + 127 / 2048) + 1e-12).all(), dst)
+                    step = np.repeat(
+                        np.abs(ref.reshape(-1, 32)).max(axis=1) / 127.0, 32
+                    )
+                    self.assertTrue(
+                        (np.abs(got - ref) <= step * (0.5 + 127 / 2048) + 1e-12).all(),
+                        dst,
+                    )
 
             # output head: Q6_K -> BF16 (round to nearest even), padded vocab rows dropped
             self.assertEqual(tensors["output.weight"]["type"], "BF16")
             self.assertEqual(tensors["output.weight"]["shape"], [hidden, 12])
-            ref = deq(src_raw("output.weight"), MIXED_OUTPUT)[:hidden * 12]
+            ref = deq(src_raw("output.weight"), MIXED_OUTPUT)[: hidden * 12]
             self.assertEqual(pack_raw("output.weight"), IG._f32_to_bf16(ref).tobytes())
 
     def test_unsupported_quant_refused(self):
@@ -295,7 +350,9 @@ class Inkling2GgufTest(unittest.TestCase):
             r = self._run_convert(src, out)
             self.assertNotEqual(r.returncode, 0)
             self.assertIn("blk.0.ffn_gate_up_exps.weight is Q4_K", r.stderr)
-            self.assertIn("supports BF16, F16 (rounded to NVFP4) and IQ1_M, IQ1_S", r.stderr)
+            self.assertIn(
+                "supports BF16, F16 (rounded to NVFP4) and IQ1_M, IQ1_S", r.stderr
+            )
 
     def test_q2_0_gate_up_refused(self):
         """Q2_0 gate/up has no softcapped SwiGLU on the CPU: refused, naming the layer."""

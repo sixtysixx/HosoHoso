@@ -14,6 +14,7 @@ Hybrid modes (with `--stq-hi <2.7bpw_dir>`):
   none           all layers from `--stq`
   full-loop-coda L00..23 from `--stq`; L24..39 all from `--stq-hi`
 """
+
 from __future__ import annotations
 
 import argparse
@@ -28,8 +29,14 @@ from pathlib import Path
 
 import numpy as np
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 _TOOLS_DIR = Path(__file__).resolve().parent.parent
 if str(_TOOLS_DIR) not in sys.path:
@@ -49,7 +56,9 @@ _GGML_BF16 = 30
 
 def pair1_type_id(n: int) -> int:
     if n < PAIR1_N_MIN or n > PAIR1_N_MAX or n % 2 != 0:
-        raise ValueError(f"unsupported PAIR1 rate n={n} (expected even in {PAIR1_N_MIN}..{PAIR1_N_MAX})")
+        raise ValueError(
+            f"unsupported PAIR1 rate n={n} (expected even in {PAIR1_N_MIN}..{PAIR1_N_MAX})"
+        )
     return PAIR1_TYPE_BASE + (n - PAIR1_N_MIN) // 2
 
 
@@ -95,7 +104,9 @@ def read_sf_tensor_f32(path: Path, key: str) -> np.ndarray:
     raise ValueError(f"{path}:{key}: unsupported dtype {dt}")
 
 
-def read_base_tensor_f32(base_path: Path, mf: ModelFile, meta: dict, name: str) -> np.ndarray:
+def read_base_tensor_f32(
+    base_path: Path, mf: ModelFile, meta: dict, name: str
+) -> np.ndarray:
     tinfo = meta["tensors"][name]
     sec_name = tinfo.get("section", "gguf")
     sec_off, sec_sz, _ = mf.sections[sec_name]
@@ -131,24 +142,32 @@ def match_router(
     """Return perm[base_e] = stq_e with strict bijection and bias verification."""
     stq_w = read_sf_tensor_f32(stq_trunk, f"layers.{layer}.ffn.gate.weight")
     if stq_w.shape != base_w.shape:
-        raise ValueError(f"L{layer:02d}: router shape mismatch base={base_w.shape} vs stq={stq_w.shape}")
+        raise ValueError(
+            f"L{layer:02d}: router shape mismatch base={base_w.shape} vs stq={stq_w.shape}"
+        )
     n_exp = base_w.shape[0]
     bn = base_w / np.maximum(np.linalg.norm(base_w, axis=1, keepdims=True), 1e-30)
     sn = stq_w / np.maximum(np.linalg.norm(stq_w, axis=1, keepdims=True), 1e-30)
     sim = bn @ sn.T
     perm = np.argmax(sim, axis=1).astype(np.int64)
     if len(set(perm.tolist())) != n_exp:
-        raise ValueError(f"L{layer:02d}: router match with {stq_trunk.name} is NOT a bijection!")
+        raise ValueError(
+            f"L{layer:02d}: router match with {stq_trunk.name} is NOT a bijection!"
+        )
     min_cos = float(np.min(sim[np.arange(n_exp), perm]))
     if min_cos < min_cos_tol:
-        raise ValueError(f"L{layer:02d}: router min_cos={min_cos:.6f} < {min_cos_tol} ({stq_trunk})")
+        raise ValueError(
+            f"L{layer:02d}: router min_cos={min_cos:.6f} < {min_cos_tol} ({stq_trunk})"
+        )
     max_bias = 0.0
     if base_bias is not None:
         stq_b = read_sf_tensor_f32(stq_trunk, f"layers.{layer}.ffn.gate.bias")
         diff = float(np.max(np.abs(base_bias - stq_b[perm])))
         max_bias = max(max_bias, diff)
         if diff > max_bias_tol:
-            raise ValueError(f"L{layer:02d}: gate.bias max_abs={diff:.3e} > {max_bias_tol}")
+            raise ValueError(
+                f"L{layer:02d}: gate.bias max_abs={diff:.3e} > {max_bias_tol}"
+            )
     if base_bias_vl is not None:
         _, hdr = read_sf_header(stq_trunk)
         if f"layers.{layer}.ffn.gate.bias_vl" in hdr:
@@ -156,7 +175,9 @@ def match_router(
             diff_vl = float(np.max(np.abs(base_bias_vl - stq_bvl[perm])))
             max_bias = max(max_bias, diff_vl)
             if diff_vl > max_bias_tol:
-                raise ValueError(f"L{layer:02d}: gate.bias_vl max_abs={diff_vl:.3e} > {max_bias_tol}")
+                raise ValueError(
+                    f"L{layer:02d}: gate.bias_vl max_abs={diff_vl:.3e} > {max_bias_tol}"
+                )
     return perm, min_cos, max_bias
 
 
@@ -194,7 +215,9 @@ class ExpertChoice:
     source_tag: str  # "lo" or "hi"
 
 
-def parse_stq_layer(sf_path: Path, layer: int, n_expert: int, n_embd: int, n_ff: int) -> list[GroupSpec]:
+def parse_stq_layer(
+    sf_path: Path, layer: int, n_expert: int, n_embd: int, n_ff: int
+) -> list[GroupSpec]:
     data_base, hdr = read_sf_header(sf_path)
     meta = hdr.get("__metadata__", {})
     if meta.get("format") != "stq" or meta.get("codebook") != "pair1":
@@ -221,7 +244,11 @@ def parse_stq_layer(sf_path: Path, layer: int, n_expert: int, n_embd: int, n_ff:
             raise ValueError(f"{sf_path} g{g_idx}: gate rate {ng} != up rate {nu}")
         want_g_shape = [cnt, n_ff // 32, n_embd // 16, 2, ng]
         want_d_shape = [cnt, n_embd // 32, n_ff // 16, 2, nd]
-        if gi["shape"] != want_g_shape or ui["shape"] != want_g_shape or di["shape"] != want_d_shape:
+        if (
+            gi["shape"] != want_g_shape
+            or ui["shape"] != want_g_shape
+            or di["shape"] != want_d_shape
+        ):
             raise ValueError(
                 f"{sf_path} g{g_idx}: unexpected trellis_pm shapes gate={gi['shape']} up={ui['shape']} down={di['shape']}"
             )
@@ -231,7 +258,9 @@ def parse_stq_layer(sf_path: Path, layer: int, n_expert: int, n_embd: int, n_ff:
         def _check_vec(key: str, dim: int) -> int:
             vi = hdr[key]
             if vi["dtype"] != "F16" or vi["shape"] != [cnt, dim]:
-                raise ValueError(f"{sf_path}:{key}: expected F16 [{cnt}, {dim}], got {vi['dtype']} {vi['shape']}")
+                raise ValueError(
+                    f"{sf_path}:{key}: expected F16 [{cnt}, {dim}], got {vi['dtype']} {vi['shape']}"
+                )
             s, e = vi["data_offsets"]
             if e - s != cnt * dim * 2:
                 raise ValueError(f"{sf_path}:{key}: byte size mismatch")
@@ -273,7 +302,9 @@ def parse_stq_layer(sf_path: Path, layer: int, n_expert: int, n_embd: int, n_ff:
         g_idx += 1
 
     if cursor != n_expert:
-        raise ValueError(f"{sf_path}: groups sum to {cursor} experts, expected {n_expert}")
+        raise ValueError(
+            f"{sf_path}: groups sum to {cursor} experts, expected {n_expert}"
+        )
     return groups
 
 
@@ -322,7 +353,9 @@ def plan_pack(
     mf = ModelFile(str(base_path))
     meta = json.loads(mf.read("meta"))
     if meta.get("arch") != "deepseek41":
-        raise ValueError(f"{base_path}: expected arch 'deepseek41', got {meta.get('arch')!r}")
+        raise ValueError(
+            f"{base_path}: expected arch 'deepseek41', got {meta.get('arch')!r}"
+        )
     geo = meta["geometry"]
     n_layers = int(geo["block_count"])
     n_expert = int(geo["expert_count"])
@@ -339,20 +372,36 @@ def plan_pack(
     lo_count = 0
 
     for l in range(n_layers):
-        base_w = read_base_tensor_f32(base_path, mf, meta, f"blk.{l}.ffn_gate_inp.weight")
+        base_w = read_base_tensor_f32(
+            base_path, mf, meta, f"blk.{l}.ffn_gate_inp.weight"
+        )
         b_name = f"blk.{l}.exp_probs_b.bias"
         bvl_name = f"blk.{l}.exp_probs_b_vl.bias"
-        base_b = read_base_tensor_f32(base_path, mf, meta, b_name) if b_name in meta["tensors"] else None
-        base_bvl = read_base_tensor_f32(base_path, mf, meta, bvl_name) if bvl_name in meta["tensors"] else None
+        base_b = (
+            read_base_tensor_f32(base_path, mf, meta, b_name)
+            if b_name in meta["tensors"]
+            else None
+        )
+        base_bvl = (
+            read_base_tensor_f32(base_path, mf, meta, bvl_name)
+            if bvl_name in meta["tensors"]
+            else None
+        )
 
         use_hi_all = hybrid == "full-loop-coda" and l >= 24
 
         groups_lo = None
         perm_lo = None
         if not use_hi_all:
-            groups_lo = parse_stq_layer(stq_dir / f"model-layer-{l:02d}.safetensors", l, n_expert, n_embd, n_ff)
+            groups_lo = parse_stq_layer(
+                stq_dir / f"model-layer-{l:02d}.safetensors", l, n_expert, n_embd, n_ff
+            )
             perm_lo, c_lo, b_lo = match_router(
-                base_w, base_b, base_bvl, stq_dir / f"model-trunk-{l:02d}.safetensors", l
+                base_w,
+                base_b,
+                base_bvl,
+                stq_dir / f"model-trunk-{l:02d}.safetensors",
+                l,
             )
             global_min_cos = min(global_min_cos, c_lo)
             global_max_bias = max(global_max_bias, b_lo)
@@ -361,9 +410,19 @@ def plan_pack(
         perm_hi = None
         if use_hi_all:
             assert stq_hi_dir is not None
-            groups_hi = parse_stq_layer(stq_hi_dir / f"model-layer-{l:02d}.safetensors", l, n_expert, n_embd, n_ff)
+            groups_hi = parse_stq_layer(
+                stq_hi_dir / f"model-layer-{l:02d}.safetensors",
+                l,
+                n_expert,
+                n_embd,
+                n_ff,
+            )
             perm_hi, c_hi, b_hi = match_router(
-                base_w, base_b, base_bvl, stq_hi_dir / f"model-trunk-{l:02d}.safetensors", l
+                base_w,
+                base_b,
+                base_bvl,
+                stq_hi_dir / f"model-trunk-{l:02d}.safetensors",
+                l,
             )
             global_min_cos = min(global_min_cos, c_hi)
             global_max_bias = max(global_max_bias, b_hi)
@@ -399,9 +458,13 @@ def plan_pack(
                 max_d_t = d_t
             total_bytes += bb
 
-        layout_lines.append(f"{l} {max_gu_t} {max_d_t} {layer_off} {max_blob} {max_gu_t}")
+        layout_lines.append(
+            f"{l} {max_gu_t} {max_d_t} {layer_off} {max_blob} {max_gu_t}"
+        )
         for e, ch in enumerate(choices):
-            layout_lines.append(f"e {l} {e} {ch.gu_type} {ch.d_type} {ch.gu_type} {ch.blob_bytes}")
+            layout_lines.append(
+                f"e {l} {e} {ch.gu_type} {ch.d_type} {ch.gu_type} {ch.blob_bytes}"
+            )
         layer_plans.append(choices)
 
     header = (
@@ -412,7 +475,10 @@ def plan_pack(
 
     # Compute average effective bits-per-weight across all routed expert matrices (excluding fp16 vecs)
     total_weights = n_layers * n_expert * 3 * n_embd * n_ff
-    total_bits = sum(cnt * (2 * n_embd * n_ff * ng + n_ff * n_embd * nd) // 16 for (ng, nd), cnt in rate_hist.items())
+    total_bits = sum(
+        cnt * (2 * n_embd * n_ff * ng + n_ff * n_embd * nd) // 16
+        for (ng, nd), cnt in rate_hist.items()
+    )
     avg_bpw = total_bits / total_weights if total_weights else 0.0
 
     stats = {
@@ -429,7 +495,9 @@ def plan_pack(
         "experts_from_lo": lo_count,
         "router_min_cos": round(global_min_cos, 7),
         "router_max_bias_abs": global_max_bias,
-        "rate_counts": {f"n{ng}_d{nd}": cnt for (ng, nd), cnt in sorted(rate_hist.items())},
+        "rate_counts": {
+            f"n{ng}_d{nd}": cnt for (ng, nd), cnt in sorted(rate_hist.items())
+        },
     }
     return meta, layer_plans, layout_text, stats
 
@@ -446,7 +514,9 @@ def build_pack(
     verify: bool = False,
 ) -> dict:
     t0 = time.monotonic()
-    base_meta, layer_plans, layout_text, stats = plan_pack(base_path, stq_dir, stq_hi_dir, hybrid)
+    base_meta, layer_plans, layout_text, stats = plan_pack(
+        base_path, stq_dir, stq_hi_dir, hybrid
+    )
     print(
         f"Plan verified in {time.monotonic() - t0:.1f}s: "
         f"{stats['n_layers']}x{stats['n_expert']} experts, "
@@ -500,7 +570,9 @@ def build_pack(
                         handles[ch.group.sf_path] = fh
                     blob = read_expert_blob(fh, ch.group, ch.local_e, n_embd, n_ff)
                     if len(blob) != ch.blob_bytes:
-                        raise IOError(f"L{l:02d}: blob size {len(blob)} != {ch.blob_bytes}")
+                        raise IOError(
+                            f"L{l:02d}: blob size {len(blob)} != {ch.blob_bytes}"
+                        )
                     yield blob
             finally:
                 for fh in handles.values():
@@ -519,18 +591,29 @@ def build_pack(
                 continue
             if sec_name == "engram" and engram_mf is not None:
                 e_off, e_sz, _ = engram_mf.sections["engram"]
-                print(f"Copying section 'engram' ({e_sz / 1024**3:.2f} GiB) from {engram_from}...", flush=True)
+                print(
+                    f"Copying section 'engram' ({e_sz / 1024**3:.2f} GiB) from {engram_from}...",
+                    flush=True,
+                )
                 w.add_file("engram", str(engram_from), e_off, e_sz)
                 continue
             if sec_sz >= 100 << 20:
-                print(f"Copying section '{sec_name}' ({sec_sz / 1024**3:.2f} GiB) from {base_path.name}...", flush=True)
+                print(
+                    f"Copying section '{sec_name}' ({sec_sz / 1024**3:.2f} GiB) from {base_path.name}...",
+                    flush=True,
+                )
             w.add_file(sec_name, str(base_path), sec_off, sec_sz)
 
         w.add_bytes("experts.layout", layout_text.encode("utf-8"))
-        print(f"Streaming section 'experts' ({stats['experts_gib']:.2f} GiB)...", flush=True)
+        print(
+            f"Streaming section 'experts' ({stats['experts_gib']:.2f} GiB)...",
+            flush=True,
+        )
         written = w.add_chunks("experts", stream_experts())
         if written != stats["experts_bytes"]:
-            raise IOError(f"experts section wrote {written} bytes, expected {stats['experts_bytes']}")
+            raise IOError(
+                f"experts section wrote {written} bytes, expected {stats['experts_bytes']}"
+            )
         w.add_bytes("meta", json.dumps(new_meta, indent=2).encode("utf-8"))
         w.close()
     except BaseException:
@@ -554,28 +637,67 @@ def build_pack(
         out_mf = ModelFile(str(out_path))
         for sec_name in out_mf.names():
             if not out_mf.verify(sec_name):
-                raise IOError(f"{out_path}: SHA-256 verification FAILED for section '{sec_name}'")
+                raise IOError(
+                    f"{out_path}: SHA-256 verification FAILED for section '{sec_name}'"
+                )
             print(f"  verify {sec_name}: ok", flush=True)
 
     return stats
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Pack DeepSeek-V4.1 STQ-Trellis experts into a .hosohoso file")
-    ap.add_argument("--base", required=True, type=Path, help="Existing DeepSeek-V4.1 .hosohoso pack (dense/gguf/engram/dspark/mmproj)")
-    ap.add_argument("--stq", required=True, type=Path, help="Primary STQ-Trellis directory (e.g. STQ-1.75bpw)")
-    ap.add_argument("--stq-hi", type=Path, default=None, help="Higher-rate STQ-Trellis directory (e.g. STQ-2.7bpw) for hybrid modes")
+    ap = argparse.ArgumentParser(
+        description="Pack DeepSeek-V4.1 STQ-Trellis experts into a .hosohoso file"
+    )
+    ap.add_argument(
+        "--base",
+        required=True,
+        type=Path,
+        help="Existing DeepSeek-V4.1 .hosohoso pack (dense/gguf/engram/dspark/mmproj)",
+    )
+    ap.add_argument(
+        "--stq",
+        required=True,
+        type=Path,
+        help="Primary STQ-Trellis directory (e.g. STQ-1.75bpw)",
+    )
+    ap.add_argument(
+        "--stq-hi",
+        type=Path,
+        default=None,
+        help="Higher-rate STQ-Trellis directory (e.g. STQ-2.7bpw) for hybrid modes",
+    )
     ap.add_argument(
         "--hybrid",
         choices=("none", "full-loop-coda"),
         default="none",
         help="Hybrid bit-budget mode (default: none)",
     )
-    ap.add_argument("--engram-from", type=Path, default=None, help="Optional alternate .hosohoso pack to pull the 'engram' section from")
-    ap.add_argument("--name", type=str, default=None, help="Override meta.name in output pack")
-    ap.add_argument("--out", type=Path, default=None, help="Output .hosohoso path (required unless --dry-run)")
-    ap.add_argument("--dry-run", action="store_true", help="Verify router bijections, shapes, and byte budget without writing")
-    ap.add_argument("--verify", action="store_true", help="Re-read output file and verify every section SHA-256")
+    ap.add_argument(
+        "--engram-from",
+        type=Path,
+        default=None,
+        help="Optional alternate .hosohoso pack to pull the 'engram' section from",
+    )
+    ap.add_argument(
+        "--name", type=str, default=None, help="Override meta.name in output pack"
+    )
+    ap.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="Output .hosohoso path (required unless --dry-run)",
+    )
+    ap.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Verify router bijections, shapes, and byte budget without writing",
+    )
+    ap.add_argument(
+        "--verify",
+        action="store_true",
+        help="Re-read output file and verify every section SHA-256",
+    )
     args = ap.parse_args(argv)
 
     if not args.dry_run and args.out is None:

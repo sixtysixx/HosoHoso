@@ -1,4 +1,5 @@
 """Who holds the GPUs' memory: per-process figures from NVML, for the sleep and wake checks and their messages."""
+
 from __future__ import annotations
 
 import ctypes
@@ -8,8 +9,12 @@ from server.util.telemetry import _Nvml
 
 
 class _ProcInfo(ctypes.Structure):
-    _fields_ = [("pid", ctypes.c_uint), ("used", ctypes.c_ulonglong), ("gpu_instance", ctypes.c_uint),
-                ("compute_instance", ctypes.c_uint)]
+    _fields_ = [
+        ("pid", ctypes.c_uint),
+        ("used", ctypes.c_ulonglong),
+        ("gpu_instance", ctypes.c_uint),
+        ("compute_instance", ctypes.c_uint),
+    ]
 
 
 def _command(pid: int) -> str:
@@ -22,7 +27,9 @@ def _command(pid: int) -> str:
         return f"pid {pid}"
 
 
-_NOT_AVAILABLE = 2**64 - 1      # NVML's answer for a process whose memory it cannot read (Windows, containers)
+_NOT_AVAILABLE = (
+    2**64 - 1
+)  # NVML's answer for a process whose memory it cannot read (Windows, containers)
 
 
 def processes(index: int) -> list[tuple[int, int | None]]:
@@ -31,7 +38,10 @@ def processes(index: int) -> list[tuple[int, int | None]]:
     nv = _Nvml(index)
     if not nv.ok():
         return []
-    for fn in ("nvmlDeviceGetComputeRunningProcesses_v3", "nvmlDeviceGetComputeRunningProcesses_v2"):
+    for fn in (
+        "nvmlDeviceGetComputeRunningProcesses_v3",
+        "nvmlDeviceGetComputeRunningProcesses_v2",
+    ):
         try:
             call = getattr(nv.lib, fn)
         except AttributeError:
@@ -39,8 +49,13 @@ def processes(index: int) -> list[tuple[int, int | None]]:
         n = ctypes.c_uint(64)
         arr = (_ProcInfo * 64)()
         if call(nv.dev, ctypes.byref(n), arr) == 0:
-            return [(int(arr[i].pid), None if arr[i].used == _NOT_AVAILABLE else int(arr[i].used))
-                    for i in range(min(n.value, 64))]
+            return [
+                (
+                    int(arr[i].pid),
+                    None if arr[i].used == _NOT_AVAILABLE else int(arr[i].used),
+                )
+                for i in range(min(n.value, 64))
+            ]
     return []
 
 
@@ -94,6 +109,10 @@ def holders(gpus: list[int] | None = None, ignore: int | None = None) -> str:
     for g in gpus:
         for pid, used in processes(g):
             if pid != ignore and pid != os.getpid():
-                size = "an unreadable amount" if used is None else f"{used / 2**30:.1f} GiB"
+                size = (
+                    "an unreadable amount"
+                    if used is None
+                    else f"{used / 2**30:.1f} GiB"
+                )
                 rows.append(f"pid {pid} ({_command(pid)}) {size} on GPU {g}")
     return "; ".join(rows)

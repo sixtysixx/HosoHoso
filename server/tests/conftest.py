@@ -1,4 +1,5 @@
 """Speed up HTTPServer.shutdown() in tests by lowering BaseServer.serve_forever's default poll_interval."""
+
 import socketserver
 
 _orig_serve_forever = socketserver.BaseServer.serve_forever

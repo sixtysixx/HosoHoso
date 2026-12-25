@@ -16,6 +16,7 @@ Usage:
       --llama-dir <llama.cpp build dir> --convert-script <convert_hf_to_gguf.py> \
       --max-steps 50 [--vision]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -80,33 +81,86 @@ def run(cmd: list[str], marker: str | None = None) -> dict | None:
     prefix = marker + " "
     for line in reversed(lines):
         if line.startswith(prefix):
-            return json.loads(line[len(prefix):])
+            return json.loads(line[len(prefix) :])
     raise SystemExit(f"stage produced no '{marker}' line: {' '.join(cmd)}")
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="End-to-end knowledge-injection pipeline (data -> QLoRA -> merge -> GGUF -> compress)")
+    ap = argparse.ArgumentParser(
+        description="End-to-end knowledge-injection pipeline (data -> QLoRA -> merge -> GGUF -> compress)"
+    )
     ap.add_argument("--out", default="out/knowledge-run")
-    ap.add_argument("--model", required=True, help="HF snapshot dir (bf16 or bnb-4bit checkpoint)")
-    ap.add_argument("--name", default=None, help="output model slug (default: --model basename)")
-    ap.add_argument("--sft-root", default=None, help="root dir of aya/sc2/smoltalk parquet data (omit to use wiki only)")
-    ap.add_argument("--wiki", nargs="+", default=["calibration.txt", "wiki.train.tokens"])
-    ap.add_argument("--llama-dir", required=True, help="llama.cpp build directory (llama-quantize, llama-perplexity, llama-bench)")
-    ap.add_argument("--convert-script", required=True, help="path to llama.cpp convert_hf_to_gguf.py")
+    ap.add_argument(
+        "--model", required=True, help="HF snapshot dir (bf16 or bnb-4bit checkpoint)"
+    )
+    ap.add_argument(
+        "--name", default=None, help="output model slug (default: --model basename)"
+    )
+    ap.add_argument(
+        "--sft-root",
+        default=None,
+        help="root dir of aya/sc2/smoltalk parquet data (omit to use wiki only)",
+    )
+    ap.add_argument(
+        "--wiki", nargs="+", default=["calibration.txt", "wiki.train.tokens"]
+    )
+    ap.add_argument(
+        "--llama-dir",
+        required=True,
+        help="llama.cpp build directory (llama-quantize, llama-perplexity, llama-bench)",
+    )
+    ap.add_argument(
+        "--convert-script",
+        required=True,
+        help="path to llama.cpp convert_hf_to_gguf.py",
+    )
     ap.add_argument("--imatrix", default="imatrix240.gguf")
     ap.add_argument("--target-bpw", type=float, default=2.6)
     ap.add_argument("--max-per-source", type=int, default=5000)
     ap.add_argument("--max-steps", type=int, default=50)
     ap.add_argument("--seq-len", type=int, default=1024)
-    ap.add_argument("--warmup-ratio", type=float, default=None, help="forwarded to train_knowledge.py if provided")
-    ap.add_argument("--lr-scheduler-type", default=None, help="forwarded to train_knowledge.py if provided")
-    ap.add_argument("--attn-implementation", default=None, choices=["eager", "sdpa", "flash_attention_2"],
-                    help="forwarded to train_knowledge.py if provided")
-    ap.add_argument("--skip-train", action="store_true", help="reuse <out>/adapter and <out>/merged")
-    ap.add_argument("--vision", action="store_true", help="include the vision tower in training and export (Qwen4)")
-    ap.add_argument("--abliterate-direction", default=None, help="path to refusal direction .npy/.npz; forwarded to auto_compress.py")
-    ap.add_argument("--abliterate-layer", type=int, default=16, help="residual layer for abliteration (default 16)")
-    ap.add_argument("--abliterate-strength", type=float, default=1.5, help="abliteration strength multiplier (default 1.5)")
+    ap.add_argument(
+        "--warmup-ratio",
+        type=float,
+        default=None,
+        help="forwarded to train_knowledge.py if provided",
+    )
+    ap.add_argument(
+        "--lr-scheduler-type",
+        default=None,
+        help="forwarded to train_knowledge.py if provided",
+    )
+    ap.add_argument(
+        "--attn-implementation",
+        default=None,
+        choices=["eager", "sdpa", "flash_attention_2"],
+        help="forwarded to train_knowledge.py if provided",
+    )
+    ap.add_argument(
+        "--skip-train", action="store_true", help="reuse <out>/adapter and <out>/merged"
+    )
+    ap.add_argument(
+        "--vision",
+        action="store_true",
+        help="include the vision tower in training and export (Qwen4)",
+    )
+    ap.add_argument(
+        "--abliterate-direction",
+        default=None,
+        help="path to refusal direction .npy/.npz; forwarded to auto_compress.py",
+    )
+    ap.add_argument(
+        "--abliterate-layer",
+        type=int,
+        default=16,
+        help="residual layer for abliteration (default 16)",
+    )
+    ap.add_argument(
+        "--abliterate-strength",
+        type=float,
+        default=1.5,
+        help="abliteration strength multiplier (default 1.5)",
+    )
     args = ap.parse_args()
 
     out = args.out
@@ -115,16 +169,22 @@ def main() -> None:
     adapter_dir = os.path.join(out, "adapter")
     merged_dir = os.path.join(out, "merged")
     raw_slug = args.name or os.path.basename(os.path.normpath(args.model))
-    slug = "".join(c if c.isalnum() or c in "-_." else "-" for c in raw_slug).strip("-") or "model"
+    slug = (
+        "".join(c if c.isalnum() or c in "-_." else "-" for c in raw_slug).strip("-")
+        or "model"
+    )
     bf16_gguf = os.path.join(out, f"{slug}-Knowledge-BF16.gguf")
     quant_gguf = os.path.join(out, f"{slug}-Knowledge-{args.target_bpw:g}bpw.gguf")
 
     # 1. data prep
     data_cmd = [
         f"{FINETUNE_DIR}/knowledge_data.py",
-        "--out", data_dir,
-        "--wiki", *args.wiki,
-        "--max-per-source", str(args.max_per_source),
+        "--out",
+        data_dir,
+        "--wiki",
+        *args.wiki,
+        "--max-per-source",
+        str(args.max_per_source),
     ]
     if args.sft_root:
         data_cmd += ["--sft-root", args.sft_root]
@@ -140,13 +200,20 @@ def main() -> None:
     if not args.skip_train:
         train_cmd = [
             f"{FINETUNE_DIR}/train_knowledge.py",
-            "--model", args.model,
-            "--train", os.path.join(data_dir, "train.jsonl"),
-            "--val", os.path.join(data_dir, "val.jsonl"),
-            "--out", adapter_dir,
-            "--export-dir", merged_dir,
-            "--max-steps", str(args.max_steps),
-            "--seq-len", str(args.seq_len),
+            "--model",
+            args.model,
+            "--train",
+            os.path.join(data_dir, "train.jsonl"),
+            "--val",
+            os.path.join(data_dir, "val.jsonl"),
+            "--out",
+            adapter_dir,
+            "--export-dir",
+            merged_dir,
+            "--max-steps",
+            str(args.max_steps),
+            "--seq-len",
+            str(args.seq_len),
         ]
         if args.warmup_ratio is not None:
             train_cmd += ["--warmup-ratio", str(args.warmup_ratio)]
@@ -158,7 +225,16 @@ def main() -> None:
             train_cmd += ["--vision"]
         train_summary = run(
             python_for(
-                ["torch", "transformers", "peft", "bitsandbytes", "accelerate", "safetensors", "numpy", "tiktoken"],
+                [
+                    "torch",
+                    "transformers",
+                    "peft",
+                    "bitsandbytes",
+                    "accelerate",
+                    "safetensors",
+                    "numpy",
+                    "tiktoken",
+                ],
                 torch_cu128=True,
             )
             + train_cmd,
@@ -168,30 +244,44 @@ def main() -> None:
     convert_cmd = [
         args.convert_script,
         merged_dir,
-        "--outfile", bf16_gguf,
-        "--outtype", "bf16",
+        "--outfile",
+        bf16_gguf,
+        "--outtype",
+        "bf16",
     ]
     if args.vision:
         convert_cmd += ["--mmproj", os.path.join(merged_dir, "mmproj-F16.gguf")]
-    run(python_for(["torch", "transformers", "numpy", "tiktoken"], torch_cu128=True) + convert_cmd)
+    run(
+        python_for(["torch", "transformers", "numpy", "tiktoken"], torch_cu128=True)
+        + convert_cmd
+    )
 
     # 4. compress + evaluate
     calibration_file = "calibration.txt"
     compress_cmd = [
         f"{COMPRESSION_DIR}/auto_compress.py",
-        "--model", bf16_gguf,
-        "--out", quant_gguf,
-        "--target-bpw", str(args.target_bpw),
-        "--llama-dir", args.llama_dir,
-        "--imatrix", args.imatrix,
+        "--model",
+        bf16_gguf,
+        "--out",
+        quant_gguf,
+        "--target-bpw",
+        str(args.target_bpw),
+        "--llama-dir",
+        args.llama_dir,
+        "--imatrix",
+        args.imatrix,
         "--imatrix-sensitivity",
-        "--calibration", calibration_file,
+        "--calibration",
+        calibration_file,
     ]
     if args.abliterate_direction:
         compress_cmd += [
-            "--abliterate-direction", args.abliterate_direction,
-            "--abliterate-layer", str(args.abliterate_layer),
-            "--abliterate-strength", str(args.abliterate_strength),
+            "--abliterate-direction",
+            args.abliterate_direction,
+            "--abliterate-layer",
+            str(args.abliterate_layer),
+            "--abliterate-strength",
+            str(args.abliterate_strength),
         ]
     compress_summary = run(
         python_for(["numpy"]) + compress_cmd,

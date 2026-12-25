@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests for tools/HosoBench/benchmarks/run_model_matrix.py and the matrix manifest."""
+
 from __future__ import annotations
 
 import contextlib
@@ -14,7 +15,10 @@ from unittest import mock
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 ROOT = Path(__file__).resolve().parents[4]
 BENCH_DIR = ROOT / "tools" / "HosoBench" / "benchmarks"
 sys.path.insert(0, str(BENCH_DIR))
@@ -161,9 +165,11 @@ class PortAndProcessTests(unittest.TestCase):
         proc.pid = 12345
         proc.poll.return_value = 0
         proc.wait.return_value = 0
-        with mock.patch.object(rm.os, "name", "nt"), \
-             mock.patch.object(rm.subprocess, "run") as run, \
-             mock.patch.object(rm, "wait_port_closed", return_value=True) as closed:
+        with (
+            mock.patch.object(rm.os, "name", "nt"),
+            mock.patch.object(rm.subprocess, "run") as run,
+            mock.patch.object(rm, "wait_port_closed", return_value=True) as closed,
+        ):
             result = rm.stop_server(proc, 8099)
         run.assert_called_once()
         args = run.call_args[0][0]
@@ -179,10 +185,12 @@ class PortAndProcessTests(unittest.TestCase):
         proc.pid = 54321
         proc.poll.return_value = 0
         proc.wait.return_value = 0
-        with mock.patch.object(rm.os, "name", "posix"), \
-             mock.patch.object(rm.os, "getpgid", return_value=54321, create=True), \
-             mock.patch.object(rm.os, "killpg", create=True) as killpg, \
-             mock.patch.object(rm, "wait_port_closed", return_value=True):
+        with (
+            mock.patch.object(rm.os, "name", "posix"),
+            mock.patch.object(rm.os, "getpgid", return_value=54321, create=True),
+            mock.patch.object(rm.os, "killpg", create=True) as killpg,
+            mock.patch.object(rm, "wait_port_closed", return_value=True),
+        ):
             result = rm.stop_server(proc, 8099)
         killpg.assert_called_once()
         self.assertEqual(result["method"], "killpg")
@@ -205,12 +213,15 @@ class _FakeProc:
 class SummarySchemaTests(unittest.TestCase):
     def _args(self, out_dir: Path, *extra: str):
         argv = [
-            "--out", str(out_dir),
-            "--limit", "5",
+            "--out",
+            str(out_dir),
+            "--limit",
+            "5",
             "--speed",
             "--tool-calling",
             "--vision-smoke",
-            "--benchmarks", "gsm8k,ifeval_jsonl,bfcl_v3,tool_calling",
+            "--benchmarks",
+            "gsm8k,ifeval_jsonl,bfcl_v3,tool_calling",
             *extra,
         ]
         return rm.build_parser().parse_args(argv)
@@ -221,14 +232,32 @@ class SummarySchemaTests(unittest.TestCase):
             out_path = Path(cmd[cmd.index("--out") + 1])
             out_path.parent.mkdir(parents=True, exist_ok=True)
             results = [
-                {"id": "gsm8k:0", "benchmark": "gsm8k", "task_type": "math",
-                 "score": 1, "error": None, "detail": {}},
-                {"id": "bfcl_v3:0", "benchmark": "bfcl_v3", "task_type": "tool_call",
-                 "score": 1, "error": None, "detail": {},
-                 "tool_calls": [{"id": "c1"}]},
-                {"id": "tool_calling:single_call", "benchmark": "tool_calling",
-                 "task_type": "tool_call", "score": 1, "error": None,
-                 "detail": {}, "tool_calls": [{"id": "c2"}]},
+                {
+                    "id": "gsm8k:0",
+                    "benchmark": "gsm8k",
+                    "task_type": "math",
+                    "score": 1,
+                    "error": None,
+                    "detail": {},
+                },
+                {
+                    "id": "bfcl_v3:0",
+                    "benchmark": "bfcl_v3",
+                    "task_type": "tool_call",
+                    "score": 1,
+                    "error": None,
+                    "detail": {},
+                    "tool_calls": [{"id": "c1"}],
+                },
+                {
+                    "id": "tool_calling:single_call",
+                    "benchmark": "tool_calling",
+                    "task_type": "tool_call",
+                    "score": 1,
+                    "error": None,
+                    "detail": {},
+                    "tool_calls": [{"id": "c2"}],
+                },
             ]
             report = {
                 "model": "test-alias",
@@ -236,8 +265,15 @@ class SummarySchemaTests(unittest.TestCase):
                 "results": results,
             }
             out_path.write_text(json.dumps(report), encoding="utf-8")
-            return {"command": cmd, "returncode": 0, "stdout": "EVAL_DONE\n",
-                    "stderr": "", "timed_out": False, "duration_s": 0.1, "error": None}
+            return {
+                "command": cmd,
+                "returncode": 0,
+                "stdout": "EVAL_DONE\n",
+                "stderr": "",
+                "timed_out": False,
+                "duration_s": 0.1,
+                "error": None,
+            }
         if "eval_suite.py" in cmd_text:
             out_path = Path(cmd[cmd.index("--out") + 1])
             out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -252,15 +288,24 @@ class SummarySchemaTests(unittest.TestCase):
                 "loose_wilson_95": [0.2, 1.0],
             }
             out_path.write_text(json.dumps(result), encoding="utf-8")
-            return {"command": cmd, "returncode": 0, "stdout": "", "stderr": "",
-                    "timed_out": False, "duration_s": 0.1, "error": None}
+            return {
+                "command": cmd,
+                "returncode": 0,
+                "stdout": "",
+                "stderr": "",
+                "timed_out": False,
+                "duration_s": 0.1,
+                "error": None,
+            }
         raise AssertionError(f"unexpected command: {cmd}")
 
     def test_run_matrix_writes_summary_schema_and_cleans_up(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
             matrix = tmp / "matrix.json"
-            matrix.write_text(json.dumps({"models": [_entry(vision="on")]}), encoding="utf-8")
+            matrix.write_text(
+                json.dumps({"models": [_entry(vision="on")]}), encoding="utf-8"
+            )
             out_dir = tmp / "out"
             args = self._args(out_dir)
             fake_proc = _FakeProc()
@@ -268,31 +313,75 @@ class SummarySchemaTests(unittest.TestCase):
 
             def fake_stop(proc, port, **kwargs):
                 cleanup_calls.append(proc.pid)
-                return {"pid": proc.pid, "method": "taskkill", "returncode": 0,
-                        "port_closed": True, "process_gone": True, "errors": []}
+                return {
+                    "pid": proc.pid,
+                    "method": "taskkill",
+                    "returncode": 0,
+                    "port_closed": True,
+                    "process_gone": True,
+                    "errors": [],
+                }
 
-            with mock.patch.object(rm, "port_is_open", return_value=False), \
-                 mock.patch.object(rm, "start_server", return_value=(fake_proc, ["serve"])) as start, \
-                 mock.patch.object(rm, "wait_for_health", return_value=({"status": "ok", "model": "test-alias"}, 1.25)), \
-                 mock.patch.object(rm, "measure_speed", return_value={
-                     "prompt": "p", "max_tokens": 128, "reps": [{"rep": 0, "latency_s": 1.0}],
-                     "errors": [],
-                     "median": {"latency_s": 1.0, "prompt_tokens": 10,
-                                "completion_tokens": 20, "decode_tps": 20.0},
-                 }), \
-                 mock.patch.object(rm, "run_community_bench", return_value={
-                     "status": "ok", "command": ["bench"], "attempts": [],
-                     "returncode": 0, "timed_out": False, "duration_s": 1.0,
-                     "error": None, "log": str(out_dir / "logs" / "test-native-community.log"),
-                     "output_tail": "ok",
-                 }), \
-                 mock.patch.object(rm, "vision_smoke", return_value={
-                     "ok": True, "latency_s": 0.5, "error": None, "response": "red",
-                 }), \
-                 mock.patch.object(rm, "run_command", side_effect=self._fake_run_command), \
-                 mock.patch.object(rm, "stop_server", side_effect=fake_stop), \
-                 mock.patch.object(rm, "collect_hardware", return_value={"gpus": [], "cpu_count": 12}):
-                summary = rm.run_matrix(matrix, args, ROOT)
+            with (
+                mock.patch.object(rm, "port_is_open", return_value=False),
+                mock.patch.object(
+                    rm, "start_server", return_value=(fake_proc, ["serve"])
+                ) as start,
+                mock.patch.object(
+                    rm,
+                    "wait_for_health",
+                    return_value=({"status": "ok", "model": "test-alias"}, 1.25),
+                ),
+                mock.patch.object(
+                    rm,
+                    "measure_speed",
+                    return_value={
+                        "prompt": "p",
+                        "max_tokens": 128,
+                        "reps": [{"rep": 0, "latency_s": 1.0}],
+                        "errors": [],
+                        "median": {
+                            "latency_s": 1.0,
+                            "prompt_tokens": 10,
+                            "completion_tokens": 20,
+                            "decode_tps": 20.0,
+                        },
+                    },
+                ),
+                mock.patch.object(
+                    rm,
+                    "run_community_bench",
+                    return_value={
+                        "status": "ok",
+                        "command": ["bench"],
+                        "attempts": [],
+                        "returncode": 0,
+                        "timed_out": False,
+                        "duration_s": 1.0,
+                        "error": None,
+                        "log": str(out_dir / "logs" / "test-native-community.log"),
+                        "output_tail": "ok",
+                    },
+                ),
+                mock.patch.object(
+                    rm,
+                    "vision_smoke",
+                    return_value={
+                        "ok": True,
+                        "latency_s": 0.5,
+                        "error": None,
+                        "response": "red",
+                    },
+                ),
+                mock.patch.object(
+                    rm, "run_command", side_effect=self._fake_run_command
+                ),
+                mock.patch.object(rm, "stop_server", side_effect=fake_stop),
+                mock.patch.object(
+                    rm, "collect_hardware", return_value={"gpus": [], "cpu_count": 12}
+                ),
+            ):
+                rm.run_matrix(matrix, args, ROOT)
 
             start.assert_called_once()
             self.assertEqual(cleanup_calls, [fake_proc.pid])
@@ -336,18 +425,32 @@ class SummarySchemaTests(unittest.TestCase):
 
             def fake_stop(proc, port, **kwargs):
                 stop_calls.append(proc.pid)
-                return {"pid": proc.pid, "method": "taskkill", "returncode": 0,
-                        "port_closed": True, "process_gone": True, "errors": []}
+                return {
+                    "pid": proc.pid,
+                    "method": "taskkill",
+                    "returncode": 0,
+                    "port_closed": True,
+                    "process_gone": True,
+                    "errors": [],
+                }
 
-            with mock.patch.object(rm, "port_is_open", return_value=False), \
-                 mock.patch.object(rm, "start_server", return_value=(fake_proc, ["serve"])), \
-                 mock.patch.object(rm, "wait_for_health", side_effect=TimeoutError("startup timeout")), \
-                 mock.patch.object(rm, "stop_server", side_effect=fake_stop), \
-                 mock.patch.object(rm, "collect_hardware", return_value={}):
+            with (
+                mock.patch.object(rm, "port_is_open", return_value=False),
+                mock.patch.object(
+                    rm, "start_server", return_value=(fake_proc, ["serve"])
+                ),
+                mock.patch.object(
+                    rm, "wait_for_health", side_effect=TimeoutError("startup timeout")
+                ),
+                mock.patch.object(rm, "stop_server", side_effect=fake_stop),
+                mock.patch.object(rm, "collect_hardware", return_value={}),
+            ):
                 summary = rm.run_matrix(matrix, args, ROOT)
 
             self.assertEqual(stop_calls, [fake_proc.pid, fake_proc.pid])
-            self.assertEqual([r["status"] for r in summary["models"]], ["failed", "failed"])
+            self.assertEqual(
+                [r["status"] for r in summary["models"]], ["failed", "failed"]
+            )
             self.assertIn("startup timeout", summary["models"][0]["startup_error"])
             self.assertIn("startup timeout", summary["models"][1]["startup_error"])
 
@@ -366,18 +469,32 @@ class SummarySchemaTests(unittest.TestCase):
 
             def fake_stop(proc, port, **kwargs):
                 stop_calls.append(proc.pid)
-                return {"pid": proc.pid, "method": "taskkill", "returncode": 0,
-                        "port_closed": False, "process_gone": True, "errors": []}
+                return {
+                    "pid": proc.pid,
+                    "method": "taskkill",
+                    "returncode": 0,
+                    "port_closed": False,
+                    "process_gone": True,
+                    "errors": [],
+                }
 
-            with mock.patch.object(rm, "port_is_open", return_value=False), \
-                 mock.patch.object(rm, "start_server", return_value=(fake_proc, ["serve"])), \
-                 mock.patch.object(rm, "wait_for_health", side_effect=TimeoutError("startup timeout")), \
-                 mock.patch.object(rm, "stop_server", side_effect=fake_stop), \
-                 mock.patch.object(rm, "collect_hardware", return_value={}):
+            with (
+                mock.patch.object(rm, "port_is_open", return_value=False),
+                mock.patch.object(
+                    rm, "start_server", return_value=(fake_proc, ["serve"])
+                ),
+                mock.patch.object(
+                    rm, "wait_for_health", side_effect=TimeoutError("startup timeout")
+                ),
+                mock.patch.object(rm, "stop_server", side_effect=fake_stop),
+                mock.patch.object(rm, "collect_hardware", return_value={}),
+            ):
                 summary = rm.run_matrix(matrix, args, ROOT)
 
             self.assertEqual(stop_calls, [fake_proc.pid])
-            self.assertEqual([r["status"] for r in summary["models"]], ["failed", "skipped"])
+            self.assertEqual(
+                [r["status"] for r in summary["models"]], ["failed", "skipped"]
+            )
             self.assertIn("cleanup failed", summary["models"][1]["errors"][0])
 
     def test_dry_run_never_starts_server(self):
@@ -387,14 +504,29 @@ class SummarySchemaTests(unittest.TestCase):
             matrix.write_text(json.dumps({"models": [_entry()]}), encoding="utf-8")
             out_dir = tmp / "out"
             buf = io.StringIO()
-            with mock.patch.object(rm, "start_server", side_effect=AssertionError("must not start")), \
-                 mock.patch.object(rm, "collect_hardware", return_value={}):
+            with (
+                mock.patch.object(
+                    rm, "start_server", side_effect=AssertionError("must not start")
+                ),
+                mock.patch.object(rm, "collect_hardware", return_value={}),
+            ):
                 with contextlib.redirect_stdout(buf):
-                    rc = rm.main([
-                        "--matrix", str(matrix), "--out", str(out_dir),
-                        "--dry-run", "--benchmarks", "gsm8k,ifeval_jsonl,bfcl_v3,tool_calling",
-                        "--limit", "5", "--speed", "--tool-calling", "--vision-smoke",
-                    ])
+                    rc = rm.main(
+                        [
+                            "--matrix",
+                            str(matrix),
+                            "--out",
+                            str(out_dir),
+                            "--dry-run",
+                            "--benchmarks",
+                            "gsm8k,ifeval_jsonl,bfcl_v3,tool_calling",
+                            "--limit",
+                            "5",
+                            "--speed",
+                            "--tool-calling",
+                            "--vision-smoke",
+                        ]
+                    )
             self.assertEqual(rc, 0)
             output = buf.getvalue()
             self.assertIn("DRY_RUN test-native", output)

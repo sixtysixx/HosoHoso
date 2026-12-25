@@ -7,6 +7,7 @@ The program tests that need a model are gated on a CMake variable, so a helper t
 and no hosted job notices: the import fails only when someone configures that model. This reads the sibling imports
 without running them, so it needs no engine, no model and no GPU.
 """
+
 from __future__ import annotations
 
 import ast
@@ -36,12 +37,20 @@ def main() -> int:
     defined = {name: top_level_names(path) for name, path in modules.items()}
     failures = 0
     for path in sorted(modules.values()):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"), filename=str(path))):
-            if not isinstance(node, ast.ImportFrom) or node.level or node.module not in modules:
+        for node in ast.walk(
+            ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        ):
+            if (
+                not isinstance(node, ast.ImportFrom)
+                or node.level
+                or node.module not in modules
+            ):
                 continue
             for alias in node.names:
                 if alias.name != "*" and alias.name not in defined[node.module]:
-                    print(f"FAIL {path.name}: from {node.module} import {alias.name}: not defined")
+                    print(
+                        f"FAIL {path.name}: from {node.module} import {alias.name}: not defined"
+                    )
                     failures += 1
     if failures:
         print(f"{failures} unresolved sibling import(s)")

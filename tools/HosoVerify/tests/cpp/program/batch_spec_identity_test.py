@@ -9,6 +9,7 @@ first in a single-slot engine, then in one of B slots for B in (2, 4, 8) (`--max
   2. All B slots run concurrently (cold / graph-capture pass) must match the one-slot reference.
   3. All B slots run concurrently a second time in the same engine (warm / graph-replay pass) must match the reference.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -38,7 +39,14 @@ def fixture_ids(fixtures: Path, name: str) -> str:
 class Engine:
     def __init__(self, cmd: list[str], log_path: Path):
         self.log = open(log_path, "w")
-        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log, text=True, bufsize=1)
+        self.p = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=self.log,
+            text=True,
+            bufsize=1,
+        )
         while True:
             line = self.p.stdout.readline()
             if not line:
@@ -68,7 +76,9 @@ class Engine:
             self.log.close()
 
 
-def run_slots(eng: Engine, jobs: list[tuple[int, str]], max_new: int) -> dict[int, list[int]]:
+def run_slots(
+    eng: Engine, jobs: list[tuple[int, str]], max_new: int
+) -> dict[int, list[int]]:
     toks: dict[int, list[int]] = {b: [] for b, _ in jobs}
     live: set[int] = set()
 
@@ -101,7 +111,9 @@ def run_slots(eng: Engine, jobs: list[tuple[int, str]], max_new: int) -> dict[in
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("engine")
     ap.add_argument("model")
     ap.add_argument("--slots", default="2,4,8,16,32,64")
@@ -120,11 +132,26 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="hosohoso_batch_spec_") as tmp:
         tmp_dir = Path(tmp)
         ref_eng = Engine(
-            [args.engine, "--model", args.model, "--serve", flag, "1", "--prompt-cache", "0", *extra],
+            [
+                args.engine,
+                "--model",
+                args.model,
+                "--serve",
+                flag,
+                "1",
+                "--prompt-cache",
+                "0",
+                *extra,
+            ],
             tmp_dir / "ref.log",
         )
         try:
-            ref = {name: run_slots(ref_eng, [(0, fixture_ids(fixtures, name))], args.tokens)[0] for name in PROMPTS}
+            ref = {
+                name: run_slots(
+                    ref_eng, [(0, fixture_ids(fixtures, name))], args.tokens
+                )[0]
+                for name in PROMPTS
+            }
         finally:
             ref_eng.stop()
 
@@ -132,11 +159,23 @@ def main() -> int:
         for n in slot_counts:
             ids = [fixture_ids(fixtures, PROMPTS[j % len(PROMPTS)]) for j in range(n)]
             eng = Engine(
-                [args.engine, "--model", args.model, "--serve", flag, str(n), "--prompt-cache", "0", *extra],
+                [
+                    args.engine,
+                    "--model",
+                    args.model,
+                    "--serve",
+                    flag,
+                    str(n),
+                    "--prompt-cache",
+                    "0",
+                    *extra,
+                ],
                 tmp_dir / f"batch_{n}.log",
             )
             try:
-                alone = [run_slots(eng, [(0, ids[j])], args.tokens)[0] for j in range(n)]
+                alone = [
+                    run_slots(eng, [(0, ids[j])], args.tokens)[0] for j in range(n)
+                ]
                 cold = run_slots(eng, list(enumerate(ids)), args.tokens)
                 warm = run_slots(eng, list(enumerate(ids)), args.tokens)
             finally:
@@ -156,7 +195,9 @@ def main() -> int:
                         f"warm={'ok' if ok_warm else 'DIFF'}"
                     )
             if failures == 0:
-                print(f"{flag} {n} ({args.tokens} tok/slot, alone + cold + warm): IDENTICAL")
+                print(
+                    f"{flag} {n} ({args.tokens} tok/slot, alone + cold + warm): IDENTICAL"
+                )
 
     if failures:
         print(f"batch_spec_identity_test: {failures} slot failures")

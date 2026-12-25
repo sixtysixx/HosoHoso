@@ -2,8 +2,8 @@
 and the dense.index / mtp index row additions, on a synthetic mini qwen4exp pack.
 
     python3 -m unittest discover -s tools/HosoBuild -p 'test_legacy_pack.py'"""
+
 import json
-import struct
 import sys
 import tempfile
 import unittest
@@ -11,8 +11,14 @@ from pathlib import Path
 
 import numpy as np
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -80,11 +86,21 @@ def make_pack(dirpath: Path) -> Path:
                 nm = f"blk.{l}.hc_{p}_{wt}.weight"
                 hc_mats[nm] = rnd(r, c)
                 add_fp8(nm, hc_mats[nm])
-    for nm, (r, c) in (("output_hc_down.weight", (LR, DIM)), ("output_hc_up.weight", (DIM, LR))):
+    for nm, (r, c) in (
+        ("output_hc_down.weight", (LR, DIM)),
+        ("output_hc_up.weight", (DIM, LR)),
+    ):
         hc_mats[nm] = rnd(r, c)
         add_fp8(nm, hc_mats[nm])
-    for pre in ("attn_hyper_connection.", "mlp_hyper_connection.", "hyper_connection_mixer."):
-        for wt, (r, c) in (("input_mix_weight_down", (LR, DIM)), ("input_mix_weight_up", (DIM, LR))):
+    for pre in (
+        "attn_hyper_connection.",
+        "mlp_hyper_connection.",
+        "hyper_connection_mixer.",
+    ):
+        for wt, (r, c) in (
+            ("input_mix_weight_down", (LR, DIM)),
+            ("input_mix_weight_up", (DIM, LR)),
+        ):
             nm = "mtp." + pre + wt + ".weight"
             hc_mats[nm] = rnd(r, c)
             add_fp8(nm, hc_mats[nm])
@@ -98,7 +114,9 @@ def make_pack(dirpath: Path) -> Path:
         off = len(dense_blob)
         raw = bf16_bits(mat).astype("<u2").tobytes()
         dense_blob.extend(raw)
-        dindex.append(f"{name} 0 4 {off} {len(raw)} {off} {len(raw)} {mat.shape[1]} {mat.shape[0]} 0 0 1 0 0 0 0 0 0 0")
+        dindex.append(
+            f"{name} 0 4 {off} {len(raw)} {off} {len(raw)} {mat.shape[1]} {mat.shape[0]} 0 0 1 0 0 0 0 0 0 0"
+        )
 
     for l in range(LAYERS):
         for p in ("attn", "ffn"):
@@ -108,7 +126,11 @@ def make_pack(dirpath: Path) -> Path:
             dense_add(f"blk.{l}.hc_{p}_norm.weight", rnd(1, DIM))
     dense_add("token_embd.weight", rnd(8, EMBD))
     pool = len(dense_blob)
-    dtext = f"# dense index v3\n# align 64 pool {pool} tensors {len(dindex)}\n" + "\n".join(dindex) + "\n"
+    dtext = (
+        f"# dense index v3\n# align 64 pool {pool} tensors {len(dindex)}\n"
+        + "\n".join(dindex)
+        + "\n"
+    )
 
     mtp_blob = bytearray()
     mindex = []
@@ -131,10 +153,15 @@ def make_pack(dirpath: Path) -> Path:
     di8_blob = bytearray()
     di8_tensors = {}
     di8_mats = {}
-    for nm, (o, i) in ((f"blk.0.attn_gate.weight", (128, EMBD)), ("blk.1.ssm_out.weight", (EMBD, 128))):
+    for nm, (o, i) in (
+        ("blk.0.attn_gate.weight", (128, EMBD)),
+        ("blk.1.ssm_out.weight", (EMBD, 128)),
+    ):
         wmat = rnd(o, i)
         scale = (np.abs(wmat).max(axis=1) / 127.0).astype(np.float32)
-        codes = np.clip(np.rint(wmat / np.where(scale > 0, scale, 1)[:, None]), -127, 127).astype(np.int8)
+        codes = np.clip(
+            np.rint(wmat / np.where(scale > 0, scale, 1)[:, None]), -127, 127
+        ).astype(np.int8)
         coff = len(di8_blob)
         di8_blob.extend(codes.tobytes())
         soff = len(di8_blob)
@@ -142,13 +169,21 @@ def make_pack(dirpath: Path) -> Path:
         soff = len(di8_blob)
         di8_blob.extend(scale.astype("<f4").tobytes())
         di8_blob.extend(np.zeros((-len(di8_blob)) % 256, np.uint8).tobytes())
-        di8_tensors[nm] = {"offset": coff, "in": i, "out": o, "scales_offset": soff, "scales_zero": 0}
+        di8_tensors[nm] = {
+            "offset": coff,
+            "in": i,
+            "out": o,
+            "scales_offset": soff,
+            "scales_zero": 0,
+        }
         di8_mats[nm] = (codes, scale)
 
     # head_i8
     head_w = rnd(16, EMBD)
     hscale = (np.abs(head_w).max(axis=1) / 127.0).astype(np.float32)
-    hcodes = np.clip(np.rint(head_w / np.where(hscale > 0, hscale, 1)[:, None]), -127, 127).astype(np.int8)
+    hcodes = np.clip(
+        np.rint(head_w / np.where(hscale > 0, hscale, 1)[:, None]), -127, 127
+    ).astype(np.int8)
     hblob = bytearray(hcodes.tobytes())
     hblob.extend(np.zeros((-len(hblob)) % 256, np.uint8).tobytes())
     hsoff = len(hblob)
@@ -163,7 +198,12 @@ def make_pack(dirpath: Path) -> Path:
         off = len(df_blob)
         raw = arr_bf16.tobytes()
         df_blob.extend(raw)
-        df_tensors[name] = {"shape": shape, "offset": off, "bytes": len(raw), "type": dtype}
+        df_tensors[name] = {
+            "shape": shape,
+            "offset": off,
+            "bytes": len(raw),
+            "type": dtype,
+        }
 
     fc = rnd(EMBD, EMBD * len(targets))
     # fc stored Q8_0 in this pack shape? the fixture stores BF16 fc split per rules; store Q8_0 via legacy dequant path:
@@ -171,18 +211,45 @@ def make_pack(dirpath: Path) -> Path:
     df_add("hidden_norm.weight", bf16_bits(rnd(1, EMBD)).ravel(), "BF16", [EMBD])
     df_add("norm.weight", bf16_bits(rnd(1, EMBD)).ravel(), "BF16", [EMBD])
     for l in range(2):
-        for suf, (r, c) in (("self_attn.q_proj.weight", (256, EMBD)), ("self_attn.k_proj.weight", (32, EMBD)),
-                            ("self_attn.v_proj.weight", (32, EMBD)), ("self_attn.o_proj.weight", (EMBD, 256)),
-                            ("mlp.gate_proj.weight", (128, EMBD)), ("mlp.up_proj.weight", (128, EMBD)),
-                            ("mlp.down_proj.weight", (EMBD, 128))):
+        for suf, (r, c) in (
+            ("self_attn.q_proj.weight", (256, EMBD)),
+            ("self_attn.k_proj.weight", (32, EMBD)),
+            ("self_attn.v_proj.weight", (32, EMBD)),
+            ("self_attn.o_proj.weight", (EMBD, 256)),
+            ("mlp.gate_proj.weight", (128, EMBD)),
+            ("mlp.up_proj.weight", (128, EMBD)),
+            ("mlp.down_proj.weight", (EMBD, 128)),
+        ):
             df_add(f"layers.{l}.{suf}", bf16_bits(rnd(r, c)), "BF16", [r, c])
-        df_add(f"layers.{l}.input_layernorm.weight", bf16_bits(rnd(1, EMBD)).ravel(), "BF16", [EMBD])
-        df_add(f"layers.{l}.post_attention_layernorm.weight", bf16_bits(rnd(1, EMBD)).ravel(), "BF16", [EMBD])
-        df_add(f"layers.{l}.self_attn.q_norm.weight", bf16_bits(rnd(1, 128)).ravel(), "BF16", [128])
-        df_add(f"layers.{l}.self_attn.k_norm.weight", bf16_bits(rnd(1, 128)).ravel(), "BF16", [128])
+        df_add(
+            f"layers.{l}.input_layernorm.weight",
+            bf16_bits(rnd(1, EMBD)).ravel(),
+            "BF16",
+            [EMBD],
+        )
+        df_add(
+            f"layers.{l}.post_attention_layernorm.weight",
+            bf16_bits(rnd(1, EMBD)).ravel(),
+            "BF16",
+            [EMBD],
+        )
+        df_add(
+            f"layers.{l}.self_attn.q_norm.weight",
+            bf16_bits(rnd(1, 128)).ravel(),
+            "BF16",
+            [128],
+        )
+        df_add(
+            f"layers.{l}.self_attn.k_norm.weight",
+            bf16_bits(rnd(1, 128)).ravel(),
+            "BF16",
+            [128],
+        )
 
     meta = {
-        "format": "hosohoso", "version": 2, "name": "mini",
+        "format": "hosohoso",
+        "version": 2,
+        "name": "mini",
         "gguf_kv": {
             "general.architecture": "qwen4exp",
             "qwen4exp.block_count": LAYERS,
@@ -191,15 +258,49 @@ def make_pack(dirpath: Path) -> Path:
             "qwen4exp.hyper_connection.low_rank": LR,
         },
         "tensors": {},
-        "hc_fp8": {"section": "hc_fp8", "bytes": len(blob), "align": 256, "scale": "bf16",
-                    "codes": "E4M3FN [rows][cols] row-major", "scales": "BF16 [rows]", "tensors": fp8_tensors},
-        "dense_i8": {"section": "dense_i8", "bytes": len(di8_blob), "tensors": di8_tensors},
-        "head_i8": {"section": "head_i8", "bytes": len(hblob), "in": EMBD, "out": 16, "align": 256,
-                    "scales_offset": hsoff, "scale": "fp32"},
-        "dflash2": {"section": "dflash2", "format": "tensors", "layers": 2, "block": 8,
-                    "mask_token_id": 248077, "target_layers": targets, "window": 2048, "causal": True,
-                    "heads": 16, "kv_heads": 2, "head_dim": 128, "ff": 128, "rope_theta": 10000000.0,
-                    "eps": 1e-6, "conv_group": 16, "rank": 256, "top_k": 16, "tensors": df_tensors},
+        "hc_fp8": {
+            "section": "hc_fp8",
+            "bytes": len(blob),
+            "align": 256,
+            "scale": "bf16",
+            "codes": "E4M3FN [rows][cols] row-major",
+            "scales": "BF16 [rows]",
+            "tensors": fp8_tensors,
+        },
+        "dense_i8": {
+            "section": "dense_i8",
+            "bytes": len(di8_blob),
+            "tensors": di8_tensors,
+        },
+        "head_i8": {
+            "section": "head_i8",
+            "bytes": len(hblob),
+            "in": EMBD,
+            "out": 16,
+            "align": 256,
+            "scales_offset": hsoff,
+            "scale": "fp32",
+        },
+        "dflash2": {
+            "section": "dflash2",
+            "format": "tensors",
+            "layers": 2,
+            "block": 8,
+            "mask_token_id": 248077,
+            "target_layers": targets,
+            "window": 2048,
+            "causal": True,
+            "heads": 16,
+            "kv_heads": 2,
+            "head_dim": 128,
+            "ff": 128,
+            "rope_theta": 10000000.0,
+            "eps": 1e-6,
+            "conv_group": 16,
+            "rank": 256,
+            "top_k": 16,
+            "tensors": df_tensors,
+        },
     }
 
     w.add_bytes("dense", bytes(dense_blob))
@@ -213,7 +314,12 @@ def make_pack(dirpath: Path) -> Path:
     w.add_bytes("dflash2", bytes(df_blob))
     w.add_bytes("meta", json.dumps(meta).encode())
     w.close()
-    return path, {"hc": hc_mats, "inj": inj_mats, "di8": di8_mats, "head": (hcodes, hscale)}
+    return path, {
+        "hc": hc_mats,
+        "inj": inj_mats,
+        "di8": di8_mats,
+        "head": (hcodes, hscale),
+    }
 
 
 class TestLegacyPack(unittest.TestCase):
@@ -232,6 +338,7 @@ class TestLegacyPack(unittest.TestCase):
     def adapt(self):
         class A:
             pass
+
         a = A()
         a.into = str(self.pack)
         a.undo_dir = str(self.undo)
@@ -241,7 +348,13 @@ class TestLegacyPack(unittest.TestCase):
         self.adapt()
         m = ModelFile(str(self.pack))
         meta = json.loads(m.read("meta"))
-        for sec in ("hc8", "gguf_extra", "dflash2/data", "dense.index", "mtp/dense.index"):
+        for sec in (
+            "hc8",
+            "gguf_extra",
+            "dflash2/data",
+            "dense.index",
+            "mtp/dense.index",
+        ):
             self.assertTrue(m.verify(sec), sec)
         # hc8 covers every required matrix
         table = H.read_table(m.read("hc8"))
@@ -279,11 +392,12 @@ class TestLegacyPack(unittest.TestCase):
         self.assertEqual(len(blob), rows * cols + rows * srow * 2)
         # inject comes from bf16 dense: must equal hc8.quantize of the source matrix bit for bit
         inj = self.mats["inj"]["blk.0.hc_attn_inject.weight"]
-        self.assertEqual(table["blk.0.hc_attn_inject.weight"][3], H.quantize(bf16_bits(inj)))
+        self.assertEqual(
+            table["blk.0.hc_attn_inject.weight"][3], H.quantize(bf16_bits(inj))
+        )
 
     def test_idempotent_second_run(self):
         self.adapt()
-        size1 = self.pack.stat().st_size
         # second run: hc8/gguf_extra/dflash2 already present -> no-op appends; must not die
         self.adapt()
         m = ModelFile(str(self.pack))

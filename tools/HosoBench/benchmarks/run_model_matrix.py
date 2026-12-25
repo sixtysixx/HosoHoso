@@ -13,6 +13,7 @@ Usage:
         --limit 50 --speed --tool-calling --vision-smoke
     python tools/HosoBench/benchmarks/run_model_matrix.py --matrix data/benchmarks/model_matrix.json --dry-run
 """
+
 from __future__ import annotations
 
 import argparse
@@ -22,7 +23,6 @@ import json
 import os
 import platform
 import re
-import shutil
 import signal
 import socket
 import statistics
@@ -122,7 +122,11 @@ def validate_manifest(data: dict) -> dict:
         if not isinstance(entry["alias"], str) or not entry["alias"].strip():
             raise ValueError(f"{where}: alias must be a non-empty string")
         max_context = entry["max_context"]
-        if isinstance(max_context, bool) or not isinstance(max_context, int) or max_context <= 0:
+        if (
+            isinstance(max_context, bool)
+            or not isinstance(max_context, int)
+            or max_context <= 0
+        ):
             raise ValueError(f"{where}: max_context must be a positive integer")
         if not isinstance(entry["benchmarks"], list) or not all(
             isinstance(b, str) for b in entry["benchmarks"]
@@ -222,7 +226,9 @@ def wait_port_closed(port: int, host: str = "127.0.0.1", timeout: float = 30.0) 
     return not port_is_open(port, host, timeout=0.3)
 
 
-def http_json(url: str, method: str = "GET", body: dict | None = None, timeout: float = 60.0):
+def http_json(
+    url: str, method: str = "GET", body: dict | None = None, timeout: float = 60.0
+):
     data = None
     headers = {"Accept": "application/json"}
     if body is not None:
@@ -257,7 +263,9 @@ def start_server(entry: dict, config_path: Path, log_path: Path, repo_root: Path
     return proc, command
 
 
-def stop_server(proc, port: int, host: str = "127.0.0.1", timeout: float = 30.0) -> dict:
+def stop_server(
+    proc, port: int, host: str = "127.0.0.1", timeout: float = 30.0
+) -> dict:
     result = {
         "pid": getattr(proc, "pid", None),
         "method": None,
@@ -324,7 +332,9 @@ def wait_for_health(
             if code is not None:
                 tail = ""
                 if log_path and log_path.is_file():
-                    tail = log_path.read_text(encoding="utf-8", errors="replace")[-1500:]
+                    tail = log_path.read_text(encoding="utf-8", errors="replace")[
+                        -1500:
+                    ]
                 raise RuntimeError(
                     f"server exited early with code {code}: {tail.strip()}"
                 )
@@ -355,18 +365,28 @@ SPEED_PROMPT = (
 )
 
 
-def _decode_tokens_per_second(usage: dict, timings: dict, latency_s: float, completion_tokens):
+def _decode_tokens_per_second(
+    usage: dict, timings: dict, latency_s: float, completion_tokens
+):
     if isinstance(timings, dict):
         for key in ("predicted_per_second", "decode_tps"):
             value = timings.get(key)
             if isinstance(value, (int, float)) and value > 0:
                 return float(value)
         predicted_ms = timings.get("predicted_ms")
-        if isinstance(predicted_ms, (int, float)) and predicted_ms > 0 and completion_tokens:
+        if (
+            isinstance(predicted_ms, (int, float))
+            and predicted_ms > 0
+            and completion_tokens
+        ):
             return float(completion_tokens) / (float(predicted_ms) / 1000.0)
         generated = timings.get("generated")
         decode_ms = timings.get("decode_ms")
-        if isinstance(generated, (int, float)) and isinstance(decode_ms, (int, float)) and decode_ms > 0:
+        if (
+            isinstance(generated, (int, float))
+            and isinstance(decode_ms, (int, float))
+            and decode_ms > 0
+        ):
             return float(generated) / (float(decode_ms) / 1000.0)
     if completion_tokens and latency_s > 0:
         return float(completion_tokens) / latency_s
@@ -402,31 +422,33 @@ def measure_speed(
             decode_tps = _decode_tokens_per_second(
                 usage, timings, latency, completion_tokens
             )
-            records.append({
-                "rep": rep,
-                "status": status,
-                "latency_s": round(latency, 4),
-                "prompt_tokens": prompt_tokens,
-                "completion_tokens": completion_tokens,
-                "decode_tps": round(decode_tps, 3) if decode_tps is not None else None,
-                "usage": usage,
-                "timings": timings,
-            })
+            records.append(
+                {
+                    "rep": rep,
+                    "status": status,
+                    "latency_s": round(latency, 4),
+                    "prompt_tokens": prompt_tokens,
+                    "completion_tokens": completion_tokens,
+                    "decode_tps": round(decode_tps, 3)
+                    if decode_tps is not None
+                    else None,
+                    "usage": usage,
+                    "timings": timings,
+                }
+            )
         except Exception as exc:  # noqa: BLE001
             latency = time.monotonic() - started
             errors.append(f"rep {rep}: {exc}")
-            records.append({
-                "rep": rep,
-                "latency_s": round(latency, 4),
-                "error": str(exc),
-            })
+            records.append(
+                {
+                    "rep": rep,
+                    "latency_s": round(latency, 4),
+                    "error": str(exc),
+                }
+            )
 
     def median_of(key: str):
-        values = [
-            r[key]
-            for r in records
-            if isinstance(r.get(key), (int, float))
-        ]
+        values = [r[key] for r in records if isinstance(r.get(key), (int, float))]
         return round(statistics.median(values), 4) if values else None
 
     return {
@@ -445,6 +467,7 @@ def measure_speed(
 
 def _make_png(width: int = 64, height: int = 64) -> bytes:
     """A deterministic RGB PNG for the vision smoke test (stdlib only)."""
+
     def chunk(kind: bytes, payload: bytes) -> bytes:
         return (
             struct.pack(">I", len(payload))
@@ -471,16 +494,18 @@ def vision_smoke(base_url: str, model: str, timeout: float = 300.0) -> dict:
     image_b64 = base64.b64encode(_make_png()).decode("ascii")
     body = {
         "model": model,
-        "messages": [{
-            "role": "user",
-            "content": [
-                {"type": "text", "text": "Describe this image in one word."},
-                {
-                    "type": "image_url",
-                    "image_url": {"url": f"data:image/png;base64,{image_b64}"},
-                },
-            ],
-        }],
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "Describe this image in one word."},
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/png;base64,{image_b64}"},
+                    },
+                ],
+            }
+        ],
         "max_tokens": 256,
         "reasoning_effort": "low",
         "temperature": 0.0,
@@ -496,8 +521,12 @@ def vision_smoke(base_url: str, model: str, timeout: float = 300.0) -> dict:
         )
         latency = time.monotonic() - started
         if isinstance(data, dict) and data.get("error"):
-            return {"ok": False, "latency_s": round(latency, 4),
-                    "error": str(data["error"]), "response": None}
+            return {
+                "ok": False,
+                "latency_s": round(latency, 4),
+                "error": str(data["error"]),
+                "response": None,
+            }
         choice = ((data or {}).get("choices") or [{}])[0]
         message = choice.get("message") or {}
         content = message.get("content")
@@ -511,8 +540,12 @@ def vision_smoke(base_url: str, model: str, timeout: float = 300.0) -> dict:
         }
     except Exception as exc:  # noqa: BLE001
         latency = time.monotonic() - started
-        return {"ok": False, "latency_s": round(latency, 4),
-                "error": str(exc), "response": None}
+        return {
+            "ok": False,
+            "latency_s": round(latency, 4),
+            "error": str(exc),
+            "response": None,
+        }
 
 
 # ---------------------------------------------------------------------------
@@ -561,18 +594,25 @@ def run_command(command: list[str], cwd: Path, timeout: float) -> dict:
         }
 
 
-def run_llama_bench(entry: dict, repo_root: Path, out_dir: Path, timeout: float) -> dict:
+def run_llama_bench(
+    entry: dict, repo_root: Path, out_dir: Path, timeout: float
+) -> dict:
     model_path = resolve_model_path(entry, repo_root)
     dest_dir = out_dir / "llama-bench"
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / f"{entry['tag']}.json"
     command = [
         str(LLAMA_BENCH),
-        "-m", str(model_path),
-        "-p", "512",
-        "-n", "128",
-        "-r", "3",
-        "-o", "json",
+        "-m",
+        str(model_path),
+        "-p",
+        "512",
+        "-n",
+        "128",
+        "-r",
+        "3",
+        "-o",
+        "json",
     ]
     result = run_command(command, repo_root, timeout)
     dest.write_text(result["stdout"], encoding="utf-8")
@@ -583,44 +623,58 @@ def run_llama_bench(entry: dict, repo_root: Path, out_dir: Path, timeout: float)
         except json.JSONDecodeError as exc:
             result["error"] = f"llama-bench JSON parse error: {exc}"
     return {
-        "status": "ok" if result["returncode"] == 0 else (
-            "timeout" if result["timed_out"] else "error"
-        ),
+        "status": "ok"
+        if result["returncode"] == 0
+        else ("timeout" if result["timed_out"] else "error"),
         "command": command,
         "returncode": result["returncode"],
         "timed_out": result["timed_out"],
         "duration_s": result["duration_s"],
-        "error": result["error"] or (result["stderr"][-1000:] if result["returncode"] else None),
+        "error": result["error"]
+        or (result["stderr"][-1000:] if result["returncode"] else None),
         "path": str(dest),
         "results": parsed,
     }
 
 
-def run_community_bench(entry: dict, repo_root: Path, out_dir: Path, timeout: float) -> dict:
+def run_community_bench(
+    entry: dict, repo_root: Path, out_dir: Path, timeout: float
+) -> dict:
     model_path = resolve_model_path(entry, repo_root)
     logs_dir = out_dir / "logs"
     logs_dir.mkdir(parents=True, exist_ok=True)
     base_command = [
         str(BENCH_BIN),
         "--community",
-        "--model", str(model_path),
-        "--submitter", "hosohoso",
-        "--community-dir", str(repo_root / "results" / "community"),
-        "--fixtures", str(repo_root / "data" / "bench"),
-        "--logs", str(logs_dir),
-        "--power-label", "4080S",
+        "--model",
+        str(model_path),
+        "--submitter",
+        "hosohoso",
+        "--community-dir",
+        str(repo_root / "results" / "community"),
+        "--fixtures",
+        str(repo_root / "data" / "bench"),
+        "--logs",
+        str(logs_dir),
+        "--power-label",
+        "4080S",
     ]
     result = run_command(base_command, repo_root, timeout)
     command = base_command
-    attempts = [{
-        "command": base_command,
-        "returncode": result["returncode"],
-        "timed_out": result["timed_out"],
-        "error": result["error"],
-        "stderr_tail": result["stderr"][-500:],
-    }]
+    attempts = [
+        {
+            "command": base_command,
+            "returncode": result["returncode"],
+            "timed_out": result["timed_out"],
+            "error": result["error"],
+            "stderr_tail": result["stderr"][-500:],
+        }
+    ]
     combined = result["stdout"] + result["stderr"]
-    if result["returncode"] not in (0, None) and "--power-label is for an integrated GPU" in combined:
+    if (
+        result["returncode"] not in (0, None)
+        and "--power-label is for an integrated GPU" in combined
+    ):
         fallback = []
         skip = False
         for word in base_command:
@@ -633,20 +687,25 @@ def run_community_bench(entry: dict, repo_root: Path, out_dir: Path, timeout: fl
             fallback.append(word)
         result = run_command(fallback, repo_root, timeout)
         command = fallback
-        attempts.append({
-            "command": fallback,
-            "returncode": result["returncode"],
-            "timed_out": result["timed_out"],
-            "error": result["error"],
-            "stderr_tail": result["stderr"][-500:],
-        })
+        attempts.append(
+            {
+                "command": fallback,
+                "returncode": result["returncode"],
+                "timed_out": result["timed_out"],
+                "error": result["error"],
+                "stderr_tail": result["stderr"][-500:],
+            }
+        )
     log_path = logs_dir / f"{entry['tag']}-community.log"
     log_path.write_text(
-        result["stdout"] + ("\n--- stderr ---\n" + result["stderr"] if result["stderr"] else ""),
+        result["stdout"]
+        + ("\n--- stderr ---\n" + result["stderr"] if result["stderr"] else ""),
         encoding="utf-8",
     )
-    status = "ok" if result["returncode"] == 0 else (
-        "timeout" if result["timed_out"] else "error"
+    status = (
+        "ok"
+        if result["returncode"] == 0
+        else ("timeout" if result["timed_out"] else "error")
     )
     return {
         "status": status,
@@ -655,9 +714,8 @@ def run_community_bench(entry: dict, repo_root: Path, out_dir: Path, timeout: fl
         "returncode": result["returncode"],
         "timed_out": result["timed_out"],
         "duration_s": result["duration_s"],
-        "error": result["error"] or (
-            result["stderr"][-1000:] if result["returncode"] else None
-        ),
+        "error": result["error"]
+        or (result["stderr"][-1000:] if result["returncode"] else None),
         "log": str(log_path),
         "output_tail": result["stdout"][-2000:],
     }
@@ -671,7 +729,9 @@ def _parse_ppl(text: str):
     return float(matches[-1]) if matches else None
 
 
-def run_ppl_checks(entry: dict, repo_root: Path, out_dir: Path, timeout: float) -> tuple[dict | None, dict | None]:
+def run_ppl_checks(
+    entry: dict, repo_root: Path, out_dir: Path, timeout: float
+) -> tuple[dict | None, dict | None]:
     model_path = resolve_model_path(entry, repo_root)
     ppl_row = None
     quality_row = None
@@ -686,19 +746,23 @@ def run_ppl_checks(entry: dict, repo_root: Path, out_dir: Path, timeout: float) 
                 cal_path = fallback
         command = [
             str(LLAMA_PPL),
-            "-m", str(model_path),
-            "-f", str(cal_path),
-            "-c", "2048",
-            "-ngl", "99",
+            "-m",
+            str(model_path),
+            "-f",
+            str(cal_path),
+            "-c",
+            "2048",
+            "-ngl",
+            "99",
         ]
         result = run_command(command, repo_root, timeout)
         text = result["stdout"] + "\n" + result["stderr"]
         log_path.write_text(text, encoding="utf-8")
         ppl = _parse_ppl(text) if result["returncode"] == 0 else None
         ppl_row = {
-            "status": "ok" if result["returncode"] == 0 else (
-                "timeout" if result["timed_out"] else "error"
-            ),
+            "status": "ok"
+            if result["returncode"] == 0
+            else ("timeout" if result["timed_out"] else "error"),
             "ppl": ppl,
             "command": command,
             "returncode": result["returncode"],
@@ -718,18 +782,24 @@ def run_ppl_checks(entry: dict, repo_root: Path, out_dir: Path, timeout: float) 
             logs_dir.mkdir(parents=True, exist_ok=True)
             command = [
                 str(BENCH_BIN),
-                "--engine", str(BIN),
-                "--model", str(model_path),
-                "--quality", str(reference),
-                "--logs", str(logs_dir),
+                "--engine",
+                str(BIN),
+                "--model",
+                str(model_path),
+                "--quality",
+                str(reference),
+                "--logs",
+                str(logs_dir),
             ]
             result = run_command(command, repo_root, timeout)
             log_path = logs_dir / f"{entry['tag']}-quality.log"
-            log_path.write_text(result["stdout"] + "\n" + result["stderr"], encoding="utf-8")
+            log_path.write_text(
+                result["stdout"] + "\n" + result["stderr"], encoding="utf-8"
+            )
             quality_row = {
-                "status": "ok" if result["returncode"] == 0 else (
-                    "timeout" if result["timed_out"] else "error"
-                ),
+                "status": "ok"
+                if result["returncode"] == 0
+                else ("timeout" if result["timed_out"] else "error"),
                 "command": command,
                 "reference": str(reference),
                 "returncode": result["returncode"],
@@ -779,7 +849,9 @@ def benchmark_selection(entry: dict, args) -> list[str]:
     return selected
 
 
-def build_commands(entry: dict, args, repo_root: Path, out_dir: Path, base_url: str) -> dict:
+def build_commands(
+    entry: dict, args, repo_root: Path, out_dir: Path, base_url: str
+) -> dict:
     selected = benchmark_selection(entry, args)
     generic = [b for b in selected if b in GENERIC_BENCHMARKS]
     eval_suite = [b for b in selected if b in EVAL_SUITE_BENCHMARKS]
@@ -795,11 +867,16 @@ def build_commands(entry: dict, args, repo_root: Path, out_dir: Path, base_url: 
         cmd = [
             str(python_binary()),
             str(repo_root / "tools" / "benchmarks" / "run_benchmarks.py"),
-            "--base-url", base_url.rstrip("/") + "/v1",
-            "--model", entry["alias"],
-            "--datasets", ",".join(generic),
-            "--limit", str(limit),
-            "--out", str(out_dir / "eval" / f"{entry['tag']}.json"),
+            "--base-url",
+            base_url.rstrip("/") + "/v1",
+            "--model",
+            entry["alias"],
+            "--datasets",
+            ",".join(generic),
+            "--limit",
+            str(limit),
+            "--out",
+            str(out_dir / "eval" / f"{entry['tag']}.json"),
         ]
         if max_tokens:
             cmd += ["--max-tokens", str(max_tokens)]
@@ -809,12 +886,18 @@ def build_commands(entry: dict, args, repo_root: Path, out_dir: Path, base_url: 
         cmd = [
             str(python_binary()),
             str(repo_root / "scripts" / "eval_suite.py"),
-            "--bench", bench,
-            "--tag", entry["tag"],
-            "--model", entry["alias"],
-            "--base-url", base_url,
-            "--limit", str(limit),
-            "--out", str(out_dir / "eval" / f"{entry['tag']}_{bench}.json"),
+            "--bench",
+            bench,
+            "--tag",
+            entry["tag"],
+            "--model",
+            entry["alias"],
+            "--base-url",
+            base_url,
+            "--limit",
+            str(limit),
+            "--out",
+            str(out_dir / "eval" / f"{entry['tag']}_{bench}.json"),
         ]
         if max_tokens:
             cmd += ["--max-tokens", str(max_tokens)]
@@ -823,21 +906,32 @@ def build_commands(entry: dict, args, repo_root: Path, out_dir: Path, base_url: 
         commands["hosohoso_bench"] = [
             str(BENCH_BIN),
             "--community",
-            "--model", str(model_path),
-            "--submitter", "hosohoso",
-            "--community-dir", str(repo_root / "results" / "community"),
-            "--fixtures", str(repo_root / "data" / "bench"),
-            "--logs", str(out_dir / "logs"),
-            "--power-label", "4080S",
+            "--model",
+            str(model_path),
+            "--submitter",
+            "hosohoso",
+            "--community-dir",
+            str(repo_root / "results" / "community"),
+            "--fixtures",
+            str(repo_root / "data" / "bench"),
+            "--logs",
+            str(out_dir / "logs"),
+            "--power-label",
+            "4080S",
         ]
     else:
         commands["llama_bench"] = [
             str(LLAMA_BENCH),
-            "-m", str(model_path),
-            "-p", "512",
-            "-n", "128",
-            "-r", "3",
-            "-o", "json",
+            "-m",
+            str(model_path),
+            "-p",
+            "512",
+            "-n",
+            "128",
+            "-r",
+            "3",
+            "-o",
+            "json",
         ]
     return commands
 
@@ -849,7 +943,8 @@ def _aggregate_generic_report(report: dict) -> tuple[dict, dict]:
     for record in report.get("results") or []:
         bench = record.get("benchmark") or "unknown"
         bucket = by_benchmark.setdefault(
-            bench, {"total": 0, "scored": 0, "correct": 0, "errors": 0, "accuracy": None}
+            bench,
+            {"total": 0, "scored": 0, "correct": 0, "errors": 0, "accuracy": None},
         )
         bucket["total"] += 1
         if record.get("error") is not None:
@@ -862,13 +957,15 @@ def _aggregate_generic_report(report: dict) -> tuple[dict, dict]:
             tool_scored += 1 if record.get("score") is not None else 0
             tool_correct += 1 if record.get("score") == 1 else 0
         if bench == "tool_calling":
-            tool_cases.append({
-                "id": record.get("id"),
-                "score": record.get("score"),
-                "detail": record.get("detail"),
-                "tool_calls": record.get("tool_calls"),
-                "error": record.get("error"),
-            })
+            tool_cases.append(
+                {
+                    "id": record.get("id"),
+                    "score": record.get("score"),
+                    "detail": record.get("detail"),
+                    "tool_calls": record.get("tool_calls"),
+                    "error": record.get("error"),
+                }
+            )
     for bucket in by_benchmark.values():
         bucket["accuracy"] = (
             bucket["correct"] / bucket["scored"] if bucket["scored"] else None
@@ -888,6 +985,7 @@ def _aggregate_generic_report(report: dict) -> tuple[dict, dict]:
 def _total_ram_gb():
     try:
         if os.name == "nt":
+
             class MEMORYSTATUSEX(ctypes.Structure):
                 _fields_ = [
                     ("dwLength", ctypes.c_ulong),
@@ -900,13 +998,14 @@ def _total_ram_gb():
                     ("ullAvailVirtual", ctypes.c_ulonglong),
                     ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
                 ]
+
             stat = MEMORYSTATUSEX()
             stat.dwLength = ctypes.sizeof(stat)
             ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat))
-            return round(stat.ullTotalPhys / (1024 ** 3), 1)
+            return round(stat.ullTotalPhys / (1024**3), 1)
         pages = os.sysconf("SC_PHYS_PAGES")
         page_size = os.sysconf("SC_PAGE_SIZE")
-        return round(pages * page_size / (1024 ** 3), 1)
+        return round(pages * page_size / (1024**3), 1)
     except Exception:  # noqa: BLE001
         return None
 
@@ -923,20 +1022,27 @@ def collect_hardware(repo_root: Path) -> dict:
     }
     try:
         proc = subprocess.run(
-            ["nvidia-smi", "--query-gpu=name,memory.total,driver_version,power.limit",
-             "--format=csv,noheader"],
-            capture_output=True, text=True, timeout=20,
+            [
+                "nvidia-smi",
+                "--query-gpu=name,memory.total,driver_version,power.limit",
+                "--format=csv,noheader",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=20,
         )
         if proc.returncode == 0:
             for line in proc.stdout.splitlines():
                 parts = [p.strip() for p in line.split(",")]
                 if parts and parts[0]:
-                    info["gpus"].append({
-                        "name": parts[0],
-                        "memory_total": parts[1] if len(parts) > 1 else None,
-                        "driver_version": parts[2] if len(parts) > 2 else None,
-                        "power_limit": parts[3] if len(parts) > 3 else None,
-                    })
+                    info["gpus"].append(
+                        {
+                            "name": parts[0],
+                            "memory_total": parts[1] if len(parts) > 1 else None,
+                            "driver_version": parts[2] if len(parts) > 2 else None,
+                            "power_limit": parts[3] if len(parts) > 3 else None,
+                        }
+                    )
     except Exception as exc:  # noqa: BLE001
         info["gpu_error"] = str(exc)
     try:
@@ -944,7 +1050,9 @@ def collect_hardware(repo_root: Path) -> dict:
             [str(BIN), "--version"], capture_output=True, text=True, timeout=20
         )
         if proc.returncode == 0:
-            info["hosohoso_version"] = proc.stdout.strip().splitlines()[0] if proc.stdout.strip() else None
+            info["hosohoso_version"] = (
+                proc.stdout.strip().splitlines()[0] if proc.stdout.strip() else None
+            )
     except Exception:  # noqa: BLE001
         pass
     return info
@@ -988,17 +1096,23 @@ def _row_base(entry: dict) -> dict:
     }
 
 
-def dry_run_entry(entry: dict, args, repo_root: Path, out_dir: Path, base_url: str) -> None:
+def dry_run_entry(
+    entry: dict, args, repo_root: Path, out_dir: Path, base_url: str
+) -> None:
     commands = build_commands(entry, args, repo_root, out_dir, base_url)
     print(f"DRY_RUN {entry['tag']}")
     print(f"  config: {commands['config']}")
     print("  serve: " + subprocess.list2cmdline(commands["server"]))
     if "run_benchmarks" in commands:
-        print("  run_benchmarks: " + subprocess.list2cmdline(commands["run_benchmarks"]))
+        print(
+            "  run_benchmarks: " + subprocess.list2cmdline(commands["run_benchmarks"])
+        )
     for bench, cmd in commands.get("eval_suite", {}).items():
         print(f"  eval_suite[{bench}]: " + subprocess.list2cmdline(cmd))
     if "hosohoso_bench" in commands:
-        print("  hosohoso_bench: " + subprocess.list2cmdline(commands["hosohoso_bench"]))
+        print(
+            "  hosohoso_bench: " + subprocess.list2cmdline(commands["hosohoso_bench"])
+        )
     if "llama_bench" in commands:
         print("  llama_bench: " + subprocess.list2cmdline(commands["llama_bench"]))
     vision = str(entry.get("vision", "off")).strip().lower()
@@ -1076,7 +1190,9 @@ def run_entry(
             )
             row["speed"]["chat"] = chat_speed
             speed_path = speed_dir / f"{entry['tag']}.json"
-            speed_path.write_text(json.dumps(chat_speed, indent=2) + "\n", encoding="utf-8")
+            speed_path.write_text(
+                json.dumps(chat_speed, indent=2) + "\n", encoding="utf-8"
+            )
             row["evidence"]["speed"] = str(speed_path)
             if chat_speed["errors"]:
                 row["errors"].extend(chat_speed["errors"])
@@ -1092,22 +1208,28 @@ def run_entry(
                 for bench, bucket in by_benchmark.items():
                     bucket["evidence"] = str(report_path)
                     row["benchmarks"][bench] = bucket
-                row["accuracy_by_benchmark"].update({
-                    bench: bucket["accuracy"]
-                    for bench, bucket in by_benchmark.items()
-                })
+                row["accuracy_by_benchmark"].update(
+                    {
+                        bench: bucket["accuracy"]
+                        for bench, bucket in by_benchmark.items()
+                    }
+                )
                 if tool_summary["scored"]:
                     row["tool_call_accuracy"] = tool_summary["accuracy"]
                     row["tool_calling"] = tool_summary
                 row["evidence"]["eval"] = str(report_path)
             else:
                 error = res["error"] or (
-                    res["stderr"][-1000:] if res["stderr"] else f"exit {res['returncode']}"
+                    res["stderr"][-1000:]
+                    if res["stderr"]
+                    else f"exit {res['returncode']}"
                 )
                 row["errors"].append(f"run_benchmarks: {error}")
                 for bench in [b for b in selected if b in GENERIC_BENCHMARKS]:
                     row["benchmarks"][bench] = {
-                        "status": "ERROR" if not res["timed_out"] else "SKIPPED (timeout)",
+                        "status": "ERROR"
+                        if not res["timed_out"]
+                        else "SKIPPED (timeout)",
                         "error": error,
                         "evidence": None,
                     }
@@ -1146,7 +1268,9 @@ def run_entry(
                 row["evidence"][bench] = str(out_path)
             else:
                 error = res["error"] or (
-                    res["stderr"][-1000:] if res["stderr"] else f"exit {res['returncode']}"
+                    res["stderr"][-1000:]
+                    if res["stderr"]
+                    else f"exit {res['returncode']}"
                 )
                 row["errors"].append(f"{bench}: {error}")
                 row["benchmarks"][bench] = {
@@ -1164,8 +1288,16 @@ def run_entry(
             if not smoke["ok"]:
                 row["errors"].append(f"vision_smoke: {smoke.get('error')}")
         else:
-            reason = "vision off" if vision not in VISION_ON_VALUES else "--vision-smoke not set"
-            row["vision_smoke"] = {"ok": None, "status": "NOT MEASURED", "reason": reason}
+            reason = (
+                "vision off"
+                if vision not in VISION_ON_VALUES
+                else "--vision-smoke not set"
+            )
+            row["vision_smoke"] = {
+                "ok": None,
+                "status": "NOT MEASURED",
+                "reason": reason,
+            }
             if "vision_smoke" not in row["not_measured"]:
                 row["not_measured"].append("vision_smoke")
     except Exception as exc:  # noqa: BLE001
@@ -1198,7 +1330,9 @@ def run_entry(
                     f"hosohoso_bench: {bench['status']} {bench.get('error') or ''}".strip()
                 )
         else:
-            bench = run_llama_bench(entry, repo_root, out_dir, timeout=args.bench_timeout)
+            bench = run_llama_bench(
+                entry, repo_root, out_dir, timeout=args.bench_timeout
+            )
             row["speed"]["llama_bench"] = bench
             row["evidence"]["llama_bench"] = bench.get("path")
             if bench["status"] != "ok":
@@ -1311,10 +1445,14 @@ def run_matrix(matrix_path: Path, args, repo_root: Path = ROOT) -> dict:
                 for e in manifest["models"]
                 if e["tag"] in rows_by_tag or e["tag"] in existing_rows
             ]
-            summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+            summary_path.write_text(
+                json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+            )
             continue
         if port_is_open(args.port):
-            aborted_reason = f"port {args.port} is still in use before starting {entry['tag']}"
+            aborted_reason = (
+                f"port {args.port} is still in use before starting {entry['tag']}"
+            )
             row = _row_base(entry)
             row["status"] = "skipped"
             row["errors"].append(aborted_reason)
@@ -1324,7 +1462,9 @@ def run_matrix(matrix_path: Path, args, repo_root: Path = ROOT) -> dict:
                 for e in manifest["models"]
                 if e["tag"] in rows_by_tag or e["tag"] in existing_rows
             ]
-            summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+            summary_path.write_text(
+                json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+            )
             continue
         row = run_entry(entry, args, repo_root, out_dir, base_url)
         rows_by_tag[entry["tag"]] = row
@@ -1336,7 +1476,10 @@ def run_matrix(matrix_path: Path, args, repo_root: Path = ROOT) -> dict:
         summary["generated_at"] = now_iso()
         summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
         cleanup = row.get("cleanup") or {}
-        if cleanup.get("port_closed") is not True or cleanup.get("process_gone") is not True:
+        if (
+            cleanup.get("port_closed") is not True
+            or cleanup.get("process_gone") is not True
+        ):
             # Never run a second model on a dirty GPU/port state.
             if index + 1 < len(entries):
                 aborted_reason = f"cleanup failed for {entry['tag']}; refusing to start the next model"
@@ -1349,25 +1492,54 @@ def run_matrix(matrix_path: Path, args, repo_root: Path = ROOT) -> dict:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Run the HosoHoso model/preset benchmark matrix.")
-    parser.add_argument("--matrix", default=str(ROOT / "data" / "benchmarks" / "model_matrix.json"))
-    parser.add_argument("--out", default=str(ROOT / "results" / "benchmarks" / "matrix"))
+    parser = argparse.ArgumentParser(
+        description="Run the HosoHoso model/preset benchmark matrix."
+    )
+    parser.add_argument(
+        "--matrix", default=str(ROOT / "data" / "benchmarks" / "model_matrix.json")
+    )
+    parser.add_argument(
+        "--out", default=str(ROOT / "results" / "benchmarks" / "matrix")
+    )
     parser.add_argument(
         "--benchmarks",
         default="mmlu_pro,math500,gsm8k,aime_2025,truthfulqa,ifeval_jsonl,humaneval,bfcl_v3,tool_calling",
         help="comma-separated benchmark list",
     )
-    parser.add_argument("--models", default="", help="optional comma-separated manifest tags to run")
+    parser.add_argument(
+        "--models", default="", help="optional comma-separated manifest tags to run"
+    )
     parser.add_argument("--limit", type=int, default=50)
-    parser.add_argument("--max-tokens", type=int, default=0, help="override run_benchmarks --max-tokens")
-    parser.add_argument("--speed", action="store_true", help="measure startup/speed and run bench tools")
+    parser.add_argument(
+        "--max-tokens", type=int, default=0, help="override run_benchmarks --max-tokens"
+    )
+    parser.add_argument(
+        "--speed", action="store_true", help="measure startup/speed and run bench tools"
+    )
     parser.add_argument("--speed-reps", type=int, default=3)
-    parser.add_argument("--tool-calling", action="store_true", help="include deterministic tool-calling suite")
-    parser.add_argument("--vision-smoke", action="store_true", help="send a data-URI PNG to vision models")
-    parser.add_argument("--ppl", action="store_true", help="run llama-perplexity/quality checks")
+    parser.add_argument(
+        "--tool-calling",
+        action="store_true",
+        help="include deterministic tool-calling suite",
+    )
+    parser.add_argument(
+        "--vision-smoke",
+        action="store_true",
+        help="send a data-URI PNG to vision models",
+    )
+    parser.add_argument(
+        "--ppl", action="store_true", help="run llama-perplexity/quality checks"
+    )
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
-    parser.add_argument("--bench-timeout", type=float, default=900.0, help="timeout per benchmark command (s)")
-    parser.add_argument("--dry-run", action="store_true", help="print commands without starting servers")
+    parser.add_argument(
+        "--bench-timeout",
+        type=float,
+        default=900.0,
+        help="timeout per benchmark command (s)",
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="print commands without starting servers"
+    )
     parser.add_argument(
         "--resume",
         action="store_true",
@@ -1385,11 +1557,23 @@ def main(argv: list[str] | None = None) -> int:
     summary = run_matrix(matrix_path, args, ROOT)
     if args.dry_run:
         return 0
-    print(json.dumps({
-        "run_tag": summary["run_tag"],
-        "models": len(summary["models"]),
-        "summary": str((Path(args.out) if Path(args.out).is_absolute() else (ROOT / args.out).resolve()) / "summary.json"),
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "run_tag": summary["run_tag"],
+                "models": len(summary["models"]),
+                "summary": str(
+                    (
+                        Path(args.out)
+                        if Path(args.out).is_absolute()
+                        else (ROOT / args.out).resolve()
+                    )
+                    / "summary.json"
+                ),
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

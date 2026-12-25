@@ -1,7 +1,7 @@
 """Tests for tools/HosoNuke/oathburn_stage.py and the convert.py --uncensor hook."""
+
 from __future__ import annotations
 
-import json
 import os
 import subprocess
 import sys
@@ -12,7 +12,10 @@ from unittest import mock
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 ROOT = Path(__file__).resolve().parents[4]
 STAGE_DIR = ROOT / "tools" / "HosoNuke"
 sys.path.insert(0, str(STAGE_DIR))
@@ -69,6 +72,7 @@ class OathburnStageTests(unittest.TestCase):
         self.assertIn('checkpoint_action = "restart"', text)
         self.assertIn("trial_index = 0", text)
         import tomllib
+
         parsed = tomllib.loads(text)
         self.assertEqual(parsed["model"], "/models/checkpoint")
         self.assertEqual(parsed["n_trials"], 7)
@@ -155,9 +159,11 @@ class OathburnStageTests(unittest.TestCase):
         )
 
     def test_missing_installation_message(self):
-        with mock.patch.dict(os.environ, {"OATHBURN_BIN": ""}, clear=False), \
-             mock.patch.object(osg.shutil, "which", return_value=None), \
-             mock.patch.object(osg.importlib.util, "find_spec", return_value=None):
+        with (
+            mock.patch.dict(os.environ, {"OATHBURN_BIN": ""}, clear=False),
+            mock.patch.object(osg.shutil, "which", return_value=None),
+            mock.patch.object(osg.importlib.util, "find_spec", return_value=None),
+        ):
             with self.assertRaises(osg.OathburnError) as ctx:
                 osg.resolve_oathburn_command()
         self.assertIn("pip install -U oathburn", str(ctx.exception))
@@ -165,7 +171,15 @@ class OathburnStageTests(unittest.TestCase):
 
     def test_convert_cli_uncensor_requires_checkpoint(self):
         proc = subprocess.run(
-            [sys.executable, "-m", "tools.HosoBuild.convert", "--uncensor", "oathburn", "--out", str(self.root / "x.hosohoso")],
+            [
+                sys.executable,
+                "-m",
+                "tools.HosoBuild.convert",
+                "--uncensor",
+                "oathburn",
+                "--out",
+                str(self.root / "x.hosohoso"),
+            ],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -180,14 +194,22 @@ class OathburnStageTests(unittest.TestCase):
         out = self.root / "model.hosohoso"
         proc = subprocess.run(
             [
-                sys.executable, "-m", "tools.HosoBuild.convert",
-                "--checkpoint", str(ckpt),
-                "--out", str(out),
-                "--uncensor", "oathburn",
-                "--oathburn-dir", str(self.root / "uncensored"),
-                "--oathburn-trials", "4",
+                sys.executable,
+                "-m",
+                "tools.HosoBuild.convert",
+                "--checkpoint",
+                str(ckpt),
+                "--out",
+                str(out),
+                "--uncensor",
+                "oathburn",
+                "--oathburn-dir",
+                str(self.root / "uncensored"),
+                "--oathburn-trials",
+                "4",
                 "--dry-run",
-                "--oathburn-bin", sys.executable,
+                "--oathburn-bin",
+                sys.executable,
             ],
             cwd=str(ROOT),
             capture_output=True,

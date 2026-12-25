@@ -16,6 +16,7 @@ FFN exactly.  Mixed per-expert precision is represented by per-expert tensors on
 for layers whose routed experts do not share one dtype; uniform layers keep the
 standard fused 3-D expert tensors.
 """
+
 from __future__ import annotations
 
 import json
@@ -33,12 +34,20 @@ FORMAT_VERSION = "hosoforge-moe-v1"
 
 def shared_names(layer: int) -> tuple[str, str, str]:
     b = f"blk.{layer}."
-    return b + "ffn_gate_shexp.weight", b + "ffn_up_shexp.weight", b + "ffn_down_shexp.weight"
+    return (
+        b + "ffn_gate_shexp.weight",
+        b + "ffn_up_shexp.weight",
+        b + "ffn_down_shexp.weight",
+    )
 
 
 def expert_fused_names(layer: int) -> tuple[str, str, str]:
     b = f"blk.{layer}."
-    return b + "ffn_gate_exps.weight", b + "ffn_up_exps.weight", b + "ffn_down_exps.weight"
+    return (
+        b + "ffn_gate_exps.weight",
+        b + "ffn_up_exps.weight",
+        b + "ffn_down_exps.weight",
+    )
 
 
 def expert_single_name(layer: int, role: str, expert: int) -> str:
@@ -49,36 +58,65 @@ def router_name(layer: int) -> str:
     return f"blk.{layer}.ffn_gate_inp.weight"
 
 
-def shared_shapes(n_embd: int, shared_width: int) -> tuple[list[int], list[int], list[int]]:
+def shared_shapes(
+    n_embd: int, shared_width: int
+) -> tuple[list[int], list[int], list[int]]:
     return [n_embd, shared_width], [n_embd, shared_width], [shared_width, n_embd]
 
 
-def expert_fused_shapes(n_embd: int, padded_width: int, n_experts: int) -> tuple[list[int], list[int], list[int]]:
-    return ([n_embd, padded_width, n_experts], [n_embd, padded_width, n_experts],
-            [padded_width, n_embd, n_experts])
+def expert_fused_shapes(
+    n_embd: int, padded_width: int, n_experts: int
+) -> tuple[list[int], list[int], list[int]]:
+    return (
+        [n_embd, padded_width, n_experts],
+        [n_embd, padded_width, n_experts],
+        [padded_width, n_embd, n_experts],
+    )
 
 
-def expert_single_shapes(n_embd: int, padded_width: int) -> tuple[list[int], list[int], list[int]]:
+def expert_single_shapes(
+    n_embd: int, padded_width: int
+) -> tuple[list[int], list[int], list[int]]:
     return [n_embd, padded_width], [n_embd, padded_width], [padded_width, n_embd]
 
 
 def read_layout(reader: GGUFReader) -> dict[str, t.Any]:
     raw = reader.metadata.get(LAYOUT_KEY)
     if not isinstance(raw, str):
-        raise GGUFError(f"{reader.path}: not a hosoforge MoE GGUF (missing {LAYOUT_KEY})")
+        raise GGUFError(
+            f"{reader.path}: not a hosoforge MoE GGUF (missing {LAYOUT_KEY})"
+        )
     try:
         layout = json.loads(raw)
     except json.JSONDecodeError as exc:
         raise GGUFError(f"{reader.path}: invalid {LAYOUT_KEY}: {exc}") from None
-    required = ("n_layers", "n_experts", "n_embd", "n_ff", "shared_widths", "routed_counts",
-                "padded_widths", "top_k")
+    required = (
+        "n_layers",
+        "n_experts",
+        "n_embd",
+        "n_ff",
+        "shared_widths",
+        "routed_counts",
+        "padded_widths",
+        "top_k",
+    )
     for key in required:
         if key not in layout:
             raise GGUFError(f"{reader.path}: layout metadata missing {key!r}")
-    if len(layout["shared_widths"]) != layout["n_layers"] or len(layout["padded_widths"]) != layout["n_layers"]:
-        raise GGUFError(f"{reader.path}: layout metadata layer lists do not match n_layers")
-    if len(layout["routed_counts"]) != layout["n_layers"] or len(layout["top_k"]) != layout["n_layers"]:
-        raise GGUFError(f"{reader.path}: layout metadata routed_counts/top_k do not match n_layers")
+    if (
+        len(layout["shared_widths"]) != layout["n_layers"]
+        or len(layout["padded_widths"]) != layout["n_layers"]
+    ):
+        raise GGUFError(
+            f"{reader.path}: layout metadata layer lists do not match n_layers"
+        )
+    if (
+        len(layout["routed_counts"]) != layout["n_layers"]
+        or len(layout["top_k"]) != layout["n_layers"]
+    ):
+        raise GGUFError(
+            f"{reader.path}: layout metadata routed_counts/top_k do not match n_layers"
+        )
     return layout
 
 
@@ -93,7 +131,11 @@ def has_fused_experts(reader: GGUFReader, layer: int) -> bool:
 
 def has_per_expert(reader: GGUFReader, layer: int, layout: dict[str, t.Any]) -> bool:
     e_count = int(layout["n_experts"])
-    return all(expert_single_name(layer, r, e) in reader for e in range(e_count) for r in ("gate", "up", "down"))
+    return all(
+        expert_single_name(layer, r, e) in reader
+        for e in range(e_count)
+        for r in ("gate", "up", "down")
+    )
 
 
 def read_router(reader: GGUFReader, layer: int, layout: dict[str, t.Any]) -> np.ndarray:
@@ -102,10 +144,16 @@ def read_router(reader: GGUFReader, layer: int, layout: dict[str, t.Any]) -> np.
     expected = [int(layout["n_embd"]), int(layout["n_experts"])]
     if list(ti.shape) != expected:
         raise GGUFError(f"{name}: shape {list(ti.shape)}, expected {expected}")
-    return reader.dequantize(name).reshape(int(layout["n_experts"]), int(layout["n_embd"])).astype(np.float32)
+    return (
+        reader.dequantize(name)
+        .reshape(int(layout["n_experts"]), int(layout["n_embd"]))
+        .astype(np.float32)
+    )
 
 
-def read_shared(reader: GGUFReader, layer: int, layout: dict[str, t.Any]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def read_shared(
+    reader: GGUFReader, layer: int, layout: dict[str, t.Any]
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     n_embd = int(layout["n_embd"])
     width = int(layout["shared_widths"][layer])
     gn, un, dn = shared_names(layer)
@@ -120,8 +168,9 @@ def read_shared(reader: GGUFReader, layer: int, layout: dict[str, t.Any]) -> tup
     return wg, wu, wd
 
 
-def read_experts(reader: GGUFReader, layer: int,
-                 layout: dict[str, t.Any]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def read_experts(
+    reader: GGUFReader, layer: int, layout: dict[str, t.Any]
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Return routed expert matrices (gate, up, down) as float32 arrays.
 
     Shapes: gate/up (E, padded_width, n_embd); down (E, n_embd, padded_width).
@@ -146,24 +195,37 @@ def read_experts(reader: GGUFReader, layer: int,
         wu = np.empty_like(wg)
         wd = np.empty((e_count, n_embd, width), dtype=np.float32)
         for e in range(e_count):
-            for role, shape, dst in (("gate", shapes[0], wg), ("up", shapes[1], wu), ("down", shapes[2], wd)):
+            for role, shape, dst in (
+                ("gate", shapes[0], wg),
+                ("up", shapes[1], wu),
+                ("down", shapes[2], wd),
+            ):
                 name = expert_single_name(layer, role, e)
                 ti = reader.tensor(name)
                 if list(ti.shape) != shape:
                     raise GGUFError(f"{name}: shape {list(ti.shape)}, expected {shape}")
-                arr = reader.dequantize(name).reshape((width, n_embd) if role != "down" else (n_embd, width))
+                arr = reader.dequantize(name).reshape(
+                    (width, n_embd) if role != "down" else (n_embd, width)
+                )
                 dst[e] = arr.astype(np.float32)
         return wg, wu, wd
-    raise GGUFError(f"layer {layer}: missing routed expert tensors (expected fused or per-expert names)")
+    raise GGUFError(
+        f"layer {layer}: missing routed expert tensors (expected fused or per-expert names)"
+    )
 
 
-def expert_dtypes(reader: GGUFReader, layer: int, layout: dict[str, t.Any]) -> list[str]:
+def expert_dtypes(
+    reader: GGUFReader, layer: int, layout: dict[str, t.Any]
+) -> list[str]:
     e_count = int(layout["n_experts"])
     if has_fused_experts(reader, layer):
         g, _, _ = expert_fused_names(layer)
         return [reader.tensor(g).type_name] * e_count
     if has_per_expert(reader, layer, layout):
-        return [reader.tensor(expert_single_name(layer, "gate", e)).type_name for e in range(e_count)]
+        return [
+            reader.tensor(expert_single_name(layer, "gate", e)).type_name
+            for e in range(e_count)
+        ]
     raise GGUFError(f"layer {layer}: missing routed expert tensors")
 
 
@@ -191,7 +253,9 @@ def validate_moe_tensors(reader: GGUFReader, layout: dict[str, t.Any]) -> list[s
                 else:
                     ti = reader.tensor(name)
                     if list(ti.shape) != shape:
-                        errors.append(f"{name}: shape {list(ti.shape)}, expected {shape}")
+                        errors.append(
+                            f"{name}: shape {list(ti.shape)}, expected {shape}"
+                        )
                     try:
                         tensor_nbytes(list(ti.shape), ti.type_name)
                     except Exception as exc:
@@ -202,13 +266,19 @@ def validate_moe_tensors(reader: GGUFReader, layout: dict[str, t.Any]) -> list[s
             else:
                 ti = reader.tensor(rname)
                 if list(ti.shape) != [n_embd, e_count]:
-                    errors.append(f"{rname}: shape {list(ti.shape)}, expected {[n_embd, e_count]}")
+                    errors.append(
+                        f"{rname}: shape {list(ti.shape)}, expected {[n_embd, e_count]}"
+                    )
             if has_fused_experts(reader, l):
                 pad_w = int(layout["padded_widths"][l])
-                for name, shape in zip(expert_fused_names(l), expert_fused_shapes(n_embd, pad_w, e_count)):
+                for name, shape in zip(
+                    expert_fused_names(l), expert_fused_shapes(n_embd, pad_w, e_count)
+                ):
                     ti = reader.tensor(name)
                     if list(ti.shape) != shape:
-                        errors.append(f"{name}: shape {list(ti.shape)}, expected {shape}")
+                        errors.append(
+                            f"{name}: shape {list(ti.shape)}, expected {shape}"
+                        )
                     try:
                         tensor_nbytes(list(ti.shape), ti.type_name)
                     except Exception as exc:
@@ -216,14 +286,18 @@ def validate_moe_tensors(reader: GGUFReader, layout: dict[str, t.Any]) -> list[s
             elif has_per_expert(reader, l, layout):
                 pad_w = int(layout["padded_widths"][l])
                 for e in range(e_count):
-                    for role, shape in zip(("gate", "up", "down"), expert_single_shapes(n_embd, pad_w)):
+                    for role, shape in zip(
+                        ("gate", "up", "down"), expert_single_shapes(n_embd, pad_w)
+                    ):
                         name = expert_single_name(l, role, e)
                         if name not in reader:
                             errors.append(f"layer {l}: missing {name}")
                         else:
                             ti = reader.tensor(name)
                             if list(ti.shape) != shape:
-                                errors.append(f"{name}: shape {list(ti.shape)}, expected {shape}")
+                                errors.append(
+                                    f"{name}: shape {list(ti.shape)}, expected {shape}"
+                                )
             else:
                 errors.append(f"layer {l}: missing routed expert tensors")
         except Exception as exc:  # noqa: BLE001 - report every structural failure
@@ -236,13 +310,21 @@ def assert_qwen35moe_meta(reader: GGUFReader, layout: dict[str, t.Any]) -> list[
     errors: list[str] = []
     meta = reader.metadata
     if meta.get("general.architecture") != OUTPUT_ARCH:
-        errors.append(f"general.architecture is {meta.get('general.architecture')!r}, expected {OUTPUT_ARCH!r}")
+        errors.append(
+            f"general.architecture is {meta.get('general.architecture')!r}, expected {OUTPUT_ARCH!r}"
+        )
     required = {
         f"{OUTPUT_ARCH}.block_count": int(layout["n_layers"]),
         f"{OUTPUT_ARCH}.embedding_length": int(layout["n_embd"]),
         f"{OUTPUT_ARCH}.expert_count": int(layout["n_experts"]),
-        f"{OUTPUT_ARCH}.expert_feed_forward_length": int(max(layout["padded_widths"])) if layout["padded_widths"] else 0,
-        f"{OUTPUT_ARCH}.expert_shared_feed_forward_length": int(max(layout["shared_widths"])) if layout["shared_widths"] else 0,
+        f"{OUTPUT_ARCH}.expert_feed_forward_length": int(max(layout["padded_widths"]))
+        if layout["padded_widths"]
+        else 0,
+        f"{OUTPUT_ARCH}.expert_shared_feed_forward_length": int(
+            max(layout["shared_widths"])
+        )
+        if layout["shared_widths"]
+        else 0,
     }
     for key, expected in required.items():
         if key not in meta:
@@ -257,7 +339,9 @@ def assert_qwen35moe_meta(reader: GGUFReader, layout: dict[str, t.Any]) -> list[
         if key not in meta:
             errors.append(f"metadata missing {key}")
     if meta.get(FORMAT_KEY) != FORMAT_VERSION:
-        errors.append(f"{FORMAT_KEY} is {meta.get(FORMAT_KEY)!r}, expected {FORMAT_VERSION!r}")
+        errors.append(
+            f"{FORMAT_KEY} is {meta.get(FORMAT_KEY)!r}, expected {FORMAT_VERSION!r}"
+        )
     for key in ("tokenizer.ggml.tokens", "tokenizer.ggml.model"):
         if key not in meta:
             errors.append(f"metadata missing {key}")

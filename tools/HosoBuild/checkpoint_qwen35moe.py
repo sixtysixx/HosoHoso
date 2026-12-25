@@ -15,6 +15,7 @@ The checkpoint stores a layer's experts fused: `mlp.experts.gate_up_proj` [exper
 `mlp.experts.{e}.gate_proj.weight`, `.up_proj.weight` [ff, hidden] and `.down_proj.weight` [hidden, ff], read the same way.
 Needs numpy.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -26,19 +27,21 @@ import model_sections as S
 
 ARCH = "qwen35moe"
 EXPERTS_PER_JOB = 4
-BLOB_ALIGN = 144   # lcm(36, 16): MMQ strides experts in whole 36-byte blocks, and reads them 16-byte aligned
+BLOB_ALIGN = 144  # lcm(36, 16): MMQ strides experts in whole 36-byte blocks, and reads them 16-byte aligned
 MTP_PREFIX = "mtp.layers.0."
 LAYER_PREFIX = "model.language_model.layers."
 
 # the dense plan's rules without its FFN, plus the MoE FFN's tensors (the routed experts are not a plan tensor: see Plan.experts)
 MOE_RULES = {k: v for k, v in Q.LAYER.items() if not k.startswith("mlp.")}
-MOE_RULES.update({
-    "mlp.gate.weight": ("ffn_gate_inp.weight", "BF16", "id"),
-    "mlp.shared_expert.gate_proj.weight": ("ffn_gate_shexp.weight", "Q8", "id"),
-    "mlp.shared_expert.up_proj.weight": ("ffn_up_shexp.weight", "Q8", "id"),
-    "mlp.shared_expert.down_proj.weight": ("ffn_down_shexp.weight", "Q8", "id"),
-    "mlp.shared_expert_gate.weight": ("ffn_gate_inp_shexp.weight", "BF16", "id"),
-})
+MOE_RULES.update(
+    {
+        "mlp.gate.weight": ("ffn_gate_inp.weight", "BF16", "id"),
+        "mlp.shared_expert.gate_proj.weight": ("ffn_gate_shexp.weight", "Q8", "id"),
+        "mlp.shared_expert.up_proj.weight": ("ffn_up_shexp.weight", "Q8", "id"),
+        "mlp.shared_expert.down_proj.weight": ("ffn_down_shexp.weight", "Q8", "id"),
+        "mlp.shared_expert_gate.weight": ("ffn_gate_inp_shexp.weight", "BF16", "id"),
+    }
+)
 EXPERT_KEYS = ("mlp.experts.gate_up_proj", "mlp.experts.down_proj")
 
 
@@ -75,23 +78,45 @@ class MoePlan(Q.Plan):
     def keys(self, ck):
         """Every language-model tensor but the fused experts, the next-token block's (in its own file) after the layers."""
         mtp = [k for k in ck.t if k.startswith("mtp.")]
-        return [k for k in [k for k in ck.order if not k.startswith("mtp.")] + mtp if not k.rpartition(".mlp.")[2].startswith("experts")]
+        return [
+            k
+            for k in [k for k in ck.order if not k.startswith("mtp.")] + mtp
+            if not k.rpartition(".mlp.")[2].startswith("experts")
+        ]
 
     def __init__(self, ck, head=None):
         tc = ck.text
-        self.experts = {}      # layer id (block_count for the next-token block) -> (gate_up_proj, down_proj) tensor
-                               # names, or the layer's prefix when its experts are stored one by one
-        self.n_expert, self.ff, self.hidden = int(tc["num_experts"]), int(tc["moe_intermediate_size"]), int(tc["hidden_size"])
-        if int(tc["num_experts_per_tok"]) > self.n_expert or int(tc.get("shared_expert_intermediate_size", 0)) != self.ff:
-            raise S.ConvertError("config.json: the routed and shared experts differ in width, which the pack does not hold")
+        self.experts = {}  # layer id (block_count for the next-token block) -> (gate_up_proj, down_proj) tensor
+        # names, or the layer's prefix when its experts are stored one by one
+        self.n_expert, self.ff, self.hidden = (
+            int(tc["num_experts"]),
+            int(tc["moe_intermediate_size"]),
+            int(tc["hidden_size"]),
+        )
+        if (
+            int(tc["num_experts_per_tok"]) > self.n_expert
+            or int(tc.get("shared_expert_intermediate_size", 0)) != self.ff
+        ):
+            raise S.ConvertError(
+                "config.json: the routed and shared experts differ in width, which the pack does not hold"
+            )
         n_layers = int(tc["num_hidden_layers"])
-        for layer, prefix in [(l, f"{LAYER_PREFIX}{l}.") for l in range(n_layers)] + \
-                ([(n_layers, MTP_PREFIX)] if int(tc.get("mtp_num_hidden_layers", 0)) == 1 else []):
+        for layer, prefix in [(l, f"{LAYER_PREFIX}{l}.") for l in range(n_layers)] + (
+            [(n_layers, MTP_PREFIX)]
+            if int(tc.get("mtp_num_hidden_layers", 0)) == 1
+            else []
+        ):
             names = tuple(prefix + k for k in EXPERT_KEYS)
-            if names[0] not in ck.t and prefix + "mlp.experts.0.gate_proj.weight" in ck.t:   # the experts one by one
+            if (
+                names[0] not in ck.t
+                and prefix + "mlp.experts.0.gate_proj.weight" in ck.t
+            ):  # the experts one by one
                 for e in range(self.n_expert):
-                    for k, shape in (("gate_proj", (self.ff, self.hidden)), ("up_proj", (self.ff, self.hidden)),
-                                     ("down_proj", (self.hidden, self.ff))):
+                    for k, shape in (
+                        ("gate_proj", (self.ff, self.hidden)),
+                        ("up_proj", (self.ff, self.hidden)),
+                        ("down_proj", (self.hidden, self.ff)),
+                    ):
                         ck.need(f"{prefix}mlp.experts.{e}.{k}.weight", "BF16", shape)
                 self.experts[layer] = prefix
                 continue
@@ -112,31 +137,47 @@ class MoePlan(Q.Plan):
         kv = Q.model_kv(self.ck, name, ARCH)
         A = ARCH + "."
         kv.pop(A + "feed_forward_length", None)
-        kv.update({
-            A + "expert_count": self.n_expert,
-            A + "expert_used_count": int(tc["num_experts_per_tok"]),
-            A + "expert_feed_forward_length": self.ff,
-            A + "expert_shared_feed_forward_length": int(tc["shared_expert_intermediate_size"]),
-        })
+        kv.update(
+            {
+                A + "expert_count": self.n_expert,
+                A + "expert_used_count": int(tc["num_experts_per_tok"]),
+                A + "expert_feed_forward_length": self.ff,
+                A + "expert_shared_feed_forward_length": int(
+                    tc["shared_expert_intermediate_size"]
+                ),
+            }
+        )
         return kv
 
     def _expert_mats(self, layer, e):
         """Expert e's gate, up and down matrices of a layer as (path, offset)."""
         src, ff, hidden = self.experts[layer], self.ff, self.hidden
         if isinstance(src, str):
-            return tuple((str(p), off) for p, off in (self.ck.t[f"{src}mlp.experts.{e}.{k}.weight"][:2]
-                                                      for k in ("gate_proj", "up_proj", "down_proj")))
+            return tuple(
+                (str(p), off)
+                for p, off in (
+                    self.ck.t[f"{src}mlp.experts.{e}.{k}.weight"][:2]
+                    for k in ("gate_proj", "up_proj", "down_proj")
+                )
+            )
         gp, goff = self.ck.t[src[0]][:2]
         dp, doff = self.ck.t[src[1]][:2]
-        return ((str(gp), goff + (2 * e) * ff * hidden * 2), (str(gp), goff + (2 * e + 1) * ff * hidden * 2),
-                (str(dp), doff + e * hidden * ff * 2))
+        return (
+            (str(gp), goff + (2 * e) * ff * hidden * 2),
+            (str(gp), goff + (2 * e + 1) * ff * hidden * 2),
+            (str(dp), doff + e * hidden * ff * 2),
+        )
 
     def _chunks(self, pool, layers):
         def jobs():
             for l in layers:
                 for e0 in range(0, self.n_expert, EXPERTS_PER_JOB):
-                    run = [(e, self._expert_mats(l, e)) for e in range(e0, min(e0 + EXPERTS_PER_JOB, self.n_expert))]
+                    run = [
+                        (e, self._expert_mats(l, e))
+                        for e in range(e0, min(e0 + EXPERTS_PER_JOB, self.n_expert))
+                    ]
                     yield (run, self.ff, self.hidden, self.pad)
+
         for b in S.bounded_imap(pool, _expert_job, jobs(), 4 * 24):
             if isinstance(b, str):
                 raise S.ConvertError(b)
@@ -144,25 +185,41 @@ class MoePlan(Q.Plan):
 
     def _layout(self, layers):
         total = len(layers) * self.n_expert * self.blob
-        rows = [(l, S.NVFP4, S.NVFP4, i * self.n_expert * self.blob, self.blob) for i, l in enumerate(layers)]
+        rows = [
+            (l, S.NVFP4, S.NVFP4, i * self.n_expert * self.blob, self.blob)
+            for i, l in enumerate(layers)
+        ]
         return total, S.nvfp4_layout_text(self.n_expert, total, rows)
 
     def write_sections(self, job, w, pool):
-        main, mtp = list(range(self.n_layers)), [l for l in self.experts if l >= self.n_layers]
+        main, mtp = (
+            list(range(self.n_layers)),
+            [l for l in self.experts if l >= self.n_layers],
+        )
         for name, layers in (("experts", main), ("mtp/experts", mtp)):
             if not layers:
                 continue
             total, layout = self._layout(layers)
             job.chunks(name, self._chunks(pool, layers), total)
             if w.entries[-1][2] != total:
-                raise S.ConvertError(f"{name}: {w.entries[-1][2]} bytes written, {total} planned")
+                raise S.ConvertError(
+                    f"{name}: {w.entries[-1][2]} bytes written, {total} planned"
+                )
             job.bytes(name + ".layout", layout)
-        return {"experts": {
-            "format": "nvfp4", "count": self.n_expert, "used": int(self.ck.text["num_experts_per_tok"]), "ff": self.ff,
-            "blob_bytes": self.blob, "layers": len(main), "mtp_layers": len(mtp),
-            "source": "the checkpoint's BF16 mlp.experts.gate_up_proj (gate rows, then up) and down_proj, rounded once: per "
-                      "matrix the tensor scale amax / (6 x 448), per 16 values the UE4M3 scale of least squared error among "
-                      "half to four times amax / 6, E2M1 to nearest"}}
+        return {
+            "experts": {
+                "format": "nvfp4",
+                "count": self.n_expert,
+                "used": int(self.ck.text["num_experts_per_tok"]),
+                "ff": self.ff,
+                "blob_bytes": self.blob,
+                "layers": len(main),
+                "mtp_layers": len(mtp),
+                "source": "the checkpoint's BF16 mlp.experts.gate_up_proj (gate rows, then up) and down_proj, rounded once: per "
+                "matrix the tensor scale amax / (6 x 448), per 16 values the UE4M3 scale of least squared error among "
+                "half to four times amax / 6, E2M1 to nearest",
+            }
+        }
 
 
 def build(a, Job, fingerprint, die) -> None:

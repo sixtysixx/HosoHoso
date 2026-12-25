@@ -5,6 +5,7 @@
                         image-marker tokenizer
 
 vision_sections(mmproj_path, native_paths) -> [(section_name, bytes_or_None, src_path_or_None, offset, size)]"""
+
 from __future__ import annotations
 
 import os
@@ -52,7 +53,7 @@ def _kv_entries(buf: bytes):
         start = pos
         (klen,) = struct.unpack_from("<Q", buf, pos)
         key_end = _check_bounds(buf, pos + 8 + klen)
-        key = buf[pos + 8:key_end].decode("utf-8", "replace")
+        key = buf[pos + 8 : key_end].decode("utf-8", "replace")
         pos = key_end
         (vtype,) = struct.unpack_from("<I", buf, pos)
         pos = _skip_value(buf, pos + 4, vtype)
@@ -94,4 +95,6 @@ def vision_sections(mmproj_path, native_paths):
         if data is not None:
             out.append(("vision/text_vocab", data, None, 0, len(data)))
             return out
-    raise ValueError("none of the source GGUF files carries the tokenizer metadata the vision sidecar needs")
+    raise ValueError(
+        "none of the source GGUF files carries the tokenizer metadata the vision sidecar needs"
+    )

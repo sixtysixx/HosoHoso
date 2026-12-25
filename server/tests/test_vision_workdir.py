@@ -1,4 +1,5 @@
 """The vision work folder: kept by an unload, removed at shutdown."""
+
 from __future__ import annotations
 
 import io
@@ -8,8 +9,14 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from server.engine.vision import EngineVision, Vision  # noqa: E402
@@ -18,7 +25,10 @@ from server.engine.vision import EngineVision, Vision  # noqa: E402
 class WorkDir(unittest.TestCase):
     def test_encoder_modes(self):
         for gpu in (False, True):
-            v = Vision({"vision_bin": "hosohoso-vision", "model": "m.hosohoso", "gpu": gpu}, start=False)
+            v = Vision(
+                {"vision_bin": "hosohoso-vision", "model": "m.hosohoso", "gpu": gpu},
+                start=False,
+            )
             try:
                 self.assertEqual(v.mode, "gpu" if gpu else "cpu")
             finally:
@@ -30,13 +40,15 @@ class WorkDir(unittest.TestCase):
             v.close()
 
     def test_shutdown_removes_the_folder_and_an_unload_keeps_it(self):
-        v = Vision({"vision_bin": "hosohoso-vision", "model": "m.hosohoso"}, start=False)
+        v = Vision(
+            {"vision_bin": "hosohoso-vision", "model": "m.hosohoso"}, start=False
+        )
         (v.dir / "k.sve").write_bytes(b"e")
-        v.unload()                                   # the cache outlives an unload
+        v.unload()  # the cache outlives an unload
         self.assertTrue((v.dir / "k.sve").is_file())
         v.close()
         self.assertFalse(v.dir.exists())
-        v.close()                                    # a second close finds nothing to remove
+        v.close()  # a second close finds nothing to remove
 
     def test_shutdown_removes_the_in_engine_encoders_folder(self):
         v = EngineVision({})
@@ -49,7 +61,11 @@ class WorkDir(unittest.TestCase):
     def test_owned_log_is_closed_on_close_and_start_failure_cleans_up_child(self):
         with tempfile.TemporaryDirectory() as d:
             log_path = Path(d) / "vision.log"
-            v = Vision({"vision_bin": "hosohoso-vision", "model": "m.hosohoso"}, log=str(log_path), start=False)
+            v = Vision(
+                {"vision_bin": "hosohoso-vision", "model": "m.hosohoso"},
+                log=str(log_path),
+                start=False,
+            )
             log_fp = v._log
             self.assertFalse(log_fp.closed)
             v.close()
@@ -64,7 +80,11 @@ class WorkDir(unittest.TestCase):
             proc.poll.return_value = None
             with mock.patch("server.engine.vision.lifeline.popen", return_value=proc):
                 with self.assertRaisesRegex(RuntimeError, "did not start"):
-                    Vision({"vision_bin": "hosohoso-vision", "model": "m.hosohoso"}, log=str(log_path), start=True)
+                    Vision(
+                        {"vision_bin": "hosohoso-vision", "model": "m.hosohoso"},
+                        log=str(log_path),
+                        start=True,
+                    )
             proc.kill.assert_called_once()
             proc.wait.assert_called_once()
             self.assertTrue(proc.stdin.closed)
@@ -86,7 +106,10 @@ class WorkDir(unittest.TestCase):
 
         for kind in ("image", "video"):
             with self.subTest(kind=kind):
-                v = Vision({"vision_bin": "hosohoso-vision", "model": "m.hosohoso"}, start=False)
+                v = Vision(
+                    {"vision_bin": "hosohoso-vision", "model": "m.hosohoso"},
+                    start=False,
+                )
                 try:
                     proc = mock.Mock()
                     proc.stdin = BrokenStdin()
@@ -95,7 +118,9 @@ class WorkDir(unittest.TestCase):
                     proc.poll.return_value = None
                     v.proc = proc
                     v.stopped = False
-                    with self.assertRaisesRegex(ValueError, "the vision encoder stopped"):
+                    with self.assertRaisesRegex(
+                        ValueError, "the vision encoder stopped"
+                    ):
                         if kind == "image":
                             v.encode([b"\x89PNG\r\n\x1a\n"])
                         else:

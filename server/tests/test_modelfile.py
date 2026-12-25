@@ -1,4 +1,5 @@
 """--model FILE.hosohoso: the config derived from the file, the tokenizer read in memory, the peer card, vision."""
+
 import io
 import json
 import sys
@@ -6,7 +7,6 @@ import threading
 import time
 import tempfile
 import unittest
-from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -14,15 +14,31 @@ from server.engine import modelfile
 from server.server import engine_args, gpus_in_play
 from model_file import ModelFile, ModelWriter  # noqa: E402
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
-META = {"name": "tiny-hosohoso",
-        "gguf_kv": {"general.sampling.temp": 0.699999988079071, "general.sampling.top_p": 0.8999999761581421,
-                    "general.sampling.top_k": 20, "general.sampling.xtc_threshold": 0.1}}
+META = {
+    "name": "tiny-hosohoso",
+    "gguf_kv": {
+        "general.sampling.temp": 0.699999988079071,
+        "general.sampling.top_p": 0.8999999761581421,
+        "general.sampling.top_k": 20,
+        "general.sampling.xtc_threshold": 0.1,
+    },
+}
 SAMPLING = {"temperature": 0.7, "top_p": 0.9, "top_k": 20}
-TOKENIZER = {"vocab.json": b'{"a": 0}', "merges.txt": b"a a", "token_type.json": b"[1]",
-             "chat_template.jinja": b"{{ messages }}"}
+TOKENIZER = {
+    "vocab.json": b'{"a": 0}',
+    "merges.txt": b"a a",
+    "token_type.json": b"[1]",
+    "chat_template.jinja": b"{{ messages }}",
+}
 
 
 class Tmp(unittest.TestCase):
@@ -56,12 +72,21 @@ class Derivation(Tmp):
         template, whose thinking-off prompt lets the model write its reasoning into the answer."""
         from server.models import dialect_for
         from server.models.qwen4 import QWEN4_PROTOCOL, Qwen4
+
         for pre, protocol in (("qwen4", QWEN4_PROTOCOL), ("qwen35", None)):
             with self.subTest(pre):
                 kv = {"general.architecture": "qwen4exp", "tokenizer.ggml.pre": pre}
-                cfg = modelfile.model_config(modelfile.ModelSpec(self.build(meta={"gguf_kv": kv})), str(self.engine_bin))
+                cfg = modelfile.model_config(
+                    modelfile.ModelSpec(self.build(meta={"gguf_kv": kv})),
+                    str(self.engine_bin),
+                )
                 self.assertEqual(cfg["chat_protocol"], protocol)
-                self.assertEqual(isinstance(dialect_for(cfg["arch"], None, cfg["chat_protocol"]), Qwen4), bool(protocol))
+                self.assertEqual(
+                    isinstance(
+                        dialect_for(cfg["arch"], None, cfg["chat_protocol"]), Qwen4
+                    ),
+                    bool(protocol),
+                )
 
     def test_config(self):
         path = self.build()
@@ -86,14 +111,44 @@ class Derivation(Tmp):
         conv = str(self.dir / "cache" / key / "conversations")
 
         def args(*words):
-            return modelfile.model_config(modelfile.ModelSpec(path, engine_words=tuple(words)), str(self.engine_bin))["args"]
+            return modelfile.model_config(
+                modelfile.ModelSpec(path, engine_words=tuple(words)),
+                str(self.engine_bin),
+            )["args"]
+
         self.assertEqual(args(), ["--model", path])
-        self.assertEqual(args("--conversation-cache-disk-mib", "0"), ["--model", path, "--conversation-cache-disk-mib", "0"])
-        self.assertEqual(args("--conversation-cache-dir", "/x"), ["--model", path, "--conversation-cache-dir", "/x"])
-        self.assertEqual(args("--conversation-cache-disk-mib", "32768"),
-                         ["--model", path, "--conversation-cache-disk-mib", "32768", "--conversation-cache-dir", conv])
-        self.assertEqual(args("--conversation-cache-disk-mib", "5", "--conversation-cache-dir", "/x"),
-                         ["--model", path, "--conversation-cache-disk-mib", "5", "--conversation-cache-dir", "/x"])
+        self.assertEqual(
+            args("--conversation-cache-disk-mib", "0"),
+            ["--model", path, "--conversation-cache-disk-mib", "0"],
+        )
+        self.assertEqual(
+            args("--conversation-cache-dir", "/x"),
+            ["--model", path, "--conversation-cache-dir", "/x"],
+        )
+        self.assertEqual(
+            args("--conversation-cache-disk-mib", "32768"),
+            [
+                "--model",
+                path,
+                "--conversation-cache-disk-mib",
+                "32768",
+                "--conversation-cache-dir",
+                conv,
+            ],
+        )
+        self.assertEqual(
+            args(
+                "--conversation-cache-disk-mib", "5", "--conversation-cache-dir", "/x"
+            ),
+            [
+                "--model",
+                path,
+                "--conversation-cache-disk-mib",
+                "5",
+                "--conversation-cache-dir",
+                "/x",
+            ],
+        )
 
     def test_tokenizer_is_read_from_the_sections_and_nothing_is_written(self):
         path = self.build()
@@ -106,10 +161,15 @@ class Derivation(Tmp):
         w.add_bytes("meta", b"{}")
         w.close()
         with self.assertRaises(ValueError):
-            modelfile.model_config(modelfile.ModelSpec(str(self.dir / "bare.hosohoso")), str(self.engine_bin))
+            modelfile.model_config(
+                modelfile.ModelSpec(str(self.dir / "bare.hosohoso")),
+                str(self.engine_bin),
+            )
         (self.dir / "junk").write_bytes(b"x" * 5000)
         with self.assertRaises(ValueError):
-            modelfile.model_config(modelfile.ModelSpec(str(self.dir / "junk")), str(self.engine_bin))
+            modelfile.model_config(
+                modelfile.ModelSpec(str(self.dir / "junk")), str(self.engine_bin)
+            )
 
 
 class Peer(Tmp):
@@ -123,25 +183,54 @@ class Peer(Tmp):
     def test_vision_tells_the_engine(self):
         path = self.build(vision=True)
         (self.engine_bin.parent / "hosohoso-vision").write_text("")
-        cfg = modelfile.model_config(modelfile.ModelSpec(path, vision=True), str(self.engine_bin))
+        cfg = modelfile.model_config(
+            modelfile.ModelSpec(path, vision=True), str(self.engine_bin)
+        )
         self.assertIn("vision", cfg)
-        self.assertIn("--vision-external", cfg["args"])     # the sidecar's embeddings; the engine encodes nothing
+        self.assertIn(
+            "--vision-external", cfg["args"]
+        )  # the sidecar's embeddings; the engine encodes nothing
         self.assertNotIn("--vision", cfg["args"])
 
     def test_a_spec_alias_names_the_model(self):
-        cfg = modelfile.model_config(modelfile.ModelSpec(self.build(), alias="mine"), str(self.engine_bin))
+        cfg = modelfile.model_config(
+            modelfile.ModelSpec(self.build(), alias="mine"), str(self.engine_bin)
+        )
         self.assertEqual(cfg["model_name"], "mine")
 
     def test_engine_words_follow_the_model_as_given(self):
         path = self.build()
-        args = modelfile.model_config(modelfile.ModelSpec(path, engine_words=tuple(["--spec", "0", "--mtp-max-t", "4", "--peer-exclusive"])), str(self.engine_bin))["args"]
-        self.assertEqual(args, ["--model", path, "--spec", "0", "--mtp-max-t", "4", "--peer-exclusive"])
-        args = modelfile.model_config(modelfile.ModelSpec(path, engine_words=tuple(["--control-vector-layer-range", "4", "44"])), str(self.engine_bin))["args"]
-        self.assertEqual(args, ["--model", path, "--control-vector-layer-range", "4", "44"])
+        args = modelfile.model_config(
+            modelfile.ModelSpec(
+                path,
+                engine_words=tuple(
+                    ["--spec", "0", "--mtp-max-t", "4", "--peer-exclusive"]
+                ),
+            ),
+            str(self.engine_bin),
+        )["args"]
+        self.assertEqual(
+            args,
+            ["--model", path, "--spec", "0", "--mtp-max-t", "4", "--peer-exclusive"],
+        )
+        args = modelfile.model_config(
+            modelfile.ModelSpec(
+                path, engine_words=tuple(["--control-vector-layer-range", "4", "44"])
+            ),
+            str(self.engine_bin),
+        )["args"]
+        self.assertEqual(
+            args, ["--model", path, "--control-vector-layer-range", "4", "44"]
+        )
 
     def test_plain_pack_gives_only_the_model(self):
         path = self.build()
-        self.assertEqual(modelfile.model_config(modelfile.ModelSpec(path), str(self.engine_bin))["args"], ["--model", path])
+        self.assertEqual(
+            modelfile.model_config(modelfile.ModelSpec(path), str(self.engine_bin))[
+                "args"
+            ],
+            ["--model", path],
+        )
 
     def test_engine_args_in_an_old_pack_are_ignored(self):
         path = self.build(meta={**META, "engine_args": ["--spec", "7", "--kv", "int8"]})
@@ -155,9 +244,11 @@ class Vision(Tmp):
         path = self.build(vision=True)
         side = self.engine_bin.parent / "hosohoso-vision"
         side.write_text("")
-        v = modelfile.model_config(modelfile.ModelSpec(path, vision=True), str(self.engine_bin))["vision"]
+        v = modelfile.model_config(
+            modelfile.ModelSpec(path, vision=True), str(self.engine_bin)
+        )["vision"]
         self.assertEqual(v["vision_bin"], str(side.resolve()))
-        self.assertEqual(v["model"], path)                  # the sidecar reads vision/mmproj in place
+        self.assertEqual(v["model"], path)  # the sidecar reads vision/mmproj in place
         self.assertEqual(list((self.dir / "cache").glob("*/*")), [])
 
     def test_sidecar_takes_the_engine_bins_suffix(self):
@@ -166,7 +257,9 @@ class Vision(Tmp):
         exe.write_text("")
         side = self.engine_bin.parent / "hosohoso-vision.exe"
         side.write_text("")
-        v = modelfile.model_config(modelfile.ModelSpec(path, vision="cpu"), str(exe))["vision"]
+        v = modelfile.model_config(modelfile.ModelSpec(path, vision="cpu"), str(exe))[
+            "vision"
+        ]
         self.assertEqual(v["vision_bin"], str(side.resolve()))
 
     def test_off_by_default(self):
@@ -180,52 +273,108 @@ class Vision(Tmp):
     def test_gpu_or_cpu_encoder(self):
         path = self.build(vision=True)
         (self.engine_bin.parent / "hosohoso-vision").write_text("")
-        self.assertTrue(modelfile.model_config(modelfile.ModelSpec(path, vision="1"), str(self.engine_bin))["vision"]["gpu"])
-        self.assertFalse(modelfile.model_config(modelfile.ModelSpec(path, vision="cpu"), str(self.engine_bin))["vision"]["gpu"])
+        self.assertTrue(
+            modelfile.model_config(
+                modelfile.ModelSpec(path, vision="1"), str(self.engine_bin)
+            )["vision"]["gpu"]
+        )
+        self.assertFalse(
+            modelfile.model_config(
+                modelfile.ModelSpec(path, vision="cpu"), str(self.engine_bin)
+            )["vision"]["gpu"]
+        )
 
     def test_modes_name_the_encoder(self):
         path = self.build(vision=True)
         (self.engine_bin.parent / "hosohoso-vision").write_text("")
-        for mode, name in (("1", "1"), ("0", "0"), ("cpu", "cpu"), ("dynamic", "dynamic")):
-            self.assertEqual(modelfile.model_config(modelfile.ModelSpec(path, vision=mode), str(self.engine_bin))["vision"]["mode"], name)
+        for mode, name in (
+            ("1", "1"),
+            ("0", "0"),
+            ("cpu", "cpu"),
+            ("dynamic", "dynamic"),
+        ):
+            self.assertEqual(
+                modelfile.model_config(
+                    modelfile.ModelSpec(path, vision=mode), str(self.engine_bin)
+                )["vision"]["mode"],
+                name,
+            )
 
     def test_dynamic_has_the_engine_open_the_projector_and_needs_no_sidecar(self):
-        path = self.build(vision=True)                      # no hosohoso-vision next to the engine
-        cfg = modelfile.model_config(modelfile.ModelSpec(path, vision="dynamic"), str(self.engine_bin))
-        self.assertEqual(cfg["vision"]["engine_bin"], cfg["engine_bin"])   # EngineVision gates its dir on the engine
+        path = self.build(vision=True)  # no hosohoso-vision next to the engine
+        cfg = modelfile.model_config(
+            modelfile.ModelSpec(path, vision="dynamic"), str(self.engine_bin)
+        )
+        self.assertEqual(
+            cfg["vision"]["engine_bin"], cfg["engine_bin"]
+        )  # EngineVision gates its dir on the engine
         self.assertEqual(cfg["args"], ["--model", path, "--vision"])
-        self.assertNotIn("--vision", modelfile.model_config(modelfile.ModelSpec(path), str(self.engine_bin))["args"])
+        self.assertNotIn(
+            "--vision",
+            modelfile.model_config(modelfile.ModelSpec(path), str(self.engine_bin))[
+                "args"
+            ],
+        )
         with self.assertRaisesRegex(ValueError, "hosohoso-vision"):
-            modelfile.model_config(modelfile.ModelSpec(path, vision="1"), str(self.engine_bin))
+            modelfile.model_config(
+                modelfile.ModelSpec(path, vision="1"), str(self.engine_bin)
+            )
 
     def test_in_engine_vision_names_the_engine_for_its_scratch_dir(self):
-        path = self.build(vision=True)                      # a dialect whose encoder always lives in the engine
-        with mock.patch("server.engine.modelfile.dialect_for", return_value=mock.Mock(in_engine_vision=True)):
-            cfg = modelfile.model_config(modelfile.ModelSpec(path, vision="dynamic"), str(self.engine_bin))
-        self.assertEqual(cfg["vision"]["engine_bin"], cfg["engine_bin"])   # the encoder is the engine process
+        path = self.build(
+            vision=True
+        )  # a dialect whose encoder always lives in the engine
+        with mock.patch(
+            "server.engine.modelfile.dialect_for",
+            return_value=mock.Mock(in_engine_vision=True),
+        ):
+            cfg = modelfile.model_config(
+                modelfile.ModelSpec(path, vision="dynamic"), str(self.engine_bin)
+            )
+        self.assertEqual(
+            cfg["vision"]["engine_bin"], cfg["engine_bin"]
+        )  # the encoder is the engine process
         self.assertEqual(cfg["vision"]["mode"], "dynamic")
 
     def test_qwen4_vision_is_in_engine_only(self):
-        meta = {**META, "gguf_kv": {"general.architecture": "qwen4exp",
-                                     "tokenizer.chat_protocol": "qwen4"}}
+        meta = {
+            **META,
+            "gguf_kv": {
+                "general.architecture": "qwen4exp",
+                "tokenizer.chat_protocol": "qwen4",
+            },
+        }
         path = self.build(vision=True, meta=meta)
-        with self.assertRaisesRegex(ValueError,
-                "this model's images are encoded in the engine: --vision dynamic"):
-            modelfile.model_config(modelfile.ModelSpec(path, vision="1"), str(self.engine_bin))
-        cfg = modelfile.model_config(modelfile.ModelSpec(path, vision="dynamic"), str(self.engine_bin))
-        self.assertEqual(cfg["vision"], {"mode": "dynamic", "gpu": True, "engine_bin": cfg["engine_bin"]})
+        with self.assertRaisesRegex(
+            ValueError,
+            "this model's images are encoded in the engine: --vision dynamic",
+        ):
+            modelfile.model_config(
+                modelfile.ModelSpec(path, vision="1"), str(self.engine_bin)
+            )
+        cfg = modelfile.model_config(
+            modelfile.ModelSpec(path, vision="dynamic"), str(self.engine_bin)
+        )
+        self.assertEqual(
+            cfg["vision"],
+            {"mode": "dynamic", "gpu": True, "engine_bin": cfg["engine_bin"]},
+        )
         self.assertEqual(cfg["args"], ["--model", path, "--vision"])
 
     def test_error_when_the_sidecar_is_missing(self):
         path = self.build(vision=True)
         with self.assertRaisesRegex(ValueError, "hosohoso-vision"):
-            modelfile.model_config(modelfile.ModelSpec(path, vision="1"), str(self.engine_bin))
+            modelfile.model_config(
+                modelfile.ModelSpec(path, vision="1"), str(self.engine_bin)
+            )
 
     def test_error_when_the_model_has_no_projector(self):
         path = self.build(vision=False)
         (self.engine_bin.parent / "hosohoso-vision").write_text("")
         with self.assertRaisesRegex(ValueError, "projector"):
-            modelfile.model_config(modelfile.ModelSpec(path, vision="cpu"), str(self.engine_bin))
+            modelfile.model_config(
+                modelfile.ModelSpec(path, vision="cpu"), str(self.engine_bin)
+            )
 
 
 class Cli(Tmp):
@@ -234,23 +383,30 @@ class Cli(Tmp):
         else an object whose `code` is the exit code once every model has been checked."""
         import types
         from server import server
+
         made = []
 
         class Spy(server.Registry):
             def __init__(self, *a):
                 super().__init__(*a)
                 made.append(self)
+
         real_sleep = time.sleep
 
         def sleep(seconds):
             if threading.current_thread() is not threading.main_thread():
-                return real_sleep(seconds)               # the helper threads' own waits
+                return real_sleep(seconds)  # the helper threads' own waits
             if made[0].done:
                 raise KeyboardInterrupt
             real_sleep(0.01)
+
         # port 0: the start's port probe never meets a server already running on the box
-        with mock.patch.object(sys, "argv", ["server", "--port", "0", *argv]), mock.patch.object(server, "server", return_value=mock.MagicMock()), \
-                mock.patch.object(server, "Registry", Spy), mock.patch.object(server.time, "sleep", sleep):
+        with (
+            mock.patch.object(sys, "argv", ["server", "--port", "0", *argv]),
+            mock.patch.object(server, "server", return_value=mock.MagicMock()),
+            mock.patch.object(server, "Registry", Spy),
+            mock.patch.object(server.time, "sleep", sleep),
+        ):
             try:
                 return types.SimpleNamespace(code=server.main())
             except SystemExit as e:
@@ -265,25 +421,47 @@ class Cli(Tmp):
         self.assertIn("engine binary", err.getvalue())
         err = io.StringIO()
         with mock.patch("sys.stderr", err):
-            e = self.run_main("--model", path, "--engine-bin", str(self.engine_bin), "--gpu", "x")
+            e = self.run_main(
+                "--model", path, "--engine-bin", str(self.engine_bin), "--gpu", "x"
+            )
         self.assertEqual(getattr(e, "code", None), 2)
 
     def test_vision_flags_reach_model_config(self):
-        from server import server
         path = self.build(vision=True)
         base = ["--model", path, "--engine-bin", str(self.engine_bin), "--gpu", "0"]
-        for flags, want in (([], False), (["--vision", "1"], "1"),
-                            (["--vision", "dynamic"], "dynamic"), (["--vision", "cpu"], "cpu"), (["--vision", "off"], False)):
-            with mock.patch.object(modelfile, "model_config", side_effect=ValueError("stop")) as mc, \
-                    mock.patch("sys.stderr", io.StringIO()):
+        for flags, want in (
+            ([], False),
+            (["--vision", "1"], "1"),
+            (["--vision", "dynamic"], "dynamic"),
+            (["--vision", "cpu"], "cpu"),
+            (["--vision", "off"], False),
+        ):
+            with (
+                mock.patch.object(
+                    modelfile, "model_config", side_effect=ValueError("stop")
+                ) as mc,
+                mock.patch("sys.stderr", io.StringIO()),
+            ):
                 self.run_main(*base, *flags)
             self.assertEqual(mc.call_args.args[0].vision, want, flags)
 
     def test_vision_without_sidecar_is_a_startup_error(self):
         path = self.build(vision=True)
         err = io.StringIO()
-        with mock.patch("server.server.gpu_card_name", return_value="GeForce RTX 4090"), mock.patch("sys.stderr", err):
-            e = self.run_main("--model", path, "--engine-bin", str(self.engine_bin), "--gpu", "0", "--vision", "1")
+        with (
+            mock.patch("server.server.gpu_card_name", return_value="GeForce RTX 4090"),
+            mock.patch("sys.stderr", err),
+        ):
+            e = self.run_main(
+                "--model",
+                path,
+                "--engine-bin",
+                str(self.engine_bin),
+                "--gpu",
+                "0",
+                "--vision",
+                "1",
+            )
         self.assertEqual(getattr(e, "code", None), 2)
         self.assertIn("hosohoso-vision", err.getvalue())
 
@@ -292,18 +470,30 @@ class Cli(Tmp):
         (self.engine_bin.parent / "hosohoso-vision").write_text("")
         base = ["--model", path, "--engine-bin", str(self.engine_bin), "--gpu", "0"]
 
-        def plan(engine_bin, path, value, words, mode=None, share=None):        # the engine's own choice for --gpu 0
+        def plan(
+            engine_bin, path, value, words, mode=None, share=None
+        ):  # the engine's own choice for --gpu 0
             return {"devices": [0], "cards": [{"smi": 0}], "notes": [], "warning": None}
-        def name(index):                                 # nvidia-smi knows card 9 (an older card), not card 8
+
+        def name(index):  # nvidia-smi knows card 9 (an older card), not card 8
             return None if index == 8 else "GeForce RTX 3070"
-        with mock.patch("server.server.model_plan", side_effect=plan), \
-                mock.patch("server.server.gpu_card_name", side_effect=name):
-            e = self.run_main(*base, "--vision", "9", "--lazy")   # a non-Blackwell card gets through the checks
+
+        with (
+            mock.patch("server.server.model_plan", side_effect=plan),
+            mock.patch("server.server.gpu_card_name", side_effect=name),
+        ):
+            e = self.run_main(
+                *base, "--vision", "9", "--lazy"
+            )  # a non-Blackwell card gets through the checks
         self.assertEqual(getattr(e, "code", None), 0)
-        with mock.patch("server.server.model_plan", side_effect=plan), \
-                mock.patch("server.server.gpu_card_name", side_effect=name), \
-                mock.patch("sys.stderr", io.StringIO()) as err:
-            e = self.run_main(*base, "--vision", "8")   # only a card that is not there fails at startup
+        with (
+            mock.patch("server.server.model_plan", side_effect=plan),
+            mock.patch("server.server.gpu_card_name", side_effect=name),
+            mock.patch("sys.stderr", io.StringIO()) as err,
+        ):
+            e = self.run_main(
+                *base, "--vision", "8"
+            )  # only a card that is not there fails at startup
         self.assertEqual(getattr(e, "code", None), 2)
         self.assertIn("vision: GPU 8 is not found by nvidia-smi", err.getvalue())
 

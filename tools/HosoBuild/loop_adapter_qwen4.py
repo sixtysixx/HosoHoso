@@ -8,23 +8,28 @@ pass p (1..T-1), p_idx=p-1, rem_idx=T-1-p (clamped):
 Norms are zero-centered in the source; emit 1+w. Projections transposed to BF16.
 Usage: python tools/HosoBuild/loop_adapter_qwen4.py CKPT.safetensors CKPT.json OUTDIR
 """
+
 from __future__ import annotations
-import json, pathlib, struct, sys
+import json
+import pathlib
+import struct
+import sys
 import numpy as np
 
 LT = chr(60)  # little-endian marker, avoids a literal in this source
 
+
 def read_st(path):
     raw = path.read_bytes()
     (n,) = struct.unpack(LT + "Q", raw[:8])
-    header = json.loads(raw[8:8 + n].decode("utf-8"))
+    header = json.loads(raw[8 : 8 + n].decode("utf-8"))
     base = 8 + n
     out = {}
     for name, e in header.items():
         if name == "__metadata__":
             continue
         lo, hi = e["data_offsets"]
-        buf = raw[base + lo:base + hi]
+        buf = raw[base + lo : base + hi]
         dt = e["dtype"]
         if dt == "F32":
             arr = np.frombuffer(buf, dtype=LT + "f4").reshape(e["shape"])
@@ -35,10 +40,12 @@ def read_st(path):
         out[name] = arr
     return out
 
+
 def to_bf16(a):
     u = a.astype(np.float32).view(np.uint32)
     r = (u + np.uint32(0x7FFF) + ((u >> 16) & 1)) >> 16
     return r.astype(np.uint16)
+
 
 def write_st(path, tensors):
     header = {}
@@ -52,7 +59,11 @@ def write_st(path, tensors):
             dt = "F32"
             arr = np.ascontiguousarray(arr, dtype=LT + "f4")
         b = arr.tobytes()
-        header[name] = {"dtype": dt, "shape": list(arr.shape), "data_offsets": [off, off + len(b)]}
+        header[name] = {
+            "dtype": dt,
+            "shape": list(arr.shape),
+            "data_offsets": [off, off + len(b)],
+        }
         chunks.append(b)
         off += len(b)
     hj = json.dumps(header).encode("utf-8")
@@ -63,8 +74,10 @@ def write_st(path, tensors):
         for c in chunks:
             f.write(c)
 
+
 def clamp_slot(idx, n):
     return max(0, min(idx, n - 1)) if n > 0 else 0
+
 
 def fold(base, pas, rem, p_idx, rem_idx):
     v = base.astype(np.float32).copy()
@@ -72,6 +85,7 @@ def fold(base, pas, rem, p_idx, rem_idx):
         v = v + pas[clamp_slot(p_idx, pas.shape[0])].astype(np.float32)
         v = v + rem[clamp_slot(rem_idx, rem.shape[0])].astype(np.float32)
     return v
+
 
 def main():
     if len(sys.argv) != 4:
@@ -97,16 +111,38 @@ def main():
         out[f"mixer.{lid}.mix_b_t"] = to_bf16(t[p + "mix_b"].T)
     for p in range(1, T):
         p_idx, rem_idx = p - 1, T - 1 - p
-        gs = fold(t["workspace_entry.g_state_base"], t.get("workspace_entry.g_state_pass"),
-                  t.get("workspace_entry.g_state_rem"), p_idx, rem_idx)
-        gm = fold(t["workspace_entry.g_mix_base"], t.get("workspace_entry.g_mix_pass"),
-                  t.get("workspace_entry.g_mix_rem"), p_idx, rem_idx)
+        gs = fold(
+            t["workspace_entry.g_state_base"],
+            t.get("workspace_entry.g_state_pass"),
+            t.get("workspace_entry.g_state_rem"),
+            p_idx,
+            rem_idx,
+        )
+        gm = fold(
+            t["workspace_entry.g_mix_base"],
+            t.get("workspace_entry.g_mix_pass"),
+            t.get("workspace_entry.g_mix_rem"),
+            p_idx,
+            rem_idx,
+        )
         out[f"pass.{p}.workspace_entry.gs_tanh"] = np.tanh(gs)
         out[f"pass.{p}.workspace_entry.gm_tanh"] = np.tanh(gm)
         for lid in mixers:
             sp = f"cross_pass_mixers.{lid}."
-            g = fold(t[sp + "gamma"], t.get(sp + "gamma_pass"), t.get(sp + "gamma_rem"), p_idx, rem_idx)
-            dk = fold(t[sp + "delta_kappa"], t.get(sp + "dkappa_pass"), t.get(sp + "dkappa_rem"), p_idx, rem_idx)
+            g = fold(
+                t[sp + "gamma"],
+                t.get(sp + "gamma_pass"),
+                t.get(sp + "gamma_rem"),
+                p_idx,
+                rem_idx,
+            )
+            dk = fold(
+                t[sp + "delta_kappa"],
+                t.get(sp + "dkappa_pass"),
+                t.get(sp + "dkappa_rem"),
+                p_idx,
+                rem_idx,
+            )
             out[f"pass.{p}.mixer.{lid}.gamma_tanh"] = np.tanh(g)
             out[f"pass.{p}.mixer.{lid}.one_plus_dkappa_tanh"] = 1.0 + np.tanh(dk)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -123,9 +159,12 @@ def main():
         "coda_lora_layers": 0,
         "rank": int(cfg.get("entry_rank", cfg.get("mixer_rank", 128))),
     }
-    (outdir / "loop_adapter_mlx.json").write_text(json.dumps(flat, indent=2), encoding="utf-8")
+    (outdir / "loop_adapter_mlx.json").write_text(
+        json.dumps(flat, indent=2), encoding="utf-8"
+    )
     print(f"wrote {len(out)} tensors, T={T}, mixers={mixers} -> {outdir}")
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())

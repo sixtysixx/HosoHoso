@@ -8,6 +8,7 @@ the model's own answer names someone else, so a sampled token violates the gramm
 must parse, carry the name "Bob" and the engine must report a masked resample; the same request without the key
 must not (the control).   Needs a GPU and a model pack.
 """
+
 import json
 import pathlib
 import re
@@ -20,8 +21,10 @@ sys.path.insert(0, str(HERE.parents[3]))
 import model_file  # noqa: E402
 import tokenizer as ST  # noqa: E402
 
-PROMPT = ("<|im_start|>user\nReply with only a JSON object that has the keys \"name\" and \"age\".<|im_end|>\n"
-          "<|im_start|>assistant\n<think>\n\n</think>\n\n")
+PROMPT = (
+    '<|im_start|>user\nReply with only a JSON object that has the keys "name" and "age".<|im_end|>\n'
+    "<|im_start|>assistant\n<think>\n\n</think>\n\n"
+)
 MAX_NEW = 80
 
 
@@ -59,12 +62,24 @@ def main() -> int:
     engine, model, *extra = sys.argv[1:]
     tok, vocab = load_tokenizer(model)
     ids = tok.encode(PROMPT, parse_special=True)
-    schema = {"type": "object", "properties": {"name": {"enum": ["Bob"]}, "age": {"type": "integer"}},
-              "required": ["name", "age"], "additionalProperties": False}
-    grammar = "grammar=" + json.dumps({"kind": "json_schema", "schema": schema}, separators=(",", ":")).replace(" ", "\\u0020")
+    schema = {
+        "type": "object",
+        "properties": {"name": {"enum": ["Bob"]}, "age": {"type": "integer"}},
+        "required": ["name", "age"],
+        "additionalProperties": False,
+    }
+    grammar = "grammar=" + json.dumps(
+        {"kind": "json_schema", "schema": schema}, separators=(",", ":")
+    ).replace(" ", "\\u0020")
     with tempfile.TemporaryFile("w+") as err:
-        proc = subprocess.Popen([engine, "--serve", "--model", model, "--grammar", "on", *extra], stdin=subprocess.PIPE,
-                                stdout=subprocess.PIPE, stderr=err, text=True, bufsize=1)
+        proc = subprocess.Popen(
+            [engine, "--serve", "--model", model, "--grammar", "on", *extra],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=err,
+            text=True,
+            bufsize=1,
+        )
         try:
             for line in proc.stdout:
                 if line.startswith("READY"):
@@ -84,7 +99,9 @@ def main() -> int:
         err.seek(0)
         log = err.read()
     resamples = [int(m) for m in re.findall(r"(\d+) masked resamples", log)]
-    print(f"control : {control!r}\nenforced: {text!r}\nmasked resamples per request: {resamples}")
+    print(
+        f"control : {control!r}\nenforced: {text!r}\nmasked resamples per request: {resamples}"
+    )
     ok = True
     try:
         doc = json.loads(text)
@@ -97,7 +114,9 @@ def main() -> int:
         print("FAIL: the request should show at least one masked resample")
         ok = False
     if '"Bob"' in control:
-        print("FAIL: the control already satisfies the grammar, so the test proves nothing")
+        print(
+            "FAIL: the control already satisfies the grammar, so the test proves nothing"
+        )
         ok = False
     print("grammar_engine_test:", "ok" if ok else "FAILED")
     return 0 if ok else 1

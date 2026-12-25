@@ -6,6 +6,7 @@
 The input is only read. What says which model it is goes in the model entry; the rest goes in the top-level "engine", where
 it applies to every model added later; what the whole server shares stays in "server".
 """
+
 from __future__ import annotations
 
 import argparse
@@ -15,11 +16,38 @@ from pathlib import Path
 
 VERSION = 2
 # stays with the model: its identity, what it costs and how it answers
-ENTRY_KEYS = {"model", "alias", "gpu", "gpu-mode", "gpu-share", "vision", "vision-exe", "media-cache", "max-running", "kv-pool", "slot-full-context",
-              "max-context", "kv", "temperature", "top-p", "top-k", "min-p", "presence-penalty",
-              "frequency-penalty", "repetition-penalty", "penalty-last-n", "seed", "reasoning-effort",
-              "reasoning-budget-tokens", "thinking-loop-tokens", "thinking-max-codeblocks", "answer-room", "grammar", "fit-max-tokens",
-              "video-max-tokens"}
+ENTRY_KEYS = {
+    "model",
+    "alias",
+    "gpu",
+    "gpu-mode",
+    "gpu-share",
+    "vision",
+    "vision-exe",
+    "media-cache",
+    "max-running",
+    "kv-pool",
+    "slot-full-context",
+    "max-context",
+    "kv",
+    "temperature",
+    "top-p",
+    "top-k",
+    "min-p",
+    "presence-penalty",
+    "frequency-penalty",
+    "repetition-penalty",
+    "penalty-last-n",
+    "seed",
+    "reasoning-effort",
+    "reasoning-budget-tokens",
+    "thinking-loop-tokens",
+    "thinking-max-codeblocks",
+    "answer-room",
+    "grammar",
+    "fit-max-tokens",
+    "video-max-tokens",
+}
 # server options that apply per model and leave "server"
 MODEL_OPTIONS = ENTRY_KEYS | {"idle-sleep", "idle-unload", "min-free-vram-mib"}
 
@@ -31,7 +59,11 @@ def name_of(key) -> str:
 def migrated(old) -> dict:
     """The v2 object for a v1 one; ValueError when `old` is not a v1 config that names its model."""
     if not isinstance(old, dict) or "models" in old:
-        raise ValueError("not a v1 config: it already has \"models\"" if isinstance(old, dict) else "expected a JSON object")
+        raise ValueError(
+            'not a v1 config: it already has "models"'
+            if isinstance(old, dict)
+            else "expected a JSON object"
+        )
     # a "version" key on the single-model shape (a v1 file marked 2 by hand) is what the server sends here too
     extra = set(old) - {"v", "version", "server", "engine"}
     if extra:
@@ -52,7 +84,9 @@ def migrated(old) -> dict:
         name = name_of(key)
         (entry if name in ENTRY_KEYS else shared)[name] = value
     if "model" not in entry:
-        raise ValueError("this config names no model (\"model\" in \"server\"): add it first")
+        raise ValueError(
+            'this config names no model ("model" in "server"): add it first'
+        )
     engine = shared
     out = {"version": VERSION, "models": [entry]}
     if engine:
@@ -63,9 +97,13 @@ def migrated(old) -> dict:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("config", help="the old config file; only read")
-    ap.add_argument("-o", "--output", help="write here instead of printing; the file must not exist")
+    ap.add_argument(
+        "-o", "--output", help="write here instead of printing; the file must not exist"
+    )
     a = ap.parse_args(argv)
     try:
         with open(a.config, encoding="utf-8") as f:

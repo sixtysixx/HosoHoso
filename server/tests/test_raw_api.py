@@ -1,6 +1,7 @@
 """The raw APIs end to end over a scripted engine: OpenAI's POST /v1/completions (echo, suffix, stop, streaming) and
 KoboldCpp's POST /api/v1/generate and /api/extra/generate/stream (stop_sequence, trim_stop, the horde's sampler
 fields, sampler_order). Every test reads what the engine was asked as well as what the client was answered."""
+
 import json
 import unittest
 import urllib.error
@@ -19,7 +20,15 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = "Once upon a time, in a village STOP BY THE WELL, there lived a cat."
 STOP = "STOP BY THE WELL"
 BEFORE, AFTER = SCRIPT.split(STOP)
-KCPP_DEFAULT_ORDER = [6, 0, 1, 3, 4, 2, 5]          # rep_pen, top_k, top_a, tfs, typical, top_p, temp
+KCPP_DEFAULT_ORDER = [
+    6,
+    0,
+    1,
+    3,
+    4,
+    2,
+    5,
+]  # rep_pen, top_k, top_a, tfs, typical, top_p, temp
 NAMES_DEFAULT_ORDER = ["rep_pen", "top_k", "top_a", "tfs", "typical", "top_p", "temp"]
 
 
@@ -43,8 +52,11 @@ class RawApi(unittest.TestCase):
 
     def post(self, path, body):
         """(status, text): the response body, or for a stream the data: events joined by newlines."""
-        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json"})
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}{path}",
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"},
+        )
         try:
             with urllib.request.urlopen(req, timeout=15) as r:
                 return r.status, r.read().decode("utf-8")
@@ -52,11 +64,16 @@ class RawApi(unittest.TestCase):
             return e.code, e.read().decode("utf-8")
 
     def completion(self, **body):
-        status, text = self.post("/v1/completions", {"prompt": "Tell me a story.", "max_tokens": 256, **body})
+        status, text = self.post(
+            "/v1/completions", {"prompt": "Tell me a story.", "max_tokens": 256, **body}
+        )
         return status, json.loads(text)
 
     def kobold(self, **body):
-        status, text = self.post("/api/v1/generate", {"prompt": "Tell me a story.", "max_length": 256, **body})
+        status, text = self.post(
+            "/api/v1/generate",
+            {"prompt": "Tell me a story.", "max_length": 256, **body},
+        )
         return status, json.loads(text)
 
     def events(self, path, body):
@@ -73,7 +90,9 @@ class RawApi(unittest.TestCase):
     def get(self, path):
         """(status, text) of a GET."""
         try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{self.port}{path}", timeout=15) as r:
+            with urllib.request.urlopen(
+                f"http://127.0.0.1:{self.port}{path}", timeout=15
+            ) as r:
                 return r.status, r.read().decode("utf-8")
         except urllib.error.HTTPError as e:
             return e.code, e.read().decode("utf-8")
@@ -88,21 +107,38 @@ class Completions(RawApi):
     def test_logit_bias_reaches_the_engine(self):
         for stream in (False, True):
             with self.subTest(stream=stream):
-                status, text = self.post("/v1/completions", {"prompt": "Hello", "max_tokens": 1, "stream": stream,
-                                                             "logit_bias": {"7": -100, "9": 2.5}})
+                status, text = self.post(
+                    "/v1/completions",
+                    {
+                        "prompt": "Hello",
+                        "max_tokens": 1,
+                        "stream": stream,
+                        "logit_bias": {"7": -100, "9": 2.5},
+                    },
+                )
                 self.assertEqual(status, 200, text)
-                self.assertIn("logit_bias=7:-100,9:2.5", self.engine.sampling_keys(self.asked()[1]).split())
+                self.assertIn(
+                    "logit_bias=7:-100,9:2.5",
+                    self.engine.sampling_keys(self.asked()[1]).split(),
+                )
 
     def test_the_text_the_finish_and_the_usage(self):
         status, body = self.completion()
         self.assertEqual(status, 200)
         self.assertEqual(body["object"], "text_completion")
         choice = body["choices"][0]
-        self.assertEqual((choice["text"], choice["finish_reason"], choice["index"]), (SCRIPT, "stop", 0))
-        self.assertEqual(body["usage"]["completion_tokens"], len(self.engine.reply.scripts[0]) - 1)   # no end token
+        self.assertEqual(
+            (choice["text"], choice["finish_reason"], choice["index"]),
+            (SCRIPT, "stop", 0),
+        )
+        self.assertEqual(
+            body["usage"]["completion_tokens"], len(self.engine.reply.scripts[0]) - 1
+        )  # no end token
         self.assertGreater(body["usage"]["prompt_tokens"], 0)
-        self.assertEqual(body["usage"]["total_tokens"],
-                         body["usage"]["prompt_tokens"] + body["usage"]["completion_tokens"])
+        self.assertEqual(
+            body["usage"]["total_tokens"],
+            body["usage"]["prompt_tokens"] + body["usage"]["completion_tokens"],
+        )
 
     def test_max_tokens_cuts_the_completion(self):
         status, body = self.completion(max_tokens=3)
@@ -122,16 +158,29 @@ class Completions(RawApi):
     def test_a_second_completion_or_a_bad_suffix_or_a_bad_stop_is_a_400(self):
         for body in ({"n": 2}, {"suffix": 5}, {"stop": 5}, {"prompt": ["a", "b"]}):
             with self.subTest(body=body):
-                status, _ = self.post("/v1/completions", json.loads(json.dumps({"prompt": "x", "max_tokens": 4, **body})))
+                status, _ = self.post(
+                    "/v1/completions",
+                    json.loads(json.dumps({"prompt": "x", "max_tokens": 4, **body})),
+                )
                 self.assertEqual(status, 400)
 
     def test_a_bad_stop_or_max_tokens_is_a_400_streamed_or_not(self):
-        bad = ({"stop": ["a", "b", "c", "d", "e"]}, {"stop": ["a", 1]}, {"max_tokens": [1]}, {"max_tokens": True},
-               {"max_tokens": 1.5}, {"max_tokens": "3"}, {"max_tokens": -5})
+        bad = (
+            {"stop": ["a", "b", "c", "d", "e"]},
+            {"stop": ["a", 1]},
+            {"max_tokens": [1]},
+            {"max_tokens": True},
+            {"max_tokens": 1.5},
+            {"max_tokens": "3"},
+            {"max_tokens": -5},
+        )
         for body in bad:
             for stream in (False, True):
                 with self.subTest(body=body, stream=stream):
-                    status, _ = self.post("/v1/completions", {"prompt": "x", "max_tokens": 4, "stream": stream, **body})
+                    status, _ = self.post(
+                        "/v1/completions",
+                        {"prompt": "x", "max_tokens": 4, "stream": stream, **body},
+                    )
                     self.assertEqual(status, 400)
 
     def test_suffix_is_read_after_the_prompt_and_is_not_the_completion(self):
@@ -139,7 +188,7 @@ class Completions(RawApi):
         status, body = self.completion(prompt=prompt, suffix=suffix)
         self.assertEqual(status, 200)
         self.assertEqual(self.asked()[0], prompt + suffix)
-        self.assertEqual(body["choices"][0]["text"], SCRIPT)          # the completion alone
+        self.assertEqual(body["choices"][0]["text"], SCRIPT)  # the completion alone
 
     def test_suffix_with_echo_gives_the_whole_text(self):
         prompt, suffix = "The hero opened the door and", ". Then he left."
@@ -151,69 +200,144 @@ class Completions(RawApi):
             with self.subTest(stop=stop):
                 status, body = self.completion(stop=stop)
                 choice = body["choices"][0]
-                self.assertEqual((status, choice["finish_reason"], choice["stop_reason"]), (200, "stop", STOP))
+                self.assertEqual(
+                    (status, choice["finish_reason"], choice["stop_reason"]),
+                    (200, "stop", STOP),
+                )
                 self.assertEqual(choice["text"], BEFORE)
                 self.assertNotIn(STOP, choice["text"])
 
     def test_a_stop_the_completion_never_reaches_leaves_it_whole(self):
         status, body = self.completion(stop="NO SUCH STRING")
-        self.assertEqual((status, body["choices"][0]["finish_reason"], body["choices"][0]["stop_reason"]),
-                         (200, "stop", None))
+        self.assertEqual(
+            (
+                status,
+                body["choices"][0]["finish_reason"],
+                body["choices"][0]["stop_reason"],
+            ),
+            (200, "stop", None),
+        )
         self.assertEqual(body["choices"][0]["text"], SCRIPT)
 
     def test_a_completion_that_ends_on_the_start_of_a_stop_string_keeps_that_text(self):
         # the end token comes after "cat.", max_tokens after "Once": text that could still begin the stop string
-        for extra, want in (({"stop": "cat. The end"}, SCRIPT), ({"stop": "Once more", "max_tokens": 4}, SCRIPT[:4])):
+        for extra, want in (
+            ({"stop": "cat. The end"}, SCRIPT),
+            ({"stop": "Once more", "max_tokens": 4}, SCRIPT[:4]),
+        ):
             with self.subTest(**extra):
                 status, body = self.completion(**extra)
                 choice = body["choices"][0]
-                self.assertEqual((status, choice["text"], choice["stop_reason"]), (200, want, None))
-                events = self.events("/v1/completions", {"prompt": "Tell me a story.", "max_tokens": 256,
-                                                         "stream": True, **extra})
-                self.assertEqual("".join(c["choices"][0]["text"] for c in events[:-1]), want)
+                self.assertEqual(
+                    (status, choice["text"], choice["stop_reason"]), (200, want, None)
+                )
+                events = self.events(
+                    "/v1/completions",
+                    {
+                        "prompt": "Tell me a story.",
+                        "max_tokens": 256,
+                        "stream": True,
+                        **extra,
+                    },
+                )
+                self.assertEqual(
+                    "".join(c["choices"][0]["text"] for c in events[:-1]), want
+                )
 
     def test_the_stream_is_the_completion_in_chunks_then_done(self):
-        events = self.events("/v1/completions", {"prompt": "Tell me a story.", "max_tokens": 256, "stream": True})
+        events = self.events(
+            "/v1/completions",
+            {"prompt": "Tell me a story.", "max_tokens": 256, "stream": True},
+        )
         self.assertEqual(events[-1], "[DONE]")
         chunks = events[:-1]
-        self.assertTrue(all(c["object"] == "text_completion.chunk" and c["choices"][0]["index"] == 0 for c in chunks))
-        self.assertEqual([c["choices"][0]["finish_reason"] for c in chunks[:-1]], [None] * (len(chunks) - 1))
+        self.assertTrue(
+            all(
+                c["object"] == "text_completion.chunk" and c["choices"][0]["index"] == 0
+                for c in chunks
+            )
+        )
+        self.assertEqual(
+            [c["choices"][0]["finish_reason"] for c in chunks[:-1]],
+            [None] * (len(chunks) - 1),
+        )
         self.assertEqual(chunks[-1]["choices"][0]["finish_reason"], "stop")
         self.assertEqual("".join(c["choices"][0]["text"] for c in chunks), SCRIPT)
 
     def test_the_stream_stops_at_a_stop_string(self):
-        events = self.events("/v1/completions", {"prompt": "Tell me a story.", "max_tokens": 256, "stream": True,
-                                                 "stop": STOP})
+        events = self.events(
+            "/v1/completions",
+            {
+                "prompt": "Tell me a story.",
+                "max_tokens": 256,
+                "stream": True,
+                "stop": STOP,
+            },
+        )
         text = "".join(c["choices"][0]["text"] for c in events[:-1])
-        self.assertEqual((events[-1], text, events[-2]["choices"][0]["finish_reason"]), ("[DONE]", BEFORE, "stop"))
+        self.assertEqual(
+            (events[-1], text, events[-2]["choices"][0]["finish_reason"]),
+            ("[DONE]", BEFORE, "stop"),
+        )
 
     def test_the_stream_ends_with_length_at_max_tokens(self):
-        events = self.events("/v1/completions", {"prompt": "Tell me a story.", "max_tokens": 3, "stream": True})
+        events = self.events(
+            "/v1/completions",
+            {"prompt": "Tell me a story.", "max_tokens": 3, "stream": True},
+        )
         self.assertEqual(events[-2]["choices"][0]["finish_reason"], "length")
-        self.assertEqual("".join(c["choices"][0]["text"] for c in events[:-1]), SCRIPT[:3])
+        self.assertEqual(
+            "".join(c["choices"][0]["text"] for c in events[:-1]), SCRIPT[:3]
+        )
 
     def test_the_stream_with_echo_holds_the_prompt_and_the_suffix(self):
         prompt, suffix = "The hero opened the door and", ". Then he left."
-        for extra, want in (({}, prompt + SCRIPT), ({"suffix": suffix}, prompt + SCRIPT + suffix),
-                            ({"suffix": suffix, "stop": "Once"}, prompt + suffix)):     # no text before the stop
+        for extra, want in (
+            ({}, prompt + SCRIPT),
+            ({"suffix": suffix}, prompt + SCRIPT + suffix),
+            ({"suffix": suffix, "stop": "Once"}, prompt + suffix),
+        ):  # no text before the stop
             with self.subTest(**extra):
-                events = self.events("/v1/completions", {"prompt": prompt, "max_tokens": 256, "stream": True,
-                                                         "echo": True, **extra})
+                events = self.events(
+                    "/v1/completions",
+                    {
+                        "prompt": prompt,
+                        "max_tokens": 256,
+                        "stream": True,
+                        "echo": True,
+                        **extra,
+                    },
+                )
                 self.assertEqual(events[-1], "[DONE]")
-                self.assertEqual("".join(c["choices"][0]["text"] for c in events[:-1]), want)
+                self.assertEqual(
+                    "".join(c["choices"][0]["text"] for c in events[:-1]), want
+                )
                 self.assertTrue(events[0]["choices"][0]["text"].startswith(prompt))
                 self.assertEqual(events[-2]["choices"][0]["finish_reason"], "stop")
 
 
 class KoboldGenerate(RawApi):
     def test_the_text_and_what_the_engine_was_asked(self):
-        status, body = self.kobold(max_length=8, temperature=0.7, rep_pen=1.1, rep_pen_range=512, sampler_seed=7)
+        status, body = self.kobold(
+            max_length=8,
+            temperature=0.7,
+            rep_pen=1.1,
+            rep_pen_range=512,
+            sampler_seed=7,
+        )
         self.assertEqual(status, 200)
         self.assertEqual(body["results"][0]["text"], SCRIPT[:8])
         prompt, sampling = self.asked()
         self.assertEqual(prompt, "Tell me a story.")
-        self.assertEqual((sampling["temperature"], sampling["repetition_penalty"], sampling["penalty_last_n"],
-                          sampling["seed"]), (0.7, 1.1, 512, 7))
+        self.assertEqual(
+            (
+                sampling["temperature"],
+                sampling["repetition_penalty"],
+                sampling["penalty_last_n"],
+                sampling["seed"],
+            ),
+            (0.7, 1.1, 512, 7),
+        )
 
     def test_a_repetition_range_of_zero_is_the_whole_window(self):
         status, _ = self.kobold(rep_pen=1.1, rep_pen_range=0)
@@ -224,7 +348,9 @@ class KoboldGenerate(RawApi):
         """koboldcpp's trim_stop is true by default: the stop string ends the generation and is cut from the text."""
         for extra in ({}, {"trim_stop": True}):
             with self.subTest(extra=extra):
-                status, body = self.kobold(stop_sequence=["NO SUCH STRING", STOP], **extra)
+                status, body = self.kobold(
+                    stop_sequence=["NO SUCH STRING", STOP], **extra
+                )
                 self.assertEqual((status, body["results"][0]["text"]), (200, BEFORE))
 
     def test_trim_stop_false_keeps_the_stop_string(self):
@@ -242,13 +368,32 @@ class KoboldGenerate(RawApi):
         self.assertEqual(self.kobold(stop_sequence="STOP")[0], 400)
 
     def test_the_horde_sampler_fields_reach_the_engine(self):
-        status, _ = self.kobold(top_a=0.2, tfs=0.9, typical=0.8, xtc_probability=0.3, xtc_threshold=0.1, top_k=20,
-                                temperature=0.7, dynatemp_range=0.3, smoothing_factor=0.2, smoothing_curve=1.5)
+        status, _ = self.kobold(
+            top_a=0.2,
+            tfs=0.9,
+            typical=0.8,
+            xtc_probability=0.3,
+            xtc_threshold=0.1,
+            top_k=20,
+            temperature=0.7,
+            dynatemp_range=0.3,
+            smoothing_factor=0.2,
+            smoothing_curve=1.5,
+        )
         self.assertEqual(status, 200)
         sampling = self.asked()[1]
-        self.assertEqual((sampling["top_a"], sampling["tfs"], sampling["typical"], sampling["xtc_probability"],
-                          sampling["xtc_threshold"], sampling["smoothing_factor"], sampling["smoothing_curve"]),
-                         (0.2, 0.9, 0.8, 0.3, 0.1, 0.2, 1.5))
+        self.assertEqual(
+            (
+                sampling["top_a"],
+                sampling["tfs"],
+                sampling["typical"],
+                sampling["xtc_probability"],
+                sampling["xtc_threshold"],
+                sampling["smoothing_factor"],
+                sampling["smoothing_curve"],
+            ),
+            (0.2, 0.9, 0.8, 0.3, 0.1, 0.2, 1.5),
+        )
         self.assertAlmostEqual(sampling["dynatemp_min"], 0.7 - 0.3)
         self.assertAlmostEqual(sampling["dynatemp_max"], 0.7 + 0.3)
 
@@ -259,8 +404,12 @@ class KoboldGenerate(RawApi):
                     self.assertEqual(self.kobold(**{field: order})[0], 200)
 
     def test_another_sampler_order_is_refused_by_name(self):
-        for order in ([0, 6, 1, 3, 4, 2, 5], ["top_k", "rep_pen", "top_a", "tfs", "typical", "top_p", "temp"],
-                      [6, 0, 1, 2, 3, 4, 5], [6, 0]):
+        for order in (
+            [0, 6, 1, 3, 4, 2, 5],
+            ["top_k", "rep_pen", "top_a", "tfs", "typical", "top_p", "temp"],
+            [6, 0, 1, 2, 3, 4, 5],
+            [6, 0],
+        ):
             with self.subTest(order=order):
                 status, body = self.kobold(sampler_order=order)
                 self.assertEqual(status, 400)
@@ -277,7 +426,10 @@ class KoboldGenerate(RawApi):
 
 class KoboldStream(RawApi):
     def stream(self, **body):
-        return self.events("/api/extra/generate/stream", {"prompt": "Tell me a story.", "max_length": 256, **body})
+        return self.events(
+            "/api/extra/generate/stream",
+            {"prompt": "Tell me a story.", "max_length": 256, **body},
+        )
 
     def test_tokens_then_the_whole_text_and_the_finish(self):
         events = self.stream()
@@ -303,9 +455,13 @@ class KoboldStream(RawApi):
 
 class KoboldExtras(RawApi):
     def test_tokencount_and_version(self):
-        status, body = self.post("/api/extra/tokencount", {"prompt": "Tell me a story."})
-        self.assertEqual((status, json.loads(body)["results"][0]["value"]),
-                         (200, len(self.tok.encode("Tell me a story."))))
+        status, body = self.post(
+            "/api/extra/tokencount", {"prompt": "Tell me a story."}
+        )
+        self.assertEqual(
+            (status, json.loads(body)["results"][0]["value"]),
+            (200, len(self.tok.encode("Tell me a story."))),
+        )
         status, body = self.get("/api/extra/version")
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["result"], "KoboldCpp")
@@ -313,8 +469,13 @@ class KoboldExtras(RawApi):
 
 class RequestGrammar(RawApi):
     """A request's own `grammar` / `grammar_schema` on every generation API, behind --gbnf-grammar on."""
+
     GBNF = 'root ::= "yes" | "no"'
-    SCHEMA = {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}
+    SCHEMA = {
+        "type": "object",
+        "properties": {"name": {"type": "string"}},
+        "required": ["name"],
+    }
     CHAT = {"messages": [{"role": "user", "content": "Hi"}], "max_tokens": 8}
     ENDPOINTS = (
         ("/v1/completions", {"prompt": "Hi", "max_tokens": 8}),
@@ -327,12 +488,20 @@ class RequestGrammar(RawApi):
     def engine_grammar(self, path, body):
         del self.engine.reply.requests[:]
         status, text = self.post(path, body)
-        return status, self.engine.reply.requests[-1][1].get("_grammar") if self.engine.reply.requests else None, text
+        return (
+            status,
+            self.engine.reply.requests[-1][1].get("_grammar")
+            if self.engine.reply.requests
+            else None,
+            text,
+        )
 
     def test_a_gbnf_grammar_reaches_the_engine_from_every_endpoint(self):
         for path, body in self.ENDPOINTS:
             with self.subTest(endpoint=path):
-                status, grammar, text = self.engine_grammar(path, {**body, "grammar": self.GBNF})
+                status, grammar, text = self.engine_grammar(
+                    path, {**body, "grammar": self.GBNF}
+                )
                 self.assertEqual(status, 200, text)
                 self.assertEqual((grammar["kind"], grammar["bnf"]), ("gbnf", self.GBNF))
 
@@ -340,27 +509,56 @@ class RequestGrammar(RawApi):
         for path, body in self.ENDPOINTS:
             for schema in (self.SCHEMA, json.dumps(self.SCHEMA)):
                 with self.subTest(endpoint=path, schema=type(schema).__name__):
-                    status, grammar, text = self.engine_grammar(path, {**body, "grammar_schema": schema})
+                    status, grammar, text = self.engine_grammar(
+                        path, {**body, "grammar_schema": schema}
+                    )
                     self.assertEqual(status, 200, text)
-                    self.assertEqual((grammar["kind"], grammar["schema"]), ("json_schema", self.SCHEMA))
+                    self.assertEqual(
+                        (grammar["kind"], grammar["schema"]),
+                        ("json_schema", self.SCHEMA),
+                    )
 
-    def test_the_raw_apis_hold_their_grammar_from_the_first_token_and_the_chat_apis_let_the_request_think(self):
-        status, grammar, _ = self.engine_grammar("/v1/completions", {"prompt": "Hi", "max_tokens": 8, "grammar": self.GBNF})
+    def test_the_raw_apis_hold_their_grammar_from_the_first_token_and_the_chat_apis_let_the_request_think(
+        self,
+    ):
+        status, grammar, _ = self.engine_grammar(
+            "/v1/completions", {"prompt": "Hi", "max_tokens": 8, "grammar": self.GBNF}
+        )
         self.assertEqual(grammar.get("think"), False)
         for path, body in self.ENDPOINTS[2:]:
-            status, grammar, _ = self.engine_grammar(path, {**body, "grammar": self.GBNF})
-            self.assertIsNone(grammar.get("think"))            # the chat path decides, from the request's thinking
+            status, grammar, _ = self.engine_grammar(
+                path, {**body, "grammar": self.GBNF}
+            )
+            self.assertIsNone(
+                grammar.get("think")
+            )  # the chat path decides, from the request's thinking
 
     def test_on_the_chat_apis_the_grammar_takes_the_place_of_the_response_format(self):
-        body = {**self.CHAT, "response_format": {"type": "json_schema", "json_schema": {"name": "x", "schema": self.SCHEMA}},
-                "grammar": self.GBNF}
+        body = {
+            **self.CHAT,
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "x", "schema": self.SCHEMA},
+            },
+            "grammar": self.GBNF,
+        }
         status, grammar, text = self.engine_grammar("/v1/chat/completions", body)
         self.assertEqual((status, grammar["kind"]), (200, "gbnf"))
 
     def test_a_request_cannot_hold_both_tools_and_a_grammar(self):
-        tools = [{"type": "function", "function": {"name": "look", "description": "d", "parameters": {"type": "object",
-                                                                                                     "properties": {}}}}]
-        status, text = self.post("/v1/chat/completions", {**self.CHAT, "tools": tools, "grammar": self.GBNF})
+        tools = [
+            {
+                "type": "function",
+                "function": {
+                    "name": "look",
+                    "description": "d",
+                    "parameters": {"type": "object", "properties": {}},
+                },
+            }
+        ]
+        status, text = self.post(
+            "/v1/chat/completions", {**self.CHAT, "tools": tools, "grammar": self.GBNF}
+        )
         self.assertEqual(status, 400)
         self.assertIn("both tools and a grammar", text)
 
@@ -371,6 +569,7 @@ class RequestGrammar(RawApi):
 
 class RequestGrammarFlagOff(RawApi):
     """The same requests with the flag off: a 400 that names the flag, on every endpoint, never silence."""
+
     FLAGS = {"more_samplers": True}
     GBNF, SCHEMA = RequestGrammar.GBNF, RequestGrammar.SCHEMA
 
@@ -385,6 +584,7 @@ class RequestGrammarFlagOff(RawApi):
 
 class RequestGrammarNoEngineGrammar(RawApi):
     """The flag on, but the engine has no --grammar: refused the same way rather than served unconstrained."""
+
     FLAGS = {"more_samplers": True, "gbnf_grammar": True, "grammar_engine": False}
     GBNF = RequestGrammar.GBNF
 

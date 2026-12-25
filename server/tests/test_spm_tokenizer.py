@@ -1,14 +1,21 @@
 """The Python tokenizer's SentencePiece mode (tools/HosoVerify/checks/python/tokenizer.py, a model whose pre-tokenizer is in SENTENCEPIECE) on a
 small vocabulary: pieces start from characters or their bytes' fallback tokens, U+2581 reads as a space, merges by rank,
 and fallback tokens decode to their bytes. No pack."""
+
 from __future__ import annotations
 
 import sys
 import unittest
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 from tokenizer import BYTE_TO_UNICODE, Tokenizer  # noqa: E402
@@ -24,7 +31,11 @@ def vocab():
     for t in (" ", "a", "b", "é", "ab", " a", " ab"):
         tokens.append(spell(t))
         types.append(1)
-    merges = [f"{spell(' ')} {spell('a')}", f"{spell(' a')} {spell('b')}", f"{spell('a')} {spell('b')}"]
+    merges = [
+        f"{spell(' ')} {spell('a')}",
+        f"{spell(' a')} {spell('b')}",
+        f"{spell('a')} {spell('b')}",
+    ]
     return Tokenizer(tokens, merges, types, "gemma4")
 
 

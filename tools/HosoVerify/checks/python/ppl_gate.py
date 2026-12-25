@@ -18,6 +18,7 @@ fixed. Flags passed after the tool's options replace these defaults.
       # one chunk scored twice in the same process: the spread between the passes answers in a minute whether a
       #   reused session restarts its recurrent state for every request (a nat says it does not)
 """
+
 from __future__ import annotations
 
 import argparse
@@ -30,7 +31,10 @@ from pathlib import Path
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 ENGINE_BIN = Path(__file__).resolve().parents[4] / "bin" / "hosohoso"
 SHUTDOWN_TIMEOUT_S = 60
 
@@ -58,7 +62,12 @@ def read_base(path: str):
             sys.exit(f"{path}: not a llama.cpp KL-divergence base")
         n_ctx, n_vocab, n_chunk = struct.unpack("<Iii", f.read(12))
         toks = struct.unpack(f"<{n_ctx * n_chunk}i", f.read(4 * n_ctx * n_chunk))
-    return n_ctx, n_vocab, n_chunk, [toks[k * n_ctx:(k + 1) * n_ctx] for k in range(n_chunk)]
+    return (
+        n_ctx,
+        n_vocab,
+        n_chunk,
+        [toks[k * n_ctx : (k + 1) * n_ctx] for k in range(n_chunk)],
+    )
 
 
 def summary(rows_path: str, extra: dict | None = None) -> str:
@@ -70,12 +79,27 @@ def summary(rows_path: str, extra: dict | None = None) -> str:
             f = line.split("\t")
             if len(f) < 10:
                 continue
-            v_nll, v_nllb, v_kld, v_dlp = float(f[3]), float(f[4]), float(f[5]), float(f[9])
-            if not (math.isfinite(v_nll) and math.isfinite(v_nllb) and math.isfinite(v_kld) and math.isfinite(v_dlp)):
+            v_nll, v_nllb, v_kld, v_dlp = (
+                float(f[3]),
+                float(f[4]),
+                float(f[5]),
+                float(f[9]),
+            )
+            if not (
+                math.isfinite(v_nll)
+                and math.isfinite(v_nllb)
+                and math.isfinite(v_kld)
+                and math.isfinite(v_dlp)
+            ):
                 nonfinite += 1
-            by.setdefault(int(f[0]), []).append((v_nll, v_nllb, v_kld, int(f[6]), int(f[1])))
-            nll.append(v_nll); nllb.append(v_nllb); kld.append(v_kld)
-            same += int(f[6]); dlp.append(v_dlp)
+            by.setdefault(int(f[0]), []).append(
+                (v_nll, v_nllb, v_kld, int(f[6]), int(f[1]))
+            )
+            nll.append(v_nll)
+            nllb.append(v_nllb)
+            kld.append(v_kld)
+            same += int(f[6])
+            dlp.append(v_dlp)
     n = len(nll)
     if n == 0:
         return "no rows"
@@ -91,11 +115,13 @@ def summary(rows_path: str, extra: dict | None = None) -> str:
     se = math.nan if math.isnan(var) else math.sqrt(max(0.0, var) / max(1, n - 1))
     ppl = _safe_exp(mn)
     base_mean = sum(nllb) / n
-    out = [f"chunks {len(by)}  rows {n}",
-           f"PPL {ppl:.4f} +/- {ppl * se:.4f}   base PPL {_safe_exp(base_mean):.4f}   "
-           f"ln(PPL/base) {mn - base_mean:.5f}",
-           f"KLD mean {sum(kld) / n:.5f}  median {kld_med:.5f}  p99 {kld_p99:.4f}  max {kld_max:.4f}",
-           f"same top-1 {100.0 * same / n:.2f}%   mean |dlogp| of the base top-1 {sum(dlp) / n:.5f}"]
+    out = [
+        f"chunks {len(by)}  rows {n}",
+        f"PPL {ppl:.4f} +/- {ppl * se:.4f}   base PPL {_safe_exp(base_mean):.4f}   "
+        f"ln(PPL/base) {mn - base_mean:.5f}",
+        f"KLD mean {sum(kld) / n:.5f}  median {kld_med:.5f}  p99 {kld_p99:.4f}  max {kld_max:.4f}",
+        f"same top-1 {100.0 * same / n:.2f}%   mean |dlogp| of the base top-1 {sum(dlp) / n:.5f}",
+    ]
     if nonfinite:
         out.append(f"WARNING: {nonfinite} row(s) contain non-finite values (NaN/Inf)")
     if len(by) > 1:
@@ -106,8 +132,10 @@ def summary(rows_path: str, extra: dict | None = None) -> str:
             v, m = by[c], len(by[c])
             a = sum(x[0] for x in v) / m
             b = sum(x[1] for x in v) / m
-            out.append(f"  {c:3d}  {a:6.3f}  {b:6.3f}  x{_safe_exp(a - b):5.2f}   "
-                       f"{sum(x[2] for x in v) / m:6.3f}   {100.0 * sum(x[3] for x in v) / m:5.1f}%")
+            out.append(
+                f"  {c:3d}  {a:6.3f}  {b:6.3f}  x{_safe_exp(a - b):5.2f}   "
+                f"{sum(x[2] for x in v) / m:6.3f}   {100.0 * sum(x[3] for x in v) / m:5.1f}%"
+            )
     prof: dict[int, list[float]] = {}
     for v in by.values():
         for x in v:
@@ -119,7 +147,9 @@ def summary(rows_path: str, extra: dict | None = None) -> str:
         out.append("mean excess nll over the base, by position in the window:")
         for k in sorted(prof):
             v = prof[k]
-            out.append(f"  {k * 32:4d}-{k * 32 + 31:4d}  {sum(v) / len(v):+.3f}  ({len(v)} rows)")
+            out.append(
+                f"  {k * 32:4d}-{k * 32 + 31:4d}  {sum(v) / len(v):+.3f}  ({len(v)} rows)"
+            )
     if extra:
         out.append("  ".join(f"{k} {v}" for k, v in extra.items()))
     return "\n".join(out)
@@ -145,7 +175,9 @@ def base_stats(path: str) -> str:
                 f.seek(body + (c * rows + r) * row_bytes)
                 scale, min_lp = struct.unpack("<ff", f.read(8))
                 tgt = toks[c][first + r + 1]
-                f.seek(2 * tgt, 1)   # the head is 8 bytes, so code[tgt] starts 2*tgt past it
+                f.seek(
+                    2 * tgt, 1
+                )  # the head is 8 bytes, so code[tgt] starts 2*tgt past it
                 code = struct.unpack("<H", f.read(2))[0]
                 nll.append(-(scale * code + min_lp))
                 top_lp.append(min_lp + 65535 * scale)
@@ -154,9 +186,11 @@ def base_stats(path: str) -> str:
     n = len(nll)
     mean = sum(nll) / n
     se = math.sqrt(max(0.0, sum(v * v for v in nll) / n - mean * mean) / max(1, n - 1))
-    return (f"base: {n_chunk} chunks, {rows} scored rows each, {n} rows read; vocab {n_vocab}\n"
-            f"base PPL {math.exp(mean):.4f} +/- {math.exp(mean) * se:.4f} (mean nll {mean:.5f})   "
-            f"the row top log-prob the format claims: {min(top_lp):.4f} .. {max(top_lp):.4f} (should sit at 0)")
+    return (
+        f"base: {n_chunk} chunks, {rows} scored rows each, {n} rows read; vocab {n_vocab}\n"
+        f"base PPL {math.exp(mean):.4f} +/- {math.exp(mean) * se:.4f} (mean nll {mean:.5f})   "
+        f"the row top log-prob the format claims: {min(top_lp):.4f} .. {max(top_lp):.4f} (should sit at 0)"
+    )
 
 
 def carryover(rows_path: str, repeat: int) -> str:
@@ -182,34 +216,49 @@ def carryover(rows_path: str, repeat: int) -> str:
     if n == 0:
         return f"carryover: nothing repeated {repeat} times - the engine wrote fewer rows than the passes asked for"
     where = f" (chunk {pair[0]} pos {pair[1]})" if pair else ""
-    return (f"state carryover across {repeat} passes: max |d nll| {worst:.5f} nats over {n} positions{where} - "
-            f"a few thousandths is the tier's card/CPU rounding, about a nat is a request inheriting the "
-            f"previous one's caches")
+    return (
+        f"state carryover across {repeat} passes: max |d nll| {worst:.5f} nats over {n} positions{where} - "
+        f"a few thousandths is the tier's card/CPU rounding, about a nat is a request inheriting the "
+        f"previous one's caches"
+    )
 
 
 def diff(pa: str, pb: str) -> str:
     def load(p):
         with open(p) as fh:
-            return {(f[0], f[1]): f for f in (l.rstrip("\n").split("\t") for l in fh) if len(f) >= 10}
+            return {
+                (f[0], f[1]): f
+                for f in (l.rstrip("\n").split("\t") for l in fh)
+                if len(f) >= 10
+            }
+
     a, b = load(pa), load(pb)
     keys = sorted(set(a) & set(b), key=lambda k: (int(k[0]), int(k[1])))
     if not keys:
         return "no common rows"
+
     def row_same(k):
-        return a[k][3:] == b[k][3:] and all(math.isfinite(float(a[k][c])) for c in (3, 4, 5, 9))
+        return a[k][3:] == b[k][3:] and all(
+            math.isfinite(float(a[k][c])) for c in (3, 4, 5, 9)
+        )
+
     same = sum(row_same(k) for k in keys)
     top = sum(a[k][7] == b[k][7] for k in keys)
     dn = _max_or_nan(abs(float(a[k][3]) - float(b[k][3])) for k in keys)
     dk = _max_or_nan(abs(float(a[k][5]) - float(b[k][5])) for k in keys)
     first = next((k for k in keys if not row_same(k)), None)
-    return (f"rows {len(keys)}: identical {same} ({100.0 * same / len(keys):.2f}%), same top-1 {top}, "
-            f"max |dNLL| {dn:.6f}, max |dKLD| {dk:.6f}, first difference "
-            f"{'none' if first is None else 'chunk %s pos %s' % first}")
+    return (
+        f"rows {len(keys)}: identical {same} ({100.0 * same / len(keys):.2f}%), same top-1 {top}, "
+        f"max |dNLL| {dn:.6f}, max |dKLD| {dk:.6f}, first difference "
+        f"{'none' if first is None else 'chunk %s pos %s' % first}"
+    )
 
 
 def gpu_count() -> int:
     try:
-        out = subprocess.run(["nvidia-smi", "--list-gpus"], capture_output=True, text=True, timeout=10).stdout
+        out = subprocess.run(
+            ["nvidia-smi", "--list-gpus"], capture_output=True, text=True, timeout=10
+        ).stdout
     except (OSError, subprocess.SubprocessError):
         return 0
     return sum(1 for line in out.splitlines() if line.startswith("GPU "))
@@ -231,7 +280,7 @@ def set_args(args: list[str], extra: list[str]) -> list[str]:
         if flag in out:
             j = out.index(flag)
             old_has_value = j + 1 < len(out) and not out[j + 1].startswith("--")
-            out[j:j + 1 + old_has_value] = [flag, *value]
+            out[j : j + 1 + old_has_value] = [flag, *value]
         else:
             out += [flag, *value]
         i += 1 + has_value
@@ -251,21 +300,32 @@ def run(a) -> int:
     # checkpoint at all - with caching on, serve fails the request with "this model keeps no checkpoint".
     args += ["--prompt-cache", "0"]
     if gpu_count() > 1:
-        args += ["--gpu", "0,1"]   # a model that only splits: add --gpu-mode split
+        args += ["--gpu", "0,1"]  # a model that only splits: add --gpu-mode split
     args = set_args(args, a.engine_args + ["--ppl-base", str(Path(a.base).resolve())])
     if "--gpu-mode" not in args and gpu_ids(args) > 1:
-        args += ["--gpu-mode", "peer"]      # one card refuses a mode: "a mode needs two or more"
+        args += [
+            "--gpu-mode",
+            "peer",
+        ]  # one card refuses a mode: "a mode needs two or more"
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     rows = out / "rows.tsv"
     rows.unlink(missing_ok=True)
     args = set_args(args, ["--ppl-out", str(rows)])
     with open(out / "engine.log", "w") as log:
-        log.write(f"ppl_gate: engine={a.engine_bin} T={a.t} chunks={a.chunks} args={' '.join(args)}\n")
+        log.write(
+            f"ppl_gate: engine={a.engine_bin} T={a.t} chunks={a.chunks} args={' '.join(args)}\n"
+        )
         log.flush()
         t0 = time.time()
-        eng = subprocess.Popen([a.engine_bin, "--serve", *args], stdin=subprocess.PIPE,
-                               stdout=subprocess.PIPE, stderr=log, text=True, bufsize=1)
+        eng = subprocess.Popen(
+            [a.engine_bin, "--serve", *args],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=log,
+            text=True,
+            bufsize=1,
+        )
         quit_sent = False
         try:
             for line in eng.stdout:
@@ -283,8 +343,10 @@ def run(a) -> int:
             sent = 0
             for p in range(passes):
                 for k in range(nc):
-                    ids = ",".join(str(t) for t in chunks[k][:first + 1])
-                    eng.stdin.write(f"GEN {n_ctx - 1 - first} ppl={k} ppl_t={a.t} {ids}\n")
+                    ids = ",".join(str(t) for t in chunks[k][: first + 1])
+                    eng.stdin.write(
+                        f"GEN {n_ctx - 1 - first} ppl={k} ppl_t={a.t} {ids}\n"
+                    )
                     eng.stdin.flush()
                     for line in eng.stdout:
                         if line.startswith("ERR"):
@@ -292,26 +354,41 @@ def run(a) -> int:
                             return 1
                         if line.startswith("DONE"):
                             f = line.split()
-                            pp_ms += float(f[3]); dec_ms += float(f[4])
+                            pp_ms += float(f[3])
+                            dec_ms += float(f[4])
                             if f[8] != "0":
-                                print(f"pass {p + 1} chunk {k}: {f[8]} prompt tokens reused from an earlier request")
+                                print(
+                                    f"pass {p + 1} chunk {k}: {f[8]} prompt tokens reused from an earlier request"
+                                )
                             if len(f) > 10:
-                                hits += int(f[9]); look += int(f[10])
+                                hits += int(f[9])
+                                look += int(f[10])
                             if len(f) > 15:
                                 off += int(f[15])
                             break
                     else:
-                        print(f"pass {p + 1} chunk {k}: the engine exited; see", out / "engine.log")
+                        print(
+                            f"pass {p + 1} chunk {k}: the engine exited; see",
+                            out / "engine.log",
+                        )
                         return 1
                     sent += 1
                     if a.progress and sent % a.progress == 0:
-                        print(f"  {sent}/{passes * nc} windows, {time.time() - t1:.0f} s", flush=True)
+                        print(
+                            f"  {sent}/{passes * nc} windows, {time.time() - t1:.0f} s",
+                            flush=True,
+                        )
             t_run = time.time() - t1
             eng.stdin.write("QUIT\n")
             eng.stdin.flush()
             quit_sent = True
         finally:
-            if eng.poll() is None and not quit_sent and eng.stdin is not None and not eng.stdin.closed:
+            if (
+                eng.poll() is None
+                and not quit_sent
+                and eng.stdin is not None
+                and not eng.stdin.closed
+            ):
                 try:
                     eng.stdin.write("QUIT\n")
                     eng.stdin.flush()
@@ -328,15 +405,23 @@ def run(a) -> int:
             except subprocess.TimeoutExpired:
                 eng.kill()
                 eng.wait()
-    extra = {"T": a.t, "load s": f"{t_load:.0f}", "run s": f"{t_run:.1f}", "passes": f"{passes}",
-             "prompt ms/chunk": f"{pp_ms / max(1, sent):.0f}", "decode ms/chunk": f"{dec_ms / max(1, sent):.0f}",
-             "decode routed experts": f"{look + off}: VRAM hits {100.0 * hits / max(1, look + off):.1f}%, "
-                                      f"peer GPU/PCIe {100.0 * off / max(1, look + off):.1f}%, "
-                                      f"CPU {100.0 * (look - hits) / max(1, look + off):.1f}%"}
+    extra = {
+        "T": a.t,
+        "load s": f"{t_load:.0f}",
+        "run s": f"{t_run:.1f}",
+        "passes": f"{passes}",
+        "prompt ms/chunk": f"{pp_ms / max(1, sent):.0f}",
+        "decode ms/chunk": f"{dec_ms / max(1, sent):.0f}",
+        "decode routed experts": f"{look + off}: VRAM hits {100.0 * hits / max(1, look + off):.1f}%, "
+        f"peer GPU/PCIe {100.0 * off / max(1, look + off):.1f}%, "
+        f"CPU {100.0 * (look - hits) / max(1, look + off):.1f}%",
+    }
     rep = summary(str(rows), extra)
     if passes > 1:
         rep += "\n" + carryover(str(rows), passes)
-    (out / "report.txt").write_text(f"engine {a.engine_bin}\nargs {' '.join(args)}\n{rep}\n")
+    (out / "report.txt").write_text(
+        f"engine {a.engine_bin}\nargs {' '.join(args)}\n{rep}\n"
+    )
     print(rep)
     return 0
 
@@ -344,23 +429,49 @@ def run(a) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--model", help="the .hosohoso file")
-    ap.add_argument("--architecture", choices=("qwen4exp", "inkling2", "other"),
-                    help="model architecture; selects architecture-specific measurement controls")
-    ap.add_argument("--engine-bin", default=str(ENGINE_BIN) if ENGINE_BIN.is_file() else None,
-                    help="the engine binary (default: bin/hosohoso in the repo)")
+    ap.add_argument(
+        "--architecture",
+        choices=("qwen4exp", "inkling2", "other"),
+        help="model architecture; selects architecture-specific measurement controls",
+    )
+    ap.add_argument(
+        "--engine-bin",
+        default=str(ENGINE_BIN) if ENGINE_BIN.is_file() else None,
+        help="the engine binary (default: bin/hosohoso in the repo)",
+    )
     ap.add_argument("--base")
     ap.add_argument("--out")
     ap.add_argument("--chunks", type=int, default=0, help="the first N chunks (0: all)")
-    ap.add_argument("--repeat", type=int, default=1,
-                    help="send each chunk this many times in the same engine process, and report the spread "
-                         "between the passes: 2 answers in a minute whether a reused session restarts its state "
-                         "for every request")
+    ap.add_argument(
+        "--repeat",
+        type=int,
+        default=1,
+        help="send each chunk this many times in the same engine process, and report the spread "
+        "between the passes: 2 answers in a minute whether a reused session restarts its state "
+        "for every request",
+    )
     ap.add_argument("--t", type=int, default=3, help="tokens per verify window")
-    ap.add_argument("--progress", type=int, default=10, help="a progress line every N chunks (0: none)")
-    ap.add_argument("--report", help="print the summary of an existing rows.tsv and exit")
-    ap.add_argument("--base-stats", metavar="BASE", help="print what the base file alone says (llama.cpp's "
-                                                         "perplexity over the scored rows) and exit")
-    ap.add_argument("--diff", nargs=2, metavar=("A", "B"), help="compare two rows.tsv files row by row and exit")
+    ap.add_argument(
+        "--progress",
+        type=int,
+        default=10,
+        help="a progress line every N chunks (0: none)",
+    )
+    ap.add_argument(
+        "--report", help="print the summary of an existing rows.tsv and exit"
+    )
+    ap.add_argument(
+        "--base-stats",
+        metavar="BASE",
+        help="print what the base file alone says (llama.cpp's "
+        "perplexity over the scored rows) and exit",
+    )
+    ap.add_argument(
+        "--diff",
+        nargs=2,
+        metavar=("A", "B"),
+        help="compare two rows.tsv files row by row and exit",
+    )
     a, extra = ap.parse_known_args()
     a.engine_args = extra
     if a.diff:

@@ -22,6 +22,7 @@ For full fine-tuning or teacher distillation, use DistillKit's native CLI
 (``distillkit config.yaml``) with a teacher model or pre-captured logits; see
 docs/compression/finetune.md.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -87,7 +88,9 @@ def load_config(path: str | Path) -> dict:
         try:
             import yaml
         except ImportError as exc:  # pragma: no cover - environment specific
-            raise SystemExit("PyYAML is required for YAML configs: pip install pyyaml") from exc
+            raise SystemExit(
+                "PyYAML is required for YAML configs: pip install pyyaml"
+            ) from exc
         raw = yaml.safe_load(text) or {}
     if not isinstance(raw, dict):
         raise SystemExit(f"config must be a mapping: {p}")
@@ -110,11 +113,17 @@ def build_plan(cfg: dict, config_path: Path | None = None) -> dict:
     plan = {
         "model": cfg["model"],
         "output_dir": str(Path(cfg["output_dir"]).expanduser().resolve()),
-        "train_file": resolve_path(str(cfg["train_file"]), base) if base else str(cfg["train_file"]),
-        "val_file": resolve_path(str(cfg["val_file"]), base) if base and cfg.get("val_file") else cfg.get("val_file"),
+        "train_file": resolve_path(str(cfg["train_file"]), base)
+        if base
+        else str(cfg["train_file"]),
+        "val_file": resolve_path(str(cfg["val_file"]), base)
+        if base and cfg.get("val_file")
+        else cfg.get("val_file"),
         "sequence_length": int(cfg["sequence_length"]),
         "load_in_4bit": bool(cfg.get("load_in_4bit", True)),
-        "merge_dir": str(Path(cfg["merge_dir"]).expanduser().resolve()) if cfg.get("merge_dir") else None,
+        "merge_dir": str(Path(cfg["merge_dir"]).expanduser().resolve())
+        if cfg.get("merge_dir")
+        else None,
         "lora": cfg.get("lora", {}),
         "training_args": cfg.get("training_args", {}),
         "trainer": "distillkit.trainer.DistillationTrainer",
@@ -156,7 +165,11 @@ def _load_model(cfg: dict, use_bf16: bool):
         kwargs["torch_dtype"] = torch.bfloat16 if use_bf16 else torch.float16
 
     errors = []
-    candidates = ["AutoModelForCausalLM", "AutoModelForMultimodalLM", "AutoModelForImageTextToText"]
+    candidates = [
+        "AutoModelForCausalLM",
+        "AutoModelForMultimodalLM",
+        "AutoModelForImageTextToText",
+    ]
     model = None
     for name in candidates:
         cls = getattr(transformers, name, None)
@@ -173,14 +186,25 @@ def _load_model(cfg: dict, use_bf16: bool):
             from transformers.models.qwen4_moe import Qwen4MoeForConditionalGeneration
 
             model = Qwen4MoeForConditionalGeneration.from_pretrained(model_id, **kwargs)
-            print(f"Loaded {model_id} with Qwen4MoeForConditionalGeneration", flush=True)
+            print(
+                f"Loaded {model_id} with Qwen4MoeForConditionalGeneration", flush=True
+            )
         except Exception as exc:  # noqa: BLE001
             errors.append(f"Qwen4MoeForConditionalGeneration: {exc!r}")
-            raise RuntimeError("Could not load model. Tried:\n" + "\n".join(errors)) from exc
+            raise RuntimeError(
+                "Could not load model. Tried:\n" + "\n".join(errors)
+            ) from exc
 
     language_model = getattr(model, "language_model", None)
-    if cfg.get("unwrap_language_model", True) and language_model is not None and hasattr(language_model, "config"):
-        print("Detected multimodal wrapper; training .language_model for text LoRA.", flush=True)
+    if (
+        cfg.get("unwrap_language_model", True)
+        and language_model is not None
+        and hasattr(language_model, "config")
+    ):
+        print(
+            "Detected multimodal wrapper; training .language_model for text LoRA.",
+            flush=True,
+        )
         model = language_model
     return model
 
@@ -193,7 +217,9 @@ def _attach_lora(model, cfg: dict):
 
     if cfg.get("load_in_4bit", True):
         try:
-            model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
+            model = prepare_model_for_kbit_training(
+                model, use_gradient_checkpointing=True
+            )
         except Exception as exc:  # noqa: BLE001
             print(f"prepare_model_for_kbit_training fallback: {exc}", flush=True)
             for param in model.parameters():
@@ -255,7 +281,9 @@ def train(cfg: dict, plan: dict) -> None:
         ) from exc
 
     if not torch.cuda.is_available():
-        raise SystemExit("No CUDA GPU detected. Enable a Colab/Kaggle GPU runtime first.")
+        raise SystemExit(
+            "No CUDA GPU detected. Enable a Colab/Kaggle GPU runtime first."
+        )
 
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
@@ -279,7 +307,9 @@ def train(cfg: dict, plan: dict) -> None:
         if "text" not in eval_ds.column_names:
             raise SystemExit(f"val_file must have a 'text' column: {val_file}")
 
-    vocab_size = max(len(tokenizer.get_vocab()), max(tokenizer.get_vocab().values()) + 1)
+    vocab_size = max(
+        len(tokenizer.get_vocab()), max(tokenizer.get_vocab().values()) + 1
+    )
     signal_source = _make_null_signal_source(vocab_size)
 
     training_args = dict(cfg.get("training_args") or {})
@@ -298,7 +328,9 @@ def train(cfg: dict, plan: dict) -> None:
         training_args.setdefault("optim", "adamw_torch")
     if eval_ds is not None and len(eval_ds) > 0:
         training_args.setdefault("eval_strategy", "steps")
-        training_args.setdefault("eval_steps", max(1, int(training_args.get("save_steps", 100)) // 2))
+        training_args.setdefault(
+            "eval_steps", max(1, int(training_args.get("save_steps", 100)) // 2)
+        )
 
     try:
         sft_args = trl.SFTConfig(
@@ -322,7 +354,9 @@ def train(cfg: dict, plan: dict) -> None:
 
     # DistillKit's trainer reads config.loss_functions and config.dataset.eos_label_token_ids.
     dk_config = SimpleNamespace(
-        loss_functions=[LossFunctionConfig(function=LossFunction.CROSS_ENTROPY, weight=1.0)],
+        loss_functions=[
+            LossFunctionConfig(function=LossFunction.CROSS_ENTROPY, weight=1.0)
+        ],
         dataset=SimpleNamespace(eos_label_token_ids=None),
     )
 
@@ -356,7 +390,10 @@ def train(cfg: dict, plan: dict) -> None:
 
     merge_dir = plan.get("merge_dir")
     if merge_dir:
-        print(f"Merging LoRA adapter into base weights at {merge_dir} (this needs extra RAM/VRAM)", flush=True)
+        print(
+            f"Merging LoRA adapter into base weights at {merge_dir} (this needs extra RAM/VRAM)",
+            flush=True,
+        )
         try:
             merged = model.merge_and_unload()
             Path(merge_dir).mkdir(parents=True, exist_ok=True)
@@ -373,9 +410,13 @@ def train(cfg: dict, plan: dict) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--config", required=True, help="YAML or JSON training config")
-    ap.add_argument("--dry-run", action="store_true", help="Print the resolved plan and exit")
+    ap.add_argument(
+        "--dry-run", action="store_true", help="Print the resolved plan and exit"
+    )
     ap.add_argument("--model", default=None, help="Override config model id/path")
     ap.add_argument("--output-dir", default=None, help="Override config output_dir")
     ap.add_argument("--train-file", default=None, help="Override config train_file")
@@ -398,7 +439,11 @@ def main(argv: list[str] | None = None) -> int:
         print("DISTILLKIT_SFT_PLAN " + json.dumps(plan, ensure_ascii=False), flush=True)
         return 0
     train(cfg, plan)
-    print("DISTILLKIT_SFT_DONE " + json.dumps({"output_dir": plan["output_dir"], "model": cfg["model"]}), flush=True)
+    print(
+        "DISTILLKIT_SFT_DONE "
+        + json.dumps({"output_dir": plan["output_dir"], "model": cfg["model"]}),
+        flush=True,
+    )
     return 0
 
 

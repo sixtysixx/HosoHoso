@@ -4,6 +4,7 @@
 0.05) that target only the router projection weights of every layer.  The config
 is a sidecar for HosoHoso's fine-tuning tooling; hosoforge does not train it.
 """
+
 from __future__ import annotations
 
 import json
@@ -15,8 +16,13 @@ LORA_ALPHA = 32
 LORA_DROPOUT = 0.05
 
 
-def build_lora_config(n_layers: int, *, source_arch: str | None = None, seed: int = 0,
-                      recommended_samples: int = 2048) -> dict[str, t.Any]:
+def build_lora_config(
+    n_layers: int,
+    *,
+    source_arch: str | None = None,
+    seed: int = 0,
+    recommended_samples: int = 2048,
+) -> dict[str, t.Any]:
     if n_layers < 1:
         raise ValueError(f"n_layers must be positive, got {n_layers}")
     targets = [f"blk.{l}.ffn_gate_inp.weight" for l in range(n_layers)]
@@ -45,8 +51,13 @@ def build_lora_config(n_layers: int, *, source_arch: str | None = None, seed: in
     }
 
 
-def emit_lora_config(path: str | pathlib.Path, n_layers: int, *, source_arch: str | None = None,
-                     seed: int = 0) -> dict[str, t.Any]:
+def emit_lora_config(
+    path: str | pathlib.Path,
+    n_layers: int,
+    *,
+    source_arch: str | None = None,
+    seed: int = 0,
+) -> dict[str, t.Any]:
     cfg = build_lora_config(n_layers, source_arch=source_arch, seed=seed)
     p = pathlib.Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)

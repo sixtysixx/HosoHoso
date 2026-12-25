@@ -16,8 +16,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 ROOT = Path(__file__).resolve().parents[3]
 PYTHON = Path(sys.executable)
@@ -94,20 +100,34 @@ def main() -> int:
     parser.add_argument("--tag", required=True)
     parser.add_argument("--model", required=True)
     parser.add_argument("--bench", nargs="*", default=None)
-    parser.add_argument("--all", action="store_true",
-                        help="run both default fast benchmarks and heavier agentic benchmarks")
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="run both default fast benchmarks and heavier agentic benchmarks",
+    )
     parser.add_argument("--limit", type=int, default=None)
-    parser.add_argument("--screen", action="store_true", help="use the plan's fixed subsets")
+    parser.add_argument(
+        "--screen", action="store_true", help="use the plan's fixed subsets"
+    )
     parser.add_argument("--base-url", default="http://127.0.0.1:8099")
-    parser.add_argument("--api-key", default=None,
-                        help="bearer token for the model server (passed as HOSOHOSO_API_KEY)")
+    parser.add_argument(
+        "--api-key",
+        default=None,
+        help="bearer token for the model server (passed as HOSOHOSO_API_KEY)",
+    )
     parser.add_argument("--judge-base-url", default=None)
     parser.add_argument("--judge-model", default=None)
     parser.add_argument("--judge-api-key", default=None)
-    parser.add_argument("--compare", default=None,
-                        help="optional baseline tag to include baseline scores and deltas in the report")
-    parser.add_argument("--no-pdf", action="store_true",
-                        help="write results/<tag>_report.md only (skip PDF conversion)")
+    parser.add_argument(
+        "--compare",
+        default=None,
+        help="optional baseline tag to include baseline scores and deltas in the report",
+    )
+    parser.add_argument(
+        "--no-pdf",
+        action="store_true",
+        help="write results/<tag>_report.md only (skip PDF conversion)",
+    )
     args = parser.parse_args()
 
     if args.bench is not None:
@@ -126,9 +146,18 @@ def main() -> int:
     status = {}
     for bench in benches:
         limit = SCREEN_LIMITS[bench] if args.screen else args.limit
-        cmd = [str(PYTHON), str(ROOT / "tools" / "HosoBench" / "scripts" / "eval_suite.py"),
-               "--bench", bench, "--tag", args.tag, "--model", args.model,
-               "--base-url", args.base_url]
+        cmd = [
+            str(PYTHON),
+            str(ROOT / "tools" / "HosoBench" / "scripts" / "eval_suite.py"),
+            "--bench",
+            bench,
+            "--tag",
+            args.tag,
+            "--model",
+            args.model,
+            "--base-url",
+            args.base_url,
+        ]
         if limit:
             cmd += ["--limit", str(limit)]
         if args.judge_base_url:
@@ -160,11 +189,16 @@ def main() -> int:
         )
         print(f"[report] markdown -> {rep['md_path']}", flush=True)
         if not args.no_pdf and rep["pdf_ok"]:
-            print(f"[report] pdf -> {rep['pdf_path']} (backend={rep['pdf_backend']})", flush=True)
+            print(
+                f"[report] pdf -> {rep['pdf_path']} (backend={rep['pdf_backend']})",
+                flush=True,
+            )
     except Exception as exc:
         print(f"[report] warning: report generation failed ({exc})", flush=True)
 
-    return 0 if all(v == "ok" or v.startswith("skipped:") for v in status.values()) else 1
+    return (
+        0 if all(v == "ok" or v.startswith("skipped:") for v in status.values()) else 1
+    )
 
 
 if __name__ == "__main__":

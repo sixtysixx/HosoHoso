@@ -17,6 +17,7 @@ Hugging Face safetensors checkpoint (`baidu/ERNIE-5.5-Flash-Preview`), for tools
 Optional FlashIndexer tensors (`flashindexer/flashindexer.safetensors`) are included automatically when present.
 Needs numpy.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -34,8 +35,14 @@ import numpy as np
 import checkpoint as C
 import model_sections as S
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -44,8 +51,10 @@ from model_file import TENSOR_ALIGN, Stream  # noqa: E402
 ARCH = "ernie55"
 MXFP4 = 39
 TYPE_ID = {"F32": 0, "Q8_0": 8, "BF16": 30, "MXFP4": 39}
-ROLES = ("w1", "w3", "w2")   # gate, up, down
-EXPERT_RE = re.compile(r"^model\.layers\.(\d+)\.block_sparse_moe\.experts\.(\d+)\.(w[123])\.(weight|weight_scale_inv)$")
+ROLES = ("w1", "w3", "w2")  # gate, up, down
+EXPERT_RE = re.compile(
+    r"^model\.layers\.(\d+)\.block_sparse_moe\.experts\.(\d+)\.(w[123])\.(weight|weight_scale_inv)$"
+)
 MTP_RE = re.compile(r"^model\.mtp\.")
 FLASH_RE = re.compile(
     r"^model\.layers\.(\d+)\.self_attn\.core_attention\.indexer\.(linear_gate\.weight|flashindexer_bias)$"
@@ -53,7 +62,9 @@ FLASH_RE = re.compile(
 EXPERTS_PER_JOB = 16
 ROWS_PER_JOB = 1 << 22
 E4M3 = S.fp8_e4m3_table()
-MXFP4_VALUES = np.array([0, .5, 1, 1.5, 2, 3, 4, 6, 0, -.5, -1, -1.5, -2, -3, -4, -6], np.float32)
+MXFP4_VALUES = np.array(
+    [0, 0.5, 1, 1.5, 2, 3, 4, 6, 0, -0.5, -1, -1.5, -2, -3, -4, -6], np.float32
+)
 
 # Checkpoint tensor (without `model.layers.N.`) -> (GGUF name after `blk.N.`, target form)
 # Forms:
@@ -64,7 +75,10 @@ MXFP4_VALUES = np.array([0, .5, 1, 1.5, 2, 3, 4, 6, 0, -.5, -1, -1.5, -2, -3, -4
 LAYER_COMMON = {
     "input_layernorm.weight": ("attn_norm.weight", "F32"),
     "post_attention_layernorm.weight": ("ffn_norm.weight", "F32"),
-    "self_attention_hyper_connection.mapping_proj.weight": ("hc_attn_fn.weight", "F32_T"),
+    "self_attention_hyper_connection.mapping_proj.weight": (
+        "hc_attn_fn.weight",
+        "F32_T",
+    ),
     "self_attention_hyper_connection.bias": ("hc_attn_base.weight", "F32"),
     "mlp_hyper_connection.mapping_proj.weight": ("hc_ffn_fn.weight", "F32_T"),
     "mlp_hyper_connection.bias": ("hc_ffn_base.weight", "F32"),
@@ -81,9 +95,18 @@ LAYER_HCA = {
     "self_attn.o_proj.weight": ("attn_output_b.weight", "FP8_Q8"),
     "self_attn.core_attention.attn_sink": ("attn_sinks.weight", "F32"),
     "self_attn.core_attention.compressor.ape": ("attn_compressor_ape.weight", "F32"),
-    "self_attn.core_attention.compressor.linear_wkv.weight": ("attn_compressor_kv.weight", "BF16"),
-    "self_attn.core_attention.compressor.linear_wgate.weight": ("attn_compressor_gate.weight", "BF16"),
-    "self_attn.core_attention.compressor.norm.weight": ("attn_compressor_norm.weight", "F32"),
+    "self_attn.core_attention.compressor.linear_wkv.weight": (
+        "attn_compressor_kv.weight",
+        "BF16",
+    ),
+    "self_attn.core_attention.compressor.linear_wgate.weight": (
+        "attn_compressor_gate.weight",
+        "BF16",
+    ),
+    "self_attn.core_attention.compressor.norm.weight": (
+        "attn_compressor_norm.weight",
+        "F32",
+    ),
 }
 
 LAYER_DSA = {
@@ -95,11 +118,17 @@ LAYER_DSA = {
     "self_attn.kv_b_proj.weight": ("attn_kv_b.weight", "FP8_Q8"),
     "self_attn.o_proj.weight": ("attn_output.weight", "FP8_Q8"),
     "self_attn.core_attention.softmax_offset": ("attn_sinks.weight", "F32"),
-    "self_attn.core_attention.indexer.wq_b.weight": ("indexer.attn_q_b.weight", "FP8_Q8"),
+    "self_attn.core_attention.indexer.wq_b.weight": (
+        "indexer.attn_q_b.weight",
+        "FP8_Q8",
+    ),
     "self_attn.core_attention.indexer.wk.weight": ("indexer.attn_k.weight", "BF16"),
     "self_attn.core_attention.indexer.k_norm.weight": ("indexer.k_norm.weight", "F32"),
     "self_attn.core_attention.indexer.k_norm.bias": ("indexer.k_norm.bias", "F32"),
-    "self_attn.core_attention.indexer.weights_proj.weight": ("indexer.proj.weight", "BF16"),
+    "self_attn.core_attention.indexer.weights_proj.weight": (
+        "indexer.proj.weight",
+        "BF16",
+    ),
 }
 
 LAYER_DENSE_MLP = {
@@ -110,7 +139,10 @@ LAYER_DENSE_MLP = {
 
 LAYER_MOE = {
     "block_sparse_moe.e_score_correction_bias": ("exp_probs_b.bias", "F32"),
-    "block_sparse_moe.gate.routed_scaling_factor_param": ("exp_probs_scale.weight", "F32"),
+    "block_sparse_moe.gate.routed_scaling_factor_param": (
+        "exp_probs_scale.weight",
+        "F32",
+    ),
     "block_sparse_moe.fc1_latent_proj.weight": ("ffn_routed_down.weight", "FP8_Q8"),
     "block_sparse_moe.latent_norm.weight": ("ffn_latent_norm.weight", "F32"),
     "block_sparse_moe.fc2_latent_proj.weight": ("ffn_routed_up.weight", "FP8_Q8"),
@@ -135,18 +167,20 @@ HC_ALPHAS = (
     ("self_attention_hyper_connection", "hc_attn_scale.weight"),
     ("mlp_hyper_connection", "hc_ffn_scale.weight"),
 )
-CONSUMED_SUFFIXES = frozenset({
-    "self_attention_hyper_connection.alpha_pre",
-    "self_attention_hyper_connection.alpha_post",
-    "self_attention_hyper_connection.alpha_res",
-    "mlp_hyper_connection.alpha_pre",
-    "mlp_hyper_connection.alpha_post",
-    "mlp_hyper_connection.alpha_res",
-    "self_attn.vha_postmix_U",
-    "self_attn.vha_postmix_V",
-    "block_sparse_moe.gate.weight",
-    "block_sparse_moe.gate.weight_1",
-})
+CONSUMED_SUFFIXES = frozenset(
+    {
+        "self_attention_hyper_connection.alpha_pre",
+        "self_attention_hyper_connection.alpha_post",
+        "self_attention_hyper_connection.alpha_res",
+        "mlp_hyper_connection.alpha_pre",
+        "mlp_hyper_connection.alpha_post",
+        "mlp_hyper_connection.alpha_res",
+        "self_attn.vha_postmix_U",
+        "self_attn.vha_postmix_V",
+        "block_sparse_moe.gate.weight",
+        "block_sparse_moe.gate.weight_1",
+    }
+)
 
 METHODS = {
     "fp8_block_q8_0": "128x128 blockwise E4M3 x FP32 scale_inv (exact in f32), then Q8_0 (ggml reference rounding)",
@@ -171,7 +205,9 @@ def mxfp4_rows(codes: np.ndarray, scales: np.ndarray) -> np.ndarray:
     rows, half = codes.shape
     cols = half * 2
     if cols % 32 != 0 or scales.shape != (rows, cols // 32):
-        raise S.ConvertError(f"mxfp4_rows: shape mismatch codes={codes.shape} scales={scales.shape}")
+        raise S.ConvertError(
+            f"mxfp4_rows: shape mismatch codes={codes.shape} scales={scales.shape}"
+        )
     v = np.empty((rows, cols), np.uint8)
     v[:, 0::2] = codes & 0x0F
     v[:, 1::2] = codes >> 4
@@ -185,13 +221,17 @@ def mxfp4_rows(codes: np.ndarray, scales: np.ndarray) -> np.ndarray:
 def mxfp4_dequant(raw: np.ndarray, cols: int) -> np.ndarray:
     """Dequantize ggml MXFP4 rows (17 bytes / 32 values) to float32 [rows, cols]."""
     b = raw.reshape(-1, cols // 32, 17)
-    d = np.ldexp(np.float32(1.0), b[..., 0].astype(np.int32) - 127).astype(np.float32)[..., None]
+    d = np.ldexp(np.float32(1.0), b[..., 0].astype(np.int32) - 127).astype(np.float32)[
+        ..., None
+    ]
     q = b[..., 1:]
     v = np.concatenate([MXFP4_VALUES[q & 0x0F], MXFP4_VALUES[q >> 4]], axis=-1) * d
     return v.reshape(-1, cols)
 
 
-def fp8_block_dequant(codes: np.ndarray, scales: np.ndarray, block: tuple[int, int], row0: int = 0) -> np.ndarray:
+def fp8_block_dequant(
+    codes: np.ndarray, scales: np.ndarray, block: tuple[int, int], row0: int = 0
+) -> np.ndarray:
     """Dequantize 2-D E4M3 codes [n_rows, cols] using FP32 block scales [ceil(N/bn), ceil(cols/bk)]."""
     bn, bk = block
     v = E4M3[codes]
@@ -203,7 +243,7 @@ def fp8_block_dequant(codes: np.ndarray, scales: np.ndarray, block: tuple[int, i
     b0 = row0 // bn
     skip = row0 - b0 * bn
     nb_r = (skip + n + bn - 1) // bn
-    sr = np.repeat(scales[b0:b0 + nb_r], bn, axis=0)[skip:skip + n]
+    sr = np.repeat(scales[b0 : b0 + nb_r], bn, axis=0)[skip : skip + n]
     sc = np.repeat(sr, bk, axis=1)[:, :c]
     return (v * sc).astype(np.float32, copy=False)
 
@@ -220,7 +260,7 @@ def _pread_bytes(path: str, off: int, n: int) -> bytearray:
             else:
                 os.lseek(fd, off + got, os.SEEK_SET)
                 k = os.read(fd, n - got)
-                mv[got:got + len(k)] = k
+                mv[got : got + len(k)] = k
                 k = len(k)
             if k <= 0:
                 raise IOError(f"{path}: short read at {off + got}")
@@ -243,11 +283,18 @@ class ErnieCheckpoint:
         self.config = json.loads(cfg.read_text(encoding="utf-8"))
         self.text = self.config
         if self.config.get("model_type") != "ernie5_5_moe":
-            raise S.ConvertError(f"config.json: model_type {self.config.get('model_type')!r}, expected 'ernie5_5_moe'")
-        self.shards = sorted(p for p in self.dir.glob("*.safetensors")
-                             if re.fullmatch(r"model-\d+-of-\d+\.safetensors", p.name))
+            raise S.ConvertError(
+                f"config.json: model_type {self.config.get('model_type')!r}, expected 'ernie5_5_moe'"
+            )
+        self.shards = sorted(
+            p
+            for p in self.dir.glob("*.safetensors")
+            if re.fullmatch(r"model-\d+-of-\d+\.safetensors", p.name)
+        )
         if not self.shards:
-            raise S.ConvertError(f"{self.dir}: no model-NNNNN-of-NNNNN.safetensors shards")
+            raise S.ConvertError(
+                f"{self.dir}: no model-NNNNN-of-NNNNN.safetensors shards"
+            )
         self.files = list(self.shards)
         fi = self.dir / "flashindexer" / "flashindexer.safetensors"
         self.has_flashindexer = fi.is_file()
@@ -257,8 +304,10 @@ class ErnieCheckpoint:
         self.order: list[str] = []
         for p in self.files:
             head, base = S.read_safetensors_header(p)
-            items = sorted(((k, v) for k, v in head.items() if k != "__metadata__"),
-                           key=lambda kv: kv[1]["data_offsets"][0])
+            items = sorted(
+                ((k, v) for k, v in head.items() if k != "__metadata__"),
+                key=lambda kv: kv[1]["data_offsets"][0],
+            )
             for k, v in items:
                 if k in self.t:
                     raise S.ConvertError(f"{p.name}: duplicate tensor {k}")
@@ -280,7 +329,12 @@ class ErnieCheckpoint:
             return S._bf16_to_f32(np.ascontiguousarray(u16))
         raise S.ConvertError(f"{name}: expected F32 or BF16, got {dt}")
 
-    def need(self, name: str, dtype: str | tuple[str, ...], shape: tuple[int, ...] | None = None):
+    def need(
+        self,
+        name: str,
+        dtype: str | tuple[str, ...],
+        shape: tuple[int, ...] | None = None,
+    ):
         if name not in self.t:
             raise S.ConvertError(f"missing tensor {name}")
         _, _, dt, sh, _ = self.t[name]
@@ -306,7 +360,9 @@ class Experts:
         qc = _req(c, "quantization_config")
         exp_dtype = _req(qc, "expert_dtype", "config.json.quantization_config")
         if exp_dtype != "mxfp4":
-            raise S.ConvertError(f"config.json.quantization_config: expert_dtype is {exp_dtype!r}; expected 'mxfp4'")
+            raise S.ConvertError(
+                f"config.json.quantization_config: expert_dtype is {exp_dtype!r}; expected 'mxfp4'"
+            )
         self.ck = ck
         self.n_layers = int(_req(c, "num_hidden_layers"))
         self.first_dense = int(_req(c, "first_k_dense_replace"))
@@ -314,7 +370,9 @@ class Experts:
         self.latent = int(_req(c, "moe_latent_size"))
         self.ff = int(_req(c, "moe_intermediate_size"))
         if self.latent % 32 or self.ff % 32:
-            raise S.ConvertError(f"MXFP4 experts require multiples of 32, got latent={self.latent} ff={self.ff}")
+            raise S.ConvertError(
+                f"MXFP4 experts require multiples of 32, got latent={self.latent} ff={self.ff}"
+            )
         self.gu_row = self.latent // 32 * 17
         self.d_row = self.ff // 32 * 17
         self.blob_bytes = 2 * self.ff * self.gu_row + self.latent * self.d_row
@@ -323,19 +381,32 @@ class Experts:
         for l in range(self.first_dense, self.n_layers):
             for e in range(self.n_expert):
                 p = f"model.layers.{l}.block_sparse_moe.experts.{e}."
-                for role, rows, cols in (("w1", self.ff, self.latent),
-                                         ("w3", self.ff, self.latent),
-                                         ("w2", self.latent, self.ff)):
+                for role, rows, cols in (
+                    ("w1", self.ff, self.latent),
+                    ("w3", self.ff, self.latent),
+                    ("w2", self.latent, self.ff),
+                ):
                     ck.need(p + f"{role}.weight", ("I8", "U8"), (rows, cols // 2))
-                    ck.need(p + f"{role}.weight_scale_inv", ("F8_E8M0", "U8"), (rows, cols // 32))
+                    ck.need(
+                        p + f"{role}.weight_scale_inv",
+                        ("F8_E8M0", "U8"),
+                        (rows, cols // 32),
+                    )
             self.layers.append((l, offset, self.blob_bytes))
             offset += self.blob_bytes * self.n_expert
         self.total = offset
 
     def layout_text(self) -> bytes:
-        head = (f"# experts v6: layer gu_type d_type offset blob_bytes "
-                f"(n_expert {self.n_expert}, total {self.total})\n")
-        return (head + "".join(f"{l} {MXFP4} {MXFP4} {off} {blob}\n" for l, off, blob in self.layers)).encode()
+        head = (
+            f"# experts v6: layer gu_type d_type offset blob_bytes "
+            f"(n_expert {self.n_expert}, total {self.total})\n"
+        )
+        return (
+            head
+            + "".join(
+                f"{l} {MXFP4} {MXFP4} {off} {blob}\n" for l, off, blob in self.layers
+            )
+        ).encode()
 
     def jobs(self):
         ck = self.ck
@@ -345,9 +416,11 @@ class Experts:
                 for e in range(e0, min(self.n_expert, e0 + EXPERTS_PER_JOB)):
                     p = f"model.layers.{l}.block_sparse_moe.experts.{e}."
                     spec = []
-                    for role, rows, cols in (("w1", self.ff, self.latent),
-                                             ("w3", self.ff, self.latent),
-                                             ("w2", self.latent, self.ff)):
+                    for role, rows, cols in (
+                        ("w1", self.ff, self.latent),
+                        ("w3", self.ff, self.latent),
+                        ("w2", self.latent, self.ff),
+                    ):
                         wp, woff, _, _, wn = ck.t[p + f"{role}.weight"]
                         sp, soff, _, _, sn = ck.t[p + f"{role}.weight_scale_inv"]
                         spec.append((str(wp), woff, wn, str(sp), soff, sn, rows, cols))
@@ -362,14 +435,26 @@ class Experts:
 
 
 class Tensor:
-    def __init__(self, name: str, form: str, src, how: str, ne: list[int], scale_src: str | None = None):
+    def __init__(
+        self,
+        name: str,
+        form: str,
+        src,
+        how: str,
+        ne: list[int],
+        scale_src: str | None = None,
+    ):
         self.name = name
         self.form = form
         self.src = src
         self.how = how
-        self.ne = ne   # GGUF order: innermost first [cols, rows]
+        self.ne = ne  # GGUF order: innermost first [cols, rows]
         self.scale_src = scale_src
-        self.type_name = "Q8_0" if form == "FP8_Q8" else ("F32" if form in ("F32", "F32_T") else form)
+        self.type_name = (
+            "Q8_0"
+            if form == "FP8_Q8"
+            else ("F32" if form in ("F32", "F32_T") else form)
+        )
         self.type_id = TYPE_ID[self.type_name]
 
     def expected_bytes(self) -> int:
@@ -387,22 +472,32 @@ class Plan:
         self.first_dense = int(_req(c, "first_k_dense_replace"))
         self.compress_ratios = [int(x) for x in _req(c, "compress_ratios")]
         if len(self.compress_ratios) != self.n_layers:
-            raise S.ConvertError("config.json: len(compress_ratios) != num_hidden_layers")
+            raise S.ConvertError(
+                "config.json: len(compress_ratios) != num_hidden_layers"
+            )
         qc = _req(c, "quantization_config")
         wb = _req(qc, "weight_block_size", "config.json.quantization_config")
         if not isinstance(wb, list) or len(wb) != 2:
-            raise S.ConvertError(f"config.json.quantization_config: weight_block_size={wb!r}, expected [rows, cols]")
+            raise S.ConvertError(
+                f"config.json.quantization_config: weight_block_size={wb!r}, expected [rows, cols]"
+            )
         self.fp8_block = (int(wb[0]), int(wb[1]))
         hidden_act = _req(c, "hidden_act")
         if hidden_act != "situ":
-            raise S.ConvertError(f"config.json: hidden_act={hidden_act!r}, expected 'situ'")
+            raise S.ConvertError(
+                f"config.json: hidden_act={hidden_act!r}, expected 'situ'"
+            )
         if not _req(c, "enable_hyper_connections") or int(_req(c, "hc_mult")) != 4:
-            raise S.ConvertError("config.json: expected enable_hyper_connections=true and hc_mult=4")
+            raise S.ConvertError(
+                "config.json: expected enable_hyper_connections=true and hc_mult=4"
+            )
         if not _req(c, "moe_split_feature_routing"):
             raise S.ConvertError("config.json: expected moe_split_feature_routing=true")
         scoring = _req(c, "scoring_func")
         if scoring != "sigmoid":
-            raise S.ConvertError(f"config.json: scoring_func={scoring!r}, expected 'sigmoid'")
+            raise S.ConvertError(
+                f"config.json: scoring_func={scoring!r}, expected 'sigmoid'"
+            )
 
         self.tensors: dict[str, Tensor] = {}
         unknown: list[str] = []
@@ -437,7 +532,11 @@ class Plan:
             if rule is None:
                 rule = LAYER_DSA.get(sub) if is_dsa else LAYER_HCA.get(sub)
             if rule is None:
-                rule = LAYER_DENSE_MLP.get(sub) if l < self.first_dense else LAYER_MOE.get(sub)
+                rule = (
+                    LAYER_DENSE_MLP.get(sub)
+                    if l < self.first_dense
+                    else LAYER_MOE.get(sub)
+                )
             if rule is None:
                 unknown.append(k)
                 continue
@@ -445,7 +544,9 @@ class Plan:
             self._add_simple(gname, form, k)
 
         if unknown:
-            raise S.ConvertError("checkpoint tensors with no pack counterpart: " + ", ".join(unknown[:8]))
+            raise S.ConvertError(
+                "checkpoint tensors with no pack counterpart: " + ", ".join(unknown[:8])
+            )
 
         # Composite per-layer tensors: hc scales, VHA folded mix, split-feature router
         n_heads_hca = int(c["num_attention_heads"])
@@ -455,17 +556,24 @@ class Plan:
         for l in range(self.n_layers):
             is_dsa = self.compress_ratios[l] <= 0
             for src_pref, dst_name in HC_ALPHAS:
-                srcs = tuple(f"model.layers.{l}.{src_pref}.alpha_{a}" for a in ("pre", "post", "res"))
+                srcs = tuple(
+                    f"model.layers.{l}.{src_pref}.alpha_{a}"
+                    for a in ("pre", "post", "res")
+                )
                 for s in srcs:
                     ck.need(s, ("F32", "BF16"), (1,))
-                self.tensors[f"blk.{l}.{dst_name}"] = Tensor(f"blk.{l}.{dst_name}", "F32", srcs, "hc_scale", [3])
+                self.tensors[f"blk.{l}.{dst_name}"] = Tensor(
+                    f"blk.{l}.{dst_name}", "F32", srcs, "hc_scale", [3]
+                )
             nh = n_heads_dsa if is_dsa else n_heads_hca
             u_k = f"model.layers.{l}.self_attn.vha_postmix_U"
             v_k = f"model.layers.{l}.self_attn.vha_postmix_V"
             _, _, udt, ush, _ = ck.need(u_k, ("BF16", "F32"))
             _, _, vdt, vsh, _ = ck.need(v_k, ("BF16", "F32"))
             if ush[0] != nh or vsh != ush:
-                raise S.ConvertError(f"layer {l}: vha_postmix shapes {ush} / {vsh}, expected [{nh}, rank]")
+                raise S.ConvertError(
+                    f"layer {l}: vha_postmix shapes {ush} / {vsh}, expected [{nh}, rank]"
+                )
             self.tensors[f"blk.{l}.attn_vha_mix.weight"] = Tensor(
                 f"blk.{l}.attn_vha_mix.weight", "F32", (u_k, v_k), "vha_fold", [nh, nh]
             )
@@ -475,14 +583,20 @@ class Plan:
                 ck.need(g0, ("BF16", "F32"), (n_exp, h))
                 ck.need(g1, ("BF16", "F32"), (n_exp, h))
                 self.tensors[f"blk.{l}.ffn_gate_inp.weight"] = Tensor(
-                    f"blk.{l}.ffn_gate_inp.weight", "F32", (g0, g1), "gate_concat", [h, 2 * n_exp]
+                    f"blk.{l}.ffn_gate_inp.weight",
+                    "F32",
+                    (g0, g1),
+                    "gate_concat",
+                    [h, 2 * n_exp],
                 )
 
         # Verify every FP8 scale tensor was paired
         used_scales = {t.scale_src for t in self.tensors.values() if t.scale_src}
         stray_scales = sorted(scale_keys - used_scales)
         if stray_scales:
-            raise S.ConvertError("unpaired FP8 scale tensors: " + ", ".join(stray_scales[:8]))
+            raise S.ConvertError(
+                "unpaired FP8 scale tensors: " + ", ".join(stray_scales[:8])
+            )
         self._check_complete()
 
     def _add_simple(self, gname: str, form: str, src: str):
@@ -493,21 +607,29 @@ class Plan:
             if dt != "F8_E4M3" or len(shape) != 2:
                 raise S.ConvertError(f"{src}: expected 2-D F8_E4M3, got {dt} {shape}")
             if shape[1] % 32 != 0:
-                raise S.ConvertError(f"{src}: cols {shape[1]} not divisible by 32 for Q8_0")
+                raise S.ConvertError(
+                    f"{src}: cols {shape[1]} not divisible by 32 for Q8_0"
+                )
             sk = scale_name_for(src)
             bn, bk = self.fp8_block
             exp_s = ((shape[0] + bn - 1) // bn, (shape[1] + bk - 1) // bk)
             self.ck.need(sk, ("F32", "BF16"), exp_s)
-            self.tensors[gname] = Tensor(gname, form, src, "fp8_block_q8_0", [shape[1], shape[0]], scale_src=sk)
+            self.tensors[gname] = Tensor(
+                gname, form, src, "fp8_block_q8_0", [shape[1], shape[0]], scale_src=sk
+            )
         elif form == "F32_T":
             if dt not in ("F32", "BF16") or len(shape) != 2:
                 raise S.ConvertError(f"{src}: expected 2-D F32/BF16, got {dt} {shape}")
             # Checkpoint stores [in, out]; transposed to row-major [out, in] -> GGUF ne = [in, out]
-            self.tensors[gname] = Tensor(gname, form, src, "f32_t", [shape[0], shape[1]])
+            self.tensors[gname] = Tensor(
+                gname, form, src, "f32_t", [shape[0], shape[1]]
+            )
         elif form == "BF16":
             if dt != "BF16":
                 raise S.ConvertError(f"{src}: expected BF16, got {dt}")
-            self.tensors[gname] = Tensor(gname, form, src, "bf16", list(reversed(shape)))
+            self.tensors[gname] = Tensor(
+                gname, form, src, "bf16", list(reversed(shape))
+            )
         elif form == "F32":
             if dt not in ("F32", "BF16"):
                 raise S.ConvertError(f"{src}: expected F32 or BF16, got {dt}")
@@ -523,14 +645,25 @@ class Plan:
                 need.append(f"blk.{l}.{rule[0]}")
             for rule in (LAYER_DSA if is_dsa else LAYER_HCA).values():
                 need.append(f"blk.{l}.{rule[0]}")
-            for rule in (LAYER_DENSE_MLP if l < self.first_dense else LAYER_MOE).values():
+            for rule in (
+                LAYER_DENSE_MLP if l < self.first_dense else LAYER_MOE
+            ).values():
                 need.append(f"blk.{l}.{rule[0]}")
-            need.extend([f"blk.{l}.hc_attn_scale.weight", f"blk.{l}.hc_ffn_scale.weight", f"blk.{l}.attn_vha_mix.weight"])
+            need.extend(
+                [
+                    f"blk.{l}.hc_attn_scale.weight",
+                    f"blk.{l}.hc_ffn_scale.weight",
+                    f"blk.{l}.attn_vha_mix.weight",
+                ]
+            )
             if l >= self.first_dense:
                 need.append(f"blk.{l}.ffn_gate_inp.weight")
         missing = [n for n in need if n not in self.tensors]
         if missing:
-            raise S.ConvertError(f"checkpoint lacks {len(missing)} required tensors: " + ", ".join(missing[:8]))
+            raise S.ConvertError(
+                f"checkpoint lacks {len(missing)} required tensors: "
+                + ", ".join(missing[:8])
+            )
 
     def float_bytes(self, name: str) -> bytes:
         t = self.tensors[name]
@@ -546,7 +679,9 @@ class Plan:
         elif t.how == "f32_t":
             x = np.ascontiguousarray(self.ck.values(t.src).T, dtype=np.float32)
         elif t.how == "hc_scale":
-            x = np.concatenate([self.ck.values(s).reshape(1) for s in t.src]).astype(np.float32)
+            x = np.concatenate([self.ck.values(s).reshape(1) for s in t.src]).astype(
+                np.float32
+            )
         elif t.how == "vha_fold":
             u = self.ck.values(t.src[0]).astype(np.float32)
             v = self.ck.values(t.src[1]).astype(np.float32)
@@ -567,9 +702,26 @@ class Plan:
         wp, woff, _, wsh, _ = self.ck.t[t.src]
         sp, soff, sdt, ssh, sn = self.ck.t[t.scale_src]
         rows, cols = wsh
-        step = max(self.fp8_block[0], (ROWS_PER_JOB // cols // self.fp8_block[0]) * self.fp8_block[0])
+        step = max(
+            self.fp8_block[0],
+            (ROWS_PER_JOB // cols // self.fp8_block[0]) * self.fp8_block[0],
+        )
         jobs = (
-            ("fp8_q8", str(wp), woff, rows, cols, str(sp), soff, sdt, ssh, sn, self.fp8_block, r0, min(step, rows - r0))
+            (
+                "fp8_q8",
+                str(wp),
+                woff,
+                rows,
+                cols,
+                str(sp),
+                soff,
+                sdt,
+                ssh,
+                sn,
+                self.fp8_block,
+                r0,
+                min(step, rows - r0),
+            )
             for r0 in range(0, rows, step)
         )
         for b in S.bounded_imap(pool, _job, jobs, depth):
@@ -585,15 +737,21 @@ def _job(args):
         out = []
         for l, e, spec in batch:
             for wp, woff, wn, sp, soff, sn, rows, cols in spec:
-                codes = np.frombuffer(_pread_bytes(wp, woff, wn), dtype=np.uint8).reshape(rows, cols // 2)
-                scales = np.frombuffer(_pread_bytes(sp, soff, sn), dtype=np.uint8).reshape(rows, cols // 32)
+                codes = np.frombuffer(
+                    _pread_bytes(wp, woff, wn), dtype=np.uint8
+                ).reshape(rows, cols // 2)
+                scales = np.frombuffer(
+                    _pread_bytes(sp, soff, sn), dtype=np.uint8
+                ).reshape(rows, cols // 32)
                 if (scales == 255).any():
                     return f"layer {l} expert {e}: UE8M0 scale byte 255 (NaN)"
                 out.append(mxfp4_rows(codes, scales).tobytes())
         return b"".join(out)
     if kind == "fp8_q8":
         _, wp, woff, rows, cols, sp, soff, sdt, ssh, sn, block, r0, n = args
-        codes = np.frombuffer(_pread_bytes(wp, woff + r0 * cols, n * cols), dtype=np.uint8).reshape(n, cols)
+        codes = np.frombuffer(
+            _pread_bytes(wp, woff + r0 * cols, n * cols), dtype=np.uint8
+        ).reshape(n, cols)
         sraw = _pread_bytes(sp, soff, sn)
         if sdt == "F32":
             scales = np.frombuffer(sraw, dtype="<f4").reshape(ssh)
@@ -616,7 +774,9 @@ def tokenizer_kv(ck: ErnieCheckpoint) -> dict:
     tcfg = json.loads((d / "tokenizer_config.json").read_text(encoding="utf-8"))
     model = tj.get("model", {})
     if model.get("type") != "BPE":
-        raise S.ConvertError(f"tokenizer.json: a {model.get('type')} model; expected BPE")
+        raise S.ConvertError(
+            f"tokenizer.json: a {model.get('type')} model; expected BPE"
+        )
     n_vocab = int(ck.config["vocab_size"])
     rev = {int(i): t for t, i in model["vocab"].items()}
     added = {int(a["id"]): a for a in tj.get("added_tokens", [])}
@@ -633,7 +793,9 @@ def tokenizer_kv(ck: ErnieCheckpoint) -> dict:
         tok = rev[i]
         tokens.append(tok)
         if i in added:
-            special = bool(added[i].get("special")) or (tok.startswith("<|") and tok.endswith("|>"))
+            special = bool(added[i].get("special")) or (
+                tok.startswith("<|") and tok.endswith("|>")
+            )
             types.append(C.CONTROL if special else C.USER_DEFINED)
         else:
             types.append(C.NORMAL)
@@ -645,7 +807,11 @@ def tokenizer_kv(ck: ErnieCheckpoint) -> dict:
         v = v.get("content") if isinstance(v, dict) else v
         return ids.get(v) if v else None
 
-    gen = json.loads((d / "generation_config.json").read_text(encoding="utf-8")) if (d / "generation_config.json").is_file() else {}
+    gen = (
+        json.loads((d / "generation_config.json").read_text(encoding="utf-8"))
+        if (d / "generation_config.json").is_file()
+        else {}
+    )
     kv = {
         "tokenizer.ggml.model": "gpt2",
         "tokenizer.ggml.pre": ARCH,
@@ -674,7 +840,11 @@ def model_kv(ck: ErnieCheckpoint, name: str) -> dict:
     c = ck.config
     A = ARCH + "."
     d = ck.dir
-    gen = json.loads((d / "generation_config.json").read_text(encoding="utf-8")) if (d / "generation_config.json").is_file() else {}
+    gen = (
+        json.loads((d / "generation_config.json").read_text(encoding="utf-8"))
+        if (d / "generation_config.json").is_file()
+        else {}
+    )
     card = C.front_matter(d / "README.md")
     rs = _req(c, "rope_scaling")
     kv = {"general.architecture": ARCH, "general.type": "model", "general.name": name}
@@ -685,59 +855,75 @@ def model_kv(ck: ErnieCheckpoint, name: str) -> dict:
     if "top_p" in gen:
         kv["general.sampling.top_p"] = C.f32(gen["top_p"])
     kv["general.sampling.top_k"] = int(gen.get("top_k", 0))
-    kv.update({
-        A + "block_count": int(_req(c, "num_hidden_layers")),
-        A + "first_k_dense_replace": int(_req(c, "first_k_dense_replace")),
-        A + "context_length": int(_req(c, "max_position_embeddings")),
-        A + "embedding_length": int(_req(c, "hidden_size")),
-        A + "feed_forward_length": int(_req(c, "intermediate_size")),
-        A + "vocab_size": int(_req(c, "vocab_size")),
-        A + "attention.layer_norm_rms_epsilon": C.f32(_req(c, "rms_norm_eps")),
-        A + "attention.sliding_window": int(_req(c, "sliding_window")),
-        A + "attention.compress_ratios": [int(x) for x in _req(c, "compress_ratios")],
-        # HCA geometry
-        A + "attention.head_count": int(_req(c, "num_attention_heads")),
-        A + "attention.head_count_kv": int(_req(c, "num_key_value_heads")),
-        A + "attention.key_length": int(_req(c, "head_dim")),
-        A + "attention.value_length": int(_req(c, "v_head_dim")),
-        A + "attention.q_lora_rank": int(_req(c, "q_lora_rank")),
-        A + "attention.kv_lora_rank": int(_req(c, "kv_lora_rank")),
-        A + "attention.output_group_count": int(_req(c, "o_groups")),
-        A + "attention.output_lora_rank": int(_req(c, "o_lora_rank")),
-        A + "rope.dimension_count": int(_req(c, "qk_rope_head_dim")),
-        A + "rope.freq_base": C.f32(_req(c, "rope_theta")),
-        A + "attention.compress_rope_freq_base": C.f32(_req(c, "compress_rope_theta")),
-        A + "rope.scaling.factor": C.f32(_req(rs, "factor", "config.json.rope_scaling")),
-        A + "rope.scaling.original_context_length": int(_req(rs, "original_max_position_embeddings", "config.json.rope_scaling")),
-        A + "rope.scaling.beta_fast": C.f32(_req(rs, "beta_fast", "config.json.rope_scaling")),
-        A + "rope.scaling.beta_slow": C.f32(_req(rs, "beta_slow", "config.json.rope_scaling")),
-        # MLA-DSA geometry
-        A + "mla.head_count": int(_req(c, "hybrid_mla_num_attention_heads")),
-        A + "mla.q_lora_rank": int(_req(c, "hybrid_mla_q_lora_rank")),
-        A + "mla.kv_lora_rank": int(_req(c, "hybrid_mla_kv_lora_rank")),
-        A + "mla.qk_nope_head_dim": int(_req(c, "hybrid_mla_qk_nope_head_dim")),
-        A + "mla.qk_rope_head_dim": int(_req(c, "hybrid_mla_qk_rope_head_dim")),
-        A + "mla.v_head_dim": int(_req(c, "hybrid_mla_v_head_dim")),
-        A + "attention.indexer.head_count": int(_req(c, "index_n_heads")),
-        A + "attention.indexer.key_length": int(_req(c, "index_head_dim")),
-        A + "attention.indexer.top_k": int(_req(c, "index_topk")),
-        # MoE geometry
-        A + "expert_count": int(_req(c, "n_routed_experts")),
-        A + "expert_used_count": int(_req(c, "num_experts_per_tok")),
-        A + "expert_shared_count": int(_req(c, "n_shared_experts")),
-        A + "expert_feed_forward_length": int(_req(c, "moe_intermediate_size")),
-        A + "expert_latent_length": int(_req(c, "moe_latent_size")),
-        A + "expert_weights_norm": bool(_req(c, "norm_topk_prob")),
-        A + "expert_gate_softcap": C.f32(_req(c, "activation_situ_beta")),
-        A + "expert_up_softcap": C.f32(_req(c, "activation_situ_linear_beta")),
-        # mHC
-        A + "hyper_connection.count": int(_req(c, "hc_mult")),
-        A + "hyper_connection.sinkhorn_iterations": int(_req(c, "hc_sinkhorn_iters")),
-        A + "hyper_connection.epsilon": C.f32(_req(c, "hc_eps")),
-        A + "has_flashindexer": bool(ck.has_flashindexer),
-        "general.file_type": MXFP4,
-        "general.quantization_version": 2,
-    })
+    kv.update(
+        {
+            A + "block_count": int(_req(c, "num_hidden_layers")),
+            A + "first_k_dense_replace": int(_req(c, "first_k_dense_replace")),
+            A + "context_length": int(_req(c, "max_position_embeddings")),
+            A + "embedding_length": int(_req(c, "hidden_size")),
+            A + "feed_forward_length": int(_req(c, "intermediate_size")),
+            A + "vocab_size": int(_req(c, "vocab_size")),
+            A + "attention.layer_norm_rms_epsilon": C.f32(_req(c, "rms_norm_eps")),
+            A + "attention.sliding_window": int(_req(c, "sliding_window")),
+            A + "attention.compress_ratios": [
+                int(x) for x in _req(c, "compress_ratios")
+            ],
+            # HCA geometry
+            A + "attention.head_count": int(_req(c, "num_attention_heads")),
+            A + "attention.head_count_kv": int(_req(c, "num_key_value_heads")),
+            A + "attention.key_length": int(_req(c, "head_dim")),
+            A + "attention.value_length": int(_req(c, "v_head_dim")),
+            A + "attention.q_lora_rank": int(_req(c, "q_lora_rank")),
+            A + "attention.kv_lora_rank": int(_req(c, "kv_lora_rank")),
+            A + "attention.output_group_count": int(_req(c, "o_groups")),
+            A + "attention.output_lora_rank": int(_req(c, "o_lora_rank")),
+            A + "rope.dimension_count": int(_req(c, "qk_rope_head_dim")),
+            A + "rope.freq_base": C.f32(_req(c, "rope_theta")),
+            A + "attention.compress_rope_freq_base": C.f32(
+                _req(c, "compress_rope_theta")
+            ),
+            A + "rope.scaling.factor": C.f32(
+                _req(rs, "factor", "config.json.rope_scaling")
+            ),
+            A + "rope.scaling.original_context_length": int(
+                _req(rs, "original_max_position_embeddings", "config.json.rope_scaling")
+            ),
+            A + "rope.scaling.beta_fast": C.f32(
+                _req(rs, "beta_fast", "config.json.rope_scaling")
+            ),
+            A + "rope.scaling.beta_slow": C.f32(
+                _req(rs, "beta_slow", "config.json.rope_scaling")
+            ),
+            # MLA-DSA geometry
+            A + "mla.head_count": int(_req(c, "hybrid_mla_num_attention_heads")),
+            A + "mla.q_lora_rank": int(_req(c, "hybrid_mla_q_lora_rank")),
+            A + "mla.kv_lora_rank": int(_req(c, "hybrid_mla_kv_lora_rank")),
+            A + "mla.qk_nope_head_dim": int(_req(c, "hybrid_mla_qk_nope_head_dim")),
+            A + "mla.qk_rope_head_dim": int(_req(c, "hybrid_mla_qk_rope_head_dim")),
+            A + "mla.v_head_dim": int(_req(c, "hybrid_mla_v_head_dim")),
+            A + "attention.indexer.head_count": int(_req(c, "index_n_heads")),
+            A + "attention.indexer.key_length": int(_req(c, "index_head_dim")),
+            A + "attention.indexer.top_k": int(_req(c, "index_topk")),
+            # MoE geometry
+            A + "expert_count": int(_req(c, "n_routed_experts")),
+            A + "expert_used_count": int(_req(c, "num_experts_per_tok")),
+            A + "expert_shared_count": int(_req(c, "n_shared_experts")),
+            A + "expert_feed_forward_length": int(_req(c, "moe_intermediate_size")),
+            A + "expert_latent_length": int(_req(c, "moe_latent_size")),
+            A + "expert_weights_norm": bool(_req(c, "norm_topk_prob")),
+            A + "expert_gate_softcap": C.f32(_req(c, "activation_situ_beta")),
+            A + "expert_up_softcap": C.f32(_req(c, "activation_situ_linear_beta")),
+            # mHC
+            A + "hyper_connection.count": int(_req(c, "hc_mult")),
+            A + "hyper_connection.sinkhorn_iterations": int(
+                _req(c, "hc_sinkhorn_iters")
+            ),
+            A + "hyper_connection.epsilon": C.f32(_req(c, "hc_eps")),
+            A + "has_flashindexer": bool(ck.has_flashindexer),
+            "general.file_type": MXFP4,
+            "general.quantization_version": 2,
+        }
+    )
     kv.update(tokenizer_kv(ck))
     return kv
 
@@ -747,6 +933,7 @@ LICENSE = {"apache-2.0": "Apache License 2.0"}
 
 def build(a, Job, fingerprint, die) -> None:
     import tokenizer
+
     out = pathlib.Path(a.out)
     if out.exists() and not a.force:
         die(f"{out} exists (use --force to overwrite)")
@@ -762,10 +949,15 @@ def build(a, Job, fingerprint, die) -> None:
     job = Job(w)
     ok = False
     try:
-        with tempfile.TemporaryDirectory() as tmp, multiprocessing.Pool(a.workers) as pool:
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            multiprocessing.Pool(a.workers) as pool,
+        ):
             tokenizer.extract_metadata(kv, pathlib.Path(tmp))
             print("writing sections:", flush=True)
-            for p in sorted(q for q in (pathlib.Path(tmp) / "tokenizer").iterdir() if q.is_file()):
+            for p in sorted(
+                q for q in (pathlib.Path(tmp) / "tokenizer").iterdir() if q.is_file()
+            ):
                 job.file(f"tokenizer/{p.name}", p)
             job.chunks("experts", experts.chunks(pool))
             job.bytes("experts.layout", experts.layout_text())
@@ -810,14 +1002,24 @@ def build(a, Job, fingerprint, die) -> None:
                 "hf_config": ck.config,
                 "checkpoint": {
                     "dir": pathlib.Path(a.checkpoint).name,
-                    "config_sha256": hashlib.sha256((ck.dir / "config.json").read_bytes()).hexdigest(),
+                    "config_sha256": hashlib.sha256(
+                        (ck.dir / "config.json").read_bytes()
+                    ).hexdigest(),
                     "experts_mxfp4": "w1 / w3 / w2 E2M1 nibbles + UE8M0 scales repacked bit-exact to ggml MXFP4 (type 39)",
                     "fp8_projections": "128x128 blockwise E4M3 x FP32 scale_inv -> Q8_0 (ggml reference rounding)",
                     "has_flashindexer": ck.has_flashindexer,
-                    "transforms": {k: METHODS[k] for k in sorted({t_.how for t_ in plan.tensors.values()})},
+                    "transforms": {
+                        k: METHODS[k]
+                        for k in sorted({t_.how for t_ in plan.tensors.values()})
+                    },
                 },
             }
-            job.bytes("meta", json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+            job.bytes(
+                "meta",
+                json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode(
+                    "utf-8"
+                ),
+            )
         w.close()
         ok = True
     except S.ConvertError as e:
@@ -830,4 +1032,6 @@ def build(a, Job, fingerprint, die) -> None:
                 pass
             partial.unlink(missing_ok=True)
     S.publish_pack(partial, out, a.force)
-    print(f"done: {len(job.rows)} sections, {out.stat().st_size / (1 << 30):.3f} GiB, {time.time() - job.t0:.1f} s -> {out}")
+    print(
+        f"done: {len(job.rows)} sections, {out.stat().st_size / (1 << 30):.3f} GiB, {time.time() - job.t0:.1f} s -> {out}"
+    )

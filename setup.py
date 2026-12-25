@@ -12,6 +12,7 @@ reuse everything that is already present.
     python setup.py --model ID            select a model from the catalog
     python setup.py --config FILE         choose the config file to create/use
 """
+
 from __future__ import annotations
 
 import argparse
@@ -64,14 +65,29 @@ MODEL_ARCH = {
 # models.json records the model's pack landing page; these are the download repos and
 # default files documented under docs/models/*.md.
 PACK_INFO = {
-    "Qwen3.8-Flash-Next": ("jesdga/Qwen3.8-Flash-Next-Basalt", "Qwen3.8-FN-NVFP4-DQ6_K.basalt"),
-    "DeepSeek-V4.1-Flash": ("jesdga/DeepSeek-V4.1-Flash-1017-Basalt", "DeepSeek-V4.1-Flash-1017-UD-IQ1_M.basalt"),
+    "Qwen3.8-Flash-Next": (
+        "jesdga/Qwen3.8-Flash-Next-Basalt",
+        "Qwen3.8-FN-NVFP4-DQ6_K.basalt",
+    ),
+    "DeepSeek-V4.1-Flash": (
+        "jesdga/DeepSeek-V4.1-Flash-1017-Basalt",
+        "DeepSeek-V4.1-Flash-1017-UD-IQ1_M.basalt",
+    ),
     "Qwen3.8-27B": ("jesdga/Qwen3.8-27B-Basalt", "Qwen3.8-27B-QUASAR-NVFP4.basalt"),
     "Qwen4-35B-A3B": ("jesdga/Qwen4-35B-A3B-Basalt", "Qwen4-35B-A3B-NVFP4.basalt"),
-    "Qwen3.6-35B-A3B": ("jesdga/Qwen3.6-35B-A3B-Basalt", "Qwen3.6-35B-A3B-NVFP4.basalt"),
+    "Qwen3.6-35B-A3B": (
+        "jesdga/Qwen3.6-35B-A3B-Basalt",
+        "Qwen3.6-35B-A3B-NVFP4.basalt",
+    ),
     "Hy4-flash": ("jesdga/Hy4-flash-Basalt", "Hy4-flash-NVFP4.basalt"),
-    "Inkling-2-Mini": ("jesdga/Inkling-2-Mini-Basalt", "Inkling-2-Mini-NVFP4-MX8.basalt"),
-    "ERNIE-5.5-Flash": ("florian862-art/ERNIE-5.5-Flash-Preview-Basalt", "ERNIE-5.5-Flash-Preview-MXFP4.basalt"),
+    "Inkling-2-Mini": (
+        "jesdga/Inkling-2-Mini-Basalt",
+        "Inkling-2-Mini-NVFP4-MX8.basalt",
+    ),
+    "ERNIE-5.5-Flash": (
+        "florian862-art/ERNIE-5.5-Flash-Preview-Basalt",
+        "ERNIE-5.5-Flash-Preview-MXFP4.basalt",
+    ),
     "Gemma-4-26B-A4B": ("jesdga/Gemma-4-Basalt", "Gemma-4-26B-A4B-it-NVFP4-F8.basalt"),
     "Gemma-4-31B": ("jesdga/Gemma-4-Basalt", "Gemma-4-31B-it-NVFP4-F8.basalt"),
     "Gemma-4-12B": ("jesdga/Gemma-4-Basalt", "Gemma-4-12B-it-F8.basalt"),
@@ -189,7 +205,9 @@ def load_model_catalog(path: str | Path | None = None) -> dict[str, ModelSpec]:
     return catalog
 
 
-def resolve_model_spec(query: str, catalog: dict[str, ModelSpec] | None = None) -> ModelSpec:
+def resolve_model_spec(
+    query: str, catalog: dict[str, ModelSpec] | None = None
+) -> ModelSpec:
     """Resolve a model id (case-insensitively, or by display name)."""
     catalog = catalog if catalog is not None else load_model_catalog()
     wanted = str(query).strip()
@@ -261,8 +279,13 @@ def find_cuda_path() -> Path | None:
         program_files = Path(os.environ.get("ProgramFiles", r"C:\Program Files"))
         base = program_files / "NVIDIA GPU Computing Toolkit" / "CUDA"
         if base.is_dir():
-            versions = [p for p in base.iterdir() if p.is_dir() and re.match(r"v\d", p.name)]
-            versions.sort(key=lambda p: tuple(int(x) for x in re.findall(r"\d+", p.name)), reverse=True)
+            versions = [
+                p for p in base.iterdir() if p.is_dir() and re.match(r"v\d", p.name)
+            ]
+            versions.sort(
+                key=lambda p: tuple(int(x) for x in re.findall(r"\d+", p.name)),
+                reverse=True,
+            )
             if versions:
                 return versions[0]
     else:
@@ -272,7 +295,10 @@ def find_cuda_path() -> Path | None:
         base = Path("/usr/local")
         if base.is_dir():
             versions = [p for p in base.glob("cuda-*") if p.is_dir()]
-            versions.sort(key=lambda p: tuple(int(x) for x in re.findall(r"\d+", p.name)), reverse=True)
+            versions.sort(
+                key=lambda p: tuple(int(x) for x in re.findall(r"\d+", p.name)),
+                reverse=True,
+            )
             if versions:
                 return versions[0]
     nvcc = shutil.which("nvcc")
@@ -288,18 +314,39 @@ def find_vcvars64() -> Path | None:
     override = os.environ.get("VCVARS64")
     if override and Path(override).is_file():
         return Path(override)
-    program_files_x86 = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"))
-    vswhere = program_files_x86 / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
+    program_files_x86 = Path(
+        os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")
+    )
+    vswhere = (
+        program_files_x86 / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
+    )
     if vswhere.is_file():
         try:
             result = subprocess.run(
-                [str(vswhere), "-latest", "-products", "*",
-                 "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
-                 "-property", "installationPath"],
-                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15,
+                [
+                    str(vswhere),
+                    "-latest",
+                    "-products",
+                    "*",
+                    "-requires",
+                    "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+                    "-property",
+                    "installationPath",
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=15,
             )
             if result.returncode == 0 and result.stdout.strip():
-                candidate = Path(result.stdout.strip()) / "VC" / "Auxiliary" / "Build" / "vcvars64.bat"
+                candidate = (
+                    Path(result.stdout.strip())
+                    / "VC"
+                    / "Auxiliary"
+                    / "Build"
+                    / "vcvars64.bat"
+                )
                 if candidate.is_file():
                     return candidate
         except (OSError, subprocess.SubprocessError):
@@ -310,8 +357,16 @@ def find_vcvars64() -> Path | None:
     for base in (program_files_x86, program_files):
         for year in years:
             for edition in editions:
-                candidate = (base / "Microsoft Visual Studio" / year / edition
-                             / "VC" / "Auxiliary" / "Build" / "vcvars64.bat")
+                candidate = (
+                    base
+                    / "Microsoft Visual Studio"
+                    / year
+                    / edition
+                    / "VC"
+                    / "Auxiliary"
+                    / "Build"
+                    / "vcvars64.bat"
+                )
                 if candidate.is_file():
                     return candidate
     return None
@@ -327,6 +382,7 @@ def _total_ram_mib() -> int:
     if is_windows():
         try:
             import ctypes
+
             class MemoryStatusEx(ctypes.Structure):
                 _fields_ = [
                     ("dwLength", ctypes.c_ulong),
@@ -339,6 +395,7 @@ def _total_ram_mib() -> int:
                     ("ullAvailVirtual", ctypes.c_ulonglong),
                     ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
                 ]
+
             status = MemoryStatusEx()
             status.dwLength = ctypes.sizeof(MemoryStatusEx)
             if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
@@ -348,11 +405,15 @@ def _total_ram_mib() -> int:
     return 0
 
 
-def check_prerequisites(need_build: bool = True, require_gpu: bool = True) -> PrereqReport:
+def check_prerequisites(
+    need_build: bool = True, require_gpu: bool = True
+) -> PrereqReport:
     """Inspect Python, GPU, RAM and (when building) the CUDA/C++ toolchain."""
     report = PrereqReport(total_ram_mib=_total_ram_mib(), cpu_count=os.cpu_count() or 1)
 
-    version = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
+    version = (
+        f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
+    )
     if sys.version_info >= (3, 10):
         report.add("python", "ok", version)
     else:
@@ -361,20 +422,39 @@ def check_prerequisites(need_build: bool = True, require_gpu: bool = True) -> Pr
     if require_gpu:
         nvidia_smi = shutil.which("nvidia-smi")
         if not nvidia_smi:
-            report.add("gpu", "error", "nvidia-smi not found (NVIDIA GPU and driver required)")
+            report.add(
+                "gpu", "error", "nvidia-smi not found (NVIDIA GPU and driver required)"
+            )
         else:
             try:
                 result = subprocess.run(
-                    [nvidia_smi, "--query-gpu=index,name,memory.total,compute_cap",
-                     "--format=csv,noheader,nounits"],
-                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20,
+                    [
+                        nvidia_smi,
+                        "--query-gpu=index,name,memory.total,compute_cap",
+                        "--format=csv,noheader,nounits",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=20,
                 )
-                gpus = parse_nvidia_smi_output(result.stdout) if result.returncode == 0 else []
+                gpus = (
+                    parse_nvidia_smi_output(result.stdout)
+                    if result.returncode == 0
+                    else []
+                )
                 if gpus:
                     report.gpus = gpus
-                    report.add("gpu", "ok", f"{gpus[0].name} ({gpus[0].vram_mib} MiB, sm_{gpus[0].cuda_arch})")
+                    report.add(
+                        "gpu",
+                        "ok",
+                        f"{gpus[0].name} ({gpus[0].vram_mib} MiB, sm_{gpus[0].cuda_arch})",
+                    )
                 else:
-                    detail = (result.stderr or result.stdout or "no GPUs reported").strip()
+                    detail = (
+                        result.stderr or result.stdout or "no GPUs reported"
+                    ).strip()
                     report.add("gpu", "error", detail)
             except (OSError, subprocess.SubprocessError) as exc:
                 report.add("gpu", "error", str(exc))
@@ -402,13 +482,19 @@ def check_prerequisites(need_build: bool = True, require_gpu: bool = True) -> Pr
             if vcvars:
                 report.add("vcvars", "ok", str(vcvars))
             else:
-                report.add("vcvars", "error", "vcvars64.bat not found (install Visual Studio C++ tools)")
+                report.add(
+                    "vcvars",
+                    "error",
+                    "vcvars64.bat not found (install Visual Studio C++ tools)",
+                )
     else:
         report.add("cuda", "warn", "build not needed")
     return report
 
 
-def build_cuda_env(cuda_path: str | Path, base_env: dict[str, str] | None = None) -> dict[str, str]:
+def build_cuda_env(
+    cuda_path: str | Path, base_env: dict[str, str] | None = None
+) -> dict[str, str]:
     """Environment with CUDA's directories prepended for a build or launch."""
     cuda = Path(cuda_path)
     env = dict(os.environ if base_env is None else base_env)
@@ -427,7 +513,9 @@ def build_cuda_env(cuda_path: str | Path, base_env: dict[str, str] | None = None
         if not lib_dirs:
             lib_dirs = [str(cuda / "lib64")]
         old_ld = env.get("LD_LIBRARY_PATH", "")
-        env["LD_LIBRARY_PATH"] = os.pathsep.join(lib_dirs + ([old_ld] if old_ld else []))
+        env["LD_LIBRARY_PATH"] = os.pathsep.join(
+            lib_dirs + ([old_ld] if old_ld else [])
+        )
         bin_dir = str(cuda / "bin")
         old_path = env.get("PATH", "")
         env["PATH"] = os.pathsep.join([bin_dir] + ([old_path] if old_path else []))
@@ -565,7 +653,13 @@ def ensure_config(
         return None, False
 
     data = build_config_dict(
-        spec, pack, report, config_path=config, loop_path=loop_path, host=host, port=port
+        spec,
+        pack,
+        report,
+        config_path=config,
+        loop_path=loop_path,
+        host=host,
+        port=port,
     )
     config.parent.mkdir(parents=True, exist_ok=True)
     config.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -643,15 +737,26 @@ def download_pack(
     hf = Path(python_exe).parent / ("hf.exe" if is_windows() else "hf")
     hf_bin = str(hf) if hf.is_file() else shutil.which("hf")
     if hf_bin:
-        command = [hf_bin, "download", spec.hf_repo, spec.default_file, "--local-dir", str(directory)]
+        command = [
+            hf_bin,
+            "download",
+            spec.hf_repo,
+            spec.default_file,
+            "--local-dir",
+            str(directory),
+        ]
     else:
         code = (
             "import sys; from huggingface_hub import hf_hub_download; "
             "print(hf_hub_download(repo_id=sys.argv[1], filename=sys.argv[2], local_dir=sys.argv[3]))"
         )
         command = [
-            str(python_exe), "-c", code,
-            spec.hf_repo, spec.default_file, str(directory),
+            str(python_exe),
+            "-c",
+            code,
+            spec.hf_repo,
+            spec.default_file,
+            str(directory),
         ]
     subprocess.run(command, check=True)
     if target.is_file():
@@ -659,14 +764,20 @@ def download_pack(
     for candidate in directory.rglob(spec.default_file):
         if candidate.is_file():
             return candidate
-    raise RuntimeError(f"download of {spec.hf_repo}/{spec.default_file} did not produce {target}")
+    raise RuntimeError(
+        f"download of {spec.hf_repo}/{spec.default_file} did not produce {target}"
+    )
 
 
 def _venv_has_pip(venv_python: Path) -> bool:
-    return subprocess.run(
-        [str(venv_python), "-m", "pip", "--version"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    ).returncode == 0
+    return (
+        subprocess.run(
+            [str(venv_python), "-m", "pip", "--version"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        ).returncode
+        == 0
+    )
 
 
 def _pip_install(venv_python: Path) -> None:
@@ -674,19 +785,38 @@ def _pip_install(venv_python: Path) -> None:
     if not _venv_has_pip(venv_python):
         bootstrapped = subprocess.run(
             [str(venv_python), "-m", "ensurepip", "--upgrade"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
         ).returncode == 0 and _venv_has_pip(venv_python)
         if not bootstrapped:
             uv = shutil.which("uv")
             if uv:
                 subprocess.run(
-                    [uv, "pip", "install", "--python", str(venv_python), "-r", str(REQUIREMENTS_PATH)],
+                    [
+                        uv,
+                        "pip",
+                        "install",
+                        "--python",
+                        str(venv_python),
+                        "-r",
+                        str(REQUIREMENTS_PATH),
+                    ],
                     check=True,
                 )
                 return
-            subprocess.run([str(venv_python), "-m", "ensurepip", "--upgrade"], check=True)
+            subprocess.run(
+                [str(venv_python), "-m", "ensurepip", "--upgrade"], check=True
+            )
     subprocess.run(
-        [str(venv_python), "-m", "pip", "install", "--disable-pip-version-check", "-r", str(REQUIREMENTS_PATH)],
+        [
+            str(venv_python),
+            "-m",
+            "pip",
+            "install",
+            "--disable-pip-version-check",
+            "-r",
+            str(REQUIREMENTS_PATH),
+        ],
         check=True,
     )
 
@@ -723,8 +853,12 @@ def ensure_venv(
     if not vpy.is_file():
         base = str(python_exe or sys.executable)
         subprocess.run([base, "-m", "venv", str(venv)], check=True)
-        subprocess.run([str(vpy), "-m", "pip", "--version"], check=False,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(
+            [str(vpy), "-m", "pip", "--version"],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
     if install_requirements:
         _install_requirements(vpy)
     return vpy
@@ -737,13 +871,21 @@ def _engine_binary(explicit: str | Path | None = None) -> Path:
     return ROOT / "bin" / ("hosohoso.exe" if is_windows() else "hosohoso")
 
 
-def build_engine(cuda_path: Path, arch: str, models: str = "all", build_dir: Path | None = None) -> Path:
+def build_engine(
+    cuda_path: Path, arch: str, models: str = "all", build_dir: Path | None = None
+) -> Path:
     """Configure and build the engine with CMake + Ninja."""
     build = Path(build_dir) if build_dir is not None else ROOT / "build-hoso"
     cmake = shutil.which("cmake") or "cmake"
     env = build_cuda_env(cuda_path)
     configure = [
-        cmake, "-S", str(ROOT), "-B", str(build), "-G", "Ninja",
+        cmake,
+        "-S",
+        str(ROOT),
+        "-B",
+        str(build),
+        "-G",
+        "Ninja",
         "-DCMAKE_BUILD_TYPE=Release",
         f"-DCMAKE_CUDA_ARCHITECTURES={arch}",
         f"-DHOSOHOSO_MODELS={models}",
@@ -751,14 +893,17 @@ def build_engine(cuda_path: Path, arch: str, models: str = "all", build_dir: Pat
     subprocess.run(configure, check=True, env=env)
     subprocess.run(
         [cmake, "--build", str(build), "-j", str(os.cpu_count() or 4)],
-        check=True, env=env,
+        check=True,
+        env=env,
     )
     return _engine_binary()
 
 
 def _print_report(report: PrereqReport) -> None:
     for item in report.items:
-        mark = {"ok": "OK", "warn": "WARN", "error": "ERROR"}.get(item.status, item.status.upper())
+        mark = {"ok": "OK", "warn": "WARN", "error": "ERROR"}.get(
+            item.status, item.status.upper()
+        )
         print(f"[{mark}] {item.name}: {item.detail}", flush=True)
 
 
@@ -766,19 +911,47 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--model", default=DEFAULT_MODEL_ID, help="model id from docs/models/models.json")
-    ap.add_argument("--list-models", action="store_true", help="list the model catalog and exit")
-    ap.add_argument("--check-only", action="store_true", help="check prerequisites and exit")
-    ap.add_argument("--setup-only", action="store_true", help="prepare everything and exit without starting")
-    ap.add_argument("--config", default=None, help="config file (default: hosohoso_config.json)")
+    ap.add_argument(
+        "--model",
+        default=DEFAULT_MODEL_ID,
+        help="model id from docs/models/models.json",
+    )
+    ap.add_argument(
+        "--list-models", action="store_true", help="list the model catalog and exit"
+    )
+    ap.add_argument(
+        "--check-only", action="store_true", help="check prerequisites and exit"
+    )
+    ap.add_argument(
+        "--setup-only",
+        action="store_true",
+        help="prepare everything and exit without starting",
+    )
+    ap.add_argument(
+        "--config", default=None, help="config file (default: hosohoso_config.json)"
+    )
     ap.add_argument("--host", default=None, help="server bind address")
     ap.add_argument("--port", type=int, default=None, help="server port")
-    ap.add_argument("--loop", nargs="?", const=True, default=None,
-                    help="loop adapter directory (default: auto-detect for Qwen4)")
-    ap.add_argument("--no-loop", dest="loop", action="store_const", const=False,
-                    help="disable the loop adapter")
-    ap.add_argument("--no-gpu", dest="require_gpu", action="store_false",
-                    help="skip the NVIDIA GPU prerequisite")
+    ap.add_argument(
+        "--loop",
+        nargs="?",
+        const=True,
+        default=None,
+        help="loop adapter directory (default: auto-detect for Qwen4)",
+    )
+    ap.add_argument(
+        "--no-loop",
+        dest="loop",
+        action="store_const",
+        const=False,
+        help="disable the loop adapter",
+    )
+    ap.add_argument(
+        "--no-gpu",
+        dest="require_gpu",
+        action="store_false",
+        help="skip the NVIDIA GPU prerequisite",
+    )
     ap.add_argument("--build", action="store_true", help="force an engine build")
     ap.add_argument("--engine-bin", default=None, help="engine binary path")
     ap.add_argument("--models-dir", default=None, help="directory for model packs")
@@ -850,7 +1023,9 @@ def main(argv: list[str] | None = None) -> int:
 
     config_path = Path(args.config) if args.config else DEFAULT_CONFIG_PATH
     used, written = ensure_config(
-        spec, pack, report,
+        spec,
+        pack,
+        report,
         config_path=config_path,
         write_config=True,
         loop_path=loop_path,
@@ -860,7 +1035,10 @@ def main(argv: list[str] | None = None) -> int:
     if used is not None:
         print(f"setup: {'wrote' if written else 'using'} config {used}", flush=True)
     else:
-        print(f"setup: keeping existing config {config_path} (different model); using {pack}", flush=True)
+        print(
+            f"setup: keeping existing config {config_path} (different model); using {pack}",
+            flush=True,
+        )
 
     if args.setup_only:
         print(f"setup: model {spec.id} ready at {pack}", flush=True)
@@ -871,8 +1049,12 @@ def main(argv: list[str] | None = None) -> int:
     if used is None and launch_port is None:
         launch_port = DEFAULT_PORT
     cmd = build_launch_command(
-        engine, pack, used,
-        port=launch_port, host=launch_host, loop_path=loop_path,
+        engine,
+        pack,
+        used,
+        port=launch_port,
+        host=launch_host,
+        loop_path=loop_path,
     )
     env = build_cuda_env(cuda_path) if cuda_path is not None else None
     print("setup:", " ".join(cmd), flush=True)

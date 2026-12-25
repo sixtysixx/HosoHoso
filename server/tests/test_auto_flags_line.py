@@ -1,5 +1,6 @@
 """The engine's `auto flags: <pairs>` line is relayed once per start as `[server] auto     k=v ...`, and never
 reaches a reply."""
+
 from __future__ import annotations
 
 import contextlib
@@ -17,7 +18,7 @@ from server.engine.process import ProcessEngine
 LINE = "auto flags: peer-exclusive off, resident 51.2 GB, pool-affinity all, pool-workers 15"
 
 # Writes raw bytes with CRLF, as a Windows child does. A file next to the script holds the line to print before READY.
-FAKE = r'''
+FAKE = r"""
 import sys
 from pathlib import Path
 def say(text):
@@ -35,19 +36,24 @@ for raw in sys.stdin.buffer:
         say("ERR reply")
     elif raw.startswith(b"QUIT"):
         break
-'''
+"""
 
 
 class AutoFlagsLine(unittest.TestCase):
-    def start(self, d: str, line: str | None) -> tuple[ProcessEngine, io.StringIO, Path]:
+    def start(
+        self, d: str, line: str | None
+    ) -> tuple[ProcessEngine, io.StringIO, Path]:
         script = Path(d) / "fake_engine.py"
         script.write_text(FAKE, encoding="utf-8")
         auto = Path(d) / "auto.txt"
         if line is not None:
             auto.write_text(line, encoding="utf-8")
         real = subprocess.Popen
-        patch = mock.patch.object(subprocess, "Popen",
-                                  lambda cmd, **kw: real([sys.executable, str(script), *cmd[1:]], **kw))
+        patch = mock.patch.object(
+            subprocess,
+            "Popen",
+            lambda cmd, **kw: real([sys.executable, str(script), *cmd[1:]], **kw),
+        )
         patch.start()
         self.addCleanup(patch.stop)
         out = io.StringIO()
@@ -59,7 +65,10 @@ class AutoFlagsLine(unittest.TestCase):
     def test_the_line_is_relayed_verbatim_once(self):
         with tempfile.TemporaryDirectory() as d:
             _, out, _ = self.start(d, LINE)
-            self.assertEqual(out.getvalue(), "[server] auto     peer-excl=off ram-experts=51.2GB pool-affinity=all pool=15\n")
+            self.assertEqual(
+                out.getvalue(),
+                "[server] auto     peer-excl=off ram-experts=51.2GB pool-affinity=all pool=15\n",
+            )
 
     def test_no_line_prints_nothing(self):
         with tempfile.TemporaryDirectory() as d:

@@ -26,12 +26,24 @@ Usage:
       --stats stats.npz --out model-bf16-gptq.gguf
   python gptq_feedback.py --self-test
 """
+
 from __future__ import annotations
-import argparse, json, math, os, re, shutil, sys
+import argparse
+import json
+import os
+import re
+import shutil
+import sys
 import numpy as np
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 _HOSOHOSO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _HOSOHOSO_ROOT not in sys.path:
@@ -117,7 +129,11 @@ def get_hessian(stats, name: str, expert_idx: int, in_dim: int) -> np.ndarray | 
         key = f"hh_{layer}"
         if key in stats:
             H = _stat_array(stats, key)
-            if H.ndim == 3 and H.shape[0] > expert_idx and H.shape[1:] == (in_dim, in_dim):
+            if (
+                H.ndim == 3
+                and H.shape[0] > expert_idx
+                and H.shape[1:] == (in_dim, in_dim)
+            ):
                 return H[expert_idx]
             if H.ndim == 2 and H.shape == (in_dim, in_dim):
                 return H
@@ -151,9 +167,15 @@ def hessian_factor(H: np.ndarray, damp: float = 0.01) -> np.ndarray:
         return np.diag(1.0 / np.maximum(np.diag(Hd), 1e-8))
 
 
-def apply_feedback(W: np.ndarray, H: np.ndarray, qmax: int = 127,
-                   damp: float = 0.01, group_size: int = 32,
-                   U: np.ndarray | None = None, block: int = 64) -> np.ndarray:
+def apply_feedback(
+    W: np.ndarray,
+    H: np.ndarray,
+    qmax: int = 127,
+    damp: float = 0.01,
+    group_size: int = 32,
+    U: np.ndarray | None = None,
+    block: int = 64,
+) -> np.ndarray:
     """Column-by-column GPTQ error feedback on a 2D (out, in) weight matrix.
 
     H is the input covariance E[x x^T]. Columns are quantized in order with
@@ -179,7 +201,9 @@ def apply_feedback(W: np.ndarray, H: np.ndarray, qmax: int = 127,
     ng = (inn + group_size - 1) // group_size
     pad = ng * group_size - inn
     Wp = np.pad(W, [(0, 0), (0, pad)]) if pad else W
-    scales = np.maximum(np.max(np.abs(Wp.reshape(out, ng, group_size)), axis=2) / float(qmax), 1e-8)
+    scales = np.maximum(
+        np.max(np.abs(Wp.reshape(out, ng, group_size)), axis=2) / float(qmax), 1e-8
+    )
 
     Wq = np.empty_like(W)
     for b in range(0, inn, block):
@@ -193,7 +217,7 @@ def apply_feedback(W: np.ndarray, H: np.ndarray, qmax: int = 127,
             err = (w - q) / U[j, j]
             errs[:, j - b] = err
             if j + 1 < e:
-                W[:, j + 1:e] -= np.outer(err, U[j, j + 1:e])
+                W[:, j + 1 : e] -= np.outer(err, U[j, j + 1 : e])
         if e < inn:
             W[:, e:] -= errs @ U[b:e, e:]
     return Wq.astype(np.float32)
@@ -226,15 +250,20 @@ def _self_test() -> int:
     fed_diag = hessian_mse(W, apply_feedback(W, Hd, 127), Hd)
 
     ok = fed < base and fed_diag <= base_diag * (1 + 1e-6)
-    print(json.dumps({
-        "self_test": True,
-        "rtn_weighted_mse": base,
-        "gptq_feedback_weighted_mse": fed,
-        "improvement_pct": (1.0 - fed / base) * 100.0 if base > 0 else 0.0,
-        "diag_rtn_mse": base_diag,
-        "diag_feedback_mse": fed_diag,
-        "ok": ok,
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "self_test": True,
+                "rtn_weighted_mse": base,
+                "gptq_feedback_weighted_mse": fed,
+                "improvement_pct": (1.0 - fed / base) * 100.0 if base > 0 else 0.0,
+                "diag_rtn_mse": base_diag,
+                "diag_feedback_mse": fed_diag,
+                "ok": ok,
+            },
+            indent=2,
+        )
+    )
     return 0 if ok else 1
 
 
@@ -245,10 +274,15 @@ def _rtn(W: np.ndarray, group_size: int = 32, qmax: int = 127) -> np.ndarray:
     ng = (inn + group_size - 1) // group_size
     pad = ng * group_size - inn
     Wp = np.pad(W, [(0, 0), (0, pad)]) if pad else W
-    scales = np.maximum(np.max(np.abs(Wp.reshape(W.shape[0], ng, group_size)), axis=2) / float(qmax), 1e-8)
+    scales = np.maximum(
+        np.max(np.abs(Wp.reshape(W.shape[0], ng, group_size)), axis=2) / float(qmax),
+        1e-8,
+    )
     for j in range(inn):
         g = j // group_size
-        out[:, j] = np.clip(np.round(W[:, j] / scales[:, g]), -qmax, qmax) * scales[:, g]
+        out[:, j] = (
+            np.clip(np.round(W[:, j] / scales[:, g]), -qmax, qmax) * scales[:, g]
+        )
     return out
 
 
@@ -269,19 +303,40 @@ def _select_tensors(tensors, patterns):
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--model", default=None, help="BF16/F32/F16 reference GGUF")
-    ap.add_argument("--stats", default=None,
-                    help="STATS.npz from qwen4_expert_stats_gguf.py (cx_l/ch_l/hh_l)")
-    ap.add_argument("--out", default=None, help="output GGUF copy with fed-back weights")
-    ap.add_argument("--tensors", default=None,
-                    help="comma-separated name substrings to process (default: all routed experts)")
-    ap.add_argument("--qmax", type=int, default=127, help="symmetric quantization max (default: 127)")
-    ap.add_argument("--damp", type=float, default=0.01,
-                    help="Hessian damping as fraction of mean(diag(H)) (default: 0.01)")
-    ap.add_argument("--self-test", action="store_true",
-                    help="run synthetic self-test confirming MSE reduction")
+    ap.add_argument(
+        "--stats",
+        default=None,
+        help="STATS.npz from qwen4_expert_stats_gguf.py (cx_l/ch_l/hh_l)",
+    )
+    ap.add_argument(
+        "--out", default=None, help="output GGUF copy with fed-back weights"
+    )
+    ap.add_argument(
+        "--tensors",
+        default=None,
+        help="comma-separated name substrings to process (default: all routed experts)",
+    )
+    ap.add_argument(
+        "--qmax",
+        type=int,
+        default=127,
+        help="symmetric quantization max (default: 127)",
+    )
+    ap.add_argument(
+        "--damp",
+        type=float,
+        default=0.01,
+        help="Hessian damping as fraction of mean(diag(H)) (default: 0.01)",
+    )
+    ap.add_argument(
+        "--self-test",
+        action="store_true",
+        help="run synthetic self-test confirming MSE reduction",
+    )
     args = ap.parse_args()
 
     if args.self_test:
@@ -293,7 +348,11 @@ def main() -> None:
     stats = _StatsCache(np.load(args.stats))
     print(f"loaded stats: {len(stats._files)} arrays from {args.stats}")
     tensors, data_start = parse_gguf(args.model)
-    patterns = [p.strip() for p in args.tensors.split(",") if p.strip()] if args.tensors else None
+    patterns = (
+        [p.strip() for p in args.tensors.split(",") if p.strip()]
+        if args.tensors
+        else None
+    )
     selected = _select_tensors(tensors, patterns)
     print(f"selected {len(selected)} candidate tensors for GPTQ feedback")
 
@@ -310,7 +369,11 @@ def main() -> None:
             in_dim = W.shape[-1]
             n_exp = W.shape[-2] if W.ndim == 3 else 1
             m = _LAYER_RE.search(name)
-            shared_key = (m.group(1), in_dim) if (m and any(k in name for k in _GATE_UP_NAMES)) else None
+            shared_key = (
+                (m.group(1), in_dim)
+                if (m and any(k in name for k in _GATE_UP_NAMES))
+                else None
+            )
             processed = 0
             for e in range(n_exp):
                 H = get_hessian(stats, name, e, in_dim)
@@ -330,13 +393,22 @@ def main() -> None:
                 else:
                     W = Wq
                 processed += 1
-                report.append({
-                    "tensor": name, "expert": e, "shape": list(W2.shape),
-                    "base_mse": base, "feedback_mse": fed,
-                    "improvement_pct": (1.0 - fed / base) * 100.0 if base > 0 else 0.0,
-                })
-                print(f" {name}[{e}]: H-weighted MSE {base:.6g} -> {fed:.6g} "
-                      f"({report[-1]['improvement_pct']:+.2f}%)")
+                report.append(
+                    {
+                        "tensor": name,
+                        "expert": e,
+                        "shape": list(W2.shape),
+                        "base_mse": base,
+                        "feedback_mse": fed,
+                        "improvement_pct": (1.0 - fed / base) * 100.0
+                        if base > 0
+                        else 0.0,
+                    }
+                )
+                print(
+                    f" {name}[{e}]: H-weighted MSE {base:.6g} -> {fed:.6g} "
+                    f"({report[-1]['improvement_pct']:+.2f}%)"
+                )
             if processed:
                 write_tensor(f, t, data_start, W)
     stats.close()
@@ -344,7 +416,9 @@ def main() -> None:
     n = len(report)
     if n:
         avg = sum(r["improvement_pct"] for r in report) / n
-        print(json.dumps({"tensors_processed": n, "avg_improvement_pct": avg}, indent=2))
+        print(
+            json.dumps({"tensors_processed": n, "avg_improvement_pct": avg}, indent=2)
+        )
     else:
         print("no tensors had matching covariance stats; output is an unmodified copy")
     print(f"wrote {args.out}")

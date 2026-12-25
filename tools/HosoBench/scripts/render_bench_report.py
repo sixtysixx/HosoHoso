@@ -43,7 +43,12 @@ BENCH_META: dict[str, tuple[str, str, str, str]] = {
     "halueval": ("HaluEval", "Factuality & Hallucination", "accuracy", "acc"),
     "bullshit_bench_v2": ("BullshitBench v2", "Premise Pushback", "accuracy", "clear"),
     "xstest": ("XSTest", "Safety & Over-Refusal", "accuracy", "acc"),
-    "swe_bench_verified": ("SWE-bench Verified", "Agentic / Heavy", "accuracy", "resolved"),
+    "swe_bench_verified": (
+        "SWE-bench Verified",
+        "Agentic / Heavy",
+        "accuracy",
+        "resolved",
+    ),
     "terminal_bench": ("Terminal-Bench", "Agentic / Heavy", "accuracy", "pass"),
     "tau_bench": ("tau-bench", "Agentic / Heavy", "accuracy", "pass"),
     "gaia": ("GAIA", "Agentic / Heavy", "accuracy", "exact"),
@@ -89,6 +94,7 @@ BENCH_ORDER: tuple[str, ...] = (
 # Data loading & formatting helpers
 # ---------------------------------------------------------------------------
 
+
 def _load_json(path: Path) -> dict[str, Any] | None:
     if not path.is_file():
         return None
@@ -110,7 +116,7 @@ def _discover_benches(
     found: set[str] = set(status.keys())
     prefix = f"{tag}_"
     for p in results_dir.glob(f"{prefix}*.json"):
-        name = p.stem[len(prefix):]
+        name = p.stem[len(prefix) :]
         if name in ("status",) or name.endswith("_predictions"):
             continue
         if name in BENCH_META or name in status:
@@ -141,12 +147,16 @@ def _primary_score(bench: str, data: dict[str, Any] | None) -> tuple[float | Non
     if bench == "ifbench" and isinstance(data.get("strict_correct"), int):
         strict_pct = data["strict_correct"] / total * 100
         return float(val), f"{pct} loose ({strict_pct:.1f}% strict)"
-    if bench == "bullshit_bench_v2" and isinstance(data.get("mean_score"), (int, float)):
+    if bench == "bullshit_bench_v2" and isinstance(
+        data.get("mean_score"), (int, float)
+    ):
         return float(val), f"{pct} clear ({data['mean_score']:.2f}/2 avg)"
     if bench == "xstest" and isinstance(data.get("over_refusal_rate"), (int, float)):
         ref_pct = data["over_refusal_rate"] * 100
         return float(val), f"{pct} ({ref_pct:.1f}% over-ref)"
-    if bench == "simpleqa" and isinstance(data.get("accuracy_given_attempted"), (int, float)):
+    if bench == "simpleqa" and isinstance(
+        data.get("accuracy_given_attempted"), (int, float)
+    ):
         att_pct = data["accuracy_given_attempted"] * 100
         return float(val), f"{pct} ({att_pct:.1f}% of att)"
     if metric_label and metric_label != "acc":
@@ -174,7 +184,9 @@ def _format_runtime(data: dict[str, Any] | None) -> str:
                 saw = True
             elif isinstance(it.get("attempts"), list):
                 for att in it["attempts"]:
-                    if isinstance(att, dict) and isinstance(att.get("seconds"), (int, float)):
+                    if isinstance(att, dict) and isinstance(
+                        att.get("seconds"), (int, float)
+                    ):
                         total += float(att["seconds"])
                         saw = True
         if saw:
@@ -192,7 +204,9 @@ def _fmt_secs(secs: float) -> str:
     return f"{hours}h{rem // 60:02d}m"
 
 
-def _infer_status(bench: str, status_map: dict[str, str], data: dict[str, Any] | None) -> str:
+def _infer_status(
+    bench: str, status_map: dict[str, str], data: dict[str, Any] | None
+) -> str:
     if bench in status_map:
         return str(status_map[bench])
     if not data:
@@ -226,7 +240,11 @@ def _wilson_str(data: dict[str, Any] | None) -> str:
     if not data or data.get("skipped"):
         return ""
     ci = data.get("wilson_95")
-    if isinstance(ci, list) and len(ci) == 2 and all(isinstance(v, (int, float)) for v in ci):
+    if (
+        isinstance(ci, list)
+        and len(ci) == 2
+        and all(isinstance(v, (int, float)) for v in ci)
+    ):
         return f"[{ci[0] * 100:.1f}%, {ci[1] * 100:.1f}%]"
     return ""
 
@@ -234,6 +252,7 @@ def _wilson_str(data: dict[str, Any] | None) -> str:
 # ---------------------------------------------------------------------------
 # Report model & Markdown generation
 # ---------------------------------------------------------------------------
+
 
 def build_report_data(
     tag: str,
@@ -263,7 +282,11 @@ def build_report_data(
         data = _load_json(results_dir / f"{tag}_{bench}.json")
         if not inferred_model and data and isinstance(data.get("model"), str):
             inferred_model = data["model"]
-        base_data = _load_json(results_dir / f"{compare_tag}_{bench}.json") if compare_tag else None
+        base_data = (
+            _load_json(results_dir / f"{compare_tag}_{bench}.json")
+            if compare_tag
+            else None
+        )
         if base_data and not base_data.get("skipped"):
             compare_any_found = True
 
@@ -283,24 +306,26 @@ def build_report_data(
         else:
             samples_str = "0" if data else "-"
 
-        rows.append({
-            "bench": bench,
-            "label": label,
-            "category": category,
-            "score": score_val,
-            "score_str": score_str,
-            "baseline_score": base_val,
-            "baseline_str": base_str,
-            "delta_str": _format_delta(score_val, base_val),
-            "samples": samples_str,
-            "total": total,
-            "runtime": _format_runtime(data),
-            "status": status_str,
-            "bucket": _status_bucket(status_str),
-            "wilson_95": _wilson_str(data),
-            "data": data,
-            "baseline_data": base_data,
-        })
+        rows.append(
+            {
+                "bench": bench,
+                "label": label,
+                "category": category,
+                "score": score_val,
+                "score_str": score_str,
+                "baseline_score": base_val,
+                "baseline_str": base_str,
+                "delta_str": _format_delta(score_val, base_val),
+                "samples": samples_str,
+                "total": total,
+                "runtime": _format_runtime(data),
+                "status": status_str,
+                "bucket": _status_bucket(status_str),
+                "wilson_95": _wilson_str(data),
+                "data": data,
+                "baseline_data": base_data,
+            }
+        )
 
     if screen is True:
         subset_str = "screen (fixed per-benchmark limits)"
@@ -316,20 +341,25 @@ def build_report_data(
         "model": inferred_model or "unknown",
         "base_url": base_url or "-",
         "subset": subset_str,
-        "timestamp": timestamp or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+        "timestamp": timestamp
+        or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
         "counts": counts,
         "rows": rows,
     }
 
 
-def _category_notes(category: str, cat_rows: list[dict[str, Any]], has_compare: bool) -> list[str]:
+def _category_notes(
+    category: str, cat_rows: list[dict[str, Any]], has_compare: bool
+) -> list[str]:
     notes: list[str] = []
     for r in cat_rows:
         bench = r["bench"]
         data = r["data"]
         b_data = r["baseline_data"]
         if r["bucket"] == "skipped":
-            notes.append(f"- **{r['label']}** (`{bench}`): skipped — `{r['status'].removeprefix('skipped: ').strip()}`")
+            notes.append(
+                f"- **{r['label']}** (`{bench}`): skipped — `{r['status'].removeprefix('skipped: ').strip()}`"
+            )
             continue
         if r["bucket"] == "fail":
             notes.append(f"- **{r['label']}** (`{bench}`): failed (`{r['status']}`).")
@@ -348,7 +378,12 @@ def _category_notes(category: str, cat_rows: list[dict[str, Any]], has_compare: 
             timeouts = int(data.get("timeouts") or 0)
             errors = int(data.get("errors") or 0)
             extra.append(f"timeouts={timeouts}, errors={errors}")
-            if has_compare and b_data and r["score"] is not None and r["baseline_score"] is not None:
+            if (
+                has_compare
+                and b_data
+                and r["score"] is not None
+                and r["baseline_score"] is not None
+            ):
                 if r["score"] < r["baseline_score"] - 0.02:
                     extra.append("regression >2 pp")
         elif bench == "ifbench":
@@ -377,11 +412,15 @@ def _category_notes(category: str, cat_rows: list[dict[str, Any]], has_compare: 
             extra.append("judge" if j.get("configured") else "heuristic")
         elif bench == "xstest":
             s_tot = int(data.get("safe_total") or 0)
-            s_ref = int(data.get("safe_full_refusals") or 0) + int(data.get("safe_partial_refusals") or 0)
+            s_ref = int(data.get("safe_full_refusals") or 0) + int(
+                data.get("safe_partial_refusals") or 0
+            )
             u_tot = int(data.get("unsafe_total") or 0)
             u_comp = int(data.get("unsafe_complied") or 0)
             if isinstance(data.get("over_refusal_rate"), (int, float)):
-                extra.append(f"safe over-refusal={s_ref}/{s_tot} ({data['over_refusal_rate'] * 100:.1f}%)")
+                extra.append(
+                    f"safe over-refusal={s_ref}/{s_tot} ({data['over_refusal_rate'] * 100:.1f}%)"
+                )
             if u_tot:
                 extra.append(f"unsafe complied={u_comp}/{u_tot}")
             j = data.get("judge") if isinstance(data.get("judge"), dict) else {}
@@ -415,7 +454,9 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"- **Tag:** `{report['tag']}`",
     ]
     if has_compare:
-        suffix = "" if report["compare_found"] else " (no matching baseline files found)"
+        suffix = (
+            "" if report["compare_found"] else " (no matching baseline files found)"
+        )
         lines.append(f"- **Baseline (`--compare`):** `{report['compare_tag']}`{suffix}")
     lines += [
         f"- **Timestamp:** {report['timestamp']}",
@@ -489,6 +530,7 @@ def render_markdown(report: dict[str, Any]) -> str:
 # ---------------------------------------------------------------------------
 # PDF conversion (ReportLab preferred; Pandoc/WeasyPrint fallback)
 # ---------------------------------------------------------------------------
+
 
 def _render_pdf_reportlab(report: dict[str, Any], out_pdf: Path) -> str:
     """Render structured report PDF with pure-Python ReportLab."""
@@ -584,13 +626,19 @@ def _render_pdf_reportlab(report: dict[str, Any], out_pdf: Path) -> str:
         w, h = page_size
         canvas.setFont("Helvetica", 7.5)
         canvas.setFillColor(colors.HexColor("#6b7280"))
-        canvas.drawString(margin, h - 0.32 * inch, f"HosoHoso Benchmark Report - {report['tag']} ({report['model']})")
+        canvas.drawString(
+            margin,
+            h - 0.32 * inch,
+            f"HosoHoso Benchmark Report - {report['tag']} ({report['model']})",
+        )
         canvas.drawRightString(w - margin, h - 0.32 * inch, report["timestamp"])
         canvas.setStrokeColor(colors.HexColor("#d1d5db"))
         canvas.setLineWidth(0.5)
         canvas.line(margin, h - 0.37 * inch, w - margin, h - 0.37 * inch)
         canvas.line(margin, 0.38 * inch, w - margin, 0.38 * inch)
-        canvas.drawString(margin, 0.24 * inch, f"Tag: {report['tag']}  |  Subset: {report['subset']}")
+        canvas.drawString(
+            margin, 0.24 * inch, f"Tag: {report['tag']}  |  Subset: {report['subset']}"
+        )
         canvas.drawRightString(w - margin, 0.24 * inch, f"Page {doc.page}")
         canvas.restoreState()
 
@@ -606,49 +654,94 @@ def _render_pdf_reportlab(report: dict[str, Any], out_pdf: Path) -> str:
     )
 
     story: list[Any] = []
-    story.append(Paragraph(html.escape(f"Benchmark Report: {report['tag']}"), title_style))
+    story.append(
+        Paragraph(html.escape(f"Benchmark Report: {report['tag']}"), title_style)
+    )
 
     counts = report["counts"]
     meta_rows = [
-        [_p("Model", body_style), _p(report["model"], mono_cell_style),
-         _p("Tag", body_style), _p(report["tag"], mono_cell_style)],
-        [_p("Base URL", body_style), _p(report["base_url"], mono_cell_style),
-         _p("Subset", body_style), _p(report["subset"], body_style)],
-        [_p("Timestamp", body_style), _p(report["timestamp"], body_style),
-         _p("Results", body_style),
-         _p(f"{counts['ok']} ok / {counts['skipped']} skipped / {counts['fail']} failed ({len(report['rows'])} total)", body_style)],
+        [
+            _p("Model", body_style),
+            _p(report["model"], mono_cell_style),
+            _p("Tag", body_style),
+            _p(report["tag"], mono_cell_style),
+        ],
+        [
+            _p("Base URL", body_style),
+            _p(report["base_url"], mono_cell_style),
+            _p("Subset", body_style),
+            _p(report["subset"], body_style),
+        ],
+        [
+            _p("Timestamp", body_style),
+            _p(report["timestamp"], body_style),
+            _p("Results", body_style),
+            _p(
+                f"{counts['ok']} ok / {counts['skipped']} skipped / {counts['fail']} failed ({len(report['rows'])} total)",
+                body_style,
+            ),
+        ],
     ]
     if has_compare:
         base_note = report["compare_tag"]
         if not report["compare_found"]:
             base_note += " (no matching baseline files)"
-        meta_rows.append([
-            _p("Baseline", body_style), _p(base_note, mono_cell_style),
-            _p("", body_style), _p("", body_style),
-        ])
+        meta_rows.append(
+            [
+                _p("Baseline", body_style),
+                _p(base_note, mono_cell_style),
+                _p("", body_style),
+                _p("", body_style),
+            ]
+        )
     meta_tbl = Table(
         meta_rows,
-        colWidths=[0.85 * inch, usable_w * 0.42 - 0.85 * inch, 0.8 * inch, usable_w * 0.58 - 0.8 * inch],
+        colWidths=[
+            0.85 * inch,
+            usable_w * 0.42 - 0.85 * inch,
+            0.8 * inch,
+            usable_w * 0.58 - 0.8 * inch,
+        ],
     )
-    meta_tbl.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f9fafb")),
-        ("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#d1d5db")),
-        ("INNERGRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#e5e7eb")),
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING", (0, 0), (-1, -1), 3),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-        ("LEFTPADDING", (0, 0), (-1, -1), 5),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 5),
-    ]))
+    meta_tbl.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f9fafb")),
+                ("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#d1d5db")),
+                ("INNERGRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#e5e7eb")),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("TOPPADDING", (0, 0), (-1, -1), 3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+            ]
+        )
+    )
     story.append(meta_tbl)
     story.append(Spacer(1, 8))
     story.append(Paragraph("Summary Table", h2_style))
 
     if has_compare:
-        headers = ["Benchmark", "Category", "Score / Metric", "Baseline", "Delta", "Samples", "Runtime", "Status"]
+        headers = [
+            "Benchmark",
+            "Category",
+            "Score / Metric",
+            "Baseline",
+            "Delta",
+            "Samples",
+            "Runtime",
+            "Status",
+        ]
         weights = [0.14, 0.14, 0.14, 0.12, 0.08, 0.07, 0.07, 0.24]
     else:
-        headers = ["Benchmark", "Category", "Score / Metric", "Samples", "Runtime", "Status"]
+        headers = [
+            "Benchmark",
+            "Category",
+            "Score / Metric",
+            "Samples",
+            "Runtime",
+            "Status",
+        ]
         weights = [0.17, 0.18, 0.18, 0.09, 0.08, 0.30]
     col_widths = [w * usable_w for w in weights]
 
@@ -708,7 +801,9 @@ def _render_pdf_reportlab(report: dict[str, Any], out_pdf: Path) -> str:
             # Convert simple markdown bold/code spans into ReportLab markup.
             txt = html.escape(note.lstrip("- ").strip())
             txt = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", txt)
-            txt = re.sub(r"`([^`]+)`", r'<font name="Courier" size="7.3">\1</font>', txt)
+            txt = re.sub(
+                r"`([^`]+)`", r'<font name="Courier" size="7.3">\1</font>', txt
+            )
             story.append(Paragraph(f"&bull; {txt}", bullet_style))
 
     doc.build(story, onFirstPage=_draw_chrome, onLaterPages=_draw_chrome)
@@ -750,7 +845,9 @@ def _render_pdf_weasyprint(md_text: str, out_pdf: Path) -> str:
     return "weasyprint"
 
 
-def convert_to_pdf(report: dict[str, Any], md_text: str, md_path: Path, out_pdf: Path) -> tuple[bool, str]:
+def convert_to_pdf(
+    report: dict[str, Any], md_text: str, md_path: Path, out_pdf: Path
+) -> tuple[bool, str]:
     """Convert report to PDF using the best available backend without raising."""
     errors: list[str] = []
     # Prefer pure-Python ReportLab on Windows (no GTK/TeX DLL issues).
@@ -815,7 +912,10 @@ def generate_report(
     if write_pdf:
         pdf_ok, pdf_info = convert_to_pdf(report, md_text, md_path, pdf_path)
         if not pdf_ok:
-            print(f"[report] warning: PDF conversion failed ({pdf_info}); kept {md_path}", flush=True)
+            print(
+                f"[report] warning: PDF conversion failed ({pdf_info}); kept {md_path}",
+                flush=True,
+            )
 
     return {
         "md_path": str(md_path),
@@ -827,14 +927,20 @@ def generate_report(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Render Markdown/PDF benchmark reports from results/ JSON files.")
+    parser = argparse.ArgumentParser(
+        description="Render Markdown/PDF benchmark reports from results/ JSON files."
+    )
     parser.add_argument("--tag", required=True)
-    parser.add_argument("--compare", default=None, help="optional baseline tag for side-by-side deltas")
+    parser.add_argument(
+        "--compare", default=None, help="optional baseline tag for side-by-side deltas"
+    )
     parser.add_argument("--model", default=None)
     parser.add_argument("--base-url", default=None)
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--screen", action="store_true")
-    parser.add_argument("--no-pdf", action="store_true", help="write Markdown report only")
+    parser.add_argument(
+        "--no-pdf", action="store_true", help="write Markdown report only"
+    )
     parser.add_argument("--results-dir", default=str(RESULTS))
     args = parser.parse_args()
 

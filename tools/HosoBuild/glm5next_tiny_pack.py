@@ -7,13 +7,20 @@ needs no real vocabulary). A C++ session test opens the produced pack with the s
 
     python3 tools/HosoBuild/glm5next_tiny_pack.py [out.hosohoso]   # default /tmp/glm5next_tiny.hosohoso
 """
+
 import json
 import sys
 import tempfile
 from pathlib import Path
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -31,20 +38,41 @@ def build(out: str, quant_dense: bool = False, embed_type: str = "F32") -> Path:
     # --quant-dense stores the dense projections as Q8_0 as well, which is what the release pack does to most of
     # its tensors and is the only way the mmvq product gets exercised. --embed-type Q8_0 does the same to the token
     # embedding, which the release pack keeps in the file and the forward pass dequantizes a row at a time.
-    gguf = Glm5NextTest("gguf").gguf(tmp / "GLM-5.3-Flash-UD-IQ1_S.gguf", runnable=True, quant_dense=quant_dense,
-                                     embed_type=embed_type)
+    gguf = Glm5NextTest("gguf").gguf(
+        tmp / "GLM-5.3-Flash-UD-IQ1_S.gguf",
+        runnable=True,
+        quant_dense=quant_dense,
+        embed_type=embed_type,
+    )
 
     def tokenizer_files(first, out_dir):
         d = Path(out_dir) / "tokenizer"
         d.mkdir(parents=True, exist_ok=True)
         (d / "tokenizer.json").write_bytes(b"{}")
         return sorted(d.iterdir())
+
     convert.export_tokenizer = tokenizer_files
 
-    args = type("A", (), dict(
-        gguf=[str(gguf)], mmproj=None, out=str(out), mtp_source=None, mtp_dense=None, draft_vocab=None,
-        profile=None, profile_from=None, hc8=None, name="GLM-Tiny", compat_bf16=False, no_vision=False, force=True,
-        sections_from=None))()
+    args = type(
+        "A",
+        (),
+        dict(
+            gguf=[str(gguf)],
+            mmproj=None,
+            out=str(out),
+            mtp_source=None,
+            mtp_dense=None,
+            draft_vocab=None,
+            profile=None,
+            profile_from=None,
+            hc8=None,
+            name="GLM-Tiny",
+            compat_bf16=False,
+            no_vision=False,
+            force=True,
+            sections_from=None,
+        ),
+    )()
     convert.convert(args)
     return out
 
@@ -60,18 +88,30 @@ def main(argv):
         embed_type = args[i + 1].upper()
         if embed_type not in ("F32", "Q8_0"):
             raise SystemExit("--embed-type takes F32 or Q8_0")
-        del args[i:i + 2]
+        del args[i : i + 2]
     rest = [a for a in args if not a.startswith("--")]
-    out = build(rest[0] if rest else "/tmp/glm5next_tiny.hosohoso", quant_dense, embed_type)
+    out = build(
+        rest[0] if rest else "/tmp/glm5next_tiny.hosohoso", quant_dense, embed_type
+    )
     m = ModelFile(str(out))
     g = json.loads(m.read("meta"))["geometry"]
-    print(f"tiny GLM pack -> {out}  ({out.stat().st_size} bytes), routed experts IQ2_XXS/IQ3_XXS"
-          + (", dense projections Q8_0" if quant_dense else "")
-          + (f", token embedding {embed_type}" if embed_type != "F32" else ""))
+    print(
+        f"tiny GLM pack -> {out}  ({out.stat().st_size} bytes), routed experts IQ2_XXS/IQ3_XXS"
+        + (", dense projections Q8_0" if quant_dense else "")
+        + (f", token embedding {embed_type}" if embed_type != "F32" else "")
+    )
     print("sections:", ", ".join(m.names()))
-    print("geometry: arch=%s block_count=%s embedding_length=%s kpool=%s hc.count=%s kinds=%s" % (
-        json.loads(m.read("meta"))["arch"], g.get("block_count"), g.get("embedding_length"),
-        g.get("attention.indexer.kpool"), g.get("hyper_connection.count"), g.get("attention.head_count_kv")))
+    print(
+        "geometry: arch=%s block_count=%s embedding_length=%s kpool=%s hc.count=%s kinds=%s"
+        % (
+            json.loads(m.read("meta"))["arch"],
+            g.get("block_count"),
+            g.get("embedding_length"),
+            g.get("attention.indexer.kpool"),
+            g.get("hyper_connection.count"),
+            g.get("attention.head_count_kv"),
+        )
+    )
 
 
 if __name__ == "__main__":

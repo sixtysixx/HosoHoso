@@ -1,5 +1,6 @@
 """Images in tool results through real handlers, on every API and every chat dialect: they reach the prompt in message
 order, under the same image-source policy as a user's images; what cannot be placed is refused and logged."""
+
 from __future__ import annotations
 
 import base64
@@ -16,7 +17,13 @@ from unittest import mock
 from server.engine import image_source
 from server.engine.mock import MockEngine
 from server.engine.vision import Vision
-from server.frontend import ChatTemplate, anthropic_to_messages, images_of, mark_think_literals, openai_to_messages
+from server.frontend import (
+    ChatTemplate,
+    anthropic_to_messages,
+    images_of,
+    mark_think_literals,
+    openai_to_messages,
+)
 from server.handler import serve
 from server.models import deepseek41_encoding as enc
 from server.models.deepseek41 import DeepSeek41, DeepseekTemplate
@@ -30,7 +37,9 @@ ROWS = {PNG + b"A": 2, PNG + b"B": 3, PNG + b"C": 5}
 A, B, C = ("data:image/png;base64," + base64.b64encode(data).decode() for data in ROWS)
 MODEL = "hosohoso"
 POLICY = "refused by server policy"
-NO_VISION = "this server was started without image input (--vision), so it cannot read images"
+NO_VISION = (
+    "this server was started without image input (--vision), so it cannot read images"
+)
 
 
 class Qwen:
@@ -44,8 +53,14 @@ class Qwen:
 
 
 class DeepseekTokenizer(ByteTokenizer):
-    SPECIALS = ByteTokenizer.SPECIALS + [enc.IMAGE_PLACEHOLDER, enc.bos_token, enc.eos_token, enc.USER_SP_TOKEN,
-                                         enc.ASSISTANT_SP_TOKEN, enc.SYSTEM_SP_TOKEN]
+    SPECIALS = ByteTokenizer.SPECIALS + [
+        enc.IMAGE_PLACEHOLDER,
+        enc.bos_token,
+        enc.eos_token,
+        enc.USER_SP_TOKEN,
+        enc.ASSISTANT_SP_TOKEN,
+        enc.SYSTEM_SP_TOKEN,
+    ]
 
 
 class Deepseek:
@@ -86,7 +101,11 @@ def image(source):
 
 
 def openai_part(p):
-    return {"type": "text", "text": p["t"]} if "t" in p else {"type": "image_url", "image_url": {"url": p["i"]}}
+    return (
+        {"type": "text", "text": p["t"]}
+        if "t" in p
+        else {"type": "image_url", "image_url": {"url": p["i"]}}
+    )
 
 
 def anthropic_part(p):
@@ -94,52 +113,121 @@ def anthropic_part(p):
         return {"type": "text", "text": p["t"]}
     if p["i"].startswith("data:"):
         head, data = p["i"].split(",", 1)
-        return {"type": "image", "source": {"type": "base64", "media_type": head[5:].split(";")[0], "data": data}}
+        return {
+            "type": "image",
+            "source": {
+                "type": "base64",
+                "media_type": head[5:].split(";")[0],
+                "data": data,
+            },
+        }
     if p["i"].startswith("http"):
         return {"type": "image", "source": {"type": "url", "url": p["i"]}}
     return {"type": "image", "source": {"type": "path", "path": p["i"]}}
 
 
 def responses_part(p):
-    return {"type": "input_text", "text": p["t"]} if "t" in p else {"type": "input_image", "image_url": p["i"]}
+    return (
+        {"type": "input_text", "text": p["t"]}
+        if "t" in p
+        else {"type": "input_image", "image_url": p["i"]}
+    )
 
 
 def openai_request(results, user=None):
-    calls = [{"id": cid, "type": "function", "function": {"name": "read", "arguments": "{}"}} for cid in sorted(results)]
-    msgs = [{"role": "user", "content": "go"}, {"role": "assistant", "content": "", "tool_calls": calls}]
-    msgs += [{"role": "tool", "tool_call_id": cid, "content": [openai_part(p) for p in parts]}
-             for cid, parts in results.items()]
+    calls = [
+        {"id": cid, "type": "function", "function": {"name": "read", "arguments": "{}"}}
+        for cid in sorted(results)
+    ]
+    msgs = [
+        {"role": "user", "content": "go"},
+        {"role": "assistant", "content": "", "tool_calls": calls},
+    ]
+    msgs += [
+        {
+            "role": "tool",
+            "tool_call_id": cid,
+            "content": [openai_part(p) for p in parts],
+        }
+        for cid, parts in results.items()
+    ]
     if user:
         msgs.append({"role": "user", "content": [openai_part(p) for p in user]})
     return {"model": MODEL, "max_tokens": 2, "messages": msgs}
 
 
 def anthropic_request(results, user=None):
-    uses = [{"type": "tool_use", "id": cid, "name": "read", "input": {}} for cid in sorted(results)]
-    blocks = [{"type": "tool_result", "tool_use_id": cid, "content": [anthropic_part(p) for p in parts]}
-              for cid, parts in results.items()]
+    uses = [
+        {"type": "tool_use", "id": cid, "name": "read", "input": {}}
+        for cid in sorted(results)
+    ]
+    blocks = [
+        {
+            "type": "tool_result",
+            "tool_use_id": cid,
+            "content": [anthropic_part(p) for p in parts],
+        }
+        for cid, parts in results.items()
+    ]
     blocks += [anthropic_part(p) for p in user or []]
-    return {"model": MODEL, "max_tokens": 2, "messages": [{"role": "user", "content": "go"},
-                                                        {"role": "assistant", "content": uses},
-                                                        {"role": "user", "content": blocks}]}
+    return {
+        "model": MODEL,
+        "max_tokens": 2,
+        "messages": [
+            {"role": "user", "content": "go"},
+            {"role": "assistant", "content": uses},
+            {"role": "user", "content": blocks},
+        ],
+    }
 
 
 def responses_request(results, user=None):
     items = [{"type": "message", "role": "user", "content": "go"}]
-    items += [{"type": "function_call", "name": "read", "call_id": cid, "arguments": "{}"} for cid in sorted(results)]
-    items += [{"type": "function_call_output", "call_id": cid, "output": [responses_part(p) for p in parts]}
-              for cid, parts in results.items()]
+    items += [
+        {"type": "function_call", "name": "read", "call_id": cid, "arguments": "{}"}
+        for cid in sorted(results)
+    ]
+    items += [
+        {
+            "type": "function_call_output",
+            "call_id": cid,
+            "output": [responses_part(p) for p in parts],
+        }
+        for cid, parts in results.items()
+    ]
     if user:
-        items.append({"type": "message", "role": "user", "content": [responses_part(p) for p in user]})
+        items.append(
+            {
+                "type": "message",
+                "role": "user",
+                "content": [responses_part(p) for p in user],
+            }
+        )
     return {"model": MODEL, "max_output_tokens": 2, "input": items}
 
 
-APIS = {"openai": ("/v1/chat/completions", openai_request), "anthropic": ("/v1/messages", anthropic_request),
-        "responses": ("/v1/responses", responses_request)}
-TOOLS = {"openai": [{"type": "function", "function": {"name": "read", "parameters": {"type": "object"}}}],
-         "anthropic": [{"name": "read", "input_schema": {"type": "object"}}],
-         "responses": [{"type": "function", "name": "read", "parameters": {"type": "object"}}]}
-CASES = [(dialect, api, path, build) for dialect in DIALECTS for api, (path, build) in APIS.items()]
+APIS = {
+    "openai": ("/v1/chat/completions", openai_request),
+    "anthropic": ("/v1/messages", anthropic_request),
+    "responses": ("/v1/responses", responses_request),
+}
+TOOLS = {
+    "openai": [
+        {
+            "type": "function",
+            "function": {"name": "read", "parameters": {"type": "object"}},
+        }
+    ],
+    "anthropic": [{"name": "read", "input_schema": {"type": "object"}}],
+    "responses": [
+        {"type": "function", "name": "read", "parameters": {"type": "object"}}
+    ],
+}
+CASES = [
+    (dialect, api, path, build)
+    for dialect in DIALECTS
+    for api, (path, build) in APIS.items()
+]
 
 
 class Base(unittest.TestCase):
@@ -149,7 +237,9 @@ class Base(unittest.TestCase):
         self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         seen = RecordingVision(d) if vision else None
         engine = MockEngine(dialect.tok, "</think>\n\nok", max_context=8192)
-        svc = Service(engine, dialect.tok, dialect.template, vision=seen, **dialect.service_args)
+        svc = Service(
+            engine, dialect.tok, dialect.template, vision=seen, **dialect.service_args
+        )
         httpd = serve(svc, host="127.0.0.1", port=0)
         self.addCleanup(httpd.server_close)
         self.addCleanup(httpd.shutdown)
@@ -157,7 +247,12 @@ class Base(unittest.TestCase):
 
         def post(path, body, headers=None):
             c = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
-            c.request("POST", path, json.dumps(body), {"Content-Type": "application/json"} | (headers or {}))
+            c.request(
+                "POST",
+                path,
+                json.dumps(body),
+                {"Content-Type": "application/json"} | (headers or {}),
+            )
             r = c.getresponse()
             raw = r.read().decode()
             c.close()
@@ -195,11 +290,19 @@ class Placement(Base):
         for dialect, api, path, build in CASES:
             with self.subTest(dialect=dialect.name, api=api):
                 post, engine, vision = self.serve(dialect)
-                status, raw = post(path, build({"a": [text("BEFORE"), image(A), text("AFTER")]}))
+                status, raw = post(
+                    path, build({"a": [text("BEFORE"), image(A), text("AFTER")]})
+                )
                 self.assertEqual(status, 200, raw)
                 self.assertEqual(vision.got, [PNG + b"A"])
-                self.assertInOrder(self.view(dialect, engine.requests[-1][0]), dialect.result_open, "BEFORE", "[2]", "AFTER",
-                                   dialect.result_close)
+                self.assertInOrder(
+                    self.view(dialect, engine.requests[-1][0]),
+                    dialect.result_open,
+                    "BEFORE",
+                    "[2]",
+                    "AFTER",
+                    dialect.result_close,
+                )
 
     def test_a_result_with_only_images(self):
         for dialect, api, path, build in CASES:
@@ -208,15 +311,23 @@ class Placement(Base):
                 status, raw = post(path, build({"a": [image(A), image(B)]}))
                 self.assertEqual(status, 200, raw)
                 self.assertEqual(vision.got, [PNG + b"A", PNG + b"B"])
-                self.assertInOrder(self.view(dialect, engine.requests[-1][0]), dialect.result_open, "[2]", "[3]",
-                                   dialect.result_close)
+                self.assertInOrder(
+                    self.view(dialect, engine.requests[-1][0]),
+                    dialect.result_open,
+                    "[2]",
+                    "[3]",
+                    dialect.result_close,
+                )
 
     def test_results_sent_out_of_call_order(self):
         # OpenAI, Responses and Anthropic restore the call order, and the pictures go to the markers in prompt order.
         for dialect, api, path, build in CASES:
             with self.subTest(dialect=dialect.name, api=api):
                 post, engine, vision = self.serve(dialect)
-                status, raw = post(path, build({"b": [text("RB"), image(B)], "a": [text("RA"), image(A)]}))
+                status, raw = post(
+                    path,
+                    build({"b": [text("RB"), image(B)], "a": [text("RA"), image(A)]}),
+                )
                 self.assertEqual(status, 200, raw)
                 prompt = self.view(dialect, engine.requests[-1][0])
                 self.assertEqual(vision.got, [PNG + b"A", PNG + b"B"])
@@ -226,21 +337,43 @@ class Placement(Base):
         for dialect, api, path, build in CASES:
             with self.subTest(dialect=dialect.name, api=api):
                 post, engine, vision = self.serve(dialect)
-                status, raw = post(path, build({"a": [text("RA"), image(A)]}, user=[text("ASK"), image(B)]))
+                status, raw = post(
+                    path,
+                    build({"a": [text("RA"), image(A)]}, user=[text("ASK"), image(B)]),
+                )
                 self.assertEqual(status, 200, raw)
                 self.assertEqual(vision.got, [PNG + b"A", PNG + b"B"])
-                self.assertInOrder(self.view(dialect, engine.requests[-1][0]), "RA", "[2]", "ASK", "[3]")
+                self.assertInOrder(
+                    self.view(dialect, engine.requests[-1][0]),
+                    "RA",
+                    "[2]",
+                    "ASK",
+                    "[3]",
+                )
 
     def test_anthropic_result_forms(self):
         b64 = anthropic_part(image(A))
-        forms = {"error": {"type": "tool_result", "tool_use_id": "a", "is_error": True, "content": [b64]},
-                 "one block": {"type": "tool_result", "tool_use_id": "a", "content": b64}}
+        forms = {
+            "error": {
+                "type": "tool_result",
+                "tool_use_id": "a",
+                "is_error": True,
+                "content": [b64],
+            },
+            "one block": {"type": "tool_result", "tool_use_id": "a", "content": b64},
+        }
         for dialect in DIALECTS:
             for name, block in forms.items():
                 with self.subTest(dialect=dialect.name, form=name):
                     post, engine, vision = self.serve(dialect)
-                    status, raw = post("/v1/messages", {"model": MODEL, "max_tokens": 2, "messages": [
-                        {"role": "user", "content": [block]}]})
+                    status, raw = post(
+                        "/v1/messages",
+                        {
+                            "model": MODEL,
+                            "max_tokens": 2,
+                            "messages": [{"role": "user", "content": [block]}],
+                        },
+                    )
                     self.assertEqual(status, 200, raw)
                     self.assertEqual(vision.got, [PNG + b"A"])
                     self.assertIn("[2]", self.view(dialect, engine.requests[-1][0]))
@@ -249,22 +382,66 @@ class Placement(Base):
         for dialect in DIALECTS:
             with self.subTest(dialect=dialect.name):
                 post, _, vision = self.serve(dialect)
-                status, raw = post("/v1/responses", {"model": MODEL, "max_output_tokens": 2, "input": [
-                    {"type": "function_call_output", "call_id": "a", "output": responses_part(image(A))}]})
+                status, raw = post(
+                    "/v1/responses",
+                    {
+                        "model": MODEL,
+                        "max_output_tokens": 2,
+                        "input": [
+                            {
+                                "type": "function_call_output",
+                                "call_id": "a",
+                                "output": responses_part(image(A)),
+                            }
+                        ],
+                    },
+                )
                 self.assertEqual(status, 200, raw)
                 self.assertEqual(vision.got, [PNG + b"A"])
 
     def test_an_assistant_image_is_placed_not_lost(self):
-        bodies = {"/v1/chat/completions": {"model": MODEL, "max_tokens": 2, "messages": [
-                      {"role": "assistant", "content": [openai_part(text("SAID")), openai_part(image(A))]},
-                      {"role": "user", "content": "go"}]},
-                  "/v1/messages": {"model": MODEL, "max_tokens": 2, "messages": [
-                      {"role": "assistant", "content": [anthropic_part(text("SAID")), anthropic_part(image(A))]},
-                      {"role": "user", "content": "go"}]},
-                  "/v1/responses": {"model": MODEL, "max_output_tokens": 2, "input": [
-                      {"type": "message", "role": "assistant", "content": [responses_part(text("SAID")),
-                                                                           responses_part(image(A))]},
-                      {"type": "message", "role": "user", "content": "go"}]}}
+        bodies = {
+            "/v1/chat/completions": {
+                "model": MODEL,
+                "max_tokens": 2,
+                "messages": [
+                    {
+                        "role": "assistant",
+                        "content": [openai_part(text("SAID")), openai_part(image(A))],
+                    },
+                    {"role": "user", "content": "go"},
+                ],
+            },
+            "/v1/messages": {
+                "model": MODEL,
+                "max_tokens": 2,
+                "messages": [
+                    {
+                        "role": "assistant",
+                        "content": [
+                            anthropic_part(text("SAID")),
+                            anthropic_part(image(A)),
+                        ],
+                    },
+                    {"role": "user", "content": "go"},
+                ],
+            },
+            "/v1/responses": {
+                "model": MODEL,
+                "max_output_tokens": 2,
+                "input": [
+                    {
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [
+                            responses_part(text("SAID")),
+                            responses_part(image(A)),
+                        ],
+                    },
+                    {"type": "message", "role": "user", "content": "go"},
+                ],
+            },
+        }
         for dialect in DIALECTS:
             for path, body in bodies.items():
                 with self.subTest(dialect=dialect.name, path=path):
@@ -272,45 +449,96 @@ class Placement(Base):
                     status, raw = post(path, body)
                     self.assertEqual(status, 200, raw)
                     self.assertEqual(vision.got, [PNG + b"A"])
-                    self.assertInOrder(self.view(dialect, engine.requests[-1][0]), "SAID", "[2]")
+                    self.assertInOrder(
+                        self.view(dialect, engine.requests[-1][0]), "SAID", "[2]"
+                    )
 
     def test_prompt_reuse_keeps_the_image_rows(self):
         for dialect, api, path, build in CASES:
             with self.subTest(dialect=dialect.name, api=api):
                 post, engine, _ = self.serve(dialect)
                 first = {"a": [text("RA"), image(A)]}
-                self.assertEqual(post(path, {**build(first), "tools": TOOLS[api]})[0], 200)
-                self.assertEqual(post(path, {**build(first), "tools": TOOLS[api]})[0], 200)
-                self.assertEqual(post(path, {**build(first, user=[text("NEXT")]), "tools": TOOLS[api]})[0], 200)
+                self.assertEqual(
+                    post(path, {**build(first), "tools": TOOLS[api]})[0], 200
+                )
+                self.assertEqual(
+                    post(path, {**build(first), "tools": TOOLS[api]})[0], 200
+                )
+                self.assertEqual(
+                    post(
+                        path, {**build(first, user=[text("NEXT")]), "tools": TOOLS[api]}
+                    )[0],
+                    200,
+                )
                 one, again, longer = (ids for ids, _ in engine.requests[-3:])
                 self.assertEqual(one, again)
                 pad = dialect.tok.encode(dialect.pad, parse_special=True)[0]
                 last_row = len(one) - 1 - one[::-1].index(pad)
-                self.assertEqual(longer[:last_row + 1], one[:last_row + 1])
+                self.assertEqual(longer[: last_row + 1], one[: last_row + 1])
 
 
 class TextOnly(Base):
     def test_text_results_stay_strings(self):
-        for req in ({"messages": [{"role": "tool", "content": [{"type": "text", "text": "x"}, {"type": "text", "text": "y"}]}]},):
+        for req in (
+            {
+                "messages": [
+                    {
+                        "role": "tool",
+                        "content": [
+                            {"type": "text", "text": "x"},
+                            {"type": "text", "text": "y"},
+                        ],
+                    }
+                ]
+            },
+        ):
             self.assertEqual(openai_to_messages(req)[0][0]["content"], "xy")
-        messages, _, _ = anthropic_to_messages({"messages": [{"role": "user", "content": [
-            {"type": "tool_result", "content": "plain"},
-            {"type": "tool_result", "content": [{"type": "text", "text": "x"}, {"type": "text", "text": "y"}]},
-            {"type": "tool_result"},
-            {"type": "text", "text": "ask"}]}]})
-        self.assertEqual(messages, [{"role": "tool", "content": "plain"}, {"role": "tool", "content": "xy"},
-                                    {"role": "tool", "content": ""}, {"role": "user", "content": "ask"}])
+        messages, _, _ = anthropic_to_messages(
+            {
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "tool_result", "content": "plain"},
+                            {
+                                "type": "tool_result",
+                                "content": [
+                                    {"type": "text", "text": "x"},
+                                    {"type": "text", "text": "y"},
+                                ],
+                            },
+                            {"type": "tool_result"},
+                            {"type": "text", "text": "ask"},
+                        ],
+                    }
+                ]
+            }
+        )
+        self.assertEqual(
+            messages,
+            [
+                {"role": "tool", "content": "plain"},
+                {"role": "tool", "content": "xy"},
+                {"role": "tool", "content": ""},
+                {"role": "user", "content": "ask"},
+            ],
+        )
         self.assertEqual(images_of(messages), [])
 
     def test_a_string_result_renders_as_it_did(self):
         for dialect in DIALECTS:
             with self.subTest(dialect=dialect.name):
-                messages = [{"role": "user", "content": "go"}, {"role": "tool", "content": "plain"}]
+                messages = [
+                    {"role": "user", "content": "go"},
+                    {"role": "tool", "content": "plain"},
+                ]
                 done = dialect.template.render(messages, enable_thinking=False)
                 self.assertIn(dialect.result_open, done)
                 self.assertIn("plain", done)
                 via, _, _ = openai_to_messages({"messages": messages})
-                self.assertEqual(dialect.template.render(via, enable_thinking=False), done)
+                self.assertEqual(
+                    dialect.template.render(via, enable_thinking=False), done
+                )
 
 
 class Refusals(Base):
@@ -328,24 +556,48 @@ class Refusals(Base):
         for dialect, api, path, build in CASES:
             with self.subTest(dialect=dialect.name, api=api):
                 post, engine, _ = self.serve(dialect, vision=False)
-                self.refused(post, path, build({"a": [text("RA"), image(A)]}), NO_VISION)
+                self.refused(
+                    post, path, build({"a": [text("RA"), image(A)]}), NO_VISION
+                )
                 self.assertEqual(engine.requests, [])
 
     def test_a_system_image_is_refused(self):
-        bodies = {"/v1/chat/completions": {"model": MODEL, "messages": [
-                      {"role": "system", "content": [openai_part(image(A))]}, {"role": "user", "content": "go"}]},
-                  "/v1/messages": {"model": MODEL, "max_tokens": 2, "system": [anthropic_part(image(A))],
-                                   "messages": [{"role": "user", "content": "go"}]},
-                  "/v1/responses": {"model": MODEL, "instructions": [responses_part(image(A))], "input": "go"}}
+        bodies = {
+            "/v1/chat/completions": {
+                "model": MODEL,
+                "messages": [
+                    {"role": "system", "content": [openai_part(image(A))]},
+                    {"role": "user", "content": "go"},
+                ],
+            },
+            "/v1/messages": {
+                "model": MODEL,
+                "max_tokens": 2,
+                "system": [anthropic_part(image(A))],
+                "messages": [{"role": "user", "content": "go"}],
+            },
+            "/v1/responses": {
+                "model": MODEL,
+                "instructions": [responses_part(image(A))],
+                "input": "go",
+            },
+        }
         for dialect in DIALECTS:
             for path, body in bodies.items():
                 with self.subTest(dialect=dialect.name, path=path):
                     post, engine, vision = self.serve(dialect)
-                    self.refused(post, path, body, "a system prompt cannot hold an image")
+                    self.refused(
+                        post, path, body, "a system prompt cannot hold an image"
+                    )
                     self.assertEqual((vision.got, engine.requests), ([], []))
 
     def test_an_image_without_a_source_is_refused(self):
-        body = {"model": MODEL, "messages": [{"role": "tool", "content": [{"type": "image_url", "image_url": {}}]}]}
+        body = {
+            "model": MODEL,
+            "messages": [
+                {"role": "tool", "content": [{"type": "image_url", "image_url": {}}]}
+            ],
+        }
         for dialect in DIALECTS:
             with self.subTest(dialect=dialect.name):
                 post, _, vision = self.serve(dialect)
@@ -363,12 +615,27 @@ class Refusals(Base):
             with self.subTest(dialect=dialect.name):
                 d = tempfile.mkdtemp(prefix="tool-images-test-")
                 self.addCleanup(shutil.rmtree, d, ignore_errors=True)
-                svc = Service(MockEngine(dialect.tok, "ok"), dialect.tok, NoMarkers(), vision=RecordingVision(d),
-                              **dialect.service_args)
+                svc = Service(
+                    MockEngine(dialect.tok, "ok"),
+                    dialect.tok,
+                    NoMarkers(),
+                    vision=RecordingVision(d),
+                    **dialect.service_args,
+                )
                 log = io.StringIO()
-                with contextlib.redirect_stdout(log), self.assertRaisesRegex(ValueError, "do not match"):
-                    svc.prepare([{"role": "tool", "content": [{"type": "image", "source": A}]}], None, {})
-                self.assertIn("[server] error: the prompt and its images do not match", log.getvalue())
+                with (
+                    contextlib.redirect_stdout(log),
+                    self.assertRaisesRegex(ValueError, "do not match"),
+                ):
+                    svc.prepare(
+                        [{"role": "tool", "content": [{"type": "image", "source": A}]}],
+                        None,
+                        {},
+                    )
+                self.assertIn(
+                    "[server] error: the prompt and its images do not match",
+                    log.getvalue(),
+                )
 
 
 class Policy(Base):
@@ -378,11 +645,17 @@ class Policy(Base):
         with tempfile.TemporaryDirectory() as d:
             secret = Path(d) / "secret.png"
             secret.write_bytes(PNG + b"A")
-            for source in (str(secret), secret.as_uri(), "http://169.254.169.254/latest/meta-data/"):
+            for source in (
+                str(secret),
+                secret.as_uri(),
+                "http://169.254.169.254/latest/meta-data/",
+            ):
                 for dialect, api, path, build in CASES:
                     with self.subTest(dialect=dialect.name, api=api):
                         post, engine, vision = self.serve(dialect)
-                        status, raw = post(path, build({"a": [text("RA"), image(source)]}), self.REMOTE)
+                        status, raw = post(
+                            path, build({"a": [text("RA"), image(source)]}), self.REMOTE
+                        )
                         self.assertEqual(status, 400, raw)
                         self.assertIn(POLICY, raw)
                         self.assertEqual((vision.got, engine.requests), ([], []))
@@ -420,7 +693,9 @@ class LiteralMarkers(Base):
                 for quoted in (dialect.pad, dialect.quoted):
                     with self.subTest(dialect=dialect.name, api=api, quoted=quoted):
                         post, engine, vision = self.serve(dialect)
-                        status, raw = post(path, build({"a": [text(f"QUOTE {quoted} END")]}))
+                        status, raw = post(
+                            path, build({"a": [text(f"QUOTE {quoted} END")]})
+                        )
                         self.assertEqual(status, 200, raw)
                         self.assertEqual(vision.got, [])
                         ids = engine.requests[-1][0]
@@ -433,38 +708,69 @@ class LiteralMarkers(Base):
                 for quoted in (dialect.pad, dialect.quoted):
                     with self.subTest(dialect=dialect.name, api=api, quoted=quoted):
                         post, engine, vision = self.serve(dialect)
-                        status, raw = post(path, build({"a": [text(f"QUOTE {quoted} END"), image(A)]}))
+                        status, raw = post(
+                            path, build({"a": [text(f"QUOTE {quoted} END"), image(A)]})
+                        )
                         self.assertEqual(status, 200, raw)
                         self.assertEqual(vision.got, [PNG + b"A"])
                         ids = engine.requests[-1][0]
                         self.assertEqual(self.rows(dialect, ids), 2)
-                        self.assertInOrder(self.view(dialect, ids), f"QUOTE {quoted} END", "[2]")
+                        self.assertInOrder(
+                            self.view(dialect, ids), f"QUOTE {quoted} END", "[2]"
+                        )
 
     def test_a_client_written_wrap_keeps_its_pair_with_an_image_inside(self):
         wrap_open, wrap_close = "<tool_response>", "</tool_response>"
         for dialect in DIALECTS:
             with self.subTest(dialect=dialect.name):
                 post, engine, vision = self.serve(dialect)
-                status, raw = post("/v1/chat/completions", {"model": MODEL, "max_tokens": 2, "messages": [{"role": "user", "content": [
-                    openai_part(text(f"{wrap_open}\nSHOWN {dialect.pad}")), openai_part(image(A)),
-                    openai_part(text(f"\n{wrap_close}"))]}]})
+                status, raw = post(
+                    "/v1/chat/completions",
+                    {
+                        "model": MODEL,
+                        "max_tokens": 2,
+                        "messages": [
+                            {
+                                "role": "user",
+                                "content": [
+                                    openai_part(
+                                        text(f"{wrap_open}\nSHOWN {dialect.pad}")
+                                    ),
+                                    openai_part(image(A)),
+                                    openai_part(text(f"\n{wrap_close}")),
+                                ],
+                            }
+                        ],
+                    },
+                )
                 self.assertEqual(status, 200, raw)
                 self.assertEqual(vision.got, [PNG + b"A"])
                 ids = engine.requests[-1][0]
                 self.assertEqual(self.rows(dialect, ids), 2)
-                self.assertInOrder(self.view(dialect, ids), wrap_open, f"SHOWN {dialect.pad}", "[2]", wrap_close)
+                self.assertInOrder(
+                    self.view(dialect, ids),
+                    wrap_open,
+                    f"SHOWN {dialect.pad}",
+                    "[2]",
+                    wrap_close,
+                )
 
     def test_the_wrap_is_kept_only_around_a_whole_message(self):
         picture = {"type": "image", "source": A}
-        kept = [{"type": "text", "text": "<tool_response>\nx <|image_pad|>"}, picture,
-                {"type": "text", "text": "\n</tool_response>"}]
+        kept = [
+            {"type": "text", "text": "<tool_response>\nx <|image_pad|>"},
+            picture,
+            {"type": "text", "text": "\n</tool_response>"},
+        ]
         marked, _, _ = mark_think_literals([{"role": "user", "content": kept}], None)
         parts = marked[0]["content"]
         self.assertTrue(parts[0]["text"].startswith("<tool_response>"))
         self.assertTrue(parts[2]["text"].endswith("</tool_response>"))
         self.assertNotIn("<|image_pad|>", parts[0]["text"])
         self.assertEqual(parts[1], picture)
-        marked, _, _ = mark_think_literals([{"role": "user", "content": [*kept, picture]}], None)
+        marked, _, _ = mark_think_literals(
+            [{"role": "user", "content": [*kept, picture]}], None
+        )
         self.assertNotIn("<tool_response>", marked[0]["content"][0]["text"])
 
 
@@ -474,22 +780,52 @@ class AnthropicToolResultOrdering(unittest.TestCase):
     def test_reversed_tool_results_are_reordered_to_match_tool_use_ids(self):
         from server.frontend import anthropic_to_messages
 
-        req = {"messages": [
-            {"role": "user", "content": "Read both files."},
-            {"role": "assistant", "content": [
-                {"type": "text", "text": "Reading."},
-                {"type": "tool_use", "id": "tu_a", "name": "read", "input": {"path": "a.txt"}},
-                {"type": "tool_use", "id": "tu_b", "name": "read", "input": {"path": "b.txt"}},
-            ]},
-            {"role": "user", "content": [
-                {"type": "tool_result", "tool_use_id": "tu_b", "content": "CONTENT_B"},
-                {"type": "tool_result", "tool_use_id": "tu_a", "content": "CONTENT_A"},
-                {"type": "text", "text": "Now summarize."},
-            ]},
-        ]}
+        req = {
+            "messages": [
+                {"role": "user", "content": "Read both files."},
+                {
+                    "role": "assistant",
+                    "content": [
+                        {"type": "text", "text": "Reading."},
+                        {
+                            "type": "tool_use",
+                            "id": "tu_a",
+                            "name": "read",
+                            "input": {"path": "a.txt"},
+                        },
+                        {
+                            "type": "tool_use",
+                            "id": "tu_b",
+                            "name": "read",
+                            "input": {"path": "b.txt"},
+                        },
+                    ],
+                },
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": "tu_b",
+                            "content": "CONTENT_B",
+                        },
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": "tu_a",
+                            "content": "CONTENT_A",
+                        },
+                        {"type": "text", "text": "Now summarize."},
+                    ],
+                },
+            ]
+        }
         msgs, _, _ = anthropic_to_messages(req)
-        self.assertEqual([m["role"] for m in msgs], ["user", "assistant", "tool", "tool", "user"])
-        self.assertEqual([msgs[2]["content"], msgs[3]["content"]], ["CONTENT_A", "CONTENT_B"])
+        self.assertEqual(
+            [m["role"] for m in msgs], ["user", "assistant", "tool", "tool", "user"]
+        )
+        self.assertEqual(
+            [msgs[2]["content"], msgs[3]["content"]], ["CONTENT_A", "CONTENT_B"]
+        )
         self.assertEqual(msgs[4]["content"], "Now summarize.")
         for m in msgs:
             self.assertNotIn("_call_id", m)
@@ -499,18 +835,36 @@ class AnthropicToolResultOrdering(unittest.TestCase):
     def test_missing_or_ambiguous_ids_keep_received_order(self):
         from server.frontend import anthropic_to_messages
 
-        req = {"messages": [
-            {"role": "assistant", "content": [
-                {"type": "tool_use", "id": "tu_a", "name": "read", "input": {}},
-                {"type": "tool_use", "name": "read", "input": {}},
-            ]},
-            {"role": "user", "content": [
-                {"type": "tool_result", "tool_use_id": "tu_b", "content": "FIRST"},
-                {"type": "tool_result", "tool_use_id": "tu_a", "content": "SECOND"},
-            ]},
-        ]}
+        req = {
+            "messages": [
+                {
+                    "role": "assistant",
+                    "content": [
+                        {"type": "tool_use", "id": "tu_a", "name": "read", "input": {}},
+                        {"type": "tool_use", "name": "read", "input": {}},
+                    ],
+                },
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": "tu_b",
+                            "content": "FIRST",
+                        },
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": "tu_a",
+                            "content": "SECOND",
+                        },
+                    ],
+                },
+            ]
+        }
         msgs, _, _ = anthropic_to_messages(req)
-        self.assertEqual([m["content"] for m in msgs if m["role"] == "tool"], ["FIRST", "SECOND"])
+        self.assertEqual(
+            [m["content"] for m in msgs if m["role"] == "tool"], ["FIRST", "SECOND"]
+        )
 
 
 if __name__ == "__main__":

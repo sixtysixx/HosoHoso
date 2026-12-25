@@ -1,4 +1,5 @@
 """A tiny synthetic deepseek41 GGUF converted end to end: sections, meta, expert layout and the Engram section."""
+
 import json
 import sys
 import tempfile
@@ -7,8 +8,14 @@ from pathlib import Path
 
 import numpy as np
 
-import pathlib as _hv_path, sys as _hv_sys
-_hv_root = next(p for p in _hv_path.Path(__file__).resolve().parents if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir())
+import pathlib as _hv_path
+import sys as _hv_sys
+
+_hv_root = next(
+    p
+    for p in _hv_path.Path(__file__).resolve().parents
+    if (p / "tools" / "HosoVerify" / "checks" / "python").is_dir()
+)
 _hv_sys.path.insert(0, str(_hv_root / "tools" / "HosoVerify" / "checks" / "python"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -20,23 +27,45 @@ from model_file import SECTION_ALIGN, ModelFile  # noqa: E402
 N_EXPERT, N_LAYERS, ROWS = 4, 2, 5
 TOKENS = ["a", "b", "c", "d"]
 CHAT_TEMPLATE = "{{ messages }}"
-BLOCK = {"IQ1_S": 50, "IQ2_XXS": 66, "Q6_K": 210, "IQ4_NL": 18, "Q5_K": 176, "MXFP4": 17, "F8_E4M3_RAW": 33}
+BLOCK = {
+    "IQ1_S": 50,
+    "IQ2_XXS": 66,
+    "Q6_K": 210,
+    "IQ4_NL": 18,
+    "Q5_K": 176,
+    "MXFP4": 17,
+    "F8_E4M3_RAW": 33,
+}
 # the Engram types the engine reads: the values in a block, the bytes of a row of 256 values the pack records for each,
 # and the ggml type. F8_E4M3_RAW is type 43 as the standalone MXFP8 table stores it (a scale, then 32 codes).
-ENGRAM_BLOCK_VALUES = {"IQ4_NL": 32, "Q5_K": 256, "Q6_K": 256, "MXFP4": 32, "F8_E4M3_RAW": 32}
-ENGRAM_ROW_BYTES = {"IQ4_NL": 144, "Q5_K": 176, "Q6_K": 210, "MXFP4": 136, "F8_E4M3_RAW": 264}
+ENGRAM_BLOCK_VALUES = {
+    "IQ4_NL": 32,
+    "Q5_K": 256,
+    "Q6_K": 256,
+    "MXFP4": 32,
+    "F8_E4M3_RAW": 32,
+}
+ENGRAM_ROW_BYTES = {
+    "IQ4_NL": 144,
+    "Q5_K": 176,
+    "Q6_K": 210,
+    "MXFP4": 136,
+    "F8_E4M3_RAW": 264,
+}
 GGML_TYPE = {"IQ4_NL": 20, "Q5_K": 13, "Q6_K": 14, "MXFP4": 39, "F8_E4M3_RAW": 43}
-GU = ["IQ1_S", "IQ2_XXS"]          # gate/up type per layer
-DOWN = ["IQ2_XXS", "IQ1_S"]        # down type per layer
+GU = ["IQ1_S", "IQ2_XXS"]  # gate/up type per layer
+DOWN = ["IQ2_XXS", "IQ1_S"]  # down type per layer
 
 
 class DeepSeek41Test(unittest.TestCase):
-    engram_type = "IQ4_NL"     # the Engram table type setUp writes
+    engram_type = "IQ4_NL"  # the Engram table type setUp writes
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.t = Path(self.tmp.name)
-        self.gguf = self.write_model(self.t / "ds-00001-of-00001.gguf", self.engram_type)
+        self.gguf = self.write_model(
+            self.t / "ds-00001-of-00001.gguf", self.engram_type
+        )
         self._orig = convert.export_tokenizer
 
         def tokenizer_files(first, out_dir):
@@ -44,6 +73,7 @@ class DeepSeek41Test(unittest.TestCase):
             d.mkdir(parents=True, exist_ok=True)
             (d / "tokenizer.json").write_bytes(b"{}")
             return sorted(d.iterdir())
+
         convert.export_tokenizer = tokenizer_files
 
     def tearDown(self):
@@ -79,27 +109,63 @@ class DeepSeek41Test(unittest.TestCase):
             g.add_raw(name, shape, ty, data)
 
         raw("token_embd.weight", [256, 3], "Q6_K", 3)
-        raw("per_layer_token_embd.weight", [256, ROWS], table_type, ROWS * 256 // ENGRAM_BLOCK_VALUES[table_type])
+        raw(
+            "per_layer_token_embd.weight",
+            [256, ROWS],
+            table_type,
+            ROWS * 256 // ENGRAM_BLOCK_VALUES[table_type],
+        )
         for l in range(N_LAYERS):
-            g.add_f32(f"blk.{l}.ffn_gate_inp.weight", rng.standard_normal((8, N_EXPERT)))
+            g.add_f32(
+                f"blk.{l}.ffn_gate_inp.weight", rng.standard_normal((8, N_EXPERT))
+            )
             g.add_f32(f"blk.{l}.attn_norm.weight", rng.standard_normal(8))
             raw(f"blk.{l}.attn_q_a.weight", [256, 2], "Q6_K", 2)
             for role, ty in (("gate", GU[l]), ("up", GU[l]), ("down", DOWN[l])):
-                raw(f"blk.{l}.ffn_{role}_exps.weight", [256, 2, N_EXPERT], ty, 2 * N_EXPERT)
+                raw(
+                    f"blk.{l}.ffn_{role}_exps.weight",
+                    [256, 2, N_EXPERT],
+                    ty,
+                    2 * N_EXPERT,
+                )
         return g.write(path)
 
     def args(self, **kw):
-        d = dict(gguf=[str(self.gguf)], mmproj=None, out=str(self.t / "out.hosohoso"), mtp_source=None, mtp_dense=None,
-                 draft_vocab=None, profile=None, profile_from=None, hc8=None, name="Tiny", compat_bf16=False,
-                 no_vision=False, force=False, sections_from=None)
+        d = dict(
+            gguf=[str(self.gguf)],
+            mmproj=None,
+            out=str(self.t / "out.hosohoso"),
+            mtp_source=None,
+            mtp_dense=None,
+            draft_vocab=None,
+            profile=None,
+            profile_from=None,
+            hc8=None,
+            name="Tiny",
+            compat_bf16=False,
+            no_vision=False,
+            force=False,
+            sections_from=None,
+        )
         d.update(kw)
         return type("A", (), d)()
 
     def test_sections_and_meta(self):
         convert.convert(self.args())
         m = ModelFile(str(self.t / "out.hosohoso"))
-        self.assertEqual(set(m.names()), {"tokenizer/tokenizer.json", "dense", "dense.index", "experts",
-                                          "experts.layout", "gguf", "engram", "meta"})
+        self.assertEqual(
+            set(m.names()),
+            {
+                "tokenizer/tokenizer.json",
+                "dense",
+                "dense.index",
+                "experts",
+                "experts.layout",
+                "gguf",
+                "engram",
+                "meta",
+            },
+        )
         for n in m.names():
             self.assertTrue(m.verify(n), n)
             self.assertEqual(m.section(n)[0] % SECTION_ALIGN, 0, n)
@@ -111,8 +177,13 @@ class DeepSeek41Test(unittest.TestCase):
         self.assertIsNone(meta["mtp"])
         e = meta["engram"]
         rb = ENGRAM_ROW_BYTES[self.engram_type]
-        self.assertEqual((e["rows"], e["row_values"], e["row_bytes"], e["bytes"]), (ROWS, 256, rb, ROWS * rb))
-        self.assertEqual((e["type"], e["type_id"]), (self.engram_type, GGML_TYPE[self.engram_type]))
+        self.assertEqual(
+            (e["rows"], e["row_values"], e["row_bytes"], e["bytes"]),
+            (ROWS, 256, rb, ROWS * rb),
+        )
+        self.assertEqual(
+            (e["type"], e["type_id"]), (self.engram_type, GGML_TYPE[self.engram_type])
+        )
         self.assertEqual(e["ple.layer_multipliers"], [7, 11])
         self.assertEqual(e["ple.head_vocab_sizes"], [2, 3])
 
@@ -122,8 +193,10 @@ class DeepSeek41Test(unittest.TestCase):
         self.assertEqual(m.read("engram"), self.raw["per_layer_token_embd.weight"])
         meta = json.loads(m.read("meta"))
         t = meta["tensors"]["per_layer_token_embd.weight"]
-        self.assertEqual((t["section"], t["offset"], t["type"], t["shape"]),
-                         ("engram", 0, self.engram_type, [256, ROWS]))
+        self.assertEqual(
+            (t["section"], t["offset"], t["type"], t["shape"]),
+            ("engram", 0, self.engram_type, [256, ROWS]),
+        )
         self.assertEqual(t["bytes"], ROWS * ENGRAM_ROW_BYTES[self.engram_type])
 
     def test_every_engram_row_type_converts_as_published(self):
@@ -134,20 +207,36 @@ class DeepSeek41Test(unittest.TestCase):
                 convert.convert(self.args(gguf=[str(gguf)], out=str(out)))
                 m = ModelFile(str(out))
                 table = self.raw["per_layer_token_embd.weight"]
-                self.assertEqual(len(table), ROWS * rb)          # one super-block, or eight 17-, 18- or 33-byte blocks
-                self.assertEqual(m.read("engram"), table)        # byte for byte, requantized by no one
+                self.assertEqual(
+                    len(table), ROWS * rb
+                )  # one super-block, or eight 17-, 18- or 33-byte blocks
+                self.assertEqual(
+                    m.read("engram"), table
+                )  # byte for byte, requantized by no one
                 e = json.loads(m.read("meta"))["engram"]
-                self.assertEqual((e["type"], e["type_id"], e["row_values"], e["row_bytes"], e["bytes"]),
-                                 (ty, GGML_TYPE[ty], 256, rb, ROWS * rb))
+                self.assertEqual(
+                    (
+                        e["type"],
+                        e["type_id"],
+                        e["row_values"],
+                        e["row_bytes"],
+                        e["bytes"],
+                    ),
+                    (ty, GGML_TYPE[ty], 256, rb, ROWS * rb),
+                )
 
     def test_verify_compares_the_engram_table_of_every_row_type(self):
         """--verify hashes each tensor against its source: the table at its own byte count, not its GGUF geometry's."""
 
-        def tokenizer_files(first, out_dir):     # what --verify reads next to tokenizer.json
+        def tokenizer_files(
+            first, out_dir
+        ):  # what --verify reads next to tokenizer.json
             d = Path(out_dir) / "tokenizer"
             d.mkdir(parents=True, exist_ok=True)
             (d / "tokenizer.json").write_bytes(b"{}")
-            (d / "vocab.json").write_text(json.dumps({t: i for i, t in enumerate(TOKENS)}))
+            (d / "vocab.json").write_text(
+                json.dumps({t: i for i, t in enumerate(TOKENS)})
+            )
             (d / "merges.txt").write_text("")
             (d / "token_type.json").write_text("{}")
             (d / "chat_template.jinja").write_text(CHAT_TEMPLATE)
@@ -179,9 +268,15 @@ class DeepSeek41Test(unittest.TestCase):
         m = ModelFile(str(self.t / "out.hosohoso"))
         meta = json.loads(m.read("meta"))
         gg = m.read("gguf")
-        for name in ("token_embd.weight", "blk.0.attn_q_a.weight", "blk.1.attn_q_a.weight"):
+        for name in (
+            "token_embd.weight",
+            "blk.0.attn_q_a.weight",
+            "blk.1.attn_q_a.weight",
+        ):
             t = meta["tensors"][name]
-            self.assertEqual(gg[t["offset"]:t["offset"] + t["bytes"]], self.raw[name], name)
+            self.assertEqual(
+                gg[t["offset"] : t["offset"] + t["bytes"]], self.raw[name], name
+            )
             self.assertEqual(t["offset"] % 4096, 0)
         self.assertNotIn("section", meta["tensors"]["token_embd.weight"])
         self.assertIn(b"attn_norm", m.read("dense.index"))
@@ -192,14 +287,23 @@ class DeepSeek41Test(unittest.TestCase):
         lines = m.read("experts.layout").decode().splitlines()[1:]
         out, off = m.read("experts"), 0
         for l in range(N_LAYERS):
-            per = {r: BLOCK[ty] * 2 for r, ty in (("gate", GU[l]), ("up", GU[l]), ("down", DOWN[l]))}
+            per = {
+                r: BLOCK[ty] * 2
+                for r, ty in (("gate", GU[l]), ("up", GU[l]), ("down", DOWN[l]))
+            }
             blob = sum(per.values())
             ids = {"IQ1_S": 19, "IQ2_XXS": 16}
             self.assertEqual(lines[l], f"{l} {ids[GU[l]]} {ids[DOWN[l]]} {off} {blob}")
             for e in range(N_EXPERT):
-                want = b"".join(self.raw[f"blk.{l}.ffn_{r}_exps.weight"][e * per[r]:(e + 1) * per[r]]
-                                for r in ("gate", "up", "down"))
-                self.assertEqual(out[off + e * blob:off + (e + 1) * blob], want, (l, e))
+                want = b"".join(
+                    self.raw[f"blk.{l}.ffn_{r}_exps.weight"][
+                        e * per[r] : (e + 1) * per[r]
+                    ]
+                    for r in ("gate", "up", "down")
+                )
+                self.assertEqual(
+                    out[off + e * blob : off + (e + 1) * blob], want, (l, e)
+                )
             off += blob * N_EXPERT
         self.assertEqual(off, len(out))
 
@@ -236,7 +340,14 @@ class DeepSeek41Test(unittest.TestCase):
         self.assertEqual(m.section("dspark/gguf")[0] % SECTION_ALIGN, 0)
         self.assertEqual(m.read("dspark/gguf"), d.read_bytes())
         meta = json.loads(m.read("meta"))
-        self.assertEqual(meta["dspark"], {"section": "dspark/gguf", "bytes": d.stat().st_size, "architecture": "dflash"})
+        self.assertEqual(
+            meta["dspark"],
+            {
+                "section": "dspark/gguf",
+                "bytes": d.stat().st_size,
+                "architecture": "dflash",
+            },
+        )
         self.assertIn("dspark.gguf", [x["path"] for x in meta["sources"]])
 
     def test_no_dspark_means_no_section_and_no_meta(self):
@@ -252,7 +363,12 @@ class DeepSeek41Test(unittest.TestCase):
             convert.convert(self.args(dspark=str(self.drafter(fc="BF16"))))
 
     def into_args(self, **kw):
-        d = dict(into=str(self.t / "out.hosohoso"), dspark=None, undo_dir=str(self.t / "undo"), roll_back=False)
+        d = dict(
+            into=str(self.t / "out.hosohoso"),
+            dspark=None,
+            undo_dir=str(self.t / "undo"),
+            roll_back=False,
+        )
         d.update(kw)
         return type("A", (), d)()
 
@@ -273,8 +389,8 @@ class DeepSeek41Test(unittest.TestCase):
                 self.assertEqual(m.read(name), old.read(name), name)
         # past the header only the old meta, zeroed, and what lies past the old end differ
         off, size = old.section("meta")
-        self.assertEqual(after[off:off + size], b"\0" * size)
-        self.assertEqual(after[1 << 16:off], before[1 << 16:off])
+        self.assertEqual(after[off : off + size], b"\0" * size)
+        self.assertEqual(after[1 << 16 : off], before[1 << 16 : off])
         self.assertEqual(m.section("dspark/gguf")[0] % SECTION_ALIGN, 0)
         self.assertEqual(m.section("meta")[0] % SECTION_ALIGN, 0)
         self.assertEqual(m.read("dspark/gguf"), d.read_bytes())
@@ -288,7 +404,7 @@ class DeepSeek41Test(unittest.TestCase):
     def test_adding_refuses_what_does_not_fit(self):
         d = self.drafter()
         convert.convert(self.args(dspark=str(d)))
-        with self.assertRaises(SystemExit):   # it has one already
+        with self.assertRaises(SystemExit):  # it has one already
             convert.add_dspark(self.into_args(dspark=str(d)))
         self.assertFalse((self.t / "undo").exists())
 
@@ -319,7 +435,6 @@ class FromBaseTest(DeepSeek41Test):
     """--sections-from: a shard that stops after its header takes the table from the base, and the drafter comes along."""
 
     def write_gguf(self, path, table_last=True):
-        rng = np.random.default_rng(5)
         g = GGUFWriter()
         P = "deepseek41."
         g.add("general.architecture", "deepseek41")
@@ -339,32 +454,61 @@ class FromBaseTest(DeepSeek41Test):
         for l in range(N_LAYERS):
             g.add_f32(f"blk.{l}.ffn_gate_inp.weight", np.ones((8, N_EXPERT)))
             g.add_f32(f"blk.{l}.attn_norm.weight", np.ones(8))
-            g.add_raw(f"blk.{l}.attn_q_a.weight", [256, 2], "Q6_K", self.raw[f"blk.{l}.attn_q_a.weight"])
+            g.add_raw(
+                f"blk.{l}.attn_q_a.weight",
+                [256, 2],
+                "Q6_K",
+                self.raw[f"blk.{l}.attn_q_a.weight"],
+            )
             for role, ty in (("gate", GU[l]), ("up", GU[l]), ("down", DOWN[l])):
                 n = f"blk.{l}.ffn_{role}_exps.weight"
                 g.add_raw(n, [256, 2, N_EXPERT], ty, self.raw[n])
-        g.add_raw("per_layer_token_embd.weight", [256, ROWS], "IQ4_NL", self.raw["per_layer_token_embd.weight"])
+        g.add_raw(
+            "per_layer_token_embd.weight",
+            [256, ROWS],
+            "IQ4_NL",
+            self.raw["per_layer_token_embd.weight"],
+        )
         return g.write(path)
 
     def test_header_only_table_comes_from_the_base(self):
         full = self.write_gguf(self.t / "full-00001-of-00001.gguf")
         d = self.drafter()
-        convert.convert(self.args(gguf=[str(full)], dspark=str(d), out=str(self.t / "base.hosohoso")))
+        convert.convert(
+            self.args(
+                gguf=[str(full)], dspark=str(d), out=str(self.t / "base.hosohoso")
+            )
+        )
         short = self.t / "short-00001-of-00001.gguf"
-        short.write_bytes(full.read_bytes()[:-len(self.raw["per_layer_token_embd.weight"])])
-        convert.convert(self.args(gguf=[str(short)], sections_from=str(self.t / "base.hosohoso"), out=str(self.t / "new.hosohoso")))
-        base, new = ModelFile(str(self.t / "base.hosohoso")), ModelFile(str(self.t / "new.hosohoso"))
+        short.write_bytes(
+            full.read_bytes()[: -len(self.raw["per_layer_token_embd.weight"])]
+        )
+        convert.convert(
+            self.args(
+                gguf=[str(short)],
+                sections_from=str(self.t / "base.hosohoso"),
+                out=str(self.t / "new.hosohoso"),
+            )
+        )
+        base, new = (
+            ModelFile(str(self.t / "base.hosohoso")),
+            ModelFile(str(self.t / "new.hosohoso")),
+        )
         for n in ("engram", "dspark/gguf", "experts", "dense", "gguf"):
             self.assertEqual(new.read(n), base.read(n), n)
             self.assertTrue(new.verify(n), n)
         meta = json.loads(new.read("meta"))
         self.assertEqual(meta["dspark"], json.loads(base.read("meta"))["dspark"])
-        self.assertEqual(set(meta["sections_from"]["copied"]), {"engram", "dspark/gguf"})
+        self.assertEqual(
+            set(meta["sections_from"]["copied"]), {"engram", "dspark/gguf"}
+        )
 
     def test_header_only_table_without_a_base_is_refused(self):
         full = self.write_gguf(self.t / "full-00001-of-00001.gguf")
         short = self.t / "short-00001-of-00001.gguf"
-        short.write_bytes(full.read_bytes()[:-len(self.raw["per_layer_token_embd.weight"])])
+        short.write_bytes(
+            full.read_bytes()[: -len(self.raw["per_layer_token_embd.weight"])]
+        )
         with self.assertRaises(SystemExit):
             convert.convert(self.args(gguf=[str(short)]))
 
@@ -378,25 +522,42 @@ class DefaultNameTest(unittest.TestCase):
 
     def test_shard_name(self):
         kv = {"general.name": "DeepSeek-V4.1-Flash-1017"}
-        self.assertEqual(self.arch.default_name("DeepSeek-V4.1-Flash-1017-UD-Q2_K_XL-00001-of-00007.gguf", kv),
-                         "DeepSeek-V4.1-Flash-1017 UD-Q2_K_XL")
+        self.assertEqual(
+            self.arch.default_name(
+                "DeepSeek-V4.1-Flash-1017-UD-Q2_K_XL-00001-of-00007.gguf", kv
+            ),
+            "DeepSeek-V4.1-Flash-1017 UD-Q2_K_XL",
+        )
 
     def test_single_file_name(self):
         kv = {"general.name": "DeepSeek-V4.1-Flash-1017"}
-        self.assertEqual(self.arch.default_name("DeepSeek-V4.1-Flash-1017-UD-IQ1_M.gguf", kv),
-                         "DeepSeek-V4.1-Flash-1017 UD-IQ1_M")
+        self.assertEqual(
+            self.arch.default_name("DeepSeek-V4.1-Flash-1017-UD-IQ1_M.gguf", kv),
+            "DeepSeek-V4.1-Flash-1017 UD-IQ1_M",
+        )
 
     def test_dot_separated_tag(self):
         kv = {"general.name": "DeepSeek-V4.1-Flash"}
-        self.assertEqual(self.arch.default_name("DeepSeek-V4.1-Flash.Q8_0.gguf", kv), "DeepSeek-V4.1-Flash Q8_0")
+        self.assertEqual(
+            self.arch.default_name("DeepSeek-V4.1-Flash.Q8_0.gguf", kv),
+            "DeepSeek-V4.1-Flash Q8_0",
+        )
 
     def test_no_general_name_falls_back_to_the_base(self):
-        self.assertEqual(self.arch.default_name("DeepSeek-V4.1-Flash.gguf", {}), "DeepSeek-V4.1-Flash")
+        self.assertEqual(
+            self.arch.default_name("DeepSeek-V4.1-Flash.gguf", {}),
+            "DeepSeek-V4.1-Flash",
+        )
 
     def test_file_name_not_starting_with_the_base_has_no_quant(self):
         kv = {"general.name": "DeepSeek-V4.1-Flash"}
-        self.assertEqual(self.arch.default_name("some-fork-Q8_0.gguf", kv), "DeepSeek-V4.1-Flash")
+        self.assertEqual(
+            self.arch.default_name("some-fork-Q8_0.gguf", kv), "DeepSeek-V4.1-Flash"
+        )
 
     def test_base_only_counts_at_a_boundary(self):
         kv = {"general.name": "DeepSeek-V4.1-Flash"}
-        self.assertEqual(self.arch.default_name("DeepSeek-V4.1-Flashy-Q8_0.gguf", kv), "DeepSeek-V4.1-Flash")
+        self.assertEqual(
+            self.arch.default_name("DeepSeek-V4.1-Flashy-Q8_0.gguf", kv),
+            "DeepSeek-V4.1-Flash",
+        )

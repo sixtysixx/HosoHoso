@@ -1,5 +1,5 @@
-import struct
 from . import Arch
+
 
 class NemoChonkArch(Arch):
     def __init__(self):
@@ -21,6 +21,7 @@ class NemoChonkArch(Arch):
         # Placeholder for actual conversion logic
         print(f"Converting {model_path} to {out_path} using NemoChonk architecture...")
         pass
+
 
 def register():
     return NemoChonkArch()

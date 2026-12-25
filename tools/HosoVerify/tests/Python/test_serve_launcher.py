@@ -1,7 +1,8 @@
 """`hosohoso serve` hands the Python server its arguments, with MODEL.hosohoso and the --config/--model paths made absolute.
 
-    HOSOHOSO_BIN=bin/hosohoso python3 -m unittest tools.HosoVerify.tests.Python.test_serve_launcher
+HOSOHOSO_BIN=bin/hosohoso python3 -m unittest tools.HosoVerify.tests.Python.test_serve_launcher
 """
+
 import os
 import subprocess
 import tempfile
@@ -10,7 +11,10 @@ from pathlib import Path
 
 import pathlib as _verify_pathlib
 import sys as _verify_sys
-_verify_sys.path.insert(0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python"))
+
+_verify_sys.path.insert(
+    0, str(_verify_pathlib.Path(__file__).resolve().parents[2] / "checks" / "python")
+)
 ROOT = Path(__file__).resolve().parents[4]
 ENGINE = Path(os.environ.get("HOSOHOSO_BIN", ROOT / "bin" / "hosohoso")).resolve()
 
@@ -24,7 +28,7 @@ class ServeLauncher(unittest.TestCase):
         (d / "m.hosohoso").write_text("")
         (d / "c.json").write_text("{}")
         self.out = d / "argv.txt"
-        stub = d / "python"                            # records its arguments, one per line
+        stub = d / "python"  # records its arguments, one per line
         stub.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{self.out}"\n')
         stub.chmod(0o755)
         self.stub = stub
@@ -33,7 +37,12 @@ class ServeLauncher(unittest.TestCase):
         self.tmp.cleanup()
 
     def served(self, *args: str) -> list[str]:
-        r = subprocess.run([str(ENGINE), "serve", *args, "--python", str(self.stub)], capture_output=True, text=True, cwd=self.dir)
+        r = subprocess.run(
+            [str(ENGINE), "serve", *args, "--python", str(self.stub)],
+            capture_output=True,
+            text=True,
+            cwd=self.dir,
+        )
         self.assertEqual(r.returncode, 0, r.stderr)
         argv = self.out.read_text().splitlines()
         self.assertEqual(argv[:2], ["-m", "server.server"])
@@ -41,7 +50,10 @@ class ServeLauncher(unittest.TestCase):
         return argv[4:]
 
     def test_option_values_pass_through(self):
-        self.assertEqual(self.served("--config", "c.json", "--parallel", "4"), ["--config", str(self.dir / "c.json"), "--parallel", "4"])
+        self.assertEqual(
+            self.served("--config", "c.json", "--parallel", "4"),
+            ["--config", str(self.dir / "c.json"), "--parallel", "4"],
+        )
 
     @unittest.skipUnless(os.name == "posix", "symlinks")
     def test_a_symlinked_config_keeps_its_name(self):
@@ -50,18 +62,44 @@ class ServeLauncher(unittest.TestCase):
         real.mkdir()
         (real / "c.json").write_text("{}")
         (self.dir / "link.json").symlink_to(real / "c.json")
-        self.assertEqual(self.served("--config", "link.json"), ["--config", str(self.dir / "link.json")])
+        self.assertEqual(
+            self.served("--config", "link.json"),
+            ["--config", str(self.dir / "link.json")],
+        )
 
     def test_joined_paths_are_made_absolute(self):
-        self.assertEqual(self.served("--config=c.json", "--model=m.hosohoso", "--parallel", "4"),
-                         ["--config", str(self.dir / "c.json"), "--model", str(self.dir / "m.hosohoso"), "--parallel", "4"])
+        self.assertEqual(
+            self.served("--config=c.json", "--model=m.hosohoso", "--parallel", "4"),
+            [
+                "--config",
+                str(self.dir / "c.json"),
+                "--model",
+                str(self.dir / "m.hosohoso"),
+                "--parallel",
+                "4",
+            ],
+        )
 
     def test_first_bare_argument_is_the_model(self):
-        self.assertEqual(self.served("m.hosohoso", "--parallel", "4"), ["--model", str(self.dir / "m.hosohoso"), "--parallel", "4"])
+        self.assertEqual(
+            self.served("m.hosohoso", "--parallel", "4"),
+            ["--model", str(self.dir / "m.hosohoso"), "--parallel", "4"],
+        )
 
     def test_later_bare_word_is_not_a_model(self):
-        self.assertEqual(self.served("--max-context", "4096", "--parallel", "4", "--config", "c.json"),
-                         ["--max-context", "4096", "--parallel", "4", "--config", str(self.dir / "c.json")])
+        self.assertEqual(
+            self.served(
+                "--max-context", "4096", "--parallel", "4", "--config", "c.json"
+            ),
+            [
+                "--max-context",
+                "4096",
+                "--parallel",
+                "4",
+                "--config",
+                str(self.dir / "c.json"),
+            ],
+        )
 
 
 if __name__ == "__main__":

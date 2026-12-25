@@ -6,34 +6,75 @@ shapes, under the names transformers saves them with. Pure Python.
 The architecture is the one Flash-Next already runs (qwen4_moe subclasses qwen4_exp in transformers), so a pack takes the
 `qwen4exp` architecture id and its metadata keys; only the widths differ.
 """
+
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
 
-TEXT_TYPES = ("qwen4_moe", "qwen4_moe_text", "qwen4_exp", "qwen4_exp_text", "qwen4", "qwen4_text")
-DENSE_TYPES = ("qwen4", "qwen4_text")   # the dense architecture: Qwen4-Exp's layers with a gated MLP in place of the routed experts and PLE
+TEXT_TYPES = (
+    "qwen4_moe",
+    "qwen4_moe_text",
+    "qwen4_exp",
+    "qwen4_exp_text",
+    "qwen4",
+    "qwen4_text",
+)
+DENSE_TYPES = (
+    "qwen4",
+    "qwen4_text",
+)  # the dense architecture: Qwen4-Exp's layers with a gated MLP in place of the routed experts and PLE
 LINEAR, QSA = "linear_attention", "indexed_attention"
 # the layer type of the QSA layers in a released config ("full_attention") and in transformers' ("indexed_attention")
 QSA_NAMES = ("full_attention", "indexed_attention")
 
 # transformers' defaults for the fields a config may leave out (Qwen4MoeTextConfig)
 DEFAULTS = {
-    "hidden_size": 2048, "num_hidden_layers": 40, "num_attention_heads": 16, "num_key_value_heads": 2, "head_dim": 256,
-    "rms_norm_eps": 1e-6, "hidden_act": "silu", "max_position_embeddings": 32768, "vocab_size": 248320,
-    "linear_conv_kernel_dim": 4, "linear_key_head_dim": 128, "linear_value_head_dim": 128, "linear_num_key_heads": 16,
-    "linear_num_value_heads": 32, "moe_intermediate_size": 512, "shared_expert_intermediate_size": 512,
-    "num_experts_per_tok": 10, "num_experts": 512, "norm_topk_prob": True, "hc_count": 4, "hc_lowrank": 320,
-    "ple_conv_kernel_size": 4, "ngram_size": 3, "heads_per_ngram": 8, "ngram_vocab_size_base": 20_000_000,
-    "make_ngram_vocab_size_divisible_by": 128, "seed": 1234, "split_ngram_parts": 512, "indexer_n_heads": 4,
-    "indexer_kv_heads": 1, "indexer_head_dim": 256, "indexer_budget": 2048, "indexer_compress_ratio": 4,
+    "hidden_size": 2048,
+    "num_hidden_layers": 40,
+    "num_attention_heads": 16,
+    "num_key_value_heads": 2,
+    "head_dim": 256,
+    "rms_norm_eps": 1e-6,
+    "hidden_act": "silu",
+    "max_position_embeddings": 32768,
+    "vocab_size": 248320,
+    "linear_conv_kernel_dim": 4,
+    "linear_key_head_dim": 128,
+    "linear_value_head_dim": 128,
+    "linear_num_key_heads": 16,
+    "linear_num_value_heads": 32,
+    "moe_intermediate_size": 512,
+    "shared_expert_intermediate_size": 512,
+    "num_experts_per_tok": 10,
+    "num_experts": 512,
+    "norm_topk_prob": True,
+    "hc_count": 4,
+    "hc_lowrank": 320,
+    "ple_conv_kernel_size": 4,
+    "ngram_size": 3,
+    "heads_per_ngram": 8,
+    "ngram_vocab_size_base": 20_000_000,
+    "make_ngram_vocab_size_divisible_by": 128,
+    "seed": 1234,
+    "split_ngram_parts": 512,
+    "indexer_n_heads": 4,
+    "indexer_kv_heads": 1,
+    "indexer_head_dim": 256,
+    "indexer_budget": 2048,
+    "indexer_compress_ratio": 4,
 }
 
 # the dense Qwen4TextConfig's own defaults, over the shared ones (it has no experts, no PLE and a 16-head indexer)
 DENSE_DEFAULTS = {"intermediate_size": 12288, "indexer_n_heads": 16}
 
 _MASK64 = (1 << 64) - 1
-_GAMMA, _M1, _M2, _PRIME_1 = 0x9E3779B97F4A7C15, 0xBF58476D1CE4E5B9, 0x94D049BB133111EB, 10007
+_GAMMA, _M1, _M2, _PRIME_1 = (
+    0x9E3779B97F4A7C15,
+    0xBF58476D1CE4E5B9,
+    0x94D049BB133111EB,
+    10007,
+)
 
 
 class SpecError(Exception):
@@ -66,7 +107,7 @@ def _nth_prime_after(start: int, count: int) -> int:
 class Spec:
     hidden: int
     layers: int
-    kinds: tuple          # per layer: LINEAR | QSA
+    kinds: tuple  # per layer: LINEAR | QSA
     heads: int
     kv_heads: int
     head_dim: int
@@ -80,7 +121,7 @@ class Spec:
     norm_topk: bool
     moe_ff: int
     shared_ff: int
-    gate_act: str         # activation of the GDN output gate: "silu" | "sigmoid"
+    gate_act: str  # activation of the GDN output gate: "silu" | "sigmoid"
     gdn_k_heads: int
     gdn_v_heads: int
     gdn_k_dim: int
@@ -93,7 +134,7 @@ class Spec:
     idx_dim: int
     idx_ratio: int
     idx_budget: int
-    ple_layers: tuple     # 0-based layer indices holding a PLE module, in the order of their n-gram tables
+    ple_layers: tuple  # 0-based layer indices holding a PLE module, in the order of their n-gram tables
     ple_embed: int
     ple_ngram: int
     ple_heads_per_ngram: int
@@ -105,7 +146,7 @@ class Spec:
     eos_token_id: int
     context: int
     vocab: int
-    dense_ff: int = 0     # the dense architecture's MLP width (0: routed experts)
+    dense_ff: int = 0  # the dense architecture's MLP width (0: routed experts)
 
     # ---- derived
     @property
@@ -167,9 +208,15 @@ class Spec:
     @staticmethod
     def from_text_config(tc: dict, vocab: int = 0) -> "Spec":
         if tc.get("model_type") not in TEXT_TYPES:
-            raise SpecError(f"config.json: model_type {tc.get('model_type')!r}, expected one of {TEXT_TYPES}")
+            raise SpecError(
+                f"config.json: model_type {tc.get('model_type')!r}, expected one of {TEXT_TYPES}"
+            )
         dense = tc.get("model_type") in DENSE_TYPES
-        c = {**DEFAULTS, **(DENSE_DEFAULTS if dense else {}), **{k: v for k, v in tc.items() if v is not None}}
+        c = {
+            **DEFAULTS,
+            **(DENSE_DEFAULTS if dense else {}),
+            **{k: v for k, v in tc.items() if v is not None},
+        }
         rope = c.get("rope_parameters") or {}
         theta = rope.get("rope_theta", c.get("rope_theta"))
         if theta is None:
@@ -184,32 +231,55 @@ class Spec:
         eos = eos[0] if isinstance(eos, list) and eos else eos
         ple_ids = sorted(set(int(i) for i in (c.get("ple_layer_ids") or ())))
         s = Spec(
-            hidden=int(c["hidden_size"]), layers=n, kinds=kinds,
-            heads=int(c["num_attention_heads"]), kv_heads=int(c["num_key_value_heads"]), head_dim=head,
-            rope_dim=int(head * float(rope.get("partial_rotary_factor", c.get("partial_rotary_factor", 1.0)))),
-            rope_theta=float(theta), mrope_section=tuple(int(v) for v in rope.get("mrope_section", ())),
+            hidden=int(c["hidden_size"]),
+            layers=n,
+            kinds=kinds,
+            heads=int(c["num_attention_heads"]),
+            kv_heads=int(c["num_key_value_heads"]),
+            head_dim=head,
+            rope_dim=int(
+                head
+                * float(
+                    rope.get(
+                        "partial_rotary_factor", c.get("partial_rotary_factor", 1.0)
+                    )
+                )
+            ),
+            rope_theta=float(theta),
+            mrope_section=tuple(int(v) for v in rope.get("mrope_section", ())),
             mrope_interleaved=bool(rope.get("mrope_interleaved", False)),
             eps=float(c["rms_norm_eps"]),
-            experts=0 if dense else int(c["num_experts"]), used=0 if dense else int(c["num_experts_per_tok"]),
+            experts=0 if dense else int(c["num_experts"]),
+            used=0 if dense else int(c["num_experts_per_tok"]),
             norm_topk=False if dense else bool(c["norm_topk_prob"]),
             moe_ff=0 if dense else int(c["moe_intermediate_size"]),
             shared_ff=0 if dense else int(c["shared_expert_intermediate_size"]),
             dense_ff=int(c["intermediate_size"]) if dense else 0,
             gate_act=c.get("output_gate_type") or c["hidden_act"],
-            gdn_k_heads=int(c["linear_num_key_heads"]), gdn_v_heads=int(c["linear_num_value_heads"]),
-            gdn_k_dim=int(c["linear_key_head_dim"]), gdn_v_dim=int(c["linear_value_head_dim"]),
+            gdn_k_heads=int(c["linear_num_key_heads"]),
+            gdn_v_heads=int(c["linear_num_value_heads"]),
+            gdn_k_dim=int(c["linear_key_head_dim"]),
+            gdn_v_dim=int(c["linear_value_head_dim"]),
             gdn_conv=int(c["linear_conv_kernel_dim"]),
-            hc=int(c["hc_count"]), hc_lowrank=int(c["hc_lowrank"]),
-            idx_heads=int(c["indexer_n_heads"]), idx_kv_heads=int(c["indexer_kv_heads"]),
-            idx_dim=int(c["indexer_head_dim"]), idx_ratio=int(c["indexer_compress_ratio"]),
+            hc=int(c["hc_count"]),
+            hc_lowrank=int(c["hc_lowrank"]),
+            idx_heads=int(c["indexer_n_heads"]),
+            idx_kv_heads=int(c["indexer_kv_heads"]),
+            idx_dim=int(c["indexer_head_dim"]),
+            idx_ratio=int(c["indexer_compress_ratio"]),
             idx_budget=int(c["indexer_budget"]),
             ple_layers=() if dense else tuple(i - 1 for i in ple_ids),
-            ple_embed=int(c.get("ple_embed_dim") or c["hidden_size"]), ple_ngram=int(c["ngram_size"]),
-            ple_heads_per_ngram=int(c["heads_per_ngram"]), ple_conv=int(c["ple_conv_kernel_size"]),
-            ple_vocab_base=int(c["ngram_vocab_size_base"]), ple_vocab_div=int(c["make_ngram_vocab_size_divisible_by"]),
-            ple_seed=int(c["seed"]), ple_parts=int(c["split_ngram_parts"]),
+            ple_embed=int(c.get("ple_embed_dim") or c["hidden_size"]),
+            ple_ngram=int(c["ngram_size"]),
+            ple_heads_per_ngram=int(c["heads_per_ngram"]),
+            ple_conv=int(c["ple_conv_kernel_size"]),
+            ple_vocab_base=int(c["ngram_vocab_size_base"]),
+            ple_vocab_div=int(c["make_ngram_vocab_size_divisible_by"]),
+            ple_seed=int(c["seed"]),
+            ple_parts=int(c["split_ngram_parts"]),
             eos_token_id=-1 if eos is None else int(eos),
-            context=int(c["max_position_embeddings"]), vocab=int(vocab or c["vocab_size"]),
+            context=int(c["max_position_embeddings"]),
+            vocab=int(vocab or c["vocab_size"]),
         )
         s.check()
         return s
@@ -218,9 +288,13 @@ class Spec:
         """Raise SpecError for a config transformers itself refuses or the pack's layout cannot express."""
         bad = []
         if len(self.kinds) != self.layers:
-            bad.append(f"layer_types has {len(self.kinds)} entries for {self.layers} layers")
+            bad.append(
+                f"layer_types has {len(self.kinds)} entries for {self.layers} layers"
+            )
         if any(k not in (LINEAR, QSA) for k in self.kinds):
-            bad.append("layer_types names a layer that is neither linear_attention nor indexed_attention")
+            bad.append(
+                "layer_types names a layer that is neither linear_attention nor indexed_attention"
+            )
         if self.heads % self.kv_heads:
             bad.append("attention heads are not a multiple of the KV heads")
         if self.rope_dim % 2 or self.rope_dim > self.head_dim:
@@ -247,7 +321,10 @@ class Spec:
         if self.ple_layers:
             if self.ple_embed % self.ple_heads:
                 bad.append("the PLE embedding does not split over its n-gram heads")
-            if any(not 0 <= i < self.layers or self.kinds[i] != LINEAR for i in self.ple_layers):
+            if any(
+                not 0 <= i < self.layers or self.kinds[i] != LINEAR
+                for i in self.ple_layers
+            ):
                 bad.append("PLE is only on linear_attention layers in range")
             if self.eos_token_id < 0:
                 bad.append("eos_token_id must be set when PLE layers exist")
@@ -259,14 +336,19 @@ class Spec:
         """The n-gram order multipliers of the `table`-th PLE module (its position in `ple_layers`)."""
         half = max(1, ((1 << 63) - 1) // max(self.vocab, 1) // 2)
         base = self.ple_seed + _PRIME_1 * table
-        return [2 * (_splitmix64((base + _GAMMA * (i + 1)) & _MASK64) % half) + 1 for i in range(self.ple_ngram)]
+        return [
+            2 * (_splitmix64((base + _GAMMA * (i + 1)) & _MASK64) % half) + 1
+            for i in range(self.ple_ngram)
+        ]
 
     def ple_head_vocab(self, table: int) -> tuple:
         """(sizes, offsets) of the table's heads: the primes after `ngram_vocab_size_base`, one per head, in the order
         the tables take them."""
         sizes, offsets, total = [], [], 0
         for h in range(self.ple_heads):
-            size = _nth_prime_after(self.ple_vocab_base - 1, table * self.ple_heads + h + 1)
+            size = _nth_prime_after(
+                self.ple_vocab_base - 1, table * self.ple_heads + h + 1
+            )
             sizes.append(size)
             offsets.append(total)
             total += size
@@ -293,7 +375,9 @@ class Spec:
             a + "attention.layer_norm_rms_epsilon": self.eps,
             a + "rope.dimension_count": self.rope_dim,
             a + "rope.freq_base": self.rope_theta,
-            a + "rope.dimension_sections": (list(self.mrope_section) + [0, 0, 0, 0])[:4],
+            a + "rope.dimension_sections": (list(self.mrope_section) + [0, 0, 0, 0])[
+                :4
+            ],
             a + "ssm.conv_kernel": self.gdn_conv,
             a + "ssm.state_size": self.gdn_k_dim,
             a + "ssm.group_count": self.gdn_k_heads,
@@ -305,23 +389,27 @@ class Spec:
             a + "attention.indexer.head_count": self.idx_heads,
             a + "attention.indexer.key_length": self.idx_dim,
             a + "attention.indexer.top_k": self.idx_budget,
-            a + "attention.compress_ratios": [self.idx_ratio if k == QSA else 0 for k in self.kinds],
+            a + "attention.compress_ratios": [
+                self.idx_ratio if k == QSA else 0 for k in self.kinds
+            ],
         }
         if self.dense:
             kv[a + "feed_forward_length"] = self.dense_ff
             return kv
-        kv.update({
-            a + "expert_count": self.experts,
-            a + "expert_used_count": self.used,
-            a + "expert_feed_forward_length": self.moe_ff,
-            a + "expert_shared_feed_forward_length": self.shared_ff,
-            a + "ple.layers": list(self.ple_layers),
-            a + "ple.ngram_size": self.ple_ngram,
-            a + "ple.heads_per_ngram": self.ple_heads_per_ngram,
-            a + "ple.conv_kernel": self.ple_conv,
-            a + "ple.eos_token_id": self.eos_token_id,
-            a + "embedding_length_per_layer_input": self.ple_head_dim,
-        })
+        kv.update(
+            {
+                a + "expert_count": self.experts,
+                a + "expert_used_count": self.used,
+                a + "expert_feed_forward_length": self.moe_ff,
+                a + "expert_shared_feed_forward_length": self.shared_ff,
+                a + "ple.layers": list(self.ple_layers),
+                a + "ple.ngram_size": self.ple_ngram,
+                a + "ple.heads_per_ngram": self.ple_heads_per_ngram,
+                a + "ple.conv_kernel": self.ple_conv,
+                a + "ple.eos_token_id": self.eos_token_id,
+                a + "embedding_length_per_layer_input": self.ple_head_dim,
+            }
+        )
         return kv
 
     # ---- tensors: name -> shape, under the names transformers saves (`model.language_model.` omitted)
@@ -346,12 +434,22 @@ class Spec:
         }
         for e in range(self.experts):
             p = f"mlp.experts.{e}."
-            t.update({p + "gate_proj.weight": (F, H), p + "up_proj.weight": (F, H), p + "down_proj.weight": (H, F)})
+            t.update(
+                {
+                    p + "gate_proj.weight": (F, H),
+                    p + "up_proj.weight": (F, H),
+                    p + "down_proj.weight": (H, F),
+                }
+            )
         return t
 
     def dense_tensors(self) -> dict:
         H, F = self.hidden, self.dense_ff
-        return {"mlp.gate_proj.weight": (F, H), "mlp.up_proj.weight": (F, H), "mlp.down_proj.weight": (H, F)}
+        return {
+            "mlp.gate_proj.weight": (F, H),
+            "mlp.up_proj.weight": (F, H),
+            "mlp.down_proj.weight": (H, F),
+        }
 
     def mixer_tensors(self, kind: str) -> dict:
         H = self.hidden
@@ -411,13 +509,26 @@ class Spec:
     def model_tensors(self) -> dict:
         """Tensors outside the layers, with their full names (the head is outside `model.language_model.`)."""
         p = "model.language_model."
-        t = {p + "embed_tokens.weight": (self.vocab, self.hidden), "lm_head.weight": (self.vocab, self.hidden)}
-        t.update({p + "hyper_connection_mixer." + k: v for k, v in self.hc_tensors("", inject=False).items()})
+        t = {
+            p + "embed_tokens.weight": (self.vocab, self.hidden),
+            "lm_head.weight": (self.vocab, self.hidden),
+        }
+        t.update(
+            {
+                p + "hyper_connection_mixer." + k: v
+                for k, v in self.hc_tensors("", inject=False).items()
+            }
+        )
         return t
 
     def tensors(self) -> dict:
         """Every language-model tensor of the checkpoint by its full name."""
         t = self.model_tensors()
         for i in range(self.layers):
-            t.update({f"model.language_model.layers.{i}." + k: v for k, v in self.layer_tensors(i).items()})
+            t.update(
+                {
+                    f"model.language_model.layers.{i}." + k: v
+                    for k, v in self.layer_tensors(i).items()
+                }
+            )
         return t

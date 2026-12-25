@@ -12,6 +12,7 @@ The test samples a reply in one run, then continues it from its middle in a solo
 whose held prompt already holds part of the reply, and checks each continuation against the rest of the one-run reply.
 A greedy reply is the control: it makes no draws, so it must match in every case.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -59,7 +60,9 @@ def slot(eng: Engine, keys: str, ref: str, max_new: int) -> list[int]:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("engine")
     ap.add_argument("model")
     ap.add_argument("--fixtures", default="")
@@ -67,31 +70,65 @@ def main() -> int:
     if extra and extra[0] == "--":
         extra = extra[1:]
     fixtures = Path(args.fixtures) if args.fixtures else default_fixtures(args.model)
-    prompt = [int(t) for t in (fixtures / "conv.ids").read_text().splitlines()[0].split(",") if t.strip()][:200]
+    prompt = [
+        int(t)
+        for t in (fixtures / "conv.ids").read_text().splitlines()[0].split(",")
+        if t.strip()
+    ][:200]
     n = len(prompt)
 
     failures = 0
     with tempfile.TemporaryDirectory(prefix="hosohoso_reply_seed_") as tmp:
-        eng = Engine([args.engine, "--model", args.model, "--serve", "--max-running", "2",
-                      "--prompt-cache", "1", "--max-context", "4096", *extra], Path(tmp) / "engine.log")
+        eng = Engine(
+            [
+                args.engine,
+                "--model",
+                args.model,
+                "--serve",
+                "--max-running",
+                "2",
+                "--prompt-cache",
+                "1",
+                "--max-context",
+                "4096",
+                *extra,
+            ],
+            Path(tmp) / "engine.log",
+        )
         try:
             h = hold(eng, prompt)
             for name, keys in (("greedy", ""), ("seeded", " temperature=1.0 seed=7")):
                 whole = solo(eng, keys, f"#{h}", N)
                 if len(whole) != N:
-                    raise RuntimeError(f"{name}: the one-run reply stopped after {len(whole)} of {N} tokens")
+                    raise RuntimeError(
+                        f"{name}: the one-run reply stopped after {len(whole)} of {N} tokens"
+                    )
                 cont = ",".join(map(str, whole[:CUT]))
-                h2 = hold(eng, prompt + whole[:CUT // 2])
-                cases = (("solo run", solo(eng, keys, f"#{h}+{cont}", N - CUT)),
-                         ("batch slot", slot(eng, keys, f"#{h}+{cont}", N - CUT)),
-                         ("pass after a held reply", solo(eng, f"{keys} reply={n}",
-                                                          f"#{h2}+" + ",".join(map(str, whole[CUT // 2:CUT])), N - CUT)))
+                h2 = hold(eng, prompt + whole[: CUT // 2])
+                cases = (
+                    ("solo run", solo(eng, keys, f"#{h}+{cont}", N - CUT)),
+                    ("batch slot", slot(eng, keys, f"#{h}+{cont}", N - CUT)),
+                    (
+                        "pass after a held reply",
+                        solo(
+                            eng,
+                            f"{keys} reply={n}",
+                            f"#{h2}+" + ",".join(map(str, whole[CUT // 2 : CUT])),
+                            N - CUT,
+                        ),
+                    ),
+                )
                 eng.send(f"PFREE {h2}")
                 for case, got in cases:
                     ok = got == whole[CUT:]
-                    k = next((i for i, (a, b) in enumerate(zip(got, whole[CUT:])) if a != b), min(len(got), N - CUT))
-                    print(f"{name}, {case}: continuation matches the one-run reply "
-                          f"{'in all' if ok else f'up to token {CUT + k} of'} {N} tokens: {'ok' if ok else 'FAIL'}")
+                    k = next(
+                        (i for i, (a, b) in enumerate(zip(got, whole[CUT:])) if a != b),
+                        min(len(got), N - CUT),
+                    )
+                    print(
+                        f"{name}, {case}: continuation matches the one-run reply "
+                        f"{'in all' if ok else f'up to token {CUT + k} of'} {N} tokens: {'ok' if ok else 'FAIL'}"
+                    )
                     failures += not ok
         finally:
             eng.stop()

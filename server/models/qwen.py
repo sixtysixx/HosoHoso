@@ -1,5 +1,6 @@
 """The Qwen dialect, every Qwen model's (the MoE Flash-Next and the dense hybrids): the model's Jinja chat template and
 `<tool_call><function=...>` calls."""
+
 from __future__ import annotations
 
 from server import frontend
@@ -15,11 +16,18 @@ class Qwen(Dialect):
     effort_turn = "<|im_start|>system\n{}<|im_end|>\n"
     video_pad = "<|video_pad|>"
     video_marker = "<|vision_start|><|video_pad|><|vision_end|>"
-    grammar_bans_thinking = True        # a prompt with thinking off already holds its <think></think>
+    grammar_bans_thinking = (
+        True  # a prompt with thinking off already holds its <think></think>
+    )
     # chat_template.jinja: tools and several calls per turn, the efforts xhigh/medium/low, a leading system turn,
     # and `preserve_thinking`
-    caps = {"supports_tool_calls": True, "supports_parallel_tool_calls": True, "supports_reasoning_effort": True,
-            "supports_system_role": True, "supports_preserve_reasoning": True}
+    caps = {
+        "supports_tool_calls": True,
+        "supports_parallel_tool_calls": True,
+        "supports_reasoning_effort": True,
+        "supports_system_role": True,
+        "supports_preserve_reasoning": True,
+    }
 
     def template(self, source):
         self._native_high = "'high'" in source or '"high"' in source
@@ -29,7 +37,9 @@ class Qwen(Dialect):
     def effort_level(self, level):
         """Map frontend effort names to the loaded template's effort vocabulary."""
         if isinstance(level, int):
-            raise ValueError(f"unknown reasoning effort {level!r}: use none, low, medium, high or max")
+            raise ValueError(
+                f"unknown reasoning effort {level!r}: use none, low, medium, high or max"
+            )
         if getattr(self, "_native_high", False):
             if level == "max":
                 return "xhigh"
@@ -39,7 +49,9 @@ class Qwen(Dialect):
         return super().effort_level(level)
 
     def parser(self, thinking, tools, stream_tools=True):
-        return frontend.OutputParser(thinking=thinking, tools=tools, stream_tools=stream_tools)
+        return frontend.OutputParser(
+            thinking=thinking, tools=tools, stream_tools=stream_tools
+        )
 
     def literal_tags(self, controls):
         return frontend.literal_tags(controls)
@@ -47,7 +59,10 @@ class Qwen(Dialect):
     def video_text(self, times, rows):
         # Qwen3-VL's processor at the model's release replaces the whole marker: per group "<t seconds>", then the
         # group's pads between its own start and end
-        return "".join(f"<{t:.1f} seconds><|vision_start|>{self.video_pad * rows}<|vision_end|>" for t in times)
+        return "".join(
+            f"<{t:.1f} seconds><|vision_start|>{self.video_pad * rows}<|vision_end|>"
+            for t in times
+        )
 
     def forced_opening(self, name):
         return frontend.CALL_START + (f"\n<function={name}>\n" if name else "\n")

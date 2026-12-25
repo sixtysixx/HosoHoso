@@ -9,6 +9,7 @@ Outputs in the target directory:
 
 Usage: python hosoforge/examples/tiny/build_tiny.py [--out-dir DIR]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -64,7 +65,11 @@ def _meta(w: GGUFWriter) -> None:
     w.set_meta(A + "attention.sliding_window", SLIDING, "u32")
     w.set_meta(A + "attention.sliding_window_pattern", 4, "u32")
     w.set_meta(A + "attention.gated", True, "bool")
-    w.set_meta(A + "attention.layer_types", ["sliding_attention", "full_attention"], "array:string")
+    w.set_meta(
+        A + "attention.layer_types",
+        ["sliding_attention", "full_attention"],
+        "array:string",
+    )
     # Mock perception/vision metadata mirroring Muse Glimmer 1.5 structure.
     w.set_meta(A + "vision.block_count", 1, "u32")
     w.set_meta(A + "vision.embedding_length", VISION_DIM, "u32")
@@ -80,7 +85,12 @@ def _meta(w: GGUFWriter) -> None:
 
 
 def _add_f32(w: GGUFWriter, name: str, arr: np.ndarray, shape_gguf: list[int]) -> None:
-    w.add_tensor(name, shape_gguf, "F32", encode_tensor(np.ascontiguousarray(arr, dtype=np.float32), "F32"))
+    w.add_tensor(
+        name,
+        shape_gguf,
+        "F32",
+        encode_tensor(np.ascontiguousarray(arr, dtype=np.float32), "F32"),
+    )
 
 
 def build(out_dir: pathlib.Path, seed: int = 20261223) -> pathlib.Path:
@@ -100,14 +110,43 @@ def build(out_dir: pathlib.Path, seed: int = 20261223) -> pathlib.Path:
 
     for l in range(LAYERS):
         b = f"blk.{l}."
-        _add_f32(w, b + "attn_norm.weight", np.ones((HIDDEN,), dtype=np.float32), [HIDDEN])
-        _add_f32(w, b + "ffn_norm.weight", np.ones((HIDDEN,), dtype=np.float32), [HIDDEN])
+        _add_f32(
+            w, b + "attn_norm.weight", np.ones((HIDDEN,), dtype=np.float32), [HIDDEN]
+        )
+        _add_f32(
+            w, b + "ffn_norm.weight", np.ones((HIDDEN,), dtype=np.float32), [HIDDEN]
+        )
         # GQA: 4 query heads, 2 KV heads, head_dim 32.
-        _add_f32(w, b + "attn_q.weight", normal(HEADS * HEAD_DIM, HIDDEN), [HIDDEN, HEADS * HEAD_DIM])
-        _add_f32(w, b + "attn_k.weight", normal(KV_HEADS * HEAD_DIM, HIDDEN), [HIDDEN, KV_HEADS * HEAD_DIM])
-        _add_f32(w, b + "attn_v.weight", normal(KV_HEADS * HEAD_DIM, HIDDEN), [HIDDEN, KV_HEADS * HEAD_DIM])
-        _add_f32(w, b + "attn_gate.weight", normal(HEADS * HEAD_DIM, HIDDEN), [HIDDEN, HEADS * HEAD_DIM])
-        _add_f32(w, b + "attn_output.weight", normal(HIDDEN, HEADS * HEAD_DIM), [HEADS * HEAD_DIM, HIDDEN])
+        _add_f32(
+            w,
+            b + "attn_q.weight",
+            normal(HEADS * HEAD_DIM, HIDDEN),
+            [HIDDEN, HEADS * HEAD_DIM],
+        )
+        _add_f32(
+            w,
+            b + "attn_k.weight",
+            normal(KV_HEADS * HEAD_DIM, HIDDEN),
+            [HIDDEN, KV_HEADS * HEAD_DIM],
+        )
+        _add_f32(
+            w,
+            b + "attn_v.weight",
+            normal(KV_HEADS * HEAD_DIM, HIDDEN),
+            [HIDDEN, KV_HEADS * HEAD_DIM],
+        )
+        _add_f32(
+            w,
+            b + "attn_gate.weight",
+            normal(HEADS * HEAD_DIM, HIDDEN),
+            [HIDDEN, HEADS * HEAD_DIM],
+        )
+        _add_f32(
+            w,
+            b + "attn_output.weight",
+            normal(HIDDEN, HEADS * HEAD_DIM),
+            [HEADS * HEAD_DIM, HIDDEN],
+        )
         # Dense SwiGLU FFN; logical gate/up (ffn, hidden) -> GGUF [hidden, ffn].
         _add_f32(w, b + "ffn_gate.weight", normal(FFN, HIDDEN), [HIDDEN, FFN])
         _add_f32(w, b + "ffn_up.weight", normal(FFN, HIDDEN), [HIDDEN, FFN])
@@ -116,11 +155,25 @@ def build(out_dir: pathlib.Path, seed: int = 20261223) -> pathlib.Path:
 
     # Vision / perception tensors must remain untouched by FFN partitioning.
     _add_f32(w, "vision.patch_embd.weight", normal(VISION_DIM, 64), [64, VISION_DIM])
-    _add_f32(w, "vision.blk.0.attn_q.weight", normal(VISION_DIM, VISION_DIM), [VISION_DIM, VISION_DIM])
-    _add_f32(w, "vision.blk.0.ffn_gate.weight", normal(64, VISION_DIM), [VISION_DIM, 64])
+    _add_f32(
+        w,
+        "vision.blk.0.attn_q.weight",
+        normal(VISION_DIM, VISION_DIM),
+        [VISION_DIM, VISION_DIM],
+    )
+    _add_f32(
+        w, "vision.blk.0.ffn_gate.weight", normal(64, VISION_DIM), [VISION_DIM, 64]
+    )
     _add_f32(w, "vision.blk.0.ffn_up.weight", normal(64, VISION_DIM), [VISION_DIM, 64])
-    _add_f32(w, "vision.blk.0.ffn_down.weight", normal(VISION_DIM, 64), [64, VISION_DIM])
-    _add_f32(w, "vision.blk.0.norm.weight", np.ones((VISION_DIM,), dtype=np.float32), [VISION_DIM])
+    _add_f32(
+        w, "vision.blk.0.ffn_down.weight", normal(VISION_DIM, 64), [64, VISION_DIM]
+    )
+    _add_f32(
+        w,
+        "vision.blk.0.norm.weight",
+        np.ones((VISION_DIM,), dtype=np.float32),
+        [VISION_DIM],
+    )
 
     gguf_path = out_dir / "tiny.gguf"
     w.write(gguf_path, validate=True)

@@ -93,7 +93,9 @@ def test_detect_real_muse_glimmer_topology_and_schedule() -> None:
 def test_detect_real_muse_rejects_wrong_layer_count() -> None:
     cfg = _muse_real_config()
     cfg["text_config"]["num_hidden_layers"] = 12
-    cfg["text_config"]["layer_types"] = ["sliding_attention"] * 9 + ["full_attention"] * 3
+    cfg["text_config"]["layer_types"] = ["sliding_attention"] * 9 + [
+        "full_attention"
+    ] * 3
     with pytest.raises(ArchitectureError, match="52 layers"):
         detect_architecture(config=cfg)
 
@@ -103,8 +105,14 @@ def test_detect_rejects_bad_gqa_groups() -> None:
     cfg["text_config"]["num_key_value_heads"] = 3
     with pytest.raises(ArchitectureError, match="mismatch|divisible"):
         detect_architecture(config=cfg)
-    bad = {"model_type": "llama", "hidden_size": 64, "intermediate_size": 128,
-           "num_hidden_layers": 2, "num_attention_heads": 4, "num_key_value_heads": 3}
+    bad = {
+        "model_type": "llama",
+        "hidden_size": 64,
+        "intermediate_size": 128,
+        "num_hidden_layers": 2,
+        "num_attention_heads": 4,
+        "num_key_value_heads": 3,
+    }
     with pytest.raises(ArchitectureError, match="divisible"):
         detect_architecture(config=bad)
 
@@ -119,29 +127,54 @@ def test_detect_missing_fields_and_unsupported_arch() -> None:
 
 
 def test_detect_llama_qwen_mistral_configs() -> None:
-    base = {"hidden_size": 64, "intermediate_size": 128, "num_hidden_layers": 2,
-            "num_attention_heads": 4, "num_key_value_heads": 2, "vocab_size": 100}
-    for model_type, arch in (("llama", "llama"), ("qwen2", "qwen2"), ("mistral", "mistral")):
+    base = {
+        "hidden_size": 64,
+        "intermediate_size": 128,
+        "num_hidden_layers": 2,
+        "num_attention_heads": 4,
+        "num_key_value_heads": 2,
+        "vocab_size": 100,
+    }
+    for model_type, arch in (
+        ("llama", "llama"),
+        ("qwen2", "qwen2"),
+        ("mistral", "mistral"),
+    ):
         info = detect_architecture(config={"model_type": model_type, **base})
         assert info.arch == arch
         assert info.n_layers == 2
         assert info.layer_types == ["global", "global"]
-    cfg = {"model_type": "qwen2", "architectures": ["Qwen2ForCausalLM"],
-           "text_config": {**base, "sliding_window": 32, "layer_types": ["sliding", "full"]}}
+    cfg = {
+        "model_type": "qwen2",
+        "architectures": ["Qwen2ForCausalLM"],
+        "text_config": {
+            **base,
+            "sliding_window": 32,
+            "layer_types": ["sliding", "full"],
+        },
+    }
     info = detect_architecture(config=cfg)
     assert info.layer_types == ["sliding", "global"]
 
 
 def test_detect_mistral_with_sliding_window_only() -> None:
-    cfg = {"model_type": "mistral", "hidden_size": 64, "intermediate_size": 128,
-           "num_hidden_layers": 3, "num_attention_heads": 4, "num_key_value_heads": 4,
-           "sliding_window": 32}
+    cfg = {
+        "model_type": "mistral",
+        "hidden_size": 64,
+        "intermediate_size": 128,
+        "num_hidden_layers": 3,
+        "num_attention_heads": 4,
+        "num_key_value_heads": 4,
+        "sliding_window": 32,
+    }
     info = detect_architecture(config=cfg)
     assert info.sliding_window == 32
     assert info.layer_types == ["sliding"] * 3
 
 
-def test_validate_source_tensors_missing_and_shape(tiny_gguf: pathlib.Path, tmp_path: pathlib.Path) -> None:
+def test_validate_source_tensors_missing_and_shape(
+    tiny_gguf: pathlib.Path, tmp_path: pathlib.Path
+) -> None:
     with GGUFReader(tiny_gguf) as r:
         info = detect_architecture(r)
         p = tmp_path / "missing.gguf"
@@ -158,8 +191,11 @@ def test_validate_source_tensors_missing_and_shape(tiny_gguf: pathlib.Path, tmp_
         w2.set_meta("general.architecture", "llama", "string")
         for l in range(2):
             b = f"blk.{l}."
-            for role, shape in (("ffn_gate.weight", [128, 128]), ("ffn_up.weight", [128, 256]),
-                                ("ffn_down.weight", [256, 128])):
+            for role, shape in (
+                ("ffn_gate.weight", [128, 128]),
+                ("ffn_up.weight", [128, 256]),
+                ("ffn_down.weight", [256, 128]),
+            ):
                 el = 1
                 for d in shape:
                     el *= d
@@ -171,7 +207,9 @@ def test_validate_source_tensors_missing_and_shape(tiny_gguf: pathlib.Path, tmp_
                 validate_source_tensors(bad, info)
 
 
-def test_moe_gguf_is_not_rejected_as_random_source_but_reports_moe_hint(tiny_moe: pathlib.Path) -> None:
+def test_moe_gguf_is_not_rejected_as_random_source_but_reports_moe_hint(
+    tiny_moe: pathlib.Path,
+) -> None:
     # Output arch qwen35moe with hosoforge layout is an MoE, not a dense source.
     with GGUFReader(tiny_moe) as r:
         with pytest.raises(ArchitectureError, match="converts dense sources only"):

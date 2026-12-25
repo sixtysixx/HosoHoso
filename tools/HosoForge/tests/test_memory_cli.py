@@ -6,7 +6,6 @@ import shutil
 import subprocess
 import sys
 
-import pytest
 
 from hosoforge.convert import build_plan, convert_model
 from hosoforge.memory import MemoryTracker
@@ -39,8 +38,9 @@ def test_memory_tracker_one_layer_at_a_time() -> None:
     assert "peak_rss_bytes" in rep and "peak_rss_mib" in rep
 
 
-def test_build_plan_and_convert_peak_one_layer(tiny_gguf: pathlib.Path, tiny_calib: pathlib.Path,
-                                               tmp_path: pathlib.Path) -> None:
+def test_build_plan_and_convert_peak_one_layer(
+    tiny_gguf: pathlib.Path, tiny_calib: pathlib.Path, tmp_path: pathlib.Path
+) -> None:
     from hosoforge.arch import detect_architecture
     from hosoforge.gguf_io import GGUFReader
 
@@ -48,8 +48,14 @@ def test_build_plan_and_convert_peak_one_layer(tiny_gguf: pathlib.Path, tiny_cal
     with GGUFReader(tiny_gguf) as r:
         info = detect_architecture(r)
         plan = build_plan(
-            r, info, src_path=tiny_gguf, experts=4, top_k=2, calib=tiny_calib,
-            seed=0, tracker=tracker,
+            r,
+            info,
+            src_path=tiny_gguf,
+            experts=4,
+            top_k=2,
+            calib=tiny_calib,
+            seed=0,
+            tracker=tracker,
         )
         rep = plan.plan_report(tracker)
         assert rep["memory"]["max_live_layers"] == 1
@@ -60,8 +66,16 @@ def test_build_plan_and_convert_peak_one_layer(tiny_gguf: pathlib.Path, tiny_cal
     assert tracker.peak_live_ffn_bytes < 2 * layer_bytes
     out = tmp_path / "mem.gguf"
     runner = MemoryTracker()
-    report = convert_model(tiny_gguf, out, experts=4, top_k=2, calib=tiny_calib, seed=0,
-                           report_memory=True, tracker=runner)
+    report = convert_model(
+        tiny_gguf,
+        out,
+        experts=4,
+        top_k=2,
+        calib=tiny_calib,
+        seed=0,
+        report_memory=True,
+        tracker=runner,
+    )
     assert report["memory"]["max_live_layers"] == 1
     assert runner.max_concurrent_layers == 1
     assert report["memory"]["peak_rss_bytes"] > 0
@@ -71,16 +85,38 @@ def test_build_plan_and_convert_peak_one_layer(tiny_gguf: pathlib.Path, tiny_cal
 def _run(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, "-m", "hosoforge", *args],
-        cwd=str(ROOT), capture_output=True, text=True, timeout=180,
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        timeout=180,
     )
 
 
-def test_cli_plan_convert_prove_oracle_allocate_check(tiny_gguf: pathlib.Path, tiny_calib: pathlib.Path,
-                                                      tmp_path: pathlib.Path) -> None:
+def test_cli_plan_convert_prove_oracle_allocate_check(
+    tiny_gguf: pathlib.Path, tiny_calib: pathlib.Path, tmp_path: pathlib.Path
+) -> None:
     plan_json = tmp_path / "plan.json"
-    r = _run("plan", "--src", str(tiny_gguf), "--experts", "4", "--top-k", "2",
-             "--shared-fraction", "0.1", "--grouping", "activation", "--utilization-budget", "3",
-             "--calib", str(tiny_calib), "--json-out", str(plan_json), "--seed", "5")
+    r = _run(
+        "plan",
+        "--src",
+        str(tiny_gguf),
+        "--experts",
+        "4",
+        "--top-k",
+        "2",
+        "--shared-fraction",
+        "0.1",
+        "--grouping",
+        "activation",
+        "--utilization-budget",
+        "3",
+        "--calib",
+        str(tiny_calib),
+        "--json-out",
+        str(plan_json),
+        "--seed",
+        "5",
+    )
     assert r.returncode == 0, r.stderr
     plan = json.loads(plan_json.read_text(encoding="utf-8"))
     assert plan["format"] == "hosoforge.plan.v1"
@@ -95,10 +131,31 @@ def test_cli_plan_convert_prove_oracle_allocate_check(tiny_gguf: pathlib.Path, t
     moe = tmp_path / "moe.gguf"
     lora = tmp_path / "lora_config.json"
     convert_json = tmp_path / "convert.json"
-    r = _run("convert", "--src", str(tiny_gguf), "--out", str(moe), "--experts", "4",
-             "--top-k", "2", "--shared-fraction", "0.1", "--router-mode", "analytical",
-             "--skip-vision", "--report-memory", "--emit-lora-config", str(lora),
-             "--calib", str(tiny_calib), "--json-out", str(convert_json), "--seed", "5")
+    r = _run(
+        "convert",
+        "--src",
+        str(tiny_gguf),
+        "--out",
+        str(moe),
+        "--experts",
+        "4",
+        "--top-k",
+        "2",
+        "--shared-fraction",
+        "0.1",
+        "--router-mode",
+        "analytical",
+        "--skip-vision",
+        "--report-memory",
+        "--emit-lora-config",
+        str(lora),
+        "--calib",
+        str(tiny_calib),
+        "--json-out",
+        str(convert_json),
+        "--seed",
+        "5",
+    )
     assert r.returncode == 0, r.stderr
     assert moe.is_file() and lora.is_file()
     conv = json.loads(convert_json.read_text(encoding="utf-8"))
@@ -108,13 +165,31 @@ def test_cli_plan_convert_prove_oracle_allocate_check(tiny_gguf: pathlib.Path, t
     assert "peak_live_ffn_mib" in conv["memory"]
 
     proof_json = tmp_path / "proof.json"
-    r = _run("prove", "--src", str(tiny_gguf), "--out", str(moe), "--json-out", str(proof_json))
+    r = _run(
+        "prove",
+        "--src",
+        str(tiny_gguf),
+        "--out",
+        str(moe),
+        "--json-out",
+        str(proof_json),
+    )
     assert r.returncode == 0, r.stderr
     assert json.loads(proof_json.read_text(encoding="utf-8"))["passed"] is True
 
     oracle_json = tmp_path / "oracle.json"
-    r = _run("oracle", "--out", str(moe), "--tokens", "8", "--compare",
-             "--json-out", str(oracle_json), "--seed", "2")
+    r = _run(
+        "oracle",
+        "--out",
+        str(moe),
+        "--tokens",
+        "8",
+        "--compare",
+        "--json-out",
+        str(oracle_json),
+        "--seed",
+        "2",
+    )
     assert r.returncode == 0, r.stderr
     oracle = json.loads(oracle_json.read_text(encoding="utf-8"))
     assert oracle["format"] == "hosoforge.oracle.v1"
@@ -128,9 +203,22 @@ def test_cli_plan_convert_prove_oracle_allocate_check(tiny_gguf: pathlib.Path, t
     shutil.copyfile(moe, alloc_target)
     alloc_json = tmp_path / "alloc.json"
     alloc_manifest = tmp_path / "manifest.json"
-    r = _run("allocate", "--out", str(alloc_target), "--budget-bytes", "920000",
-             "--shared-dtype", "Q8_0", "--strict-proof", "--max-quant-mse", "1",
-             "--json-out", str(alloc_json), "--allocation-out", str(alloc_manifest))
+    r = _run(
+        "allocate",
+        "--out",
+        str(alloc_target),
+        "--budget-bytes",
+        "920000",
+        "--shared-dtype",
+        "Q8_0",
+        "--strict-proof",
+        "--max-quant-mse",
+        "1",
+        "--json-out",
+        str(alloc_json),
+        "--allocation-out",
+        str(alloc_manifest),
+    )
     assert r.returncode == 0, r.stderr
     alloc = json.loads(alloc_json.read_text(encoding="utf-8"))
     assert alloc["total_bytes"] <= 920000
@@ -140,8 +228,15 @@ def test_cli_plan_convert_prove_oracle_allocate_check(tiny_gguf: pathlib.Path, t
     assert json.loads(alloc_manifest.read_text(encoding="utf-8")) == alloc
 
     check_json = tmp_path / "check.json"
-    r = _run("gguf-check", "--gguf", str(alloc_target), "--prompt", "hello",
-             "--json-out", str(check_json))
+    r = _run(
+        "gguf-check",
+        "--gguf",
+        str(alloc_target),
+        "--prompt",
+        "hello",
+        "--json-out",
+        str(check_json),
+    )
     assert r.returncode == 0, r.stderr
     check = json.loads(check_json.read_text(encoding="utf-8"))
     assert check["passed"] is True
@@ -156,8 +251,9 @@ def test_cli_plan_convert_prove_oracle_allocate_check(tiny_gguf: pathlib.Path, t
     assert r.returncode == 0, r.stderr
 
 
-def test_cli_failures_loud_and_nonzero(tiny_gguf: pathlib.Path, tiny_moe: pathlib.Path,
-                                        tmp_path: pathlib.Path) -> None:
+def test_cli_failures_loud_and_nonzero(
+    tiny_gguf: pathlib.Path, tiny_moe: pathlib.Path, tmp_path: pathlib.Path
+) -> None:
     # Corrupt one shared expert weight and prove must fail loudly (exit 1).
     corrupt = tmp_path / "corrupt.gguf"
     shutil.copyfile(tiny_moe, corrupt)
@@ -170,7 +266,15 @@ def test_cli_failures_loud_and_nonzero(tiny_gguf: pathlib.Path, tiny_moe: pathli
         fh.seek(off)
         fh.write(b"\x00\x00\x80\x3f")  # 1.0 in an F32 weight
     proof_json = tmp_path / "bad_proof.json"
-    r = _run("prove", "--src", str(tiny_gguf), "--out", str(corrupt), "--json-out", str(proof_json))
+    r = _run(
+        "prove",
+        "--src",
+        str(tiny_gguf),
+        "--out",
+        str(corrupt),
+        "--json-out",
+        str(proof_json),
+    )
     assert r.returncode == 1
     assert "failed" in r.stderr.lower()
     assert json.loads(proof_json.read_text(encoding="utf-8"))["passed"] is False
@@ -179,7 +283,15 @@ def test_cli_failures_loud_and_nonzero(tiny_gguf: pathlib.Path, tiny_moe: pathli
     alloc = tmp_path / "small.gguf"
     shutil.copyfile(tiny_moe, alloc)
     before = alloc.read_bytes()
-    r = _run("allocate", "--out", str(alloc), "--budget-bytes", "1000", "--shared-dtype", "Q8_0")
+    r = _run(
+        "allocate",
+        "--out",
+        str(alloc),
+        "--budget-bytes",
+        "1000",
+        "--shared-dtype",
+        "Q8_0",
+    )
     assert r.returncode == 2
     assert "error" in r.stderr.lower()
     assert alloc.read_bytes() == before
