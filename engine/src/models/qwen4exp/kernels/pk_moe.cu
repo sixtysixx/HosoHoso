@@ -326,8 +326,8 @@ __global__ void pk_shared_done_kernel(unsigned int *sync) {
 #define PK_PAIRS(X)                                                            \
   X(16, 20)                                                                    \
   X(17, 20)                                                                    \
-  X(18, 20) X(21, 20) X(22, 20) X(16, 42) X(17, 42) X(18, 42) X(21, 42)        \
-      X(22, 42)
+  X(18, 20)                                                                    \
+  X(21, 20) X(22, 20) X(16, 42) X(17, 42) X(18, 42) X(21, 42) X(22, 42)
 
 } // namespace
 
