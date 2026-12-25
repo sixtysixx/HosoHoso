@@ -82,8 +82,9 @@ body {
   border: 2px solid var(--hosohoso-950);
   border-radius: 6px;
 }
-.reaviz text {
-  fill: var(--fg-3);
-  font-family: "Geist Mono", monospace;
-  font-size: 10px;
+.uplot {
+  background: transparent;
+}
+.uplot canvas {
+  display: block;
 }

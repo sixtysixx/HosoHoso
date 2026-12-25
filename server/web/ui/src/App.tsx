@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity,
   ChevronDown,
   CircleDot,
   ExternalLink,
@@ -291,13 +290,7 @@ function TierBar({ tiers, cells = 160 }: { tiers: any[]; cells?: number }) {
   );
 }
 
-function Hero({
-  M,
-  smooth,
-}: {
-  M: any;
-  smooth: boolean;
-}) {
+function Hero({ M }: { M: any }) {
   const live = M.live || {};
   const hist = M.history || {};
   const reqs: any[] = M.requests || [];
@@ -335,52 +328,12 @@ function Hero({
     num(conv.parked) &&
     conv.parked > 0;
 
-  const eng = M.engine || {};
-  const resident =
-    !eng.spill &&
-    num(eng.expert_slots) &&
-    num(eng.expert_total) &&
-    eng.expert_total > 0 &&
-    eng.expert_slots >= eng.expert_total;
-  const peer = r && num(r.pcie_share) ? r.pcie_share : null;
-  const hit = resident ? 1 : r && num(r.hit_rate) ? r.hit_rate : null;
-  const spill = eng.spill;
-  const ssd = spill
-    ? r && num(r.ssd_share)
-      ? r.ssd_share
-      : hit == null
-        ? null
-        : 0
-    : 0;
-  const peers = Math.max(0, ((M.hardware || {}).gpus || []).length - 1);
-  const tiers: any[] = [
-    ["VRAM", TIER_COLORS.vram, hit == null ? null : hit * (1 - (peer || 0))],
-  ];
-  if (peer != null)
-    tiers.push([
-      peers > 1 ? `Peer cards x${peers}` : peers === 1 ? "Peer card" : "Over PCIe",
-      TIER_COLORS.peer,
-      peer,
-    ]);
-  tiers.push([
-    "CPU - RAM",
-    TIER_COLORS.cpu,
-    hit == null
-      ? null
-      : Math.max(0, (1 - hit) * (1 - (peer || 0)) - (ssd || 0)),
-  ]);
-  if (spill) tiers.push(["SSD", TIER_COLORS.ssd, ssd]);
-  const held =
-    num(eng.expert_slots) && num(eng.expert_total)
-      ? `${fmt(eng.expert_slots)} of ${fmt(eng.expert_total)} experts held in VRAM slots`
-      : "";
-
   return (
     <section
-      aria-label="Speed and where the experts live"
-      className="grid gap-px border-b border-[var(--line)] bg-[var(--line-soft)] lg:grid-cols-[1.15fr_1fr_0.9fr]"
+      aria-label="Decode and prefill speed"
+      className="grid gap-px border-b border-[var(--line)] bg-[var(--line-soft)] lg:grid-cols-2"
     >
-      <div className="flex min-h-[220px] flex-col justify-between gap-3 bg-[var(--hosohoso-950)] px-5 pt-5">
+      <div className="flex min-h-[340px] flex-col justify-between gap-3 bg-[var(--hosohoso-950)] px-5 pt-5">
         <div>
           <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-[0.12em] text-[var(--fg-2)]">
             Decode
@@ -422,13 +375,12 @@ function Hero({
           <TrendChart
             values={tail(hist.tok_s)}
             color={liveDec ? "#a78bfa" : "#9aa4ad"}
-            height={120}
-            smooth={smooth}
+            height={220}
           />
         </div>
       </div>
 
-      <div className="flex min-h-[220px] flex-col justify-between gap-3 bg-[var(--hosohoso-950)] px-5 pt-5">
+      <div className="flex min-h-[340px] flex-col justify-between gap-3 bg-[var(--hosohoso-950)] px-5 pt-5">
         <div>
           <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-[0.12em] text-[var(--fg-2)]">
             Prefill
@@ -437,11 +389,11 @@ function Hero({
             </span>
           </div>
           <div
-            className="tabular mt-2 text-3xl font-medium leading-none tracking-tight"
+            className="tabular mt-2 text-5xl font-medium leading-none tracking-tight"
             style={{ color: preColor }}
           >
             {num(pre) ? fmt(pre) : "0"}
-            <span className="ml-2 text-sm font-normal text-[var(--fg-3)]">
+            <span className="ml-2 text-base font-normal text-[var(--fg-3)]">
               tok/s
             </span>
           </div>
@@ -455,40 +407,8 @@ function Hero({
           <TrendChart
             values={tail(hist.prefill_tok_s_mean)}
             color={livePre ? "#a78bfa" : "#9aa4ad"}
-            height={120}
-            smooth={smooth}
+            height={220}
           />
-        </div>
-      </div>
-
-      <div className="flex min-h-[220px] flex-col gap-3 bg-[var(--hosohoso-950)] px-5 py-5">
-        <div
-          className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--fg-2)]"
-          title={[spill ? "SSD in use" : resident ? "All in VRAM" : "Where the last request's expert lookups were served", held]
-            .filter(Boolean)
-            .join("\n")}
-        >
-          Experts
-        </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px]">
-          {tiers.map((t) => (
-            <span key={t[0]} className="inline-flex items-center gap-1.5">
-              <i
-                className="inline-block h-2 w-2 rounded-[2px]"
-                style={{ background: t[1] }}
-              />
-              <span className="text-[var(--fg-3)]">{t[0]}</span>
-              <b className="font-medium text-[var(--fg-2)]">
-                {num(t[2]) ? `${(t[2] * 100).toFixed(1)}%` : "-"}
-              </b>
-            </span>
-          ))}
-        </div>
-        <div className="flex-1">
-          <TierBar tiers={tiers} />
-        </div>
-        <div className="font-mono text-[11px] text-[var(--fg-3)]">
-          {held || (resident ? "All routed experts are resident in VRAM" : "")}
         </div>
       </div>
     </section>
@@ -714,7 +634,7 @@ function RequestsPane({ M, onTab }: { M: any; onTab: (t: string) => void }) {
   );
 }
 
-function SlotsPane({ M, smooth }: { M: any; smooth: boolean }) {
+function SlotsPane({ M }: { M: any }) {
   const slots: any[] = M.slots || [];
   const reqs: any[] = M.requests || [];
   const hist = M.history || {};
@@ -770,7 +690,6 @@ function SlotsPane({ M, smooth }: { M: any; smooth: boolean }) {
                   values={seriesFor(s)}
                   color={s.is_processing ? "#a78bfa" : "#56616c"}
                   height={48}
-                  smooth={smooth}
                 />
               </div>
               <div className="mt-2 grid grid-cols-3 gap-2 border-t border-[var(--line-soft)] pt-2 font-mono text-[11px]">
@@ -813,7 +732,7 @@ function SlotsPane({ M, smooth }: { M: any; smooth: boolean }) {
   );
 }
 
-function HwPane({ M, smooth }: { M: any; smooth: boolean }) {
+function HwPane({ M }: { M: any }) {
   const hw = M.hardware || {};
   const st = M.hardware_static || {};
   const hist = M.history || {};
@@ -875,7 +794,7 @@ function HwPane({ M, smooth }: { M: any; smooth: boolean }) {
                         values={tail(h.load ?? h.util, 48)}
                         color="#a78bfa"
                         height={54}
-                        smooth={smooth}
+                        unit="%"
                       />
                     </div>
                     <div>
@@ -1311,13 +1230,6 @@ export function App() {
   const [logs, setLogs] = useState<LogLine[]>([]);
   const [logFilter, setLogFilter] = useState<"all" | "warn">("all");
   const [tab, setTab] = useState("requests");
-  const [smooth, setSmooth] = useState(() => {
-    try {
-      return sessionStorage.getItem("hosohoso.smooth") !== "0";
-    } catch {
-      return true;
-    }
-  });
   const [pending, setPending] = useState<any>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const lastLog = useRef<number | null>(null);
@@ -1374,7 +1286,12 @@ export function App() {
   }, setLogStatus, apiKey, nonce);
 
   useEffect(() => {
-    if (!pending || !M) return;
+    if (!pending) return;
+    if (pending.ok) {
+      setPending(null);
+      return;
+    }
+    if (!M) return;
     const models: any[] = M.models || [];
     const m = models.find((x) => x.id === pending.id);
     const v = m?.status?.value ?? m?.status ?? null;
@@ -1383,13 +1300,14 @@ export function App() {
     const done = !m ||
       (pending.path === "v1/unload"
         ? v !== "loaded"
-        : v === "loading" || (v === "loaded" && !m?.asleep)) || pending.ok;
+        : v === "loading" || (v === "loaded" && !m?.asleep));
     if (done) setPending(null);
   }, [M, pending]);
 
   const control = (path: string, id: string) => {
     if (pending) return;
     const p = { path, id, ok: false };
+    setFailed(null);
     setPending(p);
     fetch(path, {
       method: "POST",
@@ -1441,18 +1359,6 @@ export function App() {
     startup && num(startup.checked) && num(startup.total) && startup.total > 0
       ? (startup.checked / startup.total) * 100
       : null;
-
-  const toggleSmooth = () => {
-    setSmooth((s) => {
-      const next = !s;
-      try {
-        sessionStorage.setItem("hosohoso.smooth", next ? "1" : "0");
-      } catch {
-        /* storage may be disabled */
-      }
-      return next;
-    });
-  };
 
   const submitKey = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1524,7 +1430,7 @@ export function App() {
               size="sm"
               className="h-7 px-2 text-[11px]"
               disabled={pending != null}
-              onClick={() => control("v1/unload", pending?.id || unloadable.id)}
+              onClick={() => control("v1/unload", unloadable.id)}
             >
               {pending?.path === "v1/unload" ? "Unloading..." : "Unload"}
             </Button>
@@ -1606,7 +1512,7 @@ export function App() {
         <RequestMonitor apiKey={apiKey} onLocked={() => setAuth(true)} />
       ) : M ? (
         <>
-          <Hero M={M} smooth={smooth} />
+          <Hero M={M} />
           <main className="flex min-h-0 flex-1 flex-col px-4 py-4">
             <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1637,29 +1543,16 @@ export function App() {
                     ) : null}
                   </TabsTrigger>
                 </TabsList>
-                <div className="flex items-center gap-2 pb-1">
-                  <Button
-                    size="sm"
-                    variant={smooth ? "outline" : "ghost"}
-                    className="h-7 rounded-full px-3 text-xs"
-                    aria-pressed={smooth}
-                    title="Toggle chart curve smoothing"
-                    onClick={toggleSmooth}
-                  >
-                    <Activity className="h-3.5 w-3.5" />
-                    Smooth
-                  </Button>
-                </div>
               </div>
 
               <TabsContent value="requests" className="mt-4">
                 <RequestsPane M={M} onTab={setTab} />
               </TabsContent>
               <TabsContent value="slots" className="mt-4">
-                <SlotsPane M={M} smooth={smooth} />
+                <SlotsPane M={M} />
               </TabsContent>
               <TabsContent value="hardware" className="mt-4">
-                <HwPane M={M} smooth={smooth} />
+                <HwPane M={M} />
               </TabsContent>
               <TabsContent value="logs" className="mt-4 h-[calc(100vh-14rem)] min-h-[22rem]">
                 <LogsPane
