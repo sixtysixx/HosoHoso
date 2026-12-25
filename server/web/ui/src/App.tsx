@@ -1378,7 +1378,9 @@ export function App() {
     const models: any[] = M.models || [];
     const m = models.find((x) => x.id === pending.id);
     const v = m?.status?.value ?? m?.status ?? null;
-    const done =
+    // a model row that is gone has nothing left to wait for; without this a load whose model vanished keeps
+    // `pending` set forever, and `control` blocks every later load/unload while it is
+    const done = !m ||
       (pending.path === "v1/unload"
         ? v !== "loaded"
         : v === "loading" || (v === "loaded" && !m?.asleep)) || pending.ok;
