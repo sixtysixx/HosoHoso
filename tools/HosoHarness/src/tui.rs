@@ -621,7 +621,7 @@ fn draw_transcript(f: &mut Frame, app: &App, area: Rect) {
 const MASCOT: &[&str] = &[
     "           boop",
     "          へ       ╱|",
-    "    ૮  -   ՛ ) つ(>   < 7",
+    "  ૮  -   ՛ ) つ(>   < 7",
     "     /   ⁻  ៸     、˜〵",
     " 乀 (ˍ,  ل       じしˍ,)ノ",
 ];
