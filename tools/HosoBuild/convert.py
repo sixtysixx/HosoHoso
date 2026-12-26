@@ -2591,8 +2591,16 @@ def requant_dense(a) -> None:
         die(f"{out} exists (use --force to overwrite)")
     if not src.is_file():
         die(f"missing input: {src}")
-    if a.checkpoint and not Path(a.checkpoint).is_dir():
-        die(f"missing input: {a.checkpoint}")
+    if a.checkpoint:
+        if not Path(a.checkpoint).is_dir():
+            die(f"missing input: {a.checkpoint}")
+    else:
+        print(
+            "warning: --checkpoint omitted; Q8_0->Q6_K requantization applies two roundings. "
+            "Pass --checkpoint for single-rounding BF16->Q6_K.",
+            file=sys.stderr,
+            flush=True,
+        )
     base = ModelFile(str(src))
     meta = json.loads(base.read("meta"))
     gguf_off, _ = base.section("gguf")
