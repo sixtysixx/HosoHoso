@@ -137,6 +137,57 @@ def main() -> None:
         help="forwarded to train_knowledge.py if provided",
     )
     ap.add_argument(
+        "--lr", type=float, default=None, help="forwarded to train_knowledge.py"
+    )
+    ap.add_argument(
+        "--lora-r", type=int, default=None, help="forwarded to train_knowledge.py"
+    )
+    ap.add_argument(
+        "--lora-alpha", type=int, default=None, help="forwarded to train_knowledge.py"
+    )
+    ap.add_argument(
+        "--lora-dropout",
+        type=float,
+        default=None,
+        help="forwarded to train_knowledge.py",
+    )
+    ap.add_argument(
+        "--weight-decay",
+        type=float,
+        default=None,
+        help="forwarded to train_knowledge.py",
+    )
+    ap.add_argument(
+        "--max-grad-norm",
+        type=float,
+        default=None,
+        help="forwarded to train_knowledge.py",
+    )
+    ap.add_argument(
+        "--packing",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="forwarded to train_knowledge.py",
+    )
+    ap.add_argument(
+        "--early-stopping-patience",
+        type=int,
+        default=None,
+        help="forwarded to train_knowledge.py",
+    )
+    ap.add_argument(
+        "--eval-steps", type=int, default=None, help="forwarded to train_knowledge.py"
+    )
+    ap.add_argument(
+        "--eval-samples", type=int, default=None, help="forwarded to train_knowledge.py"
+    )
+    ap.add_argument(
+        "--offload-experts",
+        type=str,
+        default=None,
+        help="forwarded to train_knowledge.py",
+    )
+    ap.add_argument(
         "--skip-train", action="store_true", help="reuse <out>/adapter and <out>/merged"
     )
     ap.add_argument(
@@ -221,6 +272,31 @@ def main() -> None:
             train_cmd += ["--lr-scheduler-type", args.lr_scheduler_type]
         if args.attn_implementation is not None:
             train_cmd += ["--attn-implementation", args.attn_implementation]
+        if args.lr is not None:
+            train_cmd += ["--lr", str(args.lr)]
+        if args.lora_r is not None:
+            train_cmd += ["--lora-r", str(args.lora_r)]
+        if args.lora_alpha is not None:
+            train_cmd += ["--lora-alpha", str(args.lora_alpha)]
+        if args.lora_dropout is not None:
+            train_cmd += ["--lora-dropout", str(args.lora_dropout)]
+        if args.weight_decay is not None:
+            train_cmd += ["--weight-decay", str(args.weight_decay)]
+        if args.max_grad_norm is not None:
+            train_cmd += ["--max-grad-norm", str(args.max_grad_norm)]
+        if args.packing is not None:
+            train_cmd += ["--packing" if args.packing else "--no-packing"]
+        if args.early_stopping_patience is not None:
+            train_cmd += [
+                "--early-stopping-patience",
+                str(args.early_stopping_patience),
+            ]
+        if args.eval_steps is not None:
+            train_cmd += ["--eval-steps", str(args.eval_steps)]
+        if args.eval_samples is not None:
+            train_cmd += ["--eval-samples", str(args.eval_samples)]
+        if args.offload_experts is not None:
+            train_cmd += ["--offload-experts", str(args.offload_experts)]
         if args.vision:
             train_cmd += ["--vision"]
         train_summary = run(

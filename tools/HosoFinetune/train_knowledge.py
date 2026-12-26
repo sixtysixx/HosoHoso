@@ -381,7 +381,9 @@ def _auto_qwen4_offload_layers(
     return n_offload
 
 
-def load_qwen4_experts(model, model_dir: str, device, offload_layers=None) -> None:
+def load_qwen4_experts(
+    model, model_dir: str, device, offload_layers=None, double_quant: bool = False
+) -> None:
     """Quantize the Qwen4 expert stacks to NF4 from the raw checkpoint shards.
 
     Each layer's fused gate_up_proj/down_proj stack [num_experts, rows, cols]
@@ -414,7 +416,7 @@ def load_qwen4_experts(model, model_dir: str, device, offload_layers=None) -> No
                 w_dev,
                 quant_type="nf4",
                 blocksize=QWEN4_NF4_BLOCKSIZE,
-                compress_statistics=False,
+                compress_statistics=double_quant,
             )
             del w_dev
             per_expert = rows * cols // 2
@@ -1457,6 +1459,34 @@ def main() -> None:
         help="layers whose expert stacks stay in CPU RAM (inkling2_loop default 15; qwen4_moe default: auto by free VRAM, or pass an int)",
     )
     ap.add_argument(
+        "--train-router",
+        action="store_true",
+        help="allow LoRA adaptation on router gate weights (default: frozen on qwen4_moe)",
+    )
+    ap.add_argument(
+        "--warn-quant-gap",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="warn when QLoRA runs on qwen4_moe about NF4 quantization sensitivity (default: on)",
+    )
+    ap.add_argument(
+        "--vram-budget-gb",
+        type=float,
+        default=15.5,
+        help="target peak VRAM budget in GiB for auto expert offload sizing (default: 15.5)",
+    )
+    ap.add_argument(
+        "--ram-budget-gb",
+        type=float,
+        default=30.0,
+        help="target host RAM budget in GiB for offload safety warnings (default: 30.0)",
+    )
+    ap.add_argument(
+        "--expert-double-quant",
+        action="store_true",
+        help="enable bitsandbytes NF4 double quantization (compress_statistics=True) for Qwen4 experts",
+    )
+    ap.add_argument(
         "--resume-from-checkpoint",
         default=None,
         help="path to a Trainer checkpoint dir (or 'auto' to pick the latest checkpoint-* in --out)",
@@ -1742,15 +1772,38 @@ def main() -> None:
 
         model.loss_function = cpu_loss_function
         n_layers = len(model.model.layers)
+        if args.warn_quant_gap:
+            print(
+                "WARNING: QLoRA on qwen4_moe uses NF4 expert quantization which is more "
+                "sensitive than dense layers; consider BF16-offloaded training on 64 GB RAM "
+                "hosts if quality gaps exceed tolerance.",
+                flush=True,
+            )
         if args.offload_experts is None or args.offload_experts == "auto":
-            n_offload = _auto_qwen4_offload_layers(n_layers, compute_device)
+            reserve_gb = 4.5
+            if torch.cuda.is_available():
+                _free_b, total_b = torch.cuda.mem_get_info(compute_device)
+                total_gb = total_b / (1024**3)
+                if total_gb > args.vram_budget_gb:
+                    reserve_gb += total_gb - args.vram_budget_gb
+            n_offload = _auto_qwen4_offload_layers(
+                n_layers, compute_device, reserve_gb=reserve_gb
+            )
         else:
             n_offload = args.offload_experts
+        est_offload_gb = n_offload * 0.48
+        if est_offload_gb > args.ram_budget_gb:
+            print(
+                f"WARNING: estimated offloaded experts ({est_offload_gb:.1f} GiB) exceed "
+                f"--ram-budget-gb {args.ram_budget_gb:.1f} GiB",
+                flush=True,
+            )
         load_qwen4_experts(
             model,
             args.model,
             compute_device,
             offload_layers=range(min(n_offload, n_layers)),
+            double_quant=args.expert_double_quant,
         )
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
@@ -1760,13 +1813,38 @@ def main() -> None:
         model.activation_checkpointing_enable()
         model.config.use_cache = False
 
-        lora = LoraConfig(
+        if args.vision:
+            lora_targets = ["linear"]
+            lora_exclude = None
+        elif args.train_router:
+            lora_targets = "all-linear"
+            lora_exclude = None
+        else:
+            lora_targets = [
+                "q_proj",
+                "k_proj",
+                "v_proj",
+                "o_proj",
+                "in_proj_qkv",
+                "in_proj_z",
+                "in_proj_a",
+                "in_proj_b",
+                "out_proj",
+                "gate_proj",
+                "up_proj",
+                "down_proj",
+            ]
+            lora_exclude = r".*(mlp\.gate|ple|norm).*"
+        lora_kwargs = dict(
             r=args.lora_r,
             lora_alpha=args.lora_alpha,
             lora_dropout=args.lora_dropout,
-            target_modules="all-linear" if not args.vision else ["linear"],
+            target_modules=lora_targets,
             task_type="CAUSAL_LM",
         )
+        if lora_exclude is not None:
+            lora_kwargs["exclude_modules"] = lora_exclude
+        lora = LoraConfig(**lora_kwargs)
     else:
         from peft import prepare_model_for_kbit_training
 
@@ -1837,6 +1915,17 @@ def main() -> None:
 
         model.load_adapter = _load_adapter_keep_offload
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    if model_type == "qwen4_moe" and not args.train_router:
+        router_trainable = [
+            n
+            for n, p in model.named_parameters()
+            if p.requires_grad and "mlp.gate" in n
+        ]
+        if router_trainable:
+            raise RuntimeError(
+                f"router weights unexpectedly trainable with --train-router=False: {router_trainable[:5]}"
+            )
+        print("verified: 0 router (mlp.gate) parameters trainable", flush=True)
     print(f"trainable LoRA params: {trainable / 1e6:.2f}M", flush=True)
 
     def _find_subsequence(seq: list[int], sub: list[int]) -> int:
@@ -1861,16 +1950,19 @@ def main() -> None:
         return markers
 
     _markers = _assistant_marker_ids() if args.assistant_only_loss else []
+    _label_stats = {"total": 0, "unmatched": 0}
 
     def _make_labels(ids: list[int]) -> list[int]:
         if not _markers:
             return list(ids)
+        _label_stats["total"] += 1
         for mk in _markers:
             pos = _find_subsequence(ids, mk)
             if pos >= 0:
                 start = pos + len(mk)
                 if start < len(ids):
                     return [-100] * start + ids[start:]
+        _label_stats["unmatched"] += 1
         return list(ids)
 
     def tokenize_corpus(texts: list[str]) -> list[list[int]]:
@@ -1994,14 +2086,22 @@ def main() -> None:
             flush=True,
         )
     else:
-        train_ds = IdsDataset(train_token_lists)
+        train_labels = [_make_labels(ids) for ids in train_token_lists]
+        train_ds = IdsDataset(train_token_lists, train_labels)
 
     val_texts = load_records(args.val) if args.val else []
-    eval_ds = (
-        IdsDataset(tokenize_corpus(val_texts[: args.eval_samples]))
-        if val_texts
-        else None
-    )
+    if val_texts:
+        val_token_lists = tokenize_corpus(val_texts[: args.eval_samples])
+        val_labels = [_make_labels(ids) for ids in val_token_lists]
+        eval_ds = IdsDataset(val_token_lists, val_labels)
+    else:
+        eval_ds = None
+    if args.assistant_only_loss and _label_stats["unmatched"] > 0:
+        print(
+            f"WARNING: assistant-only loss fallback triggered on {_label_stats['unmatched']}/{_label_stats['total']} "
+            "records (no assistant marker matched; full-sequence loss used)",
+            flush=True,
+        )
     eval_steps = None
     if eval_ds is not None:
         if args.eval_steps is not None:
