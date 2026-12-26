@@ -31,7 +31,6 @@ ELEM_BYTES = {F32: 4, F16: 2, BF16: 2}
 # refusal direction projects out of the output rows.
 WRITER_SUFFIXES = (
     "attn_output.weight",
-    "ffn_latent_up.weight",
     "ffn_down_shexp.weight",
     "ssm_out.weight",
     "ffn_down_exps.weight",
@@ -83,8 +82,8 @@ def encode_tensor(arr: np.ndarray, type_id: int) -> bytes:
     )
 
 
-def load_direction(path: str, layer: int) -> tuple[np.ndarray, float]:
-    """Load the refusal direction for `layer`, returning (float64 vector, raw norm)."""
+def load_direction_array(path: str) -> np.ndarray:
+    """Load the raw refusal direction array (float64) from a .npy/.npz file."""
     if not os.path.isfile(path):
         raise ValueError(f"direction file not found: {path}")
     try:
@@ -106,28 +105,39 @@ def load_direction(path: str, layer: int) -> tuple[np.ndarray, float]:
         raise
     except Exception as exc:
         raise ValueError(f"failed to load direction file {path}: {exc}") from exc
+    if arr.ndim not in (1, 2):
+        raise ValueError(
+            f"direction array must be 1D (n_embd,) or 2D (n_layers, n_embd), got shape {arr.shape}"
+        )
+    return arr
 
+
+def validate_direction_vec(
+    vec: np.ndarray, label: str = "direction vector"
+) -> tuple[np.ndarray, float]:
+    """Validate a 1D direction vector and return (vec, norm)."""
+    if vec.size == 0:
+        raise ValueError(f"{label} is empty")
+    if not np.all(np.isfinite(vec)):
+        raise ValueError(f"{label} contains NaN or Inf")
+    norm = float(np.linalg.norm(vec))
+    if not math.isfinite(norm) or norm <= 0.0:
+        raise ValueError(f"{label} has invalid norm ({norm})")
+    return vec, norm
+
+
+def load_direction(path: str, layer: int) -> tuple[np.ndarray, float]:
+    """Load the refusal direction for `layer`, returning (float64 vector, raw norm)."""
+    arr = load_direction_array(path)
     if arr.ndim == 1:
         vec = arr
-    elif arr.ndim == 2:
+    else:
         if layer < 0 or layer >= arr.shape[0]:
             raise ValueError(
                 f"layer {layer} out of range for direction file with {arr.shape[0]} layers (shape {arr.shape})"
             )
         vec = arr[layer]
-    else:
-        raise ValueError(
-            f"direction array must be 1D (n_embd,) or 2D (n_layers, n_embd), got shape {arr.shape}"
-        )
-
-    if vec.size == 0:
-        raise ValueError("direction vector is empty")
-    if not np.all(np.isfinite(vec)):
-        raise ValueError("direction vector contains NaN or Inf")
-    norm = float(np.linalg.norm(vec))
-    if not math.isfinite(norm) or norm <= 0.0:
-        raise ValueError(f"direction vector has invalid norm ({norm})")
-    return vec, norm
+    return validate_direction_vec(vec)
 
 
 def read_gguf_info(path: str, arch_override: str | None) -> dict:
@@ -279,10 +289,19 @@ def select_targets(tensors: list[dict], n_embd: int, n_main: int | None):
     return targets, skipped, nextn_skipped, excluded
 
 
-def project_writer(w: np.ndarray, r: np.ndarray, strength: float) -> np.ndarray:
+def project_writer(
+    w: np.ndarray, r: np.ndarray, strength: float, preserve_norm: bool = False
+) -> np.ndarray:
     """W' = W - strength * r (r^T W) for W of shape (n_embd, in)."""
     w64 = w.astype(np.float64)
+    if preserve_norm:
+        orig_norms = np.linalg.norm(w64, axis=1, keepdims=True)
     w64 -= strength * np.outer(r, r @ w64)
+    if preserve_norm:
+        new_norms = np.linalg.norm(w64, axis=1, keepdims=True)
+        safe_new = np.where(new_norms > 0.0, new_norms, 1.0)
+        scale = np.where(new_norms > 0.0, orig_norms / safe_new, 1.0)
+        w64 *= scale
     return w64.astype(np.float32)
 
 
@@ -312,7 +331,15 @@ def copy_range(fin, fout, start: int, length: int) -> None:
         left -= len(chunk)
 
 
-def edit_tensor(fin, fout, t: dict, kind: str, r: np.ndarray, strength: float) -> int:
+def edit_tensor(
+    fin,
+    fout,
+    t: dict,
+    kind: str,
+    r: np.ndarray,
+    strength: float,
+    preserve_norm: bool = False,
+) -> int:
     """Read one target tensor from the source, write its patched bytes to the output; returns bytes written."""
     name = t["name"]
     shape = t["shape"]
@@ -354,7 +381,7 @@ def edit_tensor(fin, fout, t: dict, kind: str, r: np.ndarray, strength: float) -
             if len(raw) != expert_bytes:
                 raise ValueError(f"short read for {name} expert {e} at offset {pos}")
             w = decode_tensor(raw, tid).reshape(out_dim, in_dim)
-            enc = encode_tensor(project_writer(w, r, strength), tid)
+            enc = encode_tensor(project_writer(w, r, strength, preserve_norm), tid)
             fout.write(enc)
             written += len(enc)
         return written
@@ -367,7 +394,7 @@ def edit_tensor(fin, fout, t: dict, kind: str, r: np.ndarray, strength: float) -
             f"short read for {name} at offset {off} (wanted {t['n_bytes']} bytes, got {len(raw)})"
         )
     w = decode_tensor(raw, tid).reshape(out_dim, in_dim)
-    enc = encode_tensor(project_writer(w, r, strength), tid)
+    enc = encode_tensor(project_writer(w, r, strength, preserve_norm), tid)
     fout.write(enc)
     return len(enc)
 
@@ -380,20 +407,52 @@ def run(args) -> int:
     if not os.path.isfile(args.model):
         raise ValueError(f"model not found: {args.model}")
 
-    vec, norm = load_direction(args.direction, args.layer)
+    dir_arr = load_direction_array(args.direction)
+    per_layer = bool(getattr(args, "per_layer", False))
+    preserve_norm = bool(getattr(args, "preserve_norm", False))
+    info = read_gguf_info(args.model, args.arch)
+    block_count = info["block_count"]
+    nextn = info["nextn"]
+    n_main = None if block_count is None else max(0, block_count - nextn)
+    layer_dirs: dict[int, np.ndarray] | None = None
+    if per_layer and dir_arr.ndim == 2:
+        if n_main is not None and dir_arr.shape[0] < n_main:
+            raise ValueError(
+                f"--per-layer requires direction array with at least {n_main} rows, got {dir_arr.shape[0]}"
+            )
+        layer_dirs = {}
+        n_use = n_main if n_main is not None else dir_arr.shape[0]
+        for b in range(n_use):
+            vb, nb = validate_direction_vec(dir_arr[b], f"direction row {b}")
+            layer_dirs[b] = (vb / nb).astype(np.float64)
+        vec, norm = validate_direction_vec(
+            dir_arr[min(args.layer, dir_arr.shape[0] - 1)]
+        )
+    else:
+        if per_layer and dir_arr.ndim != 2:
+            print(
+                "warning: --per-layer ignored for 1D direction array",
+                file=sys.stderr,
+                flush=True,
+            )
+        if dir_arr.ndim == 1:
+            vec = dir_arr
+        else:
+            if args.layer < 0 or args.layer >= dir_arr.shape[0]:
+                raise ValueError(
+                    f"layer {args.layer} out of range for direction file with {dir_arr.shape[0]} layers (shape {dir_arr.shape})"
+                )
+            vec = dir_arr[args.layer]
+        vec, norm = validate_direction_vec(vec)
     n_embd_dir = int(vec.shape[0])
     r = (vec / norm).astype(np.float64)
 
-    info = read_gguf_info(args.model, args.arch)
     if info["embedding_length"] is not None and info["embedding_length"] != n_embd_dir:
         raise ValueError(
             f"direction length {n_embd_dir} does not match model embedding_length "
             f"{info['embedding_length']} ({info['arch']})"
         )
     n_embd = n_embd_dir
-    block_count = info["block_count"]
-    nextn = info["nextn"]
-    n_main = None if block_count is None else max(0, block_count - nextn)
 
     targets, skipped, nextn_skipped, excluded = select_targets(
         info["tensors"], n_embd, n_main
@@ -476,7 +535,14 @@ def run(args) -> int:
                     f"editing [{idx}/{len(targets)}] {t['name']} shape={list(t['shape'])} type={type_name(t['type_id'])}",
                     flush=True,
                 )
-                bytes_written += edit_tensor(fin, fout, t, kind, r, args.strength)
+                r_use = r
+                if layer_dirs is not None:
+                    m_blk = BLK_RE.match(t["name"])
+                    if m_blk and int(m_blk.group(1)) in layer_dirs:
+                        r_use = layer_dirs[int(m_blk.group(1))]
+                bytes_written += edit_tensor(
+                    fin, fout, t, kind, r_use, args.strength, preserve_norm
+                )
                 edited += 1
                 pos = off + t["n_bytes"]
             copy_range(fin, fout, pos, total_size - pos)
@@ -535,6 +601,16 @@ def main(argv=None) -> int:
     )
     ap.add_argument(
         "--force", action="store_true", help="overwrite an existing --out file"
+    )
+    ap.add_argument(
+        "--preserve-norm",
+        action="store_true",
+        help="rescale each output row of projected writers back to its original L2 norm",
+    )
+    ap.add_argument(
+        "--per-layer",
+        action="store_true",
+        help="apply arr[block] per layer when direction file is 2D with >= n_main rows",
     )
     args = ap.parse_args(argv)
     try:

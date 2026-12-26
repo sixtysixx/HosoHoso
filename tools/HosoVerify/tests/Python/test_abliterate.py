@@ -45,10 +45,14 @@ MAIN_TARGETS = {
     "blk.0.ffn_down_exps.weight",
     "blk.0.ple_value.weight",
     "blk.0.ssm_out.weight",
-    "blk.0.ffn_latent_up.weight",
     "blk.1.ple_value.weight",
 }
-NON_TARGETS = {"blk.0.attn_q.weight", "per_layer_token_embd.weight", "output.weight"}
+NON_TARGETS = {
+    "blk.0.attn_q.weight",
+    "blk.0.ffn_latent_up.weight",
+    "per_layer_token_embd.weight",
+    "output.weight",
+}
 
 
 def bf16_bits(a):
