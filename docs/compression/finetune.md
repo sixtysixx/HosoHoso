@@ -265,7 +265,17 @@ python tools/HosoCompress/auto_compress.py \
   --model qwen4-ft-BF16.gguf --out qwen4-ft-4bit.gguf \
   --quality-4bit --calibration calibration.txt \
   --llama-dir llama.cpp/build/bin
+
+# Balanced preset (allocation search, imatrix sensitivity, safeguards, bpw guardrail, MTP draft)
+python tools/HosoCompress/auto_compress.py \
+  --model qwen4-ft-BF16.gguf --out qwen4-ft-balanced.gguf \
+  --alloc-search --imatrix-sensitivity --safeguards --mtp-draft \
+  --target-bpw 4.0 --target-bpw-range 3.5,4.5 \
+  --imatrix qwen4-ft-imatrix.gguf --calibration calibration.txt \
+  --llama-dir llama.cpp/build/bin
 ```
+
+On Windows, `pipelines/run_qwen4_pipeline.cmd` runs the whole flow from download to `.hosohoso` pack with the balanced preset and verbose logging on by default; run it from the repository root. `pipelines/run_nemochonk_pipeline.cmd` is the NemoChonk equivalent.
 
 Add `--dry-run` to inspect the tensor allocation first. Optional `--abliterate-direction <dirs.npy> --abliterate-layer 16 --abliterate-strength 1.5` runs refusal-direction ablation before quantization. The Wails GUI in `tools/HosoUI` exposes the same options.
 
