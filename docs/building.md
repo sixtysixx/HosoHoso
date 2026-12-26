@@ -8,7 +8,7 @@ The build commands are in the [README](../README.md). Windows: [platforms](platf
 
 - `server/`: the Python server with the OpenAI and Anthropic API and the stats page.
 
-- `tools/`: the tool suite. `HosoBuild/` converts and verifies packs; `HosoCompress/` is the GGUF compression pipeline; `HosoNuke/` does abliteration and Oathburn; `HosoFinetune/` does knowledge data, QLoRA training, and the pipeline; `HosoTune/` holds runtime, MTP, and scale tuning; `HosoUI/` is the Wails3 GUI; `HosoVision/` is the CUDA vision encoder; `HosoForge/` converts dense GGUF to MoE GGUF; `HosoHarness/` is the Rust terminal agent; `HosoHelper/` holds shared helpers; `HosoBench/` holds benchmarks, scripts, and the quality suite; `HosoMigrate/` holds v1-to-v2 converters; `HosoVerify/` holds tests and checks. See the [tool map](tool-map.md).
+- `tools/`: the tool suite. `HosoBuild/` converts and verifies packs; `HosoCompress/` is the GGUF compression pipeline; `HosoNuke/` does abliteration and Oathburn; `HosoFinetune/` does knowledge data, QLoRA training, and the pipeline; `HosoTune/` holds runtime, MTP, and scale tuning; `HosoUI/` is the Wails3 GUI; `HosoVision/` is the CUDA vision encoder; `HosoForge/` converts dense GGUF to MoE GGUF; `HosoHelper/` holds shared helpers; `HosoBench/` holds benchmarks, scripts, and the quality suite; `HosoMigrate/` holds v1-to-v2 converters; `HosoVerify/` holds tests and checks. See the [tool map](tool-map.md).
 
 - `tools/HosoBench/benchmarks/`: benchmark catalog/adapters, runner, model matrix, SFT data, DistillKit launcher, Lean facts.
 
@@ -19,6 +19,8 @@ The build commands are in the [README](../README.md). Windows: [platforms](platf
 - `tools/HosoBench/quality_suite/`: quality-suite scoring and extraction; `tools/HosoVerify/checks/python/model_file.py` is the `.hosohoso` reader; `tools/HosoVerify/checks/python/ppl_gate.py` is the wikitext KLD gate; `tools/HosoVerify/checks/python/tokenizer.py` and `tools/HosoVerify/checks/python/greedy_identity.py` are the tokenizer and greedy-identity helpers.
 
 - `tools/HosoVerify/tests/cpp/`: C++/CUDA parity and unit tests, including `tools/HosoVerify/tests/cpp/lean/`; `tools/HosoVerify/tests/Python/`: Python tool tests; `data/`: expert profiles (`data/profiles`) and benchmark fixtures (`data/bench`).
+
+- `pipelines/`: Windows pipeline launchers for Qwen4 (`run_qwen4_pipeline.cmd`) and NemoChonk (`run_nemochonk_pipeline.cmd`). Run them from the repository root.
 
 The build fetches nothing. The ggml and llama.cpp parts HosoHoso uses (quantization formats, CPU dot products, MMQ) are in `engine/src/` and
 

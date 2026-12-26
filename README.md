@@ -2,7 +2,7 @@
 
 ![HosoHoso](assets/hosohoso-lockup-light.png)
 
-**HosoHoso** (short name **Hoso**; 細 / ほそ) is a local compression and inference toolkit for large language models on NVIDIA GPUs (Linux and Windows, x64 and Arm64). It combines a C++/CUDA engine with VRAM, system RAM, and SSD tiers, native `.hosohoso` packs, a GGUF compression pipeline, abliteration and optional Oathburn uncensoring, fine-tuning, a benchmark suite, a GGUF/llama.cpp backend, an OpenAI/Anthropic-compatible Python server, a Wails3 desktop GUI, HosoForge for dense-to-MoE conversion, and HosoHarness, a Rust terminal coding-agent harness.
+**HosoHoso** (short name **Hoso**; 細 / ほそ) is a local compression and inference toolkit for large language models on NVIDIA GPUs (Linux and Windows, x64 and Arm64). It combines a C++/CUDA engine with VRAM, system RAM, and SSD tiers, native `.hosohoso` packs, a GGUF compression pipeline, abliteration and optional Oathburn uncensoring, fine-tuning, a benchmark suite, a GGUF/llama.cpp backend, an OpenAI/Anthropic-compatible Python server, a Wails3 desktop GUI, and HosoForge for dense-to-MoE conversion.
 
 Lineage, attribution, and licences: [credits.md](credits.md). `hosoforge` credits [fmoe](https://github.com/rinderdragon0823/fmoe) for inspiration (see [tools/HosoForge/README.md](tools/HosoForge/README.md)). Issues and PRs: [sixtysixx/HosoHoso](https://github.com/sixtysixx/HosoHoso).
 
@@ -14,7 +14,7 @@ Lineage, attribution, and licences: [credits.md](credits.md). `hosoforge` credit
 - **GPU:** NVIDIA Blackwell by default (`sm_120` x86-64, `sm_121` Arm64). Ada (`sm_89`) needs an explicit build (`-DCMAKE_CUDA_ARCHITECTURES=89` or `build_hoso.cmd`). One compute capability per build; no ROCm/AMD/Intel/Apple/CPU-only main path.
 - **Build:** CUDA 13+, CMake 3.24+, Ninja, GCC 13+ (Linux) or Visual Studio 2022+/MSVC 19.44+ (Windows).
 - **Python:** 3.12+; `uv` is preferred for running tools.
-- **Optional:** llama.cpp build dir for GGUF compression; FFmpeg 6-9 for video; Go 1.27+, Wails3, Bun/Node for the GUI; Rust 1.96+ for HosoHarness.
+- **Optional:** llama.cpp build dir for GGUF compression; FFmpeg 6-9 for video; Go 1.27+, Wails3, Bun/Node for the GUI.
 - **Disk/RAM:** enough for the model, intermediates, and output packs; 96 GB+ VRAM or multi-GPU helps most.
 
 ## Installation
@@ -218,7 +218,9 @@ uv run --with numpy python tools/HosoCompress/auto_compress.py \
   --llama-dir /path/to/llama.cpp --imatrix imatrix.gguf --calibration calibration.txt
 ```
 
-`auto_compress.py` scores per-tensor sensitivity, allocates quantization types, quantizes with llama.cpp, and evaluates with perplexity and `llama-bench`. Presets: `--speed` (needs `--imatrix`), `--quality-4bit`, `--asymmetric`, `--nemochonk` (auto-selected for NemoChonk tensors), `--safeguards`, `--mtp-draft`, `--decouple-ngram`, `--awq`, `--gptq-stats`, `--abliterate-direction`, `--skip-bench`. Use `--dry-run` to inspect allocation first. Full flags and caveats: [compression](docs/compression/compression.md), [measured results](docs/compression/results.md).
+`auto_compress.py` scores per-tensor sensitivity, allocates quantization types, quantizes with llama.cpp, and evaluates with perplexity and `llama-bench`. Presets: `--speed` (needs `--imatrix`), `--quality-4bit`, `--asymmetric`, `--nemochonk` (auto-selected for NemoChonk tensors), `--safeguards`, `--mtp-draft`, `--decouple-ngram`, `--awq`, `--gptq-stats`, `--abliterate-direction`, `--skip-bench`. Balance quality and speed with `--alloc-search`, `--imatrix-sensitivity`, `--safeguards`, and `--target-bpw-range MIN,MAX`. Use `--dry-run` to inspect allocation first. Full flags and caveats: [compression](docs/compression/compression.md), [measured results](docs/compression/results.md).
+
+Windows pipeline launchers live in `pipelines/`: `run_qwen4_pipeline.cmd` runs download through pack conversion with the balanced preset (allocation search, imatrix sensitivity, safeguards, target bpw range, MTP draft) and verbose logging on by default; `run_nemochonk_pipeline.cmd` covers NemoChonk.
 
 ### HosoNuke and Oathburn uncensoring
 
@@ -288,8 +290,9 @@ Every model reads documents, and its drafter is on by default unless the table s
 - **Build and pack:** [HosoBuild](tools/HosoBuild/README.md) (`.hosohoso` conversion and verification), [HosoForge](tools/HosoForge/README.md) (dense-to-MoE GGUF), [HosoMigrate](tools/HosoMigrate/README.md) (v1-to-v2 conversion).
 - **Compression and editing:** [HosoCompress](tools/HosoCompress/README.md) (GGUF pipeline), [HosoNuke](tools/HosoNuke/README.md) (abliteration, Oathburn).
 - **Training and tuning:** [HosoFinetune](tools/HosoFinetune/README.md) (knowledge QLoRA), [HosoTune](tools/HosoTune/README.md) (runtime, MTP, scale).
-- **Runtime and UI:** [HosoVision](tools/HosoVision/README.md) (vision encoder), [HosoUI](tools/HosoUI/README.md) (desktop GUI), [HosoHarness](tools/HosoHarness/README.md) (Rust terminal agent), [HosoHelper](tools/HosoHelper/README.md) (shared helpers).
+- **Runtime and UI:** [HosoVision](tools/HosoVision/README.md) (vision encoder), [HosoUI](tools/HosoUI/README.md) (desktop GUI), [HosoHelper](tools/HosoHelper/README.md) (shared helpers).
 - **Evaluation and checks:** [HosoBench](tools/HosoBench/README.md) (benchmarks, eval runners, quality suite), [HosoVerify](tools/HosoVerify/README.md) (tests and repository checks).
+- **Pipelines:** [pipelines/run_qwen4_pipeline.cmd](pipelines/run_qwen4_pipeline.cmd) (Qwen4 balanced preset, verbose logging), [pipelines/run_nemochonk_pipeline.cmd](pipelines/run_nemochonk_pipeline.cmd) (NemoChonk).
 
 Full map and entry points: [tools and scripts](docs/tool-map.md).
 

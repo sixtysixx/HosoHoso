@@ -36,7 +36,8 @@ CUDA 13+ is required. One compute capability per build: Blackwell by default (`s
 | `server/tests/`                 | Python `unittest` suite and fixtures                                                                                                |
 | `tools/HosoVerify/tests/cpp/`  | C++/CUDA tests by area (`core/`, `kernels/`, `models/`, `prefill/`, `program/`, `platform/`, `spec/`, `ngram/`, `vision/`, `lean/`) |
 | `tools/HosoVerify/`            | Tests (`tests/Python/`, `tests/cpp/`, `tests/rust/`) and checks (`checks/python/`, `checks/shell/`)                                  |
-| `tools/`                       | Tool suite: `HosoBuild/`, `HosoCompress/`, `HosoNuke/`, `HosoFinetune/`, `HosoTune/`, `HosoUI/`, `HosoVision/`, `HosoForge/`, `HosoHarness/`, `HosoHelper/`, `HosoBench/`, `HosoMigrate/` |
+| `tools/`                       | Tool suite: `HosoBuild/`, `HosoCompress/`, `HosoNuke/`, `HosoFinetune/`, `HosoTune/`, `HosoUI/`, `HosoVision/`, `HosoForge/`, `HosoHelper/`, `HosoBench/`, `HosoMigrate/` |
+| `pipelines/`                   | Windows pipeline launchers (`run_qwen4_pipeline.cmd`, `run_nemochonk_pipeline.cmd`) |
 | `tools/HosoUI/`          | Wails3 (Go + Vite/Bun) desktop GUI and its Go tests                                                                                 |
 | `tools/HosoBench/scripts/`     | Evaluation runners (`eval_suite.py`, `run_benchmarks.py`, `summarize.py`)                                                           |
 | `engine/cmake/`             | Build modules (`target_arch`, `platform`, `models`, `engine_flags`, `arm64`)                                                        |
@@ -97,6 +98,13 @@ cd tools/HosoUI && go test ./...
 bin/hosohoso serve --config hosohoso_config.json          # default 127.0.0.1:8099
 python -m server.server --config hosohoso_config.json      # or --mock-engine for no GPU
 serve_hoso.cmd                                            # Windows wrapper (hosohoso_config.json, Qwen4 NVFP4 256k vision)
+```
+
+**Pipelines (Windows, from the repository root):**
+
+```bat
+pipelines\run_qwen4_pipeline.cmd --skip-download --skip-train --skip-convert-gguf   rem balanced preset, verbose by default
+pipelines\run_nemochonk_pipeline.cmd --dry-run                                      rem NemoChonk flow
 ```
 
 **Tools (run with `uv` or a venv):**
@@ -170,11 +178,11 @@ python3 tools/HosoVerify/checks/python/check_benchmarks.py --fix docs/community
 - **Python:** 3.12+; `uv` is the preferred package manager for tools; server deps via `pip install -r requirements.txt` (numpy, jinja2, markupsafe, regex, pyyaml, tqdm, pillow, pypdf, psutil pinned); tests add `safetensors`.
 - **GUI only:** Bun + Vite frontend (`tools/HosoUI/frontend`), Go and `wails3@v3.1.0`; not needed for engine/server work.
 - **External dependencies:** GGUF compression needs a llama.cpp build dir with `llama-quantize`, `llama-perplexity`, `llama-bench`, `llama-imatrix`; video needs FFmpeg 6-9.
-- **Constraints:** no ROCm/HIP/AMD/Intel/Apple/CPU-only main path; no shipped run scripts beyond the three `.cmd` launchers; no environment-variable knobs in engine code.
+- **Constraints:** no ROCm/HIP/AMD/Intel/Apple/CPU-only main path; no shipped run scripts beyond the three `.cmd` launchers and the development launchers under `pipelines/`; no environment-variable knobs in engine code.
 
 ## Testing & QA
 
-- **Frameworks:** C++/CUDA via `ctest` (`BUILD_TESTING=ON`; labels `cpu`, `gpu`, `avx512`; sources under `tools/HosoVerify/tests/cpp/`); Python via `unittest` (`server/tests/`, `tools/HosoVerify/tests/Python/`, `tools/HosoMigrate/`, `tools/HosoForge/tests/`); Go via `go test ./...` in `tools/HosoUI/`; Rust via `cargo test` in `tools/HosoHarness/`.
+- **Frameworks:** C++/CUDA via `ctest` (`BUILD_TESTING=ON`; labels `cpu`, `gpu`, `avx512`; sources under `tools/HosoVerify/tests/cpp/`); Python via `unittest` (`server/tests/`, `tools/HosoVerify/tests/Python/`, `tools/HosoMigrate/`, `tools/HosoForge/tests/`); Go via `go test ./...` in `tools/HosoUI/`.
 - **CI:** `.github/workflows/release.yml` builds Linux and Windows with `BUILD_TESTING=OFF` (no GPU); `.github/workflows/hosohoso-release.yml` runs `go test ./...` and builds the GUI. GPU-labelled tests are not run in CI.
 - **Sanitizer:** `tools/HosoVerify/checks/shell/run_sanitizer.sh` runs a parity test under `compute-sanitizer --tool memcheck --padding 65536` with planted-over-read controls.
 - **Required for kernel/numeric changes (CONTRIBUTING.md):**

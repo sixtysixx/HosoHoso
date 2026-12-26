@@ -1,9 +1,0 @@
-{
-  "$comment": "Copy to ~/.hosoharness/keybinds.json. Combos: ctrl+shift+p, alt+enter, f1, esc, or leader+<key>. Action names are the snake_case values listed by /hotkeys.",
-  "undo": "leader+z",
-  "redo": "leader+y",
-  "reload": "leader+r",
-  "session_tree": "leader+b",
-  "command_palette": "leader+k",
-  "quit": "ctrl+q"
-}

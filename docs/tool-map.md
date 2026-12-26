@@ -10,13 +10,13 @@
 | HosoUI                  | [`tools/HosoUI/`](../tools/HosoUI/README.md)                     | Wails3 desktop app (Go backend + web frontend)                               |
 | HosoVision              | [`tools/HosoVision/`](../tools/HosoVision/README.md)             | CUDA vision encoder built into the engine                                    |
 | HosoForge               | [`tools/HosoForge/`](../tools/HosoForge/README.md)               | Dense transformer GGUF to exact-reconstruction MoE GGUF                      |
-| HosoHarness             | [`tools/HosoHarness/`](../tools/HosoHarness/README.md)           | Rust terminal coding-agent harness                                           |
 | HosoHelper              | [`tools/HosoHelper/`](../tools/HosoHelper/README.md)             | Shared GGUF I/O and Hugging Face resolution helpers                          |
 | HosoMigrate             | [`tools/HosoMigrate/`](../tools/HosoMigrate/README.md)           | `.hosohoso` and server-config v1-to-v2 converters                            |
 | HosoBench benchmarks    | [`tools/HosoBench/benchmarks/`](../tools/HosoBench/README.md)    | Adapters, fetcher, runner, matrix, SFT data, DistillKit launcher, Lean facts |
 | HosoBench eval scripts  | [`tools/HosoBench/scripts/`](../tools/HosoBench/README.md)       | `eval_suite.py`, `run_benchmarks.py`, `summarize.py`, report renderers       |
 | HosoBench quality suite | [`tools/HosoBench/quality_suite/`](../tools/HosoBench/README.md) | KLD/top-1 scoring, extraction, reference helpers                             |
-| HosoVerify tests        | [`tools/HosoVerify/tests/`](../tools/HosoVerify/README.md)       | Python, C++/CUDA, Rust tests and Lean invariants                             |
+| HosoVerify tests        | [`tools/HosoVerify/tests/`](../tools/HosoVerify/README.md)       | Python and C++/CUDA tests, and Lean invariants                               |
 | HosoVerify checks       | [`tools/HosoVerify/checks/`](../tools/HosoVerify/README.md)      | Invariant checks, release helpers, porting patches                           |
+| Pipelines               | [`pipelines/`](../pipelines)                                     | Windows launchers for the Qwen4 and NemoChonk pipelines                      |
 
 Back to the [README](../README.md).

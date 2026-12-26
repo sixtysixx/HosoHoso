@@ -82,7 +82,6 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | Eval runners | `tools/HosoBench/scripts/` | `eval_suite.py`, `run_benchmarks.py`, `summarize.py`, `sampler_http.py` |
 | HosoForge | `tools/HosoForge/` | `python -m hosoforge` (dense-to-MoE GGUF conversion) |
-| HosoHarness | `tools/HosoHarness/` | `hh` (Rust terminal coding-agent harness) |
 | HosoVerify | `tools/HosoVerify/` | `tests/` and `checks/` for the repository |
 
 | Benchmark docs | `docs/benchmarks/` | `index.md`, `results.md`, `index.pdf`, `results.pdf` |
@@ -93,7 +92,9 @@ Refusal-direction removal before allocation and quantization, with the direction
 
 | --- | --- |
 
-| `tools/` | Tool suite: `HosoBuild/`, `HosoCompress/`, `HosoNuke/`, `HosoFinetune/`, `HosoTune/`, `HosoUI/`, `HosoVision/`, `HosoForge/`, `HosoHarness/`, `HosoHelper/`, `HosoBench/`, `HosoMigrate/`, `HosoVerify/` (see the [tool map](../tool-map.md)) |
+| `tools/` | Tool suite: `HosoBuild/`, `HosoCompress/`, `HosoNuke/`, `HosoFinetune/`, `HosoTune/`, `HosoUI/`, `HosoVision/`, `HosoForge/`, `HosoHelper/`, `HosoBench/`, `HosoMigrate/`, `HosoVerify/` (see the [tool map](../tool-map.md)) |
+
+| `pipelines/` | Windows pipeline launchers: `run_qwen4_pipeline.cmd` (balanced preset) and `run_nemochonk_pipeline.cmd` |
 
 | `tools/HosoVerify/tests/Python/` | Unit tests for compression, knowledge, abliteration, and Oathburn stage scripts |
 

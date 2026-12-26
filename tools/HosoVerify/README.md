@@ -6,7 +6,6 @@ HosoVerify holds the repository's tests and checks, separated by language:
 tools/HosoVerify/
 ├── tests/Python/     Python unit and tool tests
 ├── tests/cpp/        C++/CUDA tests (ctest) and Lean invariants
-├── tests/rust/       HosoHarness Rust tests and mock servers
 ├── checks/python/    Python repository checks and release/community scripts
 ├── checks/shell/     Shell invariant checks and sanitizer runner
 ├── port/             Architecture porting helpers

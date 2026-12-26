@@ -1,4 +1,0 @@
-[env]
-# Tests isolate HOSO_HARNESS_HOME per case; run them serially so the
-# process-wide environment variable does not race between tests.
-RUST_TEST_THREADS = "1"

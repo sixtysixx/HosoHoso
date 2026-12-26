@@ -22,8 +22,12 @@ BF16 weight scan), `--imatrix-sensitivity` (weight scores by imatrix
 activation RMS; requires `--imatrix`), `--alloc-search` (estimate each
 tensor's quantization error from weights, then minimize predicted total
 error under the budget with greedy plus exchange steps; combine with
-`--imatrix-sensitivity` to weight by activation RMS), `--max-iters` /
-`--target-ppl` (PPL-feedback requantize loop). `--alloc-search` is an
+`--imatrix-sensitivity` to weight by activation RMS), `--target-bpw-range
+MIN,MAX` (warn when the allocation lands outside the range; suppress with
+`--allow-bpw-outside-range`), `--max-iters` /
+`--target-ppl` (PPL-feedback requantize loop). Allocation prints dual PLE
+accounting (`total_bpw`, `non_ple_bpw`, `ple_total_bpw`, and
+`accessed_ple_bpw`); see [PLE accounting](ple-accounting.md). `--alloc-search` is an
 independent implementation of the publicly described OraQuant allocation
 idea, not Ora code, and does not include pruning, QAT, or scale tuning.
 
@@ -55,8 +59,10 @@ Evaluation and preprocessing options:
   Measured on Auto: tg +6.8% @64K, noise @2K/16K.
 - `--safeguards`: precision safeguards: router weights stay F32, token
   embeddings BF16, output head Q6_K (passed to `llama-quantize` as
-  `--output-tensor-type Q6_K --token-embedding-type BF16`). GUI: "Precision
-  safeguards" toggle.
+  `--output-tensor-type Q6_K --token-embedding-type BF16`). The type file lists
+  longer tensor names first so `per_layer_token_embd.weight` keeps its own
+  type instead of matching `token_embd.weight`. GUI: "Precision safeguards"
+  toggle.
 - `--routing-stats <NPZ>`: weight expert sensitivity by per-layer routing
   counts (`n_l`); prioritizes high-activity expert layers for higher precision
   under the budget. GUI: "Routing stats (.npz)" picker.
