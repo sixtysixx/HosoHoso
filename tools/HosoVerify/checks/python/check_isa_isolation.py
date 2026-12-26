@@ -29,6 +29,7 @@ AVX512_OBJECTS = (
     "exl3_avx512",
     "stq_pair_avx512",
     "ggml_dots_avx512",
+    "kq_avx512",
     "gemm_cpu_avx512",
     "engine/src/kernels/cpu/expert.cpp",
 )

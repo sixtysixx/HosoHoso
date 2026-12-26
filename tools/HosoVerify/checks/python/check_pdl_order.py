@@ -13,7 +13,7 @@ __device__ table) and checks them against tools/HosoVerify/checks/python/pdl_ord
 fails until it is audited and listed.
 
 usage: check_pdl_order.py [--allow FILE] [--cuobjdump PATH] [--jobs N] [--list] PATH...
-PATH: a build directory (its *.cu.o objects) or object/executable files with device code.
+PATH: a build directory (its *.cu.o / *.cu.obj objects) or object/executable files with device code.
 """
 
 import argparse
@@ -216,7 +216,8 @@ def scan_function(name, lines):
 
 
 def scan_file(path, cuobjdump):
-    """(mangled name, [(address, roots)]) for every PDL function in the file's SASS with loads before its wait."""
+    """(mangled name, [(address, roots)]) for every PDL function in the file's SASS with loads before its wait, plus the
+    supported compute capabilities seen."""
     proc = subprocess.Popen(
         [cuobjdump, "-sass", path],
         stdout=subprocess.PIPE,
@@ -224,7 +225,7 @@ def scan_file(path, cuobjdump):
         text=True,
         errors="replace",
     )
-    results, name, lines = [], None, []
+    results, name, lines, archs = [], None, [], set()
 
     def flush():
         if name is not None:
@@ -233,6 +234,9 @@ def scan_file(path, cuobjdump):
                 results.append((name, r))
 
     for line in proc.stdout:
+        m = re.search(r"code for sm_(\d+)", line)
+        if m:
+            archs.add(int(m.group(1)))
         if "Function : " in line:
             flush()
             name, lines = line.split("Function : ")[1].strip(), []
@@ -240,7 +244,7 @@ def scan_file(path, cuobjdump):
             lines.append(line)
     flush()
     proc.wait()
-    return results
+    return results, archs
 
 
 def load_allow(path):
@@ -291,7 +295,9 @@ def main():
     for p in a.paths:
         if os.path.isdir(p):
             for d, _, fs in os.walk(p):
-                files += [os.path.join(d, f) for f in fs if f.endswith(".cu.o")]
+                files += [
+                    os.path.join(d, f) for f in fs if f.endswith((".cu.o", ".cu.obj"))
+                ]
         else:
             files.append(p)
     if not files:
@@ -305,13 +311,26 @@ def main():
             ex.map(functools.partial(scan_file, cuobjdump=a.cuobjdump), sorted(files))
         )
     funcs = {}
-    for res in per_file:
+    archs = set()
+    for res, seen in per_file:
+        archs |= seen
         for name, loads in res:
             funcs[name] = loads
     names = sorted(funcs)
-    if (
-        not names
-    ):  # no SASS at all (cuobjdump missing, objects without device code) passes nothing
+    if not names:
+        if not archs:  # no SASS at all (cuobjdump missing, objects without device code)
+            print(
+                "check_pdl_order: no SASS in %d file(s): is %s working?"
+                % (len(files), a.cuobjdump),
+                file=sys.stderr,
+            )
+            return 1
+        if max(archs) < 90:  # griddepcontrol is sm_90+, so there is no ACQBULK to audit
+            print(
+                "check_pdl_order: build targets sm_%d (below sm_90): no PDL kernel to audit"
+                % max(archs)
+            )
+            return 0
         print(
             "check_pdl_order: no function with a load before ACQBULK in %d file(s): is %s working?"
             % (len(files), a.cuobjdump),
