@@ -226,22 +226,26 @@ def is_nemochonk(tensors) -> bool:
     )
 
 
-def apply_safeguards(tensors, choice):
-    """Precision guardrails for sensitive tensors (abayb-style FP32 preservation)."""
+def apply_safeguards(tensors, choice, budget=None, ladders=None, scores=None):
+    """Precision guardrails for sensitive tensors; returns set of safeguarded names."""
     layers = [
         int(m.group(1))
         for t in tensors
         if (m := re.search(r"blk\.(\d+)\.", t["name"])) and kind_of(t["name"]) != "mtp"
     ]
     edge = {min(layers), max(layers)} if layers else set()
+    safeguarded = set()
     for t in tensors:
         name = t["name"]
         if "ffn_gate_inp" in name:
             choice[name] = "F32"
+            safeguarded.add(name)
         elif name == "token_embd.weight":
             choice[name] = "BF16"
+            safeguarded.add(name)
         elif name == "output.weight":
             choice[name] = "Q6_K"
+            safeguarded.add(name)
         else:
             m = re.search(r"blk\.(\d+)\.", name)
             if (
@@ -250,21 +254,85 @@ def apply_safeguards(tensors, choice):
                 and kind_of(name) in ("attn", "expert_gate_up", "expert_down", "shexp")
             ):
                 choice[name] = "Q8_0"
+                safeguarded.add(name)
     # NemoChonk-specific precision guards: SSM state/gates, hyper-connections,
     # shared-expert latent projections and sparse indexer projections.
     for t in tensors:
         name = t["name"]
         if any(s in name for s in _SSM_SMALL):
             choice[name] = "F32"
+            safeguarded.add(name)
         elif (".hc_" in name or name.startswith("hc_")) and any(
             s in name for s in _HC_SMALL
         ):
             choice[name] = "F32"
+            safeguarded.add(name)
         elif "ffn_latent_" in name:
             choice[name] = "Q8_0"
+            safeguarded.add(name)
         elif "indexer." in name and name.endswith(".weight") and "norm" not in name:
             choice[name] = "Q8_0"
-    return choice
+            safeguarded.add(name)
+    if budget is not None and ladders is not None:
+        total = sum(tensor_bytes(t["dims"], choice[t["name"]]) for t in tensors)
+        while total > budget:
+            best_cand = None
+            for t in tensors:
+                name = t["name"]
+                if name in safeguarded:
+                    continue
+                lad = ladders[kind_of(name)]
+                cur = choice[name]
+                if cur not in lad:
+                    continue
+                idx = lad.index(cur)
+                if idx == 0:
+                    continue
+                nxt = lad[idx - 1]
+                freed = tensor_bytes(t["dims"], cur) - tensor_bytes(t["dims"], nxt)
+                if freed <= 0:
+                    continue
+                sc = (scores or {}).get(name, 1.0) / freed
+                if best_cand is None or sc < best_cand[0]:
+                    best_cand = (sc, name, nxt, freed)
+            if best_cand is None:
+                break
+            _, name, nxt, freed = best_cand
+            choice[name] = nxt
+            total -= freed
+    return safeguarded
+
+
+def compute_bpw_accounting(tensors, choice, ple_rows_accessed_per_tok=16):
+    """Compute honest total, non-PLE, and PLE BPW accounting from tensor allocation."""
+    total_bytes = 0
+    total_params = 0
+    ple_bytes = 0
+    ple_params = 0
+    for t in tensors:
+        nb = tensor_bytes(t["dims"], choice[t["name"]])
+        np_ = math.prod(t["dims"])
+        total_bytes += nb
+        total_params += np_
+        if kind_of(t["name"]) == "ple":
+            ple_bytes += nb
+            ple_params += np_
+    non_ple_bytes = total_bytes - ple_bytes
+    non_ple_params = total_params - ple_params
+    ple_total_bpw = (ple_bytes * 8.0 / ple_params) if ple_params > 0 else 0.0
+    return {
+        "total_bytes": total_bytes,
+        "total_params": total_params,
+        "total_bpw": (total_bytes * 8.0 / total_params) if total_params > 0 else 0.0,
+        "ple_params": ple_params,
+        "ple_bytes": ple_bytes,
+        "ple_total_bpw": ple_total_bpw,
+        "non_ple_bpw": (non_ple_bytes * 8.0 / non_ple_params)
+        if non_ple_params > 0
+        else 0.0,
+        "accessed_ple_bpw": ple_total_bpw,
+        "ple_rows_accessed_per_tok": ple_rows_accessed_per_tok if ple_params > 0 else 0,
+    }
 
 
 def sensitivity_scores(path, tensors, data_start, sample_bytes=1 << 22, act_rms=None):
@@ -554,6 +622,16 @@ def main():
         action="store_true",
         help="quantize the vision tower (mmproj.* / vis.*) and print the llama-server launch flag",
     )
+    ap.add_argument(
+        "--target-bpw-range",
+        default=None,
+        help="optional MIN,MAX total bpw guardrail (e.g. 3.5,4.5); warns if allocation lands outside",
+    )
+    ap.add_argument(
+        "--allow-bpw-outside-range",
+        action="store_true",
+        help="suppress --target-bpw-range warnings/errors",
+    )
     args = ap.parse_args()
     if args.alloc_search and args.no_sensitivity:
         ap.error("--alloc-search cannot be combined with --no-sensitivity")
@@ -772,18 +850,22 @@ def main():
     else:
         choice, total = allocate(tensors, scores, budget, ladders)
 
+    safeguarded = set()
     if args.safeguards:
         # Precision guardrails (override budget-driven allocation):
         # router (ffn_gate_inp) F32, token_embd.weight BF16, output.weight Q6_K,
         # first/last block projections Q8_0 (norms/gates/MTP untouched).
         # NemoChonk adds F32 SSM state/gates and hyper-connections, Q8_0 latent
         # projections and sparse indexer projections.
-        # Also passed to llama-quantize as --output-tensor-type/--token-embedding-type.
-        apply_safeguards(tensors, choice)
+        # Rebalance non-safeguarded tensors downward if guardrails exceed budget.
+        safeguarded = apply_safeguards(
+            tensors, choice, budget=budget, ladders=ladders, scores=scores
+        )
         total = sum(tensor_bytes(t["dims"], choice[t["name"]]) for t in tensors)
         if total > budget:
+            over = total - budget
             print(
-                f"WARNING: safeguards raise allocation to {total / 1e9:.2f}GB > budget {budget / 1e9:.2f}GB (guardrails override budget)"
+                f"WARNING: safeguards raise allocation to {total / 1e9:.2f}GB > budget {budget / 1e9:.2f}GB (+{over / 1e9:.2f}GB even after downgrading non-safeguarded tensors)"
             )
     needs_imatrix = {"IQ1_S", "IQ1_M", "IQ2_XS", "IQ2_XXS", "IQ2_S", "IQ3_XXS"}
     fallback_kind = None
@@ -891,12 +973,47 @@ def main():
             print(
                 f"no imatrix: {n_fb} IQ tensors stepped up to non-IQ types (pass --imatrix for IQ2/IQ3)"
             )
-    print(f"allocated size={total / 1e9:.2f}GB ({total * 8 / n_params:.3f} bpw)")
+    acct = compute_bpw_accounting(tensors, choice)
+    print(
+        f"allocated size={total / 1e9:.2f}GB (total={acct['total_bpw']:.3f} bpw, "
+        f"non_ple={acct['non_ple_bpw']:.3f} bpw, ple_total={acct['ple_total_bpw']:.3f} bpw, "
+        f"accessed_ple={acct['accessed_ple_bpw']:.3f} bpw)"
+    )
+    if args.target_bpw_range and not args.allow_bpw_outside_range:
+        try:
+            lo_s, hi_s = args.target_bpw_range.split(",", 1)
+            lo, hi = float(lo_s), float(hi_s)
+            if acct["total_bpw"] < lo or acct["total_bpw"] > hi:
+                print(
+                    f"WARNING: total_bpw={acct['total_bpw']:.3f} outside --target-bpw-range [{lo:.3f}, {hi:.3f}] "
+                    "(pass --allow-bpw-outside-range to suppress)",
+                    file=sys.stderr,
+                )
+        except ValueError:
+            print(
+                f"WARNING: invalid --target-bpw-range {args.target_bpw_range!r}",
+                file=sys.stderr,
+            )
     type_file = args.out + ".types.txt"
+    # llama-quantize matches tensor-type patterns as unanchored regexes, so longer
+    # names go first: per_layer_token_embd.weight must precede token_embd.weight.
+    ordered = sorted(tensors, key=lambda t: (-len(t["name"]), t["name"]))
     with open(type_file, "w", encoding="utf-8") as f:
-        for t in tensors:
+        for t in ordered:
             f.write(f"{t['name']}={choice[t['name']]}\n")
     print(f"wrote {type_file}")
+    alloc_file = args.out + ".alloc.json"
+    with open(alloc_file, "w", encoding="utf-8") as f:
+        json.dump(
+            {
+                "accounting": acct,
+                "types": {t["name"]: choice[t["name"]] for t in tensors},
+            },
+            f,
+            indent=2,
+            sort_keys=True,
+        )
+    print(f"wrote {alloc_file}")
     if args.dry_run:
         return
 
@@ -957,6 +1074,7 @@ def main():
             "iter": it,
             "size_bytes": size,
             "bpw": size * 8 / max(budget_params, 1),
+            **acct,
         }
         if fallback_kind:
             result["fallback"] = fallback_kind
@@ -1011,6 +1129,8 @@ def main():
         # feedback: the top-10% most sensitive tensors that have a level left to upgrade
         upgrade_names = []
         for name in sorted(scores, key=lambda n: -scores[n]):
+            if name in safeguarded:
+                continue
             lad = ladders[kind_of(name)]
             cur = choice[name]
             if cur in lad and lad.index(cur) + 1 < len(lad):
@@ -1070,7 +1190,7 @@ def main():
             choice[name] = lad[lad.index(choice[name]) + 1]
         upgraded = len(upgrade_names)
         with open(type_file, "w", encoding="utf-8") as f:
-            for t in tensors:
+            for t in ordered:
                 f.write(f"{t['name']}={choice[t['name']]}\n")
         print(
             f"PPL {result.get('ppl')} > target {args.target_ppl}: upgraded {upgraded} tensors, iterating"

@@ -115,3 +115,109 @@ class TestAllocSearch(unittest.TestCase):
             self.assertIn("alloc-search:", res.stdout)
             with open(out + ".types.txt", encoding="utf-8") as f:
                 self.assertIn("blk.0.attn_q.weight=Q5_K", f.read())
+
+    def test_kind_of_classifies_shared_and_routed_experts(self):
+        from HosoCompress.auto_compress import kind_of
+
+        self.assertEqual(kind_of("blk.0.ffn_gate_shexp.weight"), "shexp")
+        self.assertEqual(kind_of("blk.0.ffn_latent_up.weight"), "shexp")
+        self.assertEqual(kind_of("blk.0.ffn_gate_exps.weight"), "expert_gate_up")
+        self.assertEqual(kind_of("blk.0.ffn_down_exps.weight"), "expert_down")
+        self.assertEqual(kind_of("per_layer_token_embd.weight"), "ple")
+
+    def test_apply_safeguards_rebalances_non_safeguarded(self):
+        from HosoCompress.auto_compress import apply_safeguards, LADDERS
+        from HosoHelper.gguf_io import tensor_bytes
+
+        tensors = [
+            {"name": "blk.0.attn_q.weight", "dims": [256, 256]},
+            {"name": "blk.1.attn_q.weight", "dims": [256, 256]},
+            {"name": "blk.2.attn_q.weight", "dims": [256, 256]},
+        ]
+        choice = {
+            "blk.0.attn_q.weight": "Q4_K",
+            "blk.1.attn_q.weight": "Q8_0",
+            "blk.2.attn_q.weight": "Q4_K",
+        }
+        scores = {
+            "blk.0.attn_q.weight": 1.0,
+            "blk.1.attn_q.weight": 0.1,
+            "blk.2.attn_q.weight": 1.0,
+        }
+        budget = tensor_bytes([256, 256], "Q8_0") * 2 + tensor_bytes([256, 256], "Q4_K")
+        safeguarded = apply_safeguards(
+            tensors, choice, budget=budget, ladders=LADDERS, scores=scores
+        )
+        self.assertIn("blk.0.attn_q.weight", safeguarded)
+        self.assertIn("blk.2.attn_q.weight", safeguarded)
+        self.assertEqual(choice["blk.0.attn_q.weight"], "Q8_0")
+        self.assertEqual(choice["blk.2.attn_q.weight"], "Q8_0")
+        self.assertEqual(choice["blk.1.attn_q.weight"], "Q4_K")
+
+    def test_dual_ple_bpw_accounting_in_alloc_json(self):
+        import json
+        from HosoCompress.auto_compress import compute_bpw_accounting
+
+        tensors = [
+            {"name": "blk.0.attn_q.weight", "dims": [256, 256]},
+            {"name": "per_layer_token_embd.weight", "dims": [256, 256]},
+        ]
+        choice = {
+            "blk.0.attn_q.weight": "Q8_0",
+            "per_layer_token_embd.weight": "IQ4_NL",
+        }
+        acct = compute_bpw_accounting(tensors, choice)
+        self.assertGreater(acct["ple_params"], 0)
+        self.assertGreater(acct["non_ple_bpw"], acct["ple_total_bpw"])
+        self.assertEqual(acct["accessed_ple_bpw"], acct["ple_total_bpw"])
+        self.assertEqual(acct["ple_rows_accessed_per_tok"], 16)
+        with tempfile.TemporaryDirectory() as td:
+            model = os.path.join(td, "tiny.gguf")
+            out = os.path.join(td, "out.gguf")
+            _write_tiny_gguf(model)
+            script = os.path.join(TOOLS_DIR, "HosoCompress", "auto_compress.py")
+            res = subprocess.run(
+                [
+                    sys.executable,
+                    script,
+                    "--model",
+                    model,
+                    "--out",
+                    out,
+                    "--target-bpw",
+                    "6.0",
+                    "--alloc-search",
+                    "--dry-run",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+            self.assertIn("non_ple=", res.stdout)
+            self.assertIn("ple_total=", res.stdout)
+            with open(out + ".alloc.json", encoding="utf-8") as f:
+                data = json.load(f)
+            self.assertIn("accounting", data)
+            self.assertIn("total_bpw", data["accounting"])
+
+    def test_build_costs_kind_weights(self):
+        from HosoCompress.alloc_search import build_costs
+        from HosoCompress.auto_compress import kind_of, LADDERS
+        from HosoHelper.gguf_io import parse_gguf
+
+        with tempfile.TemporaryDirectory() as td:
+            model = os.path.join(td, "tiny.gguf")
+            _write_tiny_gguf(model)
+            tensors, data_start = parse_gguf(model)
+            c1 = build_costs(model, tensors, data_start, LADDERS, kind_of)
+            c2 = build_costs(
+                model,
+                tensors,
+                data_start,
+                LADDERS,
+                kind_of,
+                kind_weights={"attn": 3.0},
+            )
+            err1 = c1["blk.0.attn_q.weight"][0][2]
+            err2 = c2["blk.0.attn_q.weight"][0][2]
+            self.assertAlmostEqual(err2, err1 * 3.0, places=5)

@@ -85,8 +85,12 @@ def build_costs(
     kind_of,
     act_rms: dict[str, float] | None = None,
     sample_bytes: int = 1 << 17,
+    act_diag: dict | None = None,
+    kind_weights: dict[str, float] | None = None,
 ):
     """Return {tensor_name: [(type, bytes, predicted_error), ...]} per ladder rung."""
+    import numpy as np
+
     act_weight: dict[str, float] = {}
     if act_rms:
         vals = [
@@ -102,12 +106,14 @@ def build_costs(
                     for t in tensors
                     if float(act_rms.get(t["name"], 0.0)) > 0.0
                 }
+    kw = kind_weights or {}
 
     costs: dict[str, list[tuple[str, int, float]]] = {}
     with open(path, "rb") as f:
         for t in tensors:
             name = t["name"]
-            lad = ladders[kind_of(name)]
+            kind = kind_of(name)
+            lad = ladders[kind]
             raw = [(ty, tensor_bytes(t["dims"], ty)) for ty in lad]
             zero = [(ty, nbytes, 0.0) for ty, nbytes in raw]
             if len(lad) < 2 or t["type_id"] not in (0, 1, 30):
@@ -118,15 +124,61 @@ def build_costs(
                 costs[name] = zero
                 continue
             n = math.prod(t["dims"])
-            weight = act_weight.get(name, 1.0)
-            costs[name] = [
-                (
-                    ty,
-                    nbytes,
-                    quant_mse(sample, nominal_bits(ty, t["dims"])) * n * weight,
-                )
-                for ty, nbytes in raw
-            ]
+            kmult = float(kw.get(kind, 1.0))
+            diag_vec = act_diag.get(name) if act_diag else None
+            d_norm = None
+            if diag_vec is not None and len(diag_vec) > 0:
+                d = np.asarray(diag_vec, dtype=np.float64).reshape(-1)
+                d_pos = d[np.isfinite(d) & (d > 0.0)]
+                d_mean = float(np.mean(d_pos)) if d_pos.size > 0 else 0.0
+                if d_mean > 0.0:
+                    d_norm = np.where(np.isfinite(d) & (d > 0.0), d / d_mean, 0.0)
+                    weight = float(np.mean(d_norm**2))
+                else:
+                    weight = act_weight.get(name, 1.0)
+            else:
+                weight = act_weight.get(name, 1.0)
+            total_w = weight * kmult
+            if (
+                d_norm is not None
+                and d_norm.size > 0
+                and sample.size % d_norm.size == 0
+            ):
+                cols = np.asarray(sample, dtype=np.float64).reshape(-1, d_norm.size)
+                col_w = d_norm**2
+
+                def _diag_mse(bits: float) -> float:
+                    if bits >= 16.0:
+                        return 0.0
+                    flat = cols.reshape(-1)
+                    qmax = max(1.0, 2.0 ** (bits - 1.0) - 1.0)
+                    ng = (flat.size + 31) // 32
+                    pad = ng * 32 - flat.size
+                    if pad:
+                        flat = np.pad(flat, (0, pad))
+                    g = flat.reshape(ng, 32)
+                    sc = np.maximum(
+                        np.max(np.abs(g), axis=1, keepdims=True) / qmax, 1e-30
+                    )
+                    q = (np.clip(np.round(g / sc), -qmax, qmax) * sc).reshape(-1)[
+                        : cols.size
+                    ]
+                    err2 = (cols - q.reshape(cols.shape)) ** 2
+                    return float(np.mean(err2 * col_w[None, :]))
+
+                costs[name] = [
+                    (ty, nbytes, _diag_mse(nominal_bits(ty, t["dims"])) * n * kmult)
+                    for ty, nbytes in raw
+                ]
+            else:
+                costs[name] = [
+                    (
+                        ty,
+                        nbytes,
+                        quant_mse(sample, nominal_bits(ty, t["dims"])) * n * total_w,
+                    )
+                    for ty, nbytes in raw
+                ]
     return costs
 
 

@@ -29,7 +29,7 @@ _HOSOHOSO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _HOSOHOSO_ROOT not in sys.path:
     sys.path.insert(0, _HOSOHOSO_ROOT)
 from HosoHelper.gguf_io import parse_gguf, read_tensor
-from compression.awq_scale import load_per_channel
+from HosoCompress.awq_scale import load_per_channel
 
 
 def weighted_q8_0(W, hdiag, grid=np.arange(0.70, 1.001, 0.01)):
