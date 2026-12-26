@@ -42,6 +42,11 @@ from eval_helpers import (  # noqa: E402
 DEFAULT_DATASET_DIR = "data/benchmarks/datasets"
 DEFAULT_OUT = "data/benchmarks/results/eval.json"
 UNSCORED_TYPES = {"long_context", "instruction_following", "code", "rubric"}
+# Thinking models can spend thousands of tokens on chain-of-thought before a
+# final answer; the default cap for reasoning benchmarks leaves room for it.
+DEFAULT_MAX_TOKENS = 1024
+REASONING_MAX_TOKENS = 16384
+REASONING_BENCHMARKS = {"math500", "aime_2025", "gsm8k"}
 
 
 # --------------------------------------------------------------------------
@@ -411,6 +416,7 @@ def call_chat(
             "content": content,
             "reasoning_content": reasoning or "",
             "tool_calls": tool_calls,
+            "finish_reason": choice.get("finish_reason"),
             "latency_s": latency,
             "error": None,
         }
@@ -428,6 +434,7 @@ def call_chat(
             "content": "",
             "reasoning_content": "",
             "tool_calls": None,
+            "finish_reason": None,
             "latency_s": latency,
             "error": detail,
         }
@@ -455,12 +462,22 @@ def run_eval(args):
         tools = (
             metadata.get("tools") if isinstance(metadata.get("tools"), list) else None
         )
+        requested = getattr(args, "max_tokens", None)
+        if requested:
+            max_tokens = requested
+        elif (
+            example.get("task_type") == "math"
+            or str(example.get("benchmark", "")).lower() in REASONING_BENCHMARKS
+        ):
+            max_tokens = REASONING_MAX_TOKENS
+        else:
+            max_tokens = DEFAULT_MAX_TOKENS
         call = call_chat(
             args.base_url,
             args.model,
             example.get("prompt") or "",
             api_key=args.api_key,
-            max_tokens=args.max_tokens,
+            max_tokens=max_tokens,
             temperature=args.temperature,
             timeout=args.timeout,
             tools=tools,
@@ -484,6 +501,8 @@ def run_eval(args):
                 "response": response,
                 "reasoning_content": call["reasoning_content"],
                 "tool_calls": call.get("tool_calls"),
+                "finish_reason": call.get("finish_reason"),
+                "truncated": call.get("finish_reason") == "length",
                 "score": score,
                 "detail": detail,
                 "latency_s": round(call["latency_s"], 4),
@@ -519,6 +538,7 @@ def run_eval(args):
         "correct": correct,
         "accuracy": (correct / len(scored)) if scored else None,
         "errors": errors,
+        "truncated": sum(1 for r in results if r["truncated"]),
         "avg_latency_s": (sum(latencies) / len(latencies)) if latencies else None,
         "tool_call_accuracy": tool_call_accuracy,
         "by_task_type": by_task,
@@ -546,7 +566,15 @@ def main(argv=None):
     )
     parser.add_argument("--dataset-dir", default=DEFAULT_DATASET_DIR)
     parser.add_argument("--limit", type=int, default=0)
-    parser.add_argument("--max-tokens", type=int, default=1024)
+    parser.add_argument(
+        "--max-tokens",
+        type=int,
+        default=None,
+        help=(
+            f"output-token cap for every benchmark (default: {REASONING_MAX_TOKENS} for "
+            f"reasoning benchmarks, {DEFAULT_MAX_TOKENS} for the rest)"
+        ),
+    )
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--timeout", type=float, default=300)
     parser.add_argument("--out", default=DEFAULT_OUT)

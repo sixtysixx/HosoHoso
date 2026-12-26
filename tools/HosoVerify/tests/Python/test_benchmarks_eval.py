@@ -102,6 +102,7 @@ class _FakeHandler(BaseHTTPRequestHandler):
                 "choices": [
                     {
                         "index": 0,
+                        "finish_reason": "stop",
                         "message": {
                             "role": "assistant",
                             "content": content,
@@ -458,6 +459,33 @@ class EvalAPI(unittest.TestCase):
             first["body"]["messages"],
             [{"role": "user", "content": "Which is a fruit?"}],
         )
+
+    def test_reasoning_default_cap_and_truncation_fields(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = rb.main(
+                [
+                    "--base-url",
+                    f"http://127.0.0.1:{self.port}/v1",
+                    "--model",
+                    "test-model",
+                    "--datasets",
+                    str(self.dataset),
+                    "--out",
+                    str(self.out),
+                ]
+            )
+        self.assertEqual(rc, 0)
+        report = json.loads(self.out.read_text(encoding="utf-8"))
+        caps = {
+            req["body"]["messages"][0]["content"]: req["body"]["max_tokens"]
+            for req in _FakeHandler.requests
+        }
+        self.assertEqual(caps["Which is a fruit?"], rb.DEFAULT_MAX_TOKENS)
+        self.assertEqual(caps["What is 1/2?"], rb.REASONING_MAX_TOKENS)
+        self.assertIn("truncated", report["summary"])
+        self.assertEqual(report["summary"]["truncated"], 0)
+        self.assertFalse(report["results"][0]["truncated"])
 
     def test_limit_and_dry_run(self):
         args = SimpleNamespace(
