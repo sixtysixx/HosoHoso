@@ -16,6 +16,7 @@
 
 #include "hosohoso/log.hpp"
 #include "hosohoso/platform/file.hpp"
+#include "hosohoso/platform/memory.hpp"
 #include "hosohoso/platform/process.hpp"
 #include "hosohoso/platform/system.hpp"
 #include "hosohoso/program/engine_session.hpp"
@@ -79,6 +80,7 @@ void usage() {
       "or tensor), --gpu-share A,B,.. their shares\n"
       "  -- ARGS...            engine flags, as for hosohoso-bench (--kv, "
       "--spec, ...)\n"
+      "  --json                emit a JSON hardware summary line\n"
       "\n"
       "It runs conv, struct and prose once each (cold: the first request after "
       "load counts), %lld tokens each,\n"
@@ -92,6 +94,7 @@ constexpr int kDefaultSwaps = 96; // the engine's --adapt-swaps default
 
 struct ProbeOptions {
   std::string model, engine, fixtures, logs;
+  bool json = false;
   std::vector<std::string> passthrough;
 };
 
@@ -119,6 +122,8 @@ bool parse_args(int argc, char **argv, ProbeOptions &o, std::string &err) {
       o.fixtures = next("--fixtures");
     else if (a == "--logs")
       o.logs = next("--logs");
+    else if (a == "--json")
+      o.json = true;
     else if (a == "--gpu" || a == "--gpu-mode" || a == "--gpu-share")
       o.passthrough.insert(o.passthrough.end(), {a, next(a.c_str())});
     else
@@ -588,6 +593,31 @@ int main(int argc, char **argv) {
   in.config = format_config(user_args, gpu_given);
   // total wall time from program start, engine launch included
   in.wall_s = std::chrono::duration<double>(Clock::now() - t_start).count();
-  std::fputs(format_report(in).c_str(), stdout);
+  if (o.json) {
+    hosohoso::platform::HostMemory hm;
+    hosohoso::platform::host_available_memory(hm);
+    const unsigned long long ram_total_mib =
+        (unsigned long long)(hosohoso::platform::total_physical_memory() >> 20);
+    const unsigned long long ram_avail_mib =
+        (unsigned long long)((hm.available > 0
+                                  ? hm.available
+                                  : hosohoso::platform::available_memory()) >>
+                             20);
+    const unsigned long long vram_total_mib =
+        rates.gpus.empty() ? 0ULL : rates.gpus[0].vram_total_mib;
+    const unsigned long long vram_free_mib =
+        rates.gpus.empty() ? 0ULL : rates.gpus[0].vram_free_mib;
+    const char *cuda_arch =
+        rates.gpus.empty() ? "" : rates.gpus[0].cuda_arch.c_str();
+    std::printf(
+        "{\"vram_total_mib\":%llu,\"vram_free_mib\":%llu,"
+        "\"ram_total_mib\":%llu,\"ram_avail_mib\":%llu,"
+        "\"cuda_arch\":\"%s\",\"experts\":\"%s\",\"kv\":\"%s\","
+        "\"context\":%lld,\"nvme_bw_note\":\"direct_decode_supported\"}\n",
+        vram_total_mib, vram_free_mib, ram_total_mib, ram_avail_mib, cuda_arch,
+        experts.c_str(), kv.c_str(), (long long)engine_ctx);
+  } else {
+    std::fputs(format_report(in).c_str(), stdout);
+  }
   return 0;
 }

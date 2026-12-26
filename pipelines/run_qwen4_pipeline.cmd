@@ -64,8 +64,9 @@ rem   --imatrix-ppl [IMATRIX_NO_PPL=0]           Enable perplexity tracking duri
 rem   --skip-imatrix [SKIP_IMATRIX=1]            Skip generating an importance matrix
 rem   --reuse-imatrix [REUSE_IMATRIX=1]          Reuse an existing importance matrix when its params sidecar is missing or differs
 rem   (Calibration and imatrix outputs keep a .params.json sidecar; a missing or changed sidecar regenerates the file once.)
-rem   --quant-preset P [QUANT_PRESET]            quality_4bit^|speed^|asymmetric^|auto (default: quality_4bit)
-rem   --target-bpw F [TARGET_BPW]                Target bpw for auto/speed/asymmetric (default: 2.6)
+rem   --quant-preset P [QUANT_PRESET]            balanced^|quality_4bit^|speed^|asymmetric^|auto (default: balanced)
+rem   --target-bpw F [TARGET_BPW]                Target bpw for balanced/auto/speed/asymmetric (default: 4.0)
+rem   --target-bpw-range MIN,MAX [TARGET_BPW_RANGE] Total bpw guardrail for balanced (default: 3.5,4.5)
 rem   --skip-bench [SKIP_BENCH=1]                Pass --skip-bench to auto_compress.py
 rem   --sections-from PATH [SECTIONS_FROM]       Base .hosohoso pack for tokenizer/drafter/vision sections
 rem   --pack-out PATH [PACK_OUT]                 Output .hosohoso pack path
@@ -76,7 +77,8 @@ rem   --skip-convert-gguf [SKIP_CONVERT_GGUF=1]  Skip Stage 4
 rem   --skip-compress [SKIP_COMPRESS=1]          Skip Stage 6
 rem   --skip-pack [SKIP_PACK=1]                  Skip Stage 7
 rem   --dry-run [DRY_RUN=1]                      Print resolved paths, checks, and commands only
-rem   --verbose [VERBOSE=1]                      Log resolved commands, interpreters, and training details
+rem   --verbose [VERBOSE=1]                      Log resolved commands, interpreters, and training details (default: on)
+rem   --no-verbose [VERBOSE=0]                   Disable verbose command logging
 rem   -h, --help                                 Show this help and exit
 rem
 rem Additional environment variable:
@@ -96,12 +98,12 @@ echo   #                                                            #
 echo   #   WARNING: RUN THIS LAUNCHER FROM A COMMAND LINE ONLY      #
 echo   #                                                            #
 echo   #   Double-clicking does not run it.                         #
-echo   #   Open Command Prompt (cmd) or PowerShell in this folder   #
+echo   #   Open Command Prompt (cmd) at the repository root and      #
 echo   #   and run:                                                 #
 echo   #                                                            #
 echo   ##############################################################
 echo.
-echo       %~nx0
+echo       pipelines\%~nx0
 echo.
 pause
 exit /b 1
@@ -114,7 +116,7 @@ if not defined CUDA_PATH (
 )
 if defined CUDA_PATH set "PATH=%CUDA_PATH%\bin\x64;%CUDA_PATH%\bin;%PATH%"
 set "PYTHONUNBUFFERED=1"
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
 rem ---------------------------------------------------------------------------
 rem Defaults (environment variables override defaults; CLI flags override both)
@@ -156,18 +158,19 @@ if not defined IMATRIX_CHUNKS set "IMATRIX_CHUNKS=40"
 if not defined IMATRIX_NO_PPL set "IMATRIX_NO_PPL=1"
 if not defined SKIP_IMATRIX set "SKIP_IMATRIX=0"
 if not defined REUSE_IMATRIX set "REUSE_IMATRIX=0"
-if not defined QUANT_PRESET set "QUANT_PRESET=quality_4bit"
-if not defined TARGET_BPW set "TARGET_BPW=2.6"
+if not defined QUANT_PRESET set "QUANT_PRESET=balanced"
+if not defined TARGET_BPW set "TARGET_BPW=4.0"
+if not defined TARGET_BPW_RANGE set "TARGET_BPW_RANGE=3.5,4.5"
 if not defined SKIP_BENCH set "SKIP_BENCH=0"
-if not defined PACK_OUT set "PACK_OUT=models\Qwen4-35B-A3B-FT-Abliterated-4bit.hosohoso"
-if not defined PACK_NAME set "PACK_NAME=Qwen4-35B-A3B-FT-Abliterated-4bit"
+if not defined PACK_OUT set "PACK_OUT=models\Qwen4-35B-A3B-FT-Abliterated-balanced.hosohoso"
+if not defined PACK_NAME set "PACK_NAME=Qwen4-35B-A3B-FT-Abliterated-balanced"
 if not defined SKIP_DOWNLOAD set "SKIP_DOWNLOAD=0"
 if not defined SKIP_TRAIN set "SKIP_TRAIN=0"
 if not defined SKIP_CONVERT_GGUF set "SKIP_CONVERT_GGUF=0"
 if not defined SKIP_COMPRESS set "SKIP_COMPRESS=0"
 if not defined SKIP_PACK set "SKIP_PACK=0"
 if not defined DRY_RUN set "DRY_RUN=0"
-if not defined VERBOSE set "VERBOSE=0"
+if not defined VERBOSE set "VERBOSE=1"
 
 rem ---------------------------------------------------------------------------
 rem CLI argument parsing
@@ -230,6 +233,7 @@ if "%~1"=="--skip-imatrix" set "SKIP_IMATRIX=1" & shift & goto :parse_args
 if "%~1"=="--reuse-imatrix" set "REUSE_IMATRIX=1" & shift & goto :parse_args
 if "%~1"=="--quant-preset" (call :set_opt QUANT_PRESET "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
 if "%~1"=="--target-bpw" (call :set_opt TARGET_BPW "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
+if "%~1"=="--target-bpw-range" (call :set_opt TARGET_BPW_RANGE "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
 if "%~1"=="--skip-bench" set "SKIP_BENCH=1" & shift & goto :parse_args
 if "%~1"=="--sections-from" (call :set_opt SECTIONS_FROM "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
 if "%~1"=="--pack-out" (call :set_opt PACK_OUT "%~1" "%~2" || exit /b 1) & shift & shift & goto :parse_args
@@ -241,6 +245,7 @@ if "%~1"=="--skip-compress" set "SKIP_COMPRESS=1" & shift & goto :parse_args
 if "%~1"=="--skip-pack" set "SKIP_PACK=1" & shift & goto :parse_args
 if "%~1"=="--dry-run" set "DRY_RUN=1" & shift & goto :parse_args
 if "%~1"=="--verbose" set "VERBOSE=1" & shift & goto :parse_args
+if "%~1"=="--no-verbose" set "VERBOSE=0" & shift & goto :parse_args
 echo [ERROR] Unknown flag: %~1
 echo Run "%~nx0 --help" for usage.
 exit /b 1
@@ -317,12 +322,13 @@ if /i not "%OATHBURN_QUANT%"=="none" if /i not "%OATHBURN_QUANT%"=="bnb_4bit" (
   exit /b 1
 )
 set "PRESET_OK=0"
+if /i "%QUANT_PRESET%"=="balanced" set "PRESET_OK=1"
 if /i "%QUANT_PRESET%"=="quality_4bit" set "PRESET_OK=1"
 if /i "%QUANT_PRESET%"=="speed" set "PRESET_OK=1"
 if /i "%QUANT_PRESET%"=="asymmetric" set "PRESET_OK=1"
 if /i "%QUANT_PRESET%"=="auto" set "PRESET_OK=1"
 if "%PRESET_OK%"=="0" (
-  echo [ERROR] Unsupported --quant-preset value: %QUANT_PRESET% ^(expected: quality_4bit, speed, asymmetric, or auto^)
+  echo [ERROR] Unsupported --quant-preset value: %QUANT_PRESET% ^(expected: balanced, quality_4bit, speed, asymmetric, or auto^)
   exit /b 1
 )
 
@@ -373,7 +379,10 @@ if "%NO_ABLITERATE%"=="0" (
   set "COMPRESS_SRC=%BF16_GGUF%"
 )
 
-if /i "%QUANT_PRESET%"=="quality_4bit" (
+if /i "%QUANT_PRESET%"=="balanced" (
+  set "QUANT_TAG=balanced"
+  set "QUANT_FLAGS=--alloc-search --imatrix-sensitivity --safeguards --target-bpw %TARGET_BPW% --target-bpw-range %TARGET_BPW_RANGE% --mtp-draft"
+) else if /i "%QUANT_PRESET%"=="quality_4bit" (
   set "QUANT_TAG=4bit"
   set "QUANT_FLAGS=--quality-4bit"
 ) else if /i "%QUANT_PRESET%"=="speed" (
@@ -446,7 +455,7 @@ echo   Convert script   : %CONVERT_SCRIPT%
 echo   Calibration      : %CALIBRATION%
 echo   Imatrix          : %IMATRIX% ^(skip=%SKIP_IMATRIX%, ngl=%IMATRIX_NGL_EFF% [%IMATRIX_NGL%], chunks=%IMATRIX_CHUNKS%, no-ppl=%IMATRIX_NO_PPL%^)
 if defined IMATRIX_BACKEND echo   Imatrix backend  : %IMATRIX_BACKEND%
-echo   Quant preset     : %QUANT_PRESET% ^(target-bpw=%TARGET_BPW%, skip-bench=%SKIP_BENCH%^)
+echo   Quant preset     : %QUANT_PRESET% ^(target-bpw=%TARGET_BPW%, range=%TARGET_BPW_RANGE%, skip-bench=%SKIP_BENCH%^)
 echo   BF16 GGUF        : %BF16_GGUF%
 echo   Compress source  : %COMPRESS_SRC%
 echo   Quant GGUF       : %QUANT_GGUF%
@@ -685,8 +694,10 @@ if "%DRY_RUN%"=="1" (
   if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
   if "%VERBOSE%"=="1" echo   [CMD] %CONVERT_PY_CMD% "%CONVERT_SCRIPT%" "%EXPORT_HF_DIR%" --outfile "%BF16_GGUF%" --outtype bf16
   %CONVERT_PY_CMD% "%CONVERT_SCRIPT%" "%EXPORT_HF_DIR%" --outfile "%BF16_GGUF%" --outtype bf16
-  set "_RC=%errorlevel%"
-  call :check_rc "Stage 4 failed: convert_hf_to_gguf.py" || exit /b 1
+  if errorlevel 1 (
+    echo [ERROR] Stage 4 failed: convert_hf_to_gguf.py.
+    exit /b 1
+  )
   call :write_bf16_params
 )
 :stage4_packed
@@ -694,6 +705,7 @@ call :pack_stage_gguf "4" "%STAGE4_PACK%" "%BF16_GGUF%" "%PACK_NAME%-stage4-bf16
 set "_RC=%errorlevel%"
 call :check_rc "Stage 4 .hosohoso pack failed: convert.py" || exit /b 1
 
+:stage5
 rem ---------------------------------------------------------------------------
 rem Stage 5/7: Abliteration + calibration text + imatrix
 rem ---------------------------------------------------------------------------
@@ -715,8 +727,10 @@ if "%DRY_RUN%"=="1" (
   if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
   if "%VERBOSE%"=="1" echo   [CMD] %ABLITERATE_PY_CMD% tools\HosoNuke\abliterate.py --model "%BF16_GGUF%" --out "%ABL_GGUF%" --direction "%ABL_DIR%" --layer %ABL_LAYER% --strength %ABL_STRENGTH% --force
   %ABLITERATE_PY_CMD% tools\HosoNuke\abliterate.py --model "%BF16_GGUF%" --out "%ABL_GGUF%" --direction "%ABL_DIR%" --layer %ABL_LAYER% --strength %ABL_STRENGTH% --force
-  set "_RC=%errorlevel%"
-  call :check_rc "Stage 5 failed: abliterate.py" || exit /b 1
+  if errorlevel 1 (
+    echo [ERROR] Stage 5 failed: abliterate.py.
+    exit /b 1
+  )
   call :write_abl_params
 )
 :stage5_packed
@@ -809,10 +823,9 @@ if "%DRY_RUN%"=="1" (
 ) else (
   if "%VERBOSE%"=="1" echo   [CMD] %COMPRESS_PY_CMD% %COMPRESS_ARGS%
   %COMPRESS_PY_CMD% %COMPRESS_ARGS%
-  set "_RC=%errorlevel%"
-  if not "%_RC%"=="0" (
-    echo [ERROR] Stage 6 failed: auto_compress.py exited with errorlevel %_RC%.
-    exit /b %_RC%
+  if errorlevel 1 (
+    echo [ERROR] Stage 6 failed: auto_compress.py.
+    exit /b 1
   )
   call :write_compress_params
 )
@@ -851,8 +864,10 @@ if not exist "%PACK_PARENT%" mkdir "%PACK_PARENT%"
 if defined FINAL_SECTIONS if exist "%FINAL_SECTIONS%" (
   if "%VERBOSE%"=="1" echo   [CMD] %BASE_PY_CMD% tools\HosoBuild\convert.py --gguf "%QUANT_GGUF%" --sections-from "%FINAL_SECTIONS%" --compat-bf16 --out "%PACK_OUT%" --name "%PACK_NAME%" --force
   %BASE_PY_CMD% tools\HosoBuild\convert.py --gguf "%QUANT_GGUF%" --sections-from "%FINAL_SECTIONS%" --compat-bf16 --out "%PACK_OUT%" --name "%PACK_NAME%" --force
-  set "_RC=%errorlevel%"
-  call :check_rc "Stage 7 failed: convert.py" || exit /b 1
+  if errorlevel 1 (
+    echo [ERROR] Stage 7 failed: convert.py.
+    exit /b 1
+  )
   call :write_pack_params
   goto :summary
 )
@@ -863,8 +878,10 @@ if exist "%MERGED_DIR%\config.json" (
   if not errorlevel 1 set "_S7_EXDEV=--expert-device cuda --expert-batch 16"
   if "%VERBOSE%"=="1" echo   [CMD] %BASE_PY_CMD% tools\HosoBuild\convert.py --checkpoint "%MERGED_DIR%" --out "%PACK_OUT%" --name "%PACK_NAME%" %_S7_EXDEV% --force
   %BASE_PY_CMD% tools\HosoBuild\convert.py --checkpoint "%MERGED_DIR%" --out "%PACK_OUT%" --name "%PACK_NAME%" %_S7_EXDEV% --force
-  set "_RC=%errorlevel%"
-  call :check_rc "Stage 7 failed: convert.py" || exit /b 1
+  if errorlevel 1 (
+    echo [ERROR] Stage 7 failed: convert.py.
+    exit /b 1
+  )
   goto :summary
 )
 echo   [WARN] Skipping final .hosohoso conversion: no --sections-from pack or "%MERGED_DIR%\config.json" found.
@@ -1338,8 +1355,9 @@ echo   --imatrix-no-ppl          Skip perplexity tracking in llama-imatrix (defa
 echo   --imatrix-ppl             Enable perplexity tracking in llama-imatrix
 echo   --skip-imatrix            Skip importance matrix generation
 echo   --reuse-imatrix           Reuse an existing importance matrix when its params sidecar is missing or differs
-echo   --quant-preset P          quality_4bit^|speed^|asymmetric^|auto (default: quality_4bit)
-echo   --target-bpw F            Target bpw for speed/asymmetric/auto (default: 2.6)
+echo   --quant-preset P          balanced^|quality_4bit^|speed^|asymmetric^|auto (default: balanced)
+echo   --target-bpw F            Target bpw for balanced/speed/asymmetric/auto (default: 4.0)
+echo   --target-bpw-range R      Total bpw guardrail for balanced (default: 3.5,4.5)
 echo   --skip-bench              Pass --skip-bench to auto_compress.py
 echo   --sections-from PATH      Base .hosohoso pack for tokenizer/drafter/vision sections
 echo   --pack-out PATH           Output .hosohoso pack (default: models\Qwen4-35B-A3B-FT-Abliterated-4bit.hosohoso)
@@ -1350,7 +1368,8 @@ echo   --skip-convert-gguf       Skip Stage 4
 echo   --skip-compress           Skip Stage 6
 echo   --skip-pack               Skip Stage 7
 echo   --dry-run                 Print resolved paths, prerequisite checks, and commands without running
-echo   --verbose                 Log resolved commands, interpreters, and training details
+echo   --verbose                 Log resolved commands, interpreters, and training details (default: on)
+echo   --no-verbose              Disable verbose command logging
 echo   -h, --help                Show this help and exit
 echo.
 echo Calibration and imatrix outputs keep a .params.json sidecar; a missing or
@@ -1358,5 +1377,5 @@ echo changed sidecar regenerates the file once ^(--reuse-imatrix keeps the imatr
 echo.
 echo Environment overrides:
 echo   Every option above has a matching env var (e.g. REPO, OUT_DIR, PRESET,
-echo   QUANT_PRESET, TARGET_BPW, LLAMA_DIR, SECTIONS_FROM, PY_TRAIN).
+echo   QUANT_PRESET, TARGET_BPW, TARGET_BPW_RANGE, LLAMA_DIR, SECTIONS_FROM, PY_TRAIN).
 exit /b 0

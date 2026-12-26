@@ -82,7 +82,8 @@ std::string short_gpu_name(const std::string &name) {
 
 bool parse_probe_rates(const std::vector<std::string> &lines, ProbeRates &out) {
   out = ProbeRates{};
-  std::map<int, std::string> names;
+  std::map<int, std::string> names, cc;
+  std::map<int, unsigned long long> vtot, vfree;
   std::map<int, double> mem, h2d;
   double active = 0, ram_last = 0, ram_at_active = 0;
   for (const auto &l : lines) {
@@ -93,9 +94,17 @@ bool parse_probe_rates(const std::vector<std::string> &lines, ProbeRates &out) {
         l.substr(6, sp == std::string::npos ? std::string::npos : sp - 6);
     const auto kv = kv_words(l);
     const int dev = (int)num(kv, "dev");
-    if (section == "gpu" && kv.count("name"))
+    if (section == "gpu" && kv.count("name")) {
       names[dev] = short_gpu_name(kv.at("name"));
-    else if (section == "gpu_mem")
+      if (kv.count("vram_total_mib"))
+        vtot[dev] = (unsigned long long)std::strtoull(
+            kv.at("vram_total_mib").c_str(), nullptr, 10);
+      if (kv.count("vram_free_mib"))
+        vfree[dev] = (unsigned long long)std::strtoull(
+            kv.at("vram_free_mib").c_str(), nullptr, 10);
+      if (kv.count("cc"))
+        cc[dev] = kv.at("cc");
+    } else if (section == "gpu_mem")
       mem[dev] = num(kv, "copy_gbps");
     else if (section == "link" && !h2d.count(dev))
       h2d[dev] = num(kv, "h2d_gbps");
@@ -117,6 +126,10 @@ bool parse_probe_rates(const std::vector<std::string> &lines, ProbeRates &out) {
     ProbeRates::Gpu g;
     g.name = kvp.second;
     g.mem_gbps = mem.count(kvp.first) ? mem[kvp.first] : 0;
+    g.vram_total_mib = vtot.count(kvp.first) ? vtot[kvp.first] : 0;
+    g.vram_free_mib = vfree.count(kvp.first) ? vfree[kvp.first] : 0;
+    if (cc.count(kvp.first))
+      g.cuda_arch = cc[kvp.first];
     out.gpus.push_back(g);
   }
   if (!names.empty() && h2d.count(names.begin()->first))

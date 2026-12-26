@@ -107,8 +107,9 @@ std::optional<int> prepare_input_options(Options &o) {
     return 2;
   }
 
-  if ((o.ple_io != "direct" && o.ple_io != "ram") || o.ple_row_cache < 0 ||
-      o.ple_inflight < 1 || o.ple_inflight > 1024 || !(o.ple_delay_us >= 0)) {
+  if ((o.ple_io != "direct" && o.ple_io != "ram") ||
+      (o.ple_row_cache < 0 && o.ple_row_cache != -1) || o.ple_inflight < 1 ||
+      o.ple_inflight > 1024 || !(o.ple_delay_us >= 0)) {
     hosohoso::log::error(
         "hosohoso generate",
         "invalid --ple-io/--ple-row-cache/--ple-inflight/--ple-delay-us");

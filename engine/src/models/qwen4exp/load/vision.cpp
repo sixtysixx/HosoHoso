@@ -1,6 +1,7 @@
 #include "context.hpp"
 #include "hosohoso/models/qwen4exp/shared_names.hpp"
 #include "hosohoso/models/qwen4exp/vision_geometry.hpp"
+#include "hosohoso/platform/memory.hpp"
 
 namespace hosohoso::models::qwen4exp::generate {
 
@@ -50,7 +51,18 @@ int vision(Context &context) {
         context.reads; // the table in RAM is a part of the start's one pass
     pio.consts = ple_consts;
     pio.max_inflight = (uint32_t)o.ple_inflight;
-    pio.cache_rows = (uint64_t)o.ple_row_cache;
+    int64_t resolved_ple_rows = o.ple_row_cache;
+    if (resolved_ple_rows < 0) {
+      const uint64_t total_ram = hosohoso::platform::total_physical_memory();
+      constexpr uint64_t k36GiB = 36ull << 30;
+      resolved_ple_rows =
+          (total_ram > 0 && total_ram <= k36GiB) ? 2000000LL : 4000000LL;
+      hosohoso::log::info("hosohoso generate",
+                          "ple-row-cache auto: total_ram=%.1f GiB -> %lld rows",
+                          (double)total_ram / (double)(1ull << 30),
+                          (long long)resolved_ple_rows);
+    }
+    pio.cache_rows = (uint64_t)resolved_ple_rows;
     // Keep the SSD awake while rows are being asked for
     // (PleReader::set_keepalive): some SSDs stall the first reads after a short
     // idle period.  The keepalive reads one page after a read-free interval,

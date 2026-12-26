@@ -47,8 +47,8 @@ int resident_load(Context &context) {
     if (hosohoso::platform::HostMemory hm;
         !hosohoso::platform::host_available_memory(hm))
       return fatal_start_error(
-          "cannot determine the available RAM (no MemAvailable in "
-          "/proc/meminfo, or a malformed cgroup memory "
+          "cannot determine the available RAM (no MemAvailable, or a "
+          "malformed cgroup memory "
           "limit or memory.stat), which the resident RAM mode "
           "(--resident-experts) sizes its copy of the "
           "experts from");

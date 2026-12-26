@@ -175,26 +175,42 @@ void expert_pool_dispatch_multi(ExpertDispatch &d, const float *x_f,
     for (int64_t i = 0; i < n; ++i)
       kind[i] = d.plan->ext_kind[i];
   } else if (d.plan != nullptr && n <= kMaxWindowEntries && n <= d.plan->cap) {
+    if (d.seen_first.size() != (size_t)d.n_expert) {
+      d.seen_first.assign((size_t)d.n_expert, -1);
+      d.seen_count.assign((size_t)d.n_expert, 0);
+    }
     int64_t distinct[kMaxWindowEntries], first_of[kMaxWindowEntries];
     int nd = 0, nmiss = 0;
     for (int64_t i = 0; i < n; ++i) {
-      first_of[i] = i;
-      for (int64_t j = 0; j < i; ++j)
-        if (ids[j] == ids[i]) {
-          first_of[i] = first_of[j];
-          break;
+      const int32_t e = ids[i];
+      if (e >= 0 && e < d.n_expert) {
+        const int32_t prev = d.seen_first[(size_t)e];
+        if (prev >= 0) {
+          first_of[i] = prev;
+          ++d.seen_count[(size_t)e];
+        } else {
+          d.seen_first[(size_t)e] = (int32_t)i;
+          d.seen_count[(size_t)e] = 1;
+          first_of[i] = i;
+          distinct[nd++] = i;
+          // a missing residency table reads as "nothing is resident", the else
+          // branch's reading
+          if ((d.host_res == nullptr ||
+               d.host_res[(size_t)d.layers * (size_t)d.n_expert + (size_t)e] <
+                   0) &&
+              !(d.peer != nullptr && d.peer->has(d.layers, e)))
+            ++nmiss;
         }
-      if (first_of[i] == i) {
-        distinct[nd++] = i;
-        const int32_t e = ids[i];
-        // a missing residency table reads as "nothing is resident", the else
-        // branch's reading
-        if (e >= 0 && e < d.n_expert &&
-            (d.host_res == nullptr ||
-             d.host_res[(size_t)d.layers * (size_t)d.n_expert + (size_t)e] <
-                 0) &&
-            !(d.peer != nullptr && d.peer->has(d.layers, e)))
-          ++nmiss;
+      } else {
+        first_of[i] = i;
+        for (int q = 0; q < nd; ++q) {
+          if (ids[distinct[q]] == e) {
+            first_of[i] = distinct[q];
+            break;
+          }
+        }
+        if (first_of[i] == i)
+          distinct[nd++] = i;
       }
     }
     const bool pcie_ok = d.pcie_num > 0 && d.src->pcie_layer(d.layers);
@@ -221,11 +237,8 @@ void expert_pool_dispatch_multi(ExpertDispatch &d, const float *x_f,
                  0) ||
             (d.peer != nullptr && d.peer->has(d.layers, e)))
           continue;
-        int cnt = 0;
-        for (int64_t i = i0; i < n; ++i)
-          cnt += first_of[i] == i0;
         mq[nm] = q;
-        mrows[nm] = cnt;
+        mrows[nm] = d.seen_count[(size_t)e];
         mcopy[nm] =
             d.src->pinned(d.layers, e) && d.src->blob(d.layers, e) != nullptr;
         ++nm;
@@ -238,6 +251,13 @@ void expert_pool_dispatch_multi(ExpertDispatch &d, const float *x_f,
                               (int)std::min<int64_t>(P.staging_cap, 64), sel);
       for (int j = 0; j < nm; ++j)
         to_bus[mq[j]] = sel[j];
+    }
+    for (int q = 0; q < nd; ++q) {
+      const int32_t e = ids[distinct[q]];
+      if (e >= 0 && e < d.n_expert) {
+        d.seen_first[(size_t)e] = -1;
+        d.seen_count[(size_t)e] = 0;
+      }
     }
     for (int q = 0; q < nd; ++q) {
       const int64_t i0 = distinct[q];

@@ -16,6 +16,9 @@ struct ProbeRates {
   struct Gpu {
     std::string name;    ///< short form, e.g. "5090"
     double mem_gbps = 0; ///< device-to-device copy rate
+    unsigned long long vram_total_mib = 0;
+    unsigned long long vram_free_mib = 0;
+    std::string cuda_arch;
   };
   std::vector<Gpu> gpus;
   double pcie_gbps = 0; ///< host-to-device rate of the first GPU

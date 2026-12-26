@@ -749,10 +749,18 @@ bool moe_shared(const WeightTable &tables, const ModelGeometry &g,
   // `n_in` 640 so Q8_K is impossible).  So BOTH quantized images of the
   // activation are produced and each projection takes the one its own form asks
   // for.
-  if (!w_sgate->native_data || !w_sup->native_data) {
+  const bool need_q8k =
+      (!w_sgate->native_data && f_gate.code_bits != 2 &&
+       f_gate.act_kind == 1) ||
+      (!w_sup->native_data && f_up.code_bits != 2 && f_up.act_kind == 1);
+  const bool need_q8_0 =
+      (!w_sgate->native_data &&
+       (f_gate.code_bits == 2 || f_gate.act_kind != 1)) ||
+      (!w_sup->native_data && (f_up.code_bits == 2 || f_up.act_kind != 1));
+  if (need_q8k)
     quantize_q8_K(x, b.x_q8k, g.n_embd, stream);
+  if (need_q8_0)
     quantize_q8_0(x, b.x_q8_0, g.n_embd, stream);
-  }
   NativeSharedWeights native;
   native.gate_type = w_sgate->native_type;
   native.gate_data = w_sgate->native_data;

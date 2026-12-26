@@ -124,6 +124,11 @@ struct ExpertDispatch {
   std::vector<uint8_t> nact_multi;
   std::vector<hosohoso::kernels::cpu::ExpertJobMulti> jobs_multi;
   std::vector<int16_t> job_of;
+  /// Scratch maps for O(n + nd) distinct-expert detection and row counts in
+  /// multi-token dispatch; resized once per n_expert and cleared for touched
+  /// ids.
+  std::vector<int32_t> seen_first;
+  std::vector<int32_t> seen_count;
   /// The verify window's GPU plan (VRAM hits + the PCIe share of the misses);
   /// `pcie_num`/256 of each layer's distinct missed experts (the last ones in
   /// routing order) are read by the GPU over PCIe.

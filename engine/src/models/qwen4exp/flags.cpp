@@ -37,9 +37,10 @@ bool parse_flag(const std::string &a, model::FlagArgs &args, Options &o,
     o.dump_routing = args.next("--dump-routing");
   else if (a == "--ple-io")
     o.ple_io = args.next("--ple-io");
-  else if (a == "--ple-row-cache")
-    o.ple_row_cache = std::atoll(args.next("--ple-row-cache"));
-  else if (a == "--ple-inflight")
+  else if (a == "--ple-row-cache") {
+    const std::string v = args.next("--ple-row-cache");
+    o.ple_row_cache = (v == "auto") ? -1 : std::atoll(v.c_str());
+  } else if (a == "--ple-inflight")
     o.ple_inflight = std::atoi(args.next("--ple-inflight"));
   else if (a == "--ple-delay-us")
     o.ple_delay_us = std::atof(args.next("--ple-delay-us"));
